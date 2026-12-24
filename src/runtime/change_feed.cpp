@@ -45,8 +45,10 @@ bool detail::world_changed(const gameplay::WorldDump& before, const gameplay::Wo
     return before.day_time != after.day_time || before.weather != after.weather || before.difficulty != after.difficulty
         || before.spawn_monsters != after.spawn_monsters
         || before.traders != after.traders
+        || before.schedule != after.schedule
         || before.insomnia_delay != after.insomnia_delay
         || before.patrol_delay != after.patrol_delay
+        || before.siege != after.siege
         || before.raids != after.raids
         || before.spawn_water_ambient != after.spawn_water_ambient
         || before.end_fight != after.end_fight
@@ -298,7 +300,7 @@ bool detail::visible(contracts::TraceKind kind) {
     case animal_fall_hurt: case animal_arrow_hurt: case animal_arrow_burn: case animal_landing_particles: case spawner_reset:
     case chunk_loaded: case chunk_unloaded: case chunk_level_changed:
     case explosion: case player_experience_changed: case level_event:
-    case recipe_used: case recipe_ghost: case sound_played: case beacon_effects: case player_level_reached:
+    case recipe_used: case recipe_ghost: case sound_played: case beacon_effects: case player_level_reached: case command_wound:
         return true;
     // Keep command block diagnostics in the trace. The persistent
     // block entity image is collected independently of visibility.
@@ -611,7 +613,8 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
                 const auto it = appearances.find({event.dimension, {event.a}});
                 if (it == appearances.end() || it->second.id.value != event.a ||
                     (it->second.kind != gameplay::EntityKind::item &&
-                     it->second.kind != gameplay::EntityKind::experience_orb))
+                     it->second.kind != gameplay::EntityKind::experience_orb &&
+                     it->second.kind != gameplay::EntityKind::parrot))
                     throw std::logic_error("invalid frozen player drop");
                 result.frozen_drops.push_back(birth(i, it->second));
             } else if (event.kind == contracts::TraceKind::death_protection) {

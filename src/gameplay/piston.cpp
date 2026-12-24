@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "boat.hpp"
 #include <map>
 #include <circuit/gameplay/physics.hpp>
 #include <algorithm>
@@ -385,6 +386,11 @@ physics::Aabb bounds(const std::vector<physics::Aabb>& boxes) {
     return b;
 }
 
+// Neither a stroke nor slime moves these (both official servers).
+bool unmoved(EntityKind kind) {
+    return kind == EntityKind::area_effect_cloud || kind == EntityKind::lightning_bolt || kind == EntityKind::ominous_item_spawner;
+}
+
 // Moves an entity as a piston does: against the blocks, at most 0.51 on
 // each axis in one tick from all pistons together.
 void piston_move(RuleContext& ctx, EntityId id, Vec3 push) {
@@ -415,6 +421,7 @@ void piston_move(RuleContext& ctx, EntityId id, Vec3 push) {
     const auto to = contracts::chunk_of(contracts::block_of(p));
     if (from != to) ctx.record(TraceKind::entity_changed_chunk, contracts::block_of(p), id.value, contracts::pack_chunk(from), contracts::pack_chunk(to));
     ctx.relocate_entity(id, p);
+    boats::moved(ctx, id);
 }
 
 // Entities in the space the moving block sweeps through this step are
@@ -434,7 +441,7 @@ void push_entities(RuleContext& ctx, BlockPos pos) {
     const auto o = contracts::offset(move->dir);
     for (const auto id : entities_in_section_order(ctx, entities_intersecting(ctx, area))) {
         auto* e = ctx.entity(id);
-        if (!e) continue;
+        if (!e || unmoved(e->kind)) continue;
         if (slime) {
             auto& v = e->velocity;
             if (o.dx != 0) v.x = o.dx;
@@ -471,7 +478,7 @@ void carry_stuck(RuleContext& ctx, BlockPos pos) {
                                    .move(o.dx * back, 0.0, o.dz * back);
     for (const auto id : entities_in_section_order(ctx, entities_intersecting(ctx, area))) {
         const auto* e = ctx.peek_entity(id);
-        if (!e || !e->on_ground) continue;
+        if (!e || !e->on_ground || unmoved(e->kind)) continue;
         const auto& p = e->position;
         if (p.x < area.min_x || p.x > area.max_x || p.z < area.min_z || p.z > area.max_z) continue;
         piston_move(ctx, id, {o.dx * step, 0.0, o.dz * step});

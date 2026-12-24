@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "excavation_data.hpp"
+#include "generation_guard.hpp"
 #include "structure_igloo.hpp"
 #include "portal_blocks.hpp"
 #include "structure_json.hpp"
@@ -292,7 +293,7 @@ Terrain::Handle ships(const VersionBundle& version, const Catalog& catalog, Terr
                       Terrain::InitialEntities actors, std::uint64_t seed) {
     std::vector<BlockState> palette(ground->palette().begin(), ground->palette().end());
     const auto layer = std::make_shared<ShipBlocks>(version, ground, std::move(plan), catalog, palette, seed);
-    return Terrain::with_features(version, std::move(ground), std::move(palette),
+    return guarded_features(version, std::move(ground), std::move(palette),
         [layer](ChunkPos pos) { return layer->column(pos); }, {},
         [layer](ChunkPos pos, Terrain::BlockEntities& boxes) { layer->populate(pos, boxes); },
         std::move(actors));

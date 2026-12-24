@@ -1,0 +1,398 @@
+# move, Java 1.21.4, official server, 2026-12-23
+# "~" lines read a falling item, whose height depends on the recorder.
+# "-" lines are known to answer differently here (docs/SERVER.md).
+> tp @s 0.5 -60 0.5
+< {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> forceload add 0 0
+< {translate:"commands.forceload.added.single",with:["[0, 0]","minecraft:overworld"]}
+> execute in the_nether run forceload add 0 0
+< {translate:"commands.forceload.added.single",with:["[0, 0]","minecraft:the_nether"]}
+. 20
+> kill @e[type=!player]
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> summon pig 3.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=3,y=-60,z=3] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> summon pig 6.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=6,y=-60,z=3] add q
+< {translate:"commands.tag.add.success.single",with:[{"":"q"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> summon armor_stand 9.5 -60 3.5 {NoGravity:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> tag @n[type=armor_stand] add s
+< {translate:"commands.tag.add.success.single",with:[{"":"s"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> summon zombie 12.5 -60 3.5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon item 3.5 -60 7.5 {Item:{id:"stone",count:1},Age:-32768,PickupDelay:32767}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"block.minecraft.stone"},type:"minecraft:item"}},insertion:U,translate:"block.minecraft.stone"}]}
+> tag @n[type=item] add i
+< {translate:"commands.tag.add.success.single",with:[{"":"i"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"block.minecraft.stone"},type:"minecraft:item"}},insertion:U,translate:"block.minecraft.stone"}]}
+> summon minecart 6.5 -60 7.5
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"}]}
+> tag @n[type=minecart] add m
+< {translate:"commands.tag.add.success.single",with:[{"":"m"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"}]}
+> summon cod 9.5 -60 7.5 {NoAI:1b,NoGravity:1b}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"}]}
+> tag @n[type=cod] add f
+< {translate:"commands.tag.add.success.single",with:[{"":"f"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"}]}
+. 5
+> tp @e[tag=p] 4.5 -58 4.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"4.500000"},{"":"-58.000000"},{"":"4.500000"}]}
+> data get entity @e[tag=p,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-58.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> data get entity @e[tag=p,limit=1] Motion
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data get entity @e[tag=p,limit=1] OnGround
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> tp @e[tag=p] ~1 ~1 ~1
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"1.500000"},{"":"-59.000000"},{"":"1.500000"}]}
+> data get entity @e[tag=p,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"1.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"1.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @e[tag=p] ^ ^ ^2
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"0.500000"},{"":"-60.000000"},{"":"2.500000"}]}
+> data get entity @e[tag=p,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"0.5000000000000002"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"2.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @e[tag=p] 4.5 -60 4.5 90 45
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"4.500000"},{"":"-60.000000"},{"":"4.500000"}]}
+> data get entity @e[tag=p,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"90.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"45.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> tp @e[tag=p] 4.5 -60 4.5 270 100
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"4.500000"},{"":"-60.000000"},{"":"4.500000"}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"-90.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"90.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> tp @e[tag=p] 4.5 -60 4.5 ~10 ~10
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"4.500000"},{"":"-60.000000"},{"":"4.500000"}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"10.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"10.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> execute as @e[tag=p] at @s run tp @s ~ ~ ~ ~10 ~-5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"4.500000"},{"":"-60.000000"},{"":"4.500000"}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"20.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"5.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> execute as @e[tag=p] at @s run tp ~ ~1 ~
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"4.500000"},{"":"-59.000000"},{"":"4.500000"}]}
+> data get entity @e[tag=p,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> execute as @e[tag=p] at @s run tp @s ^ ^ ^1
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"4.159363"},{"":"-59.087135"},{"":"5.436140"}]}
+> data get entity @e[tag=p,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"4.159363329410553"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.08713451772928"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"5.436139762401581"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @e[tag=p] 4.5 -60 4.5 facing 4.5 -60 9.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"4.500000"},{"":"-60.000000"},{"":"4.500000"}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"-7.6293945E-6"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> tp @e[tag=p] 4.5 -60 4.5 facing entity @e[tag=q,limit=1]
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"4.500000"},{"":"-60.000000"},{"":"4.500000"}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"-116.56503"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> tp @e[tag=p] 4.5 -60 4.5 facing entity @e[tag=q,limit=1] eyes
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"4.500000"},{"":"-60.000000"},{"":"4.500000"}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"-116.56503"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"-18.88679"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> tp @e[tag=p] 4.5 -60 4.5 facing entity @s
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"4.500000"},{"":"-60.000000"},{"":"4.500000"}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"135.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> tp @e[tag=p] 4.5 -60 4.5 facing entity @s eyes
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"4.500000"},{"":"-60.000000"},{"":"4.500000"}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"135.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"-15.980467"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> tp @e[tag=p] @e[tag=q,limit=1]
+< {translate:"commands.teleport.success.entity.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"6.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"3.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> tp @e[tag=p] @s
+< {translate:"commands.teleport.success.entity.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> data get entity @e[tag=p,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> tp @s @e[tag=q,limit=1]
+< {translate:"commands.teleport.success.entity.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"6.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"3.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data get entity @s Rotation
+< {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> tp @e[tag=q,limit=1]
+< {translate:"commands.teleport.success.entity.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @s Pos
+< {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"6.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"3.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @s 0.5 -60 0.5 30 10
+< {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> tp @e[type=pig] 4.5 -60 4.5
+< {translate:"commands.teleport.success.location.multiple",with:[{"":2},{"":"4.500000"},{"":"-60.000000"},{"":"4.500000"}]}
+> tp @e[type=pig] @s
+< {translate:"commands.teleport.success.entity.multiple",with:[{"":2},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> tp @e[type=pig] @e[tag=s,limit=1]
+< {translate:"commands.teleport.success.entity.multiple",with:[{"":2},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> tp @e[tag=none] 0 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> tp @e[tag=p] @e[tag=none,limit=1]
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> tp @e[tag=p] 30000001 0 0
+< {color:"red",extra:[{translate:"commands.teleport.invalidPosition"}],text:""}
+> tp @e[tag=p] 0 -30000001 0
+< {color:"red",extra:[{translate:"commands.teleport.invalidPosition"}],text:""}
+> tp @e[tag=p] 0 20000001 0
+< {color:"red",extra:[{translate:"commands.teleport.invalidPosition"}],text:""}
+> rotate @e[tag=p,limit=1] 10 20
+< {translate:"commands.rotate.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"10.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"20.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> rotate @e[tag=p,limit=1] ~ ~5
+< {translate:"commands.rotate.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"30.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"15.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> rotate @e[tag=p,limit=1] 200 95
+< {translate:"commands.rotate.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"200.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"90.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> rotate @e[tag=p,limit=1] facing 4.5 -60 20.5
+< {translate:"commands.rotate.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"16.389526"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> rotate @e[tag=p,limit=1] facing entity @s
+< {translate:"commands.rotate.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"108.43497"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> rotate @e[tag=p,limit=1] facing entity @s eyes
+< {translate:"commands.rotate.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> data get entity @e[tag=p,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"108.43497"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"-9.690503"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> rotate @e[tag=none,limit=1] 1 1
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> rotate @e[type=pig] 1 1
+< {color:"red",extra:[{translate:"argument.entity.toomany"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/rotate @e[type=pig] 1 1"},color:"gray",extra:[{color:"red",text:"rotate @e[type=pig] 1 1",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> rotate @s 33 11
+< {translate:"commands.rotate.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> data get entity @s Rotation
+< {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{color:"gold",text:"30.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"10.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> execute as @e[type=pig] run rotate @s 5 6
+< {translate:"commands.rotate.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+< {translate:"commands.rotate.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> execute as @e[type=pig] at @s run tp @s ~ ~ ~1
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"9.500000"},{"":"-60.000000"},{"":"4.500000"}]}
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"9.500000"},{"":"-60.000000"},{"":"4.500000"}]}
+> execute store result score r zR run tp @e[type=pig] 4.5 -60 4.5
+< {translate:"commands.teleport.success.location.multiple",with:[{"":2},{"":"4.500000"},{"":"-60.000000"},{"":"4.500000"}]}
+> scoreboard players get r zR
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"r"},{"":2},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"zR"},text:"zR"}]}]}
+> execute store result score r zR run rotate @s 1 1
+< {translate:"commands.rotate.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> scoreboard players get r zR
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"r"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"zR"},text:"zR"}]}]}
+> rotate @e[tag=s,limit=1] 40 15
+< {translate:"commands.rotate.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=s,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"["},{color:"gold",text:"40.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"15.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> tp @e[tag=s,limit=1] 8.5 -57.5 8.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"},{"":"8.500000"},{"":"-57.500000"},{"":"8.500000"}]}
+> data get entity @e[tag=s,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"["},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-57.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @e[tag=s,limit=1] 8.5 -60 8.5 -90 -20
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"},{"":"8.500000"},{"":"-60.000000"},{"":"8.500000"}]}
+> data get entity @e[tag=s,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"["},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data get entity @e[tag=s,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"["},{color:"gold",text:"-90.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"-20.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> execute at @e[tag=s,limit=1] run summon armor_stand ^ ^ ^2 {NoGravity:1b,Tags:["k"]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=k,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"["},{color:"gold",text:"10.379443526268005"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.316119849681854"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> kill @e[tag=k]
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> rotate @e[tag=z,limit=1] 40 15
+< {translate:"commands.rotate.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+> data get entity @e[tag=z,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{"":"["},{color:"gold",text:"40.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"15.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> tp @e[tag=z,limit=1] 8.5 -57.5 8.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"},{"":"8.500000"},{"":"-57.500000"},{"":"8.500000"}]}
+> data get entity @e[tag=z,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{"":"["},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-57.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @e[tag=z,limit=1] 8.5 -60 8.5 -90 -20
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"},{"":"8.500000"},{"":"-60.000000"},{"":"8.500000"}]}
+> data get entity @e[tag=z,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{"":"["},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data get entity @e[tag=z,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"},{extra:[{"":"["},{color:"gold",text:"-90.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"-20.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> execute at @e[tag=z,limit=1] run summon armor_stand ^ ^ ^2 {NoGravity:1b,Tags:["k"]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=k,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"["},{color:"gold",text:"10.379443526268005"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.316119849681854"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> kill @e[tag=k]
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> rotate @e[tag=i,limit=1] 40 15
+< {translate:"commands.rotate.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"block.minecraft.stone"},type:"minecraft:item"}},insertion:U,translate:"block.minecraft.stone"}]}
+> data get entity @e[tag=i,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"block.minecraft.stone"},type:"minecraft:item"}},insertion:U,translate:"block.minecraft.stone"},{extra:[{"":"["},{color:"gold",text:"40.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"15.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> tp @e[tag=i,limit=1] 8.5 -57.5 8.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"block.minecraft.stone"},type:"minecraft:item"}},insertion:U,translate:"block.minecraft.stone"},{"":"8.500000"},{"":"-57.500000"},{"":"8.500000"}]}
+~ data get entity @e[tag=i,limit=1] Pos
+> tp @e[tag=i,limit=1] 8.5 -60 8.5 -90 -20
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"block.minecraft.stone"},type:"minecraft:item"}},insertion:U,translate:"block.minecraft.stone"},{"":"8.500000"},{"":"-60.000000"},{"":"8.500000"}]}
+~ data get entity @e[tag=i,limit=1] Pos
+> data get entity @e[tag=i,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"block.minecraft.stone"},type:"minecraft:item"}},insertion:U,translate:"block.minecraft.stone"},{extra:[{"":"["},{color:"gold",text:"-90.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"-20.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> execute at @e[tag=i,limit=1] run summon armor_stand ^ ^ ^2 {NoGravity:1b,Tags:["k"]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=k,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"["},{color:"gold",text:"10.379443526268005"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.316119849681854"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> kill @e[tag=k]
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> rotate @e[tag=m,limit=1] 40 15
+< {translate:"commands.rotate.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"}]}
+- data get entity @e[tag=m,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"["},{color:"gold",text:"40.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> tp @e[tag=m,limit=1] 8.5 -57.5 8.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{"":"8.500000"},{"":"-57.500000"},{"":"8.500000"}]}
+- data get entity @e[tag=m,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"["},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-57.52"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @e[tag=m,limit=1] 8.5 -60 8.5 -90 -20
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{"":"8.500000"},{"":"-60.000000"},{"":"8.500000"}]}
+- data get entity @e[tag=m,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"["},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+- data get entity @e[tag=m,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{extra:[{"":"["},{color:"gold",text:"-90.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+- execute at @e[tag=m,limit=1] run summon armor_stand ^ ^ ^2 {NoGravity:1b,Tags:["k"]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+- data get entity @e[tag=k,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"["},{color:"gold",text:"10.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+- kill @e[tag=k]
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> rotate @e[tag=f,limit=1] 40 15
+< {translate:"commands.rotate.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"}]}
+> data get entity @e[tag=f,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"},{extra:[{"":"["},{color:"gold",text:"40.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"15.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> tp @e[tag=f,limit=1] 8.5 -57.5 8.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"},{"":"8.500000"},{"":"-57.500000"},{"":"8.500000"}]}
+> data get entity @e[tag=f,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"},{extra:[{"":"["},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-57.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> tp @e[tag=f,limit=1] 8.5 -60 8.5 -90 -20
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"},{"":"8.500000"},{"":"-60.000000"},{"":"8.500000"}]}
+> data get entity @e[tag=f,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"},{extra:[{"":"["},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data get entity @e[tag=f,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cod"},type:"minecraft:cod"}},insertion:U,translate:"entity.minecraft.cod"},{extra:[{"":"["},{color:"gold",text:"-90.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"-20.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> execute at @e[tag=f,limit=1] run summon armor_stand ^ ^ ^2 {NoGravity:1b,Tags:["k"]}
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> data get entity @e[tag=k,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"},{extra:[{"":"["},{color:"gold",text:"10.379443526268005"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.316119849681854"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> kill @e[tag=k]
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+- summon pig 3.5 -40 12.5
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @n[type=pig,x=3,y=-40,z=12] add d
+< {translate:"commands.tag.add.success.single",with:[{"":"d"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+. 3
+> tp @e[tag=d] 3.5 -60 12.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"3.500000"},{"":"-60.000000"},{"":"12.500000"}]}
+. 4
+> data get entity @e[tag=d,limit=1] Health
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"10.0"},{color:"red",text:"f"}],text:""}]}
+> data get entity @e[tag=d,limit=1] OnGround
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"1"},{color:"red",text:"b"}],text:""}]}
+> kill @e[tag=d]
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+- tp @e[tag=p] 4.5 -60 12.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"4.500000"},{"":"-60.000000"},{"":"12.500000"}]}
+> tp @e[tag=m] 4.5 -60 12.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{"":"4.500000"},{"":"-60.000000"},{"":"12.500000"}]}
+- ride @e[tag=p,limit=1] mount @e[tag=m,limit=1]
+< {translate:"commands.ride.mount.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"}]}
+- tp @e[tag=p] 8.5 -60 12.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"8.500000"},{"":"-60.000000"},{"":"12.500000"}]}
+- data get entity @e[tag=p,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"8.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"12.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+- ride @e[tag=p,limit=1] dismount
+< {color:"red",extra:[{translate:"commands.ride.not_riding",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}],text:""}
+- ride @e[tag=p,limit=1] mount @e[tag=m,limit=1]
+< {translate:"commands.ride.mount.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"}]}
+> tp @e[tag=m] 10.5 -60 12.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{"":"10.500000"},{"":"-60.000000"},{"":"12.500000"}]}
+. 2
+- data get entity @e[tag=p,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"10.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-59.8125"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"12.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+- ride @e[tag=p,limit=1] dismount
+< {translate:"commands.ride.dismount.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"}]}
+- tp @e[tag=p] 4.5 -60 4.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"4.500000"},{"":"-60.000000"},{"":"4.500000"}]}
+- execute in the_nether run tp @e[tag=p] 4.5 100 4.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"4.500000"},{"":"100.000000"},{"":"4.500000"}]}
+. 2
+- execute if entity @e[tag=p]
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+- execute in the_nether run data get entity @e[tag=p,limit=1] Dimension
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Dimension"]}],text:""}
+- data get entity @e[tag=p,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"100.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+- tp @e[tag=p] @s
+< {translate:"commands.teleport.success.entity.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+. 2
+- data get entity @e[tag=p,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+- execute in the_nether run tp @e[tag=i] 4.5 100 4.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"block.minecraft.stone"},type:"minecraft:item"}},insertion:U,translate:"block.minecraft.stone"},{"":"4.500000"},{"":"100.000000"},{"":"4.500000"}]}
+. 1
+> execute if entity @e[tag=i]
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+- execute in the_nether run tp @e[tag=m] 4.5 100 4.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"},{"":"4.500000"},{"":"100.000000"},{"":"4.500000"}]}
+. 1
+> execute if entity @e[tag=m]
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+- execute in the_nether run tp @e[tag=z] 4.5 100 4.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"},{"":"4.500000"},{"":"100.000000"},{"":"4.500000"}]}
+. 1
+> execute if entity @e[tag=z]
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+- tp @e[tag=q] 5000.5 -60 5000.5
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"5000.500000"},{"":"-60.000000"},{"":"5000.500000"}]}
+. 2
+- execute if entity @e[tag=q]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> forceload add 5000 5000
+< {translate:"commands.forceload.added.single",with:["[312, 312]","minecraft:overworld"]}
+. 20
+> execute if entity @e[tag=q]
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> forceload remove 5000 5000
+< {translate:"commands.forceload.removed.single",with:["[312, 312]","minecraft:overworld"]}
+> tp
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/tp"},color:"gray",extra:[{"":"tp"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tp @s
+< {translate:"commands.teleport.success.entity.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> tp @e[tag=p] 1
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+- tp @e[tag=p] 1 2
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/tp @e[tag=p] 1 2"},color:"gray",extra:[{"":"..."},{"":"[tag=p] 1 "},{color:"red",text:"2",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tp @e[tag=p] 1 2 3 4
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/tp @e[tag=p] 1 2 3 4"},color:"gray",extra:[{"":"..."},{"":"[tag=p] 1 "},{color:"red",text:"2 3 4",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tp @e[tag=p] 1 2 3 facing
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/tp @e[tag=p] 1 2 3 facing"},color:"gray",extra:[{"":"..."},{"":"2 3 facing"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> tp @e[tag=p] 1 2 3 facing entity
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/tp @e[tag=p] 1 2 3 facing entity"},color:"gray",extra:[{"":"..."},{"":"ing entity"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> rotate @s
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/rotate @s"},color:"gray",extra:[{"":"rotate @s"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> rotate @s 1
+< {color:"red",extra:[{translate:"argument.rotation.incomplete"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/rotate @s 1"},color:"gray",extra:[{"":"rotate @s "},{color:"red",text:"1",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> rotate @s facing
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/rotate @s facing"},color:"gray",extra:[{"":"..."},{"":" @s facing"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+- kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[I;10]}

@@ -26,6 +26,7 @@
 #include <circuit/protocol/nbt.hpp>
 #include <circuit/protocol/packets.hpp>
 #include <array>
+#include <exception>
 #include <expected>
 #include <functional>
 #include <memory>
@@ -47,6 +48,16 @@ using protocol::Uuid;
 using protocol::WirePosition;
 
 using Vec3 = contracts::Vec3;
+
+// What the block entities of one column, and each of them, may add to a
+// packet. A frame holds 2,097,151 bytes (net/outbox.cpp) and the blocks,
+// light and height maps of a column need room as well.
+inline constexpr std::size_t max_column_client_data = 1u << 20;
+inline constexpr std::size_t max_block_client_data = 1u << 17;
+
+// Writes a block entity's data for a client. Larger data than one block may
+// send is left out, and the client shows the plain block.
+void write_client_data(protocol::Writer& out, const protocol::nbt::Tag& tag);
 
 struct ProfileProperty {
     std::string name, value;
@@ -274,6 +285,10 @@ using Intent = std::variant<intent::Move, intent::ConfirmTeleport, intent::Dig, 
                             intent::Interact, intent::Glide, intent::SignUpdate, intent::CommandBlock,
                             intent::MoveVehicle, intent::PaddleBoat, intent::VehicleInventory, intent::MountJump>;
 
+// Told of a part of a packet that cannot be encoded, by its name. True lets
+// the packet go out without the data of that part.
+using Tolerance = std::function<bool(const std::exception&, std::string_view)>;
+
 class Wire {
 public:
     explicit Wire(std::int32_t protocol);
@@ -286,6 +301,7 @@ public:
     // Append one unframed packet to a caller-owned output buffer.
     // For chunks and light, the section encoder writes the rest in place.
     void begin_chunk(protocol::Writer& out) const;
+    void begin_biomes(protocol::Writer& out) const;
     void begin_light(protocol::Writer& out, std::int32_t x, std::int32_t z) const;
     void chunk_center(protocol::Writer& out, std::int32_t x, std::int32_t z) const;
     void chunk_batch_finished(protocol::Writer& out, std::int32_t count) const;
@@ -866,6 +882,10 @@ public:
     std::expected<std::optional<Intent>, protocol::CodecError> parse_play(std::int32_t id, protocol::Reader& r,
                                                                           std::size_t* work = nullptr) const;
 
+    // Without a tolerance every such part is an error.
+    void tolerate(Tolerance tolerance) { tolerance_ = std::move(tolerance); }
+    [[nodiscard]] const Tolerance& tolerance() const { return tolerance_; }
+
 private:
     struct Ids;
     Bytes packet(std::int32_t id, const protocol::Writer& fields) const;
@@ -877,6 +897,8 @@ private:
     std::shared_ptr<const Ids> id_;
     const protocol::ComponentCodec* components_;
     protocol::ComponentContext components_ctx_;
+    protocol::ComponentContext admission_ctx_; // for components from a client
+    Tolerance tolerance_{};
 };
 
 // Escapes text for a JSON string literal.

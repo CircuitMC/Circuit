@@ -229,6 +229,24 @@ const std::string& ServerData::fingerprint() const {
 }
 
 namespace {
+// The first number of an enchantment outside the range of its format
+// (minecraft.wiki "Enchantment definition"), or null.
+const char* enchantment_fault(const auth::Json& json) {
+    struct Range { const char* name; double low, high; };
+    for (const auto& [name, low, high] : {Range{"max_level", 1, 255}, {"weight", 1, 1024}, {"anvil_cost", 0, INT32_MAX}}) {
+        const auto* value = json.find(name);
+        if (value && (value->kind() != auth::Json::Kind::number || !(value->as_number() >= low && value->as_number() <= high))) return name;
+    }
+    return nullptr;
+}
+// Part of a cost by level. No offer comes near the bound, and the sum for the
+// highest level fits an integer.
+std::int32_t level_cost(const auth::Json& value) {
+    constexpr double bound = 1 << 22;
+    const auto cost = value.as_number();
+    return std::isnan(cost) ? 0 : static_cast<std::int32_t>(std::clamp(cost, -bound, bound));
+}
+
 // A level-based value of an enchantment's data (minecraft.wiki
 // "Enchantment definition"): a number, or a compound by its type.
 std::optional<gameplay::enchantments::LevelValue> level_value(const auth::Json& json) {
@@ -275,7 +293,7 @@ std::optional<gameplay::enchantments::LevelValue> level_value(const auth::Json& 
     } else if (t == "minecraft:clamped" || t == "clamped") {
         const auto min = number("min"), max = number("max");
         v.kind = Kind::clamped;
-        if (!min || !max || !nested("value")) return std::nullopt;
+        if (!min || !max || !(*min <= *max) || !nested("value")) return std::nullopt;
         v.a = *min;
         v.b = *max;
     } else if (t == "minecraft:lookup" || t == "lookup") {
@@ -994,7 +1012,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         game->block_loot = std::move(out.loot.tables);
         out.loot.tables.clear();
         out.recipes = compile_recipes(*packs, bundle, out.registries);
-        out.recipe_book = std::make_shared<const RecipeBook>(compile_recipe_book(*packs, bundle, out.registries));
+        out.recipe_book = std::make_shared<const RecipeBook>(compile_recipe_book(*packs, bundle, out.registries, &out.recipes.refused));
         game->crafting = std::move(out.recipes.crafting);
         out.recipes.crafting.clear();
         game->cooking = std::move(out.recipes.cooking);
@@ -1199,11 +1217,14 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             const auto ctx = component_context(bundle, out.registries);
             for (const auto& [name, text] : *defined) {
                 const auto json = auth::Json::parse(text);
+                if (json)
+                    if (const auto* field = enchantment_fault(*json))
+                        return std::unexpected(std::format("enchantment {}: {} out of range", name, field));
                 if (const auto* cost = json ? json->find("min_cost") : nullptr) {
                     const auto* base = cost->find("base");
                     const auto* per = cost->find("per_level_above_first");
                     if (const auto id = ctx.id_of("enchantment", name); id && base && per)
-                        game->enchantment_min_cost[*id] = {static_cast<std::int32_t>(base->as_number()), static_cast<std::int32_t>(per->as_number())};
+                        game->enchantment_min_cost[*id] = {level_cost(*base), level_cost(*per)};
                 }
                 const auto* effects = json ? json->find("effects") : nullptr;
                 const auto* list = effects ? effects->find("minecraft:block_experience") : nullptr;
@@ -1314,8 +1335,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 const auto pair_of = [](const auth::Json* cost) {
                     const auto* base = cost ? cost->find("base") : nullptr;
                     const auto* per = cost ? cost->find("per_level_above_first") : nullptr;
-                    return std::pair<std::int32_t, std::int32_t>{base ? static_cast<std::int32_t>(base->as_number()) : 0,
-                                                                 per ? static_cast<std::int32_t>(per->as_number()) : 0};
+                    return std::pair<std::int32_t, std::int32_t>{base ? level_cost(*base) : 0, per ? level_cost(*per) : 0};
                 };
                 for (const auto& name : *offered) {
                     const auto it = defined->find(name);
@@ -1916,6 +1936,11 @@ std::expected<std::string, std::string> data_report(const contracts::VersionBund
     if (!data) return std::unexpected(data.error());
     if (experiment.empty()) return describe(*data);
     return std::format("experimental feature minecraft:{} (data inspection only)\n", experiment) + describe(*data);
+}
+
+std::span<const std::string_view> point_of_interest_names(std::int32_t protocol) noexcept {
+    if (protocol == 769) return points_769;
+    return points_772;
 }
 
 } // namespace circuit::server

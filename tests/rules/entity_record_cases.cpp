@@ -909,7 +909,7 @@ CIRCUIT_TEST("a pearl carries its own owner, item and water history") {
     };
     invalid([](auto& f) { f.player_bottle = f.player_pearl; });
     invalid([](auto& f) { f.player_pearl.reset(); });
-    invalid([](auto& f) { f.pearl_ticket_delay = 40; });
+    invalid([](auto& f) { f.pearl_ticket_delay = 41; });
     invalid([](auto& f) { f.player_pearl->owner = {}; });
     invalid([](auto& f) { f.player_pearl->yaw = std::numeric_limits<float>::quiet_NaN(); });
     invalid([](auto& f) { f.player_pearl->pitch = 91; });
@@ -3904,7 +3904,7 @@ CIRCUIT_TEST("a camel keeps two seats, a single controller and one parked owner"
         boats::park(s, second, std::move(parked), [&](EntityId id) { s.remove_entity(id); });
         require(boats::valid_parked(s.guest), "private root image remains linked");
         std::uint64_t next = 72;
-        const auto returned = boats::resume_root(s.guest, next);
+        const auto returned = boats::resume_root(s.guest, s.guest.avatar->dimension, next);
         require(returned.size() == 1 && returned[0].id.value == 72 && returned.front().uuid == e.uuid &&
                 s.guest.avatar->vehicle == returned[0].id && next == 73 && s.guest.saved_boat.empty(),
                 "one return under a fresh local id");

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "command_echo.hpp"
 #include "../server/access.hpp"
 #include "../server/access_command.hpp"
 #include <numbers>
@@ -100,6 +101,14 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
         throw std::invalid_argument("invalid session configuration");
     if (bundle.rules && bundle.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
         scores_.emplace(bundle.protocol, gameplay::Scoreboard::Image{});
+    if (config_.presentation_fault) {
+        const auto part = [this](const std::exception& e, std::string_view name) { return tolerate(e, name); };
+        wire_.tolerate(part);
+        view_.tolerate(part);
+        view_.recover([this](const std::exception& e, ConnId, const gameplay::Entity& body) {
+            return recover(e, std::format("the appearance of {}", gameplay::entity_kind_name(body.kind)));
+        });
+    }
     if (config_.motd && config_.chunk_projection == ChunkProjection::current)
         server_data_ = wire_.server_data(*config_.motd);
     const auto* game = config_.data ? config_.data->game.get() : nullptr;
@@ -177,6 +186,7 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
         const bool moving = client.motion || client.awaiting_resume || (client.avatar && client.avatar->fruit);
         departures_[uuid] = {p.held, static_cast<std::uint8_t>(p.profile.game_mode), moving};
     }
+    park_book(uuid);
     online_.erase(uuid);
     view_.leave(id);
     relocate(p, std::nullopt);
@@ -846,6 +856,7 @@ bool Sessions::rider_camera(Player& p, const gameplay::PlayerAvatar& avatar, boo
 
 void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
     departures_.clear();
+    drop_saved_books(engine);
     avatar_events(engine, out);
     std::map<PlayerKey, std::vector<const runtime::TransportEffect*>> transports;
     if (bundle_.rules->id == portal_rules) {
@@ -853,7 +864,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             transports[effect.request.player].push_back(&effect);
     }
     std::vector<ConnId> lost, floating;
-    for (auto& [id, p] : players_) {
+    for (auto& [id, p] : players_) try {
         const auto inventory = engine.player(p.key());
         if (!inventory || !inventory->avatar) {
             lost.push_back(id);
@@ -1146,6 +1157,23 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         }
         for (const auto& packet : c.avatar->respawn_data) out.send(id, packet);
         c.avatar->respawn_data.clear();
+    } catch (const std::exception& e) {
+        if (!recover(e, "the state of a player")) throw;
+        // An arrival cannot be repeated from the next state alone.
+        auto& c = clients_.at(id);
+        const auto now = engine.player(p.key());
+        const auto* before = c.avatar && c.avatar->previous ? &*c.avatar->previous : nullptr;
+        if (!now || !now->avatar || !before || c.first_vitals || c.transfer || p.dimension != now->avatar->dimension ||
+            before->living.dead != now->avatar->living.dead || before->awaiting_credits != now->avatar->awaiting_credits) {
+            lost.push_back(id);
+            continue;
+        }
+        c.avatar->previous = now->avatar;
+        c.avatar->events = {};
+        c.avatar->protection.clear();
+        stale(id);
+        if (const auto seen = followers_.find(id); seen != followers_.end())
+            for (const auto viewer : seen->second) stale(viewer);
     }
     // The sender can precede the victims in the player list. Wait for
     // every death announcement, then reply before publishing the drops.
@@ -1156,6 +1184,11 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         out.kick(id, "translate:multiplayer.disconnect.flying");
         leave(id, out);
     }
+    expel(lost, out);
+}
+
+// Players at a place that this server cannot show.
+void Sessions::expel(std::span<const ConnId> lost, net::Outbox& out) {
     for (auto id : lost) {
         out.kick(id, "Saved player unavailable in this world");
         leave(id, out);
@@ -1215,6 +1248,9 @@ void Sessions::player_receipts(const runtime::Engine& engine, net::Outbox& out, 
                 else if (notice.kind == PlayerNotice::Kind::spawnpoint && notice.rejected)
                     out.send(notice.sender, wire_.system_chat(
                         protocol::nbt::colored_text("Could not set all personal spawn points.", "red")));
+                else if (notice.kind == PlayerNotice::Kind::item && notice.applied)
+                    // An advancement for the item is announced first.
+                    late_lines_.push_back({notice.sender, std::move(notice.reply)});
                 else if (notice.kind == PlayerNotice::Kind::kill || notice.applied)
                     out.send(notice.sender, notice.reply);
                 else if (notice.kind == PlayerNotice::Kind::points)
@@ -1243,6 +1279,9 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
     };
     try {
         play_packet(event, out, dispatch, engine);
+        // The message that goes too far has still been handled.
+        if (const auto it = players_.find(event.from); it != players_.end() && chats_too_much(it->second))
+            close("translate:disconnect.spam");
     } catch (const std::overflow_error&) {
         close("Too many pending actions");
     } catch (const std::exception&) {
@@ -1275,12 +1314,12 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
     }
     if (wire_.is_completion(packet->id)) {
         const bool attributes = engine && config_.command_help && attribute_commands(*config_.command_help);
-        if (!scores_ && !attributes) return;
         auto request = wire_.read_completion(fields);
         if (!request) return malformed();
-        if (attributes && (request->text.starts_with("/attribute ") || request->text.starts_with("attribute ")))
-            return attribute_matches(p, *request, *engine, out);
-        if (scores_) complete_command(event.from, *request, out);
+        if (attributes && (request->text.starts_with("/attribute ") || request->text.starts_with("attribute ")) &&
+            attribute_matches(p, *request, *engine, out)) return;
+        // Earlier rules and recorded projections have no such channel.
+        if (scores_) complete_command(event.from, *request, engine, out);
         return;
     }
     auto& turn = clients_.at(event.from);
@@ -1292,6 +1331,8 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
     if (!decoded) return malformed();
     if (!*decoded) return;
     const auto& intent = **decoded;
+    if (std::holds_alternative<server::intent::Command>(intent) || std::holds_alternative<server::intent::Chat>(intent))
+        count_chat(event.from);
     // Legacy sessions must not forward entity uses to a custom dispatcher.
     if (std::holds_alternative<server::intent::Interact>(intent) && !avatars()) return;
     if (const auto* confirmation = std::get_if<server::intent::ConfirmTeleport>(&intent)) {
@@ -1346,7 +1387,10 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
     if (const auto* command = std::get_if<server::intent::Command>(&intent); command && config_.access) {
         const std::string_view text = command->text;
         const auto root = text.substr(0, text.find(' '));
-        if (server::access::manages(root)) return admin_command(&p, text, out);
+        if (server::access::manages(root)) {
+            auto told = echo(p.id, out);
+            return admin_command(&p, text, told);
+        }
         if (config_.control_request && (root == "tick" || root == "stop" || root == "save-all" ||
             root == "save-off" || root == "save-on")) {
             const bool authorized = can_control(p.id, root);
@@ -1398,6 +1442,7 @@ std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispa
 }
 
 void Sessions::pulse(net::Outbox& out) {
+    finish_profile(out);
     if (config_.access && config_.access->entries().idle_minutes > 0) {
         const auto limit = config_.access->entries().idle_minutes;
         std::vector<ConnId> idle;
@@ -1428,6 +1473,7 @@ void Sessions::pulse(net::Outbox& out) {
 }
 
 void Sessions::prepare_tick() {
+    ++advanced_;
     for (auto& [_, p] : players_) {
         if (!p.presence_dirty || !commands_.can_admit(1)) continue;
         submit(commands_, p.dimension, {PlayerPresence{key(p), p.position, p.profile.game_mode == 3, true, p.held}});

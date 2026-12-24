@@ -6,6 +6,7 @@
 #include <circuit/gameplay/recipes.hpp>
 #include <cstddef>
 #include <map>
+#include <set>
 #include <unordered_map>
 #include <string>
 #include <vector>
@@ -27,6 +28,7 @@ struct RecipeCompilation {
     std::map<std::string, std::size_t> valid;        // valid recipes, by type
     std::map<std::string, std::size_t> invalid;      // recipes the target version would skip too, by reason
     std::map<std::string, std::size_t> not_crafted;  // valid crafting recipes the rules do not match yet, by reason
+    std::set<std::string> refused;                   // the ids of all invalid recipes
     std::vector<std::string> invalid_ids;            // the first few invalid recipes, with their reasons
 };
 

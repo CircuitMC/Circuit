@@ -36,6 +36,11 @@ struct ComponentContext {
     // Command arguments require a known tag. Saved predicates may name a
     // missing tag and wait for a pack that defines it again.
     std::function<bool(std::string_view)> has_block_tag{};
+    // Checks NBT in components from a client beyond its structure: a text
+    // component (`component` is empty then) or the value of the component of
+    // that name. Returns the value to keep; nothing refuses the component.
+    // Records are read without it, so that a world always opens.
+    std::function<std::optional<nbt::Tag>(std::string_view component, const nbt::Tag& value)> admit{};
 };
 
 // A stack's damage and its other components, as read from the wire.

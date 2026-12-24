@@ -72,7 +72,7 @@ void release(RuleContext& ctx, Entity& e, ItemStack& weapon, const std::vector<I
     auto origin = e.position;
     origin.y += *entity_eye_height(e);
     origin.y -= .1f;
-    if (!ctx.world().contains_position_y(origin.y) || !ctx.chunk_generation(chunk_of(block_of(origin))) ||
+    if (!entity_level(ctx, origin.y) || !ctx.chunk_generation(chunk_of(block_of(origin))) ||
         !ctx.final_ids() || !ctx.can_spawn_linked(loaded.size()) || e.uuid == entity::Uuid{}) return;
     for (auto& ammo : loaded) {
         if (ammo.count != 1 || (ammo.item != items::arrow && ammo.item != items::tipped_arrow &&

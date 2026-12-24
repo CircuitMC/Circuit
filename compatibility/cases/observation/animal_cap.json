@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/sim/monster_spawn_cases.cpp",
+  "status": "passing",
+  "description": "Land animals around one player on a grass plain at noon: births only in every 400th tick, packs of at most four, distances of 24 to 128 blocks and no births once the cap of 10 is reached. The kinds and single draws are not compared."
+}

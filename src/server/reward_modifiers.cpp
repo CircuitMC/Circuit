@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "reward_program.hpp"
+#include <stdexcept>
 #include <limits>
 
 namespace circuit::server::rewards {
@@ -128,6 +129,8 @@ struct Program final : gameplay::ItemModifier {
             return s.item;
         } catch (const Unavailable&) {
             return {};
+        } catch (const std::logic_error&) {
+            return {};
         }
     }
 };
@@ -146,6 +149,9 @@ std::shared_ptr<const gameplay::ItemModifier> compile_item_modifier(
         program->body = compiler.modifier(node, 0);
         return program;
     } catch (const rewards::Unavailable&) {
+        return {};
+    } catch (const std::logic_error&) {
+        // A value of the pack that no component or number can hold.
         return {};
     }
 }

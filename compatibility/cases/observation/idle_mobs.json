@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/sim/despawn_cases.cpp",
+  "status": "passing",
+  "description": "Recordings of groups of 40 to 100 mobs of 77 kinds near one player: which kinds leave, beyond which distance, after how many idle turns, in the dark and in bright light, with and without AI. This case compares 20 of the kinds and tests/rules/hostile_despawn_cases.cpp the idle clock of 28. Single draws are not compared."
+}

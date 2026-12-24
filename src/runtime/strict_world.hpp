@@ -21,6 +21,7 @@
 #include <tuple>
 
 namespace circuit::runtime::detail {
+struct BlockProgramState;
 
 using contracts::BlockPos;
 using contracts::ChunkPos;
@@ -51,6 +52,9 @@ struct StrictLevel {
     bool tickets_changed{true};
     std::vector<ChunkPos> command_writes;
     std::vector<ChunkPos> temporary_borders;
+    // Columns whose entities started ticking in this tick's chunk stage.
+    // The entities already in them take their first turn in the next tick.
+    std::set<ChunkPos> raised;
     std::optional<std::vector<ChunkPos>> random_order;
     std::set<ChunkPos> entity_columns, block_entity_columns;
     void update_activity(ChunkPos pos);
@@ -144,6 +148,7 @@ public:
     std::vector<StorageUpdate> storage_updates;
     gameplay::StorageWriter store_number{};
     BlockInterpreter block_interpreter{};
+    gameplay::WorldGenerator::Handle world_generator{};
     const gameplay::StructurePrograms structure_programs;
     gameplay::PlacementBudget placement_budget{};
     std::vector<PlacementUpdate> placement_updates;
@@ -249,13 +254,17 @@ private:
         gameplay::AvatarPoses poses;
         gameplay::AttackHands hands;
         std::uint64_t next_root{};
-        std::set<PlayerKey> pearl_returns;
+        // Each with the level of its login. A later command of the same
+        // batch can take the player elsewhere, but not the saved vehicle.
+        std::map<PlayerKey, DimensionId> pearl_returns;
         // The hook can outlive the socket until the level resumes.
         std::set<entity::Uuid> cut_lines;
     };
     void begin_tick(const ChangeFeed& changes);
     void commands(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes);
-    void scheduled(TickList list);
+    [[nodiscard]] BlockProgramState command_program();
+    std::uint64_t scheduled_functions();
+    void scheduled(TickList list, std::uint64_t index = 0);
     void update_levels(std::span<const gameplay::Ticket> before, bool arriving = false);
     void set_column_levels(ChunkPos, gameplay::ChunkLevels, bool temporary, gameplay::StructureBirth* = nullptr);
     void return_entities();
@@ -266,16 +275,26 @@ private:
     void block_events();
     // Entries stay in the UUID index while in transit. No command or
     // checkpoint is admitted between the two level phases.
-    std::vector<std::unique_ptr<Entity>> end_arrivals;
+    // The traveller, then the creatures riding it.
+    using Party = std::vector<std::unique_ptr<Entity>>;
+    std::vector<Party> end_arrivals;
     void tick_entities();
-    void accept_end_arrivals();
-    std::vector<std::pair<std::unique_ptr<Entity>, gameplay::detail::NetherTrip>> nether_arrivals;
-    void accept_nether_arrivals();
+    void accept_end_arrivals(std::vector<Presence>& later);
+    std::vector<std::pair<Party, gameplay::detail::NetherTrip>> nether_arrivals;
+    void accept_nether_arrivals(std::vector<Presence>& later);
     void publish_traveller(std::unique_ptr<Entity> item);
+    [[nodiscard]] Party take_party(EntityId id);
+    // The seated players of a party that arrives in a level whose avatars
+    // are still to take their turn go to `later`. They had theirs at home.
+    void publish_party(Party party, float turned, std::vector<Presence>* later = nullptr);
+    void change_level(EntityId id, bool& return_ready);
     void tick_block_entities();
 
     Tick now() const override;
     std::string_view biome_at(BlockPos pos) const override;
+    const gameplay::WorldGenerator* generator() const noexcept override { return world_generator.get(); }
+    std::optional<gameplay::ColumnBiomes> column_biomes(ChunkPos pos) const override;
+    void replace_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) override;
     BlockState load_block(BlockPos pos) override;
     void write_block(BlockPos pos, BlockState state) override;
     std::int32_t game_rule(std::string_view name) override;
@@ -402,6 +421,14 @@ private:
         return gameplay::RandomSequence::create(sequence_seed, hash, header.sequence_settings);
     }
     gameplay::RandomSequence& random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) override;
+    Sequences sequences() noexcept override {
+        return {&level(DimensionId::overworld).sequences, &header.sequence_settings, sequence_seed};
+    }
+    gameplay::FunctionSchedule* function_schedule() noexcept override {
+        return bundle().rules->id == contracts::portal_rules ? &header.schedule : nullptr;
+    }
+    std::vector<contracts::RunCommand> running{};
+    std::vector<contracts::RunCommand>* running_commands() noexcept override { return block_interpreter ? &running : nullptr; }
     gameplay::LevelRandom& level_random() override { return active().random; }
     std::uint32_t& random_tick_state() override { return active().random_tick; }
 

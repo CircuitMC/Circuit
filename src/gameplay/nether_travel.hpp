@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <algorithm>
 #include <circuit/gameplay/world_types.hpp>
 #include <functional>
 #include <optional>
@@ -25,6 +26,16 @@ using PortalReader = std::function<BlockState(BlockPos)>;
 // Search the inclusive square in the other dimension. Each interior
 // block is a candidate, even in a saved column. A large opening may
 // extend out of the search area and must still be measured in full.
+// A portal ticket loads three columns around its own, and none of them may
+// lie beyond the world border. Arrivals keep that distance from it.
+inline constexpr int arrival_edge = contracts::world_border - 3 * 16;
+[[nodiscard]] constexpr bool arrival_fits(BlockPos p) noexcept {
+    return p.x >= -arrival_edge && p.x < arrival_edge && p.z >= -arrival_edge && p.z < arrival_edge;
+}
+[[nodiscard]] constexpr BlockPos arrival_site(BlockPos p) noexcept {
+    return {std::clamp(p.x, -arrival_edge, arrival_edge - 1), p.y, std::clamp(p.z, -arrival_edge, arrival_edge - 1)};
+}
+
 class PortalSearch {
 public:
     PortalSearch(contracts::DimensionId destination, contracts::Vec3 position);
@@ -44,5 +55,5 @@ private:
 // perpendicular distance even when the center is outside the slab.
 [[nodiscard]] Vec3 gate_position(Vec3 feet, double width, double height,
                                  std::optional<NetherOpening> from, NetherOpening to);
-void nether_arrival(Entity& item, std::optional<NetherOpening> from, NetherOpening to);
+float nether_arrival(Entity& e, std::optional<NetherOpening> from, NetherOpening to);
 } // namespace circuit::gameplay::detail

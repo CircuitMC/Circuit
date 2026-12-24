@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/world_types.hpp>
 
 namespace circuit::gameplay {
@@ -24,15 +25,26 @@ inline constexpr std::int32_t legacy_walking_min_y = -64;
     return origin == flock_born || origin == egg_flock;
 }
 
-// An animal subject to gravity can fall below the terrain without leaving the horizontal
-// column. The v15 rule and origin are verified at admission.
-// Keep the regular restore safety bound and the old stationary interval.
-[[nodiscard]] inline bool valid_animal_height(const Entity& e, contracts::WorldShape shape) noexcept {
-    if (shape.contains_position_y(e.position.y)) return true;
-    return e.position.y < shape.min_y && e.position.y >= shape.min_y - 131072.0 &&
-           e.has_breeding_activity() &&
-           (e.animal().activity.origin == animal::BreedOrigin::born || e.animal().activity.walking()) &&
-           !e.animal().no_gravity && !e.on_ground;
+// A walking adult that an egg, a cage or a trial creates, or that shearing
+// leaves behind. Outside the Overworld every source shares the two local
+// profiles, whatever its origin at home.
+[[nodiscard]] constexpr animal::BreedOrigin local_origin(EntityKind kind, contracts::DimensionId level,
+                                                         animal::BreedOrigin home) noexcept {
+    if (level == contracts::DimensionId::overworld) return home;
+    return kind == EntityKind::cow ? animal::BreedOrigin::egg_cow : animal::BreedOrigin::egg_flock;
+}
+
+// The heights that a running or restored world accepts for an animal: those of
+// every entity. The rules before v15 had no command that moves an animal.
+// There only one that moves by itself leaves the build limits: thrown above
+// the ceiling, or falling below the floor.
+[[nodiscard]] inline bool valid_animal_height(const Entity& e, const contracts::VersionBundle& bundle,
+                                              const contracts::WorldShape& shape) noexcept {
+    const auto y = e.position.y;
+    if (entity_level(bundle, shape, y)) return true;
+    if (y < entity_floor(shape) || y >= entity_ceiling(shape) || !e.has_breeding_activity() ||
+        (e.animal().activity.origin != animal::BreedOrigin::born && !e.animal().activity.walking())) return false;
+    return y >= shape.min_y || (!e.animal().no_gravity && !e.on_ground);
 }
 
 } // namespace circuit::gameplay

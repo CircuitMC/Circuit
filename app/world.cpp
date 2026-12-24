@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../src/server/block_interpreter.hpp"
+#include "../src/server/world_generator.hpp"
 #include "world.hpp"
 #include "../src/server/anvil_experiment.hpp"
 #include "../src/server/anvil_density.hpp"
@@ -175,6 +176,23 @@ std::optional<gameplay::StructureSettings> read_structure_prefix(protocol::Reade
     return settings;
 }
 
+// Prefix 300 precedes all others: the generator revision of a world whose
+// columns come from a generator. A world without it keeps the original one.
+constexpr std::int32_t revision_prefix = 300;
+
+template <class Prefix>
+bool read_revision(protocol::Reader& r, Prefix& prefix, server::GeneratorRevision& revision,
+                   server::GeneratorRevision newest) {
+    if (prefix != revision_prefix) return true;
+    const auto saved = r.varint();
+    if (!saved || *saved <= static_cast<std::int32_t>(server::GeneratorRevision::original) ||
+        *saved > static_cast<std::int32_t>(newest))
+        return false;
+    revision = static_cast<server::GeneratorRevision>(*saved);
+    prefix = r.varint();
+    return true;
+}
+
 bool fits_generator(const gameplay::StructureSettings& settings, bool noise,
                     const std::optional<gameplay::VoidPreset>& empty) {
     if (noise) return !settings.inherit_flat && settings.flat_sets.empty();
@@ -189,7 +207,8 @@ std::vector<std::byte> encode(std::int32_t floor, BlockPos spawn, std::uint64_t 
                               const std::optional<gameplay::FlatTree>& trees = {}, float angle = 0.f,
                               std::string_view preset = {}, const gameplay::Terrain::Handle& terrain = {},
                               bool habitat = false, bool independent = false, bool bonus_chest = false,
-                              const gameplay::StructureSettings& structures = {}) {
+                              const gameplay::StructureSettings& structures = {},
+                              server::GeneratorRevision revision = server::GeneratorRevision::original) {
     if (admission > INT64_MAX || ticket > INT32_MAX) throw std::overflow_error("world counters exhausted");
     protocol::Writer w;
     if (trees && (!typed || layers.empty() || empty || fingerprint == "none" || !experiment.empty()))
@@ -201,6 +220,11 @@ std::vector<std::byte> encode(std::int32_t floor, BlockPos spawn, std::uint64_t 
             throw std::logic_error("inconsistent empty world settings");
     } else if (biome != "minecraft:plains" && layers.empty())
         throw std::logic_error("missing flat layers for saved biome");
+    if (revision != server::GeneratorRevision::original) {
+        if (!typed || (!terrain && (!structures.generate || structures.flat_sets.empty())))
+            throw std::logic_error("a generator revision without a generator");
+        w.varint(revision_prefix).varint(static_cast<std::int32_t>(revision));
+    }
     // Prefix 26 retains a disabled source's set list as well. References
     // in existing columns have their own independent checkpoint format.
     const bool staged = staged_structures(terrain);
@@ -300,7 +324,17 @@ void restore_import_clock(gameplay::WorldDump& state) {
 }
 
 void check_items(const server::Wire& wire, const storage::Recovery& recovery, const gameplay::GameData* game) {
-    const auto check = [&](const ComponentPatch& patch) {
+    // A counter that an item's own damage field cannot hold stays among the
+    // components (items::split_damage): a zero on an item that has none, or
+    // more than the item's limit. The codec reads the damage apart.
+    const auto damage = wire.components().type_id("damage");
+    const auto check = [&](ComponentPatch patch) {
+        if (std::ranges::contains(patch.added(), damage, &ComponentPatch::Added::type)) {
+            std::vector<ComponentPatch::Added> rest;
+            for (const auto& entry : patch.added()) if (entry.type != damage) rest.push_back(entry);
+            const auto removed = patch.removed();
+            patch = ComponentPatch::make(patch.protocol(), std::move(rest), {removed.begin(), removed.end()}, patch.typed());
+        }
         if (patch.empty()) return;
         const auto components = wire.components().check(patch, wire.component_context());
         if (!components) throw std::runtime_error("saved item components: " + components.error());
@@ -449,6 +483,8 @@ std::expected<gameplay::Terrain::Handle, std::string> World::recover_terrain(con
         return std::unexpected("spatial recovery needs the original world settings and data packs");
     protocol::Reader r(it->second);
     auto version = r.varint();
+    auto revision = server::GeneratorRevision::original;
+    if (!read_revision(r, version, revision, config_.newest_generator)) return std::unexpected("unknown generator revision");
     bool staged{};
     if (version == 26) {
         const auto settings = read_structure_prefix(r, &staged);
@@ -509,7 +545,7 @@ std::expected<gameplay::Terrain::Handle, std::string> World::recover_terrain(con
     // A fixed-plains profile needs climate and carver data even when
     // it has no per-section biome grid. Keep the grid check independent.
     const bool definitions = version != 15 || bundle_.rules->id == portal_rules;
-    auto resolved = server::read_spatial_preset(bundle_, *data_->packs, *name, header.seed, definitions, ties, staged);
+    auto resolved = server::read_spatial_preset(bundle_, *data_->packs, *name, header.seed, definitions, ties, staged, revision);
     if (resolved && staged_structures(*resolved) != staged)
         return std::unexpected("saved spatial structure stage is missing");
     if (resolved && populated && !(*resolved)->has_population())
@@ -534,7 +570,10 @@ std::expected<gameplay::StructureProgram::Handle, std::string> World::recover_st
         bundle_.rules->id != portal_rules || config_.packs.packs.empty() || !config_.builtin_pack.empty())
         return std::unexpected("compact structures require the original external world settings");
     protocol::Reader r(it->second);
-    if (r.varint() != 26) return std::unexpected("missing compact structure source");
+    auto prefix = r.varint();
+    auto revision = server::GeneratorRevision::original;
+    if (!read_revision(r, prefix, revision, config_.newest_generator)) return std::unexpected("unknown generator revision");
+    if (prefix != 26) return std::unexpected("missing compact structure source");
     const auto settings = read_structure_prefix(r);
     if (!settings || !settings->generate || settings->inherit_flat || settings->flat_sets.empty())
         return std::unexpected("invalid compact structure selection");
@@ -577,7 +616,7 @@ std::expected<gameplay::StructureProgram::Handle, std::string> World::recover_st
     if (!data_->packs || *identity != data_->fingerprint())
         return std::unexpected("compact structures require the original data packs");
     return server::flat_structure_program(bundle_, header.seed, *data_->packs, biome, *floor + 1,
-                                          settings->flat_sets, layers);
+                                          settings->flat_sets, layers, revision);
 }
 
 void World::select_data(gameplay::ClimateTies ties, bool stage_structures) {
@@ -607,7 +646,8 @@ void World::select_data(gameplay::ClimateTies ties, bool stage_structures) {
             config_.flat_layers = std::move(*layers);
         } else {
             if (!config_.flat_layers.empty()) throw std::invalid_argument(layers.error());
-            auto terrain = server::read_spatial_preset(bundle_, *data_->packs, density_preset_, config_.seed, true, ties, stage_structures);
+            auto terrain = server::read_spatial_preset(bundle_, *data_->packs, density_preset_, config_.seed, true, ties, stage_structures,
+                                                       revision_);
             if (!terrain) throw std::invalid_argument(layers.error() + " / " + terrain.error());
             terrain_ = config_.omit_pristine_columns ? gameplay::Terrain::cache_columns(std::move(*terrain))
                                                       : std::move(*terrain);
@@ -638,7 +678,7 @@ void World::select_structures(std::string_view fingerprint) {
                 selected[static_cast<std::size_t>(level)] = field->structures();
                 continue;
             }
-            auto pass = server::spatial_structure_program(bundle_, config_.seed, *data_->packs, terrain_, level);
+            auto pass = server::spatial_structure_program(bundle_, config_.seed, *data_->packs, terrain_, level, revision_);
             if (!pass) throw std::invalid_argument(pass.error());
             selected[static_cast<std::size_t>(level)] = std::move(*pass);
         }
@@ -650,7 +690,7 @@ void World::select_structures(std::string_view fingerprint) {
         !data_->packs || config_.packs.packs.empty() || fingerprint == "none" || fingerprint != data_->fingerprint())
         throw std::invalid_argument("structure generation requires the original flat layers, sets and external pack");
     auto selected = server::flat_structure_program(bundle_, config_.seed, *data_->packs, config_.flat_biome,
-        flat_surface(bundle_, config_.flat_layers) + 1, structures_.flat_sets, config_.flat_layers);
+        flat_surface(bundle_, config_.flat_layers) + 1, structures_.flat_sets, config_.flat_layers, revision_);
     if (!selected) throw std::invalid_argument(selected.error());
     programs_.front() = std::move(*selected);
 }
@@ -660,6 +700,9 @@ runtime::EngineOptions World::options() const {
     result.data = data_->game;
     result.store_number = server::storage_edit::assign;
     result.block_interpreter = server::command_interpreter(*data_);
+    if (!generator_ && data_->packs && bundle_.rules->id == portal_rules)
+        generator_ = server::world_generator(bundle_, *data_->packs, terrain_, config_.seed);
+    result.generator = generator_;
     result.flat_tree = flat_tree_;
     result.structure_programs = programs_;
     result.native_plains_habitat = config_.passive_spawning.value_or(false);
@@ -716,6 +759,7 @@ World::World(const Config& config, Open mode, const server::ServerData* data)
     } else {
         creating_ = directory_ != nullptr;
         density_preset_.swap(config_.density_preset);
+        if (bundle_.rules->id == portal_rules) revision_ = config_.newest_generator;
         select_data(gameplay::ClimateTies::column, config_.generate_structures.value_or(false));
         if (config_.passive_spawning.value_or(false) && !density_preset_.empty() &&
             (!terrain_ || !terrain_->has_population()))
@@ -748,6 +792,7 @@ World::World(const Config& config, Open mode, const server::ServerData* data)
         structures_ = {config_.generate_structures.value_or(false), false, config_.structure_sets,
                        config_.scalar_structure_set};
         select_structures(data_->fingerprint());
+        if (!terrain_ && !programs_.front()) revision_ = server::GeneratorRevision::original;
         if (bonus_chest_) {
             // Identically seeded fresh worlds may have different chest
             // locations and loot. Only the saved layout is authoritative.
@@ -788,6 +833,9 @@ void World::restore(storage::Recovery& recovery, bool play) {
     if (const auto it = extras_.find(metadata); it != extras_.end()) {
         protocol::Reader r(it->second);
         auto v = r.varint();
+        if (!read_revision(r, v, revision_, config_.newest_generator) ||
+            (revision_ != server::GeneratorRevision::original && bundle_.rules->id != portal_rules))
+            throw std::runtime_error("unknown generator revision");
         if (v == 26) {
             auto settings = read_structure_prefix(r, &staged);
             if (bundle_.rules->id != portal_rules || !settings)
@@ -927,6 +975,9 @@ void World::restore(storage::Recovery& recovery, bool play) {
             !fits_generator(structures_, !density_preset_.empty(), empty)))
             throw std::runtime_error("structure selection does not fit the generator");
         if (r.remaining()) throw std::runtime_error("trailing server metadata");
+        if (revision_ != server::GeneratorRevision::original && !spatial &&
+            (!structures_.generate || structures_.flat_sets.empty()))
+            throw std::runtime_error("a generator revision without a generator");
         config_.floor_y = *floor;
         spawn_ = {*x, *y, *z};
         if (independent_spawn_ && ((!trees && density_preset_.empty()) || !typed_ || !within_border(spawn_) ||
@@ -1186,7 +1237,7 @@ void World::update_metadata(std::uint64_t next_ticket) {
     extras_[metadata] = encode(config_.floor_y, spawn_, commands_.next_admission(), next_ticket,
                                data_->fingerprint(), typed_, config_.flat_layers, config_.flat_biome, config_.builtin_pack,
                                config_.void_preset, flat_tree_, spawn_angle_, density_preset_, terrain_,
-                               config_.passive_spawning.value_or(false), independent_spawn_, bonus_chest_, structures_);
+                               config_.passive_spawning.value_or(false), independent_spawn_, bonus_chest_, structures_, revision_);
 }
 
 void World::save(std::uint64_t next_ticket, SavePoint point, ForcedSaves selection) {
@@ -1294,9 +1345,9 @@ World::FrozenBatch World::frozen_batch() const {
         const auto* block = contracts::get_if<PlayerUse>(&body);
         const auto* bucket = contracts::get_if<PlayerUseItem>(&body);
         const bool ignite = contracts::holds_alternative<PlayerIgniteCreeper>(body);
-        // Summons share the normal entity publication boundary, with
+        // Summons and world operations share the normal entity publication boundary, with
         // or without stores. A frozen prefix cannot publish them early.
-        if (const auto* receipt = contracts::get_if<StoredPlacement>(&body); receipt && (receipt->summon || !receipt->actors.empty())) return false;
+        if (const auto* receipt = contracts::get_if<StoredPlacement>(&body); receipt && (receipt->summon || receipt->operation || !receipt->actors.empty())) return false;
         const bool placement = contracts::holds_alternative<StoredPlacement>(body);
         const bool reveal = contracts::holds_alternative<ResolveLoot>(body);
         const auto* statistic = contracts::get_if<PlayerStatistic>(&body);
@@ -1563,6 +1614,7 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
         throw std::invalid_argument("experimental-passive-spawning is only available for new native worlds");
     if (config.world.empty()) throw std::invalid_argument("import requires --world");
     const auto& bundle = config.bundle();
+    const auto revision = bundle.rules->id == portal_rules ? config.newest_generator : server::GeneratorRevision::original;
     check_selection(config, bundle, data);
     disjoint(source, config.world);
     check_directory(config.world, true);
@@ -1620,12 +1672,13 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
             // a generator as the source of a staged reconstruction.
             const bool request = imported->report.structures.generate && !imported->report.bonus_chest;
             auto terrain = server::read_spatial_preset(bundle, *data.packs, config.density_preset,
-                imported->report.seed, true, gameplay::ClimateTies::column, request);
+                imported->report.seed, true, gameplay::ClimateTies::column, request, revision);
             if (!terrain && request) {
                 imported->report.notes.push_back("Preserved a generator without activating its structure stage. " +
                                                  terrain.error());
                 terrain = server::read_spatial_preset(bundle, *data.packs, config.density_preset,
-                                                     imported->report.seed, true);
+                                                     imported->report.seed, true, gameplay::ClimateTies::column,
+                                                     false, revision);
             }
             if (!terrain) throw std::runtime_error(terrain.error());
             options.terrain = std::move(*terrain);
@@ -1706,10 +1759,12 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     runtime::server_engine_factory()(bundle, imported->report.seed, options, &imported->state);
     const auto radius = gameplay::game_rule_value(bundle, imported->state.game_rules, "spawnChunkRadius");
     (void)start_ticket(bundle, imported->report.spawn, radius);
+    const bool generates = options.terrain || (external && external->flat_structures() &&
+        imported->report.structures.generate && !imported->report.structures.flat_sets.empty());
     auto extra = encode(floor, generator_spawn, 1, next_ticket, data.fingerprint(), true, layers, biome,
                         config.builtin_pack, empty, options.flat_tree, generator_angle, config.density_preset,
                         options.terrain, false, independent, imported->report.bonus_chest,
-                        imported->report.structures);
+                        imported->report.structures, generates ? revision : server::GeneratorRevision::original);
     std::optional<storage::FlatColumns> profile;
     // The first conversion checkpoint uses the same source as later saves.
     // External region files and edited biome palettes are never treated as
@@ -1720,7 +1775,8 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     if (profile && external && external->flat_structures() && data.packs &&
         imported->report.structures.generate && !imported->report.bonus_chest) {
         auto generated = server::flat_structure_program(bundle, imported->report.seed, *data.packs, biome,
-            flat_surface(bundle, layers) + 1, imported->report.structures.flat_sets, layers);
+            flat_surface(bundle, layers) + 1, imported->report.structures.flat_sets, layers,
+            revision);
         // A round trip without subsequent play is valid for a pack we
         // can preserve exactly even if we cannot regenerate its columns.
         if (generated) profile->structures = std::move(*generated);

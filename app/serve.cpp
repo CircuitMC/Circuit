@@ -80,7 +80,7 @@ void serve(const Config& config, bool read_console) {
              .player_data = true, .storage = true, .entity_data = true, .advancements = true,
              .loot = listener.data && listener.data->game && !listener.data->game->reward_tables.empty(), .locate = true, .teams = true,
              .criteria = true, .minecart_improvements = listener.data && listener.data->experiment() == "minecart_improvements", .dialogs = true, .waypoints = true,
-             .transfer = true, .administration = true, .permission = level});
+             .transfer = true, .administration = true, .operations = true, .permission = level});
     };
     const auto menu = menu_for(4);
     Sessions::Config options{
@@ -122,6 +122,7 @@ void serve(const Config& config, bool read_console) {
         .op_level = config.op_level,
         .local_operators = config.offline && (config.address == "127.0.0.1" || config.address == "::1"),
     };
+    options.presentation_fault = [](std::string_view report) { std::cerr << report << std::endl; };
     // Each permission level shares immutable wire bytes and the same
     // filtered command graph for help. No rebuild is needed on promotion.
     for (std::uint8_t level : {0, 2, 3}) {

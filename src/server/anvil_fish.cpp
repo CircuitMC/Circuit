@@ -3,6 +3,7 @@
 #include "anvil_living_fields.hpp"
 #include "anvil_animals.hpp"
 #include "anvil_tags.hpp"
+#include <circuit/gameplay/entity_height.hpp>
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -33,7 +34,7 @@ std::optional<std::string_view> fault(const Entity& e, const VersionBundle& bund
         level != DimensionId::overworld) return "species, dimension or release";
     if (!e.id.value || !e.seeded || e.uuid == entity::Uuid{} || e.returns || gameplay::entity_payload_fault(e))
         return "identity or invalid live fields";
-    if (!contracts::within_border(e.position) || !bundle.shape(level).contains_position_y(e.position.y) ||
+    if (!contracts::within_border(e.position) || !gameplay::entity_level(bundle, bundle.shape(level), e.position.y) ||
         e.fall_distance > 131072. + bundle.shape(level).height + 4096. ||
         (bundle.protocol == 769 && e.fall_distance != static_cast<float>(e.fall_distance)))
         return "position or fall distance";

@@ -1,0 +1,93 @@
+# cond, Java 1.21.8, official server, 2026-12-23
+> tp @s 0.5 -60 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> scoreboard objectives add S dummy
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"S"},text:"S"}]}]}
+> scoreboard players set @s S 5
+< {translate:"commands.scoreboard.players.set.success.single",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"S"},text:"S"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":5}]}
+> setblock 2 -60 3 chest
+< {translate:"commands.setblock.success",with:[2,-60,3]}
+> setblock 4 -60 3 command_block{Command:"say a"}
+< {translate:"commands.setblock.success",with:[4,-60,3]}
+> execute if score @s S matches 5
+< {translate:"commands.execute.conditional.pass"}
+> execute if score @s S matches 6
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute unless score @s S matches 5
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute unless score @s S matches 6
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 2 -60 3 chest
+< {translate:"commands.execute.conditional.pass"}
+> execute if block 2 -60 3 stone
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute unless block 2 -60 3 stone
+< {translate:"commands.execute.conditional.pass"}
+> execute if loaded 2 -60 3
+< {translate:"commands.execute.conditional.pass"}
+> execute if dimension overworld
+< {translate:"commands.execute.conditional.pass"}
+> execute if dimension the_nether
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @a[name=nobody] run say hi
+> execute if score @s S matches 6 run say hi
+> execute as @a[name=nobody] if score @s S matches 6
+> execute at @s if score @s S matches 5 if block 2 -60 3 stone
+> data merge block 4 -60 3 {}
+< {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
+> data merge block 4 -60 3 {Command:"say a"}
+< {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
+> data merge block 4 -60 3 {Command:"say b"}
+< {translate:"commands.data.block.modified",with:[4,-60,3]}
+> data modify block 4 -60 3 Command set value "say b"
+< {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
+> data modify block 4 -60 3 Command set value "say c"
+< {translate:"commands.data.block.modified",with:[4,-60,3]}
+> data remove block 4 -60 3 nope
+< {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
+> data merge block 0 -60 3 {}
+< {color:"red",extra:[{translate:"commands.data.block.invalid"}],text:""}
+> execute if score @s S matches 5 if block 2 -60 3 stone
+> execute if score @s S matches 5 unless block 2 -60 3 stone
+< {translate:"commands.execute.conditional.pass"}
+> execute if score @s S matches 5 if score @s S matches 6
+> execute at @s if entity @e[type=cow]
+> execute if entity @e[type=cow]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if score @s S matches 5 if entity @e[type=cow]
+> execute positioned 0 0 0 if block 2 -60 3 stone
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute in overworld if block 2 -60 3 stone
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute align xyz if entity @e[type=cow]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @s if data storage t:x nope
+> execute if data storage t:x nope
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute as @s if block 2 -60 3 stone
+> execute as @s if block 2 -60 3 chest
+< {translate:"commands.execute.conditional.pass"}
+> execute as @s run data merge block 4 -60 3 {}
+> execute positioned 0 0 0 run data merge block 4 -60 3 {}
+< {color:"red",extra:[{translate:"commands.data.merge.failed"}],text:""}
+> execute if score @s S matches 5 run data merge block 4 -60 3 {}
+> execute store result score @s S if block 2 -60 3 stone
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute store result score @s S as @s if block 2 -60 3 stone
+> execute as @s if items entity @s weapon stone
+> execute if items entity @s weapon stone
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if blocks 0 -60 0 1 -60 1 0 -50 0 all
+< {translate:"commands.execute.conditional.pass_count",with:[4]}
+> execute as @s if blocks 0 -60 0 1 -60 1 0 -50 0 all
+< {translate:"commands.execute.conditional.pass_count",with:[4]}
+> execute facing 0 0 0 if block 2 -60 3 stone
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute anchored eyes if block 2 -60 3 stone
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute rotated as @s if block 2 -60 3 stone
+> execute positioned as @s if block 2 -60 3 stone
+> execute facing entity @s feet if block 2 -60 3 stone
+> execute positioned over motion_blocking if block 2 -60 3 stone
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute on passengers if block 2 -60 3 stone

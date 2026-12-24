@@ -145,7 +145,7 @@ CIRCUIT_TEST("the command inventory work limit counts every player in every fork
             "the full Cartesian product is charged before writes");
 }
 
-CIRCUIT_TEST("configured spawners require a complete single-species command in the v15 overworld") {
+CIRCUIT_TEST("configured spawners require a complete single-species command in v15") {
     constexpr auto shape = R"({SpawnData:{entity:{id:"minecraft:cow"}},Delay:1s,MinSpawnDelay:200s,MaxSpawnDelay:200s,SpawnCount:4s,SpawnRange:4s,RequiredPlayerRange:16s,MaxNearbyEntities:6s})";
     const std::string command = std::string("setblock 14 -59 6 spawner") + shape;
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
@@ -157,8 +157,16 @@ CIRCUIT_TEST("configured spawners require a complete single-species command in t
             require(!server::enqueue_placement(server::command_words(text), {}, h.bundle, h.queue, dimension) &&
                     !h.queue.size() && first == h.queue.next_admission(), text);
         };
-        reject(command, DimensionId::the_nether);
-        reject(command, DimensionId::the_end);
+        const auto accept = [&](const std::string& text, DimensionId dimension) {
+            require(server::enqueue_placement(server::command_words(text), {}, h.bundle, h.queue, dimension), text);
+            const auto writes = h.queue.drain();
+            require(writes.size() == 1 && writes.front().dimension == dimension &&
+                    contracts::get<SetBlock>(writes.front().body).spawner, "a cage in its own dimension");
+        };
+        const std::string high = std::string("setblock 14 64 6 spawner") + shape;
+        accept(high, DimensionId::the_nether);
+        accept(high, DimensionId::the_end);
+        reject(command, DimensionId::the_nether); // below its lowest block
         reject(std::string("fill 14 -59 6 14 -59 6 spawner") + shape);
         reject(std::string("setblock 14 -59 6 stone") + shape);
         reject(command + " replace");
@@ -197,12 +205,32 @@ CIRCUIT_TEST("configured spawners require a complete single-species command in t
             require(!server::enqueue_placement(server::command_words(command), {}, bundle, h.queue) && !h.queue.size(),
                     "old inputs cannot carry cage data");
         }
+        const auto plan = [&](const std::string& text) -> std::optional<SetBlock> {
+            if (!server::enqueue_placement(server::command_words(text), {}, h.bundle, h.queue, level)) return {};
+            return contracts::get<SetBlock>(h.queue.drain().at(0).body);
+        };
+        const auto mixed = plan(R"(setblock 14 -59 6 spawner{Delay:3s,SpawnData:{entity:{id:cow}},SpawnPotentials:[{weight:1,data:{entity:{id:pig}}},{weight:3,data:{entity:{id:"minecraft:zombie",IsBaby:1b,NoAI:1b},custom_spawn_rules:{block_light_limit:[0,7],sky_light_limit:{min_inclusive:2,max_inclusive:9}}}}]})");
+        require(mixed && mixed->spawner == PassiveSpawner{AnimalSpecies::cow, 3, 200, 800, 4, 6, 16, 4} && mixed->plan &&
+                mixed->plan->current.creature.id == "minecraft:cow" && mixed->plan->potentials.size() == 2, "candidates and defaults");
+        const auto& last = mixed->plan->potentials[1];
+        require(last.weight == 3 && last.data.creature.baby && last.data.creature.no_ai &&
+                last.data.light == contracts::cage_plan::LightRule{0, 7, 2, 9}, "data and light of a candidate");
+        const auto open = plan(R"(setblock 14 -59 6 spawner{SpawnPotentials:[{weight:1,data:{entity:{id:pig}}}]})");
+        require(open && open->plan && !open->plan->drawn() && open->spawner->species == AnimalSpecies::pig, "drawn at the first pulse");
+        for (const auto* bad : {"{SpawnPotentials:[]}", "{SpawnPotentials:[{weight:0,data:{entity:{id:pig}}}]}",
+                                "{SpawnPotentials:[{weight:1,data:{entity:{id:warden}}}]}",
+                                "{SpawnPotentials:[{weight:1,data:{entity:{id:pig,NoAI:1b}}}]}",
+                                "{SpawnPotentials:[{weight:1,data:{entity:{id:zombie,Health:7f}}}]}",
+                                "{SpawnPotentials:[{weight:1,data:{entity:{id:pig},custom_spawn_rules:{sky_light_limit:16}}}]}"})
+            reject(std::string("setblock 14 -59 6 spawner") + bad);
         for (auto kind : gameplay::spawner_kinds) {
             if (gameplay::animal_species(kind)) continue;
             auto expanded = command;
             expanded.replace(expanded.find("minecraft:cow"), std::string_view("minecraft:cow").size(), gameplay::entity_kind_name(kind));
-            reject(expanded, DimensionId::the_nether);
-            reject(expanded, DimensionId::the_end);
+            auto raised = expanded;
+            raised.replace(raised.find("-59"), 3, "64");
+            accept(raised, DimensionId::the_nether);
+            accept(raised, DimensionId::the_end);
             h.command(expanded);
             h.sessions.process(h.network, h.out, *h.engine);
             const auto writes = h.queue.drain();
@@ -244,8 +272,12 @@ CIRCUIT_TEST("spawner functions preserve properties, reject malformed resources 
                 h.queue.next_admission() == 15 && !h.queue.size(), "no partial writes on invalid input or capacity");
         h.queue = CommandQueue{4, 15};
         src.level = DimensionId::the_end;
-        require(!invoke("function probe:all") && !h.queue.size() && h.queue.next_admission() == 15,
+        require(!invoke("function probe:bad") && !h.queue.size() && h.queue.next_admission() == 15,
                 "a late cage cannot leak an earlier plain write in another dimension");
+        require(invoke("function probe:all").value().writes == 4 &&
+                std::ranges::all_of(h.queue.drain(), [&](const auto& c) { return c.dimension == src.level; }),
+                "cages of a function in the End");
+        h.queue = CommandQueue{4, 15};
         src.level = level;
         const auto report = invoke("function probe:all").value();
         const auto commands = h.queue.drain();
@@ -609,8 +641,11 @@ CIRCUIT_TEST("player conditions cannot invert invalid syntax, uncertain location
                           "execute at @a[sort=random] run setblock 1 2 3 stone", "execute at @s run", "execute at",
                           "execute unless entity @e", "execute unless entity @a[limit=0]",
                           "execute positioned 1 2 3 unless entity @s[distance=bad]",
-                          "execute if entity @s[name=offline] at @e run setblock 1 2 3 stone"})
+                          "execute if entity @s[name=offline] at @e[bad=1] run setblock 1 2 3 stone"})
             require(!invoke(line), line);
+        // Official servers read the rest and run it for nobody (tests/fixtures/commands/empt-*.txt).
+        require(invoke("execute if entity @s[name=offline] at @e run setblock 1 2 3 stone").value().reply == Reply::skipped &&
+                h.queue.next_admission() == next, "no source is left to ask for entities");
         require(invoke("execute positioned 1 2 3 unless entity @s[distance=1]").value().reply == Reply::passed,
                 "an explicit origin is now precise enough for distance tests");
         source.moving = true;
@@ -1560,7 +1595,7 @@ CIRCUIT_TEST("function score selectors observe earlier writes without exposing t
     pack.add("second", "execute if score @s[scores={S=3}] S matches 3 run scoreboard players add @s S 1\n"
                        "execute if entity @a[scores={S=4}] run scoreboard players add @a[scores={S=4}] S 2\n"
                        "scoreboard players get @p[scores={S=6}] S\n");
-    pack.add("bad", "scoreboard players set bob S 2\nscoreboard players add @a[scores={S=1,S=2}] S 1\n");
+    pack.add("bad", "scoreboard players set bob S 2\nscoreboard players add @a[scores={S=1,S}] S 1\n");
     pack.add("late", "setblock 1 2 3 stone\nscoreboard players reset @a[scores={S=10}]\n");
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto data = pack.load(version, portal_rules);

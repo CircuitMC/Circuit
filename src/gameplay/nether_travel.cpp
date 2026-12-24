@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "nether_travel.hpp"
+#include "entity_travel.hpp"
 #include "internal.hpp"
 #include <algorithm>
 #include <array>
@@ -53,13 +54,14 @@ PortalSearch::PortalSearch(contracts::DimensionId destination, Vec3 position) {
     const double scale = entering ? 0.125 : 8.;
     radius_ = entering ? 16 : 128;
     const auto horizontal = [scale](double n) {
-        constexpr double bound = 29'999'984.;
+        constexpr double bound = arrival_edge;
         return static_cast<int>(std::floor(std::clamp(n * scale, -bound, bound - 1.)));
     };
     target_ = {horizontal(position.x), static_cast<int>(std::floor(position.y)), horizontal(position.z)};
 }
 
 void PortalSearch::consider(BlockPos p) {
+    if (!arrival_fits(p)) return;
     if (std::abs(p.x - target_.x) > radius_ || std::abs(p.z - target_.z) > radius_) return;
     const auto key = [this](BlockPos a) {
         const auto dx = a.x - target_.x, dz = a.z - target_.z;
@@ -157,9 +159,14 @@ Vec3 gate_position(Vec3 p, double width, double height, std::optional<NetherOpen
         const auto corner = from->origin;
         const double x = p.x - corner.x, z = p.z - corner.z;
         const double offset = along == Direction::east ? x : z;
-        across = std::clamp((offset - width / 2) / (from->width - width), 0., 1.);
-        above = std::clamp((p.y - corner.y) / (from->height - height), 0., 1.);
-        depth = along == Direction::east ? z : x;
+        // A body that fills the opening comes out in its middle, or on its floor.
+        if (from->width > width) across = std::clamp((offset - width / 2) / (from->width - width), 0., 1.);
+        if (from->height > height) above = std::clamp((p.y - corner.y) / (from->height - height), 0., 1.);
+        // A fast body can be past the opening, and both official servers keep
+        // that distance. One moved further away since it touched the portal
+        // has to land in the columns the arrival ticket loads.
+        constexpr double reach = 32.;
+        depth = std::clamp(along == Direction::east ? z : x, -reach, reach);
     }
     const auto u = across * (to.width - width) + width / 2;
     const auto v = above * (to.height - height);
@@ -169,14 +176,20 @@ Vec3 gate_position(Vec3 p, double width, double height, std::optional<NetherOpen
         : Vec3{dest.x + depth, dest.y + v, dest.z + u};
 }
 
-void nether_arrival(Entity& item, std::optional<NetherOpening> from, NetherOpening to) {
-    item.position = gate_position(item.position, 0.25, 0.25, from, to);
-    if ((from ? from->along : Direction::east) != to.along) {
-        const auto velocity = item.velocity;
-        item.velocity = {-velocity.z, velocity.y, velocity.x};
-        item.item().rotation.yaw += 90.f;
+float nether_arrival(Entity& e, std::optional<NetherOpening> from, NetherOpening to) {
+    const auto box = entity_box(e);
+    auto feet = e.position;
+    if (from && travel::centered(e))
+        (from->along == Direction::east ? feet.z : feet.x) = (from->along == Direction::east ? from->origin.z : from->origin.x) + 0.5;
+    e.position = gate_position(feet, box.max_x - box.min_x, box.max_y - box.min_y, from, to);
+    const bool turned = (from ? from->along : Direction::east) != to.along;
+    if (turned) {
+        const auto velocity = e.velocity;
+        e.velocity = {-velocity.z, velocity.y, velocity.x};
+        travel::turn(e, 90.f);
     }
-    item.on_ground = false;
-    item.item().portal = {false, 300};
+    e.on_ground = false;
+    travel::start_cooldown(e);
+    return turned ? 90.f : 0.f;
 }
 } // namespace circuit::gameplay::detail

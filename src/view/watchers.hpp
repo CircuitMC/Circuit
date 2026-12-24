@@ -36,6 +36,7 @@ public:
     // the environmental packets, ahead of this tick's normal publish.
     void send_center(net::ConnId id, net::Outbox& out);
     void resend(net::ConnId id);
+    void resend(net::ConnId id, contracts::ChunkKey key);
     void leave(net::ConnId id);
 
     // Initial entity candidates come from exactly the snapshots sent to
@@ -50,9 +51,16 @@ public:
     // Once after each advance, also while paused to continue pending batches.
     // Stages packets in order. The service loop owns the flush.
     Changes publish(const runtime::Engine& engine, net::Outbox& out);
+    // Tells the watchers of a column about its new biomes.
+    void send_biomes(const runtime::Engine&, contracts::ChunkKey, net::Outbox&) const;
     [[nodiscard]] bool watching(net::ConnId id, contracts::ChunkKey key) const;
     [[nodiscard]] std::vector<net::ConnId> watchers(contracts::ChunkKey key) const;
     [[nodiscard]] std::vector<net::ConnId> watchers(contracts::ChunkKey key, std::uint32_t generation) const;
+
+    void tolerate(const server::Tolerance& tolerance) {
+        wire_.tolerate(tolerance);
+        chunks_.tolerate(tolerance);
+    }
 
 private:
     struct Observer {

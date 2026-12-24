@@ -414,7 +414,7 @@ void settle_components(const Kit& kit, ItemStack& stack) {
     require(close(kit, stack, parts));
 }
 
-Tag plain_text(const Json& v) {
+Tag plain_text(const Json& v, std::int32_t protocol) {
     const auto plain = [](const auto& self, const Json& node) -> bool {
         if (node.kind() == Json::Kind::array)
             return std::ranges::all_of(node.items(), [&](const Json& part) { return self(self, part); });
@@ -427,7 +427,7 @@ Tag plain_text(const Json& v) {
         return node.find("text") || node.find("translate") || node.find("keybind");
     };
     require(plain(plain, v));
-    return item_metadata::display_text(v);
+    return item_metadata::display_text(v, protocol);
 }
 
 Bytes Compiler::component_value(std::string_view name, const Json& value) {
@@ -435,7 +435,7 @@ Bytes Compiler::component_value(std::string_view name, const Json& value) {
     require(type && name != "damage");
     std::optional<Bytes> out;
     if (item_metadata::text(name) && name != "lore") {
-        out = item_metadata::text_value(codec, *type, plain_text(value), context, false);
+        out = item_metadata::text_value(codec, *type, plain_text(value, codec.protocol()), context, false);
     } else if (item_metadata::accepts(name) && name != "lore") {
         out = item_metadata::encode(codec, *type, literal(value), context);
     } else {
@@ -467,7 +467,7 @@ Modifier Compiler::edit(const Json& node, std::string_view kind, int depth) {
     if (kind == "set_lore") {
         fields(node, {"function", "conditions", "lore", "mode", "offset", "size", "entity"});
         std::vector<Tag> lines;
-        for (const auto& line : array(field(node, "lore"))) lines.push_back(plain_text(line));
+        for (const auto& line : array(field(node, "lore"))) lines.push_back(plain_text(line, codec.protocol()));
         return [parts, lines = std::move(lines), join = splice(node)](Draw&, Draft& s) {
             std::vector<Tag> lore;
             if (const auto old = component_of(*parts, s.item, "lore")) {
@@ -568,7 +568,7 @@ Modifier Compiler::edit(const Json& node, std::string_view kind, int depth) {
         std::vector<Filterable<Tag>> pages;
         for (const auto& v : array(field(node, "pages")))
             pages.push_back(filterable<Tag>(v, [&](const Json& page) {
-                return written ? plain_text(page) : Tag::string(words(page));
+                return written ? plain_text(page, codec.protocol()) : Tag::string(words(page));
             }));
         return [parts, written, pages = std::move(pages), join = splice(node)](Draw&, Draft& s) {
             const auto name = written ? "written_book_content" : "writable_book_content";

@@ -7,6 +7,7 @@
 #include "monster_habitat.hpp"
 #include "passive_spawn.hpp"
 #include "zombie.hpp"
+#include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/spawner.hpp>
@@ -15,11 +16,6 @@
 
 namespace circuit::gameplay::detail::trial_rules {
 namespace {
-
-std::optional<EntityKind> creature(std::string_view id) {
-    for (auto kind : spawner_kinds) if (entity_kind_name(kind) == id) return kind;
-    return {};
-}
 
 bool alive(const Entity& e) {
     if (e.returns) return false;
@@ -50,24 +46,6 @@ std::vector<physics::Aabb> occupied(RuleContext& ctx, BlockPos pos) {
     return result;
 }
 
-bool gear(RuleContext& ctx, Entity& actor, const Spawn& spawn) {
-    if (spawn.equipment.empty()) return true;
-    if (!actor.undead_family()) return false;
-    auto rolled = draw(ctx, contracts::block_of(actor.position), spawn.equipment);
-    if (!rolled) return false;
-    auto profile = actor.undead().loadout.get();
-    for (const auto& item : rolled->items) {
-        const auto* worn = equipment::wearable(item.item);
-        const auto slot = worn ? std::to_underlying(worn->slot) : 0;
-        if (slot >= static_cast<int>(profile.equipment.size())) return false;
-        profile.equipment[slot] = item;
-        profile.drop_chances[slot] = spawn.drop_chance;
-    }
-    if (!profile.compatible(ctx.bundle().protocol) || !actor.undead().loadout.set(std::move(profile))) return false;
-    rolled->commit(ctx);
-    return true;
-}
-
 bool initialize(RuleContext& ctx, Entity& e, const Spawn& spawn, const std::vector<physics::Aabb>& others) {
     const bool plain = !spawn.position && !spawn.size && !spawn.no_ai && !spawn.no_gravity &&
                        !spawn.persistent && !spawn.silent && !spawn.baby;
@@ -84,12 +62,22 @@ bool initialize(RuleContext& ctx, Entity& e, const Spawn& spawn, const std::vect
         if (spawn.no_ai || spawn.no_gravity || spawn.silent || !animal::grass_site(ctx, {*species, 0, e.position}, others))
             return false;
         auto& p = e.animal();
-        p.activity.origin = e.kind == EntityKind::cow ? animal::BreedOrigin::cage_cow : animal::BreedOrigin::cage_flock;
-        p.activity.yaw = 360.f * ctx.random_float();
-        if (spawn.baby) p.timers.age = -24000;
+        const auto yaw = 360.f * ctx.random_float();
         if (e.kind == EntityKind::chicken) p.timers.egg_lay_time = 6000 + ctx.random_int(6000);
-        if (!e.set_animal_name({}, false, true)) return false;
-        return true;
+        if (spawn.baby) {
+            // Like the child of a configured egg, it starts with the state
+            // of a birth. No walking adult profile admits a negative age.
+            p.activity.origin = animal::BreedOrigin::born;
+            p.timers.age = -24000;
+            AnimalTraits traits;
+            traits.mobile = true;
+            traits.yaw = yaw;
+            return e.set_animal_traits(traits);
+        }
+        p.activity.origin = local_origin(e.kind, ctx.dimension(), e.kind == EntityKind::cow ? animal::BreedOrigin::cage_cow
+                                                                                         : animal::BreedOrigin::cage_flock);
+        p.activity.yaw = yaw;
+        return true; // every animal persists unless its traits say otherwise
     }
     if (e.fish_family() && !(holds_water_fluid(ctx.block(cell)) && holds_water_fluid(ctx.block(cell.relative(Direction::down))) &&
                              ctx.block(cell.relative(Direction::up)).is(BlockType::water))) return false;
@@ -150,6 +138,24 @@ void inspect(RuleContext& ctx, BlockPos pos, Spawner& s, bool remove) {
 }
 } // namespace
 
+bool gear(RuleContext& ctx, Entity& actor, const Spawn& spawn) {
+    if (spawn.equipment.empty()) return true;
+    if (!actor.undead_family()) return false;
+    auto rolled = draw(ctx, contracts::block_of(actor.position), spawn.equipment);
+    if (!rolled) return false;
+    auto profile = actor.undead().loadout.get();
+    for (const auto& item : rolled->items) {
+        const auto* worn = equipment::wearable(item.item);
+        const auto slot = worn ? std::to_underlying(worn->slot) : 0;
+        if (slot >= static_cast<int>(profile.equipment.size())) return false;
+        profile.equipment[slot] = item;
+        profile.drop_chances[slot] = spawn.drop_chance;
+    }
+    if (!profile.compatible(ctx.bundle().protocol) || !actor.undead().loadout.set(std::move(profile))) return false;
+    rolled->commit(ctx);
+    return true;
+}
+
 bool nearby_player(RuleContext& ctx, BlockPos pos, const Presence& p, int radius) {
     if (!in_range(pos, p, radius)) return false;
     const auto* a = viewer(ctx, p);
@@ -183,7 +189,7 @@ void remove_pack(RuleContext& ctx, BlockPos pos, Spawner& s) { inspect(ctx, pos,
 bool release_mob(RuleContext& ctx, BlockPos pos, Spawner& s, const Config& cfg, bool ominous) {
     if (!s.selected || s.mobs.size() >= contracts::trial::max_players || !ctx.can_spawn_linked(1)) return false;
     const auto& spawn = *s.selected;
-    const auto kind = creature(spawn.id);
+    const auto kind = spawner_kind(spawn.id);
     if (!kind || (*kind == EntityKind::happy_ghast && ctx.bundle().protocol != 772)) return false;
     Entity e(*kind);
     if (spawn.position) e.position = *spawn.position;

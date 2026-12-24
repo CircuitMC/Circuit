@@ -6,6 +6,7 @@
 #include "../server/item_argument.hpp"
 #include "../server/nested_argument.hpp"
 #include "../server/wire.hpp"
+#include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <algorithm>
 #include <array>
@@ -214,7 +215,7 @@ std::expected<contracts::SummonEntity, std::string_view> projectile_summon(
         return std::unexpected("commands.summon.failed");
     const auto point = summon_arguments::position(coordinates, source);
     if (!point || (!literal.empty() && coordinates.empty())) return std::unexpected("command.unknown.argument");
-    if (!contracts::within_border(*point) || !bundle.shape(level).contains_position_y(point->y))
+    if (!contracts::within_border(*point) || !gameplay::entity_level(bundle, bundle.shape(level), point->y))
         return std::unexpected("commands.summon.invalidPosition");
     contracts::SummonEntity actor{std::string(type.type), *point, {}};
     auto& shot = actor.projectile.emplace();
@@ -247,7 +248,7 @@ std::expected<contracts::SummonEntity, std::string_view> crystal_summon(
         return std::unexpected("commands.summon.failed");
     const auto point = summon_arguments::position(coordinates, source);
     if (!point || (!literal.empty() && coordinates.empty())) return std::unexpected("command.unknown.argument");
-    if (!contracts::within_border(*point) || !bundle.shape(level).contains_position_y(point->y))
+    if (!contracts::within_border(*point) || !gameplay::entity_level(bundle, bundle.shape(level), point->y))
         return std::unexpected("commands.summon.invalidPosition");
     contracts::SummonEntity actor{"minecraft:end_crystal", *point, {}};
     auto& gem = actor.crystal.emplace();
@@ -295,7 +296,7 @@ std::expected<contracts::SummonEntity, std::string_view> exhibit_summon(
     const auto point = summon_arguments::position(coordinates,source);
     constexpr auto invalid = std::unexpected(std::string_view{"command.unknown.argument"});
     if (!point || (!literal.empty() && coordinates.empty())) return invalid;
-    if (!contracts::within_border(*point) || !bundle.shape(level).contains_position_y(point->y))
+    if (!contracts::within_border(*point) || !gameplay::entity_level(bundle, bundle.shape(level), point->y))
         return std::unexpected("commands.summon.invalidPosition");
     contracts::SummonEntity actor{std::string(exhibit_types[std::to_underlying(*kind)]),*point,{}};
     auto& entry = actor.exhibit.emplace();
@@ -347,7 +348,7 @@ std::expected<contracts::SummonEntity, std::string_view> wall_summon(
     const auto point = summon_arguments::position(coordinates,source);
     constexpr auto invalid = std::unexpected(std::string_view{"command.unknown.argument"});
     if (!point || (!literal.empty() && coordinates.empty())) return invalid;
-    if (!contracts::within_border(*point) || !bundle.shape(level).contains_position_y(point->y))
+    if (!contracts::within_border(*point) || !gameplay::entity_level(bundle, bundle.shape(level), point->y))
         return std::unexpected("commands.summon.invalidPosition");
     contracts::SummonEntity actor{"minecraft:"+std::string(type),*point,{}};
     auto& mount = actor.hanging.emplace();
@@ -420,7 +421,7 @@ static std::expected<contracts::SummonEntity, std::string_view> stationary_summo
         return std::unexpected("commands.summon.failed");
     const auto point = summon_arguments::position(coordinates, source);
     if (!point || (!literal.empty() && coordinates.empty())) return std::unexpected("command.unknown.argument");
-    if (!contracts::within_border(*point) || !bundle.shape(level).contains_position_y(point->y))
+    if (!contracts::within_border(*point) || !gameplay::entity_level(bundle, bundle.shape(level), point->y))
         return std::unexpected("commands.summon.invalidPosition");
     contracts::SummonEntity actor{wire ? "minecraft:ominous_item_spawner" : "minecraft:evoker_fangs", *point, {}};
     if (eye) {
@@ -522,7 +523,7 @@ std::expected<contracts::SummonEntity, std::string_view> dragon_summon(
         return std::unexpected("commands.summon.failed");
     const auto point = summon_arguments::position(coordinates, source);
     if (!point || (!literal.empty() && coordinates.empty())) return std::unexpected("command.unknown.argument");
-    if (!contracts::within_border(*point) || !bundle.shape(level).contains_position_y(point->y))
+    if (!contracts::within_border(*point) || !gameplay::entity_level(bundle, bundle.shape(level), point->y))
         return std::unexpected("commands.summon.invalidPosition");
     contracts::SummonEntity actor{"minecraft:ender_dragon", *point, {}};
     auto& dragon = actor.dragon.emplace();
@@ -581,7 +582,7 @@ std::expected<contracts::SummonEntity, std::string_view> cart_summon(
         return std::unexpected("commands.summon.failed");
     const auto point = summon_arguments::position(coordinates, source);
     if (!point || (!literal.empty() && coordinates.empty())) return std::unexpected("command.unknown.argument");
-    if (!contracts::within_border(*point) || !bundle.shape(level).contains_position_y(point->y))
+    if (!contracts::within_border(*point) || !gameplay::entity_level(bundle, bundle.shape(level), point->y))
         return std::unexpected("commands.summon.invalidPosition");
     contracts::SummonEntity actor{std::string(boat.empty() ? id(kind) : boat), *point, {}};
     contracts::CartSummon cart;

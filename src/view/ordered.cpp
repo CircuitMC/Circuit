@@ -6,6 +6,9 @@
 #include <circuit/contracts/trial_event.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include "cart_sound.hpp"
+#include "sound_cue.hpp"
+#include "data_command.hpp"
+#include "player_label.hpp"
 #include "../server/cart_data.hpp"
 #include <circuit/contracts/enderman.hpp>
 #include <circuit/contracts/sign_event.hpp>
@@ -179,7 +182,7 @@ std::vector<EntityId> EntityView::visible(ConnId id) const {
 void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outbox& out, bool born,
                           std::vector<BirthUpdate>* family, const Entity* reward, const Shooter& shooter,
                           std::optional<float> offspring_head, std::optional<Conversion> conversion) {
-    if (conversion && (!born || (entity.kind != EntityKind::drowned && entity.kind != EntityKind::stray &&
+    if (conversion && (!born || (entity.kind != EntityKind::drowned && entity.kind != EntityKind::stray && entity.kind != EntityKind::zombie &&
                                  entity.kind != EntityKind::zombified_piglin) || reward || offspring_head || entity.tick_count))
         throw std::logic_error("invalid undead appearance");
     for (auto id : chunks_.watchers({dimension, chunk_of(block_of(entity.position))})) {
@@ -380,7 +383,10 @@ void Sessions::play_dried_ghast(const TraceRecord& e, net::Outbox& out) {
     const auto audience = nearby(at, 16, e.dimension);
     if (audience.empty()) return;
     protocol::Writer sound;
-    sound.varint(e.a == 4 ? 457 : e.a == 5 ? 458 : 459);
+    const auto cue = e.a == 4 ? sound_cue("", "block.dried_ghast.place") :
+                     e.a == 5 ? sound_cue("", "block.dried_ghast.place_in_water") :
+                                sound_cue("", "block.dried_ghast.transition");
+    sound.varint(cue.holder(bundle_.protocol));
     out.send(audience, out.share(wire_.consume_sound(sound.bytes(), at, 1.f, 1.f,
         static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::block)));
 }
@@ -586,7 +592,10 @@ void Sessions::mount_event(const TraceRecord& e, const runtime::Engine& engine,
                            net::Outbox& out, std::size_t& staged) {
     using enum TraceKind;
     if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) return;
-    if (!e.a && (e.kind < lead_tie || e.kind > knot_break))
+    // Knots and eggs that are blocks have a cell instead of an entity.
+    const bool block = (e.kind >= lead_tie && e.kind <= knot_break) || e.kind == frog_hatch ||
+                       e.kind == turtle_crack || e.kind == turtle_hatch || e.kind == sniffer_crack || e.kind == sniffer_hatch;
+    if (!e.a && !block)
         throw std::logic_error("missing mount identity");
     if (e.kind == mount_open) {
         if (auto it = online_.find({e.b, e.c}); it != online_.end()) {
@@ -662,56 +671,74 @@ void Sessions::mount_event(const TraceRecord& e, const runtime::Engine& engine,
     if (e.kind <= mount_equipment || e.kind == pig_boost || e.kind == strider_boost || e.kind == camel_pose) return;
     // Registry holders use the direct ID plus one. Saddle volume changed
     // when saddles became an equipment slot in the later release.
-    struct Cue { int first, second; float legacy, modern; };
+    struct Cue { SoundCue sound; float legacy, modern; };
     static constexpr Cue sounds[]{
-        {744, 770, 1, 1}, {740, 765, .8f, .8f}, {238, 240, 1, 1}, {749, 775, .5f, 1},
-        {741, 766, 1, 1}, {240, 242, .5f, 1}, {747, 773, .4f, .4f}, {235, 237, .8f, .8f},
-        {236, 238, 1, 1}, {241, 243, 1, 1}, {242, 244, 1, 1}, {0, 1728, 1, 1}, {0, 1142, 1, 1}
+        {sound_cue("entity.horse.eat"), 1, 1},
+        {sound_cue("entity.horse.angry"), .8f, .8f},
+        {sound_cue("entity.camel.eat"), 1, 1},
+        {sound_cue("entity.horse.saddle"), .5f, 1},
+        {sound_cue("entity.horse.armor"), 1, 1},
+        {sound_cue("entity.camel.saddle"), .5f, 1},
+        {sound_cue("entity.horse.jump"), .4f, .4f},
+        {sound_cue("entity.camel.dash"), .8f, .8f},
+        {sound_cue("entity.camel.dash_ready"), 1, 1},
+        {sound_cue("entity.camel.sit"), 1, 1},
+        {sound_cue("entity.camel.stand"), 1, 1},
+        {sound_cue("", "item.saddle.unequip"), 1, 1},
+        {sound_cue("", "entity.pig.saddle"), 1, 1}
     };
     constexpr auto base = std::to_underlying(horse_eat);
     static_assert(std::size(sounds) == std::to_underlying(pig_saddle) - base + 1);
     const auto sound = [&]() -> Cue {
-        if (e.kind == donkey_chest) return {445, 448, 1, 1};
-        if (e.kind == mule_chest) return {888, 926, 1, 1};
-        if (e.kind == llama_chest) return {811, 848, 1, 1};
-        if (e.kind == donkey_eat) return {447, 450, 1, 1};
-        if (e.kind == mule_eat) return {890, 928, 1, 1};
-        if (e.kind == llama_eat) return {813, 850, 1, 1};
-        if (e.kind == donkey_angry) return {444, 447, .8f, .8f};
-        if (e.kind == mule_angry) return {887, 925, .8f, .8f};
-        if (e.kind == llama_angry) return {810, 847, .8f, .8f};
-        if (e.kind == llama_spit) return {815, 852, 1, 1};
-        if (e.kind == llama_dress) return {817, 854, 1, 1};
-        if (e.kind == lead_tie) return {0, 839, 1, 1};
-        if (e.kind == lead_untie) return {0, 838, 1, 1};
-        if (e.kind == lead_snap) return {0, 840, 1, 1};
-        if (e.kind == lead_cut) return {0, 1297, 1, 1};
-        if (e.kind == knot_place) return {803, 839, 1, 1};
-        if (e.kind == knot_break) return {802, 838, 1, 1};
-        if (e.kind == ghast_harness) return {0, 734, 1, 1};
-        if (e.kind == ghast_shear) return {0, 735, 1, 1};
-        if (e.kind == goggles_up) return {0, 736, 1, 1};
-        if (e.kind == goggles_down) return {0, 737, 1, 1};
-        if (e.kind == strider_saddle) return {0, 1392, 1, 1};
-        if (e.kind == strider_eat) return {1350, 1391, 1, 1};
-        if (e.kind == strider_happy) return {1344, 1385, 1, 1};
-        if (e.kind == strider_retreat) return {1345, 1386, 1, 1};
+        if (e.kind == donkey_chest) return {sound_cue("entity.donkey.chest"), 1, 1};
+        if (e.kind == mule_chest) return {sound_cue("entity.mule.chest"), 1, 1};
+        if (e.kind == llama_chest) return {sound_cue("entity.llama.chest"), 1, 1};
+        if (e.kind == donkey_eat) return {sound_cue("entity.donkey.eat"), 1, 1};
+        if (e.kind == mule_eat) return {sound_cue("entity.mule.eat"), 1, 1};
+        if (e.kind == llama_eat) return {sound_cue("entity.llama.eat"), 1, 1};
+        if (e.kind == donkey_angry) return {sound_cue("entity.donkey.angry"), .8f, .8f};
+        if (e.kind == mule_angry) return {sound_cue("entity.mule.angry"), .8f, .8f};
+        if (e.kind == llama_angry) return {sound_cue("entity.llama.angry"), .8f, .8f};
+        if (e.kind == llama_spit) return {sound_cue("entity.llama.spit"), 1, 1};
+        if (e.kind == llama_dress) return {sound_cue("entity.llama.swag"), 1, 1};
+        if (e.kind == lead_tie) return {sound_cue("", "item.lead.tied"), 1, 1};
+        if (e.kind == lead_untie) return {sound_cue("", "item.lead.untied"), 1, 1};
+        if (e.kind == lead_snap) return {sound_cue("", "item.lead.break"), 1, 1};
+        if (e.kind == lead_cut) return {sound_cue("", "item.shears.snip"), 1, 1};
+        if (e.kind == knot_place) return {sound_cue("entity.leash_knot.place", "item.lead.tied"), 1, 1};
+        if (e.kind == knot_break) return {sound_cue("entity.leash_knot.break", "item.lead.untied"), 1, 1};
+        if (e.kind == ghast_harness) return {sound_cue("", "entity.happy_ghast.equip"), 1, 1};
+        if (e.kind == ghast_shear) return {sound_cue("", "entity.happy_ghast.unequip"), 1, 1};
+        if (e.kind == goggles_up) return {sound_cue("", "entity.happy_ghast.harness_goggles_up"), 1, 1};
+        if (e.kind == goggles_down) return {sound_cue("", "entity.happy_ghast.harness_goggles_down"), 1, 1};
+        if (e.kind == strider_saddle) return {sound_cue("", "entity.strider.saddle"), 1, 1};
+        if (e.kind == strider_eat) return {sound_cue("entity.strider.eat"), 1, 1};
+        if (e.kind == strider_happy) return {sound_cue("entity.strider.happy"), 1, 1};
+        if (e.kind == strider_retreat) return {sound_cue("entity.strider.retreat"), 1, 1};
         if (e.kind < horse_eat || e.kind > pig_saddle) throw std::logic_error("invalid mount sound");
         return sounds[std::to_underlying(e.kind) - base];
     }();
-    if (!sound.first && bundle_.protocol != 772) throw std::logic_error("unexpected modern saddle sound");
+    if (!sound.sound.holder(bundle_.protocol) && bundle_.protocol != 772)
+        throw std::logic_error("unexpected modern saddle sound");
     const auto axis = [](std::uint64_t v) { return std::bit_cast<std::int32_t>(static_cast<std::uint32_t>(v)) / 8.; };
     const Vec3 pos{axis(e.b >> 32), axis(e.c >> 32), axis(e.b)};
     const auto pitch = std::bit_cast<float>(static_cast<std::uint32_t>(e.c));
     if (!(pitch >= .8f && pitch <= 1.2f) || !within_border(pos)) throw std::logic_error("invalid mount sound data");
     const bool legacy = bundle_.protocol == 769;
     protocol::Writer holder;
-    holder.varint(legacy ? sound.first : sound.second);
+    holder.varint(sound.sound.holder(bundle_.protocol));
     const auto listeners = nearby(pos, 16, e.dimension);
     if (!listeners.empty()) out.send(listeners, out.share(wire_.consume_sound(holder.bytes(), pos,
         legacy ? sound.legacy : sound.modern, pitch, static_cast<std::int64_t>(sound_seed_++),
         e.kind == lead_cut ? server::Wire::SoundCategory::player : server::Wire::SoundCategory::neutral)));
 }
+namespace {
+// A command runs for a player, in a command block or in a command minecart.
+bool programmed(const TraceRecord& e) {
+    return e.key.phase == Phase::commands || e.key.phase == Phase::block_ticks || e.key.phase == Phase::entities;
+}
+} // namespace
+
 void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots,
                        std::span<const PistonAction> pistons, const CageUpdates& cages,
                        const EntityView::Shooter& shooter, std::vector<EntityView::ShotUpdate>& volley,
@@ -1090,8 +1117,54 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
     };
     std::size_t hatch = 0, hatch_end = 0, bottle_end = 0;
     std::size_t newborn = events.size(), reward = events.size();
-    for (std::size_t i = 0; i < events.size(); ++i) {
+    // Drop a root and everything that waits for a later record. The clients
+    // that could have seen any of it get the current state.
+    const auto abandon = [&](std::span<const TraceRecord> root) {
+        stale(root);
+        const auto reach = [&](EntityView::Target target) {
+            for (const auto& [id, _] : clients_) if (view_.network_id(id, target)) stale(id);
+        };
+        for (const auto* waiting : {&family, &grants}) for (const auto& birth : *waiting) stale(birth.viewer);
+        for (const auto& shot : dispensed) reach(shot.target);
+        if (fatal_impact) reach(*fatal_impact);
+        if (melee_death) reach(*melee_death);
+        if (!melee.empty()) stale(melee.first(1));
+        family.clear();
+        grants.clear();
+        dispensed.clear();
+        fatal_impact.reset();
+        fatal_lava = nullptr;
+        fatal_hostile = false;
+        melee = {};
+        melee_death.reset();
+        hostile_reward = false;
+        crystal_feedback.reset();
+        sweep_source = nullptr;
+        sweep_creature = false;
+        shearing = pearl = landed = nullptr;
+        clicking.reset();
+        closing.reset();
+        powering.reset();
+        hand.reset();
+        shot_timer.reset();
+        summon_reply.reset();
+        command_wound_.reset();
+        pickup = {};
+        view_.finish_crystal();
+        cage_effect = assembled = newborn = reward = events.size();
+        hatch = hatch_end = bottle_end = 0;
+    };
+    std::size_t current = 0, observed = 0;
+    bool finishing{};
+    const auto same_root = [&](std::size_t a, std::size_t b) {
+        return events[a].key.level == events[b].key.level && events[a].key.phase == events[b].key.phase &&
+               events[a].key.root == events[b].key.root;
+    };
+    for (std::size_t i = 0; i < events.size(); ++i) try {
         const auto& e = events[i];
+        current = i;
+        finishing = true;
+        if (command_wound_ && !command_wound_->covers(e)) command_wound_.reset();
         if (fatal_impact && (e.dimension != fatal_impact->first || e.key.phase != Phase::entities ||
                              e.key.root != fatal_root || e.kind == TraceKind::arrow_hit_sound ||
                              e.kind == TraceKind::crossbow_hit_sound || e.kind == TraceKind::trident_hit_sound ||
@@ -1117,6 +1190,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (!dispensed.empty() && (e.key.phase != Phase::block_ticks || e.kind == TraceKind::entity_removed))
             finish_dispensed();
         if (!melee.empty()) finish_melee(&e);
+        finishing = false;
+        observed = i + 1;
         if (observe) observe(e);
         // Frozen player turns, fishing and block interactions have delivered their
         // own inventory, births and removals while the world was paused.
@@ -1234,7 +1309,9 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                                       born->kind == EntityKind::minecart ? server::cart_data::id(born->minecart().load.type()) :
                                       spectral ? "minecraft:spectral_arrow" : gameplay::entity_kind_name(born->kind);
                     auto with = protocol::nbt::Tag::list(protocol::nbt::TagType::compound);
-                    with.push(born->village_family() ? command_feedback::village_label(*born, modern) :
+                    auto shown = config_.command_help && operation_commands(*config_.command_help)
+                        ? data_entity_name(*born, tables_) : std::nullopt;
+                    with.push(shown ? std::move(*shown) : born->village_family() ? command_feedback::village_label(*born, modern) :
                         command_feedback::entity_name({born->uuid.high, born->uuid.low}, type.substr(10), modern));
                     auto text = protocol::nbt::Tag::compound();
                     text.set("with", std::move(with));
@@ -1315,7 +1392,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const auto body = appearance(engine, spawn, at, velocity);
             if (!body || body->id.value != spawn.a || std::to_underlying(body->kind) != spawn.c ||
                 body->position != at || velocity != Vec3{} || body->velocity != velocity ||
-                !within_border(at) || !bundle_.shape(level).contains_position_y(at.y) || block_of(at) != pos)
+                !within_border(at) || !gameplay::entity_level(bundle_, bundle_.shape(level), at.y) || block_of(at) != pos)
                 throw std::logic_error("inconsistent spawn egg appearance");
             const auto species = gameplay::animal_species(body->kind);
             const PlayerKey key{e.b, e.c};
@@ -1505,14 +1582,17 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 view_.announce(level, *entity, out, true, &family);
                 break;
             }
-            // Block entity births pair with their own cage effect, before
-            // fish and hostile actors reach their ordinary appearance paths.
-            const bool mobile_cage = e.key.phase == Phase::entities && i + 3 < events.size() &&
-                events[i + 3].kind == level_event && events[i + 3].a == 2004;
-            if (current_projection && e.kind == entity_spawned && (e.key.phase == Phase::block_entities || mobile_cage) && entity &&
+            // A birth from a cage pairs with its effect, before fish and
+            // hostile actors reach their ordinary appearance paths. Trial
+            // spawners, hives and creaking hearts have no such effect.
+            const bool caged = (e.key.phase == Phase::entities || e.key.phase == Phase::block_entities) &&
+                i + 3 < events.size() && events[i + 3].key.root == e.key.root && events[i + 3].kind == level_event &&
+                events[i + 3].a == 2004;
+            if (current_projection && e.kind == entity_spawned && caged && entity &&
                 (entity->undead_family() || entity->fish_family() || entity->has_ground_body() ||
                  entity->kind == EntityKind::endermite ||
-                 (gameplay::animal_species(entity->kind) && entity->animal().activity.from_spawner()))) {
+                 (gameplay::animal_species(entity->kind) &&
+                  (entity->animal().activity.from_spawner() || entity->animal().activity.from_spawn_egg())))) {
                 if (std::to_underlying(entity->kind) != e.c || entity->position != unpack(events[i + 1]) ||
                     entity->velocity != unpack(events[i + 2]))
                     throw std::logic_error("inconsistent spawner appearance");
@@ -1523,8 +1603,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                         throw std::logic_error("unlinked spawner appearance");
                 }
                 const auto& effect = events[i + 3];
-                if (effect.kind != level_event || effect.a != 2004 || effect.b || effect.c)
-                    throw std::logic_error("missing spawner effect");
+                if (effect.b || effect.c) throw std::logic_error("invalid spawner effect");
                 cage_effect = i + 3;
                 view_.announce(level, *entity, out, true, &family);
                 break;
@@ -1676,7 +1755,11 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     throw std::logic_error("frozen projectile appearance changed");
                 break;
             }
-            if (current_projection && e.kind == entity_spawned && e.key.phase == Phase::block_ticks) {
+            // Command blocks summon in the same phase, without the sound of a launch.
+            const bool machine = e.key.phase == Phase::block_ticks && i + 3 < events.size() &&
+                events[i + 3].key.root == e.key.root && events[i + 3].kind == level_event &&
+                (events[i + 3].a == 1002 || events[i + 3].a == 1018 || events[i + 3].a == 1051);
+            if (current_projection && e.kind == entity_spawned && machine) {
                 const bool arrow = entity->kind == EntityKind::arrow && entity->arrow().shot &&
                                    entity->arrow().shot->ownerless;
                 const auto* thrown = player_throw(*entity);
@@ -2157,7 +2240,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case spawner_reset: {
             if (!current_projection) break;
             if (e.a != 1 || e.c || (e.b == 0 ? e.key.phase != Phase::block_entities :
-                e.b == 1 ? e.key.phase != Phase::block_events : e.b != 2 || e.key.phase != Phase::commands))
+                e.b == 1 ? e.key.phase != Phase::block_events : e.b != 2 || !programmed(e)))
                 throw std::logic_error("misplaced spawner action");
             if (e.b == 1) {
                 // A queued action fires in the next event phase. Its
@@ -2174,7 +2257,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (!state || !gameplay::is_passive_spawner(*state) || !entity || !*entity || !(*entity)->spawner) break;
             const auto& ids = update->second.viewers;
             send(ids, wire_.block_update(wire_pos(pos), palette().wire(*state)));
-            send(ids, wire_.block_entity_data(wire_pos(pos), 9, spawner_data(*(*entity)->spawner)));
+            send(ids, wire_.block_entity_data(wire_pos(pos), 9, spawner_data(*(*entity)->spawner, (*entity)->plan)));
             break;
         }
         case piglin_conversion:
@@ -2328,7 +2411,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case brush_update: {
             if (!current_projection) break;
             const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(e.a));
-            if (e.key.phase != Phase::commands || !gameplay::in_world(bundle_.shape(e.dimension), e.pos) ||
+            if (!programmed(e) || !gameplay::in_world(bundle_.shape(e.dimension), e.pos) ||
                 e.b || e.c || e.a > UINT32_MAX || !state || !gameplay::brushable(*state))
                 throw std::logic_error("invalid brush update");
             break;
@@ -2336,7 +2419,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case trial_update: {
             if (!current_projection) break;
             const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(e.a));
-            if ((e.key.phase != Phase::commands && e.key.phase != Phase::block_entities) ||
+            if ((!programmed(e) && e.key.phase != Phase::block_entities) ||
                 !gameplay::in_world(bundle_.shape(e.dimension), e.pos) || e.b || e.c || e.a > UINT32_MAX ||
                 !state || !gameplay::trial_cell::block(*state))
                 throw std::logic_error("invalid trial update");
@@ -2345,7 +2428,9 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         }
         case TraceKind::trial_event:
             if (current_projection) {
-                if (!contracts::trial_event::event(e) || !gameplay::in_world(bundle_.shape(e.dimension), e.pos))
+                // The eyes of a player can be above the world.
+                if (!contracts::trial_event::event(e) ||
+                    (!gameplay::in_world(bundle_.shape(e.dimension), e.pos) && (e.a != 3020 || e.b)))
                     throw std::logic_error("invalid trial signal");
                 send(nearby({e.pos.x + .5, e.pos.y + .5, e.pos.z + .5}, 64, e.dimension),
                      wire_.level_event(static_cast<int>(e.a), wire_pos(e.pos), static_cast<int>(e.b)));
@@ -2990,7 +3075,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (e.kind != raid_horn) break;
             if (!e.a || !e.b || e.b > 8 || !e.c) throw std::logic_error("invalid raid horn");
             protocol::Writer holder;
-            holder.varint(bundle_.protocol == 769 ? 1178 : 1217);
+            holder.varint(sound_cue("event.raid.horn").holder(bundle_.protocol));
             const auto seed = static_cast<std::int64_t>(sound_seed_++);
             const auto* raids = engine.raids();
             const gameplay::Raid* group{};
@@ -3186,7 +3271,28 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case creaking_recoil: case creaking_crumble: case creaking_fell: case creaking_swing: {
             if (!current_projection) break;
             const bool swing = e.kind == creaking_swing;
-            if (!e.a || (!swing && (e.b > 1 || e.c))) throw std::logic_error("invalid creaking event");
+            const bool hit = e.kind == creaking_recoil && e.c;
+            if (!e.a || (!swing && (e.b > 1 || (e.c && !hit) || e.c > 6)) ||
+                (hit && (!i || events[i - 1].kind != player_attack || events[i - 1].key.root != e.key.root)))
+                throw std::logic_error("invalid creaking event");
+            using Blow = server::Wire::PlayerSound;
+            const auto cue = [&](Blow sound) {
+                const auto it = online_.find({events[i - 1].a, events[i - 1].b});
+                if (it == online_.end() || players_.at(it->second).dimension != level) return;
+                const auto& at = players_.at(it->second).position;
+                send(nearby(at, 16, level), wire_.player_sound(sound, at, 1, 1, static_cast<std::int64_t>(sound_seed_++)));
+            };
+            const auto struck = [&] {
+                constexpr Blow sounds[]{Blow::attack_nodamage, Blow::attack_weak, Blow::attack_strong,
+                                        Blow::attack_sweep, Blow::attack_crit, Blow::attack_strong};
+                cue(sounds[e.c - 1]);
+                release_swings(events[i - 1]);
+            };
+            if (e.kind == creaking_recoil && e.c == 6) cue(Blow::attack_knockback);
+            if (hit && e.c == 1) {
+                struck();
+                break;
+            }
             if (swing) {
                 view_.animal_event({level,{e.a}},out,animal_frames,4);
                 if (avatars() && bundle_.rules->id == portal_rules)
@@ -3203,10 +3309,16 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     send(observers,wire_.pale_fragments(foot,true));
                 }
             }
-            if (!swing && e.b) break;
+            if (!swing && e.b) {
+                if (hit) struck();
+                break;
+            }
             const Vec3 at{e.pos.x+.5,e.pos.y+.5,e.pos.z+.5};
             const auto listeners = nearby(at,16,e.dimension);
-            if (listeners.empty()) break;
+            if (listeners.empty()) {
+                if (hit) struck();
+                break;
+            }
             protocol::Writer holder;
             switch (e.kind) {
             case creaking_active: holder.varint((bundle_.protocol == 769 ? 376 : 378)); break;
@@ -3221,6 +3333,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             }
             out.send(listeners,out.share(wire_.consume_sound(holder.bytes(),at,1.f,1.f,
                 static_cast<std::int64_t>(sound_seed_++),server::Wire::SoundCategory::hostile)));
+            if (hit) struck();
             break;
         }
         case sniffer_search: case sniffer_dig:
@@ -3684,6 +3797,10 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (p.dimension != level) break;
             if (landing) avatar_damage(p, unpack(*landed), e.c, pos, out);
             if (current_projection) protected_hit(p, e.key, out);
+            break;
+        }
+        case command_wound: {
+            command_wound_ = wound_of(engine, e);
             break;
         }
         case command_effect:
@@ -4320,7 +4437,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const auto& target = events[i + 1];
             if (target.kind == crystal_struck || (target.kind == stand_struck && (target.c & 1)) ||
                 target.kind == cart_struck || target.kind == boat_struck ||
-                target.kind == dragon_struck ||
+                target.kind == dragon_struck || target.kind == creaking_recoil ||
                 target.kind == bullet_broken || target.kind == wind_deflected || target.kind == fireball_deflected) {
                 auto key = e.key;
                 ++key.seq;
@@ -4462,13 +4579,40 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         }
         default: break; // Final state and caller-owned systems consume the remaining records.
         }
+    } catch (const std::exception& fault) {
+        // The feedback that waits at the start of a record belongs to the
+        // ones before it. That record itself is then presented as usual.
+        const bool earlier = finishing && current && !same_root(current - 1, current);
+        const auto at = earlier ? current - 1 : current;
+        if (!recover(fault, "the records of a turn", events, at)) throw;
+        auto first = at, last = at + 1;
+        while (first && same_root(first - 1, at)) --first;
+        while (last < events.size() && same_root(last, at)) ++last;
+        abandon(std::span{events}.subspan(first, last - first));
+        for (auto j = std::max(first, observed); observe && j < last; ++j) observe(events[j]);
+        observed = std::max(observed, last);
+        for (auto j = first; j < last; ++j) {
+            const auto& skipped = events[j];
+            if (skipped.kind == TraceKind::command_applied || skipped.kind == TraceKind::command_rejected) settle(skipped);
+        }
+        // Later movements match the head of this list.
+        while (!pistons.empty() && pistons.front().event < last) pistons = pistons.subspan(1);
+        i = last - 1;
     }
-    if (crystal_feedback) throw std::logic_error("unfinished crystal strike");
-    if (!melee.empty()) finish_melee(nullptr);
-    if (fatal_impact) finish_impact();
-    if (!grants.empty()) finish_grants();
-    if (!dispensed.empty()) finish_dispensed();
-    view_.finish_births(family, out);
+    try {
+        if (crystal_feedback) throw std::logic_error("unfinished crystal strike");
+        if (!melee.empty()) finish_melee(nullptr);
+        if (fatal_impact) finish_impact();
+        if (!grants.empty()) finish_grants();
+        if (!dispensed.empty()) finish_dispensed();
+        view_.finish_births(family, out);
+    } catch (const std::exception& fault) {
+        const auto at = events.empty() ? 0 : events.size() - 1;
+        if (!recover(fault, "the end of a turn", events, at)) throw;
+        auto first = at;
+        while (first && same_root(first - 1, at)) --first;
+        abandon(std::span{events}.subspan(first));
+    }
 }
 
 } // namespace circuit::view

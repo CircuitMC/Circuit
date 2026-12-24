@@ -382,6 +382,31 @@ void EntityView::clear(Observer& observer) {
     observer.links.clear();
     observer.knots.clear();
     observer.quad.clear();
+    observer.refused.clear();
+}
+
+void EntityView::hide(Observer& observer, Candidate& c, net::Outbox& out) {
+    if (!c.number) return;
+    out.send(observer.id, wire_.remove_entities({c.number}));
+    observer.visible.erase(c.number);
+    c.visible = false;
+    c.walk.reset();
+    c.wound.reset();
+    c.flight.reset();
+}
+
+void EntityView::refresh(ConnId id, net::Outbox& out) {
+    const auto it = observers_.find(slot(id));
+    if (it == observers_.end() || it->second.id != id) return;
+    auto& observer = it->second;
+    for (auto& [_, candidate] : observer.candidates)
+        if (candidate.visible) hide(observer, candidate, out);
+    for (const auto& [_, number] : observer.knots) out.send(id, wire_.remove_entities({number}));
+    observer.mounts.clear();
+    observer.links.clear();
+    observer.knots.clear();
+    observer.quad.clear();
+    observer.moved = true;
 }
 
 void EntityView::leave(ConnId id) {
@@ -1858,7 +1883,7 @@ void EntityView::display_cart(Observer& observer, Candidate& c, const Entity& bo
                 if (!component || r.remaining()) throw std::logic_error("invalid command cart output");
                 const auto value = auth::Json::parse(component->text());
                 if (!value) throw std::logic_error("invalid command cart text");
-                protocol::nbt::write_network(w, server::item_metadata::display_text(*value));
+                protocol::nbt::write_network(w, server::item_metadata::display_text(*value, wire_.protocol()));
             }
         }
         out.send(viewer, w.u8(0xff).take());
@@ -2890,13 +2915,23 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
             for (const auto* e : shown)
                 if (gameplay::animal_species(e->kind)) mates.emplace(std::pair{e->kind, e->uuid}, e->position);
         }
-        for (const auto* e : shown) {
+        for (const auto* e : shown) try {
+            if (!observer.refused.empty()) {
+                const auto wait = observer.refused.find(e->id);
+                if (wait != observer.refused.end() && publication_ < wait->second) continue;
+            }
             const auto mate = mates.empty() || !gameplay::animal_species(e->kind) ?
                 mates.end() : mates.find({e->kind, e->animal().activity.target});
             display(observer, observer.candidates.at(e->id), *e, out, false,
                     mate == mates.end() ? nullptr : &mate->second, nullptr, !paused_after_tick, shooter, {},
                     send_paths && e->kind == EntityKind::minecart ? engine.cart_path(level, e->id) :
                     std::span<const gameplay::CartStep>{});
+            if (!observer.refused.empty()) observer.refused.erase(e->id);
+        } catch (const std::exception& error) {
+            if (!fault_ || !fault_(error, peer, *e)) throw;
+            constexpr std::uint64_t pause = 20;
+            hide(observer, observer.candidates.at(e->id), out);
+            observer.refused[e->id] = publication_ + pause;
         }
     }
 

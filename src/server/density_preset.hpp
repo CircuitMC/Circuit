@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "generator_revision.hpp"
 #include <circuit/data/packs.hpp>
 #include <circuit/gameplay/biomes.hpp>
 #include <circuit/gameplay/flat.hpp>
@@ -37,6 +38,14 @@ namespace circuit::server {
         packs.biome_parameters(bundle, "minecraft:overworld") && packs.biome_parameters(bundle, "minecraft:nether");
 }
 
+// The same archive below any number of external packs. The compiled preset
+// reads the merged stack; a part Circuit cannot generate refuses the world.
+[[nodiscard]] inline bool layered_world_packs(const contracts::VersionBundle& bundle, const data::DataPacks& packs) {
+    return original_world_packs(bundle, packs) ||
+        (packs.builtin_experiment().empty() && packs.packs().size() > 1 && packs.packs().front().name == "vanilla" &&
+         packs.biome_parameters(bundle, "minecraft:overworld") && packs.biome_parameters(bundle, "minecraft:nether"));
+}
+
 // Compile a named, height-only overworld into immutable runs shared by
 // all columns. The caller keeps the preset and data pack identity in
 // addition to the runs. Such a world is not an Anvil flat generator.
@@ -50,6 +59,6 @@ namespace circuit::server {
 [[nodiscard]] std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, std::string_view preset, std::uint64_t seed,
     bool allow_biomes = false, gameplay::ClimateTies ties = gameplay::ClimateTies::column,
-    bool structures = false);
+    bool structures = false, GeneratorRevision revision = GeneratorRevision::original);
 
 } // namespace circuit::server

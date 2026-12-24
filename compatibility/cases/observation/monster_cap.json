@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/sim/monster_spawn_cases.cpp",
+  "status": "passing",
+  "description": "Monsters around one player on a dark plain: the cap of 70, which packs overshoot by a few, the time to reach it and the distance of births. On both official servers 499 births were 24 to 128 blocks away. The kinds and single draws are not compared."
+}

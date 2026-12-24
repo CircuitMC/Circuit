@@ -32,6 +32,8 @@ bool packable(WirePosition p) noexcept {
     return p.x >= -h26 && p.x < h26 && p.z >= -h26 && p.z < h26 && p.y >= -h12 && p.y < h12;
 }
 
+WirePosition folded(WirePosition p) noexcept { return unpack_position(pack_position(p)); }
+
 std::expected<std::size_t, CodecError> utf16_units(std::string_view s) noexcept {
     if (const auto units = contracts::utf16_length(s)) return *units;
     return std::unexpected(CodecError::malformed);

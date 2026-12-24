@@ -8,6 +8,8 @@
 #include <circuit/runtime/strict.hpp>
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <format>
 
 namespace {
 using namespace circuit::test;
@@ -129,6 +131,151 @@ CIRCUIT_TEST("insomnia uses elapsed rest, the special spawn rule and the saved o
                 night.insomnia_delay >= 1200 && night.insomnia_delay <= 2380,
                 "one airborne group independently of ordinary packs");
         require(scene.activate(start) == night, "same special spawn stream after restore");
+    }
+}
+
+CIRCUIT_TEST("a village is besieged at midnight from one side, once a night") {
+    // Recorded on both official servers (siegeA, siegeB; 11 to 20 zombies in
+    // a siege), minecraft.wiki "Zombie siege". The biome has no
+    // monsters of its own, so every zombie belongs to a siege.
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Night scene(game);
+        scene.options.overworld_floor_y = 63;
+        scene.options.overworld_spawn = {0, 64, 0};
+        scene.options.flat_biome = "minecraft:the_void";
+        (void)scene.prepared(83);
+        constexpr BlockPos bed{0, 64, 4};
+        auto state = scene.step({ticket(12, {0, 0}, 5), PlayerPresence{observer, {.5, 64., .5}},
+                                 SetGameRule{"doInsomnia", 0}, SetGameRule{"doPatrolSpawning", 0},
+                                 SetGameRule{"doTraderSpawning", 0}});
+        state = scene.step({place(bed.relative(Direction::north), registry_block("red_bed", {{"facing", "south"}, {"occupied", "false"}, {"part", "foot"}})),
+                            place(bed, registry_block("red_bed", {{"facing", "south"}, {"occupied", "false"}, {"part", "head"}}))});
+        require(state_at(state, bed, level) != blocks::air(), "a whole bed");
+        auto& host = state.level(level).entities.emplace_back(EntityKind::villager);
+        host.position = {.5, 64., 6.5};
+        host.assign_spawn_id({state.next_entity_id++});
+        host.uuid = {12, host.id.value};
+        host.seeded = true;
+        host.own_random = LevelRandom(773).state();
+        host.on_ground = true;
+        host.last_tick = state.time;
+        host.edit_resident().home = VillageSite{level, bed};
+        host.mob().no_ai = host.mob().persistent = true;
+        scene.open(state);
+        scene.step({SetGameRule{"doMobSpawning", 1}});
+        int nights{};
+        while (state.siege.stage != circuit::gameplay::SiegeState::Stage::begun) {
+            require(++nights < 150, "one night in ten");
+            state = scene.step({SetDayTime{1000}});
+            require(state.siege == circuit::gameplay::SiegeState{}, "no siege by day");
+            state = scene.step({SetDayTime{18000}});
+        }
+        const auto spot = state.siege.spot;
+        const auto away = std::hypot(spot.x, spot.z);
+        require(away > 30.5 && away < 33.5, std::format("32 blocks from the player: {} {} {} after {} nights", spot.x, spot.y, spot.z, nights));
+        require(state.siege.left == 19 && state.siege.delay == 2, "the first attempt comes at once");
+        std::size_t zombies{};
+        for (int turn = 0; turn < 60; ++turn) {
+            if (turn) state = scene.step(turn == 30 ? std::vector<CommandBody>{SetDayTime{19000}} : std::vector<CommandBody>{});
+            const auto births = of_kind(scene.strict->trace(), TraceKind::entity_spawned).size();
+            require(births <= (turn % 3 ? 0u : 1u), "at most one every third tick");
+            zombies += births;
+            for (const auto& e : state.overworld().entities) {
+                if (e.kind != EntityKind::zombie || !births || e.id.value + 1 != state.next_entity_id) continue;
+                require(std::abs(e.position.x - spot.x) <= 9. && std::abs(e.position.z - spot.z) <= 9., "around the spot");
+                require(!e.undead().persistent, "ordinary zombies");
+            }
+            if (turn == 7) scene.open(state);
+        }
+        require(zombies >= 11 && zombies <= 20 && state.siege == circuit::gameplay::SiegeState{.stage = circuit::gameplay::SiegeState::Stage::begun},
+                std::format("{} zombies in twenty attempts", zombies));
+        for (int turn = 0; turn < 40; ++turn)
+            require(scene.step({SetDayTime{18000}}).siege == state.siege, "one siege until daylight");
+        require(scene.step({SetDayTime{1000}}).siege == circuit::gameplay::SiegeState{}, "the next night is open again");
+        // Decided, but nobody is in a village until the bed is back.
+        state = scene.step({place(bed, blocks::air()), SetDayTime{19000}});
+        state.siege = {.stage = circuit::gameplay::SiegeState::Stage::decided};
+        scene.open(state);
+        for (int turn = 0; turn < 5; ++turn) require(scene.step().siege == state.siege, "it waits for a village");
+        require(scene.step({SetDifficulty{0}}).siege == circuit::gameplay::SiegeState{}, "peaceful cancels it");
+    }
+}
+
+CIRCUIT_TEST("monster spawning fills one player's area to the recorded cap and distances") {
+    // Recorded on both official servers (naturalB): one player on a dark
+    // plain reached 71 and 75 monsters within 40 ticks and never more than 76.
+    // The 499 births were 24.04 to 127.9 blocks away and centered on a block.
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Night scene(game);
+        scene.options.overworld_floor_y = 63;
+        scene.options.overworld_spawn = {0, 64, 0};
+        scene.open(scene.prepared(83));
+        // The other cases compare both engines. Here one of them is enough.
+        const auto step = [&](std::vector<CommandBody> input = {}) { scene.strict->advance(scene.admit(std::move(input))); };
+        step({ticket(12, {0, 0}, 9), PlayerPresence{observer, {.5, 64., .5}}});
+        step();
+        step({SetGameRule{"doMobSpawning", 1}});
+        std::size_t births = 0;
+        std::uint64_t newest = 0;
+        for (int turn = 0; turn < 50; ++turn) {
+            step();
+            const auto state = scene.strict->dump();
+            for (const auto& e : state.overworld().entities) {
+                if (e.id.value <= newest) continue;
+                ++births;
+                const auto dx = e.position.x - .5, dy = e.position.y - 64., dz = e.position.z - .5;
+                const auto away = std::sqrt(dx * dx + dy * dy + dz * dz);
+                require(away >= 23.9 && away <= 128.1, "born out of sight and within reach");
+            }
+            if (!state.overworld().entities.empty()) newest = state.next_entity_id - 1;
+            if (turn == 4) require(newest && state.overworld().entities.size() < 40, "a few packs per tick");
+        }
+        for (int turn = 0; turn < 20; ++turn) step();
+        const auto state = scene.strict->dump();
+        const auto count = state.overworld().entities.size();
+        require(births >= 70 && count >= 65 && count <= 76, std::format("{} monsters after {} births", count, births));
+    }
+}
+
+CIRCUIT_TEST("land animals appear in packs every 400 ticks up to the recorded cap") {
+    // Recorded on both official servers (naturalC, naturalD): one player on a
+    // grass plain at noon. Births came only in every 400th tick, in packs of
+    // at most four, and stopped at 12 animals, the first count above the cap
+    // of 10. With the animals removed after each cycle, a cycle gave 0 to 12.
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Night scene(game);
+        scene.options.overworld_floor_y.reset();
+        scene.options.flat_layers = {{"minecraft:stone", 127}, {"minecraft:grass_block", 1}};
+        scene.options.overworld_spawn = {0, 64, 0};
+        scene.options.native_plains_habitat = true;
+        WorldDump empty;
+        empty.entity_namespace = circuit::entity::Uuid{155, 281};
+        empty.next_entity_id = 1;
+        empty.spawn_monsters = true;
+        empty.time = 390;
+        scene.strict = rt::strict_engine_factory()(scene.bundle, 41, scene.options, &empty);
+        std::uint64_t time = empty.time;
+        std::size_t total = 0;
+        const auto step = [&](std::vector<CommandBody> input = {}) {
+            scene.strict->advance(scene.admit(std::move(input)));
+            ++time;
+            const auto births = of_kind(scene.strict->trace(), TraceKind::entity_spawned).size();
+            require(!births || (time % 400 == 0 && births <= 13 && total < 10), "a due tick with room below the cap");
+            if (!births) return;
+            const auto world = scene.strict->dump();
+            for (const auto& e : world.overworld().entities) {
+                if (e.id.value <= total) continue;
+                const auto dx = e.position.x - .5, dz = e.position.z - .5;
+                const auto away = std::sqrt(dx * dx + dz * dz);
+                require(e.position.y == 64. && away >= 24. && away <= 128., "on the grass, out of sight and within reach");
+            }
+            total += births;
+        };
+        step({ticket(12, {0, 0}, 9), PlayerPresence{observer, {.5, 64., .5}}, SetDayTime{6000}, SetDifficulty{0},
+              SetGameRule{"randomTickSpeed", 0}});
+        while (time < 4001) step();
+        require(scene.strict->dump().time == time, "one tick per step");
+        require(total >= 10 && total <= 13, std::format("{} animals", total));
     }
 }
 

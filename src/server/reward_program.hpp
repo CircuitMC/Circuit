@@ -77,7 +77,10 @@ using StackTest = std::function<bool(Draw&, const ItemStack&, int count)>;
 using Conditions = std::vector<Condition>;
 using Modifiers = std::vector<Modifier>;
 inline bool pass(Draw& d, const Conditions& tests) {
-    for (const auto& test : tests) if (!test(d)) return false;
+    for (const auto& test : tests) {
+        d.spend();
+        if (!test(d)) return false;
+    }
     return true;
 }
 inline void apply(Draw& d, Draft& s, const Modifiers& methods) {
@@ -188,7 +191,7 @@ struct Compiler {
 [[nodiscard]] gameplay::RewardSource entity_role(std::string_view name);
 [[nodiscard]] protocol::nbt::Tag read_tag(std::span<const std::byte>);
 // Text of a pack that needs no entity to resolve.
-[[nodiscard]] protocol::nbt::Tag plain_text(const Json&);
+[[nodiscard]] protocol::nbt::Tag plain_text(const Json&, std::int32_t protocol);
 [[nodiscard]] protocol::nbt::Tag literal(const Json&);
 // Data as an item keeps it: 1.21.4 turns a list of one integer type into an
 // array.

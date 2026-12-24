@@ -131,7 +131,8 @@ void validate_sites(RuleContext& ctx, Entity& actor, bool trading) {
         const auto job = occupation(site_name(ctx.block(s->position)));
         return job != Job::none && (d.job == Job::none || job == d.job);
     };
-    if (visible(ctx, v.work) && !matches(v.work)) v.work.reset();
+    // An unemployed villager forgets a site it was given and finds one itself.
+    if (visible(ctx, v.work) && (d.job == Job::none || !matches(v.work))) v.work.reset();
     if (visible(ctx, v.potential_job) && !matches(v.potential_job)) v.potential_job.reset();
     if (!v.work && d.worker() && !d.xp && d.level == 1 && !trading) change_job(ctx, actor, Job::none);
 }

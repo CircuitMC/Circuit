@@ -112,6 +112,57 @@ CIRCUIT_TEST("spring initialization keeps one pending source after later block r
     }
 }
 
+CIRCUIT_TEST("a falling spring writes a source block with an immediate fluid turn") {
+    // The state of every stock spring. In a frozen official 1.21.8 world (seed
+    // 20261223, 32 by 32 columns) the 166 water and 150 lava springs with one
+    // open side all hold level=0 and a fluid tick without remaining delay.
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        for (const bool lava : {false, true}) {
+            Features pack;
+            pack.place(8, "source", std::string(R"({"type":"minecraft:spring_feature","config":{"state":{"Name":"minecraft:)") +
+                (lava ? "lava" : "water") + R"(","Properties":{"falling":"true"}},
+                "valid_blocks":["minecraft:stone"],"hole_count":0,"rock_count":5,"requires_block_below":true}})",
+                R"([{"type":"minecraft:fixed_placement","positions":[[6,0,6]]}])");
+            pack.finish();
+            const auto made = pack.make(b);
+            require(made.has_value(), made ? "" : made.error());
+            const auto expected = lava ? gameplay::lava_source() : gameplay::blocks::water_source();
+            Source::FluidUpdates queue;
+            const auto cells = (*made)->column({0, 0}, &queue);
+            require((*made)->palette()[cells[cell(6, 0, 6)]] == expected &&
+                    queue == Source::FluidUpdates{{{6, 0, 6}, expected, 0}}, "source block and its turn");
+        }
+    }
+}
+
+CIRCUIT_TEST("a simple block can leave a turn of its own, and none in a block that has no use for it") {
+    // Pale gardens place closed eyeblossoms this way. All 13 of a frozen
+    // official garden have a block tick without remaining delay.
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        for (const std::string block : {"closed_eyeblossom", "glowstone", "poppy"}) for (const bool turn : {false, true}) {
+            Features pack;
+            pack.place(8, "soil", R"({"type":"minecraft:simple_block","config":{"to_place":{
+                "type":"minecraft:simple_state_provider","state":{"Name":"minecraft:dirt"}}}})",
+                R"([{"type":"minecraft:fixed_placement","positions":[[6,2,6]]}])");
+            pack.place(9, "flower", std::string(R"({"type":"minecraft:simple_block","config":{"schedule_tick":)") +
+                (turn ? "true" : "false") + R"(,"to_place":{"type":"minecraft:simple_state_provider",
+                "state":{"Name":"minecraft:)" + block + R"("}}}})",
+                R"([{"type":"minecraft:fixed_placement","positions":[[6,3,6]]}])");
+            pack.finish();
+            const auto made = pack.make(b);
+            require(made.has_value(), made ? "" : made.error());
+            Source::FluidUpdates queue;
+            const auto cells = (*made)->column({0, 0}, &queue);
+            const auto state = (*made)->palette()[cells[cell(6, 3, 6)]];
+            require(gameplay::registry::game_name(gameplay::registry::block_of(
+                        *gameplay::physics::registry_state_of(state)).value()) == block, "the block");
+            require(queue == (turn && block == "closed_eyeblossom" ? Source::FluidUpdates{{{6, 3, 6}, state, 0, true}} : Source::FluidUpdates{}), "its turn");
+        }
+    }
+}
+
 CIRCUIT_TEST("nested selections, a support check and column truncation share a placement stream") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
@@ -591,6 +642,41 @@ CIRCUIT_TEST("monster rooms retain the floor pattern, spawned species and indepe
         require(boxes.at({-39, 100, 25}).loot.seed == 803867233143619359LL &&
                 boxes.at({-38, 100, 25}).loot.seed == -5883619969756755543LL,
                 "the second chest can be supported by the first");
+    }
+}
+
+CIRCUIT_TEST("an ore that replaces a chest or a spawner takes its contents with it") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        std::array<Source::BlockEntities, 3> kept;
+        for (int variant = 0; variant < 3; ++variant) {
+            Features f;
+            f.files[f.shape] = R"({"type":"minecraft:y_clamped_gradient","from_y":188,"to_y":189,"from_value":1,"to_value":-1})";
+            for (int x : {3, 4}) for (int y : {100, 101})
+                f.place(4, "hollow_" + std::to_string(x) + "_" + std::to_string(y),
+                    R"({"type":"minecraft:simple_block","config":{"to_place":{
+                       "type":"minecraft:simple_state_provider","state":{"Name":"minecraft:air"}}}})", at_feature(x, y));
+            f.place(4, "room", R"({"type":"minecraft:monster_room","config":{}})", at_feature(7, 100));
+            // No ore, one that leaves the room alone and one that takes the chests.
+            const std::string target = variant == 1 ? "stone" : "chest";
+            if (variant) f.place(6, "ore", R"({"type":"minecraft:ore","config":{"size":64,"discard_chance_on_air_exposure":0,
+                "targets":[{"target":{"predicate_type":"minecraft:block_match","block":"minecraft:)" + target +
+                R"("},"state":{"Name":"minecraft:gold_ore"}}]}})", R"([{"type":"minecraft:count","count":40},)" +
+                at_feature(7, 100).substr(1));
+            f.finish();
+            f.save();
+            const auto packs = data::DataPacks::load(b, {{}, {f.root}}, {}).value();
+            const auto t = server::read_spatial_preset(b, packs, "lab:hollow", 1271313, true, gameplay::ClimateTies::column,
+                                                       false, server::GeneratorRevision::official).value();
+            for (const Chunk c : {Chunk{0, 0}, Chunk{-3, 1}, Chunk{-3, 2}, Chunk{-2, 1}})
+                kept[variant].merge(t->initial_blocks(c, t->column(c)));
+        }
+        const auto spawners = [](const auto& boxes) {
+            return std::ranges::count_if(boxes, [](const auto& box) { return box.second.spawner.has_value(); });
+        };
+        require(kept[0].size() > 3 && kept[1] == kept[0], "an ore in stone changes no block entity");
+        require(kept[2].size() < kept[0].size() && spawners(kept[2]) == spawners(kept[0]), "replaced chests are gone");
+        for (const auto& [pos, box] : kept[2]) require(kept[0].at(pos) == box, "the others keep their contents");
     }
 }
 

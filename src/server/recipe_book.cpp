@@ -2,6 +2,7 @@
 // The recipe book (client/recipes, both official servers; minecraft.wiki
 // "Recipe book", "Recipe" and "Advancement/JSON format").
 #include "recipe_book.hpp"
+#include "recipe_compiler.hpp"
 #include "item_text.hpp"
 #include "registries.hpp"
 #include <circuit/auth/json.hpp>
@@ -44,12 +45,29 @@ enum Category : std::int32_t {
 
 struct Bad {};
 
+// A resource's id: a client refuses other names.
+std::string location(const Json& ref) {
+    if (ref.kind() != Json::Kind::string) throw Bad{};
+    auto id = with_namespace(ref.as_string());
+    if (!contracts::valid_storage_id(id)) throw Bad{};
+    return id;
+}
+
+// The tag that "#tag" names.
+std::string tag_name(const Json& ref) {
+    auto id = with_namespace(ref.as_string().substr(1));
+    if (!contracts::valid_storage_id(id)) throw Bad{};
+    return id;
+}
+
 class Reader {
 public:
     Reader(const data::DataPacks& packs, const contracts::VersionBundle& bundle, const std::vector<RegistryEntries>& entries)
         : packs_(packs), tables_(protocol::ContentTables::for_protocol(bundle.protocol)),
           codec_(protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)), protocol_(bundle.schema.component_schema),
           context_(component_context(bundle, entries)) {}
+
+    [[nodiscard]] std::int32_t protocol() const noexcept { return protocol_; }
 
     std::uint16_t item(std::string_view name) const {
         const auto full = with_namespace(name);
@@ -79,7 +97,7 @@ public:
     SlotDisplay ingredient(const Json* j) const {
         if (!j) throw Bad{};
         if (j->kind() == Json::Kind::string && j->as_string().starts_with('#'))
-            return {.kind = SlotDisplay::Kind::tag, .tag = with_namespace(j->as_string().substr(1))};
+            return {.kind = SlotDisplay::Kind::tag, .tag = tag_name(*j)};
         // An item that leaves something in the grid shows it.
         SlotDisplay out{.kind = SlotDisplay::Kind::composite};
         for (const auto i : items(*j)) {
@@ -95,7 +113,7 @@ public:
         return out;
     }
     ItemSet requirement(const Json* j) const {
-        if (j->kind() == Json::Kind::string && j->as_string().starts_with('#')) return {with_namespace(j->as_string().substr(1)), {}};
+        if (j->kind() == Json::Kind::string && j->as_string().starts_with('#')) return {tag_name(*j), {}};
         return {{}, items(*j)};
     }
     // A result: a stack template ({"id", "count"}), or before 1.21.5 a
@@ -145,7 +163,17 @@ public:
             if (!type) throw Bad{};
             protocol::Writer w;
             if (name == "minecraft:item_name" || name == "minecraft:custom_name") {
-                protocol::nbt::write_network(w, item_metadata::display_text(value));
+                // In a component table 1.21.4 writes text as a string of JSON.
+                std::optional<Json> inner;
+                if (protocol_ == 769) {
+                    if (value.kind() != Json::Kind::string) throw Bad{};
+                    auto parsed = Json::parse(value.as_string());
+                    if (!parsed) throw Bad{};
+                    inner = std::move(*parsed);
+                }
+                const auto text = item_metadata::pack_text(inner ? *inner : value, protocol_);
+                if (!text) throw Bad{};
+                protocol::nbt::write_network(w, *text);
             } else if (name == "minecraft:rarity") {
                 static constexpr std::string_view choices[] = {"common", "uncommon", "rare", "epic"};
                 if (value.kind() != Json::Kind::string) throw Bad{};
@@ -172,13 +200,14 @@ public:
                 for (const auto& part : value.items()) {
                     if (name == "minecraft:pot_decorations") {
                         if (part.kind() != Json::Kind::string) throw Bad{};
-                        list.push(Tag::string(with_namespace(part.as_string())));
+                        list.push(Tag::string(location(part)));
                     } else {
                         const auto* pattern = part.string("pattern");
                         const auto* color = part.string("color");
                         if (!pattern || !color) throw Bad{};
                         auto layer = Tag::compound();
-                        layer.set("pattern", Tag::string(with_namespace(*pattern)));
+                        layer.set("pattern", Tag::string(location(*part.find("pattern"))));
+                        if (color->size() > 32) throw Bad{};
                         layer.set("color", Tag::string(*color));
                         list.push(std::move(layer));
                     }
@@ -398,13 +427,6 @@ bool flag_or(const Json& node, std::string_view key, bool fallback) {
     return value->as_bool();
 }
 
-std::string location(const Json& ref) {
-    if (ref.kind() != Json::Kind::string) throw Bad{};
-    auto id = with_namespace(ref.as_string());
-    if (!contracts::valid_storage_id(id)) throw Bad{};
-    return id;
-}
-
 void details(const Reader& reader, BookAdvancement& a, const Json& j) {
     if (const auto* parent = j.find("parent")) a.parent = location(*parent);
     a.telemetry = flag_or(j, "sends_telemetry_event", false);
@@ -433,6 +455,8 @@ void details(const Reader& reader, BookAdvancement& a, const Json& j) {
         }
         auto& out = a.display.emplace();
         out.icon = reader.icon(icon);
+        // A client that cannot read one of them closes its connection.
+        if (!item_metadata::pack_text(*title, reader.protocol()) || !item_metadata::pack_text(*desc, reader.protocol())) throw Bad{};
         out.title = *title;
         out.description = *desc;
         out.toast = flag_or(*display, "show_toast", true);
@@ -504,7 +528,13 @@ BookAdvancement definition(const Reader& reader, const RecipeBook& book, const s
 }
 } // namespace
 
-RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::VersionBundle& bundle, const std::vector<RegistryEntries>& registries) {
+RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::VersionBundle& bundle, const std::vector<RegistryEntries>& registries,
+                               const std::set<std::string>* refused) {
+    RecipeCompilation checked;
+    if (!refused) {
+        checked = compile_recipes(packs, bundle, registries);
+        refused = &checked.refused;
+    }
     RecipeBook book;
     book.journal = bundle.rules && bundle.rules->id == contracts::portal_rules;
     const Reader reader(packs, bundle, registries);
@@ -516,6 +546,7 @@ RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::Ve
         std::map<std::string, std::int32_t> groups;
         for (const auto* entry : ordered) {
             const auto& [id, text] = *entry;
+            if (refused->contains(id)) continue;
             const auto j = Json::parse(text);
             if (!j) continue;
             try {
@@ -573,7 +604,11 @@ RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::Ve
     return book;
 }
 
-Unlocks award(const RecipeBook& book, PlayerBook& player, std::span<const std::size_t> recipes) {
+namespace {
+// Gives the recipes the player does not know yet, and adds the criteria that
+// knowing them meets, in order.
+void learn(const RecipeBook& book, PlayerBook& player, std::span<const std::size_t> recipes, Unlocks& out,
+           std::vector<CriterionRef>& unlocked) {
     std::vector<std::size_t> fresh;
     for (const auto r : recipes)
         if (r < book.recipes.size() && book.recipes[r].in_book && player.known.insert(r).second) {
@@ -581,20 +616,25 @@ Unlocks award(const RecipeBook& book, PlayerBook& player, std::span<const std::s
             player.highlighted.insert(r);
             fresh.push_back(r);
         }
-    Unlocks out;
-    if (fresh.empty()) return out;
-    out.push_back(fresh);
-    std::vector<CriterionRef> unlocked;
+    if (fresh.empty()) return;
     for (const auto r : fresh) unlocked.insert(unlocked.end(), book.by_recipe[r].begin(), book.by_recipe[r].end());
-    auto more = trigger(book, player, std::move(unlocked));
-    out.insert(out.end(), more.begin(), more.end());
-    return out;
+    std::ranges::sort(unlocked);
+    out.push_back(std::move(fresh));
 }
 
-Unlocks trigger(const RecipeBook& book, PlayerBook& player, std::vector<CriterionRef> criteria) {
-    std::ranges::sort(criteria);
-    Unlocks out;
-    for (const auto& [a, k] : criteria) {
+// Meets the criteria. An advancement's recipes, and what they lead to, come
+// before the next criterion. A pack decides how long such a chain is, so it
+// is kept here and not on the call stack.
+void follow(const RecipeBook& book, PlayerBook& player, std::vector<CriterionRef> criteria, Unlocks& out) {
+    struct Step { std::vector<CriterionRef> criteria; std::size_t next{}; };
+    std::vector<Step> steps;
+    steps.push_back({std::move(criteria)});
+    while (!steps.empty()) {
+        if (steps.back().next == steps.back().criteria.size()) {
+            steps.pop_back();
+            continue;
+        }
+        const auto [a, k] = steps.back().criteria[steps.back().next++];
         if (player.done.contains(a)) continue;
         auto& progress = player.progress[a];
         if (!progress.insert(k).second) continue;
@@ -611,9 +651,25 @@ Unlocks trigger(const RecipeBook& book, PlayerBook& player, std::vector<Criterio
         player.progress.erase(a);
         player.done.insert(a);
         if (book.journal) player.earned.push_back(a);
-        auto more = award(book, player, adv.rewards);
-        out.insert(out.end(), more.begin(), more.end());
+        std::vector<CriterionRef> unlocked;
+        learn(book, player, adv.rewards, out, unlocked);
+        if (!unlocked.empty()) steps.push_back({std::move(unlocked)});
     }
+}
+} // namespace
+
+Unlocks award(const RecipeBook& book, PlayerBook& player, std::span<const std::size_t> recipes) {
+    Unlocks out;
+    std::vector<CriterionRef> unlocked;
+    learn(book, player, recipes, out, unlocked);
+    follow(book, player, std::move(unlocked), out);
+    return out;
+}
+
+Unlocks trigger(const RecipeBook& book, PlayerBook& player, std::vector<CriterionRef> criteria) {
+    std::ranges::sort(criteria);
+    Unlocks out;
+    follow(book, player, std::move(criteria), out);
     return out;
 }
 

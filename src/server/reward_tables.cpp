@@ -145,6 +145,8 @@ void compile_reward_tables(gameplay::GameData& game, const data::DataPacks& pack
             game.reward_tables.emplace(name, std::move(table));
         } catch (const rewards::Unavailable&) {
             // Never change the probabilities by dropping just one entry.
+        } catch (const std::logic_error&) {
+            // A value of the pack that no component or number can hold.
         }
     }
     game.item_modifiers.clear();

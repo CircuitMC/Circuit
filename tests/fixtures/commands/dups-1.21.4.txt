@@ -1,0 +1,11 @@
+# dups, Java 1.21.4, official server, 2026-12-23
+> scoreboard objectives add S dummy
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"S"},text:"S"}]}]}
+> scoreboard players set @s S 5
+< {translate:"commands.scoreboard.players.set.success.single",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"S"},text:"S"}]},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_text",contents:"alice"},insertion:"alice",text:"alice"},{"":5}]}
+> execute if entity @a[scores={S=1,S=5}]
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute if entity @a[scores={S=5,S=1}]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute if entity @a[scores={S=1,S=2}]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}

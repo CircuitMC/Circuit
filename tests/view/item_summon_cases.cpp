@@ -51,6 +51,8 @@ CIRCUIT_TEST("operator item summon preserves explicit three-axis motion and ordi
         h.command(R"(summon item 1 -54 6 {Motion:[ 1d , 0d , -1d ],Item:{id:"minecraft:stone",count:1}})");
         h.command(R"(summon item 12 -54 6 {Item:{id:"minecraft:stone"},Motion:[-1D,1D,0D]})");
         h.command(R"(summon item 7 -56 13 {Item:{id:"minecraft:dirt"},Motion:[0.0,0.0,-0.0]})");
+        // Official servers add the namespace (tests/fixtures/commands/damage-*.txt).
+        h.command(R"(summon item 3 -56 13 {Item:{id:"stone",count:1}})");
         h.sessions.process(h.network, h.out, *h.engine);
         const std::vector<SpawnItem> expected{
             {{1.5, -56, 1.5}, {}, {items::oak_boat, 1}, 0, 0, true},
@@ -60,7 +62,8 @@ CIRCUIT_TEST("operator item summon preserves explicit three-axis motion and ordi
             {{10.5, -56, 13.5}, {.125, .25, -.125}, {items::dirt, 1}, 0, 0, true},
             {{1.5, -54, 6.5}, {1, 0, -1}, {items::stone, 1}, 0, 0, true},
             {{12.5, -54, 6.5}, {-1, 1, 0}, {items::stone, 1}, 0, 0, true},
-            {{7.5, -56, 13.5}, {}, {items::dirt, 1}, 0, 0, true}};
+            {{7.5, -56, 13.5}, {}, {items::dirt, 1}, 0, 0, true},
+            {{3.5, -56, 13.5}, {}, {items::stone, 1}, 0, 0, true}};
         const auto commands = h.queue.drain();
         require(commands.size() == expected.size(), "all supported item shapes");
         for (std::size_t i = 0; i < expected.size(); ++i) {
@@ -91,7 +94,7 @@ CIRCUIT_TEST("operator item summon rejects malformed, unsupported and repeated f
                             R"({Item:{id:"minecraft:stone",count:1},Item:{id:"minecraft:stone",count:1},PickupDelay:0})"})
             reject(prefix + fields);
         for (auto stack : {R"(id:"minecraft:unknown",count:1)", R"(id:"minecraft:air",count:1)", "id:stone,count:1",
-                           R"(id:"stone",count:1)", R"(id:"minecraft:stone,count:1)", R"(id:"minecraft:stone"u,count:1)",
+                           R"(id:"minecraft:stone,count:1)", R"(id:"minecraft:stone"u,count:1)",
                            R"(id:"minecraft:stone",id:"minecraft:dirt",count:1)", R"(id:"minecraft:egg",count:17)",
                            R"(id:"minecraft:oak_boat",count:2)", R"(id:"minecraft:bucket",count:17)",
                            R"(id:"minecraft:clay_ball",count:65)", R"(id:"minecraft:stone",count:1,components:{})",

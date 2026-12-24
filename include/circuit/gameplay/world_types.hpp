@@ -44,6 +44,8 @@
 #include <circuit/gameplay/cow_activity.hpp>
 #include <circuit/gameplay/block.hpp>
 #include <circuit/gameplay/biomes.hpp>
+#include <circuit/gameplay/entity_tags.hpp>
+#include <circuit/gameplay/function_schedule.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/maps.hpp>
 #include <circuit/gameplay/random_sequence.hpp>
@@ -142,6 +144,8 @@ struct BlockEntity {
     // An active spawner has structured state only. Never interpret an
     // opaque block entity from a previous history as this profile.
     std::optional<contracts::PassiveSpawner> spawner{};
+    // The candidates of a spawner with more than one plain creature.
+    contracts::cage_plan::Record plan{};
     [[nodiscard]] bool valid_spawner() const;
     // Jukeboxes use one slot. An engaged clock distinguishes the
     // structured form from retained data on a legacy registry block.
@@ -181,6 +185,7 @@ struct BlockEntity {
     [[nodiscard]] bool valid_treasure() const;
     [[nodiscard]] bool bound_inventory() const noexcept { return heart || hive || treasure || trial || conduit || jukebox_ticks || pot_sherds || campfire || sign || sensor || shrieker || catalyst || gateway || program; }
     [[nodiscard]] bool bound_protocol(std::int32_t protocol) const {
+        if (plan && !plan->fits(protocol)) return false;
         if (heart && !heart->valid()) return false;
         if (hive && !hive->valid()) return false;
         if (treasure && !treasure->valid(protocol)) return false;
@@ -288,6 +293,11 @@ inline constexpr std::uint8_t entity_kind_count = 123;
            wild_kind(kind) || raid_actor(kind) || (kind >= EntityKind::wither && kind <= EntityKind::phantom);
 }
 
+// Kinds whose bow or crossbow has a pause that outlives a tick.
+[[nodiscard]] constexpr bool rests_between_shots(EntityKind kind) noexcept {
+    return kind == EntityKind::piglin || kind == EntityKind::pillager || kind == EntityKind::illusioner;
+}
+
 [[nodiscard]] constexpr bool llama_kind(EntityKind k) noexcept {
     return k == EntityKind::llama || k == EntityKind::trader_llama;
 }
@@ -343,6 +353,9 @@ inline constexpr std::int32_t orb_despawn_age = 6000;
 
 // A block can constrain the next displacement even when it has
 // already been removed. Reloading a release region clears this state.
+// The portal a body touched last. It leaves by that one, whatever block has
+// taken its place since. `unrecorded` is that of an older checkpoint.
+enum class PortalContactKind : std::uint8_t { unrecorded, nether, end, gateway };
 enum class CreatureDrag : std::uint8_t { none, sweet_berry_bush, powder_snow, cobweb };
 
 struct CreatureContact {
@@ -394,14 +407,19 @@ struct EntityHeader {
     // the following turn. Items already carry their own portal timer.
     std::optional<BlockPos> gateway_cell{};
     std::uint16_t gateway_wait{};
+    PortalContactKind contact_kind{};
     [[nodiscard]] bool in_transit() const noexcept { return gateway_cell.has_value() || gateway_wait; }
     [[nodiscard]] bool valid_transit() const noexcept {
+        if (contact_kind > PortalContactKind::gateway || (contact_kind != PortalContactKind::unrecorded && !gateway_cell)) return false;
         if (gateway_cell) return !gateway_wait && contracts::within_border(*gateway_cell) &&
             gateway_cell->y >= -4096 && gateway_cell->y < 4096;
         return gateway_wait <= 300 && (!gateway_wait || kind != EntityKind::item);
     }
     FootstepState footsteps{};
     ActorState<contracts::LocatorSettings> locator{};
+    // Command tags of a kind whose payload has no list of its own. Always
+    // empty for the other kinds: Entity::tags() reads whichever applies.
+    EntityTags labels{};
     bool operator==(const EntityHeader&) const = default;
 };
 
@@ -596,24 +614,6 @@ struct ExperienceBottlePayload {
     bool in_water{}; // at the end of the preceding turn
     bool operator==(const ExperienceBottlePayload&) const = default;
 };
-// Preserve the stored order of unique command tags. Copies of a moving
-// entity can share the strings until its tag list changes.
-class EntityTags {
-public:
-    static constexpr std::size_t max_count = contracts::max_projectile_tags;
-    static constexpr std::size_t max_bytes = contracts::max_projectile_tag_bytes;
-    static constexpr std::size_t max_string = contracts::max_projectile_tag_string;
-    [[nodiscard]] static std::optional<EntityTags> make(std::vector<std::string> names);
-    [[nodiscard]] std::span<const std::string> values() const noexcept {
-        return data_ ? std::span<const std::string>(*data_) : std::span<const std::string>{};
-    }
-    bool operator==(const EntityTags& other) const noexcept {
-        return data_ == other.data_ || std::ranges::equal(values(), other.values());
-    }
-private:
-    std::shared_ptr<const std::vector<std::string>> data_;
-};
-
 // Projectiles and infected residents share the optional tag section in
 // the entity record. Tridents store tags in their own payload under 131.
 [[nodiscard]] constexpr bool ordinary_undead_tags(EntityKind kind) noexcept {
@@ -706,6 +706,8 @@ struct EnderPearlPayload {
     bool in_water{};
     // Turns until renewal in this chunk. Zero requests a new ticket.
     static constexpr std::uint8_t renew_after = 39;
+    // The first renewal after the flight entered another column.
+    static constexpr std::uint8_t renew_after_entry = 40;
     std::uint8_t ticket_delay{};
     bool operator==(const EnderPearlPayload&) const = default;
 };
@@ -1887,6 +1889,12 @@ struct Entity : EntityHeader {
         return kind == EntityKind::boat || animal_species(kind) || kind == EntityKind::endermite ||
                undead_family() || fish_family() || (has_ground_body() && kind != EntityKind::armor_stand);
     }
+    // The command tags of any kind of entity, wherever they are kept.
+    [[nodiscard]] const EntityTags& tags() const noexcept;
+    [[nodiscard]] bool set_tags(EntityTags);
+    [[nodiscard]] bool own_tag_slot() const noexcept;
+    // The same list, except that kinds with a list in their payload other
+    // than the projectile section read as untagged.
     [[nodiscard]] const EntityTags& projectile_tags() const noexcept;
     [[nodiscard]] bool set_projectile_tags(EntityTags);
     // After a tipped arrow fades, the actor can retain its custom data
@@ -2679,6 +2687,22 @@ struct TraderSchedule {
     bool operator==(const TraderSchedule&) const = default;
 };
 
+// The zombie siege of an overworld night. Decided at midnight, it begins as
+// soon as a player is in a village. One that began keeps the night closed
+// to another until daylight.
+struct SiegeState {
+    static constexpr std::uint8_t attempts = 20, spacing = 2;
+    BlockPos spot{};      // around which its zombies appear
+    std::uint8_t left{};  // attempts to come
+    std::uint8_t delay{}; // ticks before the next one
+    enum class Stage : std::uint8_t { none, decided, begun } stage{};
+    [[nodiscard]] bool valid() const noexcept {
+        if (stage > Stage::begun || left > attempts || delay > spacing || !contracts::within_border(spot) || spot.y < -4096 || spot.y >= 4096) return false;
+        return left ? stage == Stage::begun : !delay && spot == BlockPos{};
+    }
+    bool operator==(const SiegeState&) const = default;
+};
+
 // Canonical, storage-independent view of all simulation state, used to compare
 // executors. Unloaded chunk contents are included: unloading must not lose them.
 struct WorldDump {
@@ -2721,8 +2745,10 @@ struct WorldDump {
     // monster attempts and consume no random draws on their behalf.
     bool spawn_monsters{};
     TraderSchedule traders{};
+    FunctionSchedule schedule{};
     std::uint16_t insomnia_delay{};
     std::uint16_t patrol_delay{};
+    SiegeState siege{};
     RaidState raids{};
     // The water population has its own cap and is also active in
     // peaceful worlds. An unmarked recovery preserves earlier draws.
