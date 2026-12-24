@@ -135,6 +135,13 @@ Reply reply(const BlockSource& source, const CommandMemory& memory, int success,
     return out;
 }
 
+// The player of a command, as operators read them.
+Tag speaker(gameplay::RuleContext& world, PlayerKey player) {
+    const auto* inventory = world.peek_player(player);
+    return Tag::string(inventory && !inventory->profile.command_name.empty() ? inventory->profile.command_name
+                                                                             : uuid_text(player.hi, player.lo));
+}
+
 // A text component as the JSON that 1.21.4 stores.
 std::string component_json(const Tag& value) {
     using protocol::nbt::TagType;
@@ -337,7 +344,14 @@ struct Codecs {
 // Runs the lines of plain functions one after the other, so each one sees
 // what the ones before it did. A function with macro lines or "return run"
 // keeps to the planner, as does any call with modifiers or arguments.
-Reply invoke(const ServerData&, BlockSource&, const CommandMemory&, Codecs&, bool quiet = false);
+struct Script;
+struct Caller {
+    bool quiet{};
+    const CallFrame* start{}; // instead of the block or the server
+    Script* script{}; // whose line this is
+    std::optional<std::pair<bool, std::int32_t>>* answer{}; // set when the line returns
+};
+Reply invoke(const ServerData&, BlockSource&, const CommandMemory&, Codecs&, Caller = {});
 
 struct Script {
     struct Exit {
@@ -369,13 +383,20 @@ struct Script {
         if (depth > max_depth) return false;
         for (const auto& line : body) {
             const auto words = command_words(line);
-            if (words.front() == "return" && (!returns || words.size() < 2 || words[1] == "run")) return false;
+            for (std::size_t i = 0; i < words.size(); ++i)
+                if (words[i] == "return" && (!returns || i + 1 == words.size() || words[i + 1] == "run") &&
+                    (!i || (words.front() == "execute" && words[i - 1] == "run"))) return false;
             if (const auto id = called(words); !id.empty())
                 if (const auto* child = lines(id); child && !plain(*child, returns && !id.starts_with('#'), depth + 1)) return false;
         }
         return true;
     }
-    std::optional<Exit> run(const Lines& body) {
+    // Only a function without macro lines and "return run" splits.
+    const Lines* splits(std::string_view name) const {
+        const auto* body = lines(name);
+        return body && plain(*body, !name.starts_with('#')) ? body : nullptr;
+    }
+    std::optional<Exit> run(const Lines& body, const CallFrame* start) {
         for (const auto& line : body) {
             if (!steps) break;
             --steps;
@@ -388,20 +409,23 @@ struct Script {
                 return Exit{true, value};
             }
             const auto id = called(words);
-            if (const auto* child = id.empty() ? nullptr : lines(id)) (void)run(*child);
+            if (const auto* child = id.empty() ? nullptr : lines(id)) (void)run(*child, start);
             else {
                 CommandMemory memory;
                 memory.command = line;
                 memory.name = speaker;
                 memory.track = false;
-                (void)invoke(data, source, memory, codecs, true);
+                std::optional<std::pair<bool, std::int32_t>> answer;
+                (void)invoke(data, source, memory, codecs, {true, start, this, &answer});
+                if (answer) return Exit{answer->first, answer->second};
             }
         }
         return {};
     }
 };
 
-Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& memory, Codecs& codecs, bool quiet) {
+Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& memory, Codecs& codecs, Caller from) {
+    const bool quiet = from.quiet;
     std::string_view command = memory.command;
     if (command.starts_with('/')) command.remove_prefix(1);
     if (command.starts_with("minecraft:")) command.remove_prefix(10);
@@ -422,9 +446,11 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     const auto report = [&](const Tag& message) {
         if (quiet) return;
         last = message;
-        if (source.server || !rule("commandBlockOutput") || !rule("sendCommandFeedback")) return;
-        runtime::BlockMessage line{.broadcast = true, .operators = true};
-        line.packet = wire().system_chat(view::operator_line(author(memory, modern), message));
+        const bool user = source.player != PlayerKey{};
+        if (source.server || (!user && !rule("commandBlockOutput")) || !rule("sendCommandFeedback")) return;
+        if (user) (void)source.effects.send({.audience = {source.player}, .packet = wire().system_chat(message)});
+        runtime::BlockMessage line{.broadcast = true, .operators = true, .except = source.player};
+        line.packet = wire().system_chat(view::operator_line(user ? speaker(world, source.player) : author(memory, modern), message));
         (void)source.effects.send(std::move(line));
     };
     const auto finish = [&](std::int32_t successes) {
@@ -441,9 +467,21 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         }
         return reply(source, memory, successes, successes ? "Command completed" : "Command failed");
     };
+    const auto chain = source.rules.find("maxCommandChainLength");
+    Script fresh{data, source, codecs, memory.name, static_cast<std::size_t>(std::clamp(chain == source.rules.end() ? 65536 : chain->second, 0, 65536))};
+    auto& script = from.script ? *from.script : fresh;
+    ScheduledReads engine(world);
+    CommandQueue queue;
+    const Roster roster(world);
+    std::optional<CallFrame> user;
+    if (source.player != PlayerKey{} && !from.start) {
+        const auto found = std::ranges::find(roster.players, source.player, &CommandPlayer::key);
+        if (found == roster.players.end()) return {};
+        user = CallFrame{found->position, found->dimension, std::pair{found->yaw, found->pitch}, false,
+                         EntityTarget{found->dimension, {}, {found->key.hi, found->key.lo}}};
+        from.start = &*user;
+    }
     if (const auto id = Script::called(words); !id.empty()) {
-        const auto chain = source.rules.find("maxCommandChainLength");
-        Script script{data, source, codecs, memory.name, static_cast<std::size_t>(std::clamp(chain == source.rules.end() ? 65536 : chain->second, 0, 65536))};
         const auto name = Script::named(id);
         if (const auto* lines = script.lines(id); lines && script.plain(*lines, !name.starts_with('#'))) {
             std::vector<std::string> names{name};
@@ -454,19 +492,18 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
             if (!names.empty()) {
                 report(view::command_feedback::function_schedule(names));
                 // Only a returned value counts as a success.
-                const auto result = script.run(*lines);
+                const auto result = script.run(*lines, from.start);
                 if (result) report(view::command_feedback::function_result(name, result->value));
                 return finish(result && result->success);
             }
         }
     }
-    ScheduledReads engine(world);
-    CommandQueue queue;
-    const Roster roster(world);
     const auto pos = source.pos;
     CommandSource caller{pos, world.bundle(), data.fingerprint(), source.rules, engine, source.day_time,
                          queue.next_admission(), false, world.dimension(), &source.scores, {true, {}, roster.players}};
     caller.block_source = true;
+    caller.start = from.start;
+    caller.split_call = [&](std::string_view name) { return script.splits(name) != nullptr; };
     caller.settings = caller.allow_default_mode = true;
     caller.force_game_mode = world.force_game_mode();
     caller.allow_spawnpoint = caller.allow_experience = true;
@@ -582,6 +619,39 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         }
         return reply(source, memory, 0, "Unknown or incomplete command");
     }
+    // Entities are born one after the other, then the rest runs as them.
+    while (planned->suspended) {
+        const auto rest = planned->suspended;
+        std::vector<std::optional<EntityTarget>> born;
+        for (const auto& write : queue.drain()) {
+            const auto newest = [&] {
+                std::uint64_t id{};
+                (void)engine.visit_loaded_entities(write.dimension, [&](const gameplay::Entity& e) { id = std::max(id, e.id.value); });
+                return id;
+            };
+            const auto last = newest();
+            auto& target = born.emplace_back();
+            if (!source.apply(write).success) continue;
+            // Riders and companions follow the summoned entity.
+            (void)engine.visit_loaded_entities(write.dimension, [&](const gameplay::Entity& e) {
+                if (e.id.value > last && (!target || e.id.value < target->id.value)) target = EntityTarget{write.dimension, e.id, e.uuid};
+            });
+        }
+        caller.settled = queue.next_admission();
+        planned = data.functions.resume(*rest, born, caller, queue);
+        if (!planned) return reply(source, memory, 0, "Unknown or incomplete command");
+    }
+    if (!planned->calls.empty()) {
+        for (const auto& [name, start] : planned->calls) report(view::command_feedback::function_schedule({name}));
+        std::int32_t returned{};
+        for (const auto& [name, start] : planned->calls) {
+            const auto result = script.run(*script.splits(name), &start);
+            if (!result) continue;
+            report(view::command_feedback::function_result(name, result->value));
+            returned += result->success;
+        }
+        return finish(returned);
+    }
     if (!planned->scheduled.empty()) report(view::command_feedback::function_schedule(planned->scheduled));
     // Validate the complete audience and budget before publishing any
     // writes. Messages retain execution order, even under nested forks.
@@ -647,6 +717,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         successes += branch.success.value_or(changed);
     }
     apply_until(writes.size());
+    if (from.answer) *from.answer = planned->answer;
     if (planned->silent_return) return Reply{successes};
     if (!planned->scheduled.empty()) {
         const auto pending = std::ranges::any_of(planned->placements, [](const auto& p) { return !p.function.name.empty(); });

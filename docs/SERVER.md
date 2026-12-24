@@ -152,7 +152,9 @@ With `player-rules=v15` and local commands, players, functions and command block
 
 Target selectors accept all options of the target version. A predicate option supports entity property conditions on the type and combinations of them. Text components in `tellraw` and `title` can contain selectors, scores and NBT. In names of teams, objectives and boss bars they cannot, and `show_item` and `show_entity` hover events are not available in typed text.
 
-A player's function is planned as a whole when it is called. A line that depends on entities or results that an earlier line changes is refused, for example `kill @e[type=pig]` after `summon pig`. Functions that a command block calls directly and scheduled functions run line by line and have no such limit.
+A player's function is planned as a whole when it is called. If a line depends on entities or results that an earlier line changes, for example `kill @e[type=pig]` after `summon pig`, the server runs the call line by line instead, after the other commands of the same tick. Command blocks and scheduled functions always do so, also behind `execute`. Functions with macro lines, arguments or `return run`, and calls whose result is stored, are only ever planned as a whole, and such a line is refused there. At most 256 player calls can run line by line in one tick.
+
+`execute` supports `on` with `attacker`, `controller`, `leasher`, `origin`, `passengers`, `target` and `vehicle`, `positioned over` with the four heightmaps, and `summon`. `on owner` finds nobody. A command behind `execute summon` runs one tick after the entity appears when a player types it, and in the same tick in functions and command blocks. The entity must be one that `/summon` can create in a loaded chunk. A leash that is tied to a fence has no entity to run commands.
 
 A command block or command minecart accepts up to 32,767 characters, and at most 65,535 bytes of the encoding that world files use. A command of three-byte letters is limited to 21,845 of them. The editor reports a longer one and keeps the previous command. The official servers accept it and fail later, when they save it or show it in chat.
 

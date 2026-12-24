@@ -39,6 +39,7 @@
 #include <circuit/server/components.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include "structure_template.hpp"
+#include "../gameplay/mount.hpp"
 #include <circuit/contracts/text.hpp>
 #include <circuit/protocol/nbt_text.hpp>
 #include <circuit/gameplay/spawner.hpp>
@@ -50,6 +51,8 @@
 #include <circuit/evidence/content.hpp>
 #include <circuit/evidence/trace_format.hpp>
 #include <circuit/gameplay/entity_bounds.hpp>
+#include <circuit/gameplay/block_registry.hpp>
+#include <circuit/gameplay/light.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/content.hpp>
@@ -534,7 +537,20 @@ struct EntityTest {
     bool actor;
 };
 
-enum class Relation { origin, owner, attacker, target };
+enum class Relation { origin, owner, attacker, target, vehicle, controller, passengers, leasher };
+constexpr std::pair<std::string_view, Relation> relations[]{
+    {"origin", Relation::origin}, {"owner", Relation::owner}, {"attacker", Relation::attacker}, {"target", Relation::target},
+    {"vehicle", Relation::vehicle}, {"controller", Relation::controller}, {"passengers", Relation::passengers},
+    {"leasher", Relation::leasher}};
+
+// "positioned over" takes the height of a column and keeps x and z.
+enum class Surface : std::uint8_t { world_surface, motion_blocking, motion_blocking_no_leaves, ocean_floor };
+constexpr std::pair<std::string_view, Surface> surfaces[]{
+    {"world_surface", Surface::world_surface}, {"motion_blocking", Surface::motion_blocking},
+    {"motion_blocking_no_leaves", Surface::motion_blocking_no_leaves}, {"ocean_floor", Surface::ocean_floor}};
+struct Over { Surface surface; };
+// "summon <type>" creates one entity for each source and continues as it.
+struct Birth { std::string type; };
 
 struct ExecutionPlayer {
     enum class Mode { as, at, positioned, rotated, facing };
@@ -775,7 +791,7 @@ struct ReturnRun {};
 struct LiteralReturn { bool success; std::int32_t value; };
 
 using Modifier = std::variant<Position, Origin, Facing, Rotation, Anchor, Align,
-                              Condition, ExecutionPlayer, Relation, DimensionId, StoreScore, StoreStorage, BlockTarget, ReturnRun>;
+                              Condition, ExecutionPlayer, Relation, Over, Birth, DimensionId, StoreScore, StoreStorage, BlockTarget, ReturnRun>;
 bool store_modifier(const Modifier& op) {
     return std::holds_alternative<StoreScore>(op) || std::holds_alternative<StoreStorage>(op) ||
            std::holds_alternative<BlockTarget>(op);
@@ -1036,13 +1052,29 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
                 args = args.subspan(5);
                 continue;
             }
+            if (current && args.size() >= 2 && args.front() == "summon") {
+                std::string id;
+                if (!args[1].contains(':')) id = "minecraft:";
+                else if (args[1].starts_with(':')) id = "minecraft";
+                id += args[1];
+                const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
+                if (!protocol::valid_identifier(id) || !tables) return std::unexpected("invalid entity type");
+                if (!tables->entity_type(id)) {
+                    if (error) {
+                        *error = {"argument.resource.not_found", args[1].data() - text.data() + args[1].size(), id};
+                        error->registry = "minecraft:entity_type";
+                    }
+                    return std::unexpected("unknown entity type");
+                }
+                step.modifiers.emplace_back(Birth{std::move(id)});
+                args = args.subspan(2);
+                continue;
+            }
             if (args.front() == "on") {
                 if (!current || args.size() < 2) return std::unexpected("expected an execution relation under v15");
-                if (args[1] == "origin") step.modifiers.emplace_back(Relation::origin);
-                else if (args[1] == "owner") step.modifiers.emplace_back(Relation::owner);
-                else if (args[1] == "attacker") step.modifiers.emplace_back(Relation::attacker);
-                else if (args[1] == "target") step.modifiers.emplace_back(Relation::target);
-                else return std::unexpected("unsupported execution relation");
+                const auto* known = std::ranges::find(relations, args[1], &std::pair<std::string_view, Relation>::first);
+                if (known == std::end(relations)) return std::unexpected("unsupported execution relation");
+                step.modifiers.emplace_back(known->second);
                 args = args.subspan(2);
                 continue;
             }
@@ -1116,6 +1148,13 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
                 if (!level) return std::unexpected("unknown dimension");
                 step.modifiers.emplace_back(*level);
                 args = args.subspan(2);
+                continue;
+            }
+            if (current && args.size() >= 3 && args.front() == "positioned" && args[1] == "over") {
+                const auto* known = std::ranges::find(surfaces, args[2], &std::pair<std::string_view, Surface>::first);
+                if (known == std::end(surfaces)) return std::unexpected("expected a heightmap");
+                step.modifiers.emplace_back(Over{known->second});
+                args = args.subspan(3);
                 continue;
             }
             if (args.front() == "positioned") {
@@ -1935,6 +1974,25 @@ struct Frame {
     bool capturing() const noexcept { return stores || forwarding; }
 };
 
+struct StoreTargets {
+    std::size_t prior;
+    bool success;
+    std::vector<ScoreKey> keys;
+    const StoreStorage* storage{};
+    std::optional<std::pair<DimensionId, StoreBlock>> block{};
+};
+} // namespace
+
+struct Suspension {
+    std::shared_ptr<const Step> step; // also owns what the targets point to
+    std::string called;
+    std::size_t next{};
+    std::vector<Frame> sources; // without an executor
+    std::vector<StoreTargets> stored;
+    std::size_t bound_keys{};
+};
+
+namespace {
 // The plan owns all pending changes. It never edits the engine while
 // evaluating a condition, or consults the live simulation for a prefix.
 struct Plan {
@@ -1993,13 +2051,9 @@ struct Plan {
     std::size_t inspected{}, score_writes{}, inventory_work{};
     // Resolve holders at their own modifier, before any later as/at
     // changes. Forks share immutable prefixes by index.
-    struct Targets {
-        std::size_t prior;
-        bool success;
-        std::vector<ScoreKey> keys;
-        const StoreStorage* storage{};
-        std::optional<std::pair<DimensionId, StoreBlock>> block{};
-    };
+    using Targets = StoreTargets;
+    std::shared_ptr<const Step> root{}; // the command itself
+    std::string_view called{}; // its last word, the name of a function
     std::vector<Targets> stored{};
     std::size_t bound_keys{}, storage_writes{};
     // Reuse a compiled condition only until the next storage assignment.
@@ -2673,6 +2727,13 @@ struct Plan {
     }
 
     Frame initial_frame() const {
+        if (const auto* start = source.start) {
+            Frame frame{.origin = block_of(start->at), .level = start->level, .exact = start->at, .rotation = start->rotation,
+                        .eyes = start->eyes};
+            if (start->executor && !start->executor->id.value) frame.actor = roster_player(start->executor->uuid);
+            else frame.entity = start->executor;
+            return frame;
+        }
         if (source.block_source)
             return {.origin = source.origin, .level = source.level, .exact = source.sender.origin,
                     .rotation = Angles{source.vehicle_yaw, 0.f}, .entity = source.vehicle};
@@ -2961,16 +3022,111 @@ struct Plan {
         return true;
     }
 
-    std::expected<bool, std::string> relate(Frame& frame, Relation relation) {
-        if (!authorized_actor()) return std::unexpected("An authorized execution source is required.");
-        // None of the current models is a tameable companion. Pickup
-        // rights and projectile origins do not satisfy "on owner".
-        if (relation == Relation::owner || (!frame.entity && relation != Relation::attacker)) return false;
+    // Charges one lookup against a settled world.
+    std::expected<void, std::string> settled_entities() {
         if (!entities_ready) entities_ready = source.entity_reads_ready(queue);
         if (source.item_error) source.item_error->pending = source.read_entity && !*entities_ready;
         if (!source.read_entity || !*entities_ready || entities_stale || !target_budget)
             return std::unexpected("A settled entity source is required.");
         --target_budget;
+        return {};
+    }
+
+    // Everything that sits on an entity, the driver first.
+    static std::vector<gameplay::BoatSeat> seated(const gameplay::Entity& e) {
+        std::vector<gameplay::BoatSeat> out;
+        if (e.is_vehicle()) {
+            for (const auto& seat : e.vehicle_ride().read().seats) if (seat.occupied()) out.push_back(seat);
+            return out;
+        }
+        if (gameplay::detail::mounts::rideable(e.kind))
+            for (const auto& key : gameplay::detail::mounts::passengers(e)) if (key != PlayerKey{}) out.push_back({key, {}});
+        if (e.uses_mob_payload() && e.mob().equipped().jockey.value) out.push_back({{}, e.mob().equipped().jockey});
+        return out;
+    }
+
+    std::expected<bool, std::string> board(Frame& frame, DimensionId level, const gameplay::BoatSeat& seat) {
+        if (seat.creature.value) {
+            const auto rider = source.engine.entity(level, seat.creature);
+            if (!rider) return std::unexpected("Execution entity changed.");
+            if (auto ok = bind(frame, EntityTarget{level, rider->id, rider->uuid}, ExecutionPlayer::Mode::as, false); !ok)
+                return std::unexpected(std::move(ok.error()));
+            return true;
+        }
+        const auto* rider = roster_player({seat.player.hi, seat.player.lo});
+        if (!rider) return false;
+        if (auto ok = bind(frame, *rider, ExecutionPlayer::Mode::as, false); !ok) return std::unexpected(std::move(ok.error()));
+        return true;
+    }
+
+    std::expected<void, std::string> passengers(const Frame& frame, std::vector<Frame>& next) {
+        if (!authorized_actor()) return std::unexpected("An authorized execution source is required.");
+        if (auto ok = settled_entities(); !ok) return ok;
+        // Nothing can ride a player here.
+        if (!frame.entity) return {};
+        const auto body = source.engine.entity(frame.entity->dimension, frame.entity->id);
+        if (!body || body->uuid != frame.entity->uuid) return std::unexpected("Execution entity changed.");
+        for (const auto& seat : seated(*body)) {
+            next.push_back(frame);
+            const auto bound = board(next.back(), frame.entity->dimension, seat);
+            if (!bound) return std::unexpected(bound.error());
+            if (!*bound) next.pop_back();
+        }
+        return {};
+    }
+
+    std::expected<bool, std::string> carrier(Frame& frame) {
+        const auto* user = frame.entity ? nullptr : frame.actor ? frame.actor : caller();
+        if (!frame.entity && !user) return false;
+        const auto level = user ? user->dimension : frame.entity->dimension;
+        std::optional<EntityTarget> found;
+        std::size_t visits{};
+        const bool available = source.engine.visit_loaded_entities(level, [&](const gameplay::Entity& e) {
+            ++visits;
+            if (found) return;
+            for (const auto& seat : seated(e))
+                if (user ? seat.player == user->key : seat.creature == frame.entity->id) found = {level, e.id, e.uuid};
+        });
+        if (!available || visits > target_budget) return std::unexpected("Entity lookup is unavailable.");
+        target_budget -= visits;
+        if (!found) return false;
+        if (auto ok = bind(frame, *found, ExecutionPlayer::Mode::as, false); !ok) return std::unexpected(std::move(ok.error()));
+        return true;
+    }
+
+    std::expected<bool, std::string> surface(Frame& frame, Surface kind) {
+        if (!current) current = readable(source, queue);
+        if (!*current || report.writes) return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+        if (frame.uncertain) return std::unexpected("Wait for the player's accepted position.");
+        auto p = origin(frame);
+        const auto& shape = source.bundle.shape(frame.level);
+        auto at = block_of(p);
+        for (at.y = shape.min_y + shape.height - 1; at.y >= shape.min_y; --at.y) {
+            const auto block = source.engine.block(frame.level, at);
+            if (!block) {
+                if (block.error() == ErrorCode::unloaded_chunk) inventory_error.key = "argument.pos.unloaded";
+                return std::unexpected("Heightmap column is unavailable.");
+            }
+            const auto state = gameplay::registry_equivalent(*block);
+            const bool stops = kind == Surface::world_surface ? !block->is_air()
+                : kind == Surface::ocean_floor ? state && gameplay::registry::solid(*state)
+                : kind == Surface::motion_blocking ? gameplay::motion_blocking(*block) : gameplay::motion_blocking_no_leaves(*block);
+            if (stops) break;
+        }
+        p.y = at.y + 1;
+        frame.exact = p;
+        frame.origin = block_of(p);
+        frame.eyes = false;
+        return true;
+    }
+
+    std::expected<bool, std::string> relate(Frame& frame, Relation relation) {
+        if (!authorized_actor()) return std::unexpected("An authorized execution source is required.");
+        // None of the current models is a tameable companion. Pickup
+        // rights and projectile origins do not satisfy "on owner".
+        if (relation == Relation::owner || (!frame.entity && relation != Relation::attacker && relation != Relation::vehicle)) return false;
+        if (auto ok = settled_entities(); !ok) return std::unexpected(std::move(ok.error()));
+        if (relation == Relation::vehicle) return carrier(frame);
         if (!frame.entity) return player_attacker(frame);
         const auto ref = *frame.entity;
         const auto current = source.engine.entity(ref.dimension, ref.id);
@@ -2979,6 +3135,22 @@ struct Plan {
         const auto& e = *current;
         using enum gameplay::EntityKind;
         PlayerKey player{};
+        if (relation == Relation::controller) {
+            const auto riders = seated(e);
+            if (riders.empty() || e.kind == minecart) return false;
+            return board(frame, ref.dimension, riders.front());
+        }
+        if (relation == Relation::leasher) {
+            const auto* leash = e.leash_body() ? e.leash() : nullptr;
+            if (!leash) return false;
+            // The knot on a fence is no entity of its own here.
+            if (leash->fence) return std::unexpected("A leash knot cannot run commands.");
+            if (const auto* holder = roster_player(leash->holder)) {
+                if (auto ok = bind(frame, *holder, ExecutionPlayer::Mode::as, false); !ok) return std::unexpected(std::move(ok.error()));
+                return true;
+            }
+            return mob_origin(frame, ref.dimension, leash->holder);
+        }
         if (relation == Relation::target) {
             if (e.undead_family()) player = e.undead().activity.target;
             else if (e.has_ground_body()) {
@@ -3049,6 +3221,7 @@ struct Plan {
 
     std::expected<bool, std::string> modify(const Modifier& modifier, Frame& frame) {
         if (const auto* relation = std::get_if<Relation>(&modifier)) return relate(frame, *relation);
+        if (const auto* over = std::get_if<Over>(&modifier)) return surface(frame, over->surface);
         if (const auto* store = std::get_if<StoreScore>(&modifier)) return bind_store(*store, frame);
         if (const auto* store = std::get_if<BlockTarget>(&modifier)) {
             if (!authorized_actor() || !source.read_block || !source.score_reply_available)
@@ -3602,14 +3775,58 @@ struct Plan {
         return deliver(frame, result->count != 0, result->count);
     }
 
+    // Creates one entity for each source and leaves the rest of the step to
+    // Functions::resume.
+    std::expected<void, std::string> suspend(const Birth& birth, std::size_t next, std::span<Frame> frames) {
+        if (birth.type == "minecraft:player" || birth.type == "minecraft:fishing_bobber") {
+            inventory_error.key = "entity.not_summonable";
+            inventory_error.name = birth.type;
+            return std::unexpected("This entity cannot be summoned.");
+        }
+        if (!source.sender.allowed || !source.summon_wire) return std::unexpected("Summoning needs an authorized source.");
+        auto rest = std::make_shared<Suspension>();
+        rest->step = root;
+        rest->called = called;
+        rest->next = next;
+        rest->stored = stored;
+        rest->bound_keys = bound_keys;
+        const auto line = "summon " + birth.type;
+        for (const auto& frame : frames) {
+            if (frame.uncertain) return std::unexpected("Wait for the player's accepted position.");
+            if (report.writes >= max_writes) return std::unexpected("Too many summoned sources.");
+            const auto at = origin(frame);
+            if (!within_border(at)) {
+                inventory_error.key = "commands.summon.invalidPosition";
+                return std::unexpected("Invalid summon position.");
+            }
+            auto built = prepare_summon(source.bundle, *source.summon_wire, line, frame.level, at);
+            if (!built.body || !supports_extension({0, *built.body, frame.level}, portal_rules, source.bundle.id) ||
+                !source.engine.block(frame.level, built.block)) return std::unexpected("This entity cannot be summoned here.");
+            report.summons.push_back(queue.next_admission() + report.admissions);
+            changes.emplace_back(Spawn{frame.level, std::move(built.body)});
+            ++report.admissions;
+            ++report.writes;
+            auto& saved = rest->sources.emplace_back(frame);
+            saved.invocation = nullptr;
+            saved.actor = nullptr;
+        }
+        entities_stale = true;
+        report.reply = Reply::skipped;
+        report.suspended = std::move(rest);
+        return {};
+    }
+
     std::expected<void, std::string> collect(const Step& step, Frame frame, bool top) {
+        return collect(step, std::span(&frame, 1), 0, top);
+    }
+
+    std::expected<void, std::string> collect(const Step& step, std::span<Frame> frames, std::size_t first, bool top) {
         // Compute a whole modifier across the current contexts before
         // planning any action. A sibling write cannot change who qualified.
-        std::span<Frame> frames(&frame, 1);
         std::vector<Frame> expanded;
         const bool charged = !top || !std::holds_alternative<std::size_t>(step.action);
         if (charged && ++report.steps > step_limit) return std::unexpected("Command chain limit exceeded.");
-        for (const auto& modifier : step.modifiers) {
+        for (const auto& modifier : std::span(step.modifiers).subspan(first)) {
             if (frames.size() > max_source_modifiers - visits)
                 return std::unexpected("Too many command modifiers.");
             visits += frames.size();
@@ -3622,10 +3839,23 @@ struct Plan {
                 frames.front().invocation->answer = FunctionExit{false, 0};
                 continue;
             }
-            if (const auto* player = std::get_if<ExecutionPlayer>(&modifier); player && player->group) {
+            if (const auto* birth = std::get_if<Birth>(&modifier)) {
+                if (!top || frames.front().forwarding || &step != root.get())
+                    return std::unexpected("A summoned source needs a command of its own.");
+                const auto ok = suspend(*birth, static_cast<std::size_t>(&modifier - step.modifiers.data()) + 1, frames);
+                if (!ok && !inventory_error.key.empty() && source.item_error) {
+                    // Behind a fork the failure of one source stays silent.
+                    inventory_error.silent = report.quiet;
+                    *source.item_error = std::move(inventory_error);
+                }
+                return ok;
+            }
+            const auto* player = std::get_if<ExecutionPlayer>(&modifier);
+            const auto* relation = std::get_if<Relation>(&modifier);
+            if ((player && player->group) || (relation && *relation == Relation::passengers)) {
                 std::vector<Frame> next;
                 for (const auto& current : frames)
-                    if (auto ok = expand(*player, current, next); !ok) return ok;
+                    if (auto ok = player ? expand(*player, current, next) : passengers(current, next); !ok) return ok;
                 if (charged && next.size() > frames.size()) {
                     report.steps += next.size() - frames.size();
                     if (report.steps > step_limit) return std::unexpected("Command chain limit exceeded.");
@@ -5039,6 +5269,13 @@ struct Plan {
             };
             if (*call >= programs.size()) return fail();
             const auto& program = programs[*call];
+            if (source.split_call && !step.arguments && !frame.capturing() && frame.invocation == root_invocation &&
+                source.split_call(program.name)) {
+                CallFrame from{origin(frame), frame.level, frame.rotation, frame.eyes, frame.entity};
+                if (frame.actor) from.executor = EntityTarget{frame.actor->dimension, {}, {frame.actor->key.hi, frame.actor->key.lo}};
+                report.calls.emplace_back(program.name, std::move(from));
+                return {};
+            }
             std::optional<Tag> loaded;
             const Tag* input{};
             if (step.arguments) {
@@ -5252,6 +5489,81 @@ resolve_container_slot(std::span<const std::string_view> position, int slot, con
     return ContainerSlot{at, std::move(contents->slots[slot]), opens};
 }
 
+struct Functions::Start {
+    std::shared_ptr<const Step> root;
+    std::string_view called;
+    const Suspension* rest{};
+    std::span<const std::optional<EntityTarget>> born{};
+};
+
+std::expected<CommandReport, std::string> Functions::run(const Start& start, const CommandSource& source, CommandQueue& queue) const {
+    const auto& [root, called, rest, born] = start;
+    const auto& bundle = source.bundle;
+    const Index empty;
+    const auto& index = index_ ? *index_ : empty;
+    const auto chain = gameplay::game_rule_value(bundle, source.rules, "maxCommandChainLength");
+    const auto limit = gameplay::game_rule_value(bundle, source.rules, "commandModificationBlockLimit");
+    Plan plan{source, queue, index.programs, index.ids, index.models, limit, source.day_time,
+              std::min(max_steps, static_cast<std::size_t>(std::max(1, chain)))};
+    plan.root = root;
+    plan.called = called;
+    Invocation invocation;
+    std::vector<Frame> frames;
+    if (!rest) frames.push_back(plan.initial_frame());
+    else {
+        plan.stored = rest->stored;
+        plan.bound_keys = rest->bound_keys;
+        for (std::size_t i = 0; i < rest->sources.size(); ++i)
+            if (i < born.size() && born[i]) {
+                auto& frame = frames.emplace_back(rest->sources[i]);
+                if (auto ok = plan.bind(frame, *born[i], ExecutionPlayer::Mode::as, false); !ok) frames.pop_back();
+            }
+    }
+    for (auto& frame : frames) frame.invocation = &invocation;
+    plan.root_invocation = &invocation;
+    plan.report.reply = CommandReport::Reply::group;
+    plan.report.quiet = source.spoken && can_fork(root->modifiers, std::holds_alternative<std::monostate>(root->action));
+    if (frames.empty()) {
+        plan.report.reply = CommandReport::Reply::skipped;
+        return std::move(plan.report);
+    }
+    const auto planned = plan.collect(*root, frames, rest ? rest->next : 0, true);
+    if (auto* error = source.item_error; error && plan.report.quiet)
+        // An error with a place in the text is one of syntax.
+        error->silent |= error->failure ? !error->failure->cursor : !error->key.empty() && !error->cursor;
+    if (!planned) {
+        if (source.item_error) source.item_error->planning = true;
+        return std::unexpected(planned.error());
+    }
+    auto& report = plan.report;
+    if (invocation.answer && !invocation.answer->pending) report.answer = {invocation.answer->success, invocation.answer->value};
+    // A storage-only destination needs no extra scoreboard marker.
+    if (report.direct_score == report.last_score) report.direct_score = 0;
+    if (report.reply == CommandReport::Reply::function) {
+        if (root->arguments) report.function = index.programs[std::get<std::size_t>(root->action)].name;
+        else report.function = called;
+    }
+    // Pure score lookups do not consume queue or replay sequence space.
+    if (!report.admissions && (report.query || report.reads)) return std::move(report);
+    if (queue.next_admission() > INT64_MAX - report.admissions) return std::unexpected("Command admission counter exhausted.");
+    if (!queue.can_admit(report.admissions)) return std::unexpected("Command does not fit the queue.");
+    if (report.admissions > 1) {
+        auto staged = queue;
+        if (!plan.admit(staged)) return std::unexpected("Command does not fit the queue.");
+        queue = std::move(staged);
+    } else if (report.admissions && !plan.admit(queue)) {
+        return std::unexpected("Command does not fit the queue.");
+    }
+    return std::move(report);
+}
+
+std::expected<CommandReport, std::string> Functions::resume(
+    const Suspension& rest, std::span<const std::optional<EntityTarget>> born, const CommandSource& source,
+    CommandQueue& queue) const {
+    if (source.item_error) *source.item_error = {};
+    return run({rest.step, rest.called, &rest, born}, source, queue);
+}
+
 std::expected<CommandReport, std::string> Functions::execute(
     std::string_view command, const CommandSource& source, CommandQueue& queue) const {
     if (source.item_error) *source.item_error = {};
@@ -5283,9 +5595,10 @@ std::expected<CommandReport, std::string> Functions::execute(
         return std::unexpected("Function data does not match the active world.");
     const Index empty;
     const auto& index = index_ ? *index_ : empty;
-    const auto root = parse_step(command, words, bundle, index.ids, index.models, source.packs, source.components, source.item_error,
-                                 false, source.permission);
-    if (!root) return std::unexpected(std::format("Invalid command ({}).", root.error()));
+    auto parsed = parse_step(command, words, bundle, index.ids, index.models, source.packs, source.components, source.item_error,
+                             false, source.permission);
+    if (!parsed) return std::unexpected(std::format("Invalid command ({}).", parsed.error()));
+    const auto root = std::make_shared<const Step>(std::move(*parsed));
     std::size_t work = 1;
     if (const auto* call = std::get_if<std::size_t>(&root->action)) {
         const auto& program = index.programs[*call];
@@ -5302,39 +5615,7 @@ std::expected<CommandReport, std::string> Functions::execute(
     }
     const auto chain = gameplay::game_rule_value(bundle, source.rules, "maxCommandChainLength");
     if (std::cmp_greater(work, chain) && !(source.block_source && work == 1)) return std::unexpected("Command chain limit exceeded.");
-    const auto limit = gameplay::game_rule_value(bundle, source.rules, "commandModificationBlockLimit");
-    Plan plan{source, queue, index.programs, index.ids, index.models, limit, source.day_time,
-              std::min(max_steps, static_cast<std::size_t>(std::max(1, chain)))};
-    Invocation invocation;
-    auto frame = plan.initial_frame();
-    frame.invocation = &invocation;
-    plan.root_invocation = &invocation;
-    plan.report.reply = CommandReport::Reply::group;
-    plan.report.quiet = source.spoken && can_fork(root->modifiers, std::holds_alternative<std::monostate>(root->action));
-    const auto planned = plan.collect(*root, frame, true);
-    if (auto* error = source.item_error; error && plan.report.quiet)
-        // An error with a place in the text is one of syntax.
-        error->silent |= error->failure ? !error->failure->cursor : !error->key.empty() && !error->cursor;
-    if (!planned) return std::unexpected(planned.error());
-    auto& report = plan.report;
-    // A storage-only destination needs no extra scoreboard marker.
-    if (report.direct_score == report.last_score) report.direct_score = 0;
-    if (report.reply == CommandReport::Reply::function) {
-        if (root->arguments) report.function = index.programs[std::get<std::size_t>(root->action)].name;
-        else report.function = words.back();
-    }
-    // Pure score lookups do not consume queue or replay sequence space.
-    if (!report.admissions && (report.query || report.reads)) return std::move(report);
-    if (queue.next_admission() > INT64_MAX - report.admissions) return std::unexpected("Command admission counter exhausted.");
-    if (!queue.can_admit(report.admissions)) return std::unexpected("Command does not fit the queue.");
-    if (report.admissions > 1) {
-        auto staged = queue;
-        if (!plan.admit(staged)) return std::unexpected("Command does not fit the queue.");
-        queue = std::move(staged);
-    } else if (report.admissions && !plan.admit(queue)) {
-        return std::unexpected("Command does not fit the queue.");
-    }
-    return std::move(report);
+    return run({root, words.back()}, source, queue);
 }
 
 } // namespace circuit::server
