@@ -2,6 +2,7 @@
 #include "../../../app/world.hpp"
 #include "../../../src/server/arrow_effects.hpp"
 #include "../../../src/server/anvil_density.hpp"
+#include "../../../src/server/density_preset.hpp"
 #include "../../../src/storage/columns.hpp"
 #include "../../support/check.hpp"
 #include "../../support/density_pack.hpp"
@@ -1490,14 +1491,11 @@ CIRCUIT_TEST("built-in pack selection and deferred startup cannot publish an unv
             fs.read_file(c.world / "manifest").value() == initial, "a new or different selection cannot replace an existing world");
 }
 
-CIRCUIT_TEST("compact natural worlds bind one built-in experiment before regenerating the first column") {
-    for (bool recent : {false, true}) {
-        const auto* reports = std::getenv(recent ? "CIRCUIT_BIOME_REPORTS_1_21_8" : "CIRCUIT_BIOME_REPORTS_1_21_4");
+void natural_experiments(bool recent) {
+    {
+        const auto* reports = official_reports(recent ? "CIRCUIT_BIOME_REPORTS_1_21_8" : "CIRCUIT_BIOME_REPORTS_1_21_4");
         const auto* jar = official_jar(recent ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
-        if (!reports || !*reports || !jar) {
-            std::cerr << "Natural experiment recovery requires official biome reports and jar\n";
-            continue;
-        }
+        if (!reports || !jar) return;
         for (const std::string name : {"minecart_improvements", "redstone_experiments", "trade_rebalance"}) {
             Temp temp;
             auto c = app::parse_config(std::string("entity-namespace=") + ns +
@@ -1543,6 +1541,12 @@ CIRCUIT_TEST("compact natural worlds bind one built-in experiment before regener
                     "level features and noise preset must agree on reimport");
         }
     }
+}
+CIRCUIT_TEST("compact natural worlds of 1.21.4 bind one built-in experiment before regenerating the first column") {
+    natural_experiments(false);
+}
+CIRCUIT_TEST("compact natural worlds of 1.21.8 bind one built-in experiment before regenerating the first column") {
+    natural_experiments(true);
 }
 
 CIRCUIT_TEST("built-in packs persist the generator, stack and release across replay, fallback and Anvil conversion") {
@@ -2459,6 +2463,149 @@ CIRCUIT_TEST("spatial worlds restore pristine columns from the original pack whi
                     w.engine().block(level, remote) == blocks::stone(), "edited, pristine and journal-only surfaces");
         }
     }
+}
+
+CIRCUIT_TEST("a world keeps the generator revision it was created with, and one without a saved revision the original") {
+    using server::GeneratorRevision;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        pack.spatial();
+        // The order of the leaves decides where the vines hang.
+        pack.files["data/lab/worldgen/configured_feature/vines.json"] = R"({"type":"minecraft:tree","config":{
+            "trunk_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_log"}},
+            "dirt_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:dirt"}},
+            "foliage_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_leaves"}},
+            "trunk_placer":{"type":"minecraft:straight_trunk_placer","base_height":7,"height_rand_a":0,"height_rand_b":0},
+            "foliage_placer":{"type":"minecraft:blob_foliage_placer","height":3,"offset":0,"radius":2},
+            "minimum_size":{"type":"minecraft:two_layers_feature_size"},
+            "decorators":[{"type":"minecraft:leave_vine","probability":0.5}]}})";
+        pack.files["data/lab/worldgen/placed_feature/vines.json"] = R"({"feature":"lab:vines","placement":[
+            {"type":"minecraft:fixed_placement","positions":[[6,250,6],[38,250,6]]}]})";
+        pack.replace(pack.plains, "[[],[],[],[],[],[],[],[],[],[],[]]", R"([[],[],[],[],[],[],[],[],[],["lab:vines"],[]])");
+        pack.save();
+        auto c = app::parse_config(std::string("entity-namespace=") + ns + "\nlevel-type=lab:hollow\nlevel-seed=835017\nplayer-rules=v15\ngame-rule.spawnChunkRadius=0\n"
+                                   "omit-pristine-columns=false\nlog-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
+        c.world = tmp.path / "world";
+        c.version = game;
+        const auto& bundle = c.bundle();
+        const auto packs = data::DataPacks::load(bundle, {{}, {pack.root}}, {}).value();
+        const auto field = [&](GeneratorRevision revision) {
+            return server::read_spatial_preset(bundle, packs, "lab:hollow", 835017, true, gameplay::ClimateTies::column,
+                                               false, revision).value();
+        };
+        const std::array fields{field(GeneratorRevision::original), field(GeneratorRevision::official)};
+        // The blocks around the tree of one column, of a generator or a world.
+        const auto crown = [&](int column, auto&& block) {
+            std::vector<BlockState> blocks;
+            for (int y = 248; y < 262; ++y) for (int z = 2; z < 11; ++z) for (int x = 2; x < 11; ++x)
+                blocks.push_back(block(BlockPos{column * 16 + x, y, z}));
+            return blocks;
+        };
+        const auto grown = [&](GeneratorRevision revision, int column) {
+            const auto& terrain = *fields[static_cast<std::size_t>(revision)];
+            const auto cells = terrain.column({column, 0});
+            return crown(column, [&](BlockPos p) {
+                return terrain.palette()[cells[static_cast<std::size_t>((p.y - bundle.world.min_y) * 256 + p.z * 16 + p.x % 16)]];
+            });
+        };
+        require(grown(GeneratorRevision::original, 0) != grown(GeneratorRevision::official, 0) &&
+                grown(GeneratorRevision::original, 2) != grown(GeneratorRevision::official, 2), "the revisions differ");
+        const auto visit = [&](World& w, int column) {
+            w.commands().admit(AddTicket{1000u + static_cast<unsigned>(column), {column, 0}, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            return crown(column, [&](BlockPos p) { return w.engine().block(level, p).value(); });
+        };
+        storage::PosixFilesystem fs;
+        const auto rewrite = [&](auto change) {
+            storage::WorldDirectory dir(fs, c.world, c.version, std::string(portal_rules), c.entity_namespace);
+            auto saved = dir.recover().value().value().checkpoint;
+            change(saved.extras.at("circuit:server"));
+            dir.checkpoint_columns(std::move(saved)).value();
+        };
+        const auto prefix = protocol::Writer().varint(300).varint(1).take();
+        {
+            World w(c, World::Open::play);
+            require(visit(w, 0) == grown(GeneratorRevision::official, 0), "a new world of a pack follows the official output");
+            w.save(1100);
+        }
+        rewrite([&](std::vector<std::byte>& record) {
+            require(record.size() > prefix.size() && std::ranges::equal(prefix, std::span(record).first(prefix.size())),
+                    "the revision is saved before the generator");
+            record[prefix.size() - 1] = std::byte{static_cast<unsigned char>(GeneratorRevision::latest) + 1};
+        });
+        require(refuses_start([&] { World w(c, World::Open::play); }), "a later revision is refused");
+        rewrite([&](std::vector<std::byte>& record) { record[prefix.size() - 1] = std::byte{0}; });
+        require(refuses_start([&] { World w(c, World::Open::play); }), "the original revision has no record");
+        rewrite([&](std::vector<std::byte>& record) {
+            record.erase(record.begin(), record.begin() + static_cast<std::ptrdiff_t>(prefix.size()));
+        });
+        {
+            World w(c, World::Open::play);
+            require(visit(w, 2) == grown(GeneratorRevision::original, 2), "a world without a revision keeps its generator");
+            w.save(1101);
+        }
+        rewrite([&](std::vector<std::byte>& record) {
+            require(!std::ranges::equal(prefix, std::span(record).first(prefix.size())), "saving does not upgrade the world");
+        });
+    }
+}
+
+// A later correction of the built-in presets gets a revision of its own. The
+// columns that a save leaves out and the commands after it run on the saved one.
+void natural_revision(bool recent) {
+    using server::GeneratorRevision;
+    const auto* reports = official_reports(recent ? "CIRCUIT_BIOME_REPORTS_1_21_8" : "CIRCUIT_BIOME_REPORTS_1_21_4");
+    const auto* jar = official_jar(recent ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+    if (!reports || !jar) return;
+    constexpr auto later = static_cast<GeneratorRevision>(static_cast<std::int32_t>(GeneratorRevision::latest) + 1);
+    Temp temp;
+    auto c = app::parse_config(std::string("entity-namespace=") + ns +
+        "\nplayer-rules=v15\nlog-sync-ticks=1\ngame-rule.spawnChunkRadius=0\nomit-pristine-columns=true\n");
+    c.version = recent ? "java-1.21.8" : "java-1.21.4";
+    c.packs = {jar, {}, reports};
+    c.world = temp.path / "live";
+    c.density_preset = "minecraft:normal";
+    auto next = c;
+    next.newest_generator = later;
+    WorldDump expected;
+    {
+        World w(c, World::Open::play);
+        require(w.generator_revision() == GeneratorRevision::latest, "a new world takes the newest revision");
+        w.commands().admit(ticket(1000, {3, 0}, 0)).value();
+        w.advance();
+        w.save(1001);
+        // Generated after the save: only the journal knows it.
+        w.commands().admit(ticket(1001, {5, 0}, 0)).value();
+        w.advance();
+        expected = w.engine().dump();
+    }
+    {
+        World w(next, World::Open::play);
+        require(w.generator_revision() == GeneratorRevision::latest, "a later program keeps the revision of the world");
+        require(w.engine().dump() == expected, "omitted columns and replayed commands give the same blocks");
+        w.save(1002);
+    }
+    {
+        World w(c, World::Open::play);
+        require(w.generator_revision() == GeneratorRevision::latest && w.engine().dump() == expected,
+                "saving in the later program does not raise the revision");
+    }
+    next.world = temp.path / "new";
+    {
+        World w(next, World::Open::play);
+        require(w.generator_revision() == later, "a new world of the later program");
+        w.save(1000);
+    }
+    auto old = next;
+    old.newest_generator = GeneratorRevision::latest;
+    require(refuses_start([&] { World w(old, World::Open::play); }), "the earlier program does not know its generator");
+}
+CIRCUIT_TEST("a natural world of 1.21.4 keeps its generator revision in a program with a later one") {
+    natural_revision(false);
+}
+CIRCUIT_TEST("a natural world of 1.21.8 keeps its generator revision in a program with a later one") {
+    natural_revision(true);
 }
 
 CIRCUIT_TEST("spatial surface materials survive compact recovery and one edited region seam") {

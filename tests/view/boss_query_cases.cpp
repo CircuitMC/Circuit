@@ -314,8 +314,10 @@ CIRCUIT_TEST("boss field suggestions distinguish get from set and do not disclos
         h.out.flush();
         const auto frames = h.selected(filter);
         require(frames.size() == 5 && h.queue.next_admission() == next, "bounded read-only handling");
-        for (int i = 0; i < 5; ++i)
-            require(frames[i] == h.wire.suggestions(761 + i, 0, 0, {}), "no missing or overlong field becomes an id");
+        for (int i = 0; i < 4; ++i)
+            require(frames[i] == h.wire.suggestions(761 + i, 0, 0, {}), "no missing or invalid field becomes an id");
+        // Official servers of both versions suggest fields for an id of 257 letters.
+        require(frames[4] == h.wire.suggestions(765, 271, 0, reads), "a long id is still an id");
     }
 }
 } // namespace

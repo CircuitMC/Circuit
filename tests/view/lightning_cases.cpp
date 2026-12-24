@@ -34,10 +34,10 @@ CIRCUIT_TEST("lightning summon isolates dimensions, publishes one bolt and retir
         h.tick({SetGameRule{"doFireTick", 0}});
         h.tick();
         h.selected({});
-        for (auto invalid : {"summon lightning_bolt 1 2", "summon lightning_bolt 0 -1000 0",
+        for (auto invalid : {"summon lightning_bolt 1 2", "summon lightning_bolt 0 -140000 0",
                              "summon lightning_bolt 100000 1 0", "summon lightning_bolt 1 1 1 {Fire:2s}",
                              "execute in nowhere run summon lightning_bolt 1 1 1",
-                             "execute in the_end run summon minecraft:lightning_bolt ~ -1 ~"})
+                             "execute in the_end run summon minecraft:lightning_bolt ~ -140000 ~"})
             h.command(invalid);
         h.tick();
         const auto empty = h.engine->dump();

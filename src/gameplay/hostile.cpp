@@ -56,6 +56,21 @@ Steering controls(Entity& e) {
     return e.undead_family() ? state(e.undead()) : state(e.endermite());
 }
 
+// Whether the clock runs faster, from groups of 40 to 100 idle mobs of each
+// kind on both official servers. Real light adds nothing to the kinds that
+// always count as bright.
+enum class Haste : std::uint8_t { never, in_light, always };
+Haste haste(EntityKind kind) noexcept {
+    using enum EntityKind;
+    switch (kind) {
+    case witch: case pillager: case vindicator: case evoker: case illusioner: case ravager: case vex: case blaze:
+        return Haste::always;
+    case bat: case squid: case glow_squid: case dolphin: case axolotl: case ghast: case slime: case magma_cube: case hoglin:
+        return Haste::never;
+    default: return Haste::in_light;
+    }
+}
+
 // The hostile inactivity clock in Minecraft Wiki's Mob spawning table
 // advances faster in internal light above 12. A frozen AI omits the
 // ordinary step but keeps the bright-cell increment.
@@ -67,15 +82,19 @@ bool keep_hostile(RuleContext& ctx, Entity& actor, HostileActivity& activity,
         return true;
     }
     const bool observed = std::isfinite(distance_squared);
-    if (observed && distance_squared > limit) return false;
+    if (observed && distance_squared > limit) return profile.settling;
     if (activity.idle_ticks < 601) {
-        const auto at = contracts::block_of(actor.position);
-        const auto darken = ctx.sky().darken;
-        const bool bright = ctx.block_light(at) > 12 || (darken < 3 && ctx.sky_light(at) > 12 + darken);
+        const auto lit = [&] {
+            const auto at = contracts::block_of(actor.position);
+            const auto darken = ctx.sky().darken;
+            return ctx.block_light(at) > 12 || (darken < 3 && ctx.sky_light(at) > 12 + darken);
+        };
+        const auto mood = haste(actor.kind);
+        const bool bright = mood == Haste::always || (mood == Haste::in_light && lit());
         const auto advance = (profile.no_ai ? 0 : 1) + (bright ? 2 : 0);
         activity.idle_ticks = static_cast<std::uint16_t>(std::min(601, activity.idle_ticks + advance));
     }
-    if (!observed || distance_squared == close || activity.idle_ticks <= 600) return true;
+    if (profile.settling || !observed || distance_squared == close || activity.idle_ticks <= 600) return true;
     auto random = own_random(actor);
     const bool keep = random.next_int(800) != 0;
     keep_random(actor, random);
@@ -145,7 +164,7 @@ std::optional<Aim> aim_at(RuleContext& ctx, const Entity& actor, Vec3 target, do
     auto origin = actor.position;
     origin.y += eyes;
     origin.y -= .1f;
-    if (actor.uuid == entity::Uuid{} || !ctx.world().contains_position_y(origin.y) ||
+    if (actor.uuid == entity::Uuid{} || !entity_level(ctx, origin.y) ||
         !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(origin)))) return {};
     const double dx = target.x - origin.x;
     const double dz = target.z - origin.z;
@@ -366,6 +385,16 @@ bool raiders::ranged(RuleContext& ctx, Entity& e, Vec3 target, double height) {
         shoot(ctx, e, target, height, bow);
     }
     return true;
+}
+
+bool keep_animal(RuleContext& ctx, Entity& e, HostileProfile profile) {
+    double nearest = std::numeric_limits<double>::infinity();
+    if (const auto player = ctx.nearest_player(e.position, nearest)) {
+        const auto dx = player->position.x - e.position.x, dy = player->position.y - e.position.y,
+                   dz = player->position.z - e.position.z;
+        nearest = dx * dx + dy * dy + dz * dz;
+    }
+    return keep_hostile(ctx, e, e.hostile_mob().activity, profile, nearest);
 }
 
 bool sense_hostile(RuleContext& ctx, Entity& e, HostileProfile profile) {
@@ -734,7 +763,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
         // resident-chunk test or the relocation event below.
         e.on_ground = false;
         const Vec3 next{p.x + v.x, p.y + v.y, p.z + v.z};
-        if (contracts::within_border(next) && ctx.world().contains_position_y(next.y)) {
+        if (contracts::within_border(next) && entity_level(ctx, next.y)) {
             moved = v;
             p = next;
         } else v = {};

@@ -119,14 +119,16 @@ CIRCUIT_TEST("built-in noise selection requires v15, the vanilla pack and both b
         reject(selection + player + jar);
         reject(selection + player + reports);
         reject(selection + jar + reports);
-        reject(settings + "data-pack=local\n");
+        const auto layered = app::parse_config(settings + "data-pack=local\ndata-pack=other\ngenerate-structures=true\n");
+        require(layered.bundle().rules->id == contracts::portal_rules && layered.preset_source(name) &&
+                layered.packs.packs.size() == 2, "external packs lie above the built-in archive");
         reject(settings + "floor-y=5\n");
         for (const std::string flag : {"", "trade_rebalance", "redstone_experiments", "minecart_improvements"}) {
             const auto choice = flag.empty() ? settings : settings + "builtin-pack=" + flag + "\n";
             auto c = app::parse_config(choice + "generate-structures=true\n");
             require(c.bundle().rules->id == contracts::portal_rules && c.preset_source(name) && c.generate_structures == true,
                     "built-in structures use the selected original archive");
-            reject(choice + "data-pack=local\n");
+            if (!flag.empty()) reject(choice + "data-pack=local\n");
         }
         reject(settings + "builtin-pack=other\n");
         reject(settings + generator(grass));

@@ -2,6 +2,7 @@
 #include "village_life.hpp"
 #include "village_trade.hpp"
 #include "internal.hpp"
+#include "leash.hpp"
 #include "hostile.hpp"
 #include "creeper_hit.hpp"
 #include "block_ray.hpp"
@@ -106,6 +107,8 @@ void convert(RuleContext& ctx, const Entity& original, bool cure) {
     auto rng = own_random(old);
     auto child = replace(old, cure, rng);
     child.last_tick = ctx.now();
+    leads::carry(old, child);
+    const bool second_lead = cure && old.leash();
     const bool silent = cure ? old.zombie().silent : old.mob().silent;
     std::vector<ItemStack> drops;
     if (cure) {
@@ -117,8 +120,9 @@ void convert(RuleContext& ctx, const Entity& original, bool cure) {
         profile.drop_chances.fill(.085f);
         if (!child.zombie().loadout.set(std::move(profile))) throw std::logic_error("invalid infection drop chances");
     }
-    if (!ctx.final_ids() || !ctx.can_spawn_linked(1 + static_cast<unsigned>(drops.size())) ||
+    if (!ctx.final_ids() || !ctx.can_spawn_linked(1 + second_lead + static_cast<unsigned>(drops.size())) ||
         entity_payload_fault(child)) throw std::overflow_error("cannot reserve converted villager");
+    leads::let_go(ctx, old);
     const auto fresh = ctx.spawn_entity(child);
     record_spawn(ctx, fresh, child);
     if (boat.value) {
@@ -135,6 +139,7 @@ void convert(RuleContext& ctx, const Entity& original, bool cure) {
     ctx.record(TraceKind::resident_conversion, pos, old.id.value, fresh.value,
                (cure ? 1U : 2U) | (silent ? 256U : 0U));
     for (const auto& stack : drops) pop_resource(ctx, pos, stack);
+    if (second_lead) leads::duplicate(ctx, old.position);
 }
 } // namespace
 

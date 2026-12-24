@@ -2,6 +2,7 @@
 #include "wild_care.hpp"
 #include "container_use.hpp"
 #include "internal.hpp"
+#include "leash.hpp"
 #include "item_wear.hpp"
 #include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/effects.hpp>
@@ -79,7 +80,9 @@ std::optional<Entity> shorn(const Entity& actor, DimensionId level, std::uint64_
     if (!body.set_animal_traits(traits)) return {};
     if (actor.animal_display().present() && !body.set_animal_name(actor.animal_name(), actor.animal_name_visible())) return {};
     if (!actor.animal_effects().empty() && !body.set_splash_effects(actor.animal_effects())) return {};
+    if (!body.set_tags(actor.tags())) return {};
     keep_random(body, LevelRandom{own_random(actor).next_long()});
+    leads::carry(actor, body);
     if (entity_payload_fault(body)) return {};
     return body;
 }
@@ -165,7 +168,7 @@ std::optional<Plan> products(RuleContext& ctx, const PlayerUseAnimal& c, const E
     const auto reserve = count + cow.has_value() + spill;
     if (reserve && (!ctx.final_ids() || !ctx.can_spawn_linked(reserve))) return std::unexpected(ErrorCode::not_usable);
     eye.y -= .3f;
-    if ((count && !ctx.world().contains_position_y(pos.y)) || (spill && !ctx.world().contains_position_y(eye.y)))
+    if ((count && !entity_level(ctx, pos.y)) || (spill && !entity_level(ctx, eye.y)))
         return std::unexpected(ErrorCode::out_of_bounds);
     if (entity_payload_fault(next)) return std::unexpected(ErrorCode::invalid_argument);
     const auto stream = Rng::derive_seed({ctx.now(), admission, c.player.hi, c.player.lo, c.target.value, c.hand});
@@ -173,6 +176,7 @@ std::optional<Plan> products(RuleContext& ctx, const PlayerUseAnimal& c, const E
         const auto cell = block_of(next.position);
         if (!next.mob().silent) ctx.record(cue, cell, next.id.value, variant);
         if (cow) {
+            leads::let_go(ctx, next);
             const auto id = ctx.spawn_entity(*cow);
             record_spawn(ctx, id, *cow);
             ctx.record(TraceKind::entity_removed, cell, next.id.value, static_cast<std::uint64_t>(RemovalReason::despawned), 0);

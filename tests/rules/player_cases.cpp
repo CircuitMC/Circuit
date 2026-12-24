@@ -15,7 +15,7 @@ using contracts::ErrorCode;
 
 CIRCUIT_TEST("creeper explosions use the living blast registration in both releases") {
     static_assert(static_cast<unsigned>(Harm::player_explosion) == 26 &&
-                  static_cast<unsigned>(Harm::explosion) == 27 && harm_count == 37);
+                  static_cast<unsigned>(Harm::explosion) == 27 && harm_count == 69);
     require(player::damage_type(Harm::explosion) == "minecraft:explosion" &&
             player::damage_type(Harm::player_explosion) == "minecraft:player_explosion" &&
             player::damage_type(Harm::bad_respawn_point) == "minecraft:bad_respawn_point" &&

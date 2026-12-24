@@ -4,10 +4,12 @@
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/structure_settings.hpp>
 #include <cstdint>
+#include <deque>
 #include <expected>
 #include <functional>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <span>
 #include <string>
@@ -62,6 +64,8 @@ public:
         std::optional<std::uint64_t> seed{};
         bool fixed_biome{};
     };
+    // The layout keeps the source and asks it when a ring's biomes are first
+    // needed, from any thread.
     static std::expected<Handle, std::string> compile(std::uint64_t seed, contracts::DimensionId dimension,
                                                      std::vector<StructureSet> sets, const BiomeAt& source,
                                                      const Rings& rings);
@@ -72,24 +76,40 @@ public:
     [[nodiscard]] std::span<const StructureSet> sets() const noexcept { return sets_; }
     [[nodiscard]] std::uint64_t seed() const noexcept { return seed_; }
     [[nodiscard]] contracts::DimensionId dimension() const noexcept { return dimension_; }
-    [[nodiscard]] std::span<const ChunkPos> ring_positions(std::size_t set) const;
+    // All sites of a set of concentric rings. This resolves every one.
+    [[nodiscard]] std::vector<ChunkPos> ring_positions(std::size_t set) const;
+    // Visits those sites by the distance of their located position from a
+    // block, the nearest first, until the visitor returns true. It resolves
+    // no more sites than that order requires.
+    void nearest_rings(std::size_t set, contracts::BlockPos at,
+                       const std::function<bool(ChunkPos)>& visit) const;
     [[nodiscard]] bool selected(std::size_t set, ChunkPos pos) const;
     // Try these member indices in order until the first successful start.
     [[nodiscard]] std::vector<std::size_t> attempts(std::size_t set, ChunkPos pos) const;
     [[nodiscard]] static LevelRandom start_random(std::uint64_t seed, ChunkPos pos) noexcept;
 
 private:
+    struct Ring {
+        ChunkPos center;
+        LevelRandom random;
+        mutable std::once_flag once{};
+        mutable std::optional<ChunkPos> site{};
+        Ring(ChunkPos center, LevelRandom random) : center(center), random(random) {}
+    };
     struct Precomputed {
-        std::vector<ChunkPos> rings;
-        std::vector<ChunkPos> sorted;
+        std::deque<Ring> rings;
+        std::vector<const Ring*> sorted; // by the center's x
         std::optional<std::size_t> exclude;
     };
     StructureLayout() = default;
+    [[nodiscard]] const std::optional<ChunkPos>& site(std::size_t set, const Ring& ring) const;
     [[nodiscard]] bool matches(std::size_t set, ChunkPos pos) const;
     std::uint64_t seed_{};
     contracts::DimensionId dimension_{};
     std::vector<StructureSet> sets_;
     std::vector<Precomputed> cache_;
+    BiomeAt source_;
+    bool fixed_{};
 };
 
 } // namespace circuit::gameplay

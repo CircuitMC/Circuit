@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "internal.hpp"
 #include "mount.hpp"
 #include "cart_motion.hpp"
 #include "boat.hpp"
@@ -160,7 +161,7 @@ void unseat(RuleContext& ctx, Entity& boat, std::size_t i, bool dismount) {
         ctx.bind_vehicle(seat.creature, {});
         if (dismount && boat.kind == EntityKind::minecart) {
             const auto feet = rail_exit(ctx, boat);
-            if (const auto* passenger = ctx.peek_entity(seat.creature); passenger && ctx.world().contains_position_y(feet.y)) {
+            if (const auto* passenger = ctx.peek_entity(seat.creature); passenger && entity_level(ctx, feet.y)) {
                 const auto src = chunk_of(block_of(passenger->position)), dst = chunk_of(block_of(feet));
                 if (src != dst) ctx.record(TraceKind::entity_changed_chunk, block_of(feet), seat.creature.value,
                                            pack_chunk(src), pack_chunk(dst));
@@ -281,6 +282,55 @@ void detach(RuleContext& ctx, PlayerKey player, bool dismount) {
     ctx.player(player).avatar->vehicle = {};
 }
 
+namespace {
+std::optional<std::size_t> free_seat(const Entity* hull) {
+    if (!hull || !hull->is_vehicle() || hull->returns) return {};
+    const bool rail = hull->kind == EntityKind::minecart;
+    if (rail && hull->minecart().load.type() != CartType::passenger) return {};
+    const auto& ride = hull->vehicle_ride().read();
+    const std::size_t index = ride.seats[0].occupied();
+    if (ride.seats[index].occupied() || (index && (rail || hull->boat().chest()))) return {};
+    return index;
+}
+} // namespace
+
+Plan seat_user(RuleContext& ctx, EntityId id, PlayerKey key) {
+    const auto* hull = ctx.peek_entity(id);
+    const auto index = free_seat(hull);
+    if (!index || rider_feet(*hull).y < -4096 || rider_feet(*hull).y > 4096) return std::unexpected(ErrorCode::not_usable);
+    return [&ctx, id, key, index = *index] {
+        auto& boat = *ctx.entity(id);
+        auto& actor = *ctx.player(key).avatar;
+        actor.clear_motion();
+        actor.vehicle = id;
+        boat.vehicle_ride().edit().seats[index].player = key;
+        sync(ctx, boat);
+        ctx.record(TraceKind::boat_board, block_of(boat.position), id.value, key.hi, key.lo);
+    };
+}
+
+Plan seat_creature(RuleContext& ctx, EntityId id, EntityId creature) {
+    const auto* hull = ctx.peek_entity(id);
+    const auto* body = ctx.peek_entity(creature);
+    const auto index = free_seat(hull);
+    if (!index || !body || body->returns || body->leash() || !can_carry(*body, hull->kind == EntityKind::minecart))
+        return std::unexpected(ErrorCode::not_usable);
+    return [&ctx, id, creature, index = *index] {
+        auto& boat = *ctx.entity(id);
+        boat.vehicle_ride().edit().seats[index].creature = creature;
+        ctx.bind_vehicle(creature, id);
+        ctx.record(TraceKind::boat_pickup, block_of(boat.position), id.value, creature.value);
+        follow(ctx, creature);
+    };
+}
+
+void leave_seat(RuleContext& ctx, EntityId creature) {
+    auto* hull = ctx.entity(ctx.vehicle_of(creature));
+    if (!hull) return;
+    if (hull->is_vehicle()) unseat(ctx, *hull, hull->vehicle_ride().read().seats[0].creature == creature ? 0 : 1, true);
+    else removed(ctx, creature);
+}
+
 void removed(RuleContext& ctx, EntityId id) {
     if (const auto* e = ctx.peek_entity(id); e && e->is_vehicle()) {
         if (!e->vehicle_ride().read().seats[0].occupied()) return;
@@ -302,6 +352,18 @@ void removed(RuleContext& ctx, EntityId id) {
     }
 }
 
+Vec3 player_seat(const Entity& hull) {
+    return hull.is_vehicle() ? rider_feet(hull) : mounts::seat(hull);
+}
+
+Vec3 seat_of(const Entity& hull, const Entity& rider) {
+    if (hull.jockey() == rider.id) return mounts::jockey_seat(hull);
+    if (hull.kind == EntityKind::minecart) return rail_passenger(hull, rider.kind);
+    auto feet = hull.position;
+    feet.y += hull.boat().raft() ? .5 : .1875;
+    return feet;
+}
+
 void follow(RuleContext& ctx, EntityId passenger) {
     const auto vehicle = ctx.vehicle_of(passenger);
     if (!vehicle.value) return;
@@ -313,11 +375,11 @@ void follow(RuleContext& ctx, EntityId passenger) {
     if (horseman ? !mounts::adult(*hull) || !mounts::valid_jockey(*hull, *body) :
                     !can_sit(*body, hull->kind == EntityKind::minecart)) return removed(ctx, passenger);
     const auto from = chunk_of(block_of(body->position));
-    auto feet = horseman ? mounts::jockey_seat(*hull) : hull->position;
-    if (hull->kind == EntityKind::minecart) feet = rail_passenger(*hull, body->kind);
-    else if (!horseman) feet.y += hull->boat().raft() ? .5 : .1875;
+    auto feet = seat_of(*hull, *body);
+    // A seat at the edge of the saved range is no reason to lose its passenger.
+    if (ctx.bundle().rules->id == portal_rules) feet.y = entity_height(ctx.world(), feet.y);
+    else if (!ctx.world().contains_position_y(feet.y)) return removed(ctx, passenger);
     const auto cell = block_of(feet);
-    if (!ctx.world().contains_position_y(feet.y)) return removed(ctx, passenger);
     const auto to = chunk_of(cell);
     if (from != to) ctx.record(TraceKind::entity_changed_chunk, cell, passenger.value, pack_chunk(from), pack_chunk(to));
     body->velocity = {};

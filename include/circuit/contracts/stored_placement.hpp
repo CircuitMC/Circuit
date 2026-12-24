@@ -5,6 +5,7 @@
 #include <circuit/contracts/command_storage.hpp>
 #include <circuit/contracts/ids.hpp>
 #include <circuit/contracts/score.hpp>
+#include <circuit/contracts/world_operation.hpp>
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -161,17 +162,6 @@ private:
     std::shared_ptr<const Command> actor_;
 };
 
-// An actor may have disappeared or been replaced between selection and
-// application. Pair the short-lived runtime key with its saved identity.
-struct BoundActor {
-    // Players have no entity-table key. In that case high and low
-    // contain the player key from the authorized live roster.
-    EntityId id{};
-    std::uint64_t high{}, low{};
-    DimensionId level{};
-    bool operator==(const BoundActor&) const = default;
-};
-
 struct ActorEffect {
     static constexpr std::uint8_t clear_all = 255;
     std::uint8_t id{}, amplifier{};
@@ -202,6 +192,8 @@ struct StoredPlacement {
     StoredSummon summon{};
     std::vector<BoundActor> actors{};
     std::optional<ActorEffect> effect{};
+    // Tag 303. The origin is stored in from, like the other leaves.
+    std::optional<WorldOperation> operation{};
     [[nodiscard]] bool valid_actors() const noexcept;
 
     // Preserve the original diagonal for endpoint loading checks.
@@ -223,6 +215,7 @@ struct StoredPlacement {
     // They never enumerate an interior column or place any blocks.
     [[nodiscard]] std::size_t work() const noexcept {
         if (!actors.empty()) return actors.size();
+        if (operation) return operation_work(*operation);
         const auto size = volume();
         return size > max_cells ? 1 : size;
     }
@@ -241,6 +234,8 @@ struct StoredPlacement {
     }
     [[nodiscard]] bool valid(DimensionId level) const noexcept {
         if (effect && (!effect->valid() || actors.empty())) return false;
+        if (operation && (!valid_operation(*operation) || !actors.empty() || loot || summon || fill || spawner ||
+                          program || state || !within_border(from) || from.y < -30'000'000 || from.y > 30'000'000)) return false;
         if (!actors.empty() && (loot || summon || fill || spawner || program || state || !within_border(from) ||
                               from.y < -4096 || from.y > 4096 || !valid_actors())) return false;
         if (summon && (!summon.in(level) || loot || fill || spawner || program || state ||

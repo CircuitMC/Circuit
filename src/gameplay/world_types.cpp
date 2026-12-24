@@ -2,6 +2,7 @@
 #include <circuit/gameplay/world_types.hpp>
 #include <set>
 #include <circuit/gameplay/ground_mob.hpp>
+#include <circuit/gameplay/spawner.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/contracts/command_storage.hpp>
 #include "cow_breeding.hpp"
@@ -365,13 +366,32 @@ bool LevelDump::valid_bound_inventories(bool detached, bool borrowed) const {
     return std::ranges::none_of(boxes, [](const auto& entry) { return entry.second; });
 }
 
+bool spawner_supports(const contracts::trial::Spawn& spawn) noexcept {
+    const auto kind = spawner_kind(spawn.id);
+    if (!kind) return false;
+    const Entity body{*kind};
+    const bool animal = animal_species(*kind).has_value();
+    if ((spawn.size && !body.slime_family()) || (spawn.baby && !body.zombie_family() && !animal) ||
+        (!spawn.equipment.empty() && !body.undead_family())) return false;
+    // The walking animals and the endermite have no such switches.
+    return (!animal && *kind != EntityKind::endermite) ||
+           (!spawn.no_ai && !spawn.no_gravity && !spawn.persistent && !spawn.silent);
+}
+
 bool BlockEntity::valid_spawner() const {
-    if (!spawner) return true;
+    if (!spawner) return !plan;
     BlockEntity canonical{};
     canonical.kind = BlockType::other;
     canonical.order = order;
     canonical.spawner = spawner;
-    return spawner->valid() && *this == canonical;
+    canonical.plan = plan;
+    if (!spawner->valid() || *this != canonical) return false;
+    if (!plan) return true;
+    if (!plan->valid()) return false;
+    // Before the first draw the target is that of the first candidate.
+    const auto& target = plan->drawn() ? plan->current.creature : plan->potentials.front().data.creature;
+    return (spawner_kind(*spawner) == spawner_kind(target.id) && spawner_supports(target) &&
+                     std::ranges::all_of(plan->potentials, [](const auto& row) { return spawner_supports(row.data.creature); }));
 }
 
 bool LevelDump::valid_spawners(bool detached, bool borrowed) const {
@@ -1302,7 +1322,9 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
     if (a.day_time != b.day_time) return std::format("day time {} != {}", a.day_time, b.day_time);
     if (a.spawn_monsters != b.spawn_monsters) return "monster spawning";
     if (a.traders != b.traders) return "wandering trader schedule";
+    if (a.schedule != b.schedule) return "scheduled functions";
     if (a.insomnia_delay != b.insomnia_delay) return "insomnia countdown";
+    if (a.siege != b.siege) return "zombie siege";
     if (a.patrol_delay != b.patrol_delay) return "patrol countdown";
     if (a.raids != b.raids) return "raids";
     if (a.spawn_water_ambient != b.spawn_water_ambient) return "water ambient spawning";
@@ -1539,6 +1561,16 @@ void add_village(Hasher& h, const VillageState& v) {
 
 std::uint64_t digest(const WorldDump& d) {
     Hasher h;
+    // Only tagged subjects contribute, so older worlds keep their hash.
+    const auto hash_labels = [&](const EntityTags& tags) {
+        if (tags.values().empty()) return;
+        h.add(0x434d445f54414753ULL);
+        h.add(tags.values().size());
+        for (const auto& tag : tags.values()) {
+            h.add(tag.size());
+            for (const unsigned char c : tag) h.add(static_cast<std::uint32_t>(c));
+        }
+    };
     const auto hash_locator = [&](const contracts::LocatorSettings& value) {
         if (!value.active()) return;
         h.add(0x4c4f4341544f5231ULL);
@@ -1582,12 +1614,23 @@ std::uint64_t digest(const WorldDump& d) {
         h.add(std::bit_cast<std::uint32_t>(d.world_spawn->angle));
     }
     if (d.spawn_monsters) h.add(0x6d6f6e7374657273ULL);
+    if (!d.schedule.empty()) {
+        h.add(0x5343484544554c45ULL);
+        h.add(d.schedule.entries().size());
+        for (const auto& entry : d.schedule.entries()) {
+            h.add(static_cast<std::uint64_t>(entry.due)); h.add(entry.tag); h.add(entry.id.size());
+            for (const unsigned char c : entry.id) h.add(static_cast<std::uint32_t>(c));
+        }
+    }
     if (d.traders != TraderSchedule{}) {
         const auto& t = d.traders;
         h.add(0x7472616465727301ULL);
         h.add(t.delay); h.add(t.chance); h.add(t.interval); h.add(t.last.high); h.add(t.last.low);
     }
     if (d.insomnia_delay) { h.add(0x696e736f6d6e6961ULL); h.add(d.insomnia_delay); }
+    if (const auto& s = d.siege; s != SiegeState{}) {
+        h.add(0x7369656765ULL); h.add(s.spot); h.add(s.left); h.add(s.delay); h.add(std::to_underlying(s.stage));
+    }
     if (!d.raids.empty()) {
         h.add(0x7261696473ULL);
         const auto key = [&](contracts::PlayerKey k) { h.add(k.hi); h.add(k.lo); };
@@ -1848,6 +1891,11 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(static_cast<std::uint16_t>(cage.delay));
                 h.add(cage.min_delay); h.add(cage.max_delay); h.add(cage.count);
                 h.add(cage.nearby); h.add(cage.activation_range); h.add(cage.spawn_range);
+                if (be.plan) {
+                    const auto bytes = contracts::cage_plan::encode(be.plan);
+                    h.add(0x706c616eULL); h.add(bytes.size());
+                    for (auto byte : bytes) h.add(std::to_integer<std::uint8_t>(byte));
+                }
             }
             for (const auto& s : be.slots) { h.add(contracts::pack_stack(s)); h.add(s.components.hash()); }
         }
@@ -1869,6 +1917,7 @@ std::uint64_t digest(const WorldDump& d) {
             h.add(fields.stack.components.hash());
             h.add(e.tick_count); h.add(static_cast<std::uint32_t>(fields.age)); h.add(e.last_tick); h.add(e.on_ground); h.add(fields.pickup_delay);
             hash_locator(e.locator.read());
+            hash_labels(e.labels);
             if (const auto& walk = e.footsteps; walk.active()) {
                 h.add(0x464f4f5453544550ULL);
                 h.add(static_cast<std::uint32_t>(walk.cell.x));
@@ -2544,6 +2593,7 @@ std::uint64_t digest(const WorldDump& d) {
             if (e.in_transit()) {
                 h.add(UINT64_MAX); h.add(0x47415454); h.add(e.gateway_wait);
                 if (e.gateway_cell) h.add(*e.gateway_cell);
+                if (e.contact_kind != PortalContactKind::unrecorded) h.add(std::to_underlying(e.contact_kind));
             }
             if (fields.cart_input) {
                 h.add(0x436172744b657973ULL); h.add(fields.cart_input);
@@ -2824,6 +2874,7 @@ std::uint64_t digest(const WorldDump& d) {
             real(a.yaw); real(a.pitch); h.add(a.game_mode); h.add(a.held);
             h.add(a.on_ground); h.add(a.sprinting); h.add(contracts::double_bits(a.fall_distance));
             hash_locator(a.locator.read());
+            hash_labels(a.labels);
             if (const auto& walk = a.footsteps; walk.active()) {
                 h.add(0x464f4f5453544550ULL);
                 h.add(static_cast<std::uint32_t>(walk.cell.x));
@@ -3367,8 +3418,9 @@ bool Entity::valid_animal_traits(const AnimalTraits& traits) const noexcept {
         body.activity.yaw_bits() != std::bit_cast<std::uint32_t>(traits.steering_yaw())) return false;
     switch (body.activity.origin) {
     case born: return true;
-    case mobile: case walking_born: return kind == EntityKind::cow;
-    case walking_flock: case flock_born: return kind != EntityKind::cow;
+    // A passage out of the overworld turns these into the egg origins.
+    case mobile: case walking_born: case egg_cow: return kind == EntityKind::cow;
+    case walking_flock: case flock_born: case egg_flock: return kind != EntityKind::cow;
     default: return false;
     }
 }
@@ -4393,6 +4445,7 @@ void Entity::set_kind(EntityKind k) {
 
 const EntityTags& Entity::projectile_tags() const noexcept {
     static const EntityTags none;
+    if (!own_tag_slot()) return labels;
     if (undead_family() && matches_kind()) return undead().loadout.tags();
     if (directional_projectile() && matches_kind()) return fireball().tags;
     if (kind == EntityKind::trident && matches_kind()) return trident().tags;
@@ -5339,6 +5392,7 @@ bool recoverable_ammunition(const contracts::ItemStack& stack) {
 std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     if (const auto& s = e.locator.read(); !s.valid(false) || (s.active() && !e.waypoint_source()))
         return "invalid locator";
+    if (!e.labels.values().empty() && e.own_tag_slot()) return "command tags outside their slot";
     if (!e.footsteps.valid() || (e.footsteps.active() && !e.undead_family() && !equipped_kind(e.kind)))
         return "invalid footstep state";
     if (!e.valid_transit() || (e.gateway_cell && e.kind == EntityKind::item &&
@@ -5746,7 +5800,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     case EntityKind::ender_pearl:
     case EntityKind::experience_bottle: {
         const bool pearl = e.kind == EntityKind::ender_pearl;
-        if (pearl && e.ender_pearl().ticket_delay > EnderPearlPayload::renew_after)
+        if (pearl && e.ender_pearl().ticket_delay > EnderPearlPayload::renew_after_entry)
             return "player pearl ticket";
         const auto& shot = pearl ? e.ender_pearl().thrown : e.experience_bottle().thrown;
         if (!shot || !shot->valid_origin() || (pearl && shot->ownerless && e.ender_pearl().ticket_delay) ||

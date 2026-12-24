@@ -132,6 +132,20 @@ std::optional<std::string_view> ContentTables::item_name(std::int32_t id) const 
     return table_.items[static_cast<std::size_t>(id)].name;
 }
 
+std::vector<std::string_view> ContentTables::entity_names() const {
+    std::vector<std::string_view> names;
+    for (const auto& entry : table_.entities) names.push_back(entry.name);
+    return names;
+}
+
+std::vector<std::pair<std::string_view, std::vector<std::string_view>>> ContentTables::properties(std::string_view block) const {
+    std::vector<std::pair<std::string_view, std::vector<std::string_view>>> found;
+    const auto it = index_->blocks.find(block.contains(':') ? std::string(block) : "minecraft:" + std::string(block));
+    if (it != index_->blocks.end())
+        for (const auto& def : table_.blocks[it->second].properties) found.emplace_back(def.name, def.values);
+    return found;
+}
+
 std::optional<std::int32_t> ContentTables::entity_type(std::string_view name) const {
     const auto full = name.find(':') == std::string_view::npos ? std::string("minecraft:") + std::string(name) : std::string(name);
     const auto it = index_->entities.find(full);

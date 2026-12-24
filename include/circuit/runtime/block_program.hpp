@@ -9,6 +9,7 @@ namespace circuit::gameplay {
 class RuleContext;
 class Scoreboard;
 class CommandStore;
+struct PlacementResult;
 }
 
 namespace circuit::runtime {
@@ -17,6 +18,8 @@ namespace circuit::runtime {
 // A frozen command prefix never contains a scheduled command.
 struct BlockMessage {
     bool broadcast{};
+    bool operators{}; // a broadcast only permission level 1 and above receives
+    contracts::PlayerKey except{}; // of a broadcast
     std::vector<contracts::PlayerKey> audience{};
     std::vector<std::byte> packet{}, minimal{};
     bool operator==(const BlockMessage&) const = default;
@@ -61,6 +64,8 @@ struct BlockSource {
     struct Result {
         bool success{};
         std::int32_t value{};
+        // Of a deferred leaf, until the next command is applied.
+        const gameplay::PlacementResult* placement{};
     };
     gameplay::RuleContext& world;
     contracts::BlockPos pos;
@@ -71,6 +76,11 @@ struct BlockSource {
     BlockEffects& effects;
     std::function<Result(const contracts::Command&)> apply;
     contracts::EntityId vehicle{}; // zero for a stationary command block
+    // The server itself runs a scheduled function: at the corner of the
+    // spawn block, with no block, entity or custom name.
+    bool server{};
+    // A player who runs the command, or none.
+    contracts::PlayerKey player{};
 };
 
 using BlockInterpreter = std::function<gameplay::command_cell::Reply(BlockSource&, const contracts::CommandMemory&)>;

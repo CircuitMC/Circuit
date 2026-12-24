@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/auth/json.hpp>
+#include <circuit/protocol/nbt.hpp>
+#include <expected>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace circuit::protocol { class ContentTables; }
+
+// Text components of commands: every content type, with the parts that name
+// entities, scores and stored data. The expected values are the replies of
+// official servers in tests/fixtures/commands/text-*.
+namespace circuit::server::text {
+using protocol::nbt::Tag;
+
+// Check one parsed argument and give it its network form. Selectors, scores
+// and data paths keep their fields until resolve() replaces them. Events that
+// show items or entities have no form here.
+[[nodiscard]] std::optional<Tag> read(const auth::Json&, const protocol::ContentTables&);
+// Whether a component still names something of the world.
+[[nodiscard]] bool dynamic(const Tag&);
+// Whether each receiver sees another text (a score of the holder "*").
+[[nodiscard]] bool personal(const Tag&);
+
+// The work that the dynamic parts of one command may cause, for all of its
+// receivers together. Official servers have no such limit.
+struct Budget {
+    std::size_t parts{std::size_t{1} << 16}, bytes{std::size_t{1} << 22};
+    // False when nothing is left.
+    bool spend(std::size_t more_parts, std::size_t more_bytes) noexcept {
+        if (more_parts > parts || more_bytes > bytes) return parts = bytes = 0, false;
+        parts -= more_parts;
+        bytes -= more_bytes;
+        return true;
+    }
+    bool spend(const Tag&) noexcept;
+};
+
+// What the command's source can see. An empty optional means that a value
+// cannot be read now, which is never the same as an absent one.
+struct Source {
+    std::function<std::optional<std::vector<Tag>>(std::string_view selector)> names;
+    // The holder's value, or the translation key of a failure. Nothing when
+    // the holder has none.
+    using Score = std::expected<std::optional<std::int32_t>, std::string_view>;
+    std::function<Score(std::string_view holder, std::string_view objective)> score;
+    // Values at a path; kind is "block", "entity" or "storage".
+    std::function<std::optional<std::vector<Tag>>(std::string_view kind, std::string_view where, std::string_view path)> values;
+    // Copies of a source share it.
+    std::shared_ptr<Budget> budget = std::make_shared<Budget>();
+};
+// The error is a translation key, or empty when something is unavailable.
+[[nodiscard]] std::expected<Tag, std::string_view> resolve(const Tag&, const Source&, const protocol::ContentTables&);
+} // namespace circuit::server::text

@@ -329,6 +329,236 @@ CIRCUIT_TEST("a piston does not move an area effect cloud") {
     }
 }
 
+// Observed on both releases with NoAI, NoGravity, both and neither: animals
+// stay where a command puts them, unhurt down to 64 blocks below the floor.
+// Farther down the void takes 4 points at once and then every ten ticks.
+CIRCUIT_TEST("animals teleported out of the build limits leave a world that runs and reopens") {
+    using animal::BreedOrigin;
+    for (auto game : games)
+        for (auto kind : {EntityKind::cow, EntityKind::pig, EntityKind::sheep, EntityKind::chicken})
+            for (auto origin : {BreedOrigin::stationary, BreedOrigin::born, BreedOrigin::walking_flock})
+                for (const bool floating : {false, true}) for (const double y : {330., 4000., -70., -100., -200.}) {
+        const bool fixed = origin == BreedOrigin::stationary;
+        fault_subject(std::format("a {}{} of origin {} at {} on {}", floating ? "floating " : "", entity_kind_name(kind),
+                                  int(origin), y, game));
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone())});
+        const auto id = put(state, kind).id;
+        auto& e = state.level(level).entities.back();
+        auto& body = e.animal();
+        body.timers.no_ai = fixed;
+        body.no_gravity = floating;
+        if (kind == EntityKind::chicken) body.timers.egg_lay_time = 6400;
+        if (origin == BreedOrigin::born) body.timers.age = -800;
+        body.activity.origin = origin == BreedOrigin::walking_flock && kind == EntityKind::cow ? BreedOrigin::mobile : origin;
+        require(e.set_animal_traits({.mobile = !fixed, .held_motion = fixed && !floating, .floating = !fixed && floating}), "a loaded body");
+        const auto full = e.animal_health();
+        const BoundActor cow{id, e.uuid.high, e.uuid.low, level};
+        f.open(state);
+        StoredPlacement go{{56, 64, 8}, {56, 64, 8}, 0, false, {}, {}};
+        go.return_only = true;
+        go.operation = MoveActors{Vec3{56.5, y, 8.5}, {cow}};
+        try {
+            state = f.step({go});
+            const auto* moved = find(state, id);
+            if (!moved || std::abs(moved->position.y - y) > 1.) note_fault("the command did not move it", "");
+            state = f.step();
+            const auto* now = find(state, id);
+            if (!now || now->animal_health() != (y < -128 ? full - 4 : full)) note_fault("another health", "");
+            for (int i = 0; i < 40; ++i) state = f.step();
+        } catch (const std::exception& error) { note_fault(error.what(), "in a tick"); }
+    }
+}
+
+// Observed on both releases: a frame, painting or knot goes to the block that
+// holds the point and faces as before. Exhibits go to the point itself. All
+// of them count as standing on the ground from then on.
+CIRCUIT_TEST("the move command takes frames, paintings and exhibits along") {
+    for (auto game : games)
+        for (auto kind : {EntityKind::item_frame, EntityKind::glow_item_frame, EntityKind::painting, EntityKind::interaction,
+                          EntityKind::marker, EntityKind::item_display, EntityKind::block_display, EntityKind::text_display})
+            for (const Vec3 goal : {Vec3{54.3, 66.3, 8.6}, Vec3{56.5, 400., 8.5}, Vec3{56.5, -100., 8.5}}) {
+        Field f(game);
+        auto state = f.step({place({56, 64, 7}, blocks::stone())});
+        auto& e = put(state, kind);
+        const auto id = e.id;
+        if (e.hanging()) {
+            e.wall().object.cell = {56, 64, 8};
+            e.wall().object.face = Direction::south;
+            e.position = e.wall().object.center(kind == EntityKind::painting);
+        }
+        const auto from = e.position;
+        const bool hangs = e.hanging();
+        const BoundActor who{id, e.uuid.high, e.uuid.low, level};
+        f.open(state);
+        StoredPlacement go{{56, 64, 8}, {56, 64, 8}, 0, false, {}, {}};
+        go.return_only = true;
+        go.operation = MoveActors{goal, {who}};
+        state = f.saved_step({go});
+        const auto* now = find(state, id);
+        const auto to = block_of(goal);
+        require(now && now->on_ground, std::format("a {} stays", entity_kind_name(kind)));
+        require(now->position == (hangs ? Vec3{from.x + (to.x - 56), from.y + (to.y - 64), from.z} : goal),
+                std::format("a {} at {} {} {}", entity_kind_name(kind), now->position.x, now->position.y, now->position.z));
+        for (int i = 0; i < 110; ++i) state = f.step();
+        require((find(state, id) == nullptr) == hangs, std::format("without a wall a {} falls", entity_kind_name(kind)));
+    }
+}
+
+// The middle of a painting two blocks wide lies on the edge of its block, and
+// may so belong to the next column, which need not be loaded. No official
+// record covers that. Here the command is refused.
+CIRCUIT_TEST("a wide painting does not move into a column that is not loaded") {
+    for (auto game : games) {
+        Field f(game);
+        auto state = f.step({place({56, 64, 7}, blocks::stone())});
+        auto& e = put(state, EntityKind::painting);
+        const auto id = e.id;
+        auto& object = e.wall().object;
+        object.cell = {56, 64, 8};
+        object.face = Direction::south;
+        while (circuit::contracts::paintings[object.variant].width % 2) ++object.variant;
+        e.position = object.center(true);
+        const auto from = e.position;
+        const BoundActor who{id, e.uuid.high, e.uuid.low, level};
+        std::int32_t last = 3;
+        const auto loaded = [&](std::int32_t x) {
+            return std::ranges::any_of(state.overworld().chunks, [&](const auto& c) { return c.pos == ChunkPos{x, 0}; });
+        };
+        while (loaded(last + 1)) ++last;
+        const double edge = last * 16 + 15.5;
+        f.open(state);
+        StoredPlacement go{{56, 64, 8}, {56, 64, 8}, 0, false, {}, {}};
+        go.return_only = true;
+        go.operation = MoveActors{Vec3{edge, 66, 8.5}, {who}};
+        state = f.saved_step({go});
+        require(find(state, id) && find(state, id)->position == from, "it stays where it hung");
+        go.operation = MoveActors{Vec3{edge - 1, 66, 8.5}, {who}};
+        state = f.saved_step({go});
+        require(find(state, id) && find(state, id)->position.x == edge - .5, "one block before it fits");
+        for (int i = 0; i < 12; ++i) {
+            go.operation = SpreadPlayers{static_cast<float>(edge), 8.5f, 0.f, 1.f, {}, false, {who}};
+            state = f.saved_step({go});
+            require(find(state, id) != nullptr, "spreading keeps it in the loaded part");
+        }
+    }
+}
+
+// An official world may hold a drop chance of -0. The two families of gear
+// record disagree about it.
+CIRCUIT_TEST("a piglin with a drop chance of minus zero can turn into a zombified piglin") {
+    for (auto game : games) {
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone())});
+        auto& m = put(state, EntityKind::piglin).mob();
+        m.persistent = true;
+        auto& profile = m.edit_equipped().profile;
+        profile.gear[0] = {items::golden_sword, 1};
+        profile.drop[0] = -0.f;
+        std::get<NetherData>(profile.data).overworld = 299;
+        f.open(state);
+        for (int i = 0; i < 3; ++i) state = f.saved_step();
+        const auto& all = state.level(level).entities;
+        require(std::ranges::contains(all, EntityKind::zombified_piglin, &Entity::kind) &&
+                !std::ranges::contains(all, EntityKind::piglin, &Entity::kind), "it has turned");
+    }
+}
+
+// Without game data nobody knows the effect on the tipped arrow of a stray
+// or a bogged. The arrow is left out; the death itself still has to work.
+CIRCUIT_TEST("archers that a player wounded die in lava without game data") {
+    for (auto game : games) for (auto kind : {EntityKind::stray, EntityKind::bogged}) {
+        Field f(game);
+        std::vector<CommandBody> floor{SetGameRule{"doMobLoot", 1}};
+        for (int x = 52; x < 62; ++x) for (int z = 6; z < 11; ++z) {
+            floor.push_back(place({x, 63, z}, blocks::stone()));
+            floor.push_back(place({x, 64, z}, part(f, "lava")));
+        }
+        auto state = f.step(std::move(floor));
+        for (int x = 53; x < 61; ++x) for (int z = 7; z < 10; ++z) {
+            put(state, kind, {x + .5, 64., z + .5});
+            auto& body = state.level(level).entities.back().undead();
+            body.no_ai = true;
+            body.health = 1;
+            body.player_credit = 100;
+        }
+        f.open(state);
+        bool credited = false;
+        for (int i = 0; i < 3; ++i) {
+            state = f.saved_step();
+            credited |= std::ranges::contains(state.level(level).entities, EntityKind::experience_orb, &Entity::kind);
+        }
+        require(std::ranges::none_of(state.level(level).entities, [&](const Entity& e) {
+            return e.kind == kind && e.undead().health > 0;
+        }), "all of them died");
+        require(credited, "and a player was given the credit");
+    }
+}
+
+CIRCUIT_TEST("a saved raider keeps the pause between its shots") {
+    for (auto game : games) for (auto kind : {EntityKind::pillager, EntityKind::illusioner}) {
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone())});
+        const auto id = put(state, kind, {56.5, 64., 8.5}).id;
+        auto& m = state.level(level).entities.back().mob();
+        m.no_ai = true;
+        m.edit_equipped().shot_delay = 17;
+        f.open(state);
+        state = f.saved_step();
+        const auto* now = find(state, id);
+        require(now && now->hostile_mob().health > 0, "the raider is there");
+    }
+}
+
+// Observed on both releases with stone and slime, and with TNT two blocks
+// away: neither position changes.
+CIRCUIT_TEST("pistons leave lightning and ominous item spawners in place, and blasts lightning and wind charges") {
+    for (auto game : games) for (const std::string_view load : {"stone", "slime_block"}) for (const bool bolt : {true, false}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 52; x < 62; ++x) for (int z = 6; z < 11; ++z) floor.push_back(place({x, 63, z}, part(f, "obsidian")));
+        floor.push_back(place({54, 64, 8}, blocks::piston(Direction::east)));
+        floor.push_back(place({55, 64, 8}, part(f, load)));
+        f.step(std::move(floor));
+        constexpr Vec3 at{56.3, 64., 8.5};
+        SummonEntity body{bolt ? "minecraft:lightning_bolt" : "minecraft:ominous_item_spawner", at, {}};
+        if (!bolt) {
+            auto& egg = body.ominous_item.emplace();
+            egg.item = {items::stone, 1};
+            egg.after = 200;
+        }
+        f.step({place({54, 64, 7}, blocks::redstone_block()), std::move(body)});
+        for (int i = 0; i < 4; ++i) {
+            const auto state = f.saved_step();
+            for (const auto& e : state.level(level).entities)
+                if (e.kind == EntityKind::lightning_bolt || e.kind == EntityKind::ominous_item_spawner)
+                    require(e.position == at && e.velocity == Vec3{}, "pistons move neither");
+        }
+    }
+    for (auto game : games) for (const std::string_view type : {"minecraft:lightning_bolt", "minecraft:wind_charge"})
+        for (const bool wind : {false, true}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 52; x < 62; ++x) for (int z = 6; z < 11; ++z) floor.push_back(place({x, 63, z}, part(f, "obsidian")));
+        f.step(std::move(floor));
+        constexpr Vec3 at{56.5, 64., 8.5};
+        SummonEntity body{std::string(type), at, {}};
+        if (type.ends_with("charge")) body.projectile.emplace().directional.emplace().acceleration = 0.;
+        SummonEntity blast{"minecraft:tnt", {58.5, 64., 8.5}, {}, 2};
+        if (wind) {
+            blast = {"minecraft:wind_charge", {58.5, 64.2, 8.5}, {0., -.5, 0.}};
+            blast.projectile.emplace().directional.emplace().acceleration = 0.;
+        }
+        f.step({std::move(body), std::move(blast)});
+        for (int i = 0; i < 4; ++i) {
+            const auto state = f.saved_step();
+            for (const auto& e : state.level(level).entities)
+                if (entity_kind_name(e.kind) == type && e.position == at)
+                    require(e.velocity == Vec3{}, std::string(type) + " takes no push");
+        }
+    }
+}
+
 CIRCUIT_TEST("many blasts in one tick keep a speed that a saved world accepts") {
     for (auto game : games) {
         Field f(game);
@@ -560,5 +790,177 @@ CIRCUIT_TEST("a command block that teleports a returning player leaves an empty 
         f.save(state);
         ferry.check(state, where);
     }
+}
+
+// Players' calls that run line by line wait for the inputs of their tick.
+CIRCUIT_TEST("a running command starts after the tick's inputs, for a present player, up to the limit") {
+    for (auto game : games) {
+        std::vector<std::string> ran;
+        Ferry ferry(game, [&ran](rt::BlockSource& source, const CommandMemory& memory) {
+            require(source.player == player && !source.server, "the player is the source");
+            ran.push_back(memory.command);
+            const auto done = source.apply({0, SetDayTime{source.day_time + 1}, source.world.dimension()});
+            return command_cell::Reply{done.success, {}};
+        });
+        const auto call = [](PlayerKey who) {
+            StoredPlacement body{{1, 64, 1}, {1, 64, 1}, 0, false, {}, {}};
+            body.return_only = true;
+            body.operation = RunCommand{"function a:b", who};
+            return body;
+        };
+        std::vector<CommandBody> batch(max_running_commands + 1, call(player));
+        batch.push_back(SetDayTime{1000});
+        const auto state = ferry.f.saved_step(std::move(batch));
+        // Both engines share the interpreter.
+        require(ran.size() == 2 * max_running_commands, std::format("{} calls ran", ran.size()));
+        require(state.day_time >= 1000 + static_cast<std::int64_t>(max_running_commands), "after the clock was set");
+        ran.clear();
+        ferry.f.saved_step({call({90, 91})});
+        ferry.f.saved_step();
+        require(ran.empty(), "nobody runs a command for an absent player, and none is left over");
+    }
+}
+
+StoredPlacement order(WorldOperation what) {
+    StoredPlacement body{{1, 64, 1}, {1, 64, 1}, 0, false, {}, {}};
+    body.return_only = true;
+    body.operation = std::move(what);
+    return body;
+}
+
+BoundActor actor(const Entity& e) { return {e.id, e.uuid.high, e.uuid.low, level}; }
+constexpr BoundActor person(PlayerKey key = player) { return {{}, key.hi, key.lo, level}; }
+
+SpreadPlayers scatter(std::vector<BoundActor> targets, float x, float z) {
+    return {x, z, 0.f, 1.f, std::nullopt, true, std::move(targets)};
+}
+
+// A stone floor with one player next to its middle.
+struct Yard {
+    Field f;
+    explicit Yard(std::string_view game, Vec3 at = {56.5, 64., 10.5}) : f(game) {
+        std::vector<CommandBody> floor;
+        for (int x = 48; x < 80; ++x) for (int z = 0; z < 16; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
+        floor.push_back(PlayerPresence{player, at});
+        floor.push_back(PlayerMode{player, 0});
+        f.step(std::move(floor));
+    }
+    PlayerAvatar& avatar(WorldDump& state) { return *state.players.front().avatar; }
+};
+
+// A dead player leaves the level at the end of the tick; until then later
+// commands of the same tick still find them.
+CommandBody death() { return order(DamageAction{person(), 1000.f, "minecraft:generic_kill"}); }
+
+CIRCUIT_TEST("spreading players who cannot travel never stops the engine") {
+    for (auto game : games) for (const std::string_view why : {"dead", "crowd"}) {
+        Yard yard(game);
+        std::vector<CommandBody> batch;
+        if (why == "crowd") batch.assign(4096, PlayerTransport{player, PlayerTransport::Mode::teleport, {52.5, 64., 4.5}});
+        else batch.push_back(death());
+        batch.push_back(order(scatter({person()}, 70.f, 8.f)));
+        batch.push_back(order(DamageAction{person(), 1.f, "minecraft:generic"}));
+        batch.push_back(order(EditTags{false, "late", {person()}}));
+        const auto state = yard.f.saved_step(std::move(batch));
+        require(state.players.front().avatar->living.dead == (why == "dead"), "the player is as expected");
+        yard.f.saved_step({order(scatter({person()}, 70.f, 8.f)), order(EditTags{false, "later", {person()}})});
+        yard.f.saved_step();
+    }
+}
+
+CIRCUIT_TEST("a command that moves an entity ends its contact with a portal") {
+    for (auto game : games) for (const auto kind : {EntityKind::item, EntityKind::cow}) for (bool spread : {false, true}) {
+        Yard yard(game);
+        yard.f.step({order(FillBlocks{{52, 64, 4}, {52, 66, 4}, part(yard.f, "nether_portal").raw(), FillBlocks::Mode::replace, false,
+                                      game == games[1]})});
+        auto state = yard.f.step();
+        auto& e = kind == EntityKind::item ? put(state, kind, {52.5, 64., 4.5}) : cow(state, {52.5, 64., 4.5}, 0);
+        if (kind == EntityKind::item) {
+            e.item().stack = {items::coal, 1};
+            e.item().portal.nether_entry = BlockPos{52, 64, 4};
+        } else e.gateway_cell = BlockPos{52, 64, 4};
+        const auto id = e.id;
+        const auto who = actor(e);
+        yard.f.open(state);
+        const auto go = spread ? order(scatter({who}, 70.f, 8.f)) : order(MoveActors{Vec3{70.5, 64., 8.5}, {who}});
+        state = yard.f.saved_step({go});
+        const auto* now = find(state, id);
+        require(now && std::abs(now->position.x - 70.5) < 2., std::format("{} stays where the command put it", entity_kind_name(kind)));
+        require(!now->gateway_cell && (kind != EntityKind::item || !now->item().portal.nether_entry), "and has no contact left");
+        for (int i = 0; i < 3; ++i) state = yard.f.saved_step();
+        require(find(state, id) && std::abs(find(state, id)->position.x - 70.5) < 3., "nor does it travel later");
+    }
+}
+
+EntityId seatless(WorldDump& state, EntityKind kind, Vec3 at) {
+    auto& e = kind == EntityKind::cow || kind == EntityKind::pig ? cow(state, at, 0) : put(state, kind, at);
+    if (kind == EntityKind::horse) {
+        e.mob().persistent = e.mob().no_ai = true;
+        std::get<MountData>(e.mob().edit_equipped().profile.data).tame = true;
+    }
+    return e.id;
+}
+
+CIRCUIT_TEST("a vehicle moved by a command keeps its passengers, also where no entity ticks") {
+    for (auto game : games) for (const auto kind : {EntityKind::boat, EntityKind::minecart, EntityKind::horse})
+        for (bool spread : {false, true}) for (const float x : {56.f, 70.f}) {
+            Yard yard(game);
+            auto state = yard.f.step();
+            const auto id = seatless(state, kind, {54.5, 64., 6.5});
+            const auto who = actor(*find(state, id));
+            yard.f.open(state);
+            state = yard.f.saved_step({order(RideAction{person(), who})});
+            require(yard.avatar(state).vehicle == id, "seated");
+            const auto go = spread ? order(scatter({who}, x, 8.f)) : order(MoveActors{Vec3{x + .5, 70., 8.5}, {who}});
+            state = yard.f.saved_step({go});
+            require(yard.avatar(state).vehicle == id, "still seated");
+            require(std::abs(yard.avatar(state).position.x - find(state, id)->position.x) < .01, "at the same place");
+            require(std::abs(find(state, id)->position.x - x) < 2.5, "which is the new one");
+            yard.f.saved_step();
+        }
+}
+
+CIRCUIT_TEST("a vehicle that a command sends past the last height leaves its passengers behind") {
+    for (auto game : games) for (const auto kind : {EntityKind::boat, EntityKind::minecart, EntityKind::horse})
+        for (const double y : {-4096., 4096.}) {
+            Yard yard(game);
+            auto state = yard.f.step();
+            const auto id = seatless(state, kind, {54.5, 64., 6.5});
+            const auto who = actor(*find(state, id));
+            yard.f.open(state);
+            yard.f.saved_step({order(RideAction{person(), who})});
+            state = yard.f.saved_step({order(MoveActors{Vec3{54.5, y, 6.5}, {who}})});
+            require(!yard.avatar(state).vehicle.value && std::abs(yard.avatar(state).position.y - 64.) < 3., "the player stays");
+            yard.f.saved_step();
+        }
+}
+
+CIRCUIT_TEST("ride refuses a spectator and a dead player, and wakes a sleeping one") {
+    for (auto game : games) for (const auto kind : {EntityKind::boat, EntityKind::minecart, EntityKind::horse})
+        for (const std::string_view rider : {"spectator", "dead", "asleep"}) {
+            Yard yard(game);
+            const auto bed = [&](const char* half) {
+                return registry_block("red_bed", {{"facing", "south"}, {"part", half}, {"occupied", "true"}});
+            };
+            auto state = yard.f.step({place({60, 64, 8}, bed("foot")), place({60, 64, 9}, bed("head")), SetDayTime{14000}});
+            const auto id = seatless(state, kind, {54.5, 64., 6.5});
+            const auto who = actor(*find(state, id));
+            auto& a = yard.avatar(state);
+            if (rider == "asleep") {
+                a.sleeping_at = BlockPos{60, 64, 9};
+                a.position = {60.5, 64.6875, 9.5};
+                a.sleep_timer = 1;
+                state.level(level).presences.front().position = a.position;
+            }
+            yard.f.open(state);
+            if (rider == "spectator") yard.f.saved_step({PlayerMode{player, 3}});
+            std::vector<CommandBody> batch{order(RideAction{person(), who})};
+            if (rider == "dead") batch.insert(batch.begin(), death());
+            state = yard.f.saved_step(std::move(batch));
+            const bool aboard = yard.avatar(state).vehicle == id;
+            require(aboard == (rider == "asleep"), std::format("{} on {}: {}", rider, entity_kind_name(kind), aboard));
+            require(!yard.avatar(state).sleeping_at, "awake");
+            yard.f.saved_step();
+        }
 }
 } // namespace

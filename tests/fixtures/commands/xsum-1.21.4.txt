@@ -1,0 +1,106 @@
+# xsum, Java 1.21.4, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
+> tp @s 0.5 -60 0.5 30 10
+< {translate:"commands.teleport.success.location.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> scoreboard objectives add S dummy
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"S"},text:"S"}]}]}
+> execute summon pig run tag @s add a
+< {translate:"commands.tag.add.success.single",with:[{"":"a"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> execute if entity @e[type=pig,tag=a]
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> data get entity @e[tag=a,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{"":"["},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> execute summon pig run say hi
+< D:undefined:"hi":{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}
+> execute positioned 4 -60 4 summon cow run tag @s add b
+< {translate:"commands.tag.add.success.single",with:[{"":"b"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
+> data get entity @e[tag=b,limit=1] Pos
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"4.5"},{color:"red",text:"d"},{"":"]"}],text:""}]}
+> data get entity @e[tag=b,limit=1] Rotation
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"},{extra:[{"":"["},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":", "},{color:"gold",text:"0.0"},{color:"red",text:"f"},{"":"]"}],text:""}]}
+> execute positioned 5 -60 4 rotated 90 0 summon minecart run tag @s list
+< {translate:"commands.tag.list.single.empty",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.minecart"},type:"minecraft:minecart"}},insertion:U,translate:"entity.minecraft.minecart"}]}
+> execute summon nope run say a
+< {color:"red",extra:[{translate:"argument.resource.not_found",with:["minecraft:nope","minecraft:entity_type"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute summon nope run say a"},color:"gray",extra:[{"":"..."},{"":"ummon nope"},{color:"red",text:" run say a",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute summon player run say a
+< {color:"red",extra:[{translate:"entity.not_summonable",with:["minecraft:player"]}],text:""}
+> execute summon fishing_bobber run say a
+< {color:"red",extra:[{translate:"entity.not_summonable",with:["minecraft:fishing_bobber"]}],text:""}
+- execute summon
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute summon"},color:"gray",extra:[{"":"..."},{"":"ute summon"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+- execute summon pig
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute summon pig"},color:"gray",extra:[{"":"..."},{"":"summon pig"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+- execute summon pig run
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute summon pig run"},color:"gray",extra:[{"":"..."},{"":"on pig run"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> execute summon pig if entity @s[type=pig]
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute summon pig if entity @s[type=cow]
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> execute summon pig unless entity @s[type=cow] run tag @s list
+< {translate:"commands.tag.list.single.empty",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> execute store result score x S summon pig run tag @s add n
+< {translate:"commands.tag.add.success.single",with:[{"":"n"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> scoreboard players get x S
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"x"},{"":1},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"S"},text:"S"}]}]}
+> execute summon pig summon cow run tag @s add two
+< {translate:"commands.tag.add.success.single",with:[{"":"two"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
+. 2
+> execute if entity @e[tag=two]
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute summon pig at @s run tp @s ~3 ~ ~
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"3.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> execute summon pig on passengers run say none
+> execute as @a at @s summon pig run kill @s
+< {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> execute as @e[type=cow] at @s summon chicken run tag @s add many
+< {translate:"commands.tag.add.success.single",with:[{"":"many"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.chicken"},type:"minecraft:chicken"}},insertion:U,translate:"entity.minecraft.chicken"}]}
+< {translate:"commands.tag.add.success.single",with:[{"":"many"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.chicken"},type:"minecraft:chicken"}},insertion:U,translate:"entity.minecraft.chicken"}]}
+> execute if entity @e[tag=many]
+< {translate:"commands.execute.conditional.pass_count",with:[I;2]}
+> execute as @a[name=nobody] summon pig run say none
+- execute positioned 40000000 0 0 summon pig run say x
+< {color:"red",extra:[{translate:"commands.summon.invalidPosition"}],text:""}
+- execute positioned 0 5000 0 summon pig run tag @s list
+< {translate:"commands.tag.list.single.empty",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+- execute positioned 5000 -60 5000 summon pig run tag @s list
+< {translate:"commands.tag.list.single.empty",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> execute summon zombie run tag @s list
+< {translate:"commands.tag.list.single.empty",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+> difficulty peaceful
+< {translate:"commands.difficulty.success",with:[{translate:"options.difficulty.peaceful"}]}
+- execute summon zombie run tag @s list
+< {translate:"commands.tag.list.single.empty",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.zombie"},type:"minecraft:zombie"}},insertion:U,translate:"entity.minecraft.zombie"}]}
+> difficulty easy
+< {translate:"commands.difficulty.success",with:[{translate:"options.difficulty.easy"}]}
+- execute summon item run tag @s list
+< {translate:"commands.tag.list.single.empty",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"block.minecraft.air"},type:"minecraft:item"}},insertion:U,translate:"block.minecraft.air"}]}
+> execute summon lightning_bolt run tag @s list
+< {translate:"commands.tag.list.single.empty",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.lightning_bolt"},type:"minecraft:lightning_bolt"}},insertion:U,translate:"entity.minecraft.lightning_bolt"}]}
+> execute summon armor_stand run tag @s list
+< {translate:"commands.tag.list.single.empty",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.armor_stand"},type:"minecraft:armor_stand"}},insertion:U,translate:"entity.minecraft.armor_stand"}]}
+> execute summon oak_boat run tag @s list
+< {translate:"commands.tag.list.single.empty",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.oak_boat"},type:"minecraft:oak_boat"}},insertion:U,translate:"entity.minecraft.oak_boat"}]}
+- kill @e[type=!player]
+< {translate:"commands.kill.success.multiple",with:[I;17]}
+. 2
+> execute summon oak_boat run ride @a[limit=1] mount @s
+< {translate:"commands.ride.mount.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.oak_boat"},type:"minecraft:oak_boat"}},insertion:U,translate:"entity.minecraft.oak_boat"}]}
+> execute on vehicle run tag @s list
+< {translate:"commands.tag.list.single.empty",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.oak_boat"},type:"minecraft:oak_boat"}},insertion:U,translate:"entity.minecraft.oak_boat"}]}
+> ride @s dismount
+< {translate:"commands.ride.dismount.success",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.oak_boat"},type:"minecraft:oak_boat"}},insertion:U,translate:"entity.minecraft.oak_boat"}]}
+- execute summon pig run summon cow ~ ~2 ~
+< {translate:"commands.summon.success",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.cow"},type:"minecraft:cow"}},insertion:U,translate:"entity.minecraft.cow"}]}
+> execute summon pig run execute as @s run tag @s add deep
+< {translate:"commands.tag.add.success.single",with:[{"":"deep"},{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
+> execute if entity @e[tag=deep]
+< {translate:"commands.execute.conditional.pass_count",with:[I;1]}
+> execute summon minecraft:pig run data get entity @s Health
+< {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{extra:[{color:"gold",text:"10.0"},{color:"red",text:"f"}],text:""}]}
+- execute summon pig facing entity @a[limit=1] feet run tp @s ~ ~ ~ ~ ~
+< {translate:"commands.teleport.success.location.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"},{"":"-0.234495"},{"":"-60.000000"},{"":"1.772277"}]}
+> execute if score q S matches 1 summon pig run say none

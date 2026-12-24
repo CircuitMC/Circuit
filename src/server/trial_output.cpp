@@ -141,6 +141,23 @@ bool vault_data(Tag& out, const Vault& v, bool client, const TrialWriteItem& sav
 }
 } // namespace
 
+Tag spawner_candidate(const contracts::cage_plan::Candidate& c) {
+    auto t = mob_data(c.creature);
+    if (!c.light) return t;
+    // Both official servers leave out a limit that admits every level.
+    auto& rules = t.set("custom_spawn_rules", Tag::compound());
+    const auto limit = [&](const char* key, int low, int high) {
+        if (!low && high == 15) return;
+        auto range = Tag::compound();
+        range.set("min_inclusive", Tag::int_(low));
+        range.set("max_inclusive", Tag::int_(high));
+        rules.set(key, std::move(range));
+    };
+    limit("block_light_limit", c.light->block_min, c.light->block_max);
+    limit("sky_light_limit", c.light->sky_min, c.light->sky_max);
+    return t;
+}
+
 std::optional<Tag> save_trial_cell(const Record& value, const TrialWriteItem& save) {
     if (!value || !value.valid()) return {};
     auto out = Tag::compound();

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "config.hpp"
+#include "../src/server/generator_revision.hpp"
 #include "../src/server/server_data.hpp"
 #include <circuit/runtime/engine.hpp>
 #include <circuit/server/anvil.hpp>
@@ -37,6 +38,7 @@ public:
     [[nodiscard]] bool void_preset() const { return config_.void_preset.has_value(); }
     [[nodiscard]] bool stored_biomes() const noexcept { return stored_biomes_; }
     [[nodiscard]] gameplay::BiomeField::Handle biomes() const { return terrain_ ? terrain_->biomes() : nullptr; }
+    [[nodiscard]] server::GeneratorRevision generator_revision() const noexcept { return revision_; }
     [[nodiscard]] std::int64_t seed() const { return static_cast<std::int64_t>(config_.seed); }
     [[nodiscard]] std::int64_t hashed_seed() const;
     [[nodiscard]] float spawn_angle() const { return shared_home_ ? shared_home_->angle : spawn_angle_; }
@@ -123,6 +125,9 @@ private:
     bool bonus_chest_{};
     gameplay::StructureSettings structures_{};
     gameplay::StructurePrograms programs_{};
+    server::GeneratorRevision revision_{};
+    // Shared by every engine of this world, made with the first one.
+    mutable gameplay::WorldGenerator::Handle generator_{};
     std::string density_preset_;
     gameplay::Terrain::Handle terrain_;
     bool stored_biomes_{};

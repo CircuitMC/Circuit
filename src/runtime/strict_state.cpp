@@ -41,7 +41,7 @@ bool valid_inventory(const PlayerInventory& p) {
            std::ranges::all_of(p.drag_slots, [](auto slot) { return slot >= 0 && slot < 256; });
 }
 
-void validate_entity(const Entity& e, const contracts::WorldShape& shape, const WorldDump& state) {
+void validate_entity(const Entity& e, const contracts::VersionBundle& bundle, const contracts::WorldShape& shape, const WorldDump& state) {
     const auto floor = static_cast<double>(shape.min_y) - 131072;
     const auto ceiling = static_cast<double>(shape.min_y) + shape.height + 4096;
     const auto kind = static_cast<std::uint8_t>(e.kind);
@@ -50,7 +50,7 @@ void validate_entity(const Entity& e, const contracts::WorldShape& shape, const 
     if (e.returns && e.returns <= state.time) invalid("entity return");
     if (!contracts::within_border(e.position)) invalid("entity position");
     if (e.position.y < floor || e.position.y >= ceiling + e.rocket_ascent()) invalid("entity height");
-    if (gameplay::animal_species(e.kind) && (e.last_tick > state.time || !gameplay::valid_animal_height(e, shape)))
+    if (gameplay::animal_species(e.kind) && (e.last_tick > state.time || !gameplay::valid_animal_height(e, bundle, shape)))
         invalid("stationary animal tick or position");
     if (!gameplay::valid_velocity(e.velocity)) invalid("entity velocity");
     if (e.piston_tick > state.time || !contracts::finite(e.piston_push) ||
@@ -155,6 +155,7 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
 StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t world_seed,
                          const EngineOptions& options, const WorldDump* initial)
     : RuleContext(bundle, options.data.get()), store_number(options.store_number), block_interpreter(options.block_interpreter),
+      world_generator(options.generator),
       structure_programs(options.structure_programs),
       live_columns(options.chunk_lifecycle == ChunkLifecycle::live), spatial(options.terrain),
       void_start_platform(options.void_start_platform),
@@ -249,6 +250,8 @@ void StrictWorld::restore(const WorldDump& state) {
     if (state.spawn_monsters && !extended_players) invalid("monster spawning requires v15");
     if (state.traders != gameplay::TraderSchedule{} && (!state.traders.valid() || !extended_players))
         invalid("invalid wandering trader schedule");
+    if (!state.schedule.empty() && !extended_players) invalid("scheduled functions require v15");
+    if (!state.siege.valid() || (state.siege != gameplay::SiegeState{} && !state.spawn_monsters)) invalid("invalid zombie siege");
     if (state.insomnia_delay && (!state.spawn_monsters || state.insomnia_delay > 2380)) invalid("invalid insomnia countdown");
     if (state.patrol_delay && (!state.spawn_monsters || state.patrol_delay > 13199)) invalid("invalid patrol countdown");
     if (!state.raids.empty() && (!extended_players || !state.raids.valid())) invalid("invalid raid state");
@@ -257,6 +260,9 @@ void StrictWorld::restore(const WorldDump& state) {
     if (state.end_fight && (!extended_players || !state.end_fight->valid())) invalid("End fight");
     if (!gameplay::valid_avatars(state, contracts::has_player_rules(bundle().rules->id), extended_players, extended_players,
                                  extended_players)) invalid("player avatar");
+    if (!extended_players)
+        for (const auto& row : state.players)
+            if (row.avatar && !row.avatar->labels.values().empty()) invalid("command tags require v15");
     if (bundle().protocol != 772)
         for (const auto& row : state.players)
             if (row.avatar && row.avatar->locator.read().active()) invalid("unsupported locator");
@@ -301,7 +307,9 @@ void StrictWorld::restore(const WorldDump& state) {
     header.default_game_mode = state.default_game_mode;
     header.spawn_monsters = state.spawn_monsters;
     header.traders = state.traders;
+    header.schedule = state.schedule;
     header.insomnia_delay = state.insomnia_delay;
+    header.siege = state.siege;
     header.patrol_delay = state.patrol_delay;
     header.raids = state.raids;
     header.spawn_water_ambient = state.spawn_water_ambient;
@@ -325,9 +333,10 @@ void StrictWorld::restore(const WorldDump& state) {
             if (!present.insert(p.player).second) invalid("duplicate presence");
         }
         for (const auto& e : l.entities) {
-            validate_entity(e, shape, state);
+            validate_entity(e, bundle(), shape, state);
             if (!e.supports_leash(bundle(), shape)) invalid("unsupported leash");
             if (!e.supports_locator(bundle())) invalid("unsupported locator");
+            if (!e.labels.values().empty() && !extended_players) invalid("command tags require v15");
             if (!e.supports_animal_variant(bundle()) || !e.supports_animal_attacker(bundle()) ||
                 !e.supports_animal_effect_profile(bundle()) || !e.supports_animal_traits(bundle()) ||
                 !e.supports_animal_name(bundle()) ||
@@ -400,7 +409,7 @@ void StrictWorld::restore(const WorldDump& state) {
                 invalid("sealed inventory requires its loot table");
             if (be.bound_inventory() && (bundle().rules->id != contracts::portal_rules || !be.bound_protocol(bundle().protocol)))
                 invalid("inactive or incompatible bound inventory");
-            if (be.spawner && bundle().rules->id != contracts::portal_rules) invalid("inactive spawner");
+            if (be.spawner && (bundle().rules->id != contracts::portal_rules || !be.bound_protocol(bundle().protocol))) invalid("inactive spawner");
             if (!be.valid_cooldown(contracts::has_player_rules(bundle().rules->id))) invalid("block entity cooldown");
         }
         for (const auto& entry : l.turn_offs)

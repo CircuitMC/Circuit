@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "chunks.hpp"
+#include "recovery.hpp"
 #include "spawner.hpp"
 #include "pot_data.hpp"
 #include "campfire_data.hpp"
@@ -175,12 +176,20 @@ std::optional<ColumnSnapshot> ChunkView::read(const runtime::Engine& engine, con
     const auto count = static_cast<std::size_t>(shape.sections());
     const auto light = column->light_tick;
     const bool upper = light && gameplay::has_upper_light(bundle_) && column->light.size() == count + 1;
-    if (column->key != key || column->tick != engine.time() || column->min_y != shape.min_y ||
-        column->sections.size() != count || (!upper && column->light.size() != (light ? count : 0)) ||
+    const bool blocks = column->key == key && column->min_y == shape.min_y && column->sections.size() == count;
+    if (!blocks || column->tick != engine.time() || (!upper && column->light.size() != (light ? count : 0)) ||
         (column->light_sections && (!light || count > 30 ||
                                     (static_cast<std::uint64_t>(*column->light_sections) >> (count + 2)))) ||
         (light && *light != column->tick && (column->tick == 0 || *light != column->tick - 1)))
-        throw std::logic_error("view: inconsistent column snapshot");
+    {
+        const std::logic_error error("view: inconsistent column snapshot");
+        if (!wire_.tolerance() || !wire_.tolerance()(error, blocks ? "the light of a chunk" : "a chunk")) throw error;
+        // The client keeps the light it has, or sees no such chunk at all.
+        if (!blocks) return std::nullopt;
+        column->light.clear();
+        column->light_tick.reset();
+        column->light_sections.reset();
+    }
     return column;
 }
 
@@ -221,15 +230,22 @@ bool ChunkView::implicit_light(const runtime::Engine& engine, const ColumnSnapsh
     return true;
 }
 
-protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& encoding, bool omit_light) const {
-    const auto shape = bundle_.shape(column.key.dimension);
-    const bool modern = bundle_.protocol >= 770;
-    Heightmaps maps;
-    Writer data;
+struct ChunkView::Biomes {
     gameplay::BiomeField::Cells generated;
     std::span<const std::uint8_t> cells;
     std::vector<std::int32_t> saved;
     std::span<const std::int32_t> palette;
+    void write(Writer& out, std::size_t s, std::int32_t count, bool prefixed) const {
+        std::array<std::int32_t, 64> ids;
+        if (cells.empty()) ids.fill(palette.front());
+        else for (std::size_t i = 0; i < ids.size(); ++i) ids[i] = palette[cells[s * 64 + i]];
+        server::encode_biomes(out, ids, count, prefixed);
+    }
+};
+
+// The result borrows the saved cells of the column.
+void ChunkView::biomes(const ColumnSnapshot& column, Biomes& found) const {
+    auto& [generated, cells, saved, palette] = found;
     if (column.biomes) {
         if (!column.biomes.accepts(column.key.dimension)) throw std::invalid_argument("view: wrong saved biome dimension");
         for (const auto& name : column.biomes.palette()) {
@@ -246,12 +262,42 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
     }
     if (!palette.empty() && (palette.size() != 1 || !cells.empty()) && cells.size() != column.sections.size() * 64)
         throw std::invalid_argument("view: biome height mismatch");
-    const auto write_biomes = [&](std::size_t s) {
-        std::array<std::int32_t, 64> ids;
-        if (cells.empty()) ids.fill(palette.front());
-        else for (std::size_t i = 0; i < ids.size(); ++i) ids[i] = palette[cells[s * 64 + i]];
-        server::encode_biomes(data, ids, biome_count_, !modern);
-    };
+}
+
+// Without usable biomes the client sees the one its registry falls back to.
+bool ChunkView::read_biomes(const ColumnSnapshot& column, Biomes& found) const {
+    try {
+        biomes(column, found);
+        return true;
+    } catch (const std::exception& e) {
+        if (!wire_.tolerance() || !wire_.tolerance()(e, "the biomes of a chunk")) throw;
+        found = {};
+        return false;
+    }
+}
+
+std::optional<protocol::Bytes> ChunkView::biome_update(const runtime::Engine& engine, contracts::ChunkKey key) const {
+    const auto column = read(engine, key);
+    if (!column || !column->biomes) return {};
+    Biomes found;
+    if (!read_biomes(*column, found)) return {};
+    Writer data;
+    for (std::size_t s = 0; s < column->sections.size(); ++s) found.write(data, s, biome_count_, bundle_.protocol < 770);
+    Writer out;
+    wire_.begin_biomes(out);
+    out.varint(1).i32(key.pos.z).i32(key.pos.x).prefixed_bytes(data.bytes());
+    return out.take();
+}
+
+protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& encoding, bool omit_light) const {
+    const auto shape = bundle_.shape(column.key.dimension);
+    const bool modern = bundle_.protocol >= 770;
+    Heightmaps maps;
+    Writer data;
+    Biomes found;
+    (void)read_biomes(column, found);
+    const auto& palette = found.palette;
+    const auto write_biomes = [&](std::size_t s) { found.write(data, s, biome_count_, !modern); };
     for (std::size_t s = 0; s < column.sections.size(); ++s) {
         const auto& blocks = column.sections[s];
         if (!blocks) {
@@ -307,48 +353,50 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
             ++count;
         };
         const auto empty = [] { return protocol::nbt::Tag::compound(); };
+        const auto data = [&](std::string_view part, auto make) { return recovery::tile_data(wire_.tolerance(), part, make); };
         for (const auto& [pos, block] : column.block_entities) {
             if (current_v15_) {
                 if (!block.saved.empty()) {
-                    if (const auto flag = server::banners::data(block.saved, wire_.protocol())) {
+                    if (const auto flag = data("a banner", [&] { return server::banners::data(block.saved, wire_.protocol()); })) {
                         add(pos, 20, *flag);
                         continue;
                     }
                 }
                 if (block.treasure) {
-                    add(pos, 40, excavation_data(block.treasure, wire_).value_or(empty()));
+                    add(pos, 40, data("a suspicious block", [&] { return excavation_data(block.treasure, wire_); }).value_or(empty()));
                     continue;
                 }
                 if (block.trial) {
-                    const auto index = static_cast<std::size_t>((pos.y - column.min_y) / 16);
-                    const auto& section = column.sections.at(index);
-                    if (!section) throw std::logic_error("missing trial section");
-                    const auto state = section->at(contracts::section_local_index(pos));
-                    add(pos, block.trial.spawner() ? 43 : 44, trial_data(block.trial, state, wire_));
+                    add(pos, block.trial.spawner() ? 43 : 44, data("a trial block", [&] {
+                        const auto index = static_cast<std::size_t>((pos.y - column.min_y) / 16);
+                        const auto& section = column.sections.at(index);
+                        if (!section) throw std::logic_error("missing trial section");
+                        return trial_data(block.trial, section->at(contracts::section_local_index(pos)), wire_);
+                    }));
                     continue;
                 }
                 if (block.conduit) {
-                    add(pos, 26, server::conduit_data(*block.conduit, wire_.protocol()));
+                    add(pos, 26, data("a conduit", [&] { return server::conduit_data(*block.conduit, wire_.protocol()); }));
                     continue;
                 }
                 if (block.gateway) {
-                    add(pos, 22, server::gateway_data(*block.gateway, wire_.protocol()));
+                    add(pos, 22, data("a gateway", [&] { return server::gateway_data(*block.gateway, wire_.protocol()); }));
                     continue;
                 }
                 if (block.sign) {
-                    add(pos, block.sign->hanging ? 8 : 7, server::sign_data(*block.sign, wire_.protocol()));
+                    add(pos, block.sign->hanging ? 8 : 7, data("a sign", [&] { return server::sign_data(*block.sign, wire_.protocol()); }));
                     continue;
                 }
                 if (block.campfire) {
-                    add(pos, 33, campfire_data(block.slots, wire_).value_or(empty()));
+                    add(pos, 33, data("a campfire", [&] { return campfire_data(block.slots, wire_); }).value_or(empty()));
                     continue;
                 }
                 if (block.pot_sherds) {
-                    add(pos, 41, pot_data(block, wire_).value_or(empty()));
+                    add(pos, 41, data("a decorated pot", [&] { return pot_data(block, wire_); }).value_or(empty()));
                     continue;
                 }
                 if (block.spawner) {
-                    add(pos, 9, spawner_data(*block.spawner));
+                    add(pos, 9, data("a spawner", [&] { return spawner_data(*block.spawner, block.plan); }));
                     continue;
                 }
             }
@@ -395,8 +443,9 @@ std::optional<ChunkPacket> ChunkView::chunk(const runtime::Engine& engine, contr
         forget(key);
         return std::nullopt;
     }
-    if (column->biomes && layout != net::RegistryLayout::standard)
-        throw std::invalid_argument("view: saved biomes require standard registries");
+    // A client that joined with the one-biome table keeps showing plains
+    // after a command changes a biome.
+    if (layout != net::RegistryLayout::standard) column->biomes = {};
     const auto* encoding = &encodings_.at(std::to_underlying(layout));
     if (layout == net::RegistryLayout::standard) {
         if (overworld_ && key.dimension == contracts::DimensionId::overworld) encoding = &*overworld_;

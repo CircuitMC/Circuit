@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "anvil_tags.hpp"
 #include "anvil_player_body.hpp"
 #include "anvil_locator.hpp"
 #include "anvil_player_effects.hpp"
@@ -373,6 +374,11 @@ std::expected<Inventory, std::string> read_body(const Tag& source, const contrac
             if (f.has(key)) f.get(key, Type::list);
         for (const auto* key : {"recipeBook", "equipment"})
             if (f.has(key)) f.get(key, Type::compound);
+        if (f.has("Tags")) {
+            auto tags = read_entity_tags(f.get("Tags", Type::list));
+            if (!tags) return std::unexpected("unsupported player tags");
+            a.labels = std::move(*tags);
+        }
         f.finish();
         if (auto ok = read_effects(a.living, root, bundle); !ok) return std::unexpected(ok.error());
         if (auto ok = validate(inv, bundle); !ok) return std::unexpected(ok.error());
@@ -390,6 +396,7 @@ std::expected<Tag, std::string> write_body(const Inventory& inv, const contracts
     write_places(root, inv, bundle.protocol == 772);
     write_person(root, inv, bundle.protocol == 772);
     write_effects(inv, root, bundle);
+    write_entity_tags(root, inv.avatar->labels);
     locator::write(root, inv.avatar->locator.read());
     return root;
 }

@@ -75,7 +75,10 @@ using Modifier = std::function<void(Draw&, Draft&)>;
 using Conditions = std::vector<Condition>;
 using Modifiers = std::vector<Modifier>;
 inline bool pass(Draw& d, const Conditions& tests) {
-    for (const auto& test : tests) if (!test(d)) return false;
+    for (const auto& test : tests) {
+        d.spend();
+        if (!test(d)) return false;
+    }
     return true;
 }
 inline void apply(Draw& d, Draft& s, const Modifiers& methods) {

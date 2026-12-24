@@ -929,6 +929,11 @@ enum class TraceKind : std::uint16_t {
     // The same sheep and root immediately after sheep_dyed. This
     // captures the actual transition even before a frozen tick closes.
     sheep_wool_changed = 63,    // a = sheep ID, b = new color, c = previous color
+    // Precedes the hurt records of a `damage` command that names an attacker
+    // or a type without records of its own. pos = victim's feet, a = damage
+    // type (gameplay::Harm) and from bit 8 the attacking entity's ID, b/c =
+    // the UUID of the attacker or zero.
+    command_wound = 721,
 };
 
 // In the low word of animal_arrow_sound.c only a magic or environment
@@ -1054,6 +1059,8 @@ inline constexpr auto coded_mask = 31U << 20;
 enum class Environment : std::uint8_t {
     drown = 1, in_wall = 2, cactus = 3, hot_floor = 4,
     in_fire = 5, campfire = 6, freeze = 7, sweet_berry_bush = 8, lightning_bolt = 9, starve = 10, dry_out = 11,
+    generic = 12,
+    named = 13, // the preceding command_wound gives the type
 };
 [[nodiscard]] constexpr std::uint32_t environment_flags(Environment source) noexcept {
     return static_cast<std::uint32_t>(source) << 14;
@@ -1127,7 +1134,7 @@ inline constexpr std::uint32_t variant_guard = zombie | drowned | zombified_pigl
                             creeper | creeper_silent | undead_silent;
     const auto cause = (static_cast<std::uint32_t>(c) & ~actors) >> 14;
     const auto source = c & (wither | instant_damage);
-    if (next == TraceKind::animal_environment_hurt) return !source && cause >= 1 && (cause <= 9 || (cause == 10 && vex));
+    if (next == TraceKind::animal_environment_hurt) return !source && cause >= 1 && (cause <= 9 || (cause == 10 && vex) || cause == 12 || cause == 13);
     if (cause) return false;
     if (next == TraceKind::animal_magic_hurt) return source != (wither | instant_damage);
     return !source && (next == TraceKind::animal_arrow_burn || next == TraceKind::animal_lava_hurt ||

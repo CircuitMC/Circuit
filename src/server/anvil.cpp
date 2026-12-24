@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "anvil_schedule.hpp"
+#include "anvil_tags.hpp"
 #include "anvil_experiment.hpp"
 #include "anvil_scores.hpp"
 #include "anvil_command_storage.hpp"
@@ -1320,9 +1322,10 @@ std::expected<void, std::string> check_level_experiment(
 }
 
 // The disk format includes both the selected entity and the weighted
-// alternatives. This profile only represents the same single entry in
-// both places. It does not adopt a payload with extra spawn behavior.
-Tag spawner_tag(BlockPos pos, const contracts::PassiveSpawner& cage, const contracts::VersionBundle& bundle) {
+// alternatives. A cage without a plan has the same single entry in both
+// places. A payload with data that no candidate keeps is refused.
+Tag spawner_tag(BlockPos pos, const contracts::PassiveSpawner& cage, const contracts::cage_plan::Record& plan,
+                const contracts::VersionBundle& bundle) {
     auto subject = Tag::compound();
     subject.set("id", Tag::string(std::string(gameplay::entity_kind_name(gameplay::spawner_kind(cage).value()))));
     auto data = Tag::compound();
@@ -1346,19 +1349,25 @@ Tag spawner_tag(BlockPos pos, const contracts::PassiveSpawner& cage, const contr
     tag.set("MaxNearbyEntities", Tag::short_(cage.nearby));
     tag.set("RequiredPlayerRange", Tag::short_(cage.activation_range));
     tag.set("SpawnRange", Tag::short_(cage.spawn_range));
-    tag.set("SpawnData", std::move(data));
+    if (plan) {
+        data = spawner_candidate(plan->current);
+        options = Tag::list(TagType::compound);
+        for (const auto& row : plan->potentials) {
+            auto entry = Tag::compound();
+            entry.set("data", spawner_candidate(row.data));
+            entry.set("weight", Tag::int_(static_cast<std::int32_t>(row.weight)));
+            options.push(std::move(entry));
+        }
+    }
+    if (!plan || plan->drawn()) tag.set("SpawnData", std::move(data));
     tag.set("SpawnPotentials", std::move(options));
     return tag;
 }
 
-std::optional<contracts::PassiveSpawner> read_spawner(const Tag& be, BlockPos pos,
+std::optional<contracts::PassiveSpawner> read_spawner(const Tag& be, BlockPos pos, contracts::cage_plan::Record& plan,
                                                       const contracts::VersionBundle& bundle, bool mobs) {
-    const auto* spawn = child(be, "SpawnData", TagType::compound);
-    const auto* subject = spawn ? child(*spawn, "entity", TagType::compound) : nullptr;
-    if (!subject) return {};
-    const auto id = text(*subject, "id");
     contracts::PassiveSpawner cage;
-    if (!id || !gameplay::set_spawner_target(cage, *id) || (cage.extended() && !mobs)) return {};
+    if (!read_spawner_plan(be, cage, plan) || ((cage.extended() || plan) && !mobs)) return {};
     const auto field = [&](std::string_view key, std::int16_t& value) {
         const auto* tag = child(be, key, TagType::short_);
         if (!tag) return false;
@@ -1369,7 +1378,7 @@ std::optional<contracts::PassiveSpawner> read_spawner(const Tag& be, BlockPos po
         !field("MaxSpawnDelay", cage.max_delay) || !field("SpawnCount", cage.count) ||
         !field("MaxNearbyEntities", cage.nearby) || !field("RequiredPlayerRange", cage.activation_range) ||
         !field("SpawnRange", cage.spawn_range) || !cage.valid()) return {};
-    if (nbt::canonical(be) != nbt::canonical(spawner_tag(pos, cage, bundle))) return {};
+    if (nbt::canonical(be) != nbt::canonical(spawner_tag(pos, cage, plan, bundle))) return {};
     return cage;
 }
 
@@ -1391,6 +1400,17 @@ Tag end_actor_id(entity::Uuid id) {
     const auto [hi, lo] = id;
     return Tag::int_array({static_cast<std::int32_t>(hi >> 32), static_cast<std::int32_t>(hi),
                            static_cast<std::int32_t>(lo >> 32), static_cast<std::int32_t>(lo)});
+}
+
+// Whether an imported id becomes an entity that keeps its tags in the
+// common header.
+bool plain_tag_kind(std::string_view id) {
+    if (id.ends_with("minecart") || std::ranges::find(gameplay::boat_types, id) != gameplay::boat_types.end() ||
+        std::ranges::find(gameplay::chest_boat_types, id) != gameplay::chest_boat_types.end()) return true;
+    for (std::uint8_t kind = 0; kind < gameplay::entity_kind_count; ++kind)
+        if (const auto type = static_cast<gameplay::EntityKind>(kind); gameplay::entity_kind_name(type) == id)
+            return !gameplay::Entity{type}.own_tag_slot();
+    return false;
 }
 
 Tag end_actor_tag(const gameplay::Entity& e, const contracts::VersionBundle& bundle, std::string name,
@@ -2080,6 +2100,12 @@ private:
         const auto day = integer(*level, "DayTime").value_or(0);
         if (day < 0) return std::unexpected("level.dat: negative day time");
         result_.state.day_time = day;
+        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules)
+            if (const auto* events = level->find("ScheduledEvents")) {
+                auto pending = read_schedule(*events);
+                if (!pending) return std::unexpected("level.dat: Data.ScheduledEvents: " + pending.error());
+                result_.state.schedule = std::move(*pending);
+            }
         if (bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
             auto& timer = result_.state.traders;
             if (const auto* delay = level->find("WanderingTraderSpawnDelay")) {
@@ -2559,8 +2585,9 @@ private:
             if (!block || !gameplay::is_passive_spawner(*block))
                 return std::unexpected(where + ": configured spawner without a spawner block");
             out.kind = BlockType::other;
-            out.spawner = read_spawner(be, pos, bundle_, options_.read_mob_spawners);
-            if (!out.spawner) return std::unexpected(where + ": unsupported, incomplete or invalid configured spawner");
+            out.spawner = read_spawner(be, pos, out.plan, bundle_, options_.read_mob_spawners);
+            if (!out.spawner || !out.valid_spawner() || !out.bound_protocol(bundle_.protocol))
+                return std::unexpected(where + ": unsupported, incomplete or invalid configured spawner");
             if (!block_entities_.emplace(pos, std::move(out)).second)
                 return std::unexpected(where + ": duplicate spawner");
             ++report().block_entities;
@@ -3229,6 +3256,28 @@ private:
                         normalized->set("PortalCooldown", Tag::int_(0));
                     }
                 }
+            }
+            // Command tags on a kind whose codec has no place for them.
+            struct Labels {
+                std::vector<gameplay::Entity>& entities;
+                std::size_t before{entities.size()};
+                gameplay::EntityTags tags{};
+                ~Labels() {
+                    if (!tags.values().empty() && entities.size() > before) entities[before].labels = std::move(tags);
+                }
+            } labels{entities_};
+            if (raw.find("Tags") && bundle_.rules && bundle_.rules->id == contracts::portal_rules && plain_tag_kind(id)) {
+                auto tags = read_entity_tags(*raw.find("Tags"));
+                if (!tags) {
+                    unsupported("tags on " + id);
+                    continue;
+                }
+                labels.tags = std::move(*tags);
+                auto bare = Tag::compound();
+                const auto& source = normalized ? *normalized : raw;
+                for (std::size_t field = 0; field < source.keys().size(); ++field)
+                    if (source.keys()[field] != "Tags") bare.set(source.keys()[field], source.items()[field]);
+                normalized = std::move(bare);
             }
             const auto& e = normalized ? *normalized : raw;
             if (id == "minecraft:ender_dragon") {
@@ -3944,8 +3993,15 @@ public:
             fs::remove_all(partial, ec);
             return std::unexpected(std::format("cannot create {}", partial.string()));
         }
-        auto ok = write_all(partial);
-        if (ok && options_.write_dimensions) ok = write_extra_levels(partial);
+        std::expected<void, std::string> ok;
+        try {
+            ok = write_all(partial);
+            if (ok && options_.write_dimensions) ok = write_extra_levels(partial);
+        } catch (const std::exception& e) {
+            // Something in the world has no saved form. Leave no directory
+            // behind that would stop the next export.
+            ok = std::unexpected(std::string(e.what()));
+        }
         if (ok) {
             fs::rename(partial, target, ec);
             if (ec) ok = std::unexpected(std::format("cannot rename {} to {}: {}", partial.string(), target.string(), ec.message()));
@@ -4410,6 +4466,8 @@ private:
             report_.notes.emplace_back("The wandering trader minute restarts when the level is loaded.");
         if (world_.insomnia_delay && &state_ == &world_.level(contracts::DimensionId::overworld))
             report_.notes.push_back("Anvil restarts the insomnia countdown");
+        if (world_.siege != gameplay::SiegeState{} && &state_ == &world_.level(contracts::DimensionId::overworld))
+            report_.notes.push_back("Anvil forgets a zombie siege");
         if (world_.patrol_delay && &state_ == &world_.level(contracts::DimensionId::overworld))
             report_.notes.push_back("Anvil restarts the patrol countdown");
         if (cold_eyes) report_.notes.push_back(
@@ -4831,7 +4889,7 @@ private:
         return list;
     }
     Tag block_entity_tag(BlockPos pos, const BlockEntity& be) {
-        if (be.spawner) return spawner_tag(pos, *be.spawner, bundle_);
+        if (be.spawner) return spawner_tag(pos, *be.spawner, be.plan, bundle_);
         const auto items = [&](const auto& slots) { return inventory_items(slots); };
         if (be.program) {
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_program() ||
@@ -5216,6 +5274,8 @@ private:
                 write_leash(data, *e, bundle_);
                 locator::write(data, e->locator.read());
                 if (e->gateway_wait) data.set("PortalCooldown", Tag::int_(e->gateway_wait));
+                // The other kinds write their own list.
+                if (!e->own_tag_slot()) write_entity_tags(data, e->labels);
                 list.push(std::move(data));
             };
             if (e->kind == gameplay::EntityKind::ender_dragon) {
@@ -5480,6 +5540,9 @@ private:
         data.set("LevelName", Tag::string(options_.level_name));
         data.set("Time", Tag::long_(static_cast<std::int64_t>(world_.time)));
         data.set("DayTime", Tag::long_(world_.day_time));
+        // The official servers write the list even when it is empty.
+        if (bundle_.rules && bundle_.rules->id == contracts::portal_rules)
+            data.set("ScheduledEvents", write_schedule(world_.schedule));
         if (bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
             const auto& timer = world_.traders;
             data.set("WanderingTraderSpawnDelay",Tag::int_(timer.delay));

@@ -162,7 +162,7 @@ Rider graph, mount and dismount, region ownership of stacks, passenger packets.
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V19.passengers_and_leashes` Passengers and leashes | C6 | missing | missing | MB2 |
+| `V19.passengers_and_leashes` Passengers and leashes | C6 | partial | partial | MB2 |
 | `V21.minecarts` Minecarts of every kind | C3 | partial | partial | EF8, PL5 |
 
 ### EF7 Projectile kinds
@@ -507,7 +507,7 @@ Evidence prerequisites: WG1 (flat Nether for recordings), CD1.
 | --- | --- | --- | --- | --- |
 | `V05.other_dimensions` The Nether, the End and custom dimensions with dimension-scoped state | C2 | partial | partial | WG1 |
 | `V05.ticket_types` Vanilla ticket types (player, forced, portal, spawn, post-teleport and others) | C2 | partial | partial | EF7, WG4, MB5 |
-| `V10.entity_travel` Players and entities changing dimension | C7 | missing | missing | — |
+| `V10.entity_travel` Players and entities changing dimension | C7 | partial | partial | — |
 | `V12.water` Water flow, sources and washing away | C5 | partial | partial | — |
 | `V12.lava` Lava flow and lava-water interactions | C5 | partial | partial | — |
 
@@ -521,8 +521,8 @@ Evidence prerequisites: EF2 (entities), EF6 (riders), WG1.
 | --- | --- | --- | --- | --- |
 | `V04.tags` Tag synchronization and evaluation | C1 | partial | partial | VIEW1, NET1, BL2, CD3 |
 | `V05.ticket_types` Vanilla ticket types (player, forced, portal, spawn, post-teleport and others) | C2 | partial | partial | EF7, WG3, MB5 |
-| `V10.nether_portals` Nether portal creation, search, scaling and arrival | C7 | missing | missing | — |
-| `V10.end_portals` End portals, strongholds and End gateways | C7 | missing | missing | WG9 |
+| `V10.nether_portals` Nether portal creation, search, scaling and arrival | C7 | partial | partial | — |
+| `V10.end_portals` End portals, strongholds and End gateways | C7 | partial | partial | WG9 |
 | `V12.fire` Fire spread, burning and extinguishing | C5 | partial | partial | EF8, EF9, BL3 |
 | `V18.chunk_loaders` Chunk loaders | C7 | missing | missing | — |
 | `V18.gravity_block_machines` Gravity-block machines and duplication | C4 | partial | partial | — |
@@ -575,7 +575,7 @@ Structure templates, jigsaw assembly, structure sets, procedural structures, str
 | `V09.structures` Structures and jigsaw placement | C7 | missing | missing | — |
 | `V09.structure_loot` Structure loot and archaeology | C5 | missing | missing | BL4 |
 | `V09.structure_templates` Structure templates and structure blocks | C9 | missing | missing | CD5 |
-| `V10.end_portals` End portals, strongholds and End gateways | C7 | missing | missing | WG4 |
+| `V10.end_portals` End portals, strongholds and End gateways | C7 | partial | partial | WG4 |
 
 ### MB1 Behavior framework and navigation
 
@@ -593,7 +593,7 @@ Passive animals, breeding, taming, tempting, shearing, milking, leads, mounts an
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V12.buckets` Filling and emptying buckets | C5 | partial | partial | BL3 |
-| `V19.passengers_and_leashes` Passengers and leashes | C6 | missing | missing | EF6 |
+| `V19.passengers_and_leashes` Passengers and leashes | C6 | partial | partial | EF6 |
 | `V20.experience_orbs` Experience orbs | C6 | partial | partial | PL7 |
 | `V21.riding` Riding and mount controls | C6 | missing | missing | PL5 |
 | `V21.happy_ghast_harness` Happy Ghast harnesses and leash changes | C8 | not_applicable | missing | — |
@@ -624,9 +624,9 @@ Natural spawning, caps, despawning, local difficulty, spawners, spawn eggs; spaw
 | --- | --- | --- | --- | --- |
 | `V07.level_random` The level random source and its draw order | C3 | partial | partial | PL7 |
 | `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | missing | missing | PORT1, PL6, BL5, MB2, CI1 |
-| `V27.natural_spawning` Natural spawning, caps and distances | C8 | missing | missing | — |
-| `V27.despawning` Mob despawning | C8 | missing | missing | — |
-| `V27.spawners` Spawners and trial spawners | C8 | missing | missing | MB5 |
+| `V27.natural_spawning` Natural spawning, caps and distances | C8 | partial | partial | — |
+| `V27.despawning` Mob despawning | C8 | partial | partial | — |
+| `V27.spawners` Spawners and trial spawners | C8 | partial | partial | MB5 |
 | `V27.spawning_statistics` Spawning statistics and entity inspection in the technical tools | C8 | missing | missing | — |
 
 ### CI1 Sounds, particles, level events
@@ -701,7 +701,7 @@ Named, not sized: later work. It follows the packages listed as hard prerequisit
 | `V23.effects` Status effects | C6 | missing | missing | PORT1, EF3, PL7 |
 | `V25.other_menus` Merchants and mount inventories | C5 | missing | missing | MB2 |
 | `V26.species` Species-specific behavior | C8 | partial | partial | MB2, MB3 |
-| `V27.spawners` Spawners and trial spawners | C8 | missing | missing | MB4 |
+| `V27.spawners` Spawners and trial spawners | C8 | partial | partial | MB4 |
 | `V28.villagers` Professions, schedules, gossip and reputation | C8 | missing | missing | — |
 | `V28.trading` Trading and restocking | C8 | missing | missing | — |
 | `V28.raids` Raids and patrols | C8 | missing | missing | — |

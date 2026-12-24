@@ -208,11 +208,19 @@ for _, name in ipairs({"engine_bench", "engine_resources"}) do
     target_end()
 end
 
+-- Engines of a test program that links tests/support/saved_ticks.cpp are made
+-- through it, and their worlds are saved and opened again after their ticks.
+local saved_ticks = {
+    "-Wl,--wrap=_ZN7circuit7runtime21strict_engine_factoryEv",
+    "-Wl,--wrap=_ZN7circuit7runtime21server_engine_factoryEv",
+    "-Wl,--wrap=_ZN7circuit6oracle21oracle_engine_factoryEv"}
+
 -- The engine under test against the oracle (tests/support/engine_under_test.hpp).
 target("simulation_tests")
     set_kind("binary")
     set_default(false)
-    add_files("tests/sim/*.cpp")
+    add_files("tests/sim/*.cpp", "tests/support/saved_ticks.cpp")
+    add_ldflags(saved_ticks, {force = true})
     add_deps("circuit_oracle", "circuit_bench", "circuit_protocol", "circuit_storage")
     on_config(function (target)
         target:add("defines", format('CIRCUIT_SOURCE_DIR="%s"', os.projectdir()))
@@ -306,6 +314,15 @@ target("circuit-fixture")
     set_kind("binary")
     add_files("tools/fixture/*.cpp", "app/fixtures.cpp")
     add_deps("circuit_server", "circuit_oracle")
+target_end()
+
+-- Writes generated columns for the comparison with an official server
+-- (tools/worldgen/README.md).
+target("terrain-dump")
+    set_kind("binary")
+    set_default(false)
+    add_files("tools/worldgen/terrain_dump.cpp")
+    add_deps("circuit_server")
 target_end()
 
 -- The network layer's tests; the first check the PACE package as consumed.

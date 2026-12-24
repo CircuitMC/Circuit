@@ -30,10 +30,18 @@ inline constexpr std::array<std::uint16_t, 20> hull_items{
 [[nodiscard]] bool valid_links(const WorldDump&);
 [[nodiscard]] bool valid_parked(const PlayerInventory&);
 
+// Seats a rider without the reach and pose checks of a click. The hull
+// still needs a free seat of a kind it can carry.
+[[nodiscard]] Plan seat_user(RuleContext&, EntityId hull, contracts::PlayerKey);
+[[nodiscard]] Plan seat_creature(RuleContext&, EntityId hull, EntityId creature);
+void leave_seat(RuleContext&, EntityId creature);
 void removed(RuleContext&, EntityId);
 void detach(RuleContext&, contracts::PlayerKey, bool dismount = false);
 void constrain(PlayerAvatar&, float boat_yaw);
 void follow(RuleContext&, EntityId passenger);
+// Where a creature sits on its boat, minecart or mount.
+[[nodiscard]] contracts::Vec3 seat_of(const Entity& hull, const Entity& rider);
+[[nodiscard]] contracts::Vec3 player_seat(const Entity& hull);
 // Reseats everyone after something other than its own turn moved an actor.
 void moved(RuleContext&, EntityId);
 void passengers(RuleContext&, EntityId, bool underwater, bool land);

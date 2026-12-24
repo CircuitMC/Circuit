@@ -71,6 +71,9 @@ private:
     std::optional<RegistryPackets> complete_;
 };
 
+// The point of interest types of a protocol in registry order.
+[[nodiscard]] std::span<const std::string_view> point_of_interest_names(std::int32_t protocol) noexcept;
+
 // Loads the data packs `vanilla_jar` and `packs` name (none: the public
 // tables only) for `bundle`.
 std::expected<ServerData, std::string> load_server_data(const contracts::VersionBundle& bundle, const data::PackOptions& options);

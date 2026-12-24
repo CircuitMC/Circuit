@@ -10,7 +10,8 @@
     "trace/unload_reload",
     "trace/arrow_reload",
     "trace/tnt_duper_reload",
-    "trace/tnt_reload_pending"
+    "trace/tnt_reload_pending",
+    "observation/body_reload"
   ],
   "note": "Live worlds can hold a column at border for one tick and preserve pending delays at the actual unload tick. Historical journals finish replay under their original lifecycle.",
   "deviations": [

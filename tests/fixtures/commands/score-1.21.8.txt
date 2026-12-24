@@ -1,0 +1,503 @@
+# score, Java 1.21.8, official server, 2026-12-23
+> scoreboard objectives add a dummy
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"a"}]}]}
+> scoreboard objectives add a dummy
+< {color:"red",extra:[{translate:"commands.scoreboard.objectives.add.duplicate"}],text:""}
+> scoreboard objectives add b dummy {"text":"Bee","color":"red"}
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:"b"},text:"Bee"}]}]}
+> scoreboard objectives add t1 trigger "Trig"
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"t1"},text:"Trig"}]}]}
+> scoreboard objectives add h health
+< {translate:"commands.scoreboard.objectives.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"h"},text:"h"}]}]}
+> scoreboard objectives remove nope
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["nope"]}],text:""}
+> scoreboard objectives setdisplay sidebar b
+< {translate:"commands.scoreboard.objectives.display.set",with:[{"":"sidebar"},{color:"red",text:"Bee"}]}
+> scoreboard objectives setdisplay sidebar b
+< {color:"red",extra:[{translate:"commands.scoreboard.objectives.display.alreadySet"}],text:""}
+> scoreboard objectives setdisplay sidebar nope
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["nope"]}],text:""}
+> scoreboard objectives setdisplay nope b
+< {color:"red",extra:[{translate:"argument.scoreboardDisplaySlot.invalid",with:["nope"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/scoreboard objectives setdisplay nope b"},color:"gray",extra:[{"":"..."},{"":"splay nope"},{color:"red",text:" b",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard objectives setdisplay list a
+< {translate:"commands.scoreboard.objectives.display.set",with:["list","a"]}
+> scoreboard objectives setdisplay below_name a
+< {translate:"commands.scoreboard.objectives.display.set",with:["below_name","a"]}
+> scoreboard objectives setdisplay sidebar.team.red a
+< {translate:"commands.scoreboard.objectives.display.set",with:["sidebar.team.red","a"]}
+> scoreboard objectives setdisplay sidebar
+< {translate:"commands.scoreboard.objectives.display.cleared",with:["sidebar"]}
+> scoreboard objectives setdisplay sidebar
+< {color:"red",extra:[{translate:"commands.scoreboard.objectives.display.alreadyEmpty"}],text:""}
+> scoreboard objectives modify a displayname "Ay"
+< {translate:"commands.scoreboard.objectives.modify.displayname",with:[{"":"a"},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard objectives modify a displayname "Ay"
+> scoreboard objectives modify nope displayname "Ay"
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["nope"]}],text:""}
+> scoreboard objectives modify a rendertype hearts
+< {translate:"commands.scoreboard.objectives.modify.rendertype",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard objectives modify a rendertype hearts
+> scoreboard objectives modify a rendertype integer
+< {translate:"commands.scoreboard.objectives.modify.rendertype",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard objectives modify a rendertype nope
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/scoreboard objectives modify a rendertype nope"},color:"gray",extra:[{"":"..."},{"":"endertype "},{color:"red",text:"nope",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard objectives modify a displayautoupdate true
+< {translate:"commands.scoreboard.objectives.modify.displayAutoUpdate.enable",with:[{"":"a"},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard objectives modify a displayautoupdate true
+> scoreboard objectives modify a displayautoupdate false
+< {translate:"commands.scoreboard.objectives.modify.displayAutoUpdate.disable",with:[{"":"a"},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard objectives modify a numberformat blank
+< {translate:"commands.scoreboard.objectives.modify.objectiveFormat.set",with:["a"]}
+> scoreboard objectives modify a numberformat styled {"color":"red"}
+< {translate:"commands.scoreboard.objectives.modify.objectiveFormat.set",with:["a"]}
+> scoreboard objectives modify a numberformat fixed "x"
+< {translate:"commands.scoreboard.objectives.modify.objectiveFormat.set",with:["a"]}
+> scoreboard objectives modify a numberformat
+< {translate:"commands.scoreboard.objectives.modify.objectiveFormat.clear",with:["a"]}
+> scoreboard players set alice a 5
+< {translate:"commands.scoreboard.players.set.success.single",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":5}]}
+> scoreboard players set nobody a 5
+< {translate:"commands.scoreboard.players.set.success.single",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{"":"nobody"},{"":5}]}
+> scoreboard players set #x a 6
+< {translate:"commands.scoreboard.players.set.success.single",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{"":"#x"},{"":6}]}
+> scoreboard players set alice nope 5
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["nope"]}],text:""}
+> scoreboard players set alice h 5
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["h"]}],text:""}
+> scoreboard players set * a 7
+< {translate:"commands.scoreboard.players.set.success.multiple",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{"":3},{"":7}]}
+> scoreboard players add alice a 0
+< {translate:"commands.scoreboard.players.add.success.single",with:[{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":7}]}
+> scoreboard players add alice a 2
+< {translate:"commands.scoreboard.players.add.success.single",with:[{"":2},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":9}]}
+> scoreboard players add * a 2
+< {translate:"commands.scoreboard.players.add.success.multiple",with:[{"":2},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{"":3}]}
+> scoreboard players add alice a -2
+< {color:"red",extra:[{translate:"argument.integer.low",with:[0,-2]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/scoreboard players add alice a -2"},color:"gray",extra:[{"":"..."},{"":"d alice a "},{color:"red",text:"-2",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard players remove alice a 0
+< {translate:"commands.scoreboard.players.remove.success.single",with:[{"":0},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":11}]}
+> scoreboard players remove alice a 1
+< {translate:"commands.scoreboard.players.remove.success.single",with:[{"":1},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":10}]}
+> scoreboard players remove * a 1
+< {translate:"commands.scoreboard.players.remove.success.multiple",with:[{"":1},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{"":3}]}
+> scoreboard players get nobody a
+< {translate:"commands.scoreboard.players.get.success",with:[{"":"nobody"},{"":8},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard players get nobody b
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:["b","nobody"]}],text:""}
+> scoreboard players get alice b
+< {color:"red",extra:[{translate:"commands.scoreboard.players.get.null",with:[{"":"b"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"}]}],text:""}
+> scoreboard players get * a
+< {color:"red",extra:[{translate:"argument.scoreHolder.empty"}],text:""}
+> scoreboard players get @a a
+< {color:"red",extra:[{translate:"argument.entity.toomany"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/scoreboard players get @a a"},color:"gray",extra:[{"":"..."},{"":"ers get @a"},{color:"red",text:" a",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard players list
+< {translate:"commands.scoreboard.players.list.success",with:[{"":3},{extra:[{"":"nobody"},{color:"gray",text:", "},{"":"alice"},{color:"gray",text:", "},{"":"#x"}],text:""}]}
+> scoreboard players list alice
+< {translate:"commands.scoreboard.players.list.entity.success",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":1}]}
+< {translate:"commands.scoreboard.players.list.entity.entry",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{"":9}]}
+> scoreboard players list nobody
+< {translate:"commands.scoreboard.players.list.entity.success",with:[{"":"nobody"},{"":1}]}
+< {translate:"commands.scoreboard.players.list.entity.entry",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{"":8}]}
+> scoreboard players list none
+< {translate:"commands.scoreboard.players.list.entity.empty",with:["none"]}
+> scoreboard players operation alice b = alice a
+< {translate:"commands.scoreboard.players.operation.success.single",with:[{translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:"b"},text:"Bee"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":9}]}
+> scoreboard players operation alice b += alice a
+< {translate:"commands.scoreboard.players.operation.success.single",with:[{translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:"b"},text:"Bee"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":18}]}
+> scoreboard players operation alice b -= nobody a
+< {translate:"commands.scoreboard.players.operation.success.single",with:[{translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:"b"},text:"Bee"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":10}]}
+> scoreboard players operation alice b *= alice a
+< {translate:"commands.scoreboard.players.operation.success.single",with:[{translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:"b"},text:"Bee"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":90}]}
+> scoreboard players operation alice b /= alice a
+< {translate:"commands.scoreboard.players.operation.success.single",with:[{translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:"b"},text:"Bee"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":10}]}
+> scoreboard players operation alice b %= alice a
+< {translate:"commands.scoreboard.players.operation.success.single",with:[{translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:"b"},text:"Bee"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":1}]}
+> scoreboard players operation alice b < alice a
+< {translate:"commands.scoreboard.players.operation.success.single",with:[{translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:"b"},text:"Bee"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":1}]}
+> scoreboard players operation alice b > alice a
+< {translate:"commands.scoreboard.players.operation.success.single",with:[{translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:"b"},text:"Bee"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":9}]}
+> scoreboard players operation alice b >< alice a
+< {translate:"commands.scoreboard.players.operation.success.single",with:[{translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:"b"},text:"Bee"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":9}]}
+> scoreboard players operation alice b ? alice a
+< {color:"red",extra:[{translate:"arguments.operation.invalid"}],text:""}
+> scoreboard players operation * b += alice a
+< {translate:"commands.scoreboard.players.operation.success.multiple",with:[{translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:"b"},text:"Bee"}]},{"":3}]}
+> scoreboard players operation alice b += * a
+< {translate:"commands.scoreboard.players.operation.success.single",with:[{translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:"b"},text:"Bee"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{"":43}]}
+> scoreboard players operation alice nope += alice a
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["nope"]}],text:""}
+> scoreboard players operation alice b += alice nope
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["nope"]}],text:""}
+> scoreboard players set zero a 0
+< {translate:"commands.scoreboard.players.set.success.single",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{"":"zero"},{"":0}]}
+> scoreboard players operation alice b /= zero a
+< {color:"red",extra:[{translate:"arguments.operation.div0"}],text:""}
+> scoreboard players operation alice b %= zero a
+< {color:"red",extra:[{translate:"arguments.operation.div0"}],text:""}
+> scoreboard players operation alice h += zero a
+< {color:"red",extra:[{translate:"arguments.objective.readonly",with:["h"]}],text:""}
+> scoreboard players enable alice a
+< {color:"red",extra:[{translate:"commands.scoreboard.players.enable.invalid"}],text:""}
+> scoreboard players enable alice t1
+< {translate:"commands.scoreboard.players.enable.success.single",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"t1"},text:"Trig"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"}]}
+> scoreboard players enable alice t1
+< {color:"red",extra:[{translate:"commands.scoreboard.players.enable.failed"}],text:""}
+> scoreboard players enable alice nope
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["nope"]}],text:""}
+> trigger t1
+< {translate:"commands.trigger.simple.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"t1"},text:"Trig"}]}]}
+> trigger t1
+< {color:"red",extra:[{translate:"commands.trigger.failed.unprimed"}],text:""}
+> trigger a
+< {color:"red",extra:[{translate:"commands.trigger.failed.invalid"}],text:""}
+> trigger nope
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["nope"]}],text:""}
+> trigger h
+< {color:"red",extra:[{translate:"commands.trigger.failed.invalid"}],text:""}
+> scoreboard players enable alice t1
+< {translate:"commands.scoreboard.players.enable.success.single",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"t1"},text:"Trig"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"}]}
+> trigger t1 add 3
+< {translate:"commands.trigger.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"t1"},text:"Trig"}]},{"":3}]}
+> scoreboard players enable alice t1
+< {translate:"commands.scoreboard.players.enable.success.single",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"t1"},text:"Trig"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"}]}
+> trigger t1 set 9
+< {translate:"commands.trigger.set.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"t1"},text:"Trig"}]},{"":9}]}
+> scoreboard players display name alice a "Named"
+< {translate:"commands.scoreboard.players.display.name.set.success.single",with:[{"":"Named"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard players display name * a "Named"
+< {translate:"commands.scoreboard.players.display.name.set.success.multiple",with:[{"":"Named"},{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard players display name alice a
+< {translate:"commands.scoreboard.players.display.name.clear.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard players display name * a
+< {translate:"commands.scoreboard.players.display.name.clear.success.multiple",with:[{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard players display name nobody b "x"
+< {translate:"commands.scoreboard.players.display.name.set.success.single",with:[{"":"x"},{"":"nobody"},{translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:"b"},text:"Bee"}]}]}
+> scoreboard players display numberformat alice a blank
+< {translate:"commands.scoreboard.players.display.numberFormat.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard players display numberformat alice a styled {"color":"red"}
+< {translate:"commands.scoreboard.players.display.numberFormat.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard players display numberformat alice a fixed "q"
+< {translate:"commands.scoreboard.players.display.numberFormat.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard players display numberformat alice a
+< {translate:"commands.scoreboard.players.display.numberFormat.clear.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard players display numberformat * a blank
+< {translate:"commands.scoreboard.players.display.numberFormat.set.success.multiple",with:[{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard players display numberformat * a styled {"color":"red"}
+< {translate:"commands.scoreboard.players.display.numberFormat.set.success.multiple",with:[{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard players display numberformat * a fixed "q"
+< {translate:"commands.scoreboard.players.display.numberFormat.set.success.multiple",with:[{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard players display numberformat * a
+< {translate:"commands.scoreboard.players.display.numberFormat.clear.success.multiple",with:[{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard players reset alice a
+< {translate:"commands.scoreboard.players.reset.specific.single",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"}]}
+> scoreboard players reset alice a
+< {translate:"commands.scoreboard.players.reset.specific.single",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"}]}
+> scoreboard players reset * a
+< {translate:"commands.scoreboard.players.reset.specific.multiple",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{"":4}]}
+> scoreboard players reset alice
+< {translate:"commands.scoreboard.players.reset.all.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"}]}
+> scoreboard players reset *
+< {translate:"commands.scoreboard.players.reset.all.multiple",with:[2]}
+> scoreboard players reset nobody nope
+< {color:"red",extra:[{translate:"arguments.objective.notFound",with:["nope"]}],text:""}
+> scoreboard players list
+< {translate:"commands.scoreboard.players.list.empty"}
+> scoreboard players list alice
+< {translate:"commands.scoreboard.players.list.entity.empty",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"}]}
+> scoreboard players operation alice b += * a
+< {color:"red",extra:[{translate:"argument.scoreHolder.empty"}],text:""}
+> scoreboard players set * a 7
+< {color:"red",extra:[{translate:"argument.scoreHolder.empty"}],text:""}
+> scoreboard players set @e[type=cow] a 7
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> scoreboard players set
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/scoreboard players set"},color:"gray",extra:[{"":"..."},{"":"layers set"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard players set alice
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/scoreboard players set alice"},color:"gray",extra:[{"":"..."},{"":" set alice"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard players set alice a
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/scoreboard players set alice a"},color:"gray",extra:[{"":"..."},{"":"et alice a"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard players set alice a x
+< {color:"red",extra:[{translate:"parsing.int.expected"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/scoreboard players set alice a x"},color:"gray",extra:[{"":"..."},{"":"t alice a "},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard objectives
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/scoreboard objectives"},color:"gray",extra:[{"":"..."},{"":"objectives"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/scoreboard"},color:"gray",extra:[{"":"scoreboard"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard objectives add c
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/scoreboard objectives add c"},color:"gray",extra:[{"":"..."},{"":"ives add c"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard objectives add c nope
+< {color:"red",extra:[{translate:"argument.criteria.invalid",with:["nope"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/scoreboard objectives add c nope"},color:"gray",extra:[{"":"..."},{"":"ves add c "},{color:"red",text:"nope",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard objectives add c dummy {bad
+< {color:"red",extra:[{translate:"argument.literal.incorrect",with:[":"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/scoreboard objectives add c dummy {bad"},color:"gray",extra:[{"":"..."},{"":"dummy {bad"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> summon pig 3 -60 3 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> tag @e[type=pig,x=3,y=-60,z=3,distance=..1,limit=1] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:pig",name:{translate:"entity.minecraft.pig"},uuid:U},insertion:U,translate:"entity.minecraft.pig"}]}
+> summon cow 5 -60 3 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> tag @e[type=cow,x=5,y=-60,z=3,distance=..1,limit=1] add p
+< {translate:"commands.tag.add.success.single",with:[{"":"p"},{hover_event:{action:"show_entity",id:"minecraft:cow",name:{translate:"entity.minecraft.cow"},uuid:U},insertion:U,translate:"entity.minecraft.cow"}]}
+> scoreboard players set @e[tag=p,type=pig] a 3
+< {translate:"commands.scoreboard.players.set.success.single",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{hover_event:{action:"show_text",value:"5f91e91c-128d-40c9-891b-99533c94340a"},insertion:U,translate:"entity.minecraft.pig"},{"":3}]}
+> scoreboard players set @e[tag=p,type=cow] a 3
+< {translate:"commands.scoreboard.players.set.success.single",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{hover_event:{action:"show_text",value:"df52d421-baa8-4599-9149-19fdff34f8b0"},insertion:U,translate:"entity.minecraft.cow"},{"":3}]}
+> scoreboard players set @e[tag=p] a 4
+< {translate:"commands.scoreboard.players.set.success.multiple",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{"":2},{"":4}]}
+> scoreboard players get @e[tag=p,type=cow] a
+< {color:"red",extra:[{translate:"argument.entity.toomany"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/scoreboard players get @e[tag=p,type=cow] a"},color:"gray",extra:[{"":"..."},{"":",type=cow]"},{color:"red",text:" a",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard players list @e[tag=p,type=pig]
+< {color:"red",extra:[{translate:"argument.entity.toomany"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/scoreboard players list @e[tag=p,type=pig]"},color:"gray",extra:[{"":"..."},{"":",type=pig]"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> scoreboard players add @e[tag=p] a 4
+< {translate:"commands.scoreboard.players.add.success.multiple",with:[{"":4},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{"":2}]}
+> scoreboard players operation @e[tag=p] a += @e[tag=p] a
+< {translate:"commands.scoreboard.players.operation.success.multiple",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{"":2}]}
+> scoreboard players reset @e[tag=p] a
+< {translate:"commands.scoreboard.players.reset.specific.multiple",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{"":2}]}
+> scoreboard players reset @e[tag=p]
+< {translate:"commands.scoreboard.players.reset.all.multiple",with:[2]}
+> scoreboard players reset @e[tag=p,type=cow] a
+< {translate:"commands.scoreboard.players.reset.specific.single",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{hover_event:{action:"show_text",value:"df52d421-baa8-4599-9149-19fdff34f8b0"},insertion:U,translate:"entity.minecraft.cow"}]}
+> scoreboard objectives list
+< {translate:"commands.scoreboard.objectives.list.success",with:[{"":6},{extra:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"zS"},text:"zS"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"t1"},text:"Trig"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:"b"},text:"Bee"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"zR"},text:"zR"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"h"},text:"h"}]}],text:""}]}
+> scoreboard objectives remove a
+< {translate:"commands.scoreboard.objectives.remove.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"a"},text:"Ay"}]}]}
+> scoreboard objectives remove b
+< {translate:"commands.scoreboard.objectives.remove.success",with:[{translate:"chat.square_brackets",with:[{color:"red",hover_event:{action:"show_text",value:"b"},text:"Bee"}]}]}
+> scoreboard objectives remove t1
+< {translate:"commands.scoreboard.objectives.remove.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"t1"},text:"Trig"}]}]}
+> scoreboard objectives remove h
+< {translate:"commands.scoreboard.objectives.remove.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"h"},text:"h"}]}]}
+> team list
+< {translate:"commands.team.list.teams.empty"}
+> team add one
+< {translate:"commands.team.add.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]}]}
+> team add one
+< {color:"red",extra:[{translate:"commands.team.add.duplicate"}],text:""}
+> team add two {"text":"Two","color":"gold"}
+< {translate:"commands.team.add.success",with:[{translate:"chat.square_brackets",with:[{color:"gold",hover_event:{action:"show_text",value:"two"},insertion:"two",text:"Two"}]}]}
+> team add bad name x
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/team add bad name x"},color:"gray",extra:[{"":"..."},{"":" bad name "},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> team list
+< {translate:"commands.team.list.teams.success",with:[{"":2},{extra:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]},{color:"gray",text:", "},{translate:"chat.square_brackets",with:[{color:"gold",hover_event:{action:"show_text",value:"two"},insertion:"two",text:"Two"}]}],text:""}]}
+> team list nope
+< {color:"red",extra:[{translate:"team.notFound",with:["nope"]}],text:""}
+> team list one
+< {translate:"commands.team.list.members.empty",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]}]}
+> team empty one
+< {color:"red",extra:[{translate:"commands.team.empty.unchanged"}],text:""}
+> team join one
+< {translate:"commands.team.join.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},extra:["","alice",""],hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:""},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]}]}
+> team join one alice
+< {translate:"commands.team.join.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},extra:["","alice",""],hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:""},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]}]}
+> team join one alice
+< {translate:"commands.team.join.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},extra:["","alice",""],hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:""},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]}]}
+> team join one * 
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/team join one * "},color:"gray",extra:[{"":"..."},{"":"join one *"},{color:"red",text:" ",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> team join two alice nobody
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/team join two alice nobody"},color:"gray",extra:[{"":"..."},{"":"two alice "},{color:"red",text:"nobody",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> team join nope alice
+< {color:"red",extra:[{translate:"team.notFound",with:["nope"]}],text:""}
+> team join one @e[tag=p]
+< {translate:"commands.team.join.success.multiple",with:[{"":2},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]}]}
+> team join one @e[tag=p,type=pig]
+< {translate:"commands.team.join.success.single",with:[{extra:[{"":""},{translate:"entity.minecraft.pig"},{"":""}],hover_event:{action:"show_text",value:"5f91e91c-128d-40c9-891b-99533c94340a"},insertion:U,text:""},{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]}]}
+> team list one
+< {translate:"commands.team.list.members.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]},{"":3},{extra:[{color:"green",text:"5f91e91c-128d-40c9-891b-99533c94340a"},{color:"gray",text:", "},{color:"green",text:"alice"},{color:"gray",text:", "},{color:"green",text:"df52d421-baa8-4599-9149-19fdff34f8b0"}],text:""}]}
+> team list two
+< {translate:"commands.team.list.members.empty",with:[{translate:"chat.square_brackets",with:[{color:"gold",hover_event:{action:"show_text",value:"two"},insertion:"two",text:"Two"}]}]}
+> team modify one color red
+< {translate:"commands.team.option.color.success",with:[{color:"red",translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]},{"":"red"}]}
+> team modify one color red
+< {color:"red",extra:[{translate:"commands.team.option.color.unchanged"}],text:""}
+> team modify one color nope
+< {color:"red",extra:[{translate:"argument.color.invalid",with:["nope"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/team modify one color nope"},color:"gray",extra:[{"":"..."},{"":"color nope"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> team modify one color reset
+< {translate:"commands.team.option.color.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]},{"":"reset"}]}
+> team modify one friendlyFire false
+< {translate:"commands.team.option.friendlyfire.disabled",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]}]}
+> team modify one friendlyFire false
+< {color:"red",extra:[{translate:"commands.team.option.friendlyfire.alreadyDisabled"}],text:""}
+> team modify one friendlyFire true
+< {translate:"commands.team.option.friendlyfire.enabled",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]}]}
+> team modify one friendlyFire true
+< {color:"red",extra:[{translate:"commands.team.option.friendlyfire.alreadyEnabled"}],text:""}
+> team modify one seeFriendlyInvisibles false
+< {translate:"commands.team.option.seeFriendlyInvisibles.disabled",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]}]}
+> team modify one seeFriendlyInvisibles false
+< {color:"red",extra:[{translate:"commands.team.option.seeFriendlyInvisibles.alreadyDisabled"}],text:""}
+> team modify one seeFriendlyInvisibles true
+< {translate:"commands.team.option.seeFriendlyInvisibles.enabled",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]}]}
+> team modify one seeFriendlyInvisibles true
+< {color:"red",extra:[{translate:"commands.team.option.seeFriendlyInvisibles.alreadyEnabled"}],text:""}
+> team modify one nametagVisibility never
+< {translate:"commands.team.option.nametagVisibility.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]},{translate:"team.visibility.never"}]}
+> team modify one nametagVisibility never
+< {color:"red",extra:[{translate:"commands.team.option.nametagVisibility.unchanged"}],text:""}
+> team modify one nametagVisibility hideForOtherTeams
+< {translate:"commands.team.option.nametagVisibility.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]},{translate:"team.visibility.hideForOtherTeams"}]}
+> team modify one nametagVisibility nope
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/team modify one nametagVisibility nope"},color:"gray",extra:[{"":"..."},{"":"isibility "},{color:"red",text:"nope",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> team modify one deathMessageVisibility never
+< {translate:"commands.team.option.deathMessageVisibility.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]},{translate:"team.visibility.never"}]}
+> team modify one deathMessageVisibility never
+< {color:"red",extra:[{translate:"commands.team.option.deathMessageVisibility.unchanged"}],text:""}
+> team modify one deathMessageVisibility always
+< {translate:"commands.team.option.deathMessageVisibility.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]},{translate:"team.visibility.always"}]}
+> team modify one collisionRule never
+< {translate:"commands.team.option.collisionRule.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]},{translate:"team.collision.never"}]}
+> team modify one collisionRule never
+< {color:"red",extra:[{translate:"commands.team.option.collisionRule.unchanged"}],text:""}
+> team modify one collisionRule pushOwnTeam
+< {translate:"commands.team.option.collisionRule.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]},{translate:"team.collision.pushOwnTeam"}]}
+> team modify one collisionRule always
+< {translate:"commands.team.option.collisionRule.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"one"}]},{translate:"team.collision.always"}]}
+> team modify one displayName "Uno"
+< {translate:"commands.team.option.name.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"Uno"}]}]}
+> team modify one displayName "Uno"
+< {color:"red",extra:[{translate:"commands.team.option.name.unchanged"}],text:""}
+> team modify one prefix "<"
+< {translate:"commands.team.option.prefix.success",with:["<"]}
+> team modify one prefix "<"
+< {translate:"commands.team.option.prefix.success",with:["<"]}
+> team modify one suffix ">"
+< {translate:"commands.team.option.suffix.success",with:[">"]}
+> team modify one suffix ">"
+< {translate:"commands.team.option.suffix.success",with:[">"]}
+> team modify nope suffix ">"
+< {color:"red",extra:[{translate:"team.notFound",with:["nope"]}],text:""}
+> team leave alice
+< {translate:"commands.team.leave.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"}]}
+> team leave alice
+< {translate:"commands.team.leave.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_text",value:"alice"},insertion:"alice",text:"alice"}]}
+> team leave @e[tag=p]
+< {translate:"commands.team.leave.success.multiple",with:[2]}
+> team leave nobody
+< {translate:"commands.team.leave.success.single",with:["nobody"]}
+> team empty two
+< {color:"red",extra:[{translate:"commands.team.empty.unchanged"}],text:""}
+> team empty one
+< {color:"red",extra:[{translate:"commands.team.empty.unchanged"}],text:""}
+> team remove one
+< {translate:"commands.team.remove.success",with:[{translate:"chat.square_brackets",with:[{hover_event:{action:"show_text",value:"one"},insertion:"one",text:"Uno"}]}]}
+> team remove two
+< {translate:"commands.team.remove.success",with:[{translate:"chat.square_brackets",with:[{color:"gold",hover_event:{action:"show_text",value:"two"},insertion:"two",text:"Two"}]}]}
+> team remove two
+< {color:"red",extra:[{translate:"team.notFound",with:["two"]}],text:""}
+> team
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/team"},color:"gray",extra:[{"":"team"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> team modify one
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/team modify one"},color:"gray",extra:[{"":"..."},{"":"modify one"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> bossbar list
+< {translate:"commands.bossbar.list.bars.none"}
+> bossbar add b1 "One"
+< {translate:"commands.bossbar.create.success",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]}]}
+> bossbar add b1 "One"
+< {color:"red",extra:[{translate:"commands.bossbar.create.failed",with:["minecraft:b1"]}],text:""}
+> bossbar add t:b2 {"text":"Two","color":"gold"}
+< {translate:"commands.bossbar.create.success",with:[{color:"white",hover_event:{action:"show_text",value:"t:b2"},insertion:"t:b2",translate:"chat.square_brackets",with:[{color:"gold",text:"Two"}]}]}
+> bossbar list
+< {translate:"commands.bossbar.list.bars.some",with:[{"":2},{extra:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]},{color:"gray",text:", "},{color:"white",hover_event:{action:"show_text",value:"t:b2"},insertion:"t:b2",translate:"chat.square_brackets",with:[{color:"gold",text:"Two"}]}],text:""}]}
+> bossbar get b1 value
+< {translate:"commands.bossbar.get.value",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]},{"":0}]}
+> bossbar get b1 max
+< {translate:"commands.bossbar.get.max",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]},{"":100}]}
+> bossbar get b1 visible
+< {translate:"commands.bossbar.get.visible.visible",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]}]}
+> bossbar get b1 players
+< {translate:"commands.bossbar.get.players.none",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]}]}
+> bossbar get nope value
+< {color:"red",extra:[{translate:"commands.bossbar.unknown",with:["minecraft:nope"]}],text:""}
+> bossbar set b1 value 5
+< {translate:"commands.bossbar.set.value.success",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]},{"":5}]}
+> bossbar set b1 value 5
+< {color:"red",extra:[{translate:"commands.bossbar.set.value.unchanged"}],text:""}
+> bossbar set b1 value -5
+< {color:"red",extra:[{translate:"argument.integer.low",with:[0,-5]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/bossbar set b1 value -5"},color:"gray",extra:[{"":"..."},{"":" b1 value "},{color:"red",text:"-5",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> bossbar set b1 max 50
+< {translate:"commands.bossbar.set.max.success",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]},{"":50}]}
+> bossbar set b1 max 50
+< {color:"red",extra:[{translate:"commands.bossbar.set.max.unchanged"}],text:""}
+> bossbar set b1 max 0
+< {color:"red",extra:[{translate:"argument.integer.low",with:[1,0]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/bossbar set b1 max 0"},color:"gray",extra:[{"":"..."},{"":"et b1 max "},{color:"red",text:"0",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> bossbar set b1 color red
+< {translate:"commands.bossbar.set.color.success",with:[{color:"dark_red",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]}]}
+> bossbar set b1 color red
+< {color:"red",extra:[{translate:"commands.bossbar.set.color.unchanged"}],text:""}
+> bossbar set b1 color blue
+< {translate:"commands.bossbar.set.color.success",with:[{color:"blue",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]}]}
+> bossbar set b1 color green
+< {translate:"commands.bossbar.set.color.success",with:[{color:"green",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]}]}
+> bossbar set b1 color yellow
+< {translate:"commands.bossbar.set.color.success",with:[{color:"yellow",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]}]}
+> bossbar set b1 color purple
+< {translate:"commands.bossbar.set.color.success",with:[{color:"dark_blue",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]}]}
+> bossbar set b1 color pink
+< {translate:"commands.bossbar.set.color.success",with:[{color:"red",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]}]}
+> bossbar set b1 color white
+< {translate:"commands.bossbar.set.color.success",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]}]}
+> bossbar set b1 color nope
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/bossbar set b1 color nope"},color:"gray",extra:[{"":"..."},{"":" b1 color "},{color:"red",text:"nope",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> bossbar set b1 style notched_6
+< {translate:"commands.bossbar.set.style.success",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]}]}
+> bossbar set b1 style notched_6
+< {color:"red",extra:[{translate:"commands.bossbar.set.style.unchanged"}],text:""}
+> bossbar set b1 visible false
+< {translate:"commands.bossbar.set.visible.success.hidden",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]}]}
+> bossbar set b1 visible false
+< {color:"red",extra:[{translate:"commands.bossbar.set.visibility.unchanged.hidden"}],text:""}
+> bossbar get b1 visible
+< {translate:"commands.bossbar.get.visible.hidden",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]}]}
+> bossbar set b1 visible true
+< {translate:"commands.bossbar.set.visible.success.visible",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["One"]}]}
+> bossbar set b1 visible true
+< {color:"red",extra:[{translate:"commands.bossbar.set.visibility.unchanged.visible"}],text:""}
+> bossbar set b1 name "Uno"
+< {translate:"commands.bossbar.set.name.success",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["Uno"]}]}
+> bossbar set b1 name "Uno"
+< {color:"red",extra:[{translate:"commands.bossbar.set.name.unchanged"}],text:""}
+> bossbar set b1 players alice
+< {translate:"commands.bossbar.set.players.success.some",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["Uno"]},{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> bossbar set b1 players alice
+< {color:"red",extra:[{translate:"commands.bossbar.set.players.unchanged"}],text:""}
+> bossbar get b1 players
+< {translate:"commands.bossbar.get.players.some",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["Uno"]},{"":1},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> bossbar set b1 players @a
+< {color:"red",extra:[{translate:"commands.bossbar.set.players.unchanged"}],text:""}
+> bossbar set b1 players
+< {translate:"commands.bossbar.set.players.success.none",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["Uno"]}]}
+> bossbar set b1 players
+< {color:"red",extra:[{translate:"commands.bossbar.set.players.unchanged"}],text:""}
+> bossbar set nope value 1
+< {color:"red",extra:[{translate:"commands.bossbar.unknown",with:["minecraft:nope"]}],text:""}
+> bossbar remove t:b2
+< {translate:"commands.bossbar.remove.success",with:[{color:"white",hover_event:{action:"show_text",value:"t:b2"},insertion:"t:b2",translate:"chat.square_brackets",with:[{color:"gold",text:"Two"}]}]}
+> bossbar remove t:b2
+< {color:"red",extra:[{translate:"commands.bossbar.unknown",with:["t:b2"]}],text:""}
+> bossbar remove b1
+< {translate:"commands.bossbar.remove.success",with:[{color:"white",hover_event:{action:"show_text",value:"minecraft:b1"},insertion:"minecraft:b1",translate:"chat.square_brackets",with:["Uno"]}]}
+> bossbar list
+< {translate:"commands.bossbar.list.bars.none"}

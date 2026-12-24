@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "generator_revision.hpp"
 #include "structure_registry.hpp"
 #include "structure_template.hpp"
 #include <circuit/gameplay/flat.hpp>
 #include <circuit/gameplay/structure_program.hpp>
+#include <circuit/gameplay/world_generator.hpp>
 
 namespace circuit::server {
 
@@ -12,13 +14,14 @@ namespace circuit::server {
 std::expected<gameplay::StructureProgram::Handle, std::string> flat_structure_program(
     const contracts::VersionBundle&, std::uint64_t seed, const data::DataPacks&,
     const std::string& biome, int surface, std::span<const std::string> sets,
-    std::span<const gameplay::FlatLayer> layers = {});
+    std::span<const gameplay::FlatLayer> layers = {}, GeneratorRevision = GeneratorRevision::original);
 
 // Select by dimension within the same immutable spatial source used by
 // the engine. A missing or incomplete generator cannot produce predictions.
 std::expected<gameplay::StructureProgram::Handle, std::string> spatial_structure_program(
     const contracts::VersionBundle&, std::uint64_t seed, const data::DataPacks&,
-    std::shared_ptr<const gameplay::Terrain> root, contracts::DimensionId level);
+    std::shared_ptr<const gameplay::Terrain> root, contracts::DimensionId level,
+    GeneratorRevision = GeneratorRevision::original);
 
 // The search observes the original density column and its fluids. Never
 // consult a painted, adapted or already loaded surface to select a start.
@@ -40,10 +43,26 @@ struct StructureStages {
                                         const data::DataPacks&, const BiomeMap&)>;
     std::array<Before, 11> before;
 };
+// The program of a staged level can also paint one start over live columns.
+class StructurePlacer {
+public:
+    virtual ~StructurePlacer() = default;
+    // The columns that the box touches, as they are now.
+    using Live = std::function<std::shared_ptr<const gameplay::Terrain>(const gameplay::StructureBox&)>;
+    struct Painted {
+        gameplay::StructureBox bounds;
+        std::shared_ptr<const gameplay::Terrain> ground;
+    };
+    using Result = std::expected<Painted, gameplay::GenerationError>;
+    [[nodiscard]] virtual Result place_start(std::string_view id, contracts::ChunkPos, const Live&, const data::DataPacks&) const = 0;
+    [[nodiscard]] virtual Result place_pool(const gameplay::JigsawRequest&, const Live&, const data::DataPacks&) const = 0;
+    [[nodiscard]] virtual contracts::WorldShape generated() const noexcept = 0;
+};
 std::expected<StructureStages, std::string> structure_stages(
     const contracts::VersionBundle&, std::uint64_t seed, const data::DataPacks&,
     contracts::DimensionId level, std::shared_ptr<const gameplay::Terrain> survey,
-    contracts::WorldShape noise, StructureFloor search, int decoration_reach);
+    contracts::WorldShape noise, StructureFloor search, int decoration_reach,
+    GeneratorRevision, const BiomeMap&);
 
 namespace jigsaw {
 struct Hull;
@@ -113,6 +132,10 @@ struct Root {
     unsigned depth{};
     int max_distance{};
     bool projected{};
+    // An explicit position for the jigsaw block of this name in the first
+    // piece, instead of the origin of the starting column.
+    struct Target { std::string name; contracts::BlockPos pos; };
+    std::optional<Target> target{};
     std::optional<Fossil> fossil{};
     std::optional<unsigned> treasure{};
     std::optional<unsigned> ship{};

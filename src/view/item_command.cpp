@@ -353,7 +353,7 @@ void Sessions::clear_command(Player& sender, std::string_view text, Fields args,
                                     bundle_.rules->id == portal_rules ? &wire_.component_context() : nullptr);
     if (!filter) return fail(filter.error());
     const std::string_view token = args.size() == 1 ? "@s" : args[1];
-    const auto targets = server::select_command_audience(token, sender.key(), command_roster(token), selector_scores(token));
+    const auto targets = this->audience(sender, token);
     if (targets.empty()) return fail({translated("argument.entity.notfound.player")});
 
     struct Change {
@@ -459,7 +459,7 @@ void Sessions::loot_command(Player& sender, std::string_view text, Fields args, 
         if (args.size() <= i) return wrong(i);
         body.mode = Mode::give;
         const auto group = args[i++];
-        body.recipients = server::select_command_audience(group, sender.key(), command_roster(group), selector_scores(group));
+        body.recipients = this->audience(sender, group);
         if (body.recipients.empty()) return fail({translated("argument.entity.notfound.player")});
         for (const auto key : body.recipients) {
             const auto& recipient = players_.at(online_.at({key.hi, key.lo}));
@@ -543,7 +543,7 @@ void Sessions::give_command(Player& sender, std::string_view text, Fields args,
     arguments.push(item_label(stack, modern, tables_, &wire_));
     if (too_many) return fail({translated("commands.give.failed.toomanyitems", std::move(arguments))});
     const auto token = args[1];
-    const auto targets = server::select_command_audience(token, sender.key(), command_roster(token), selector_scores(token));
+    const auto targets = this->audience(sender, token);
     const auto missing = [&] { return fail({translated("argument.entity.notfound.player")}); };
     if (targets.empty()) return missing();
 
@@ -685,7 +685,7 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
     const auto roster = command_roster(request->target.empty() ? args[3] : request->source);
     std::vector<PlayerKey> targets;
     if (request->target.empty()) {
-        targets = server::select_command_audience(args[3], sender.key(), roster, selector_scores(args[3]));
+        targets = this->audience(sender, args[3]);
         if (targets.empty()) return missing();
     }
     const auto ready = [&](const Player& player) {

@@ -462,7 +462,7 @@ CreatureDrops zombie_drops(const Entity& body, RandomSequence sequence, bool cre
             scaled(result, looting, item, result.sequence.next_int(3));
         if (credited && body.kind != EntityKind::skeleton &&
             increase(result.sequence, looting, result.sequence.next_int(2)) > 0)
-            result.stacks[result.count++] = tipped; // the table caps tipped arrows at one
+            if (!tipped.empty()) result.stacks[result.count++] = tipped; // the table caps tipped arrows at one
     } else if (body.kind == EntityKind::zombified_piglin) {
         for (const auto item : {items::rotten_flesh, items::gold_nugget})
             scaled(result, looting, item, result.sequence.next_int(2));

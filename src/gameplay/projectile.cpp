@@ -20,6 +20,7 @@
 #include "enderman.hpp"
 #include "creeper_hit.hpp"
 #include "cart.hpp"
+#include "entity_travel.hpp"
 #include "internal.hpp"
 #include "precipitation.hpp"
 #include <circuit/gameplay/physics.hpp>
@@ -197,7 +198,7 @@ void hatch(RuleContext& ctx, const Entity& egg, Vec3 impact, int face_axis) {
     if (face_axis == 0) feet.x -= sign(egg.velocity.x) * size.width / 2;
     if (face_axis == 1) feet.y -= sign(egg.velocity.y) * size.height / 2;
     if (face_axis == 2) feet.z -= sign(egg.velocity.z) * size.width / 2;
-    if (!contracts::within_border(feet) || !ctx.world().contains_position_y(feet.y) ||
+    if (!contracts::within_border(feet) || !entity_level(ctx, feet.y) ||
         !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(feet))) ||
         !ctx.final_ids() || !ctx.can_spawn_linked(count)) return;
     const auto& thrown = *egg.egg().thrown;
@@ -494,8 +495,11 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
         dripleaf_hit(ctx, hit->block);
         return;
     }
-    const double drag = in_water ? static_cast<double>(0.6f) : static_cast<double>(0.99f);
-    live.velocity = {live.velocity.x * drag, live.velocity.y * drag - arrow_gravity, live.velocity.z * drag};
+    // A shot that a portal takes away keeps the speed it arrived with.
+    if (!travel::leaving(ctx, live, start, to)) {
+        const double drag = in_water ? static_cast<double>(0.6f) : static_cast<double>(0.99f);
+        live.velocity = {live.velocity.x * drag, live.velocity.y * drag - arrow_gravity, live.velocity.z * drag};
+    }
     burn(to);
     // Water it ends the tick in puts it out.
     if (live.arrow().fire > 0 && water_at(ctx, physics::box_at(to, 0.5, 0.5)).inside) live.arrow().fire = 0;
@@ -690,14 +694,16 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
             auto& flight = live->ender_pearl();
             flight.in_water = water_at(ctx, entity_box(*live)).inside;
             const auto column = contracts::chunk_of(contracts::block_of(live->position));
-            if (column != contracts::chunk_of(contracts::block_of(start))) flight.ticket_delay = 0;
+            const bool entered = column != contracts::chunk_of(contracts::block_of(start));
+            if (entered) flight.ticket_delay = 0;
             else if (flight.ticket_delay) --flight.ticket_delay;
             if (!flight.thrown->ownerless && !flight.ticket_delay) {
                 // The owner may be in another level. The ticket belongs
                 // to the pearl's level and stays behind after departure.
                 const auto* inv = ctx.peek_player(flight.thrown->owner);
                 if (inv && inv->avatar && ctx.hold_pearl(column))
-                    ctx.entity(id)->ender_pearl().ticket_delay = EnderPearlPayload::renew_after;
+                    ctx.entity(id)->ender_pearl().ticket_delay =
+                        entered ? EnderPearlPayload::renew_after_entry : EnderPearlPayload::renew_after;
             }
         }
     }

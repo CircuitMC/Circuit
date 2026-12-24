@@ -16,6 +16,7 @@ class Sites {
     template <typename Value> struct Slot {
         std::optional<ChunkPos> pos;
         Value values{};
+        int asked{};
     };
     Terrain::Handle root_;
     const Terrain* ground_;
@@ -53,10 +54,10 @@ public:
         const auto offset = static_cast<std::size_t>(y * 16 + (qz & 3) * 4 + (qx & 3));
         const std::lock_guard guard(lock_);
         auto& slot = climates_[index(pos)];
-        if (slot.pos != pos) {
-            slot.values = source->column(pos);
-            slot.pos = pos;
-        }
+        if (slot.pos != pos) slot = {pos, {}, 0};
+        // A search over a wide area reads a cell or two of each column.
+        if (slot.values.empty() && ++slot.asked <= 32) return source->palette()[source->cell(pos, offset)];
+        if (slot.values.empty()) slot.values = source->column(pos);
         return source->palette()[slot.values[offset]];
     }
     int surface(int x, int z) const {

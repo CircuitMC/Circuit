@@ -1,74 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // States of the Nether and the End, and of columns that are not loaded,
 // that once ended a tick, a save or a restore with an exception.
-#include "dispenser_fixture.hpp"
-#include <circuit/gameplay/animal_bounds.hpp>
-#include <circuit/gameplay/jukebox.hpp>
-#include <circuit/gameplay/spawner.hpp>
-#include <circuit/gameplay/terrain.hpp>
-#include <circuit/gameplay/trial_cell.hpp>
-#include <circuit/storage/checkpoint.hpp>
-#include <algorithm>
-#include <array>
-#include <format>
-#include <map>
+#include "saved_fixture.hpp"
 
 namespace {
 using namespace circuit::test;
-namespace disk = circuit::storage;
-constexpr std::array games{"java-1.21.4", "java-1.21.8"};
-constexpr std::array away{DimensionId::the_nether, DimensionId::the_end};
-constexpr PlayerKey user{41, 58};
-constexpr PlayerPresence near{user, {8.5, 64, 2.5}};
-constexpr BlockPos cage{8, 65, 8};
-
-struct Host : dispenser::Rack {
-    using Rack::Rack;
-    // A server may save after any tick and must then open what it saved.
-    void save(const WorldDump& state) {
-        const disk::Checkpoint c{std::string(bundle.id), std::string(portal_rules), 23, state, {}};
-        const auto back = disk::decode_checkpoint(disk::encode_checkpoint(c));
-        require(back.has_value(), back ? "" : "unreadable checkpoint: " + back.error());
-        require(*back == c, "the checkpoint keeps the whole state");
-        open(back->state);
-        require(strict->dump() == state, "the restored world is the saved one");
-    }
-    std::size_t refused() const { return of_kind(strict->events(), TraceKind::command_rejected).size(); }
-    WorldDump saved_step(std::vector<CommandBody> input = {}) {
-        auto state = step(std::move(input));
-        require(!refused(), "the input is accepted");
-        save(state);
-        return state;
-    }
-    BlockState part(std::string_view name) const {
-        const auto id = registry::find_block(bundle.schema.content_release, name).value();
-        return BlockState::registered(registry::block(id).default_state);
-    }
-    // A lit grass field under open air, without other sources of mobs.
-    WorldDump prepare(int spawning = 0) {
-        std::vector<CommandBody> field{SetDifficulty{2}, SetDayTime{18000}, SetGameRule{"randomTickSpeed", 0},
-                                       SetGameRule{"doMobSpawning", spawning}, SetGameRule{"doWeatherCycle", 0}, near,
-                                       PlayerMode{user, 0}};
-        for (int x = 2; x <= 14; ++x)
-            for (int z = 4; z <= 14; ++z) field.push_back(place({x, 63, z}, part("grass_block")));
-        const auto list = admit(std::move(field), [&](std::size_t i) { return i < 5 ? DimensionId::overworld : level; });
-        strict->advance(list);
-        oracle->advance(list);
-        require(refused() == 0, "the field is accepted");
-        return strict->dump();
-    }
-    SetBlock spawner(EntityKind kind, int delay = 1) const {
-        PassiveSpawner clock{AnimalSpecies::cow, static_cast<std::int16_t>(delay), 20, 20, 8, 3, 16, 3};
-        require(set_spawner_target(clock, kind), "supported choice");
-        return {cage, part("spawner").raw(), {}, true, clock};
-    }
-};
-
-const Entity* born(const WorldDump& state, DimensionId level, EntityKind kind) {
-    const auto& all = state.level(level).entities;
-    const auto it = std::ranges::find(all, kind, &Entity::kind);
-    return it == all.end() ? nullptr : &*it;
-}
+using namespace circuit::test::saved;
 
 CIRCUIT_TEST("a spawner of every configured mob ticks and is saved in the Nether and the End") {
     for (auto game : games) for (auto level : away) {
@@ -347,6 +284,56 @@ CIRCUIT_TEST("a stored fill of jukeboxes over a record is refused as a whole or 
             require(block_entity_at(state, {1, 64, 0})->slots == block_entity_at(before, {1, 64, 0})->slots, "the record stays");
         }
         h.save(state);
+    }
+}
+
+// The same cells through `fill` and `setblock` as world operations.
+CIRCUIT_TEST("a world operation that a block entity refuses leaves the engine running") {
+    for (auto game : games) {
+        const bool modern = std::string_view(game) == "java-1.21.8";
+        Host h(game, DimensionId::overworld);
+        auto songs = std::make_shared<GameData>();
+        songs->jukebox_song = [](const ItemStack& item) -> std::optional<GameData::JukeboxSong> {
+            if (item.item == items::music_disc_11) return GameData::JukeboxSong{0, 1, 11};
+            return {};
+        };
+        h.options.data = std::move(songs);
+        h.open(h.strict->dump());
+        const auto empty = h.part("jukebox");
+        CommandMemory text;
+        text.command = "say y";
+        SetBlock machine{{5, 64, 0}, h.part("command_block").raw(), {}, true};
+        machine.program = CommandRecord(std::move(text));
+        const auto before = h.step({place({1, 64, 0}, empty), place({2, 64, 0}, empty), machine,
+                                    PlayerPresence{user, {1.5, 64, 2.5}}, PlayerMode{user, 0},
+                                    SetPlayerSlot{user, 36, {items::music_disc_11, 1}},
+                                    PlayerUse{user, 36, {1, 64, 0}, Direction::south, Direction::north, Direction::north,
+                                              false, true, 3, 3}});
+        require(jukebox_record(state_at(before, {1, 64, 0})) == true, "a loaded jukebox");
+        const auto run = [&](BlockPos first, BlockPos last, BlockState state, bool single) {
+            FillBlocks fill{first, last, state.raw()};
+            fill.single = single;
+            StoredPlacement body{first, first, 0, false, {}, {}};
+            body.return_only = true;
+            body.operation = fill;
+            const auto next = h.step({body});
+            const auto result = of_kind(h.strict->events(), TraceKind::placement_result);
+            require(result.size() == 1, std::format("{} results in {}", result.size(), game));
+            h.save(next);
+            return std::pair{result.front().b, next};
+        };
+        const auto [changed, state] = run({0, 64, 0}, {3, 64, 0}, empty, false);
+        if (modern) {
+            require(!changed && state.overworld().blocks == before.overworld().blocks, "nothing is placed");
+            require(block_entity_at(state, {1, 64, 0})->slots == block_entity_at(before, {1, 64, 0})->slots, "the record stays");
+        } else {
+            require(changed == 2, std::format("{} blocks count", changed));
+            require(jukebox_record(state_at(state, {1, 64, 0})) == false && state.overworld().entities.empty(), "an empty jukebox, no drop");
+        }
+        (void)run({1, 64, 0}, {1, 64, 0}, empty, true);
+        (void)run({4, 64, 0}, {6, 64, 0}, h.part("command_block"), false);
+        const auto [stones, last] = run({4, 64, 0}, {6, 64, 0}, blocks::stone(), false);
+        require(stones == 3 && state_at(last, {5, 64, 0}) == blocks::stone(), std::format("{} blocks of stone in {}", stones, game));
     }
 }
 } // namespace

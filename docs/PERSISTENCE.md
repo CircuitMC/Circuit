@@ -970,6 +970,26 @@ Markers 239 through 244 select a pillager, vindicator, evoker, ravager, vex or i
 
 A raider can carry a patrol destination, membership, wave and leader flags. A vindicator has a Johnny flag. Spellcasters keep a spell timer. A ravager retains its attack, stun and roar timers. Checkpoints also keep active targeting and casting progress. An ordinary entity clock restart discards the active goal and retains the saved role. A vex has its own optional lifetime, where zero is distinct from an unlimited life. Version 1.21.4 exports the three bound coordinates separately and does not store an owner. Version 1.21.8 uses a coordinate array and can carry the owner's UUID.
 
+### Scheduled functions, command tags, spawner candidates, portal contacts and sieges
+
+Marker 294 selects the functions that `/schedule` still has to run. The state then holds a varint count from 1 to 4096 and the entries in firing order: the due game time as a varlong, a flag that separates a function tag from a function, and an id of at most 256 bytes. One id occurs at most once for a given time.
+
+Marker 295 selects the command tags of players and of every kind of entity without a tag list of its own. Such a list holds at most 1024 names in the order both target versions save. Kinds with an earlier slot keep their tags there; a record with tags in both places is refused.
+
+Marker 297 selects the candidates of spawners. After the seven clock and range fields each spawner then has a flag and, when it is set, a length and the candidates in the layout of replay tag 305: the creature of the next pulse, whose id is empty before the first draw, a 16-bit count of at most 256 and the weighted list. A creature has the fields of a trial spawner's choice and an optional quadruple of light limits.
+
+Marker 298 selects the kind of the portal a body touched last: one byte after the cell of its contact, 1 for a Nether portal, 2 for an End portal and 3 for a gateway. A contact from an older checkpoint has no kind and is judged by the block that is there.
+
+Marker 299 selects the zombie siege of the night: the spot, the attempts to come (at most 20), the ticks before the next one (at most 2) and a stage, 1 for a siege decided at midnight that no village has met yet and 2 for one that began. A siege that is over keeps the marker until daylight.
+
+Marker 301 selects the pause between the shots of pillagers and illusioners: one byte of ticks (up to 40) for each of them, at the place where a piglin always has it. A world saved before the marker opens without a pause.
+
+All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 301, 299, 298, 297, 295, 294.
+
+Replay tag 303 records one world operation: an id byte from the list in `include/circuit/contracts/world_operation.hpp`, its arguments and the destinations of `execute store`. It holds inputs only. A clone or a biome fill records its corners and filters, never the copied blocks, and random draws come from the engine's sequences. Readers refuse an unknown id and any rule set before v15.
+
+Anvil keeps the schedule in `Data.ScheduledEvents` of `level.dat`, sorted by time. The list is present even when it is empty. Tags use the `Tags` list of each entity and player.
+
 ## Anvil import and export
 
 **Player files.** The v15 server conversion path includes offline player records. The library opts in with `ImportOptions::players` or `ExportOptions::players` and a persistent entity namespace. An empty option preserves the older world-only behavior. `PlayerFiles` defaults to 65,536 players, 16 MiB per file and 1 GiB total decoded player data. Import checks the compressed and decoded sizes, unique keys, exact data version and complete gzip and NBT boundaries. It rejects links, duplicate slots, an unpaired advancement file or a UUID different from the file name. A previous `.dat_old` backup does not replace the current record. Export stages all files with the world and publishes them together.
@@ -1141,6 +1161,7 @@ Anvil export rejects a separate head angle, a live damage protection window and 
 | Projectiles | Under v15, supported firework rockets, arrows, tridents and ownerless thrown items as described under [Saved projectiles](#saved-projectiles) |
 | Farm animals | Stationary and imported mobile cows, chickens, sheep and unsaddled pigs in the v15 Overworld profile above |
 | Endermites | Complete Overworld records under v15 with the fields and restrictions described above |
+| Creatures outside the build limits | Kept at their height, from 131,072 blocks below the floor to 4,096 above the ceiling, the range that a checkpoint restores. The official servers of both versions keep 44 kinds of entity 10 blocks above the ceiling and 6 below the floor through a save and a restart |
 | Scheduled ticks | Block and fluid ticks of blocks with rules of their own, lava's fluid ticks among them, and the block ticks of falling blocks, sugar cane, cacti, vines, dripleaves, farmland, fire, frosted ice and leaves, with their delay and priority |
 | Level data | Time, day time, difficulty (`Difficulty`, normal when absent; the server sets its configured difficulty at every start, as the official dedicated server does), weather (flags and timers; the levels follow the flags, as when the official servers load a world), game rules (rules the version lacks, or has only with experiments, are ignored with a note; invalid values are refused), seed, spawn point and level name. An exported world holds every rule of the version; the official 1.21.8 server read the day time and rules of one |
 | Random ticks | The official servers do not save the state used to select random-tick positions. Imports with terrain start it at zero |

@@ -127,6 +127,28 @@ std::string_view StrictWorld::biome_at(DimensionId id, BlockPos pos) const {
     return source->palette()[source->cell(chunk, index)];
 }
 
+std::optional<gameplay::ColumnBiomes> StrictWorld::column_biomes(ChunkPos pos) const {
+    const auto* saved = active().store.record(pos);
+    if (!saved || saved->level == gameplay::ChunkLevel::unloaded) return {};
+    if (saved->biomes) return saved->biomes;
+    const auto level = dimension();
+    const auto* profile = spatial ? spatial->select(level) : nullptr;
+    // A flat world with animals is plains by definition: its generator
+    // record has no place for another biome, and spawning relies on that.
+    if (native_plains_habitat && !spatial && level == DimensionId::overworld) return {};
+    const std::string single = level == DimensionId::the_nether ? "minecraft:nether_wastes" :
+                               level == DimensionId::the_end ? "minecraft:the_end" : flat_biome;
+    auto made = profile && profile->biomes()
+        ? gameplay::ColumnBiomes::collect(level, profile->biomes()->palette(), profile->biomes()->column(pos))
+        : gameplay::ColumnBiomes::collect(level, {&single, 1}, {});
+    if (!made) return {};
+    return std::move(*made);
+}
+
+void StrictWorld::replace_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) {
+    active().store.set_biomes(pos, std::move(biomes));
+}
+
 BlockState StrictWorld::load_block(BlockPos pos) {
 #ifdef CIRCUIT_BENCH_RESOURCES
     if (auto* r = bench::Resources::active) r->request({dimension(), contracts::chunk_of(pos)}, r->reads);
@@ -365,6 +387,7 @@ void StrictWorld::relocate_entity(EntityId id, contracts::Vec3 position) {
         lv.update_activity(to);
     }
     lv.store.touch(to);
+    position.y = gameplay::entity_height(world(), position.y, e->rocket_ascent());
     gameplay::detail::order_mob(lv.players, lv.section_occupants(), *e, position);
     e->position = position;
 }

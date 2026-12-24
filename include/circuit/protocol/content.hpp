@@ -52,6 +52,10 @@ public:
     [[nodiscard]] std::optional<std::int32_t> item_id(std::string_view name) const;
     [[nodiscard]] std::optional<std::string_view> item_name(std::int32_t id) const;
     [[nodiscard]] std::optional<std::int32_t> entity_type(std::string_view name) const;
+    // Every entity type, and the properties a block's states have with
+    // their values in registry order (none for an unknown block).
+    [[nodiscard]] std::vector<std::string_view> entity_names() const;
+    [[nodiscard]] std::vector<std::pair<std::string_view, std::vector<std::string_view>>> properties(std::string_view block) const;
 
     struct Table;
     explicit ContentTables(const Table& table);
