@@ -19,7 +19,7 @@ namespace circuit::test::species {
 namespace rt = circuit::runtime;
 namespace disk = circuit::storage;
 
-inline constexpr PlayerKey player{17, 20};
+inline constexpr PlayerKey visitor{17, 20};
 inline constexpr Vec3 feet{56.5, 64., 8.5};
 inline constexpr auto level = DimensionId::overworld;
 inline constexpr std::array games{"java-1.21.4", "java-1.21.8"};
@@ -64,7 +64,7 @@ struct Scene {
         require(*back == c, "the checkpoint keeps the whole state");
         open(back->state);
     }
-    WorldDump with_player(std::uint8_t mode = 0) { return step({PlayerPresence{player, feet}, PlayerMode{player, mode}}); }
+    WorldDump with_player(std::uint8_t mode = 0) { return step({PlayerPresence{visitor, feet}, PlayerMode{visitor, mode}}); }
 };
 
 // A creature that hangs in the air. One that is `still` has no AI.

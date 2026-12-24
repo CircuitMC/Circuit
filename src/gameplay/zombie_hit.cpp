@@ -60,7 +60,7 @@ bool hit_zombie(RuleContext& ctx, const Entity& target, const Entity& projectile
             provoke_undead(body, owner);
         }
     } else if (owner == contracts::PlayerKey{} && !blast.radial) {
-        targets::provoke(body, projectile);
+        targets::provoke(ctx, body, projectile);
     }
     if (z.activity.arrow_fire) animal::note_ignition(body);
     if (!valid_velocity(body.velocity) || entity_payload_fault(body)) return false;

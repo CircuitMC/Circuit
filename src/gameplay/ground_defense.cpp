@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "nether_mobs.hpp"
 #include "raiders.hpp"
+#include "cow_breeding.hpp"
+#include "marine.hpp"
 #include "attack_pace.hpp"
 #include "team_rules.hpp"
 #include "enderman_attention.hpp"
@@ -25,6 +27,9 @@ bool candidate(const Entity& hunter, const Entity& target) {
     if (hunter.kind == EntityKind::iron_golem && raid_actor(target.kind)) return target.mob().health > 0.f;
     if (nether::fighter(hunter.kind)) return nether::prey(hunter, target);
     if (hunter.kind == EntityKind::iron_golem && nether::fighter(target.kind)) return target.mob().health > 0;
+    // The one that hurt it, whatever kind it is.
+    if (hunter.mob().victim == target.uuid && (hunter.kind == EntityKind::silverfish || hunter.kind == EntityKind::blaze ||
+        hunter.kind == EntityKind::witch || hunter.kind == EntityKind::enderman)) return animal::accepts_arrow(target);
     if (hunter.kind == EntityKind::enderman)
         return target.kind == EntityKind::endermite ? target.endermite().health > 0 :
                hunter.mob().victim == target.uuid && target.kind == EntityKind::iron_golem && target.mob().health > 0;
@@ -65,7 +70,7 @@ void strike(RuleContext& ctx, Entity& source, const Entity& other, float base) {
     else if (other.kind == EntityKind::endermite)
         (void)hit_endermite(ctx, other, actor, {}, other.position, damage);
     else
-        (void)hit_hostile_mob(ctx, other, actor, {}, other.position, damage);
+        (void)marine::bite(ctx, actor, other, damage);
 }
 
 } // namespace

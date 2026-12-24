@@ -2,6 +2,7 @@
 // Whom a creature takes for its target, from how far, and how often it hits:
 // recorded on both official servers with rings of one kind around a player.
 #include "species_scene.hpp"
+#include <span>
 
 namespace {
 using namespace circuit::test;
@@ -53,13 +54,13 @@ CIRCUIT_TEST("a player who sneaks, is invisible or wears a head is noticed from 
                 ids.push_back(put(state, guise.rows[n].kind, at, 4411 + i).id);
             }
         scene.open(state);
-        const auto after = guise.sneaking ? scene.step({PlayerSneak{player}}) : scene.step();
+        const auto after = guise.sneaking ? scene.step({PlayerSneak{visitor}}) : scene.step();
         auto id = ids.begin();
         for (const auto& row : guise.rows) for (const bool near : {true, false}) {
             int found{};
             for (int i = 0; i < looks; ++i, ++id) {
                 auto body = *entity_in(after, *id);
-                found += activity(body).target == player;
+                found += activity(body).target == visitor;
             }
             require(near ? found > 0 : !found, std::format("{} {}: {} of {} noticed the player at {}", guise.name,
                     entity_descriptor(row.kind)->wire_type, found, looks, near ? row.noticed : row.missed));
@@ -72,10 +73,10 @@ CIRCUIT_TEST("a creature keeps the player it has while that player starts to sne
         Scene scene(game, 4);
         auto state = scene.with_player();
         const auto id = put(state, zombie, {feet.x + 32., feet.y, feet.z}).id;
-        state.level(level).entities.back().zombie().activity.target = player;
+        state.level(level).entities.back().zombie().activity.target = visitor;
         scene.open(state);
-        const auto after = scene.step({PlayerSneak{player}});
-        require(entity_in(after, id)->zombie().activity.target == player, "the shorter range is for a search only");
+        const auto after = scene.step({PlayerSneak{visitor}});
+        require(entity_in(after, id)->zombie().activity.target == visitor, "the shorter range is for a search only");
     }
 }
 
@@ -98,7 +99,7 @@ CIRCUIT_TEST("two hits on a player who stands still are as far apart as on both 
         auto state = scene.with_player();
         auto& body = put(state, pace.kind, {feet.x, feet.y, feet.z + 1.});
         if (pace.young) grow_young(body);
-        activity(body).target = player;
+        activity(body).target = visitor;
         const auto id = body.id;
         const auto home = body.position;
         std::vector<int> hits;
@@ -112,7 +113,7 @@ CIRCUIT_TEST("two hits on a player who stands still are as far apart as on both 
             actor.position = home;
             actor.velocity = {};
             scene.open(state);
-            state = scene.step({PlayerPresence{player, feet}});
+            state = scene.step({PlayerPresence{visitor, feet}});
             auto now = *entity_in(state, id);
             if (activity(now).attack_delay == pace.ticks) hits.push_back(tick);
         }
@@ -148,7 +149,7 @@ CIRCUIT_TEST("a delay beyond the pace of a kind cannot be saved") {
         activity(body).attack_delay = longest;
         require(!entity_payload_fault(body), "the longest delay of a kind is valid");
         activity(body).attack_delay = static_cast<std::uint8_t>(longest + 1);
-        require(entity_payload_fault(body), "a longer one is refused");
+        require(entity_payload_fault(body).has_value(), "a longer one is refused");
     }
 }
 
@@ -269,7 +270,7 @@ CIRCUIT_TEST("an undead and an endermite strike back at the creature that hurt t
                 const auto culprit = neighbor(state, other).id;
                 scene.open(state);
                 state = scene.step();
-                require(activity(body(state, hunter)).victim == entity::Uuid{}, "no quarrel yet");
+                require(activity(body(state, hunter)).victim == circuit::entity::Uuid{}, "no quarrel yet");
                 state = scene.step({blame(body(state, hunter), body(state, culprit))});
                 bool hit = struck(scene, hunter, culprit);
                 for (int i = 0; i < 40 && !hit; ++i) {
@@ -285,8 +286,136 @@ CIRCUIT_TEST("an undead and an endermite strike back at the creature that hurt t
         const auto first = put(state, drowned, feet).id, second = neighbor(state, drowned).id;
         scene.open(state);
         state = scene.step({blame(body(state, first), body(state, second))});
-        require(activity(body(state, first)).victim == entity::Uuid{}, "a drowned does not answer another drowned");
+        require(activity(body(state, first)).victim == circuit::entity::Uuid{}, "a drowned does not answer another drowned");
     }
+}
+
+circuit::entity::Uuid enemy(const WorldDump& state, EntityId id) {
+    const auto& e = *entity_in(state, id);
+    return e.uses_mob_payload() ? e.mob().victim : e.undead_family() ? e.undead().activity.victim :
+           e.kind == endermite ? e.endermite().activity.victim : e.hostile_mob().activity.victim;
+}
+
+CIRCUIT_TEST("the other monsters turn on whatever hurt them, except on those they left alone when recorded") {
+    std::vector<Pair> yes, no;
+    for (const auto kind : {spider, cave_spider, creeper, silverfish, enderman, blaze, hoglin, piglin, vindicator, pillager})
+        for (const auto other : {cow, snow_golem, zombie}) yes.push_back({kind, other});
+    for (const auto kind : {spider, silverfish, enderman, creeper}) yes.push_back({kind, kind});
+    for (const auto other : {cow, snow_golem, creeper}) yes.push_back({witch, other});
+    yes.push_back({slime, iron_golem});
+    for (const auto kind : {blaze, hoglin, piglin, vindicator, pillager, witch}) no.push_back({kind, kind});
+    for (const auto other : {zombie, skeleton, spider}) no.push_back({witch, other});
+    for (const auto other : {cow, zombie}) no.push_back({slime, other});
+    for (const auto kind : {phantom, guardian}) no.push_back({kind, iron_golem});
+    for (const auto game : games) for (const bool turns : {true, false}) for (const auto& pair : turns ? yes : no) {
+        Scene scene(game);
+        auto state = scene.step();
+        auto& actor = put(state, pair.hunter, feet);
+        if (pair.hunter == pillager) actor.mob().edit_equipped().profile.gear[0] = {items::crossbow, 1};
+        if (pair.hunter == piglin || pair.hunter == hoglin)
+            std::get<NetherData>(actor.mob().edit_equipped().profile.data).immune = true;
+        const auto hunter = actor.id;
+        const auto culprit = neighbor(state, pair.other, false, {feet.x + 4., feet.y, feet.z}).id;
+        scene.open(state);
+        state = scene.step({blame(body(state, hunter), body(state, culprit))});
+        require((enemy(state, hunter) == body(state, culprit).uuid) == turns,
+                std::format("a {} {} a {} that hurt it", name(pair.hunter), turns ? "turns on" : "leaves", name(pair.other)));
+        scene.save(state);
+    }
+}
+
+CIRCUIT_TEST("a spider bites the cow that hurt it and a creeper explodes beside it") {
+    for (const auto game : games) for (const auto kind : {spider, cave_spider, silverfish, enderman, vindicator, piglin, hoglin}) {
+        Scene scene(game);
+        auto state = scene.step();
+        auto& actor = put(state, kind, feet);
+        if (kind == piglin || kind == hoglin) std::get<NetherData>(actor.mob().edit_equipped().profile.data).immune = true;
+        const auto hunter = actor.id;
+        const auto culprit = neighbor(state, cow).id;
+        scene.open(state);
+        state = scene.step({blame(body(state, hunter), body(state, culprit))});
+        bool hit = struck(scene, hunter, culprit);
+        for (int i = 0; i < 40 && !hit; ++i) {
+            state = scene.step();
+            hit = struck(scene, hunter, culprit);
+        }
+        require(hit, std::format("a {} strikes the cow", name(kind)));
+    }
+    for (const auto game : games) {
+        Scene scene(game);
+        auto state = scene.step();
+        const auto bomb = put(state, creeper, feet).id;
+        const auto culprit = neighbor(state, cow, false, {feet.x + 2., feet.y, feet.z}).id;
+        scene.open(state);
+        state = scene.step({blame(body(state, bomb), body(state, culprit))});
+        int fuse{};
+        while (entity_in(state, bomb) && fuse < 60) {
+            state = scene.step();
+            ++fuse;
+        }
+        require(fuse >= 28 && fuse <= 33, std::format("the fuse burnt for {} ticks", fuse));
+    }
+}
+
+CIRCUIT_TEST("a spider leaps at a creature from between two and four blocks and from no farther") {
+    for (const auto game : games) for (const bool near : {true, false}) {
+        Scene scene(game);
+        // A fifth of the looks end in a leap: twenty spiders with streams of their own.
+        auto state = scene.step({ground()});
+        const auto culprit = neighbor(state, cow, false, {feet.x + (near ? 3. : 5.), feet.y, feet.z}).uuid;
+        std::vector<EntityId> ids;
+        for (int i = 0; i < 20; ++i) {
+            auto& e = put(state, spider, feet, 4411 + i);
+            e.on_ground = true;
+            activity(e).victim = culprit;
+            ids.push_back(e.id);
+        }
+        scene.open(state);
+        state = scene.step();
+        const auto leaps = std::ranges::count_if(ids, [&](EntityId id) {
+            return entity_in(state, id)->position.y - feet.y > .39;
+        });
+        require(near ? leaps > 0 && leaps < 20 : !leaps, std::format("{} of 20 spiders leapt", leaps));
+    }
+}
+
+CIRCUIT_TEST("a piglin, a vindicator and a creeper stay with the player when a cow hurts them and a spider does not") {
+    for (const auto game : games) for (const auto kind : {piglin, vindicator, creeper, spider}) {
+        Scene scene(game);
+        auto state = scene.with_player();
+        auto& actor = put(state, kind, {feet.x - 6., feet.y, feet.z});
+        activity(actor).target = visitor;
+        if (kind == piglin) std::get<NetherData>(actor.mob().edit_equipped().profile.data).immune = true;
+        const auto hunter = actor.id;
+        const auto culprit = neighbor(state, cow, false, {feet.x - 10., feet.y, feet.z}).id;
+        scene.open(state);
+        state = scene.step({blame(body(state, hunter), body(state, culprit))});
+        const bool stays = kind != spider;
+        require((activity(body(state, hunter)).target == visitor) == stays &&
+                (enemy(state, hunter) == circuit::entity::Uuid{}) == stays, std::format("whom a {} is after", name(kind)));
+    }
+}
+
+CIRCUIT_TEST("raiders attack traders but no young villagers, and a zoglin attacks fish but no creeper or vex") {
+    const std::array yes{Pair{vindicator, wandering_trader}, Pair{ravager, wandering_trader}, Pair{vindicator, villager},
+                         Pair{zoglin, cod}, Pair{zoglin, axolotl}, Pair{zoglin, villager}};
+    const std::array no{Pair{vindicator, villager, true}, Pair{ravager, villager, true}, Pair{vindicator, cow},
+                        Pair{zoglin, creeper}, Pair{zoglin, vex}};
+    for (const auto game : games) for (const bool wanted : {true, false})
+        for (const auto& pair : wanted ? std::span<const Pair>{yes} : std::span<const Pair>{no}) {
+            Scene scene(game);
+            auto state = scene.step();
+            const auto hunter = put(state, pair.hunter, feet).id;
+            const auto prey = neighbor(state, pair.other, pair.young).id;
+            scene.open(state);
+            bool hit{};
+            for (int i = 0; i < 60 && !hit; ++i) {
+                state = scene.step();
+                hit = struck(scene, hunter, prey);
+            }
+            require(hit == wanted, std::format("{} {} a {}{}", name(pair.hunter), wanted ? "attacks" : "leaves",
+                                               pair.young ? "young " : "", name(pair.other)));
+        }
 }
 
 CIRCUIT_TEST("a thrown snowball is answered like a blow") {
@@ -310,7 +439,7 @@ CIRCUIT_TEST("a creature in a quarrel leaves the player alone and returns after 
         Scene scene(game);
         auto state = scene.with_player();
         auto& actor = put(state, kind, {feet.x - 6., feet.y, feet.z});
-        activity(actor).target = player;
+        activity(actor).target = visitor;
         const auto hunter = actor.id;
         const auto enemy = neighbor(state, cow, false, {feet.x - 12., feet.y, feet.z}).id;
         scene.open(state);
@@ -325,9 +454,9 @@ CIRCUIT_TEST("a creature in a quarrel leaves the player alone and returns after 
         bool back{};
         for (int i = 0; i < 160 && !back; ++i) {
             state = scene.step();
-            back = activity(body(state, hunter)).target == player;
+            back = activity(body(state, hunter)).target == visitor;
         }
-        require(back && activity(body(state, hunter)).victim == entity::Uuid{}, "the player is the target again");
+        require(back && activity(body(state, hunter)).victim == circuit::entity::Uuid{}, "the player is the target again");
     }
 }
 
@@ -349,7 +478,7 @@ CIRCUIT_TEST("an enemy out of range is forgotten at once and one behind a wall a
         }
         state = scene.step(std::move(change));
         int kept{};
-        while (activity(body(state, hunter)).victim != entity::Uuid{} && kept < 100) {
+        while (activity(body(state, hunter)).victim != circuit::entity::Uuid{} && kept < 100) {
             state = scene.step();
             ++kept;
         }
@@ -383,8 +512,8 @@ CIRCUIT_TEST("a creature never has a player and a creature as targets together")
         e.uuid = {21, 3};
         activity(e).victim = {21, 4};
         require(!entity_payload_fault(e), "a creature alone");
-        activity(e).target = player;
-        require(entity_payload_fault(e), "both");
+        activity(e).target = visitor;
+        require(entity_payload_fault(e).has_value(), "both");
     }
 }
 
@@ -427,13 +556,13 @@ CIRCUIT_TEST("with universalAnger a creature whose enemy dies turns on another p
                         PlayerPresence{other, {feet.x, feet.y, feet.z + 6.}}, PlayerMode{other, 0}});
             auto state = scene.with_player();
             auto& actor = put(state, kind, {feet.x - 5., feet.y, feet.z + 3.});
-            anger(actor, player);
+            anger(actor, visitor);
             const auto id = actor.id;
             scene.open(state);
-            state = scene.step({order(DamageAction{{{}, player.hi, player.lo, level}, 1000.f, "minecraft:generic_kill"})});
+            state = scene.step({order(DamageAction{{{}, visitor.hi, visitor.lo, level}, 1000.f, "minecraft:generic_kill"})});
             for (int i = 0; i < 4; ++i) state = scene.step();
             const auto now = grudge(body(state, id));
-            require(now == (!universal ? player : kind == bee ? PlayerKey{} : other),
+            require(now == (!universal ? visitor : kind == bee ? PlayerKey{} : other),
                     std::format("the enemy of a {} with universal={} forgive={}", name(kind), universal, forgiving));
             if (universal && kind != bee) require(activity(body(state, id)).target == other, "it hunts the other player");
             scene.save(state);

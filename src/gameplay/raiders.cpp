@@ -116,7 +116,7 @@ bool prey(const Entity& actor, const Entity& other) {
     if (actor.kind == EntityKind::vindicator &&
         std::get<RaiderData>(actor.mob().equipped().profile.data).johnny) return true;
     if (other.kind == EntityKind::villager) return other.resident().age >= 0;
-    if (other.kind == EntityKind::iron_golem) return true;
+    if (other.kind == EntityKind::iron_golem || other.kind == EntityKind::wandering_trader) return true;
     return other.uuid != entity::Uuid{} && actor.mob().victim == other.uuid;
 }
 

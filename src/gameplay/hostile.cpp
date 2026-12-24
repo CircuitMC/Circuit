@@ -324,6 +324,14 @@ bool spider_leap(Entity& e, Vec3 goal, Vec3& speed) {
     return true;
 }
 
+// The same leap at a creature: 34 were recorded on each server, all from
+// between two and four blocks away. A spider in flight does not leap.
+bool leap_at_creature(RuleContext& ctx, Entity& e, Vec3 goal, Vec3& speed) {
+    if (!e.spider_family() || e.spider().activity.victim == entity::Uuid{}) return false;
+    const auto* prey = ctx.find_leash_holder(e.spider().activity.victim);
+    return prey && prey->position == goal && spider_leap(e, goal, speed);
+}
+
 // Whether a ranged undead stays where it can aim, and moves it sideways.
 bool keep_distance(RuleContext& ctx, Entity& e, Vec3& speed, Vec3 target) {
     if (e.skeleton_family()) return e.skeleton().sight_ticks == 20 && strafe(ctx, e, speed, target);
@@ -745,6 +753,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
         }
     } else if (walking && prey && m.activity.victim != entity::Uuid{} && keep_distance(ctx, e, v, *prey)) {
         // An archer aims at a creature as it does at a player.
+    } else if (walking && prey && !water.inside && leap_at_creature(ctx, e, *prey, v)) {
     } else if (walking && prey) {
         // A non-player target can move before the next step. Replan and
         // never retain an edge in the player-target waypoint field.

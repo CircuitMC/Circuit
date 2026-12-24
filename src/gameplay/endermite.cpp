@@ -140,7 +140,7 @@ bool hit_endermite(RuleContext& ctx, const Entity& target, const Entity& project
             m.activity.unseen = m.activity.search_delay = m.activity.waypoint = 0;
         }
     }
-    if (owner == contracts::PlayerKey{} && !blast.radial) targets::provoke(body, projectile);
+    if (owner == contracts::PlayerKey{} && !blast.radial) targets::provoke(ctx, body, projectile);
     note_hostile_hit(m.activity, loss);
     remember_impact(body, amount);
     if (live) remember_attacker(body, owner, ctx.bundle());

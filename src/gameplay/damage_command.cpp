@@ -141,7 +141,7 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         auto* live = ctx.entity(id);
         if (!live) return;
         if (const auto* culprit = source.body.value ? ctx.peek_entity(source.body) : nullptr)
-            detail::targets::provoke(*live, *culprit);
+            detail::targets::provoke(ctx, *live, *culprit);
         if (fresh && source.from) shove(*live, *source.from);
         const PlayerKey killer{source.actor.id.high, source.actor.id.low};
         if (!source.actor.human || !ctx.presence_of(killer) || before <= 0) return;

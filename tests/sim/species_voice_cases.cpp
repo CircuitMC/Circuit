@@ -189,10 +189,10 @@ CIRCUIT_TEST("water, an owner, love, anger and age choose another sound") {
         Mood{"guardian in water", guardian, plain, {"guardian.ambient"}, true},
         Mood{"laden allay", allay, [](Entity& e, const VersionBundle&) {
             e.mob().edit_equipped().profile.gear[0] = {items::stone, 1}; }, {"allay.ambient_with_item"}},
-        Mood{"tame cat", cat, [](Entity& e, const VersionBundle&) { e.mob().edit_cat().profile.owner = player; },
+        Mood{"tame cat", cat, [](Entity& e, const VersionBundle&) { e.mob().edit_cat().profile.owner = visitor; },
              {"cat.ambient", "cat.purreow"}},
         Mood{"cat in love", cat, [](Entity& e, const VersionBundle&) {
-            e.mob().edit_cat().profile.owner = player;
+            e.mob().edit_cat().profile.owner = visitor;
             e.mob().edit_cat().profile.in_love = 600; }, {"cat.purr"}},
         Mood{"screaming goat", goat, [](Entity& e, const VersionBundle&) { wild<wildlife::Goat>(e).screaming = true; },
              {"goat.screaming.ambient"}},
@@ -205,10 +205,10 @@ CIRCUIT_TEST("water, an owner, love, anger and age choose another sound") {
             e.mob().edit_equipped().profile.age = -24000; }, {"polar_bear.ambient_baby"}, false, true},
         Mood{"young zombie", zombie, [](Entity& e, const VersionBundle&) { e.zombie().baby = true; }, {"zombie.ambient"}, false, true},
         Mood{"calf", cow, [](Entity& e, const VersionBundle&) { e.animal().timers.age = -24000; }, {"cow.ambient"}, false, true},
-        Mood{"weak tame wolf", wolf, [](Entity& e, const VersionBundle&) { wild<wildlife::Wolf>(e).owner = player; },
+        Mood{"weak tame wolf", wolf, [](Entity& e, const VersionBundle&) { wild<wildlife::Wolf>(e).owner = visitor; },
              {"wolf.ambient", "wolf.whine"}},
         Mood{"angry zombified piglin", zombified_piglin, [](Entity& e, const VersionBundle&) {
-            e.piglin() = {.angry_at = player, .anger_time = 6000}; }, {"zombified_piglin.angry"}},
+            e.piglin() = {.angry_at = visitor, .anger_time = 6000}; }, {"zombified_piglin.angry"}},
     };
     for (const auto game : games) {
         Scene scene(game, 3);

@@ -3,8 +3,11 @@
 #include "attack_pace.hpp"
 #include "block_ray.hpp"
 #include "cow_breeding.hpp"
+#include "enderman_attention.hpp"
 #include "internal.hpp"
 #include "marine.hpp"
+#include "nether_mobs.hpp"
+#include "raiders.hpp"
 #include "team_rules.hpp"
 #include "village_life.hpp"
 #include <circuit/gameplay/effects.hpp>
@@ -17,15 +20,57 @@ namespace {
 using contracts::PlayerKey;
 using contracts::Vec3;
 
-bool keeps(const Entity& e) { return e.undead_family() || e.kind == EntityKind::endermite; }
-HostileActivity& activity(Entity& e) { return e.undead_family() ? e.undead().activity : e.endermite().activity; }
+// The kinds without a target in a record of their own.
+bool keeps(const Entity& e) {
+    return e.undead_family() || e.spider_family() || e.kind == EntityKind::creeper || e.kind == EntityKind::endermite;
+}
+HostileActivity& activity(Entity& e) {
+    return e.undead_family() ? e.undead().activity :
+           e.kind == EntityKind::endermite ? e.endermite().activity : e.hostile_mob().activity;
+}
+
+// The body behind a wound, or nothing once it is gone.
+const Entity* culprit(RuleContext& ctx, const Entity& source) {
+    if (source.kind == EntityKind::arrow)
+        return source.arrow().shot ? ctx.find_leash_holder(source.arrow().shot->mob_owner()) : nullptr;
+    if (source.kind == EntityKind::trident) return ctx.find_leash_holder(source.trident().mob_owner);
+    if (source.kind == EntityKind::snowball) return ctx.find_leash_holder(source.snowball().caster);
+    return source.leash_body() ? &source : nullptr;
+}
+
+// Whether a wound in the name of the other turns this kind on it, as recorded
+// on both servers with ten other kinds. Not recorded: brutes, which answer
+// everybody, evokers, illusioners and ravagers, which follow vindicators,
+// magma cubes, which follow slimes, and the kinds at the end, which answer
+// the creatures with a target of their own as before. The spikes of a
+// guardian are no answer of this sort.
+bool answers(const Entity& victim, const Entity& foe) {
+    using enum EntityKind;
+    if (keeps(victim)) return victim.kind != drowned || foe.kind != drowned;
+    if (!victim.uses_mob_payload() || victim.kind == villager || victim.kind == warden || victim.kind == cat ||
+        peaceful_equipped(victim.kind)) return false;
+    if (raid_actor(victim.kind)) return !raid_actor(foe.kind) && foe.kind != witch;
+    switch (victim.kind) {
+    case blaze: case hoglin: case piglin: return foe.kind != victim.kind;
+    case witch: return foe.kind != witch && foe.kind != zombie && foe.kind != skeleton && foe.kind != spider;
+    case slime: case magma_cube: return foe.kind == iron_golem;
+    case phantom: case guardian: return false;
+    case silverfish: case enderman: case piglin_brute: return true;
+    default: return foe.uses_mob_payload();
+    }
+}
+
+// Those that stayed with the player they were after when a cow hurt them.
+bool loyal(EntityKind kind) {
+    return kind == EntityKind::piglin || kind == EntityKind::vindicator || kind == EntityKind::creeper;
+}
 
 // Kinds attacked without a wound, among the 29 recorded. Snow golems were
 // attacked too, but they throw at monsters: whether anybody goes for one
 // that has thrown nothing is not settled.
 bool wanted(const Entity& hunter, const Entity& other) {
     using enum EntityKind;
-    if (hunter.kind == zombified_piglin || hunter.kind == endermite) return false;
+    if (!hunter.undead_family() || hunter.kind == zombified_piglin) return false;
     if (other.kind == iron_golem) return true;
     const bool hatchling = other.kind == turtle && other.on_ground && young_equipped(other);
     if (hunter.skeleton_family())
@@ -60,7 +105,8 @@ void afflict(RuleContext& ctx, EntityId id) {
 
 void strike(RuleContext& ctx, Entity& source, const Entity& prey, float base) {
     activity(source).attack_delay = attack_interval(source.kind);
-    ctx.record(source.kind == EntityKind::endermite ? TraceKind::endermite_attack : TraceKind::hostile_attack,
+    ctx.record(source.kind == EntityKind::endermite ? TraceKind::endermite_attack :
+               source.spider_family() ? TraceKind::spider_attack : TraceKind::hostile_attack,
                contracts::block_of(source.position), source.id.value);
     const auto points = melee_strength(ctx, source, base);
     if (!(points > 0)) return;
@@ -73,23 +119,29 @@ void strike(RuleContext& ctx, Entity& source, const Entity& prey, float base) {
 }
 } // namespace
 
-void provoke(Entity& victim, const Entity& source) {
-    if (!keeps(victim)) return;
-    // A drowned hurt in the name of another did not answer.
-    if (source.kind == EntityKind::drowned && victim.kind == EntityKind::drowned) return;
-    entity::Uuid culprit{};
-    if (source.kind == EntityKind::arrow) {
-        if (source.arrow().shot) culprit = source.arrow().shot->mob_owner();
-    } else if (source.kind == EntityKind::trident) culprit = source.trident().mob_owner;
-    else if (source.kind == EntityKind::snowball) culprit = source.snowball().caster;
-    else if (source.leash_body()) culprit = source.uuid;
-    if (culprit == entity::Uuid{} || culprit == victim.uuid) return;
-    if (victim.undead_family() ? victim.undead().no_ai || !(victim.undead().health > 0)
-                               : victim.endermite().traits.no_ai || !(victim.endermite().health > 0)) return;
+void provoke(RuleContext& ctx, Entity& victim, const Entity& source) {
+    const auto* foe = culprit(ctx, source);
+    if (!foe || foe->uuid == entity::Uuid{} || foe->uuid == victim.uuid || !answers(victim, *foe)) return;
+    if (victim.uses_mob_payload()) {
+        auto& m = victim.mob();
+        if (m.no_ai || !(m.health > 0) || (loyal(victim.kind) && m.activity.target != PlayerKey{})) return;
+        if (victim.kind == EntityKind::enderman) {
+            enderman::disengage(m);
+            m.enderman.aggressive = true;
+        }
+        if (nether::pig(victim.kind)) nether::hunt(victim, *foe);
+        m.victim = foe->uuid;
+        m.activity.target = {};
+        m.activity.unseen = m.activity.search_delay = m.activity.waypoint = 0;
+        return;
+    }
+    const bool idle = victim.undead_family() ? victim.undead().no_ai || !(victim.undead().health > 0) :
+        victim.kind == EntityKind::endermite ? victim.endermite().traits.no_ai || !(victim.endermite().health > 0) :
+                                               victim.hostile_mob().no_ai || !(victim.hostile_mob().health > 0);
     auto& a = activity(victim);
-    if (a.victim == culprit) return;
+    if (idle || a.victim == foe->uuid || (loyal(victim.kind) && a.target != PlayerKey{})) return;
     a.target = {};
-    a.victim = culprit;
+    a.victim = foe->uuid;
     a.unseen = a.search_delay = a.waypoint = 0;
 }
 
@@ -128,7 +180,7 @@ std::optional<Vec3> hunt(RuleContext& ctx, Entity& source, const HostileProfile&
         // Archers look every fifth tick, which is a choice to save work: the
         // first arrow of a skeleton hit a golem 25 and 30 ticks after both
         // appeared, and the draw takes 20 of them.
-        if (source.kind == EntityKind::zombified_piglin || source.kind == EntityKind::endermite ||
+        if (!source.undead_family() || source.kind == EntityKind::zombified_piglin ||
             (source.skeleton_family() && (source.id.value + source.tick_count) % 5)) return {};
         for (const auto id : entities_intersecting(ctx, entity_box(source).inflate(profile.follow, 8., profile.follow))) {
             const auto* other = ctx.peek_entity(id);
@@ -152,6 +204,8 @@ std::optional<Vec3> hunt(RuleContext& ctx, Entity& source, const HostileProfile&
     a.unseen = 0;
     face(source, eye, {goal.x, goal.y + *entity_eye_height(*prey), goal.z});
     const auto box = entity_box(*prey);
+    // A creeper counts down in place of a blow.
+    if (source.kind == EntityKind::creeper) return goal;
     if (aim_weapon(ctx, source, goal, box.max_y - box.min_y)) return goal;
     if (!a.attack_delay && entity_box(source).inflate(melee_reach_padding, 0, melee_reach_padding).intersects(box))
         strike(ctx, source, *prey, profile.attack);
