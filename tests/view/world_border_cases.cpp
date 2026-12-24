@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include "avatar_fixture.hpp"
+#include "scene_fixture.hpp"
 #include "../../src/view/command_feedback.hpp"
 #include <array>
 
@@ -31,14 +31,13 @@ struct Fence : Host {
         std::vector<Bytes> expected;
         if (packet) expected.push_back(*packet);
         expected.push_back(wire.system_chat(reply));
-        if (seen != expected) for (const auto& m : seen) std::fprintf(stderr, "DBG %zu: %.*s\n", m.size(), int(m.size()), reinterpret_cast<const char*>(m.data()));
         require(seen == expected, text);
         require(engine->globals().border.valid(), text);
     }
     void refused(std::string_view text, const Tag& reason) {
         const auto before = engine->globals().border;
         const auto seen = run(text);
-        require(!seen.empty() && seen.front() == wire.system_chat(red_line(reason)), text);
+        require(!seen.empty() && seen.front() == wire.system_chat(diagnostic(text, {reason}, true).message), text);
         require(engine->globals().border == before, "nothing changed");
     }
     Tag message(std::string key, std::initializer_list<std::string_view> arguments = {}) const {
@@ -95,7 +94,9 @@ CIRCUIT_TEST("malformed border commands point at their mistake") {
         const auto wrong = [&](std::string_view text, const Tag& reason, std::size_t cursor) {
             const auto whole = "worldborder " + std::string(text);
             const auto seen = h.run(text);
-            require(seen == std::vector{h.wire.system_chat(red_line(reason)), h.wire.system_chat(context(whole, cursor, modern, ""))}, text);
+            const auto lines = diagnostic(whole, {reason, cursor}, modern);
+            require(lines.context == context(whole, cursor, modern, ""), "the place of the mistake");
+            require(seen == std::vector{h.wire.system_chat(lines.message), h.wire.system_chat(*lines.context)}, text);
         };
         const auto bound = [](std::string key, auto kind, auto... n) {
             auto list = Tag::list(kind(0).type());
@@ -149,6 +150,73 @@ CIRCUIT_TEST("a time that passes while ticks are frozen still moves the border")
         h.engine->advance(h.queue.drain());
         require(h.engine->globals().border.elapsed == 5050, "the engine catches up with the next tick");
         h.sessions.publish(*h.engine, h.out);
+    }
+}
+
+CIRCUIT_TEST("a border that closes in during a freeze hurts the players it passes") {
+    for (auto version : versions) {
+        scene::Scene h(version, 0);
+        const auto at = h.sessions.find(h.id)->position;
+        h.run(std::format("worldborder center {} {}", at.x + 90, at.z));
+        h.run("worldborder set 200");
+        scene::Frozen world(h);
+        auto now = view::Sessions::Clock::time_point{} + std::chrono::milliseconds(50 * h.engine->time());
+        const auto turn = [&] {
+            now += std::chrono::seconds(1);
+            h.sessions.process(h.network, h.out, *world.still, {}, now);
+            h.sessions.prepare_frozen_players(*world.still);
+            const auto commands = h.queue.drain();
+            const auto receipt = h.engine->apply_command_prefix(commands);
+            h.sessions.commit_prefix(commands, receipt);
+            h.sessions.publish(*world.still, h.out);
+            h.out.flush();
+            return receipt.frozen_players.at(player).avatar->living.health;
+        };
+        h.command("worldborder set 100 10");
+        for (int i = 0; i < 4; ++i) require(turn() == 20, "still within the buffer");
+        float health = 20;
+        for (int i = 0; i < 8; ++i) health = turn();
+        require(health < 20, "the edge has passed the player");
+    }
+}
+
+CIRCUIT_TEST("the middle of the border replaces a world spawn outside it") {
+    for (auto version : versions) {
+        Fence h(version);
+        h.run("set 10");
+        h.run("center 400 -240");
+        h.tick({SetGameRule{"doImmediateRespawn", 0}, PlayerHurt{player, 1000, static_cast<std::uint8_t>(Harm::kill)}});
+        h.selected({});
+        h.input(h.play("client_command").varint(0).take());
+        for (int i = 0; i < 4; ++i) h.tick();
+        const auto body = h.engine->player(player)->avatar.value();
+        require(!body.living.dead && body.position == Vec3{400.5, 0, -239.5}, "back on the ground in the middle");
+        require(h.selected({h.packet("set_default_spawn_position")}).back() == h.wire.spawn_position({400, 0, -240}, 0), "clients hear the same place");
+
+        const auto peer = h.network.connect(h.bundle.protocol);
+        const auto bob = peer->id();
+        h.network.admit({peer, {protocol::Uuid{2, 6}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        for (int i = 0; i < 4; ++i) h.tick();
+        const auto* guest = h.sessions.find(bob);
+        require(guest && guest->position == Vec3{400.5, 0, -239.5}, "a new player lands there too");
+    }
+}
+
+CIRCUIT_TEST("a new player waits until the middle of the border is loaded") {
+    for (auto version : versions) {
+        Fence h(version);
+        h.run("set 10");
+        h.run("center 400 -240");
+        const auto peer = h.network.connect(h.bundle.protocol);
+        const auto bob = peer->id();
+        h.network.admit({peer, {protocol::Uuid{2, 6}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.tick();
+        require(!h.sessions.find(bob), "its height is not known yet");
+        for (int i = 0; i < 3; ++i) h.tick();
+        require(h.sessions.find(bob) && h.sessions.find(bob)->position == Vec3{400.5, 0, -239.5}, "on the ground");
+        h.network.admit({h.network.connect(h.bundle.protocol), {protocol::Uuid{2, 7}.text(), "Cid", false, {}}, "en_us", 2, 127, 1});
+        h.tick();
+        require(h.engine->time() > 0, "a second arrival needs no wait");
     }
 }
 

@@ -184,6 +184,7 @@ struct AvatarView {
         std::uint8_t ticks{};
     } flight;
     bool played_use{}, respawning{};
+    bool retiring{}; // died in a hardcore world, not a spectator yet
     std::optional<contracts::Tick> waiting_for_spawn;
     std::optional<std::pair<contracts::Vec3, contracts::Vec3>> fruit;
     std::optional<contracts::Vec3> fruit_origin;

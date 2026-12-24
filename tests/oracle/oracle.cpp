@@ -2046,14 +2046,14 @@ void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
     ctx_->use_level(target);
     if (trip || !spawn_held) {
         if (!trip) {
-            gameplay::detail::request_return_column(tickets_, time_, bundle_.limits, gameplay::detail::arrival_site(shared_spawn()));
+            gameplay::detail::request_return_column(tickets_, time_, bundle_.limits, gameplay::detail::arrival_site(gameplay::detail::spawn_in_border(*ctx_, shared_spawn())));
             spawn_held = true;
         }
         apply_levels(target);
         at(target).last_active = time_;
     }
     const auto turned = trip ? gameplay::detail::finish_trip(*ctx_, party.front(), *trip)
-                             : gameplay::detail::return_arrival(*ctx_, party.front(), gameplay::detail::arrival_site(shared_spawn()), shared_yaw());
+                             : gameplay::detail::return_arrival(*ctx_, party.front(), gameplay::detail::arrival_site(gameplay::detail::spawn_in_border(*ctx_, shared_spawn())), shared_yaw());
     settle_party(target, party, turned);
     ctx_->use_level(from);
 }

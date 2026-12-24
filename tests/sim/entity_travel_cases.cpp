@@ -558,6 +558,33 @@ CIRCUIT_TEST("a cow returns to a world spawn on the highest block") {
     }
 }
 
+// Seen on both official servers for players who left the End.
+CIRCUIT_TEST("the way back from the End leads into the border when the world spawn lies outside") {
+    for (auto game : games) {
+        Transit trial(game);
+        put(trial, surface, {});
+        const auto there = [](auto) { return destination; };
+        WorldBorder border;
+        border.x = 80;
+        border.z = -160;
+        border.rest(20);
+        trial.advance(trial.admit({ticket(2, {}, 1), WorldBorderChange{0, border}}));
+        trial.advance(trial.admit({ticket(3, {}, 1)}, there));
+        trial.advance(trial.admit({place(gate, registry_block("end_portal"))}, there));
+        Entity cow{EntityKind::cow};
+        cow.id = {50};
+        cow.uuid = {50, 7};
+        cow.seeded = true;
+        cow.animal().no_gravity = cow.animal().timers.no_ai = true;
+        cow.position = {0.5, 64.2, 0.5};
+        put(trial, destination, {cow});
+        WorldDump state;
+        for (int i = 0; i < 3 && !find(state, surface); ++i) trial.open(state = trial.advance({}));
+        const auto p = at(state, surface).position;
+        require(p.x == 80.5 && p.z == -159.5, "in the middle of the border");
+    }
+}
+
 CIRCUIT_TEST("a turn between crossed portals leaves a heading that can be saved") {
     using namespace circuit::gameplay;
     const auto fault = [](const Entity& e) { return std::string(entity_payload_fault(e).value_or("")); };
