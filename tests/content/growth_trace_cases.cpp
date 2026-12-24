@@ -268,7 +268,9 @@ CIRCUIT_TEST("a nest on a grown birch keeps its bees in the world and its checkp
     s.run(*data, "minecraft:plains", [&](const runtime::Engine& e) {
         nests = bees = 0;
         for (const auto& [pos, entity] : e.dump().overworld().block_entities) {
-            if (gameplay::registry::notation(e.block(contracts::DimensionId::overworld, pos).value().registry_state()).find("bee_nest") == std::string::npos) continue;
+            const auto block = e.block(contracts::DimensionId::overworld, pos);
+            require(block.has_value(), std::format("a nest at {},{},{} in a loaded column", pos.x, pos.y, pos.z));
+            if (gameplay::registry::notation(block->registry_state()).find("bee_nest") == std::string::npos) continue;
             ++nests;
             bees += entity.hive->bees.size();
         }
@@ -288,7 +290,10 @@ CIRCUIT_TEST("plants grow to the limits of the world without a fault") {
         std::pair{"crimson_nylium", "crimson_fungus"}, std::pair{"warped_nylium", "warped_fungus"}, std::pair{"end_stone", "chorus_flower[age=0]"},
         std::pair{"grass_block[snowy=false]", "short_grass"}, std::pair{"sand", "short_dry_grass"}, std::pair{"moss_block", "moss_carpet"},
         std::pair{"stone", "vine[east=false,north=false,south=false,up=true,west=false]"}};
-    constexpr int edge = 29'999'983;
+    // The last block of the farthest columns that tick: a ticket reaches two
+    // columns further, which must still lie inside the border. The tick of a
+    // plant there meets loaded columns that do not tick, not the border itself.
+    constexpr int edge = (contracts::world_border / 16 - 2) * 16 - 1;
     struct Place { const char* name; int x, y, z; };
     for (const auto& at : {Place{"under the build height", 0, 315, 0}, Place{"at the build height", 0, 318, 0}, Place{"at the bottom", 0, -64, 0},
                            Place{"at the eastern edge", edge - 3, 80, 0}, Place{"at the south-western edge", -edge - 1, 80, edge - 3}}) {

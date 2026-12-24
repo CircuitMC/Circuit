@@ -74,13 +74,14 @@ std::optional<BlockState> coral(RuleContext& ctx, BlockPos cell) {
     constexpr std::array sides{Direction::north, Direction::east, Direction::south, Direction::west};
     const auto pick = static_cast<std::size_t>(ctx.random_int(16));
     if (pick == 0) return named(ctx, "seagrass");
-    const auto kind = std::string(kinds[(pick - 1) % 5]);
-    if (pick <= 10) return with(named(ctx, kind + (pick <= 5 ? "_coral" : "_coral_fan")), "waterlogged", "true");
+    // Fans have block types of their own.
+    const auto fan = static_cast<blocks::CoralKind>((pick - 1) % 5);
+    if (pick <= 5) return with(named(ctx, std::string(kinds[pick - 1]) + "_coral"), "waterlogged", "true");
+    if (pick <= 10) return blocks::coral_fan(fan, false, true);
     for (int turn = 0; turn <= 4; ++turn) {
         const auto facing = turn == 0 ? Direction::north : sides[static_cast<std::size_t>(ctx.random_int(4))];
         const auto wall = at(ctx, cell.relative(opposite(facing)));
-        if (face_sturdy(wall, facing))
-            return with(with(named(ctx, kind + "_coral_wall_fan"), "facing", std::string(key_of(facing))), "waterlogged", "true");
+        if (face_sturdy(wall, facing)) return blocks::coral_wall_fan(fan, facing, false, true);
     }
     return std::nullopt;
 }
