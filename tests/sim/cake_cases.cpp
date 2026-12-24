@@ -107,7 +107,10 @@ CIRCUIT_TEST("cake servings advance to air and feed a comparator directly or thr
                         std::abs(a.saturation - .4f * i) < .00001f, "two hunger points and four tenths saturation per slice");
             }
             t.step();
-            require(state_at(t.step(), dust).level() == 14 - 2 * i, "comparator loses two points on each bite");
+            // A comparator that reads through a block does not hear that the
+            // block it reads is gone (comparator_blocks, by command).
+            require(state_at(t.step(), dust).level() == (gap && i == 7 ? 2 : 14 - 2 * i),
+                    "comparator loses two points on each bite");
         }
     }
 }

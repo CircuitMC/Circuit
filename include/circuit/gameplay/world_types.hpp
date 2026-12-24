@@ -2100,6 +2100,10 @@ struct Entity : EntityHeader {
             return false;
         if (matches_kind() && animal_species(kind) && animal().fixed_wound() && rules != contracts::portal_rules)
             return false;
+        // What boats, slime blocks and pistons do to an animal that stands still.
+        if (matches_kind() && animal_species(kind) && rules != contracts::portal_rules &&
+            (velocity != contracts::Vec3{} || fall_distance || piston_push != contracts::Vec3{}))
+            return false;
         if (kind == EntityKind::pig && rules != contracts::portal_rules) return false;
         if (kind == EntityKind::sheep && matches_kind() && (animal().sheared || animal().wool_color) &&
             rules != contracts::portal_rules)

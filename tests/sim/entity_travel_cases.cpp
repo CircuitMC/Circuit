@@ -324,7 +324,9 @@ CIRCUIT_TEST("a boat takes both its riders along and they have no cooldown of th
                 "still seated");
         for (auto id : {51, 52}) {
             const auto* rider = find(state, to, id);
-            require(rider->position == Vec3{hull->position.x, hull->position.y + .1875, hull->position.z} &&
+            // Two riders sit before and behind the middle (boat_kinds); the boat looks along z.
+            const double ahead = id == 51 ? .2f : -.6f;
+            require(rider->position == Vec3{hull->position.x, hull->position.y + .1875, hull->position.z + ahead} &&
                     !rider->gateway_wait, "on the seat without a cooldown");
         }
         trial.open(state);
