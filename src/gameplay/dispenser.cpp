@@ -51,6 +51,7 @@
 #include "firework.hpp"
 #include "item_wear.hpp"
 #include "shearing.hpp"
+#include "sensor.hpp"
 #include <algorithm>
 #include <circuit/gameplay/equip_use.hpp>
 #include <circuit/gameplay/equipment.hpp>
@@ -479,6 +480,7 @@ void dispense_container(RuleContext& ctx, BlockPos pos, Direction facing, std::s
         if (*filled == items::powder_snow_bucket)
             ctx.record(TraceKind::level_event, front, 2001, target.raw());
         (void)take_fluid(ctx, front);
+        vibration::block(ctx, vibration::Event::fluid_pickup, front);
         return exchange(back);
     }
     const ItemStack empty{items::bucket, 1};
@@ -517,6 +519,7 @@ void dispense_container(RuleContext& ctx, BlockPos pos, Direction facing, std::s
     else {
         if (!pour_fluid(ctx, front, lava)) return;
         cue(front, lava ? pour_lava : pour_water);
+        vibration::block(ctx, vibration::Event::fluid_place, front);
     }
     exchange(empty);
 }
@@ -704,6 +707,7 @@ void dispense_box(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t 
     }
     set_block(ctx, front, state);
     if (contents) fill_container(ctx, front, *contents);
+    vibration::block(ctx, vibration::Event::block_place, front);
     ctx.record(TraceKind::dispenser_action, front, std::to_underlying(contracts::DispenserAction::place_shulker));
     set_slot(ctx, pos, slot, less_one(stack));
     dispensed(ctx, pos, facing);
@@ -718,6 +722,7 @@ void dispense_from(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t
         if (const auto color = shulker_box_color(stack.item)) return dispense_box(ctx, pos, facing, slot, stack, *color);
         if (spawn_egg_kind(stack.item)) {
             if (dispense_egg(ctx, front, facing, stack)) {
+                vibration::block(ctx, vibration::Event::entity_place, pos);
                 set_slot(ctx, pos, slot, less_one(stack));
                 dispensed(ctx, pos, facing);
             }
@@ -877,6 +882,9 @@ void tick_dispenser(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (!chosen) {
         if (ctx.bundle().rules->id == contracts::portal_rules)
             ctx.record(TraceKind::level_event, pos, 1001, 0);
+        // A dispenser with nothing in it is heard, a dropper is not
+        // (sensor_sources, sensor_machines).
+        if (s.variant() != 1) vibration::block(ctx, vibration::Event::block_activate, pos);
         return;
     }
     const auto stack = be->slots[*chosen];

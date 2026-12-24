@@ -102,7 +102,7 @@ contracts::Result<std::function<void()>> plan_projectile_summon(RuleContext& ctx
         ball.position = c.position;
         ball.velocity = c.velocity;
         ball.on_ground = state.on_ground;
-        ball.seeded = true;
+        ball.seeded = true; // for the checks below; its id seeds it as it spawns
         const auto& d = *state.directional;
         auto& f = ball.fireball();
         f.owner = {d.owner_high, d.owner_low};
@@ -124,9 +124,10 @@ contracts::Result<std::function<void()>> plan_projectile_summon(RuleContext& ctx
             entity_payload_fault(ball)) return std::unexpected(ErrorCode::invalid_argument);
         if (!ball.has_active_kind(ctx.bundle().rules->id) || !ctx.final_ids() || !ctx.can_spawn_linked(1))
             return std::unexpected(ErrorCode::not_usable);
+        // Its random is its own, as every entity's: the level's is not drawn
+        // (push_head, lift_kinds).
         return [&ctx, ball = std::move(ball)]() mutable {
-            LevelRandom random(ctx.random_draws([](LevelRandom& stream) { return stream.next_long(); }));
-            keep_random(ball, random);
+            ball.seeded = false;
             record_spawn(ctx, ctx.spawn_entity(ball), ball);
         };
     }
@@ -171,8 +172,6 @@ contracts::Result<std::function<void()>> plan_projectile_summon(RuleContext& ctx
     if (!tags || !e.set_projectile_tags(std::move(*tags)) || entity_payload_fault(e))
         return std::unexpected(ErrorCode::invalid_argument);
     return [&ctx, e = std::move(e)]() mutable {
-        LevelRandom random(ctx.random_draws([](LevelRandom& stream) { return stream.next_long(); }));
-        keep_random(e, random);
         record_spawn(ctx, ctx.spawn_entity(e), e);
     };
 }

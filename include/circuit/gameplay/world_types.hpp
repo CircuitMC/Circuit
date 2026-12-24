@@ -410,6 +410,13 @@ struct EntityHeader {
     // seeds it (the official servers seed it from the clock), an item's after
     // the two floats it drew when it was made.
     bool seeded{};
+    // Whether an item moved through blocks in its last tick, out of one it was
+    // in; pistons then push it through them too in the same tick. It means
+    // nothing between ticks: neither saved nor compared.
+    struct Passing {
+        bool on{};
+        bool operator==(const Passing&) const noexcept { return true; }
+    } passing{};
     std::uint64_t own_random{};
     // How far pistons have pushed it in the tick `piston_tick` (at most 0.51
     // on each axis in one tick).
@@ -1563,10 +1570,12 @@ struct AnimalPayload {
                (variant == contracts::AnimalVariant::temperate || kind == EntityKind::chicken ||
                 kind == EntityKind::cow || kind == EntityKind::pig);
     }
-    [[nodiscard]] bool valid_snow_contact(EntityKind kind, contracts::Vec3 velocity) const noexcept {
+    [[nodiscard]] bool valid_snow_contact(EntityKind kind) const noexcept {
         if (!snow_contact) return true;
         if (injury.hurt_time || injury.dead(kind) || *snow_contact > 10) return false;
-        return *snow_contact || (fixed_profile() && !fixed_wound() && velocity != contracts::Vec3{});
+        // A seat or a piston can end the motion of a still animal; its next
+        // turn clears the contact.
+        return *snow_contact || (fixed_profile() && !fixed_wound());
     }
     bool operator==(const AnimalPayload&) const = default;
 };
@@ -1896,6 +1905,8 @@ struct Entity : EntityHeader {
         if ((animal_species(kind) || undead_family() || fish_family() || has_ground_body() ||
              kind == EntityKind::lightning_bolt || kind == EntityKind::end_crystal ||
              kind == EntityKind::ender_dragon || kind == EntityKind::ominous_item_spawner || kind == EntityKind::evoker_fangs || hanging_kind(kind) || exhibit_kind(kind) || kind == EntityKind::eye_of_ender ||
+             kind == EntityKind::firework_rocket || kind == EntityKind::trident || kind == EntityKind::ender_pearl ||
+             kind == EntityKind::splash || kind == EntityKind::experience_bottle || kind == EntityKind::egg ||
              directional_projectile()) && !seeded) {
             own_random = animal::birth_random(id);
             seeded = true;
@@ -2084,6 +2095,11 @@ struct Entity : EntityHeader {
     [[nodiscard]] bool may_spawn_ground(std::string_view rules) const noexcept {
         return rules == contracts::portal_rules && has_ground_body() && matches_kind();
     }
+    // An animal that boats, slime blocks or pistons moved, since v15.
+    [[nodiscard]] bool pushed_animal() const noexcept {
+        return matches_kind() && animal_species(kind) &&
+               (velocity != contracts::Vec3{} || fall_distance || piston_push != contracts::Vec3{});
+    }
     // Unversioned consumers, including Anvil export, only handle the original kinds.
     [[nodiscard]] bool has_active_kind(std::string_view rules = {}) const noexcept {
         if (in_transit() && (rules != contracts::portal_rules || !valid_transit())) return false;
@@ -2129,6 +2145,7 @@ struct Entity : EntityHeader {
             return false;
         if (matches_kind() && animal_species(kind) && animal().fixed_wound() && rules != contracts::portal_rules)
             return false;
+        if (rules != contracts::portal_rules && pushed_animal()) return false;
         if (kind == EntityKind::pig && rules != contracts::portal_rules) return false;
         if (kind == EntityKind::sheep && matches_kind() && (animal().sheared || animal().wool_color) &&
             rules != contracts::portal_rules)

@@ -34,7 +34,7 @@ Direction support_side(BlockState s) { return s.is(BlockType::coral_fan) ? Direc
 
 bool coral_supported(RuleContext& ctx, BlockPos pos, BlockState s) {
     const auto side = support_side(s);
-    return face_sturdy(ctx.block(pos.relative(side)), contracts::opposite(side));
+    return face_sturdy(ctx, ctx.block(pos.relative(side)), contracts::opposite(side));
 }
 
 void coral_placed(RuleContext& ctx, BlockPos pos, BlockState s) { schedule_death(ctx, pos, s); }

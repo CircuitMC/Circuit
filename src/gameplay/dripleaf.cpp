@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "sensor.hpp"
 
 // Big dripleaves tilting (both official servers; dripleaves): an entity on
 // the ground above three quarters of the leaf's height (y + 0.6875) tilts an
@@ -30,6 +31,7 @@ BlockState with_tilt(BlockState s, std::string_view tilt) {
 void set_tilt(RuleContext& ctx, BlockPos pos, BlockState s, std::string_view tilt, std::uint32_t next, bool sound) {
     set_block_quiet(ctx, pos, with_tilt(s, tilt));
     if (sound) (void)ctx.random_float(); // the sound's pitch
+    if (sound && tilt != "none") vibration::block(ctx, vibration::Event::block_change, pos); // sensor_works
     if (next > 0) schedule(ctx, TickList::block, pos, BlockType::other, next, 0);
 }
 

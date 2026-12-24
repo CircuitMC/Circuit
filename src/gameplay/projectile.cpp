@@ -3,6 +3,7 @@
 #include "campfire_use.hpp"
 #include "projectile_vibration.hpp"
 #include "body_candidates.hpp"
+#include "block_path.hpp"
 #include "dragon_hit.hpp"
 #include "dragon_parts.hpp"
 #include "pottery.hpp"
@@ -24,6 +25,7 @@
 #include "entity_travel.hpp"
 #include "internal.hpp"
 #include "precipitation.hpp"
+#include "piston_motion.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <algorithm>
 #include <cmath>
@@ -79,14 +81,22 @@ void remove(RuleContext& ctx, EntityId id, Vec3 at, RemovalReason reason) {
 }
 
 // Whether any block's collision shape meets the box.
-bool touches_blocks(RuleContext& ctx, const physics::Aabb& box) {
-    for (auto x = static_cast<std::int32_t>(std::floor(box.min_x)); x <= static_cast<std::int32_t>(std::floor(box.max_x)); ++x)
-        for (auto y = static_cast<std::int32_t>(std::floor(box.min_y)); y <= static_cast<std::int32_t>(std::floor(box.max_y)); ++y)
-            for (auto z = static_cast<std::int32_t>(std::floor(box.min_z)); z <= static_cast<std::int32_t>(std::floor(box.max_z)); ++z) {
+bool touches_blocks(RuleContext& ctx, const physics::Aabb& box, std::optional<BlockPos> mover) {
+    std::vector<registry::Box> room;
+    // What moves in a neighboring cell can still reach into these
+    // (carry_honey_b).
+    const int far = ctx.bundle().rules->id == contracts::portal_rules ? 1 : 0;
+    const auto low = contracts::block_of({box.min_x, box.min_y, box.min_z}), high = contracts::block_of({box.max_x, box.max_y, box.max_z});
+    for (auto x = low.x - far; x <= high.x + far; ++x)
+        for (auto y = low.y - far; y <= high.y + far; ++y)
+            for (auto z = low.z - far; z <= high.z + far; ++z) {
                 if (!ctx.world().contains_y(y)) continue;
                 const auto s = ctx.block({x, y, z});
+                const bool beside = x < low.x || x > high.x || y < low.y || y > high.y || z < low.z || z > high.z;
+                if (beside && !s.is(BlockType::moving_piston)) continue;
+                if (mover && s.is(BlockType::moving_piston) && moves_along(ctx, *mover, {x, y, z})) continue;
                 if (s.is_unloaded()) return true;
-                for (const auto& b : physics::collision_boxes(s, {x, y, z}, ctx.bundle()))
+                for (const auto& b : boxes_struck(ctx, {x, y, z}, s, room))
                     if (physics::Aabb{x + b.min_x, y + b.min_y, z + b.min_z, x + b.max_x, y + b.max_y, z + b.max_z}.intersects(box)) return true;
             }
     return false;
@@ -373,8 +383,9 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
     // An arrow inside the collision shape of its cell's block is stuck in it.
     if (const auto cell = contracts::block_of(e.position); !e.arrow().in_ground && ctx.world().contains_y(cell.y)) {
         const auto s = ctx.block(cell);
+        std::vector<registry::Box> room;
         if (!s.is_unloaded())
-            for (const auto& b : physics::collision_boxes(s, cell, ctx.bundle())) {
+            for (const auto& b : boxes_struck(ctx, cell, s, room)) {
                 const auto& p = e.position;
                 if (p.x >= cell.x + b.min_x && p.x < cell.x + b.max_x && p.y >= cell.y + b.min_y && p.y < cell.y + b.max_y
                     && p.z >= cell.z + b.min_z && p.z < cell.z + b.max_z) {
@@ -444,6 +455,7 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
     const auto hit = flight_stop(ctx, start, to);
     if (launch)
         vibration::Projectile{e.uuid, shot->player_owner(), shot->mob_owner()}.launch(ctx, hit ? hit->at : to);
+    else if (!shot && e.tick_count == 1) vibration::Projectile{e.uuid, {}, {}}.launch(ctx, hit ? hit->at : to); // sensor_sources
     const auto result = impacts(ctx, id, e, hit ? hit->fraction : 1.0, to);
     if (result == Flight::removed) return;
     auto& live = *ctx.entity(id);
@@ -490,6 +502,13 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
                 active->recorded_air = false;
             }
         }
+        // The pitch of its impact is the first draw of its own random, sound
+        // or not (lift_kinds_b).
+        if (ctx.bundle().rules->id == contracts::portal_rules) {
+            auto random = own_random(live);
+            (void)random.next_float();
+            keep_random(live, random);
+        }
         const bool burning = live.arrow().fire > 0;
         entity::Uuid archer{};
         if (const auto& shot = live.arrow().shot) {
@@ -513,7 +532,17 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
     }
     // A shot that a portal takes away keeps the speed it arrived with.
     if (!travel::leaving(ctx, live, start, to)) {
-        const double drag = in_water ? static_cast<double>(0.6f) : static_cast<double>(0.99f);
+        double drag = in_water ? static_cast<double>(0.6f) : static_cast<double>(0.99f);
+        if (ctx.bundle().rules->id == contracts::portal_rules) {
+            // Water slows it before a column lifts it, air only after
+            // (inside_blocks_b).
+            if (in_water) {
+                live.velocity = {live.velocity.x * drag, live.velocity.y * drag, live.velocity.z * drag};
+                drag = 1.0;
+            }
+            lift_in_columns(ctx, start, to, live.velocity, .5, .5, false);
+            (void)slide_on_honey(ctx, live, start, to, live.velocity, .5, .5, false);
+        }
         live.velocity = {live.velocity.x * drag, live.velocity.y * drag - arrow_gravity, live.velocity.z * drag};
     }
     burn(to);
@@ -555,7 +584,16 @@ void run_firework(RuleContext& ctx, EntityId id, Entity& e) {
     } else {
         if (!rocket.angled) {
             const auto limit = [](double value) { return std::clamp(value, -max_entity_speed, max_entity_speed); };
-            e.velocity = {limit(1.15 * e.velocity.x), limit(e.velocity.y + .04), limit(1.15 * e.velocity.z)};
+            // It gains no speed against a wall that stopped it in its last
+            // tick, which is one it still leans on (honey_slides).
+            double gain = 1.15;
+            if (ctx.bundle().rules->id == contracts::portal_rules && e.tick_count > 1 && (e.velocity.x != 0. || e.velocity.z != 0.)) {
+                auto ahead = start, unused = e.velocity;
+                const Vec3 sideways{e.velocity.x, 0., e.velocity.z};
+                (void)move_entity_by(ctx, ahead, unused, sideways, .25, .25, &e);
+                if (std::abs(ahead.x - start.x - sideways.x) > 1.e-5 || std::abs(ahead.z - start.z - sideways.z) > 1.e-5) gain = 1.;
+            }
+            e.velocity = {limit(gain * e.velocity.x), limit(e.velocity.y + .04), limit(gain * e.velocity.z)};
         }
         const auto v = e.velocity;
         const Vec3 end{start.x + v.x, start.y + v.y, start.z + v.z};
@@ -630,6 +668,7 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
     const auto kind = e.kind;
     const auto thrower = thrown ? thrown->owner : contracts::PlayerKey{};
     const bool mob = caster != entity::Uuid{};
+    if (!thrown && e.tick_count == 1) vibration::Projectile{e.uuid, {}, {}}.launch(ctx, hit ? hit->at : to); // sensor_works
     if (thrown) {
         const bool tracked = mob || (splash && e.splash().lingering);
         if ((thrown->ownerless || tracked) ? !thrown->launched : e.tick_count == 1)

@@ -67,6 +67,8 @@ struct StrictLevel {
         return kind == gameplay::EntityKind::warden ? &wardens : kind == gameplay::EntityKind::villager ? &villagers : nullptr;
     }
     [[nodiscard]] std::vector<EntityId> in_cells(const std::set<EntityId>& ids, BlockPos low, BlockPos high) const;
+    std::map<ChunkPos, std::set<EntityId>> boats; // by column, suspended ones too
+    void drop_boat(ChunkPos pos, EntityId id);
     std::map<PlayerKey, EntityId> lines;
     std::map<EntityId, EntityId> riders;
     std::map<entity::Uuid, EntityId> shooters; // potential projectile owners, including suspended columns
@@ -385,6 +387,7 @@ private:
     std::vector<EntityId> entities_in_cells(BlockPos low, BlockPos high) override;
     std::vector<EntityId> villagers_in_cells(BlockPos low, BlockPos high) override;
     std::vector<EntityId> warden_listeners(BlockPos low, BlockPos high) override;
+    std::vector<EntityId> boats_in_cells(BlockPos low, BlockPos high) override;
     const Entity* peek_entity(EntityId id) override { return active().find(id); }
     EntityId vehicle_of(EntityId passenger) override {
         const auto& rides = active().riders;

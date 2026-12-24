@@ -2,6 +2,7 @@
 #include "growth.hpp"
 #include "internal.hpp"
 #include "precipitation.hpp"
+#include "sensor.hpp"
 #include "splash_contact.hpp"
 #include <circuit/gameplay/item_resistance.hpp>
 #include <algorithm>
@@ -304,6 +305,7 @@ void ignite_blast_cell(RuleContext& ctx, BlockPos pos) {
 bool dispense_fire(RuleContext& ctx, BlockPos front) {
     if (const auto fire = fire_to_set(ctx, front)) {
         set_block(ctx, front, *fire);
+        vibration::block(ctx, vibration::Event::block_place, front); // sensor_machines
         return true;
     }
     if (const auto s = ctx.block(front); lightable(s)) {
@@ -440,8 +442,10 @@ void fire_placed(RuleContext& ctx, BlockPos pos, BlockState s, BlockState previo
 }
 
 void fire_shape_update(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (!stays(ctx, pos, s)) set_block(ctx, pos, blocks::air());
-    else if (is_fire(s)) set_block_quiet(ctx, pos, fire_of_age(ctx, pos, age_of(s)));
+    if (!stays(ctx, pos, s)) {
+        set_block(ctx, pos, blocks::air());
+        vibration::block(ctx, vibration::Event::block_destroy, pos); // sensor_breaks
+    } else if (is_fire(s)) set_block_quiet(ctx, pos, fire_of_age(ctx, pos, age_of(s)));
 }
 
 // The biomes of the official tag worldgen/biome/increased_fire_burnout, the

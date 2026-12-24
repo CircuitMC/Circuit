@@ -3,6 +3,7 @@
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/contracts/replay.hpp>
+#include <circuit/gameplay/animal.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/throwable.hpp>
@@ -63,6 +64,13 @@ SummonEntity summon(std::string_view name, int protocol, double x) {
     return result;
 }
 
+// Its id gives an entity its random stream; a snowball's or an arrow's starts
+// at its first draw.
+bool own_stream(const Entity& e) {
+    if (e.kind == EntityKind::snowball || e.kind == EntityKind::arrow) return !e.seeded;
+    return e.seeded && e.own_random == circuit::gameplay::animal::birth_random(e.id);
+}
+
 const SnowballThrow& launch_data(const Entity& e) {
     return (e.kind == EntityKind::snowball ? e.snowball().thrown :
             e.kind == EntityKind::egg ? e.egg().thrown :
@@ -93,7 +101,7 @@ CIRCUIT_TEST("ownerless summon records share the dispenser bodies and advance fr
                 const auto& c = circuit::contracts::get<SummonEntity>(commands[i]);
                 const auto& e = state.level(level).entities.at(i);
                 const auto at = lane.strict->appearance(level, e.id);
-                require(at && at == lane.oracle->appearance(level, e.id) && at->seeded &&
+                require(at && at == lane.oracle->appearance(level, e.id) && own_stream(*at) &&
                         at->position == c.position && at->velocity == c.velocity &&
                         std::ranges::equal(at->projectile_tags().values(), c.projectile->tags),
                         "the appearance precedes movement and retains all tags");
@@ -181,7 +189,7 @@ CIRCUIT_TEST("summon keeps independent clocks for arrows, tridents and rockets t
             require(bodies.size() == 5, "the four kinds appear in the command dimension");
             const auto born = [&](std::size_t i) {
                 const auto entity = lane.strict->appearance(level, bodies.at(i).id);
-                require(entity && entity == lane.oracle->appearance(level, bodies.at(i).id) && entity->seeded &&
+                require(entity && entity == lane.oracle->appearance(level, bodies.at(i).id) && own_stream(*entity) &&
                         std::ranges::equal(entity->projectile_tags().values(), arrow.projectile->tags),
                         "ownerless birth retains tags and a private stream");
                 return entity.value();

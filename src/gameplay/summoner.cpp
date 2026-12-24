@@ -22,7 +22,7 @@ bool surface(RuleContext& ctx, Vec3& point, double bottom) {
     for (; at.y >= std::floor(bottom) - 1.; --at.y) {
         if (!shape.contains_y(at.y - 1)) continue;
         const auto below = ctx.block(at.relative(Direction::down));
-        if (below.is_unloaded() || !face_sturdy(below, Direction::up)) continue;
+        if (below.is_unloaded() || !face_sturdy(ctx, below, Direction::up)) continue;
         // The highest block still carries a fang.
         const auto state = shape.contains_y(at.y) ? ctx.block(at) : blocks::air();
         if (state.is_unloaded()) return false;

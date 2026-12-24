@@ -301,6 +301,13 @@ public:
     virtual std::vector<EntityId> entities_in_cells(BlockPos low, BlockPos high) = 0;
     // Same cell bounds, visibility and ID order, restricted to wardens.
     virtual std::vector<EntityId> warden_listeners(BlockPos, BlockPos) = 0;
+    // Same cell bounds, visibility and ID order, restricted to boats: every
+    // item and orb at rest asks for them in every tick.
+    virtual std::vector<EntityId> boats_in_cells(BlockPos low, BlockPos high) {
+        auto ids = entities_in_cells(low, high);
+        std::erase_if(ids, [&](EntityId id) { return peek_entity(id)->kind != EntityKind::boat; });
+        return ids;
+    }
     virtual const Entity* peek_entity(EntityId id) = 0;
     // The same for villagers. An executor may keep an index of them.
     virtual std::vector<EntityId> villagers_in_cells(BlockPos low, BlockPos high) {

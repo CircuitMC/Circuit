@@ -14,7 +14,8 @@
     "trace/tnt_duper_edges",
     "trace/tnt_duper_corners",
     "trace/tnt_duper_wall",
-    "trace/tnt_duper_reload"
+    "trace/tnt_duper_reload",
+    "machine/carried_machines"
   ],
   "deviations": [
     "only the Mytteri push duper is established; other designs are untested"

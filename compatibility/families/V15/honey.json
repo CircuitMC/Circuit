@@ -11,10 +11,14 @@
     "trace/honey_basics",
     "trace/honey_slide",
     "trace/honey_entry",
-    "trace/honey_more"
+    "trace/honey_more",
+    "machine/carry_honey_a",
+    "machine/carry_honey_b",
+    "machine/honey_slides",
+    "machine/low_floors",
+    "machine/floor_reach",
+    "machine/floor_edges_a",
+    "machine/hollow_blocks_move"
   ],
-  "deviations": [
-    "entities other than items and primed TNT do not slide down honey"
-  ],
-  "note": "Sticky in piston structures but not to slime; slows what moves on it to 40%; items and primed TNT slide down its sides; moving sideways it carries what stands on it"
+  "note": "Sticky in piston structures but not to slime; slows what moves on it to 40%, within the reach each kind has below itself; every kind of body slides down its sides; moving sideways it carries what stands on it"
 }

@@ -3766,7 +3766,7 @@ bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& p
     if (!payload.valid_variant(kind)) return false;
     if (const auto& r = payload.pig.read(); r.active() && (kind != EntityKind::pig || !r.valid() ||
         (r.rider != contracts::PlayerKey{} && (payload.timers.age < 0 || payload.injury.dead(kind))))) return false;
-    if (!payload.valid_snow_contact(kind, e.velocity)) return false;
+    if (!payload.valid_snow_contact(kind)) return false;
     if (payload.fixed_profile()) {
         if (payload.injury.active() && !payload.fixed_wound()) return false;
         if (!payload.injury.valid(kind) || payload.timers.arrow_fire > max_creature_fire) return false;
@@ -3780,12 +3780,15 @@ bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& p
         return animal::valid_breeding_activity(e, payload, traits.floating);
     }
     const auto species = *animal_species(kind);
-    const bool motion = (traits.held_motion || payload.fixed_motion()) ? valid_velocity(e.velocity) : e.velocity == Vec3{};
+    // One that stands still keeps the speed that a slime block or a boat gave
+    // it, and the depth a piston has lowered it by (push_slime, lift_kinds).
+    const bool motion = valid_velocity(e.velocity);
     if (traits.held_motion) {
-        if (payload.no_gravity && e.velocity == Vec3{} && !e.fall_distance) return false;
+        // A piston, a wall or a seat can take its motion after its turn; the
+        // next one ends the state.
         if (!std::isfinite(e.fall_distance) || e.fall_distance < 0) return false;
-    } else if (!payload.no_gravity || e.fall_distance) return false;
-    return e.seeded && motion && !e.piston_tick && e.piston_push == Vec3{} &&
+    } else if (!payload.no_gravity || !std::isfinite(e.fall_distance) || e.fall_distance < 0) return false;
+    return e.seeded && motion && contracts::finite(e.piston_push) &&
            animal::valid({species, payload.timers, e.own_random});
 }
 } // namespace

@@ -18,7 +18,7 @@ void portal_random_tick(RuleContext& ctx, contracts::BlockPos at) {
     if (ctx.random_int(odds) >= static_cast<int>(ctx.difficulty())) return;
     auto feet = at;
     while (ctx.world().contains_y(feet.y) && is_nether_portal(ctx.block(feet))) --feet.y;
-    if (!ctx.world().contains_y(feet.y) || !face_sturdy(ctx.block(feet), contracts::Direction::up) ||
+    if (!ctx.world().contains_y(feet.y) || !face_sturdy(ctx, ctx.block(feet), contracts::Direction::up) ||
         !ctx.final_ids() || !ctx.can_spawn_linked(1)) return;
     Entity piglin{EntityKind::zombified_piglin};
     piglin.position = {feet.x + .5, feet.y + 1., feet.z + .5};

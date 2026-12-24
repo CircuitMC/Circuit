@@ -7,6 +7,7 @@
 #include "../gameplay/monster_spawn.hpp"
 #include <circuit/gameplay/biome_zoom.hpp>
 #include <algorithm>
+#include <iterator>
 #include "../gameplay/player_travel.hpp"
 #include <circuit/gameplay/rules.hpp>
 
@@ -370,6 +371,24 @@ std::vector<EntityId> StrictLevel::in_cells(const std::set<EntityId>& ids, Block
     return result;
 }
 
+std::vector<EntityId> StrictWorld::boats_in_cells(BlockPos low, BlockPos high) {
+    std::vector<EntityId> result;
+    const auto& level = active();
+    if (level.boats.empty()) return result;
+    const auto from = chunk_of(low), to = chunk_of(high);
+    for (int x = from.x; x <= to.x; ++x)
+        for (int z = from.z; z <= to.z; ++z)
+            if (const auto it = level.boats.find({x, z}); it != level.boats.end())
+                std::ranges::copy(level.in_cells(it->second, low, high), std::back_inserter(result));
+    std::ranges::sort(result);
+    return result;
+}
+
+void StrictLevel::drop_boat(ChunkPos pos, EntityId id) {
+    const auto it = boats.find(pos);
+    if (it != boats.end() && it->second.erase(id) && it->second.empty()) boats.erase(it);
+}
+
 EntityId StrictWorld::spawn_entity(const Entity& prototype) {
     return enter_entity(prototype, false);
 }
@@ -387,6 +406,7 @@ EntityId StrictWorld::enter_entity(const Entity& prototype, bool returning) {
     ++header.next_entity_id;
     lv.by_id.emplace(e.id, &e);
     if (auto* list = lv.listed(e.kind)) list->insert(e.id);
+    if (e.kind == gameplay::EntityKind::boat) lv.boats[c].insert(e.id);
     if (e.kind == gameplay::EntityKind::fishing_bobber &&
         !lv.lines.emplace(e.fishing().owner, e.id).second) throw std::logic_error("strict: duplicate fishing line");
     if (gameplay::indexed_actor(e) && e.uuid != entity::Uuid{} &&
@@ -409,6 +429,10 @@ void StrictWorld::relocate_entity(EntityId id, contracts::Vec3 position) {
         if (it == src.end()) throw std::logic_error("strict: inconsistent entity index");
         dst.push_back(std::move(*it));
         src.erase(it);
+        if (e->kind == gameplay::EntityKind::boat) {
+            lv.drop_boat(from, id);
+            lv.boats[to].insert(id);
+        }
         lv.update_activity(from);
         lv.update_activity(to);
     }
@@ -440,6 +464,7 @@ void StrictWorld::detach_entity(EntityId id, bool release_uuid) {
         }
     }
     if (auto* list = lv.listed(node.mapped()->kind)) list->erase(id);
+    if (node.mapped()->kind == gameplay::EntityKind::boat) lv.drop_boat(owner(*node.mapped()), id);
     if (node.mapped()->kind == gameplay::EntityKind::ender_pearl) lv.pearls.erase(id);
     if (node.mapped()->kind == gameplay::EntityKind::fishing_bobber)
         lv.lines.erase(node.mapped()->fishing().owner);

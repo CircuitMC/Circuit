@@ -1,0 +1,2283 @@
+circuit-trace 2
+title Blocks and slime blocks lift one entity of each kind
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms piston vehicle item_entity
+area 0 0 0 12 14 46
+ticks 40
+changes ordered
+entities observed
+rng observed
+
+at 0 set 0 0 0 minecraft:obsidian
+at 0 set 0 0 1 minecraft:obsidian
+at 0 set 0 0 2 minecraft:obsidian
+at 0 set 0 0 3 minecraft:obsidian
+at 0 set 0 0 4 minecraft:obsidian
+at 0 set 0 0 5 minecraft:obsidian
+at 0 set 0 0 6 minecraft:obsidian
+at 0 set 0 0 7 minecraft:obsidian
+at 0 set 0 0 8 minecraft:obsidian
+at 0 set 0 0 9 minecraft:obsidian
+at 0 set 0 0 10 minecraft:obsidian
+at 0 set 0 0 11 minecraft:obsidian
+at 0 set 0 0 12 minecraft:obsidian
+at 0 set 0 0 13 minecraft:obsidian
+at 0 set 0 0 14 minecraft:obsidian
+at 0 set 0 0 15 minecraft:obsidian
+at 0 set 0 0 16 minecraft:obsidian
+at 0 set 0 0 17 minecraft:obsidian
+at 0 set 0 0 18 minecraft:obsidian
+at 0 set 0 0 19 minecraft:obsidian
+at 0 set 0 0 20 minecraft:obsidian
+at 0 set 0 0 21 minecraft:obsidian
+at 0 set 0 0 22 minecraft:obsidian
+at 0 set 0 0 23 minecraft:obsidian
+at 0 set 0 0 24 minecraft:obsidian
+at 0 set 0 0 25 minecraft:obsidian
+at 0 set 0 0 26 minecraft:obsidian
+at 0 set 0 0 27 minecraft:obsidian
+at 0 set 0 0 28 minecraft:obsidian
+at 0 set 0 0 29 minecraft:obsidian
+at 0 set 0 0 30 minecraft:obsidian
+at 0 set 0 0 31 minecraft:obsidian
+at 0 set 0 0 32 minecraft:obsidian
+at 0 set 0 0 33 minecraft:obsidian
+at 0 set 0 0 34 minecraft:obsidian
+at 0 set 0 0 35 minecraft:obsidian
+at 0 set 0 0 36 minecraft:obsidian
+at 0 set 0 0 37 minecraft:obsidian
+at 0 set 0 0 38 minecraft:obsidian
+at 0 set 0 0 39 minecraft:obsidian
+at 0 set 0 0 40 minecraft:obsidian
+at 0 set 0 0 41 minecraft:obsidian
+at 0 set 0 0 42 minecraft:obsidian
+at 0 set 0 0 43 minecraft:obsidian
+at 0 set 0 0 44 minecraft:obsidian
+at 0 set 0 0 45 minecraft:obsidian
+at 0 set 0 0 46 minecraft:obsidian
+at 0 set 1 0 0 minecraft:obsidian
+at 0 set 1 0 1 minecraft:obsidian
+at 0 set 1 0 2 minecraft:obsidian
+at 0 set 1 0 3 minecraft:obsidian
+at 0 set 1 0 4 minecraft:obsidian
+at 0 set 1 0 5 minecraft:obsidian
+at 0 set 1 0 6 minecraft:obsidian
+at 0 set 1 0 7 minecraft:obsidian
+at 0 set 1 0 8 minecraft:obsidian
+at 0 set 1 0 9 minecraft:obsidian
+at 0 set 1 0 10 minecraft:obsidian
+at 0 set 1 0 11 minecraft:obsidian
+at 0 set 1 0 12 minecraft:obsidian
+at 0 set 1 0 13 minecraft:obsidian
+at 0 set 1 0 14 minecraft:obsidian
+at 0 set 1 0 15 minecraft:obsidian
+at 0 set 1 0 16 minecraft:obsidian
+at 0 set 1 0 17 minecraft:obsidian
+at 0 set 1 0 18 minecraft:obsidian
+at 0 set 1 0 19 minecraft:obsidian
+at 0 set 1 0 20 minecraft:obsidian
+at 0 set 1 0 21 minecraft:obsidian
+at 0 set 1 0 22 minecraft:obsidian
+at 0 set 1 0 23 minecraft:obsidian
+at 0 set 1 0 24 minecraft:obsidian
+at 0 set 1 0 25 minecraft:obsidian
+at 0 set 1 0 26 minecraft:obsidian
+at 0 set 1 0 27 minecraft:obsidian
+at 0 set 1 0 28 minecraft:obsidian
+at 0 set 1 0 29 minecraft:obsidian
+at 0 set 1 0 30 minecraft:obsidian
+at 0 set 1 0 31 minecraft:obsidian
+at 0 set 1 0 32 minecraft:obsidian
+at 0 set 1 0 33 minecraft:obsidian
+at 0 set 1 0 34 minecraft:obsidian
+at 0 set 1 0 35 minecraft:obsidian
+at 0 set 1 0 36 minecraft:obsidian
+at 0 set 1 0 37 minecraft:obsidian
+at 0 set 1 0 38 minecraft:obsidian
+at 0 set 1 0 39 minecraft:obsidian
+at 0 set 1 0 40 minecraft:obsidian
+at 0 set 1 0 41 minecraft:obsidian
+at 0 set 1 0 42 minecraft:obsidian
+at 0 set 1 0 43 minecraft:obsidian
+at 0 set 1 0 44 minecraft:obsidian
+at 0 set 1 0 45 minecraft:obsidian
+at 0 set 1 0 46 minecraft:obsidian
+at 0 set 2 0 0 minecraft:obsidian
+at 0 set 2 0 1 minecraft:obsidian
+at 0 set 2 0 2 minecraft:obsidian
+at 0 set 2 0 3 minecraft:obsidian
+at 0 set 2 0 4 minecraft:obsidian
+at 0 set 2 0 5 minecraft:obsidian
+at 0 set 2 0 6 minecraft:obsidian
+at 0 set 2 0 7 minecraft:obsidian
+at 0 set 2 0 8 minecraft:obsidian
+at 0 set 2 0 9 minecraft:obsidian
+at 0 set 2 0 10 minecraft:obsidian
+at 0 set 2 0 11 minecraft:obsidian
+at 0 set 2 0 12 minecraft:obsidian
+at 0 set 2 0 13 minecraft:obsidian
+at 0 set 2 0 14 minecraft:obsidian
+at 0 set 2 0 15 minecraft:obsidian
+at 0 set 2 0 16 minecraft:obsidian
+at 0 set 2 0 17 minecraft:obsidian
+at 0 set 2 0 18 minecraft:obsidian
+at 0 set 2 0 19 minecraft:obsidian
+at 0 set 2 0 20 minecraft:obsidian
+at 0 set 2 0 21 minecraft:obsidian
+at 0 set 2 0 22 minecraft:obsidian
+at 0 set 2 0 23 minecraft:obsidian
+at 0 set 2 0 24 minecraft:obsidian
+at 0 set 2 0 25 minecraft:obsidian
+at 0 set 2 0 26 minecraft:obsidian
+at 0 set 2 0 27 minecraft:obsidian
+at 0 set 2 0 28 minecraft:obsidian
+at 0 set 2 0 29 minecraft:obsidian
+at 0 set 2 0 30 minecraft:obsidian
+at 0 set 2 0 31 minecraft:obsidian
+at 0 set 2 0 32 minecraft:obsidian
+at 0 set 2 0 33 minecraft:obsidian
+at 0 set 2 0 34 minecraft:obsidian
+at 0 set 2 0 35 minecraft:obsidian
+at 0 set 2 0 36 minecraft:obsidian
+at 0 set 2 0 37 minecraft:obsidian
+at 0 set 2 0 38 minecraft:obsidian
+at 0 set 2 0 39 minecraft:obsidian
+at 0 set 2 0 40 minecraft:obsidian
+at 0 set 2 0 41 minecraft:obsidian
+at 0 set 2 0 42 minecraft:obsidian
+at 0 set 2 0 43 minecraft:obsidian
+at 0 set 2 0 44 minecraft:obsidian
+at 0 set 2 0 45 minecraft:obsidian
+at 0 set 2 0 46 minecraft:obsidian
+at 0 set 3 0 0 minecraft:obsidian
+at 0 set 3 0 1 minecraft:obsidian
+at 0 set 3 0 2 minecraft:obsidian
+at 0 set 3 0 3 minecraft:obsidian
+at 0 set 3 0 4 minecraft:obsidian
+at 0 set 3 0 5 minecraft:obsidian
+at 0 set 3 0 6 minecraft:obsidian
+at 0 set 3 0 7 minecraft:obsidian
+at 0 set 3 0 8 minecraft:obsidian
+at 0 set 3 0 9 minecraft:obsidian
+at 0 set 3 0 10 minecraft:obsidian
+at 0 set 3 0 11 minecraft:obsidian
+at 0 set 3 0 12 minecraft:obsidian
+at 0 set 3 0 13 minecraft:obsidian
+at 0 set 3 0 14 minecraft:obsidian
+at 0 set 3 0 15 minecraft:obsidian
+at 0 set 3 0 16 minecraft:obsidian
+at 0 set 3 0 17 minecraft:obsidian
+at 0 set 3 0 18 minecraft:obsidian
+at 0 set 3 0 19 minecraft:obsidian
+at 0 set 3 0 20 minecraft:obsidian
+at 0 set 3 0 21 minecraft:obsidian
+at 0 set 3 0 22 minecraft:obsidian
+at 0 set 3 0 23 minecraft:obsidian
+at 0 set 3 0 24 minecraft:obsidian
+at 0 set 3 0 25 minecraft:obsidian
+at 0 set 3 0 26 minecraft:obsidian
+at 0 set 3 0 27 minecraft:obsidian
+at 0 set 3 0 28 minecraft:obsidian
+at 0 set 3 0 29 minecraft:obsidian
+at 0 set 3 0 30 minecraft:obsidian
+at 0 set 3 0 31 minecraft:obsidian
+at 0 set 3 0 32 minecraft:obsidian
+at 0 set 3 0 33 minecraft:obsidian
+at 0 set 3 0 34 minecraft:obsidian
+at 0 set 3 0 35 minecraft:obsidian
+at 0 set 3 0 36 minecraft:obsidian
+at 0 set 3 0 37 minecraft:obsidian
+at 0 set 3 0 38 minecraft:obsidian
+at 0 set 3 0 39 minecraft:obsidian
+at 0 set 3 0 40 minecraft:obsidian
+at 0 set 3 0 41 minecraft:obsidian
+at 0 set 3 0 42 minecraft:obsidian
+at 0 set 3 0 43 minecraft:obsidian
+at 0 set 3 0 44 minecraft:obsidian
+at 0 set 3 0 45 minecraft:obsidian
+at 0 set 3 0 46 minecraft:obsidian
+at 0 set 4 0 0 minecraft:obsidian
+at 0 set 4 0 1 minecraft:obsidian
+at 0 set 4 0 2 minecraft:obsidian
+at 0 set 4 0 3 minecraft:obsidian
+at 0 set 4 0 4 minecraft:obsidian
+at 0 set 4 0 5 minecraft:obsidian
+at 0 set 4 0 6 minecraft:obsidian
+at 0 set 4 0 7 minecraft:obsidian
+at 0 set 4 0 8 minecraft:obsidian
+at 0 set 4 0 9 minecraft:obsidian
+at 0 set 4 0 10 minecraft:obsidian
+at 0 set 4 0 11 minecraft:obsidian
+at 0 set 4 0 12 minecraft:obsidian
+at 0 set 4 0 13 minecraft:obsidian
+at 0 set 4 0 14 minecraft:obsidian
+at 0 set 4 0 15 minecraft:obsidian
+at 0 set 4 0 16 minecraft:obsidian
+at 0 set 4 0 17 minecraft:obsidian
+at 0 set 4 0 18 minecraft:obsidian
+at 0 set 4 0 19 minecraft:obsidian
+at 0 set 4 0 20 minecraft:obsidian
+at 0 set 4 0 21 minecraft:obsidian
+at 0 set 4 0 22 minecraft:obsidian
+at 0 set 4 0 23 minecraft:obsidian
+at 0 set 4 0 24 minecraft:obsidian
+at 0 set 4 0 25 minecraft:obsidian
+at 0 set 4 0 26 minecraft:obsidian
+at 0 set 4 0 27 minecraft:obsidian
+at 0 set 4 0 28 minecraft:obsidian
+at 0 set 4 0 29 minecraft:obsidian
+at 0 set 4 0 30 minecraft:obsidian
+at 0 set 4 0 31 minecraft:obsidian
+at 0 set 4 0 32 minecraft:obsidian
+at 0 set 4 0 33 minecraft:obsidian
+at 0 set 4 0 34 minecraft:obsidian
+at 0 set 4 0 35 minecraft:obsidian
+at 0 set 4 0 36 minecraft:obsidian
+at 0 set 4 0 37 minecraft:obsidian
+at 0 set 4 0 38 minecraft:obsidian
+at 0 set 4 0 39 minecraft:obsidian
+at 0 set 4 0 40 minecraft:obsidian
+at 0 set 4 0 41 minecraft:obsidian
+at 0 set 4 0 42 minecraft:obsidian
+at 0 set 4 0 43 minecraft:obsidian
+at 0 set 4 0 44 minecraft:obsidian
+at 0 set 4 0 45 minecraft:obsidian
+at 0 set 4 0 46 minecraft:obsidian
+at 0 set 5 0 0 minecraft:obsidian
+at 0 set 5 0 1 minecraft:obsidian
+at 0 set 5 0 2 minecraft:obsidian
+at 0 set 5 0 3 minecraft:obsidian
+at 0 set 5 0 4 minecraft:obsidian
+at 0 set 5 0 5 minecraft:obsidian
+at 0 set 5 0 6 minecraft:obsidian
+at 0 set 5 0 7 minecraft:obsidian
+at 0 set 5 0 8 minecraft:obsidian
+at 0 set 5 0 9 minecraft:obsidian
+at 0 set 5 0 10 minecraft:obsidian
+at 0 set 5 0 11 minecraft:obsidian
+at 0 set 5 0 12 minecraft:obsidian
+at 0 set 5 0 13 minecraft:obsidian
+at 0 set 5 0 14 minecraft:obsidian
+at 0 set 5 0 15 minecraft:obsidian
+at 0 set 5 0 16 minecraft:obsidian
+at 0 set 5 0 17 minecraft:obsidian
+at 0 set 5 0 18 minecraft:obsidian
+at 0 set 5 0 19 minecraft:obsidian
+at 0 set 5 0 20 minecraft:obsidian
+at 0 set 5 0 21 minecraft:obsidian
+at 0 set 5 0 22 minecraft:obsidian
+at 0 set 5 0 23 minecraft:obsidian
+at 0 set 5 0 24 minecraft:obsidian
+at 0 set 5 0 25 minecraft:obsidian
+at 0 set 5 0 26 minecraft:obsidian
+at 0 set 5 0 27 minecraft:obsidian
+at 0 set 5 0 28 minecraft:obsidian
+at 0 set 5 0 29 minecraft:obsidian
+at 0 set 5 0 30 minecraft:obsidian
+at 0 set 5 0 31 minecraft:obsidian
+at 0 set 5 0 32 minecraft:obsidian
+at 0 set 5 0 33 minecraft:obsidian
+at 0 set 5 0 34 minecraft:obsidian
+at 0 set 5 0 35 minecraft:obsidian
+at 0 set 5 0 36 minecraft:obsidian
+at 0 set 5 0 37 minecraft:obsidian
+at 0 set 5 0 38 minecraft:obsidian
+at 0 set 5 0 39 minecraft:obsidian
+at 0 set 5 0 40 minecraft:obsidian
+at 0 set 5 0 41 minecraft:obsidian
+at 0 set 5 0 42 minecraft:obsidian
+at 0 set 5 0 43 minecraft:obsidian
+at 0 set 5 0 44 minecraft:obsidian
+at 0 set 5 0 45 minecraft:obsidian
+at 0 set 5 0 46 minecraft:obsidian
+at 0 set 6 0 0 minecraft:obsidian
+at 0 set 6 0 1 minecraft:obsidian
+at 0 set 6 0 2 minecraft:obsidian
+at 0 set 6 0 3 minecraft:obsidian
+at 0 set 6 0 4 minecraft:obsidian
+at 0 set 6 0 5 minecraft:obsidian
+at 0 set 6 0 6 minecraft:obsidian
+at 0 set 6 0 7 minecraft:obsidian
+at 0 set 6 0 8 minecraft:obsidian
+at 0 set 6 0 9 minecraft:obsidian
+at 0 set 6 0 10 minecraft:obsidian
+at 0 set 6 0 11 minecraft:obsidian
+at 0 set 6 0 12 minecraft:obsidian
+at 0 set 6 0 13 minecraft:obsidian
+at 0 set 6 0 14 minecraft:obsidian
+at 0 set 6 0 15 minecraft:obsidian
+at 0 set 6 0 16 minecraft:obsidian
+at 0 set 6 0 17 minecraft:obsidian
+at 0 set 6 0 18 minecraft:obsidian
+at 0 set 6 0 19 minecraft:obsidian
+at 0 set 6 0 20 minecraft:obsidian
+at 0 set 6 0 21 minecraft:obsidian
+at 0 set 6 0 22 minecraft:obsidian
+at 0 set 6 0 23 minecraft:obsidian
+at 0 set 6 0 24 minecraft:obsidian
+at 0 set 6 0 25 minecraft:obsidian
+at 0 set 6 0 26 minecraft:obsidian
+at 0 set 6 0 27 minecraft:obsidian
+at 0 set 6 0 28 minecraft:obsidian
+at 0 set 6 0 29 minecraft:obsidian
+at 0 set 6 0 30 minecraft:obsidian
+at 0 set 6 0 31 minecraft:obsidian
+at 0 set 6 0 32 minecraft:obsidian
+at 0 set 6 0 33 minecraft:obsidian
+at 0 set 6 0 34 minecraft:obsidian
+at 0 set 6 0 35 minecraft:obsidian
+at 0 set 6 0 36 minecraft:obsidian
+at 0 set 6 0 37 minecraft:obsidian
+at 0 set 6 0 38 minecraft:obsidian
+at 0 set 6 0 39 minecraft:obsidian
+at 0 set 6 0 40 minecraft:obsidian
+at 0 set 6 0 41 minecraft:obsidian
+at 0 set 6 0 42 minecraft:obsidian
+at 0 set 6 0 43 minecraft:obsidian
+at 0 set 6 0 44 minecraft:obsidian
+at 0 set 6 0 45 minecraft:obsidian
+at 0 set 6 0 46 minecraft:obsidian
+at 0 set 7 0 0 minecraft:obsidian
+at 0 set 7 0 1 minecraft:obsidian
+at 0 set 7 0 2 minecraft:obsidian
+at 0 set 7 0 3 minecraft:obsidian
+at 0 set 7 0 4 minecraft:obsidian
+at 0 set 7 0 5 minecraft:obsidian
+at 0 set 7 0 6 minecraft:obsidian
+at 0 set 7 0 7 minecraft:obsidian
+at 0 set 7 0 8 minecraft:obsidian
+at 0 set 7 0 9 minecraft:obsidian
+at 0 set 7 0 10 minecraft:obsidian
+at 0 set 7 0 11 minecraft:obsidian
+at 0 set 7 0 12 minecraft:obsidian
+at 0 set 7 0 13 minecraft:obsidian
+at 0 set 7 0 14 minecraft:obsidian
+at 0 set 7 0 15 minecraft:obsidian
+at 0 set 7 0 16 minecraft:obsidian
+at 0 set 7 0 17 minecraft:obsidian
+at 0 set 7 0 18 minecraft:obsidian
+at 0 set 7 0 19 minecraft:obsidian
+at 0 set 7 0 20 minecraft:obsidian
+at 0 set 7 0 21 minecraft:obsidian
+at 0 set 7 0 22 minecraft:obsidian
+at 0 set 7 0 23 minecraft:obsidian
+at 0 set 7 0 24 minecraft:obsidian
+at 0 set 7 0 25 minecraft:obsidian
+at 0 set 7 0 26 minecraft:obsidian
+at 0 set 7 0 27 minecraft:obsidian
+at 0 set 7 0 28 minecraft:obsidian
+at 0 set 7 0 29 minecraft:obsidian
+at 0 set 7 0 30 minecraft:obsidian
+at 0 set 7 0 31 minecraft:obsidian
+at 0 set 7 0 32 minecraft:obsidian
+at 0 set 7 0 33 minecraft:obsidian
+at 0 set 7 0 34 minecraft:obsidian
+at 0 set 7 0 35 minecraft:obsidian
+at 0 set 7 0 36 minecraft:obsidian
+at 0 set 7 0 37 minecraft:obsidian
+at 0 set 7 0 38 minecraft:obsidian
+at 0 set 7 0 39 minecraft:obsidian
+at 0 set 7 0 40 minecraft:obsidian
+at 0 set 7 0 41 minecraft:obsidian
+at 0 set 7 0 42 minecraft:obsidian
+at 0 set 7 0 43 minecraft:obsidian
+at 0 set 7 0 44 minecraft:obsidian
+at 0 set 7 0 45 minecraft:obsidian
+at 0 set 7 0 46 minecraft:obsidian
+at 0 set 8 0 0 minecraft:obsidian
+at 0 set 8 0 1 minecraft:obsidian
+at 0 set 8 0 2 minecraft:obsidian
+at 0 set 8 0 3 minecraft:obsidian
+at 0 set 8 0 4 minecraft:obsidian
+at 0 set 8 0 5 minecraft:obsidian
+at 0 set 8 0 6 minecraft:obsidian
+at 0 set 8 0 7 minecraft:obsidian
+at 0 set 8 0 8 minecraft:obsidian
+at 0 set 8 0 9 minecraft:obsidian
+at 0 set 8 0 10 minecraft:obsidian
+at 0 set 8 0 11 minecraft:obsidian
+at 0 set 8 0 12 minecraft:obsidian
+at 0 set 8 0 13 minecraft:obsidian
+at 0 set 8 0 14 minecraft:obsidian
+at 0 set 8 0 15 minecraft:obsidian
+at 0 set 8 0 16 minecraft:obsidian
+at 0 set 8 0 17 minecraft:obsidian
+at 0 set 8 0 18 minecraft:obsidian
+at 0 set 8 0 19 minecraft:obsidian
+at 0 set 8 0 20 minecraft:obsidian
+at 0 set 8 0 21 minecraft:obsidian
+at 0 set 8 0 22 minecraft:obsidian
+at 0 set 8 0 23 minecraft:obsidian
+at 0 set 8 0 24 minecraft:obsidian
+at 0 set 8 0 25 minecraft:obsidian
+at 0 set 8 0 26 minecraft:obsidian
+at 0 set 8 0 27 minecraft:obsidian
+at 0 set 8 0 28 minecraft:obsidian
+at 0 set 8 0 29 minecraft:obsidian
+at 0 set 8 0 30 minecraft:obsidian
+at 0 set 8 0 31 minecraft:obsidian
+at 0 set 8 0 32 minecraft:obsidian
+at 0 set 8 0 33 minecraft:obsidian
+at 0 set 8 0 34 minecraft:obsidian
+at 0 set 8 0 35 minecraft:obsidian
+at 0 set 8 0 36 minecraft:obsidian
+at 0 set 8 0 37 minecraft:obsidian
+at 0 set 8 0 38 minecraft:obsidian
+at 0 set 8 0 39 minecraft:obsidian
+at 0 set 8 0 40 minecraft:obsidian
+at 0 set 8 0 41 minecraft:obsidian
+at 0 set 8 0 42 minecraft:obsidian
+at 0 set 8 0 43 minecraft:obsidian
+at 0 set 8 0 44 minecraft:obsidian
+at 0 set 8 0 45 minecraft:obsidian
+at 0 set 8 0 46 minecraft:obsidian
+at 0 set 9 0 0 minecraft:obsidian
+at 0 set 9 0 1 minecraft:obsidian
+at 0 set 9 0 2 minecraft:obsidian
+at 0 set 9 0 3 minecraft:obsidian
+at 0 set 9 0 4 minecraft:obsidian
+at 0 set 9 0 5 minecraft:obsidian
+at 0 set 9 0 6 minecraft:obsidian
+at 0 set 9 0 7 minecraft:obsidian
+at 0 set 9 0 8 minecraft:obsidian
+at 0 set 9 0 9 minecraft:obsidian
+at 0 set 9 0 10 minecraft:obsidian
+at 0 set 9 0 11 minecraft:obsidian
+at 0 set 9 0 12 minecraft:obsidian
+at 0 set 9 0 13 minecraft:obsidian
+at 0 set 9 0 14 minecraft:obsidian
+at 0 set 9 0 15 minecraft:obsidian
+at 0 set 9 0 16 minecraft:obsidian
+at 0 set 9 0 17 minecraft:obsidian
+at 0 set 9 0 18 minecraft:obsidian
+at 0 set 9 0 19 minecraft:obsidian
+at 0 set 9 0 20 minecraft:obsidian
+at 0 set 9 0 21 minecraft:obsidian
+at 0 set 9 0 22 minecraft:obsidian
+at 0 set 9 0 23 minecraft:obsidian
+at 0 set 9 0 24 minecraft:obsidian
+at 0 set 9 0 25 minecraft:obsidian
+at 0 set 9 0 26 minecraft:obsidian
+at 0 set 9 0 27 minecraft:obsidian
+at 0 set 9 0 28 minecraft:obsidian
+at 0 set 9 0 29 minecraft:obsidian
+at 0 set 9 0 30 minecraft:obsidian
+at 0 set 9 0 31 minecraft:obsidian
+at 0 set 9 0 32 minecraft:obsidian
+at 0 set 9 0 33 minecraft:obsidian
+at 0 set 9 0 34 minecraft:obsidian
+at 0 set 9 0 35 minecraft:obsidian
+at 0 set 9 0 36 minecraft:obsidian
+at 0 set 9 0 37 minecraft:obsidian
+at 0 set 9 0 38 minecraft:obsidian
+at 0 set 9 0 39 minecraft:obsidian
+at 0 set 9 0 40 minecraft:obsidian
+at 0 set 9 0 41 minecraft:obsidian
+at 0 set 9 0 42 minecraft:obsidian
+at 0 set 9 0 43 minecraft:obsidian
+at 0 set 9 0 44 minecraft:obsidian
+at 0 set 9 0 45 minecraft:obsidian
+at 0 set 9 0 46 minecraft:obsidian
+at 0 set 10 0 0 minecraft:obsidian
+at 0 set 10 0 1 minecraft:obsidian
+at 0 set 10 0 2 minecraft:obsidian
+at 0 set 10 0 3 minecraft:obsidian
+at 0 set 10 0 4 minecraft:obsidian
+at 0 set 10 0 5 minecraft:obsidian
+at 0 set 10 0 6 minecraft:obsidian
+at 0 set 10 0 7 minecraft:obsidian
+at 0 set 10 0 8 minecraft:obsidian
+at 0 set 10 0 9 minecraft:obsidian
+at 0 set 10 0 10 minecraft:obsidian
+at 0 set 10 0 11 minecraft:obsidian
+at 0 set 10 0 12 minecraft:obsidian
+at 0 set 10 0 13 minecraft:obsidian
+at 0 set 10 0 14 minecraft:obsidian
+at 0 set 10 0 15 minecraft:obsidian
+at 0 set 10 0 16 minecraft:obsidian
+at 0 set 10 0 17 minecraft:obsidian
+at 0 set 10 0 18 minecraft:obsidian
+at 0 set 10 0 19 minecraft:obsidian
+at 0 set 10 0 20 minecraft:obsidian
+at 0 set 10 0 21 minecraft:obsidian
+at 0 set 10 0 22 minecraft:obsidian
+at 0 set 10 0 23 minecraft:obsidian
+at 0 set 10 0 24 minecraft:obsidian
+at 0 set 10 0 25 minecraft:obsidian
+at 0 set 10 0 26 minecraft:obsidian
+at 0 set 10 0 27 minecraft:obsidian
+at 0 set 10 0 28 minecraft:obsidian
+at 0 set 10 0 29 minecraft:obsidian
+at 0 set 10 0 30 minecraft:obsidian
+at 0 set 10 0 31 minecraft:obsidian
+at 0 set 10 0 32 minecraft:obsidian
+at 0 set 10 0 33 minecraft:obsidian
+at 0 set 10 0 34 minecraft:obsidian
+at 0 set 10 0 35 minecraft:obsidian
+at 0 set 10 0 36 minecraft:obsidian
+at 0 set 10 0 37 minecraft:obsidian
+at 0 set 10 0 38 minecraft:obsidian
+at 0 set 10 0 39 minecraft:obsidian
+at 0 set 10 0 40 minecraft:obsidian
+at 0 set 10 0 41 minecraft:obsidian
+at 0 set 10 0 42 minecraft:obsidian
+at 0 set 10 0 43 minecraft:obsidian
+at 0 set 10 0 44 minecraft:obsidian
+at 0 set 10 0 45 minecraft:obsidian
+at 0 set 10 0 46 minecraft:obsidian
+at 0 set 11 0 0 minecraft:obsidian
+at 0 set 11 0 1 minecraft:obsidian
+at 0 set 11 0 2 minecraft:obsidian
+at 0 set 11 0 3 minecraft:obsidian
+at 0 set 11 0 4 minecraft:obsidian
+at 0 set 11 0 5 minecraft:obsidian
+at 0 set 11 0 6 minecraft:obsidian
+at 0 set 11 0 7 minecraft:obsidian
+at 0 set 11 0 8 minecraft:obsidian
+at 0 set 11 0 9 minecraft:obsidian
+at 0 set 11 0 10 minecraft:obsidian
+at 0 set 11 0 11 minecraft:obsidian
+at 0 set 11 0 12 minecraft:obsidian
+at 0 set 11 0 13 minecraft:obsidian
+at 0 set 11 0 14 minecraft:obsidian
+at 0 set 11 0 15 minecraft:obsidian
+at 0 set 11 0 16 minecraft:obsidian
+at 0 set 11 0 17 minecraft:obsidian
+at 0 set 11 0 18 minecraft:obsidian
+at 0 set 11 0 19 minecraft:obsidian
+at 0 set 11 0 20 minecraft:obsidian
+at 0 set 11 0 21 minecraft:obsidian
+at 0 set 11 0 22 minecraft:obsidian
+at 0 set 11 0 23 minecraft:obsidian
+at 0 set 11 0 24 minecraft:obsidian
+at 0 set 11 0 25 minecraft:obsidian
+at 0 set 11 0 26 minecraft:obsidian
+at 0 set 11 0 27 minecraft:obsidian
+at 0 set 11 0 28 minecraft:obsidian
+at 0 set 11 0 29 minecraft:obsidian
+at 0 set 11 0 30 minecraft:obsidian
+at 0 set 11 0 31 minecraft:obsidian
+at 0 set 11 0 32 minecraft:obsidian
+at 0 set 11 0 33 minecraft:obsidian
+at 0 set 11 0 34 minecraft:obsidian
+at 0 set 11 0 35 minecraft:obsidian
+at 0 set 11 0 36 minecraft:obsidian
+at 0 set 11 0 37 minecraft:obsidian
+at 0 set 11 0 38 minecraft:obsidian
+at 0 set 11 0 39 minecraft:obsidian
+at 0 set 11 0 40 minecraft:obsidian
+at 0 set 11 0 41 minecraft:obsidian
+at 0 set 11 0 42 minecraft:obsidian
+at 0 set 11 0 43 minecraft:obsidian
+at 0 set 11 0 44 minecraft:obsidian
+at 0 set 11 0 45 minecraft:obsidian
+at 0 set 11 0 46 minecraft:obsidian
+at 0 set 12 0 0 minecraft:obsidian
+at 0 set 12 0 1 minecraft:obsidian
+at 0 set 12 0 2 minecraft:obsidian
+at 0 set 12 0 3 minecraft:obsidian
+at 0 set 12 0 4 minecraft:obsidian
+at 0 set 12 0 5 minecraft:obsidian
+at 0 set 12 0 6 minecraft:obsidian
+at 0 set 12 0 7 minecraft:obsidian
+at 0 set 12 0 8 minecraft:obsidian
+at 0 set 12 0 9 minecraft:obsidian
+at 0 set 12 0 10 minecraft:obsidian
+at 0 set 12 0 11 minecraft:obsidian
+at 0 set 12 0 12 minecraft:obsidian
+at 0 set 12 0 13 minecraft:obsidian
+at 0 set 12 0 14 minecraft:obsidian
+at 0 set 12 0 15 minecraft:obsidian
+at 0 set 12 0 16 minecraft:obsidian
+at 0 set 12 0 17 minecraft:obsidian
+at 0 set 12 0 18 minecraft:obsidian
+at 0 set 12 0 19 minecraft:obsidian
+at 0 set 12 0 20 minecraft:obsidian
+at 0 set 12 0 21 minecraft:obsidian
+at 0 set 12 0 22 minecraft:obsidian
+at 0 set 12 0 23 minecraft:obsidian
+at 0 set 12 0 24 minecraft:obsidian
+at 0 set 12 0 25 minecraft:obsidian
+at 0 set 12 0 26 minecraft:obsidian
+at 0 set 12 0 27 minecraft:obsidian
+at 0 set 12 0 28 minecraft:obsidian
+at 0 set 12 0 29 minecraft:obsidian
+at 0 set 12 0 30 minecraft:obsidian
+at 0 set 12 0 31 minecraft:obsidian
+at 0 set 12 0 32 minecraft:obsidian
+at 0 set 12 0 33 minecraft:obsidian
+at 0 set 12 0 34 minecraft:obsidian
+at 0 set 12 0 35 minecraft:obsidian
+at 0 set 12 0 36 minecraft:obsidian
+at 0 set 12 0 37 minecraft:obsidian
+at 0 set 12 0 38 minecraft:obsidian
+at 0 set 12 0 39 minecraft:obsidian
+at 0 set 12 0 40 minecraft:obsidian
+at 0 set 12 0 41 minecraft:obsidian
+at 0 set 12 0 42 minecraft:obsidian
+at 0 set 12 0 43 minecraft:obsidian
+at 0 set 12 0 44 minecraft:obsidian
+at 0 set 12 0 45 minecraft:obsidian
+at 0 set 12 0 46 minecraft:obsidian
+at 0 set 3 1 2 minecraft:piston[extended=false,facing=up]
+at 0 set 3 2 2 minecraft:stone
+at 0 set 8 1 2 minecraft:piston[extended=false,facing=up]
+at 0 set 8 2 2 minecraft:slime_block
+at 0 set 3 1 5 minecraft:piston[extended=false,facing=up]
+at 0 set 3 2 5 minecraft:stone
+at 0 set 8 1 5 minecraft:piston[extended=false,facing=up]
+at 0 set 8 2 5 minecraft:slime_block
+at 0 set 3 1 8 minecraft:piston[extended=false,facing=up]
+at 0 set 3 2 8 minecraft:stone
+at 0 set 8 1 8 minecraft:piston[extended=false,facing=up]
+at 0 set 8 2 8 minecraft:slime_block
+at 0 set 3 1 11 minecraft:piston[extended=false,facing=up]
+at 0 set 3 2 11 minecraft:stone
+at 0 set 8 1 11 minecraft:piston[extended=false,facing=up]
+at 0 set 8 2 11 minecraft:slime_block
+at 0 set 3 1 14 minecraft:piston[extended=false,facing=up]
+at 0 set 3 2 14 minecraft:stone
+at 0 set 8 1 14 minecraft:piston[extended=false,facing=up]
+at 0 set 8 2 14 minecraft:slime_block
+at 0 set 3 1 17 minecraft:piston[extended=false,facing=up]
+at 0 set 3 2 17 minecraft:stone
+at 0 set 8 1 17 minecraft:piston[extended=false,facing=up]
+at 0 set 8 2 17 minecraft:slime_block
+at 0 set 3 1 20 minecraft:piston[extended=false,facing=up]
+at 0 set 3 2 20 minecraft:stone
+at 0 set 8 1 20 minecraft:piston[extended=false,facing=up]
+at 0 set 8 2 20 minecraft:slime_block
+at 0 set 3 1 23 minecraft:piston[extended=false,facing=up]
+at 0 set 3 2 23 minecraft:stone
+at 0 set 8 1 23 minecraft:piston[extended=false,facing=up]
+at 0 set 8 2 23 minecraft:slime_block
+at 0 set 3 1 26 minecraft:piston[extended=false,facing=up]
+at 0 set 3 2 26 minecraft:stone
+at 0 set 8 1 26 minecraft:piston[extended=false,facing=up]
+at 0 set 8 2 26 minecraft:slime_block
+at 0 set 3 1 29 minecraft:piston[extended=false,facing=up]
+at 0 set 3 2 29 minecraft:stone
+at 0 set 8 1 29 minecraft:piston[extended=false,facing=up]
+at 0 set 8 2 29 minecraft:slime_block
+at 0 set 3 1 32 minecraft:piston[extended=false,facing=up]
+at 0 set 3 2 32 minecraft:stone
+at 0 set 8 1 32 minecraft:piston[extended=false,facing=up]
+at 0 set 8 2 32 minecraft:slime_block
+at 0 set 3 1 35 minecraft:piston[extended=false,facing=up]
+at 0 set 3 2 35 minecraft:stone
+at 0 set 8 1 35 minecraft:piston[extended=false,facing=up]
+at 0 set 8 2 35 minecraft:slime_block
+at 0 set 3 1 38 minecraft:piston[extended=false,facing=up]
+at 0 set 3 2 38 minecraft:stone
+at 0 set 8 1 38 minecraft:piston[extended=false,facing=up]
+at 0 set 8 2 38 minecraft:slime_block
+at 0 set 3 1 41 minecraft:piston[extended=false,facing=up]
+at 0 set 3 2 41 minecraft:stone
+at 0 set 8 1 41 minecraft:piston[extended=false,facing=up]
+at 0 set 8 2 41 minecraft:slime_block
+at 0 set 3 1 44 minecraft:piston[extended=false,facing=up]
+at 0 set 3 2 44 minecraft:stone
+at 0 set 8 1 44 minecraft:piston[extended=false,facing=up]
+at 0 set 8 2 44 minecraft:slime_block
+
+at 2 command summon minecraft:furnace_minecart 3.5 3.0 2.5
+entity-added 2 commands e1 minecraft:furnace_minecart 3.5 3.0 2.5 0 0 0
+at 2 command summon minecraft:furnace_minecart 8.5 3.0 2.5
+entity-added 2 commands e2 minecraft:furnace_minecart 8.5 3.0 2.5 0 0 0
+at 2 command summon minecraft:tnt_minecart 3.5 3.0 5.5
+entity-added 2 commands e3 minecraft:tnt_minecart 3.5 3.0 5.5 0 0 0
+at 2 command summon minecraft:tnt_minecart 8.5 3.0 5.5
+entity-added 2 commands e4 minecraft:tnt_minecart 8.5 3.0 5.5 0 0 0
+at 2 command summon minecraft:spawner_minecart 3.5 3.0 8.5
+entity-added 2 commands e5 minecraft:spawner_minecart 3.5 3.0 8.5 0 0 0
+at 2 command summon minecraft:spawner_minecart 8.5 3.0 8.5
+entity-added 2 commands e6 minecraft:spawner_minecart 8.5 3.0 8.5 0 0 0
+at 2 command summon minecraft:oak_boat 3.5 3.0 11.5
+entity-added 2 commands e7 minecraft:oak_boat 3.5 3.0 11.5 0 0 0
+at 2 command summon minecraft:oak_boat 8.5 3.0 11.5
+entity-added 2 commands e8 minecraft:oak_boat 8.5 3.0 11.5 0 0 0
+at 2 command summon minecraft:oak_chest_boat 3.5 3.0 14.5
+entity-added 2 commands e9 minecraft:oak_chest_boat 3.5 3.0 14.5 0 0 0
+at 2 command summon minecraft:oak_chest_boat 8.5 3.0 14.5
+entity-added 2 commands e10 minecraft:oak_chest_boat 8.5 3.0 14.5 0 0 0
+at 2 command summon minecraft:tnt 3.5 3.0 17.5 {fuse:200}
+entity-added 2 commands e11 minecraft:tnt 3.5 3.0 17.5 0 0 0 fuse=200
+at 2 command summon minecraft:tnt 8.5 3.0 17.5 {fuse:200}
+entity-added 2 commands e12 minecraft:tnt 8.5 3.0 17.5 0 0 0 fuse=200
+at 2 command summon minecraft:experience_orb 3.5 3.0 20.5 {Value:3}
+entity-added 2 commands e13 minecraft:experience_orb 3.5 3.0 20.5 0 0 0 value=3 count=1
+at 2 command summon minecraft:experience_orb 8.5 3.0 20.5 {Value:3}
+entity-added 2 commands e14 minecraft:experience_orb 8.5 3.0 20.5 0 0 0 value=3 count=1
+at 2 command summon minecraft:end_crystal 3.5 3.0 23.5 {ShowBottom:0b}
+entity-added 2 commands e15 minecraft:end_crystal 3.5 3.0 23.5 0 0 0
+at 2 command summon minecraft:end_crystal 8.5 3.0 23.5 {ShowBottom:0b}
+entity-added 2 commands e16 minecraft:end_crystal 8.5 3.0 23.5 0 0 0
+at 2 command summon minecraft:marker 3.5 3.0 26.5
+entity-added 2 commands e17 minecraft:marker 3.5 3.0 26.5 0 0 0
+at 2 command summon minecraft:marker 8.5 3.0 26.5
+entity-added 2 commands e18 minecraft:marker 8.5 3.0 26.5 0 0 0
+at 2 command summon minecraft:interaction 3.5 3.0 29.5 {width:1f,height:1f}
+entity-added 2 commands e19 minecraft:interaction 3.5 3.0 29.5 0 0 0
+at 2 command summon minecraft:interaction 8.5 3.0 29.5 {width:1f,height:1f}
+entity-added 2 commands e20 minecraft:interaction 8.5 3.0 29.5 0 0 0
+at 2 command summon minecraft:item_display 3.5 3.0 32.5
+entity-added 2 commands e21 minecraft:item_display 3.5 3.0 32.5 0 0 0
+at 2 command summon minecraft:item_display 8.5 3.0 32.5
+entity-added 2 commands e22 minecraft:item_display 8.5 3.0 32.5 0 0 0
+at 2 command summon minecraft:arrow 3.5 3.0 35.5
+entity-added 2 commands e23 minecraft:arrow 3.5 3.0 35.5 0 0 0
+at 2 command summon minecraft:arrow 8.5 3.0 35.5
+entity-added 2 commands e24 minecraft:arrow 8.5 3.0 35.5 0 0 0
+at 2 command summon minecraft:item_frame 3.5 3.0 38.5 {Facing:1b}
+entity-added 2 commands e25 minecraft:item_frame 3.5 3.03125 38.5 0 0 0
+at 2 command summon minecraft:item_frame 8.5 3.0 38.5 {Facing:1b}
+entity-added 2 commands e26 minecraft:item_frame 8.5 3.03125 38.5 0 0 0
+at 2 command summon minecraft:wind_charge 3.5 3.0 41.5
+entity-added 2 commands e27 minecraft:wind_charge 3.5 3.0 41.5 0 0 0
+at 2 command summon minecraft:wind_charge 8.5 3.0 41.5
+entity-added 2 commands e28 minecraft:wind_charge 8.5 3.0 41.5 0 0 0
+at 2 command summon minecraft:firework_rocket 3.5 3.0 44.5 {LifeTime:200}
+entity-added 2 commands e29 minecraft:firework_rocket 3.5 3.0 44.5 0 0 0
+at 2 command summon minecraft:firework_rocket 8.5 3.0 44.5 {LifeTime:200}
+entity-added 2 commands e30 minecraft:firework_rocket 8.5 3.0 44.5 0 0 0
+entity-order 2 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30
+entity 2 e1 3.5 3.0 2.5 0 0 0 on-ground=true
+entity 2 e2 8.5 3.0 2.5 0 0.032 0 on-ground=true
+entity 2 e3 3.5 3.0 5.5 0 0 0 on-ground=true
+entity 2 e4 8.5 3.0 5.5 0 0.032 0 on-ground=true
+entity 2 e5 3.5 3.0 8.5 0 0 0 on-ground=true
+entity 2 e6 8.5 3.0 8.5 0 0.032 0 on-ground=true
+entity 2 e7 3.5 3.0 11.5 0 0 0 on-ground=true
+entity 2 e8 8.5 3.0 11.5 0 0.032 0 on-ground=true
+entity 2 e9 3.5 3.0 14.5 0 0 0 on-ground=true
+entity 2 e10 8.5 3.0 14.5 0 0.032 0 on-ground=true
+entity 2 e11 3.5 3.0 17.5 0 0 0 fuse=199 on-ground=true
+entity 2 e12 8.5 3.0 17.5 0 -0.01568 0 fuse=199 on-ground=true
+entity 2 e13 3.5 3.0 20.5 0 0 0 value=3 count=1 age=1 on-ground=true
+entity 2 e14 8.5 3.0 20.5 0 0.01881600093841553 0 value=3 count=1 age=1 on-ground=true
+entity 2 e15 3.5 3.0 23.5 0 0 0 on-ground=false
+entity 2 e16 8.5 3.0 23.5 0 0 0 on-ground=false
+entity 2 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 2 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 2 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 2 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 2 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 2 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 2 e23 3.5 3.0 35.5 0 -0.05 0 in-ground=false life=0 on-ground=false
+entity 2 e24 8.5 3.0 35.5 0 -0.05 0 in-ground=false life=0 on-ground=false
+entity 2 e25 3.5 3.03125 38.5 0 0 0 on-ground=false
+entity 2 e26 8.5 3.03125 38.5 0 0 0 on-ground=false
+entity 2 e27 3.5 3.0 41.5 0 0 0 on-ground=false
+entity 2 e28 8.5 3.0 41.5 0 0 0 on-ground=false
+entity 2 e29 3.5 3.04 44.5 0 0.04 0 on-ground=false
+entity 2 e30 8.5 3.04 44.5 0 0.04 0 on-ground=false
+
+entity-order 3 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30
+entity 3 e1 3.5 3.0 2.5 0 0 0 on-ground=true
+entity 3 e2 8.5 3.0 2.5 0 0.0032 0 on-ground=true
+entity 3 e3 3.5 3.0 5.5 0 0 0 on-ground=true
+entity 3 e4 8.5 3.0 5.5 0 0.0032 0 on-ground=true
+entity 3 e5 3.5 3.0 8.5 0 0 0 on-ground=true
+entity 3 e6 8.5 3.0 8.5 0 0.0032 0 on-ground=true
+entity 3 e7 3.5 3.0 11.5 0 0 0 on-ground=true
+entity 3 e8 8.5 3.0 11.5 0 0.0064 0 on-ground=true
+entity 3 e9 3.5 3.0 14.5 0 0 0 on-ground=true
+entity 3 e10 8.5 3.0 14.5 0 0.0064 0 on-ground=true
+entity 3 e11 3.5 3.0 17.5 0 0 0 fuse=198 on-ground=true
+entity 3 e12 8.5 3.0 17.5 0 -0.02182656 0 fuse=198 on-ground=true
+entity 3 e13 3.5 3.0 20.5 0 0 0 value=3 count=1 age=2 on-ground=true
+entity 3 e14 8.5 3.0 20.5 0 0.0070146045612670595 0 value=3 count=1 age=2 on-ground=true
+entity 3 e15 3.5 3.0 23.5 0 0 0 on-ground=false
+entity 3 e16 8.5 3.0 23.5 0 0 0 on-ground=false
+entity 3 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 3 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 3 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 3 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 3 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 3 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 3 e23 3.5 3.049950000745058 35.5 0 0 0 in-ground=true life=0 on-ground=false
+entity 3 e24 8.5 3.049950000745058 35.5 0 0 0 in-ground=true life=0 on-ground=false
+entity 3 e25 3.5 3.03125 38.5 0 0 0 on-ground=false
+entity 3 e26 8.5 3.03125 38.5 0 0 0 on-ground=false
+entity 3 e27 3.5 3.0 41.5 0 0 0 on-ground=false
+entity 3 e28 8.5 3.0 41.5 0 0 0 on-ground=false
+entity 3 e29 3.5 3.12 44.5 0 0.08 0 on-ground=false
+entity 3 e30 8.5 3.12 44.5 0 0.08 0 on-ground=false
+
+entity-order 4 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30
+entity 4 e1 3.5 3.0 2.5 0 0 0 on-ground=true
+entity 4 e2 8.5 3.0 2.5 0 0.01472 0 on-ground=true
+entity 4 e3 3.5 3.0 5.5 0 0 0 on-ground=true
+entity 4 e4 8.5 3.0 5.5 0 0.01472 0 on-ground=true
+entity 4 e5 3.5 3.0 8.5 0 0 0 on-ground=true
+entity 4 e6 8.5 3.0 8.5 0 0.01472 0 on-ground=true
+entity 4 e7 3.5 3.0 11.5 0 0 0 on-ground=true
+entity 4 e8 8.5 3.0 11.5 0 0.02688 0 on-ground=true
+entity 4 e9 3.5 3.0 14.5 0 0 0 on-ground=true
+entity 4 e10 8.5 3.0 14.5 0 0.02688 0 on-ground=true
+entity 4 e11 3.5 3.0 17.5 0 0 0 fuse=197 on-ground=true
+entity 4 e12 8.5 3.0 17.5 0 -0.024236011520000003 0 fuse=197 on-ground=true
+entity 4 e13 3.5 3.0 20.5 0 0 0 value=3 count=1 age=3 on-ground=true
+entity 4 e14 8.5 3.0 20.5 0 0.014416440738168364 0 value=3 count=1 age=3 on-ground=true
+entity 4 e15 3.5 3.0 23.5 0 0 0 on-ground=false
+entity 4 e16 8.5 3.0 23.5 0 0 0 on-ground=false
+entity 4 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 4 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 4 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 4 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 4 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 4 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 4 e23 3.5 3.049950000745058 35.5 0 0 0 in-ground=true life=1 on-ground=false
+entity 4 e24 8.5 3.049950000745058 35.5 0 0 0 in-ground=true life=1 on-ground=false
+entity 4 e25 3.5 3.03125 38.5 0 0 0 on-ground=false
+entity 4 e26 8.5 3.03125 38.5 0 0 0 on-ground=false
+entity 4 e27 3.5 3.0 41.5 0 0 0 on-ground=false
+entity 4 e28 8.5 3.0 41.5 0 0 0 on-ground=false
+entity 4 e29 3.5 3.24 44.5 0 0.12 0 on-ground=false
+entity 4 e30 8.5 3.24 44.5 0 0.12 0 on-ground=false
+
+entity-order 5 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30
+entity 5 e1 3.5 3.0 2.5 0 0 0 on-ground=true
+entity 5 e2 8.5 3.0 2.5 0 0.010112000000000001 0 on-ground=true
+entity 5 e3 3.5 3.0 5.5 0 0 0 on-ground=true
+entity 5 e4 8.5 3.0 5.5 0 0.010112000000000001 0 on-ground=true
+entity 5 e5 3.5 3.0 8.5 0 0 0 on-ground=true
+entity 5 e6 8.5 3.0 8.5 0 0.010112000000000001 0 on-ground=true
+entity 5 e7 3.5 3.0 11.5 0 0 0 on-ground=true
+entity 5 e8 8.5 3.0 11.5 0 0.010496 0 on-ground=true
+entity 5 e9 3.5 3.0 14.5 0 0 0 on-ground=true
+entity 5 e10 8.5 3.0 14.5 0 0.010496 0 on-ground=true
+entity 5 e11 3.5 3.0 17.5 0 0 0 fuse=196 on-ground=true
+entity 5 e12 8.5 3.0 17.5 0 -0.025180516515840003 0 fuse=196 on-ground=true
+entity 5 e13 3.5 3.0 20.5 0 0 0 value=3 count=1 age=4 on-ground=true
+entity 5 e14 8.5 3.0 20.5 0 0.0097740088564826 0 value=3 count=1 age=4 on-ground=true
+entity 5 e15 3.5 3.0 23.5 0 0 0 on-ground=false
+entity 5 e16 8.5 3.0 23.5 0 0 0 on-ground=false
+entity 5 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 5 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 5 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 5 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 5 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 5 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 5 e23 3.5 3.049950000745058 35.5 0 0 0 in-ground=true life=2 on-ground=false
+entity 5 e24 8.5 3.049950000745058 35.5 0 0 0 in-ground=true life=2 on-ground=false
+entity 5 e25 3.5 3.03125 38.5 0 0 0 on-ground=false
+entity 5 e26 8.5 3.03125 38.5 0 0 0 on-ground=false
+entity 5 e27 3.5 3.0 41.5 0 0 0 on-ground=false
+entity 5 e28 8.5 3.0 41.5 0 0 0 on-ground=false
+entity 5 e29 3.5 3.4000000000000004 44.5 0 0.16 0 on-ground=false
+entity 5 e30 8.5 3.4000000000000004 44.5 0 0.16 0 on-ground=false
+
+entity-order 6 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30
+entity 6 e1 3.5 3.0 2.5 0 0 0 on-ground=true
+entity 6 e2 8.5 3.0 2.5 0 0.0119552 0 on-ground=true
+entity 6 e3 3.5 3.0 5.5 0 0 0 on-ground=true
+entity 6 e4 8.5 3.0 5.5 0 0.0119552 0 on-ground=true
+entity 6 e5 3.5 3.0 8.5 0 0 0 on-ground=true
+entity 6 e6 8.5 3.0 8.5 0 0.0119552 0 on-ground=true
+entity 6 e7 3.5 3.0 11.5 0 0 0 on-ground=true
+entity 6 e8 8.5 3.0 11.5 0 0.023603200000000005 0 on-ground=true
+entity 6 e9 3.5 3.0 14.5 0 0 0 on-ground=true
+entity 6 e10 8.5 3.0 14.5 0 0.023603200000000005 0 on-ground=true
+entity 6 e11 3.5 3.0 17.5 0 0 0 fuse=195 on-ground=true
+entity 6 e12 8.5 3.0 17.5 0 -0.02555076247420928 0 fuse=195 on-ground=true
+entity 6 e13 3.5 3.0 20.5 0 0 0 value=3 count=1 age=5 on-ground=true
+entity 6 e14 8.5 3.0 20.5 0 0.012685742277893583 0 value=3 count=1 age=5 on-ground=true
+entity 6 e15 3.5 3.0 23.5 0 0 0 on-ground=false
+entity 6 e16 8.5 3.0 23.5 0 0 0 on-ground=false
+entity 6 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 6 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 6 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 6 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 6 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 6 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 6 e23 3.5 3.049950000745058 35.5 0 0 0 in-ground=true life=3 on-ground=false
+entity 6 e24 8.5 3.049950000745058 35.5 0 0 0 in-ground=true life=3 on-ground=false
+entity 6 e25 3.5 3.03125 38.5 0 0 0 on-ground=false
+entity 6 e26 8.5 3.03125 38.5 0 0 0 on-ground=false
+entity 6 e27 3.5 3.0 41.5 0 0 0 on-ground=false
+entity 6 e28 8.5 3.0 41.5 0 0 0 on-ground=false
+entity 6 e29 3.5 3.6000000000000005 44.5 0 0.2 0 on-ground=false
+entity 6 e30 8.5 3.6000000000000005 44.5 0 0.2 0 on-ground=false
+
+entity-order 7 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30
+entity 7 e1 3.5 3.0 2.5 0 0 0 on-ground=true
+entity 7 e2 8.5 3.0 2.5 0 0.011217920000000001 0 on-ground=true
+entity 7 e3 3.5 3.0 5.5 0 0 0 on-ground=true
+entity 7 e4 8.5 3.0 5.5 0 0.011217920000000001 0 on-ground=true
+entity 7 e5 3.5 3.0 8.5 0 0 0 on-ground=true
+entity 7 e6 8.5 3.0 8.5 0 0.011217920000000001 0 on-ground=true
+entity 7 e7 3.5 3.0 11.5 0 0 0 on-ground=true
+entity 7 e8 8.5 3.0 11.5 0 0.013117439999999998 0 on-ground=true
+entity 7 e9 3.5 3.0 14.5 0 0 0 on-ground=true
+entity 7 e10 8.5 3.0 14.5 0 0.013117439999999998 0 on-ground=true
+entity 7 e11 3.5 3.0 17.5 0 0 0 fuse=194 on-ground=true
+entity 7 e12 8.5 3.0 17.5 0 -0.02569589888989004 0 fuse=194 on-ground=true
+entity 7 e13 3.5 3.0 20.5 0 0 0 value=3 count=1 age=6 on-ground=true
+entity 7 e14 8.5 3.0 20.5 0 0.010859502984904089 0 value=3 count=1 age=6 on-ground=true
+entity 7 e15 3.5 3.0 23.5 0 0 0 on-ground=false
+entity 7 e16 8.5 3.0 23.5 0 0 0 on-ground=false
+entity 7 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 7 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 7 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 7 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 7 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 7 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 7 e23 3.5 3.049950000745058 35.5 0 0 0 in-ground=true life=4 on-ground=false
+entity 7 e24 8.5 3.049950000745058 35.5 0 0 0 in-ground=true life=4 on-ground=false
+entity 7 e25 3.5 3.03125 38.5 0 0 0 on-ground=false
+entity 7 e26 8.5 3.03125 38.5 0 0 0 on-ground=false
+entity 7 e27 3.5 3.0 41.5 0 0 0 on-ground=false
+entity 7 e28 8.5 3.0 41.5 0 0 0 on-ground=false
+entity 7 e29 3.5 3.8400000000000007 44.5 0 0.24000000000000002 0 on-ground=false
+entity 7 e30 8.5 3.8400000000000007 44.5 0 0.24000000000000002 0 on-ground=false
+
+at 8 set 2 1 2 minecraft:redstone_block
+change 8 commands 2 1 2 minecraft:air minecraft:redstone_block
+at 8 set 7 1 2 minecraft:redstone_block
+change 8 commands 7 1 2 minecraft:air minecraft:redstone_block
+at 8 set 2 1 5 minecraft:redstone_block
+change 8 commands 2 1 5 minecraft:air minecraft:redstone_block
+at 8 set 7 1 5 minecraft:redstone_block
+change 8 commands 7 1 5 minecraft:air minecraft:redstone_block
+at 8 set 2 1 8 minecraft:redstone_block
+change 8 commands 2 1 8 minecraft:air minecraft:redstone_block
+at 8 set 7 1 8 minecraft:redstone_block
+change 8 commands 7 1 8 minecraft:air minecraft:redstone_block
+at 8 set 2 1 11 minecraft:redstone_block
+change 8 commands 2 1 11 minecraft:air minecraft:redstone_block
+at 8 set 7 1 11 minecraft:redstone_block
+change 8 commands 7 1 11 minecraft:air minecraft:redstone_block
+at 8 set 2 1 14 minecraft:redstone_block
+change 8 commands 2 1 14 minecraft:air minecraft:redstone_block
+at 8 set 7 1 14 minecraft:redstone_block
+change 8 commands 7 1 14 minecraft:air minecraft:redstone_block
+at 8 set 2 1 17 minecraft:redstone_block
+change 8 commands 2 1 17 minecraft:air minecraft:redstone_block
+at 8 set 7 1 17 minecraft:redstone_block
+change 8 commands 7 1 17 minecraft:air minecraft:redstone_block
+at 8 set 2 1 20 minecraft:redstone_block
+change 8 commands 2 1 20 minecraft:air minecraft:redstone_block
+at 8 set 7 1 20 minecraft:redstone_block
+change 8 commands 7 1 20 minecraft:air minecraft:redstone_block
+at 8 set 2 1 23 minecraft:redstone_block
+change 8 commands 2 1 23 minecraft:air minecraft:redstone_block
+at 8 set 7 1 23 minecraft:redstone_block
+change 8 commands 7 1 23 minecraft:air minecraft:redstone_block
+at 8 set 2 1 26 minecraft:redstone_block
+change 8 commands 2 1 26 minecraft:air minecraft:redstone_block
+at 8 set 7 1 26 minecraft:redstone_block
+change 8 commands 7 1 26 minecraft:air minecraft:redstone_block
+at 8 set 2 1 29 minecraft:redstone_block
+change 8 commands 2 1 29 minecraft:air minecraft:redstone_block
+at 8 set 7 1 29 minecraft:redstone_block
+change 8 commands 7 1 29 minecraft:air minecraft:redstone_block
+at 8 set 2 1 32 minecraft:redstone_block
+change 8 commands 2 1 32 minecraft:air minecraft:redstone_block
+at 8 set 7 1 32 minecraft:redstone_block
+change 8 commands 7 1 32 minecraft:air minecraft:redstone_block
+at 8 set 2 1 35 minecraft:redstone_block
+change 8 commands 2 1 35 minecraft:air minecraft:redstone_block
+at 8 set 7 1 35 minecraft:redstone_block
+change 8 commands 7 1 35 minecraft:air minecraft:redstone_block
+at 8 set 2 1 38 minecraft:redstone_block
+change 8 commands 2 1 38 minecraft:air minecraft:redstone_block
+at 8 set 7 1 38 minecraft:redstone_block
+change 8 commands 7 1 38 minecraft:air minecraft:redstone_block
+at 8 set 2 1 41 minecraft:redstone_block
+change 8 commands 2 1 41 minecraft:air minecraft:redstone_block
+at 8 set 7 1 41 minecraft:redstone_block
+change 8 commands 7 1 41 minecraft:air minecraft:redstone_block
+at 8 set 2 1 44 minecraft:redstone_block
+change 8 commands 2 1 44 minecraft:air minecraft:redstone_block
+at 8 set 7 1 44 minecraft:redstone_block
+change 8 commands 7 1 44 minecraft:air minecraft:redstone_block
+change 8 block_events 3 3 2 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 2 2 minecraft:stone minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 1 2 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 8 3 2 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 2 2 minecraft:slime_block minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 1 2 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 3 3 5 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 2 5 minecraft:stone minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 1 5 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 8 3 5 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 2 5 minecraft:slime_block minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 1 5 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 3 3 8 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 2 8 minecraft:stone minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 1 8 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 8 3 8 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 2 8 minecraft:slime_block minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 1 8 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 3 3 11 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 2 11 minecraft:stone minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 1 11 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 8 3 11 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 2 11 minecraft:slime_block minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 1 11 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 3 3 14 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 2 14 minecraft:stone minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 1 14 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 8 3 14 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 2 14 minecraft:slime_block minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 1 14 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 3 3 17 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 2 17 minecraft:stone minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 1 17 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 8 3 17 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 2 17 minecraft:slime_block minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 1 17 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 3 3 20 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 2 20 minecraft:stone minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 1 20 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 8 3 20 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 2 20 minecraft:slime_block minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 1 20 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 3 3 23 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 2 23 minecraft:stone minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 1 23 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 8 3 23 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 2 23 minecraft:slime_block minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 1 23 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 3 3 26 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 2 26 minecraft:stone minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 1 26 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 8 3 26 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 2 26 minecraft:slime_block minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 1 26 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 3 3 29 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 2 29 minecraft:stone minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 1 29 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 8 3 29 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 2 29 minecraft:slime_block minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 1 29 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 3 3 32 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 2 32 minecraft:stone minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 1 32 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 8 3 32 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 2 32 minecraft:slime_block minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 1 32 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 3 3 35 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 2 35 minecraft:stone minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 1 35 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 8 3 35 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 2 35 minecraft:slime_block minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 1 35 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 3 3 38 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 2 38 minecraft:stone minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 1 38 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 8 3 38 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 2 38 minecraft:slime_block minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 1 38 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 3 3 41 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 2 41 minecraft:stone minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 1 41 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 8 3 41 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 2 41 minecraft:slime_block minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 1 41 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 3 3 44 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 2 44 minecraft:stone minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 3 1 44 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+change 8 block_events 8 3 44 minecraft:air minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 2 44 minecraft:slime_block minecraft:moving_piston[facing=up,type=normal]
+change 8 block_events 8 1 44 minecraft:piston[extended=false,facing=up] minecraft:piston[extended=true,facing=up]
+entity-removed 8 block_entities e25 killed
+entity-added 8 block_entities e31 minecraft:item 3.5 3.03125 38.5 0.09289737213537003 0.2 -0.07910186274980567 item=minecraft:item_frame count=1
+entity-removed 8 block_entities e26 killed
+entity-added 8 block_entities e32 minecraft:item 8.5 3.03125 38.5 0.025029272693111865 0.2 -0.017840760901787656 item=minecraft:item_frame count=1
+draws 8 block_events level 30
+draws 8 block_entities level 8
+entity-order 8 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e25 e26 e27 e28 e29 e30
+entity 8 e1 3.5 3.51 2.5 0 0 0 on-ground=false
+entity 8 e2 8.5 3.51 2.5 0 1.0 0 on-ground=false
+entity 8 e3 3.5 3.51 5.5 0 0 0 on-ground=false
+entity 8 e4 8.5 3.51 5.5 0 1.0 0 on-ground=false
+entity 8 e5 3.5 3.51 8.5 0 0 0 on-ground=false
+entity 8 e6 8.5 3.51 8.5 0 1.0 0 on-ground=false
+entity 8 e7 3.5 3.51 11.5 0 0 0 on-ground=false
+entity 8 e8 8.5 3.51 11.5 0 1.0 0 on-ground=false
+entity 8 e9 3.5 3.51 14.5 0 0 0 on-ground=false
+entity 8 e10 8.5 3.51 14.5 0 1.0 0 on-ground=false
+entity 8 e11 3.5 3.51 17.5 0 0 0 fuse=193 on-ground=false
+entity 8 e12 8.5 3.51 17.5 0 1.0 0 fuse=193 on-ground=false
+entity 8 e13 3.5 3.51 20.5 0 0 0 value=3 count=1 age=7 on-ground=false
+entity 8 e14 8.5 3.51 20.5 0 1.0 0 value=3 count=1 age=7 on-ground=false
+entity 8 e15 3.5 3.51 23.5 0 0 0 on-ground=false
+entity 8 e16 8.5 3.51 23.5 0 1.0 0 on-ground=false
+entity 8 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 8 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 8 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 8 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 8 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 8 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 8 e23 3.5 3.51 35.5 0 0 0 in-ground=false life=0 on-ground=false
+entity 8 e24 8.5 3.51 35.5 0 0.17683623731136322 0 in-ground=false life=0 on-ground=false
+entity 8 e27 3.5 3.51 41.5 0 0 0 on-ground=false
+entity 8 e28 8.5 3.51 41.5 0 1.0 0 on-ground=false
+entity 8 e29 3.5 4.120000000000001 44.5 0 0.28 0 on-ground=false
+entity 8 e30 8.5 4.120000000000001 44.5 0 0.28 0 on-ground=false
+entity 8 e31 3.5 3.03125 38.5 0.09289737213537003 0.2 -0.07910186274980567 item=minecraft:item_frame count=1 age=0 pickup-delay=10 on-ground=false
+entity 8 e32 8.5 3.03125 38.5 0.025029272693111865 0.2 -0.017840760901787656 item=minecraft:item_frame count=1 age=0 pickup-delay=10 on-ground=false
+
+entity-order 9 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 9 e1 3.5 4.01 2.5 0 0 0 on-ground=false
+entity 9 e2 8.5 4.47 2.5 0 0.9119999999999999 0 on-ground=false
+entity 9 e3 3.5 4.01 5.5 0 0 0 on-ground=false
+entity 9 e4 8.5 4.47 5.5 0 0.9119999999999999 0 on-ground=false
+entity 9 e5 3.5 4.01 8.5 0 0 0 on-ground=false
+entity 9 e6 8.5 4.47 8.5 0 0.9119999999999999 0 on-ground=false
+entity 9 e7 3.5 4.01 11.5 0 0 0 on-ground=false
+entity 9 e8 8.5 4.47 11.5 0 0.96 0 on-ground=false
+entity 9 e9 3.5 4.01 14.5 0 0 0 on-ground=false
+entity 9 e10 8.5 4.47 14.5 0 0.96 0 on-ground=false
+entity 9 e11 3.5 4.01 17.5 0 0 0 fuse=192 on-ground=false
+entity 9 e12 8.5 4.47 17.5 0 0.9408 0 fuse=192 on-ground=false
+entity 9 e13 3.5 4.01 20.5 0 0 0 value=3 count=1 age=8 on-ground=false
+entity 9 e14 8.5 4.4799999999999995 20.5 0 0.9506000185012817 0 value=3 count=1 age=8 on-ground=false
+entity 9 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 9 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 9 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 9 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 9 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 9 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 9 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 9 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 9 e23 3.5 4.01 35.5 0 -0.05 0 in-ground=false life=0 on-ground=false
+entity 9 e24 8.5 4.01 35.5 0 1.0 0 in-ground=false life=0 on-ground=false
+entity 9 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 9 e28 8.5 4.609999999999999 41.5 0 1.1 0 on-ground=false
+entity 9 e29 3.5 4.440000000000001 44.5 0 0.32 0 on-ground=false
+entity 9 e30 8.5 4.440000000000001 44.5 0 0.32 0 on-ground=false
+entity 9 e31 3.5696730291015277 3.15125 38.32143712043762 0.06827956984840454 0.1176 -0.174991625376947 item=minecraft:item_frame count=1 age=1 pickup-delay=9 on-ground=false
+entity 9 e32 8.518771954519833 3.15125 38.266808569431305 0.018396515787483837 1.0 -0.22852760640509473 item=minecraft:item_frame count=1 age=1 pickup-delay=9 on-ground=false
+
+change 10 block_entities 3 3 2 minecraft:moving_piston[facing=up,type=normal] minecraft:stone
+change 10 block_entities 3 2 2 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 8 3 2 minecraft:moving_piston[facing=up,type=normal] minecraft:slime_block
+change 10 block_entities 8 2 2 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 3 3 5 minecraft:moving_piston[facing=up,type=normal] minecraft:stone
+change 10 block_entities 3 2 5 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 8 3 5 minecraft:moving_piston[facing=up,type=normal] minecraft:slime_block
+change 10 block_entities 8 2 5 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 3 3 8 minecraft:moving_piston[facing=up,type=normal] minecraft:stone
+change 10 block_entities 3 2 8 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 8 3 8 minecraft:moving_piston[facing=up,type=normal] minecraft:slime_block
+change 10 block_entities 8 2 8 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 3 3 11 minecraft:moving_piston[facing=up,type=normal] minecraft:stone
+change 10 block_entities 3 2 11 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 8 3 11 minecraft:moving_piston[facing=up,type=normal] minecraft:slime_block
+change 10 block_entities 8 2 11 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 3 3 14 minecraft:moving_piston[facing=up,type=normal] minecraft:stone
+change 10 block_entities 3 2 14 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 8 3 14 minecraft:moving_piston[facing=up,type=normal] minecraft:slime_block
+change 10 block_entities 8 2 14 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 3 3 17 minecraft:moving_piston[facing=up,type=normal] minecraft:stone
+change 10 block_entities 3 2 17 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 8 3 17 minecraft:moving_piston[facing=up,type=normal] minecraft:slime_block
+change 10 block_entities 8 2 17 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 3 3 20 minecraft:moving_piston[facing=up,type=normal] minecraft:stone
+change 10 block_entities 3 2 20 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 8 3 20 minecraft:moving_piston[facing=up,type=normal] minecraft:slime_block
+change 10 block_entities 8 2 20 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 3 3 23 minecraft:moving_piston[facing=up,type=normal] minecraft:stone
+change 10 block_entities 3 2 23 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 8 3 23 minecraft:moving_piston[facing=up,type=normal] minecraft:slime_block
+change 10 block_entities 8 2 23 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 3 3 26 minecraft:moving_piston[facing=up,type=normal] minecraft:stone
+change 10 block_entities 3 2 26 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 8 3 26 minecraft:moving_piston[facing=up,type=normal] minecraft:slime_block
+change 10 block_entities 8 2 26 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 3 3 29 minecraft:moving_piston[facing=up,type=normal] minecraft:stone
+change 10 block_entities 3 2 29 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 8 3 29 minecraft:moving_piston[facing=up,type=normal] minecraft:slime_block
+change 10 block_entities 8 2 29 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 3 3 32 minecraft:moving_piston[facing=up,type=normal] minecraft:stone
+change 10 block_entities 3 2 32 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 8 3 32 minecraft:moving_piston[facing=up,type=normal] minecraft:slime_block
+change 10 block_entities 8 2 32 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 3 3 35 minecraft:moving_piston[facing=up,type=normal] minecraft:stone
+change 10 block_entities 3 2 35 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 8 3 35 minecraft:moving_piston[facing=up,type=normal] minecraft:slime_block
+change 10 block_entities 8 2 35 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 3 3 38 minecraft:moving_piston[facing=up,type=normal] minecraft:stone
+change 10 block_entities 3 2 38 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 8 3 38 minecraft:moving_piston[facing=up,type=normal] minecraft:slime_block
+change 10 block_entities 8 2 38 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 3 3 41 minecraft:moving_piston[facing=up,type=normal] minecraft:stone
+change 10 block_entities 3 2 41 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 8 3 41 minecraft:moving_piston[facing=up,type=normal] minecraft:slime_block
+change 10 block_entities 8 2 41 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 3 3 44 minecraft:moving_piston[facing=up,type=normal] minecraft:stone
+change 10 block_entities 3 2 44 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+change 10 block_entities 8 3 44 minecraft:moving_piston[facing=up,type=normal] minecraft:slime_block
+change 10 block_entities 8 2 44 minecraft:moving_piston[facing=up,type=normal] minecraft:piston_head[facing=up,short=false,type=normal]
+entity-order 10 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 10 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 10 e2 8.5 5.342 2.5 0 0.8283999999999998 0 on-ground=false
+entity 10 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 10 e4 8.5 5.342 5.5 0 0.8283999999999998 0 on-ground=false
+entity 10 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 10 e6 8.5 5.342 8.5 0 0.8283999999999998 0 on-ground=false
+entity 10 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 10 e8 8.5 5.39 11.5 0 0.9199999999999999 0 on-ground=false
+entity 10 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 10 e10 8.5 5.39 14.5 0 0.9199999999999999 0 on-ground=false
+entity 10 e11 3.5 4.0 17.5 0 0 0 fuse=191 on-ground=true
+entity 10 e12 8.5 5.3708 17.5 0 0.8827839999999999 0 fuse=191 on-ground=false
+entity 10 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=9 on-ground=true
+entity 10 e14 8.5 5.400600018501281 20.5 0 0.9021880356903079 0 value=3 count=1 age=9 on-ground=false
+entity 10 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 10 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 10 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 10 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 10 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 10 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 10 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 10 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 10 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=0 on-ground=false
+entity 10 e24 8.5 5.01 35.5 0 0.9400000095367431 0 in-ground=false life=0 on-ground=false
+entity 10 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 10 e28 8.5 5.81 41.5 0 1.2000000000000002 0 on-ground=false
+entity 10 e29 3.5 4.800000000000002 44.5 0 0.36 0 on-ground=false
+entity 10 e30 8.5 4.800000000000002 44.5 0 0.36 0 on-ground=false
+entity 10 e31 3.6208827064878313 3.20945 38.10126265883446 0.050185484815324415 0.057036 -0.21577097657059596 item=minecraft:item_frame count=1 age=2 pickup-delay=8 on-ground=false
+entity 10 e32 8.532569341360446 3.87125 38.118534207344055 0.01352143936696489 0.7056 -0.14530887767361378 item=minecraft:item_frame count=1 age=2 pickup-delay=8 on-ground=false
+
+entity-order 11 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 11 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 11 e2 8.5 6.1304 2.5 0 0.7489799999999998 0 on-ground=false
+entity 11 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 11 e4 8.5 6.1304 5.5 0 0.7489799999999998 0 on-ground=false
+entity 11 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 11 e6 8.5 6.1304 8.5 0 0.7489799999999998 0 on-ground=false
+entity 11 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 11 e8 8.5 6.27 11.5 0 0.8799999999999999 0 on-ground=false
+entity 11 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 11 e10 8.5 6.27 14.5 0 0.8799999999999999 0 on-ground=false
+entity 11 e11 3.5 4.0 17.5 0 0 0 fuse=190 on-ground=true
+entity 11 e12 8.5 6.213584 17.5 0 0.8259283199999998 0 fuse=190 on-ground=false
+entity 11 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=10 on-ground=true
+entity 11 e14 8.5 6.272788054191589 20.5 0 0.8547442916121684 0 value=3 count=1 age=10 on-ground=false
+entity 11 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 11 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 11 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 11 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 11 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 11 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 11 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 11 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 11 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=1 on-ground=false
+entity 11 e24 8.5 5.950000009536743 35.5 0 0.8806000184059143 0 in-ground=false life=0 on-ground=false
+entity 11 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 11 e28 8.5 7.109999999999999 41.5 0 1.3000000000000003 0 on-ground=false
+entity 11 e29 3.5 5.200000000000002 44.5 0 0.39999999999999997 0 on-ground=false
+entity 11 e30 8.5 5.200000000000002 44.5 0 0.39999999999999997 0 on-ground=false
+entity 11 e31 3.658521820099325 3.2222269999999997 37.84407660365105 0.03688633205717256 0.012521460000000002 -0.25204233898517714 item=minecraft:item_frame count=1 age=3 pickup-delay=7 on-ground=false
+entity 11 e32 8.542710420885669 4.148636993169784 38.009552549088845 0.009938258128144936 0.27183925330638886 -0.1068020271687663 item=minecraft:item_frame count=1 age=3 pickup-delay=7 on-ground=false
+
+entity-order 12 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 12 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 12 e2 8.5 6.839379999999999 2.5 0 0.6735309999999997 0 on-ground=false
+entity 12 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 12 e4 8.5 6.839379999999999 5.5 0 0.6735309999999997 0 on-ground=false
+entity 12 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 12 e6 8.5 6.839379999999999 8.5 0 0.6735309999999997 0 on-ground=false
+entity 12 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 12 e8 8.5 7.109999999999999 11.5 0 0.8399999999999999 0 on-ground=false
+entity 12 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 12 e10 8.5 7.109999999999999 14.5 0 0.8399999999999999 0 on-ground=false
+entity 12 e11 3.5 4.0 17.5 0 0 0 fuse=189 on-ground=true
+entity 12 e12 8.5 6.99951232 17.5 0 0.7702097535999998 0 fuse=189 on-ground=false
+entity 12 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=11 on-ground=true
+entity 12 e14 8.5 7.097532345803757 20.5 0 0.8082494215106739 0 value=3 count=1 age=11 on-ground=false
+entity 12 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 12 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 12 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 12 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 12 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 12 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 12 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 12 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 12 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=2 on-ground=false
+entity 12 e24 8.5 6.8306000279426575 35.5 0 0.8217940266199113 0 in-ground=false life=0 on-ground=false
+entity 12 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 12 e28 8.5 8.51 41.5 0 1.4000000000000004 0 on-ground=false
+entity 12 e29 3.5 5.640000000000002 44.5 0 0.43999999999999995 0 on-ground=false
+entity 12 e30 8.5 5.640000000000002 44.5 0 0.43999999999999995 0 on-ground=false
+entity 12 e31 3.695408152156497 3.1947484599999996 37.59203426466587 0.03614860611958006 -0.0269289692 -0.2470014970127997 item=minecraft:item_frame count=1 age=4 pickup-delay=6 on-ground=false
+entity 12 e32 8.552648679013814 4.3804762464761735 37.902750521920076 0.009739493155139268 0.22720246824026108 -0.10466598866247798 item=minecraft:item_frame count=1 age=4 pickup-delay=6 on-ground=false
+
+entity-order 13 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 13 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 13 e2 8.5 7.472910999999999 2.5 0 0.6018544499999996 0 on-ground=false
+entity 13 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 13 e4 8.5 7.472910999999999 5.5 0 0.6018544499999996 0 on-ground=false
+entity 13 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 13 e6 8.5 7.472910999999999 8.5 0 0.6018544499999996 0 on-ground=false
+entity 13 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 13 e8 8.5 7.909999999999999 11.5 0 0.7999999999999998 0 on-ground=false
+entity 13 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 13 e10 8.5 7.909999999999999 14.5 0 0.7999999999999998 0 on-ground=false
+entity 13 e11 3.5 4.0 17.5 0 0 0 fuse=188 on-ground=true
+entity 13 e12 8.5 7.7297220736 17.5 0 0.7156055585279997 0 fuse=188 on-ground=false
+entity 13 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=12 on-ground=true
+entity 13 e14 8.5 7.8757817673144315 20.5 0 0.7626844479243902 0 value=3 count=1 age=12 on-ground=false
+entity 13 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 13 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 13 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 13 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 13 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 13 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 13 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 13 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 13 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=3 on-ground=false
+entity 13 e24 8.5 7.652394054562569 35.5 0 0.7635760941909507 0 in-ground=false life=0 on-ground=false
+entity 13 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 13 e28 8.5 10.01 41.5 0 1.5000000000000004 0 on-ground=false
+entity 13 e29 3.5 6.120000000000002 44.5 0 0.4799999999999999 0 on-ground=false
+entity 13 e30 8.5 6.120000000000002 44.5 0 0.4799999999999999 0 on-ground=false
+entity 13 e31 3.7315567582760774 3.1278194907999994 37.34503276765307 0.03542563468666841 -0.06559038981599999 -0.24206147178372336 item=minecraft:item_frame count=1 age=5 pickup-delay=5 on-ground=false
+entity 13 e32 8.562388172168953 4.567678714716434 37.7980845332576 0.009544703477802572 0.18345841887545586 -0.10257267088557372 item=minecraft:item_frame count=1 age=5 pickup-delay=5 on-ground=false
+
+entity-order 14 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 14 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 14 e2 8.5 8.034765449999998 2.5 0 0.5337617274999995 0 on-ground=false
+entity 14 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 14 e4 8.5 8.034765449999998 5.5 0 0.5337617274999995 0 on-ground=false
+entity 14 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 14 e6 8.5 8.034765449999998 8.5 0 0.5337617274999995 0 on-ground=false
+entity 14 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 14 e8 8.5 8.669999999999998 11.5 0 0.7599999999999998 0 on-ground=false
+entity 14 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 14 e10 8.5 8.669999999999998 14.5 0 0.7599999999999998 0 on-ground=false
+entity 14 e11 3.5 4.0 17.5 0 0 0 fuse=187 on-ground=true
+entity 14 e12 8.5 8.405327632128 17.5 0 0.6620934473574396 0 fuse=187 on-ground=false
+entity 14 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=13 on-ground=true
+entity 14 e14 8.5 8.608466215238822 20.5 0 0.7180307729407491 0 value=3 count=1 age=13 on-ground=false
+entity 14 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 14 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 14 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 14 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 14 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 14 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 14 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 14 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 14 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=4 on-ground=false
+entity 14 e24 8.5 8.41597014875352 35.5 0 0.7059403405310702 0 in-ground=false life=0 on-ground=false
+entity 14 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 14 e28 8.5 11.61 41.5 0 1.6000000000000005 0 on-ground=false
+entity 14 e29 3.5 6.6400000000000015 44.5 0 0.5199999999999999 0 on-ground=false
+entity 14 e30 8.5 6.6400000000000015 44.5 0 0.5199999999999999 0 on-ground=false
+entity 14 e31 3.766982392962746 3.022229100983999 37.10297129586935 0.0347171226686254 -0.10347858201968 -0.23722024696500507 item=minecraft:item_frame count=1 age=6 pickup-delay=4 on-ground=false
+entity 14 e32 8.571932875646755 4.71113713359189 37.69551186237203 0.009353809590297291 0.14058925049794674 -0.10052121942428068 item=minecraft:item_frame count=1 age=6 pickup-delay=4 on-ground=false
+
+entity-order 15 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 15 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 15 e2 8.5 8.528527177499997 2.5 0 0.46907364112499955 0 on-ground=false
+entity 15 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 15 e4 8.5 8.528527177499997 5.5 0 0.46907364112499955 0 on-ground=false
+entity 15 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 15 e6 8.5 8.528527177499997 8.5 0 0.46907364112499955 0 on-ground=false
+entity 15 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 15 e8 8.5 9.389999999999997 11.5 0 0.7199999999999998 0 on-ground=false
+entity 15 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 15 e10 8.5 9.389999999999997 14.5 0 0.7199999999999998 0 on-ground=false
+entity 15 e11 3.5 4.0 17.5 0 0 0 fuse=186 on-ground=true
+entity 15 e12 8.5 9.027421079485439 17.5 0 0.6096515784102907 0 fuse=186 on-ground=false
+entity 15 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=14 on-ground=true
+entity 15 e14 8.5 9.296496988179571 20.5 0 0.6742701706050797 0 value=3 count=1 age=14 on-ground=false
+entity 15 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 15 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 15 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 15 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 15 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 15 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 15 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 15 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 15 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=5 on-ground=false
+entity 15 e24 8.5 9.12191048928459 35.5 0 0.6488809438581312 0 in-ground=false life=0 on-ground=false
+entity 15 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 15 e28 8.5 13.31 41.5 0 1.7000000000000006 0 on-ground=false
+entity 15 e29 3.5 7.200000000000001 44.5 0 0.5599999999999999 0 on-ground=false
+entity 15 e30 8.5 7.200000000000001 44.5 0 0.5599999999999999 0 on-ground=false
+entity 15 e31 3.8016995156313715 2.878750518964319 36.86575104890435 0.03402278087742946 -0.1406090103792864 -0.2324758465503221 item=minecraft:item_frame count=1 age=7 pickup-delay=3 on-ground=false
+entity 15 e32 8.581286685237053 4.811726384089837 37.59499064294775 0.009166733576901105 0.09857746548798779 -0.09851079695308516 item=minecraft:item_frame count=1 age=7 pickup-delay=3 on-ground=false
+
+entity-order 16 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 16 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 16 e2 8.5 8.957600818624996 2.5 0 0.4076199590687496 0 on-ground=false
+entity 16 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 16 e4 8.5 8.957600818624996 5.5 0 0.4076199590687496 0 on-ground=false
+entity 16 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 16 e6 8.5 8.957600818624996 8.5 0 0.4076199590687496 0 on-ground=false
+entity 16 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 16 e8 8.5 10.069999999999997 11.5 0 0.6799999999999997 0 on-ground=false
+entity 16 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 16 e10 8.5 10.069999999999997 14.5 0 0.6799999999999997 0 on-ground=false
+entity 16 e11 3.5 4.0 17.5 0 0 0 fuse=185 on-ground=true
+entity 16 e12 8.5 9.59707265789573 17.5 0 0.5582585468420849 0 fuse=185 on-ground=false
+entity 16 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=15 on-ground=true
+entity 16 e14 8.5 9.94076715878465 20.5 0 0.6313847794814563 0 value=3 count=1 age=15 on-ground=false
+entity 16 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 16 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 16 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 16 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 16 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 16 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 16 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 16 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 16 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=6 on-ground=false
+entity 16 e24 8.5 9.77079143314272 35.5 0 0.5923921406077608 0 in-ground=false life=0 on-ground=false
+entity 16 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 16 e28 8.5 15.110000000000001 41.5 0 1.8000000000000007 0 on-ground=false
+entity 16 e29 3.5 7.800000000000001 44.5 0 0.6 0 on-ground=false
+entity 16 e30 8.5 7.800000000000001 44.5 0 0.6 0 on-ground=false
+entity 16 e31 3.835722296508801 2.698141508585033 36.63327520235403 0.03334232590881391 -0.17699683017170068 -0.22782633405344055 item=minecraft:item_frame count=1 age=8 pickup-delay=2 on-ground=false
+entity 16 e32 8.590453418813954 4.870303849577825 37.49647984599466 0.00898339908020465 0.05740591617822804 -0.0965405828929678 item=minecraft:item_frame count=1 age=8 pickup-delay=2 on-ground=false
+
+entity-order 17 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 17 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 17 e2 8.5 9.325220777693746 2.5 0 0.3492389611153121 0 on-ground=false
+entity 17 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 17 e4 8.5 9.325220777693746 5.5 0 0.3492389611153121 0 on-ground=false
+entity 17 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 17 e6 8.5 9.325220777693746 8.5 0 0.3492389611153121 0 on-ground=false
+entity 17 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 17 e8 8.5 10.709999999999997 11.5 0 0.6399999999999997 0 on-ground=false
+entity 17 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 17 e10 8.5 10.709999999999997 14.5 0 0.6399999999999997 0 on-ground=false
+entity 17 e11 3.5 4.0 17.5 0 0 0 fuse=184 on-ground=true
+entity 17 e12 8.5 10.115331204737814 17.5 0 0.5078933759052431 0 fuse=184 on-ground=false
+entity 17 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=16 on-ground=true
+entity 17 e14 8.5 10.542151938266107 20.5 0 0.5893570953623315 0 value=3 count=1 age=16 on-ground=false
+entity 17 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 17 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 17 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 17 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 17 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 17 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 17 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 17 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 17 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=7 on-ground=false
+entity 17 e24 8.5 10.363183573750481 35.5 0 0.5364682248511748 0 in-ground=false life=0 on-ground=false
+entity 17 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 17 e28 8.5 17.01 41.5 0 1.9000000000000008 0 on-ground=false
+entity 17 e29 3.5 8.440000000000001 44.5 0 0.64 0 on-ground=false
+entity 17 e30 8.5 8.440000000000001 44.5 0 0.64 0 on-ground=false
+entity 17 e31 3.869064622417615 2.481144678413332 36.40544886830059 0.032675480026592034 -0.21265689356826667 -0.2232698117178142 item=minecraft:item_frame count=1 age=9 pickup-delay=1 on-ground=false
+entity 17 e32 8.599436817894158 4.887709765756052 37.39993926310169 0.008803731269945296 0.017057797854663475 -0.09460977307647393 item=minecraft:item_frame count=1 age=9 pickup-delay=1 on-ground=false
+
+at 18 set 2 1 2 minecraft:air
+change 18 commands 2 1 2 minecraft:redstone_block minecraft:air
+at 18 set 2 1 5 minecraft:air
+change 18 commands 2 1 5 minecraft:redstone_block minecraft:air
+at 18 set 2 1 8 minecraft:air
+change 18 commands 2 1 8 minecraft:redstone_block minecraft:air
+at 18 set 2 1 11 minecraft:air
+change 18 commands 2 1 11 minecraft:redstone_block minecraft:air
+at 18 set 2 1 14 minecraft:air
+change 18 commands 2 1 14 minecraft:redstone_block minecraft:air
+at 18 set 2 1 17 minecraft:air
+change 18 commands 2 1 17 minecraft:redstone_block minecraft:air
+at 18 set 2 1 20 minecraft:air
+change 18 commands 2 1 20 minecraft:redstone_block minecraft:air
+at 18 set 2 1 23 minecraft:air
+change 18 commands 2 1 23 minecraft:redstone_block minecraft:air
+at 18 set 2 1 26 minecraft:air
+change 18 commands 2 1 26 minecraft:redstone_block minecraft:air
+at 18 set 2 1 29 minecraft:air
+change 18 commands 2 1 29 minecraft:redstone_block minecraft:air
+at 18 set 2 1 32 minecraft:air
+change 18 commands 2 1 32 minecraft:redstone_block minecraft:air
+at 18 set 2 1 35 minecraft:air
+change 18 commands 2 1 35 minecraft:redstone_block minecraft:air
+at 18 set 2 1 38 minecraft:air
+change 18 commands 2 1 38 minecraft:redstone_block minecraft:air
+at 18 set 2 1 41 minecraft:air
+change 18 commands 2 1 41 minecraft:redstone_block minecraft:air
+at 18 set 2 1 44 minecraft:air
+change 18 commands 2 1 44 minecraft:redstone_block minecraft:air
+change 18 block_events 3 1 2 minecraft:piston[extended=true,facing=up] minecraft:moving_piston[facing=up,type=normal]
+change 18 block_events 3 2 2 minecraft:piston_head[facing=up,short=false,type=normal] minecraft:air
+change 18 block_events 3 1 5 minecraft:piston[extended=true,facing=up] minecraft:moving_piston[facing=up,type=normal]
+change 18 block_events 3 2 5 minecraft:piston_head[facing=up,short=false,type=normal] minecraft:air
+change 18 block_events 3 1 8 minecraft:piston[extended=true,facing=up] minecraft:moving_piston[facing=up,type=normal]
+change 18 block_events 3 2 8 minecraft:piston_head[facing=up,short=false,type=normal] minecraft:air
+change 18 block_events 3 1 11 minecraft:piston[extended=true,facing=up] minecraft:moving_piston[facing=up,type=normal]
+change 18 block_events 3 2 11 minecraft:piston_head[facing=up,short=false,type=normal] minecraft:air
+change 18 block_events 3 1 14 minecraft:piston[extended=true,facing=up] minecraft:moving_piston[facing=up,type=normal]
+change 18 block_events 3 2 14 minecraft:piston_head[facing=up,short=false,type=normal] minecraft:air
+change 18 block_events 3 1 17 minecraft:piston[extended=true,facing=up] minecraft:moving_piston[facing=up,type=normal]
+change 18 block_events 3 2 17 minecraft:piston_head[facing=up,short=false,type=normal] minecraft:air
+change 18 block_events 3 1 20 minecraft:piston[extended=true,facing=up] minecraft:moving_piston[facing=up,type=normal]
+change 18 block_events 3 2 20 minecraft:piston_head[facing=up,short=false,type=normal] minecraft:air
+change 18 block_events 3 1 23 minecraft:piston[extended=true,facing=up] minecraft:moving_piston[facing=up,type=normal]
+change 18 block_events 3 2 23 minecraft:piston_head[facing=up,short=false,type=normal] minecraft:air
+change 18 block_events 3 1 26 minecraft:piston[extended=true,facing=up] minecraft:moving_piston[facing=up,type=normal]
+change 18 block_events 3 2 26 minecraft:piston_head[facing=up,short=false,type=normal] minecraft:air
+change 18 block_events 3 1 29 minecraft:piston[extended=true,facing=up] minecraft:moving_piston[facing=up,type=normal]
+change 18 block_events 3 2 29 minecraft:piston_head[facing=up,short=false,type=normal] minecraft:air
+change 18 block_events 3 1 32 minecraft:piston[extended=true,facing=up] minecraft:moving_piston[facing=up,type=normal]
+change 18 block_events 3 2 32 minecraft:piston_head[facing=up,short=false,type=normal] minecraft:air
+change 18 block_events 3 1 35 minecraft:piston[extended=true,facing=up] minecraft:moving_piston[facing=up,type=normal]
+change 18 block_events 3 2 35 minecraft:piston_head[facing=up,short=false,type=normal] minecraft:air
+change 18 block_events 3 1 38 minecraft:piston[extended=true,facing=up] minecraft:moving_piston[facing=up,type=normal]
+change 18 block_events 3 2 38 minecraft:piston_head[facing=up,short=false,type=normal] minecraft:air
+change 18 block_events 3 1 41 minecraft:piston[extended=true,facing=up] minecraft:moving_piston[facing=up,type=normal]
+change 18 block_events 3 2 41 minecraft:piston_head[facing=up,short=false,type=normal] minecraft:air
+change 18 block_events 3 1 44 minecraft:piston[extended=true,facing=up] minecraft:moving_piston[facing=up,type=normal]
+change 18 block_events 3 2 44 minecraft:piston_head[facing=up,short=false,type=normal] minecraft:air
+draws 18 block_events level 15
+entity-order 18 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 18 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 18 e2 8.5 9.634459738809058 2.5 0 0.2937770130595465 0 on-ground=false
+entity 18 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 18 e4 8.5 9.634459738809058 5.5 0 0.2937770130595465 0 on-ground=false
+entity 18 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 18 e6 8.5 9.634459738809058 8.5 0 0.2937770130595465 0 on-ground=false
+entity 18 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 18 e8 8.5 11.309999999999997 11.5 0 0.5999999999999996 0 on-ground=false
+entity 18 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 18 e10 8.5 11.309999999999997 14.5 0 0.5999999999999996 0 on-ground=false
+entity 18 e11 3.5 4.0 17.5 0 0 0 fuse=183 on-ground=true
+entity 18 e12 8.5 10.583224580643057 17.5 0 0.45853550838713825 0 fuse=183 on-ground=false
+entity 18 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=17 on-ground=true
+entity 18 e14 8.5 11.101509033628439 20.5 0 0.5481699641239748 0 value=3 count=1 age=17 on-ground=false
+entity 18 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 18 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 18 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 18 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 18 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 18 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 18 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 18 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 18 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=8 on-ground=false
+entity 18 e24 8.5 10.899651798601656 35.5 0 0.48110354771882274 0 in-ground=false life=0 on-ground=false
+entity 18 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 18 e28 8.5 19.01 41.5 0 2.000000000000001 0 on-ground=false
+entity 18 e29 3.5 9.120000000000001 44.5 0 0.68 0 on-ground=false
+entity 18 e30 8.5 9.120000000000001 44.5 0 0.68 0 on-ground=false
+entity 18 e31 3.901740102444207 2.2284877848450657 36.182179056582775 0.032021971049295515 -0.24760375569690132 -0.21880441974199163 item=minecraft:item_frame count=1 age=10 pickup-delay=0 on-ground=false
+entity 18 e32 8.608240549164103 4.864767563610716 37.30532949002522 0.008627656812464237 -0.022483358102429796 -0.09271757941948267 item=minecraft:item_frame count=1 age=10 pickup-delay=0 on-ground=false
+
+entity-order 19 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 19 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 19 e2 8.5 9.888236751868604 2.5 0 0.2410881624065692 0 on-ground=false
+entity 19 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 19 e4 8.5 9.888236751868604 5.5 0 0.2410881624065692 0 on-ground=false
+entity 19 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 19 e6 8.5 9.888236751868604 8.5 0 0.2410881624065692 0 on-ground=false
+entity 19 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 19 e8 8.5 11.869999999999997 11.5 0 0.5599999999999996 0 on-ground=false
+entity 19 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 19 e10 8.5 11.869999999999997 14.5 0 0.5599999999999996 0 on-ground=false
+entity 19 e11 3.5 4.0 17.5 0 0 0 fuse=182 on-ground=true
+entity 19 e12 8.5 11.001760089030196 17.5 0 0.4101647982193955 0 fuse=182 on-ground=false
+entity 19 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=18 on-ground=true
+entity 19 e14 8.5 11.619678997752413 20.5 0 0.507806574724803 0 value=3 count=1 age=18 on-ground=false
+entity 19 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 19 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 19 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 19 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 19 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 19 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 19 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 19 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 19 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=9 on-ground=false
+entity 19 e24 8.5 11.380755346320479 35.5 0 0.4262925168297955 0 in-ground=false life=0 on-ground=false
+entity 19 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 19 e28 8.5 21.110000000000003 41.5 0 2.100000000000001 0 on-ground=false
+entity 19 e29 3.5 9.840000000000002 44.5 0 0.7200000000000001 0 on-ground=false
+entity 19 e30 8.5 9.840000000000002 44.5 0 0.7200000000000001 0 on-ground=false
+entity 19 e31 3.9337620734935026 2.02 35.96337463684078 0.03138153223908023 0 -0.2144283355205149 item=minecraft:item_frame count=1 age=11 pickup-delay=0 on-ground=false
+entity 19 e32 8.616868205976568 4.802284205508286 37.21261191060574 0.008455103840774447 -0.0612336909403812 -0.09086322959954049 item=minecraft:item_frame count=1 age=11 pickup-delay=0 on-ground=false
+
+change 20 block_entities 3 1 2 minecraft:moving_piston[facing=up,type=normal] minecraft:piston[extended=false,facing=up]
+change 20 block_entities 3 1 5 minecraft:moving_piston[facing=up,type=normal] minecraft:piston[extended=false,facing=up]
+change 20 block_entities 3 1 8 minecraft:moving_piston[facing=up,type=normal] minecraft:piston[extended=false,facing=up]
+change 20 block_entities 3 1 11 minecraft:moving_piston[facing=up,type=normal] minecraft:piston[extended=false,facing=up]
+change 20 block_entities 3 1 14 minecraft:moving_piston[facing=up,type=normal] minecraft:piston[extended=false,facing=up]
+change 20 block_entities 3 1 17 minecraft:moving_piston[facing=up,type=normal] minecraft:piston[extended=false,facing=up]
+change 20 block_entities 3 1 20 minecraft:moving_piston[facing=up,type=normal] minecraft:piston[extended=false,facing=up]
+change 20 block_entities 3 1 23 minecraft:moving_piston[facing=up,type=normal] minecraft:piston[extended=false,facing=up]
+change 20 block_entities 3 1 26 minecraft:moving_piston[facing=up,type=normal] minecraft:piston[extended=false,facing=up]
+change 20 block_entities 3 1 29 minecraft:moving_piston[facing=up,type=normal] minecraft:piston[extended=false,facing=up]
+change 20 block_entities 3 1 32 minecraft:moving_piston[facing=up,type=normal] minecraft:piston[extended=false,facing=up]
+change 20 block_entities 3 1 35 minecraft:moving_piston[facing=up,type=normal] minecraft:piston[extended=false,facing=up]
+change 20 block_entities 3 1 38 minecraft:moving_piston[facing=up,type=normal] minecraft:piston[extended=false,facing=up]
+change 20 block_entities 3 1 41 minecraft:moving_piston[facing=up,type=normal] minecraft:piston[extended=false,facing=up]
+change 20 block_entities 3 1 44 minecraft:moving_piston[facing=up,type=normal] minecraft:piston[extended=false,facing=up]
+entity-order 20 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 20 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 20 e2 8.5 10.089324914275172 2.5 0 0.19103375428624073 0 on-ground=false
+entity 20 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 20 e4 8.5 10.089324914275172 5.5 0 0.19103375428624073 0 on-ground=false
+entity 20 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 20 e6 8.5 10.089324914275172 8.5 0 0.19103375428624073 0 on-ground=false
+entity 20 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 20 e8 8.5 12.389999999999997 11.5 0 0.5199999999999996 0 on-ground=false
+entity 20 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 20 e10 8.5 12.389999999999997 14.5 0 0.5199999999999996 0 on-ground=false
+entity 20 e11 3.5 4.0 17.5 0 0 0 fuse=181 on-ground=true
+entity 20 e12 8.5 11.371924887249591 17.5 0 0.3627615022550076 0 fuse=181 on-ground=false
+entity 20 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=19 on-ground=true
+entity 20 e14 8.5 12.097485572477215 20.5 0 0.468250452343744 0 value=3 count=1 age=19 on-ground=false
+entity 20 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 20 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 20 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 20 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 20 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 20 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 20 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 20 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 20 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=10 on-ground=false
+entity 20 e24 8.5 11.807047863150274 35.5 0 0.37202959572693983 0 in-ground=false life=0 on-ground=false
+entity 20 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 20 e28 8.5 23.310000000000002 41.5 0 2.200000000000001 0 on-ground=false
+entity 20 e29 3.5 10.600000000000001 44.5 0 0.7600000000000001 0 on-ground=false
+entity 20 e30 8.5 10.600000000000001 44.5 0 0.7600000000000001 0 on-ground=false
+entity 20 e31 3.9651436057325826 2.0 35.74894630132027 0.018452342812100377 0 -0.12608387396474013 item=minecraft:item_frame count=1 age=12 pickup-delay=0 on-ground=true
+entity 20 e32 8.625323309817341 4.701050514567905 37.121748681006196 0.008286001925227266 -0.09920901712157358 -0.08904596674062824 item=minecraft:item_frame count=1 age=12 pickup-delay=0 on-ground=false
+
+entity-order 21 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 21 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 21 e2 8.5 10.240358668561413 2.5 0 0.14348206657192866 0 on-ground=false
+entity 21 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 21 e4 8.5 10.240358668561413 5.5 0 0.14348206657192866 0 on-ground=false
+entity 21 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 21 e6 8.5 10.240358668561413 8.5 0 0.14348206657192866 0 on-ground=false
+entity 21 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 21 e8 8.5 12.869999999999997 11.5 0 0.4799999999999996 0 on-ground=false
+entity 21 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 21 e10 8.5 12.869999999999997 14.5 0 0.4799999999999996 0 on-ground=false
+entity 21 e11 3.5 4.0 17.5 0 0 0 fuse=180 on-ground=true
+entity 21 e12 8.5 11.694686389504598 17.5 0 0.3163062722099074 0 fuse=180 on-ground=false
+entity 21 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=20 on-ground=true
+entity 21 e14 8.5 12.53573602482096 20.5 0 0.4294854516558332 0 value=3 count=1 age=20 on-ground=false
+entity 21 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 21 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 21 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 21 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 21 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 21 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 21 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 21 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 21 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=11 on-ground=false
+entity 21 e24 8.5 12.179077458877213 35.5 0 0.31830930331762114 0 in-ground=false life=0 on-ground=false
+entity 21 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 21 e28 8.5 25.610000000000003 41.5 0 2.300000000000001 0 on-ground=false
+entity 21 e29 3.5 11.400000000000002 44.5 0 0.8000000000000002 0 on-ground=false
+entity 21 e30 8.5 11.400000000000002 44.5 0 0.8000000000000002 0 on-ground=false
+entity 21 e31 3.983595948544683 2.0 35.62286242735553 0.010849978664561598 0 -0.07413732534633025 item=minecraft:item_frame count=1 age=13 pickup-delay=0 on-ground=true
+entity 21 e32 8.63360931174257 4.5618414974463315 37.03270271426557 0.008120282044765665 -0.1364248367791421 -0.0872650491042327 item=minecraft:item_frame count=1 age=13 pickup-delay=0 on-ground=false
+
+entity-order 22 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 22 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 22 e2 8.5 10.343840735133341 2.5 0 0.09830796324333221 0 on-ground=false
+entity 22 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 22 e4 8.5 10.343840735133341 5.5 0 0.09830796324333221 0 on-ground=false
+entity 22 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 22 e6 8.5 10.343840735133341 8.5 0 0.09830796324333221 0 on-ground=false
+entity 22 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 22 e8 8.5 13.309999999999997 11.5 0 0.4399999999999996 0 on-ground=false
+entity 22 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 22 e10 8.5 13.309999999999997 14.5 0 0.4399999999999996 0 on-ground=false
+entity 22 e11 3.5 4.0 17.5 0 0 0 fuse=179 on-ground=true
+entity 22 e12 8.5 11.970992661714506 17.5 0 0.2707801467657093 0 fuse=179 on-ground=false
+entity 22 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=21 on-ground=true
+entity 22 e14 8.5 12.935221476476793 20.5 0 0.39149575024229677 0 value=3 count=1 age=21 on-ground=false
+entity 22 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 22 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 22 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 22 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 22 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 22 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 22 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 22 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 22 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=12 on-ground=false
+entity 22 e24 8.5 12.497386762194834 35.5 0 0.265126213320079 0 in-ground=false life=0 on-ground=false
+entity 22 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 22 e28 8.5 28.010000000000005 41.5 0 2.4000000000000012 0 on-ground=false
+entity 22 e29 3.5 12.240000000000002 44.5 0 0.8400000000000002 0 on-ground=false
+entity 22 e30 8.5 12.240000000000002 44.5 0 0.8400000000000002 0 on-ground=false
+entity 22 e31 3.9944459272092447 2.0 35.5487251020092 0.006379788096297671 0 -0.0435927516872197 item=minecraft:item_frame count=1 age=14 pickup-delay=0 on-ground=true
+entity 22 e32 8.641729593787336 4.38541666066719 36.945437665161336 0.00795787655875244 -0.17289634004355928 -0.08551974978659677 item=minecraft:item_frame count=1 age=14 pickup-delay=0 on-ground=false
+
+entity-order 23 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 23 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 23 e2 8.5 10.402148698376672 2.5 0 0.0553925650811656 0 on-ground=false
+entity 23 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 23 e4 8.5 10.402148698376672 5.5 0 0.0553925650811656 0 on-ground=false
+entity 23 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 23 e6 8.5 10.402148698376672 8.5 0 0.0553925650811656 0 on-ground=false
+entity 23 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 23 e8 8.5 13.709999999999997 11.5 0 0.39999999999999963 0 on-ground=false
+entity 23 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 23 e10 8.5 13.709999999999997 14.5 0 0.39999999999999963 0 on-ground=false
+entity 23 e11 3.5 4.0 17.5 0 0 0 fuse=178 on-ground=true
+entity 23 e12 8.5 12.201772808480216 17.5 0 0.22616454383039508 0 fuse=178 on-ground=false
+entity 23 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=22 on-ground=true
+entity 23 e14 8.5 13.296717226719089 20.5 0 0.35426584213243506 0 value=3 count=1 age=22 on-ground=false
+entity 23 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 23 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 23 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 23 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 23 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 23 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 23 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 23 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 23 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=13 on-ground=false
+entity 23 e24 8.5 12.762512975514912 35.5 0 0.21247495371531883 0 in-ground=false life=0 on-ground=false
+entity 23 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 23 e28 8.5 30.510000000000005 41.5 0 2.5000000000000013 0 on-ground=false
+entity 23 e29 3.5 13.120000000000003 44.5 0 0.8800000000000002 0 on-ground=false
+entity 23 e30 8.5 13.120000000000003 44.5 0 0.8800000000000002 0 on-ground=false
+entity 23 e31 4.000825715305543 2.0 35.50513235032198 0.003751315777845914 0 -0.025632540569629016 item=minecraft:item_frame count=1 age=15 pickup-delay=0 on-ground=true
+entity 23 e32 8.649687470346088 4.17252032062363 36.85991791537474 0.0077987191793618404 -0.2086384132426881 -0.08380935642202461 item=minecraft:item_frame count=1 age=15 pickup-delay=0 on-ground=false
+
+entity-order 24 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 24 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 24 e2 8.5 10.417541263457839 2.5 0 0.014622936827107318 0 on-ground=false
+entity 24 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 24 e4 8.5 10.417541263457839 5.5 0 0.014622936827107318 0 on-ground=false
+entity 24 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 24 e6 8.5 10.417541263457839 8.5 0 0.014622936827107318 0 on-ground=false
+entity 24 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 24 e8 8.5 14.069999999999997 11.5 0 0.35999999999999965 0 on-ground=false
+entity 24 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 24 e10 8.5 14.069999999999997 14.5 0 0.35999999999999965 0 on-ground=false
+entity 24 e11 3.5 4.0 17.5 0 0 0 fuse=177 on-ground=true
+entity 24 e12 8.5 12.387937352310612 17.5 0 0.18244125295378716 0 fuse=177 on-ground=false
+entity 24 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=23 on-ground=true
+entity 24 e14 8.5 13.620983068851524 20.5 0 0.31778053147466645 0 value=3 count=1 age=23 on-ground=false
+entity 24 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 24 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 24 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 24 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 24 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 24 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 24 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 24 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 24 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=14 on-ground=false
+entity 24 e24 8.5 12.974987929230231 35.5 0 0.1603502062044847 0 in-ground=false life=0 on-ground=false
+entity 24 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 24 e28 8.5 33.11000000000001 41.5 0 2.6000000000000014 0 on-ground=false
+entity 24 e29 3.5 14.040000000000003 44.5 0 0.9200000000000003 0 on-ground=false
+entity 24 e30 8.5 14.040000000000003 44.5 0 0.9200000000000003 0 on-ground=false
+entity 24 e31 4.004577031083389 2.0 35.47949980975235 0.002205773899180475 0 -0.01507193537053779 item=minecraft:item_frame count=1 age=16 pickup-delay=0 on-ground=true
+entity 24 e32 8.65748618952545 3.923881907380942 36.776108558952714 0.007642744944523367 -0.24366564497783433 -0.08213317089212073 item=minecraft:item_frame count=1 age=16 pickup-delay=0 on-ground=false
+
+entity-order 25 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 25 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 25 e2 8.5 10.392164200284945 2.5 0 -0.02410821001424805 0 on-ground=false
+entity 25 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 25 e4 8.5 10.392164200284945 5.5 0 -0.02410821001424805 0 on-ground=false
+entity 25 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 25 e6 8.5 10.392164200284945 8.5 0 -0.02410821001424805 0 on-ground=false
+entity 25 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 25 e8 8.5 14.389999999999997 11.5 0 0.3199999999999997 0 on-ground=false
+entity 25 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 25 e10 8.5 14.389999999999997 14.5 0 0.3199999999999997 0 on-ground=false
+entity 25 e11 3.5 4.0 17.5 0 0 0 fuse=176 on-ground=true
+entity 25 e12 8.5 12.5303786052644 17.5 0 0.1395924278947114 0 fuse=176 on-ground=false
+entity 25 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=24 on-ground=true
+entity 25 e14 8.5 13.908763600326191 20.5 0 0.2820249263341511 0 value=3 count=1 age=24 on-ground=false
+entity 25 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 25 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 25 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 25 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 25 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 25 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 25 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 25 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 25 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=15 on-ground=false
+entity 25 e24 8.5 13.135338135434715 35.5 0 0.10874670567165858 0 in-ground=false life=0 on-ground=false
+entity 25 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 25 e28 8.5 35.81000000000001 41.5 0 2.7000000000000015 0 on-ground=false
+entity 25 e29 3.5 15.000000000000004 44.5 0 0.9600000000000003 0 on-ground=false
+entity 25 e30 8.5 15.000000000000004 44.5 0 0.9600000000000003 0 on-ground=false
+entity 25 e31 4.006782804982569 2.0 35.46442787438181 0.0012969951831406942 0 -0.008862298889046716 item=minecraft:item_frame count=1 age=17 pickup-delay=0 on-ground=true
+entity 25 e32 8.665128934469973 3.640216262403108 36.69397538806059 0.007489890191406692 -0.2779923320782776 -0.08049050904084423 item=minecraft:item_frame count=1 age=17 pickup-delay=0 on-ground=false
+
+entity-order 26 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 26 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 26 e2 8.5 10.328055990270697 2.5 0 -0.06090279951353564 0 on-ground=false
+entity 26 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 26 e4 8.5 10.328055990270697 5.5 0 -0.06090279951353564 0 on-ground=false
+entity 26 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 26 e6 8.5 10.328055990270697 8.5 0 -0.06090279951353564 0 on-ground=false
+entity 26 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 26 e8 8.5 14.669999999999996 11.5 0 0.2799999999999997 0 on-ground=false
+entity 26 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 26 e10 8.5 14.669999999999996 14.5 0 0.2799999999999997 0 on-ground=false
+entity 26 e11 3.5 4.0 17.5 0 0 0 fuse=175 on-ground=true
+entity 26 e12 8.5 12.62997103315911 17.5 0 0.09760057933681716 0 fuse=175 on-ground=false
+entity 26 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=25 on-ground=true
+entity 26 e14 8.5 14.160788526660342 20.5 0 0.24698443261446204 0 value=3 count=1 age=25 on-ground=false
+entity 26 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 26 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 26 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 26 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 26 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 26 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 26 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 26 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 26 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=16 on-ground=false
+entity 26 e24 8.5 13.244084841106373 35.5 0 0.05765923965203139 0 in-ground=false life=0 on-ground=false
+entity 26 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 26 e28 8.5 38.610000000000014 41.5 0 2.8000000000000016 0 on-ground=false
+entity 26 e29 3.5 16.000000000000004 44.5 0 1.0000000000000002 0 on-ground=false
+entity 26 e30 8.5 16.000000000000004 44.5 0 1.0000000000000002 0 on-ground=false
+entity 26 e31 4.008079800165709 2.0 35.45556557549276 7.626332443752099E-4 0 -0.005211032270767773 item=minecraft:item_frame count=1 age=18 pickup-delay=0 on-ground=true
+entity 26 e32 8.67261882466138 3.32222393032483 36.61348487901975 0.007340092530436876 -0.311632485436712 -0.07888070039526197 item=minecraft:item_frame count=1 age=18 pickup-delay=0 on-ground=false
+
+entity-order 27 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 27 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 27 e2 8.5 10.22715319075716 2.5 0 -0.09585765953785885 0 on-ground=false
+entity 27 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 27 e4 8.5 10.22715319075716 5.5 0 -0.09585765953785885 0 on-ground=false
+entity 27 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 27 e6 8.5 10.22715319075716 8.5 0 -0.09585765953785885 0 on-ground=false
+entity 27 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 27 e8 8.5 14.909999999999997 11.5 0 0.23999999999999969 0 on-ground=false
+entity 27 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 27 e10 8.5 14.909999999999997 14.5 0 0.23999999999999969 0 on-ground=false
+entity 27 e11 3.5 4.0 17.5 0 0 0 fuse=174 on-ground=true
+entity 27 e12 8.5 12.687571612495928 17.5 0 0.05644856775008082 0 fuse=174 on-ground=false
+entity 27 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=26 on-ground=true
+entity 27 e14 8.5 14.377772959274804 20.5 0 0.2126447481008224 0 value=3 count=1 age=26 on-ground=false
+entity 27 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 27 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 27 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 27 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 27 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 27 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 27 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 27 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 27 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=17 on-ground=false
+entity 27 e24 8.5 13.301744080758404 35.5 0 0.007082647805392431 0 in-ground=false life=0 on-ground=false
+entity 27 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 27 e28 8.5 41.51000000000001 41.5 0 2.9000000000000017 0 on-ground=false
+entity 27 e29 3.5 17.040000000000003 44.5 0 1.0400000000000003 0 on-ground=false
+entity 27 e30 8.5 17.040000000000003 44.5 0 1.0400000000000003 0 on-ground=false
+entity 27 e31 4.008842433410084 2.0 35.450354543222 4.484283927854552E-4 0 -0.003064087283328364 item=minecraft:item_frame count=1 age=19 pickup-delay=0 on-ground=true
+entity 27 e32 8.679958917191817 2.970591444888118 36.53460417862449 0.007193290819829293 -0.34459983572797775 -0.0773030878918867 item=minecraft:item_frame count=1 age=19 pickup-delay=0 on-ground=false
+
+entity-order 28 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 28 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 28 e2 8.5 10.091295531219302 2.5 0 -0.1290647765609659 0 on-ground=false
+entity 28 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 28 e4 8.5 10.091295531219302 5.5 0 -0.1290647765609659 0 on-ground=false
+entity 28 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 28 e6 8.5 10.091295531219302 8.5 0 -0.1290647765609659 0 on-ground=false
+entity 28 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 28 e8 8.5 15.109999999999996 11.5 0 0.19999999999999968 0 on-ground=false
+entity 28 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 28 e10 8.5 15.109999999999996 14.5 0 0.19999999999999968 0 on-ground=false
+entity 28 e11 3.5 4.0 17.5 0 0 0 fuse=173 on-ground=true
+entity 28 e12 8.5 12.704020180246008 17.5 0 0.016119596395079205 0 fuse=173 on-ground=false
+entity 28 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=27 on-ground=true
+entity 28 e14 8.5 14.560417707375626 20.5 0 0.17899185662247805 0 value=3 count=1 age=27 on-ground=false
+entity 28 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 28 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 28 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 28 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 28 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 28 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 28 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 28 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 28 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=18 on-ground=false
+entity 28 e24 8.5 13.308826728563796 35.5 0 -0.042988178605116105 0 in-ground=false life=0 on-ground=false
+entity 28 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 28 e28 8.5 44.51000000000001 41.5 0 3.0000000000000018 0 on-ground=false
+entity 28 e29 3.5 18.120000000000005 44.5 0 1.0800000000000003 0 on-ground=false
+entity 28 e30 8.5 18.120000000000005 44.5 0 1.0800000000000003 0 on-ground=false
+entity 28 e31 4.008842433410084 2.0 35.450354543222 4.484283927854552E-4 -0.04 -0.003064087283328364 item=minecraft:item_frame count=1 age=20 pickup-delay=0 on-ground=true
+entity 28 e32 8.687152208011646 2.5859916091601405 36.45730109073261 0.007049425140633841 -0.3769078390134182 -0.07575702760848835 item=minecraft:item_frame count=1 age=20 pickup-delay=0 on-ground=false
+
+entity-order 29 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 29 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 29 e2 8.5 9.922230754658337 2.5 0 -0.16061153773291761 0 on-ground=false
+entity 29 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 29 e4 8.5 9.922230754658337 5.5 0 -0.16061153773291761 0 on-ground=false
+entity 29 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 29 e6 8.5 9.922230754658337 8.5 0 -0.16061153773291761 0 on-ground=false
+entity 29 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 29 e8 8.5 15.269999999999996 11.5 0 0.15999999999999967 0 on-ground=false
+entity 29 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 29 e10 8.5 15.269999999999996 14.5 0 0.15999999999999967 0 on-ground=false
+entity 29 e11 3.5 4.0 17.5 0 0 0 fuse=172 on-ground=true
+entity 29 e12 8.5 12.680139776641088 17.5 0 -0.02340279553282238 0 fuse=172 on-ground=false
+entity 29 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=28 on-ground=true
+entity 29 e14 8.5 14.709409563998104 20.5 0 0.14601202233182262 0 value=3 count=1 age=28 on-ground=false
+entity 29 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 29 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 29 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 29 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 29 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 29 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 29 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 29 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 29 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=19 on-ground=false
+entity 29 e24 8.5 13.26583854995868 35.5 0 -0.09255829722903217 0 in-ground=false life=0 on-ground=false
+entity 29 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 29 e28 8.5 47.610000000000014 41.5 0 3.100000000000002 0 on-ground=false
+entity 29 e29 3.5 19.240000000000006 44.5 0 1.1200000000000003 0 on-ground=false
+entity 29 e30 8.5 19.240000000000006 44.5 0 1.1200000000000003 0 on-ground=false
+entity 29 e31 4.00929086180287 2.0 35.44729045593867 2.636759214724354E-4 0 -0.0018016835037698413 item=minecraft:item_frame count=1 age=21 pickup-delay=0 on-ground=true
+entity 29 e32 8.69420163315228 2.1690837701467225 36.38154406312412 0.006908436772278278 -0.40856968223314977 -0.07424188850126921 item=minecraft:item_frame count=1 age=21 pickup-delay=0 on-ground=false
+
+entity-order 30 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 30 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 30 e2 8.5 9.721619216925419 2.5 0 -0.19058096084627174 0 on-ground=false
+entity 30 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 30 e4 8.5 9.721619216925419 5.5 0 -0.19058096084627174 0 on-ground=false
+entity 30 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 30 e6 8.5 9.721619216925419 8.5 0 -0.19058096084627174 0 on-ground=false
+entity 30 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 30 e8 8.5 15.389999999999995 11.5 0 0.11999999999999966 0 on-ground=false
+entity 30 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 30 e10 8.5 15.389999999999995 14.5 0 0.11999999999999966 0 on-ground=false
+entity 30 e11 3.5 4.0 17.5 0 0 0 fuse=171 on-ground=true
+entity 30 e12 8.5 12.616736981108266 17.5 0 -0.06213473962216593 0 fuse=171 on-ground=false
+entity 30 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=29 on-ground=true
+entity 30 e14 8.5 14.825421586329927 20.5 0 0.11369178409793988 0 value=3 count=1 age=29 on-ground=false
+entity 30 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 30 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 30 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 30 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 30 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 30 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 30 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 30 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 30 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=20 on-ground=false
+entity 30 e24 8.5 13.173280252729647 35.5 0 -0.14163271513944656 0 in-ground=false life=0 on-ground=false
+entity 30 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 30 e28 8.5 50.81000000000002 41.5 0 3.200000000000002 0 on-ground=false
+entity 30 e29 3.5 20.400000000000006 44.5 0 1.1600000000000004 0 on-ground=false
+entity 30 e30 8.5 20.400000000000006 44.5 0 1.1600000000000004 0 on-ground=false
+entity 30 e31 4.00929086180287 2.0 35.44729045593867 2.636759214724354E-4 -0.04 -0.0018016835037698413 item=minecraft:item_frame count=1 age=22 pickup-delay=0 on-ground=true
+entity 30 e32 8.701110069924558 1.7205140879135727 36.30730217462285 0.006770268168600687 -0.43959828858848676 -0.07275705214729547 item=minecraft:item_frame count=1 age=22 pickup-delay=0 on-ground=false
+
+entity-order 31 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 31 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 31 e2 8.5 9.491038256079147 2.5 0 -0.21905191280395814 0 on-ground=false
+entity 31 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 31 e4 8.5 9.491038256079147 5.5 0 -0.21905191280395814 0 on-ground=false
+entity 31 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 31 e6 8.5 9.491038256079147 8.5 0 -0.21905191280395814 0 on-ground=false
+entity 31 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 31 e8 8.5 15.469999999999995 11.5 0 0.07999999999999965 0 on-ground=false
+entity 31 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 31 e10 8.5 15.469999999999995 14.5 0 0.07999999999999965 0 on-ground=false
+entity 31 e11 3.5 4.0 17.5 0 0 0 fuse=170 on-ground=true
+entity 31 e12 8.5 12.5146022414861 17.5 0 -0.10009204482972262 0 fuse=170 on-ground=false
+entity 31 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=30 on-ground=true
+entity 31 e14 8.5 14.909113370427868 20.5 0 0.08201795001227519 0 value=3 count=1 age=30 on-ground=false
+entity 31 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 31 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 31 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 31 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 31 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 31 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 31 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 31 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 31 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=21 on-ground=false
+entity 31 e24 8.5 13.031647537590201 35.5 0 -0.19021638933876694 0 in-ground=false life=0 on-ground=false
+entity 31 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 31 e28 8.5 54.11000000000002 41.5 0 3.300000000000002 0 on-ground=false
+entity 31 e29 3.5 21.600000000000005 44.5 0 1.2000000000000004 0 on-ground=false
+entity 31 e30 8.5 21.600000000000005 44.5 0 1.2000000000000004 0 on-ground=false
+entity 31 e31 4.00929086180287 2.0 35.44729045593867 2.636759214724354E-4 -0.08 -0.0018016835037698413 item=minecraft:item_frame count=1 age=23 pickup-delay=0 on-ground=true
+entity 31 e32 8.70788033809316 1.2409157993250859 36.23454512247555 0.006634862934361291 -0.470006322816717 -0.0713019124920802 item=minecraft:item_frame count=1 age=23 pickup-delay=0 on-ground=false
+
+entity-order 32 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 32 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 32 e2 8.5 9.231986343275189 2.5 0 -0.2460993171637602 0 on-ground=false
+entity 32 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 32 e4 8.5 9.231986343275189 5.5 0 -0.2460993171637602 0 on-ground=false
+entity 32 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 32 e6 8.5 9.231986343275189 8.5 0 -0.2460993171637602 0 on-ground=false
+entity 32 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 32 e8 8.5 15.509999999999994 11.5 0 0.039999999999999654 0 on-ground=false
+entity 32 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 32 e10 8.5 15.509999999999994 14.5 0 0.039999999999999654 0 on-ground=false
+entity 32 e11 3.5 4.0 17.5 0 0 0 fuse=169 on-ground=true
+entity 32 e12 8.5 12.374510196656377 17.5 0 -0.13729020393312816 0 fuse=169 on-ground=false
+entity 32 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=31 on-ground=true
+entity 32 e14 8.5 14.961131320440142 20.5 0 0.05097759200419334 0 value=3 count=1 age=31 on-ground=false
+entity 32 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 32 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 32 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 32 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 32 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 32 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 32 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 32 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 32 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=22 on-ground=false
+entity 32 e24 8.5 12.841431148251434 35.5 0 -0.23831422725942414 0 in-ground=false life=0 on-ground=false
+entity 32 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 32 e28 8.5 57.51000000000002 41.5 0 3.400000000000002 0 on-ground=false
+entity 32 e29 3.5 22.840000000000007 44.5 0 1.2400000000000004 0 on-ground=false
+entity 32 e30 8.5 22.840000000000007 44.5 0 1.2400000000000004 0 on-ground=false
+entity 32 e31 4.00929086180287 2.0 35.44729045593867 2.636759214724354E-4 -0.12 -0.0018016835037698413 item=minecraft:item_frame count=1 age=24 pickup-delay=0 on-ground=true
+entity 32 e32 8.71451520102752 1.0 36.16324320998347 0.0039012997977093383 0 -0.041925528761268926 item=minecraft:item_frame count=1 age=24 pickup-delay=0 on-ground=true
+
+entity-order 33 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 33 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 33 e2 8.5 8.945887026111428 2.5 0 -0.27179435130557217 0 on-ground=false
+entity 33 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 33 e4 8.5 8.945887026111428 5.5 0 -0.27179435130557217 0 on-ground=false
+entity 33 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 33 e6 8.5 8.945887026111428 8.5 0 -0.27179435130557217 0 on-ground=false
+entity 33 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 33 e8 8.5 15.509999999999994 11.5 0 -3.469446951953614E-16 0 on-ground=false
+entity 33 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 33 e10 8.5 15.509999999999994 14.5 0 -3.469446951953614E-16 0 on-ground=false
+entity 33 e11 3.5 4.0 17.5 0 0 0 fuse=168 on-ground=true
+entity 33 e12 8.5 12.19721999272325 17.5 0 -0.1737443998544656 0 fuse=168 on-ground=false
+entity 33 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=32 on-ground=true
+entity 33 e14 8.5 14.982108912444335 20.5 0 0.02055804056422529 0 value=3 count=1 age=32 on-ground=false
+entity 33 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 33 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 33 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 33 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 33 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 33 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 33 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 33 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 33 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=23 on-ground=false
+entity 33 e24 8.5 12.60311692099201 35.5 0 -0.2859310872595715 0 in-ground=false life=0 on-ground=false
+entity 33 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 33 e28 8.5 61.01000000000002 41.5 0 3.500000000000002 0 on-ground=false
+entity 33 e29 3.5 24.120000000000008 44.5 0 1.2800000000000005 0 on-ground=false
+entity 33 e30 8.5 24.120000000000008 44.5 0 1.2800000000000005 0 on-ground=false
+entity 33 e31 4.009554537724342 2.0 35.4454887724349 1.550414574163712E-4 0 -0.0010593900067462623 item=minecraft:item_frame count=1 age=25 pickup-delay=0 on-ground=true
+entity 33 e32 8.71841650082523 1.0 36.125 0.002293964511728395 0 0 item=minecraft:item_frame count=1 age=25 pickup-delay=0 on-ground=true
+
+entity-order 34 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 34 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 34 e2 8.5 8.634092674805856 2.5 0 -0.29620463374029354 0 on-ground=false
+entity 34 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 34 e4 8.5 8.634092674805856 5.5 0 -0.29620463374029354 0 on-ground=false
+entity 34 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 34 e6 8.5 8.634092674805856 8.5 0 -0.29620463374029354 0 on-ground=false
+entity 34 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 34 e8 8.5 15.469999999999994 11.5 0 -0.04000000000000035 0 on-ground=false
+entity 34 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 34 e10 8.5 15.469999999999994 14.5 0 -0.04000000000000035 0 on-ground=false
+entity 34 e11 3.5 4.0 17.5 0 0 0 fuse=167 on-ground=true
+entity 34 e12 8.5 11.983475592868784 17.5 0 -0.2094695118573763 0 fuse=167 on-ground=false
+entity 34 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=33 on-ground=true
+entity 34 e14 8.5 14.972666953008561 20.5 0 -0.009253120427150298 0 value=3 count=1 age=33 on-ground=false
+entity 34 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 34 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 34 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 34 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 34 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 34 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 34 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 34 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 34 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=24 on-ground=false
+entity 34 e24 8.5 12.317185833732438 35.5 0 -0.3330717791138271 0 in-ground=false life=0 on-ground=false
+entity 34 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 34 e28 8.5 64.61000000000003 41.5 0 3.6000000000000023 0 on-ground=false
+entity 34 e29 3.5 25.44000000000001 44.5 0 1.3200000000000005 0 on-ground=false
+entity 34 e30 8.5 25.44000000000001 44.5 0 1.3200000000000005 0 on-ground=false
+entity 34 e31 4.009554537724342 2.0 35.4454887724349 1.550414574163712E-4 -0.04 -0.0010593900067462623 item=minecraft:item_frame count=1 age=26 pickup-delay=0 on-ground=true
+entity 34 e32 8.71841650082523 1.0 36.125 0.002293964511728395 -0.04 0 item=minecraft:item_frame count=1 age=26 pickup-delay=0 on-ground=true
+
+entity-order 35 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 35 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 35 e2 8.5 8.297888041065562 2.5 0 -0.31939440205327885 0 on-ground=false
+entity 35 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 35 e4 8.5 8.297888041065562 5.5 0 -0.31939440205327885 0 on-ground=false
+entity 35 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 35 e6 8.5 8.297888041065562 8.5 0 -0.31939440205327885 0 on-ground=false
+entity 35 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 35 e8 8.5 15.389999999999993 11.5 0 -0.08000000000000035 0 on-ground=false
+entity 35 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 35 e10 8.5 15.389999999999993 14.5 0 -0.08000000000000035 0 on-ground=false
+entity 35 e11 3.5 4.0 17.5 0 0 0 fuse=166 on-ground=true
+entity 35 e12 8.5 11.734006081011408 17.5 0 -0.24448012162022878 0 fuse=166 on-ground=false
+entity 35 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=34 on-ground=true
+entity 35 e14 8.5 14.933413832581412 20.5 0 -0.038468058767301146 0 value=3 count=1 age=34 on-ground=false
+entity 35 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 35 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 35 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 35 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 35 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 35 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 35 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 35 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 35 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=25 on-ground=false
+entity 35 e24 8.5 11.984114054618612 35.5 0 -0.3797410644991089 0 in-ground=false life=0 on-ground=false
+entity 35 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 35 e28 8.5 68.31000000000003 41.5 0 3.7000000000000024 0 on-ground=false
+entity 35 e29 3.5 26.800000000000008 44.5 0 1.3600000000000005 0 on-ground=false
+entity 35 e30 8.5 26.800000000000008 44.5 0 1.3600000000000005 0 on-ground=false
+entity 35 e31 4.009554537724342 2.0 35.4454887724349 1.550414574163712E-4 -0.08 -0.0010593900067462623 item=minecraft:item_frame count=1 age=27 pickup-delay=0 on-ground=true
+entity 35 e32 8.71841650082523 1.0 36.125 0.002293964511728395 -0.08 0 item=minecraft:item_frame count=1 age=27 pickup-delay=0 on-ground=true
+
+entity-order 36 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 36 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 36 e2 8.5 7.938493639012283 2.5 0 -0.34142468195061487 0 on-ground=false
+entity 36 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 36 e4 8.5 7.938493639012283 5.5 0 -0.34142468195061487 0 on-ground=false
+entity 36 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 36 e6 8.5 7.938493639012283 8.5 0 -0.34142468195061487 0 on-ground=false
+entity 36 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 36 e8 8.5 15.269999999999992 11.5 0 -0.12000000000000036 0 on-ground=false
+entity 36 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 36 e10 8.5 15.269999999999992 14.5 0 -0.12000000000000036 0 on-ground=false
+entity 36 e11 3.5 4.0 17.5 0 0 0 fuse=165 on-ground=true
+entity 36 e12 8.5 11.44952595939118 17.5 0 -0.2787905191878242 0 fuse=165 on-ground=false
+entity 36 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=35 on-ground=true
+entity 36 e14 8.5 14.86494577381411 20.5 0 -0.0670986988978797 0 value=3 count=1 age=35 on-ground=false
+entity 36 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 36 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 36 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 36 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 36 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 36 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 36 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 36 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 36 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=26 on-ground=false
+entity 36 e24 8.5 11.604372990119503 35.5 0 -0.4259436574756108 0 in-ground=false life=0 on-ground=false
+entity 36 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 36 e28 8.5 72.11000000000003 41.5 0 3.8000000000000025 0 on-ground=false
+entity 36 e29 3.5 28.20000000000001 44.5 0 1.4000000000000006 0 on-ground=false
+entity 36 e30 8.5 28.20000000000001 44.5 0 1.4000000000000006 0 on-ground=false
+entity 36 e31 4.009554537724342 2.0 35.4454887724349 1.550414574163712E-4 -0.12 -0.0010593900067462623 item=minecraft:item_frame count=1 age=28 pickup-delay=0 on-ground=true
+entity 36 e32 8.720710465336959 1.0 36.125 0.0013488512685333885 0 0 item=minecraft:item_frame count=1 age=28 pickup-delay=0 on-ground=true
+
+entity-order 37 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 37 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 37 e2 8.5 7.557068957061668 2.5 0 -0.3623534478530841 0 on-ground=false
+entity 37 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 37 e4 8.5 7.557068957061668 5.5 0 -0.3623534478530841 0 on-ground=false
+entity 37 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 37 e6 8.5 7.557068957061668 8.5 0 -0.3623534478530841 0 on-ground=false
+entity 37 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 37 e8 8.5 15.109999999999992 11.5 0 -0.16000000000000036 0 on-ground=false
+entity 37 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 37 e10 8.5 15.109999999999992 14.5 0 -0.16000000000000036 0 on-ground=false
+entity 37 e11 3.5 4.0 17.5 0 0 0 fuse=164 on-ground=true
+entity 37 e12 8.5 11.130735440203356 17.5 0 -0.3124147088040677 0 fuse=164 on-ground=false
+entity 37 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=36 on-ground=true
+entity 37 e14 8.5 14.767847074916231 20.5 0 -0.0951567267719328 0 value=3 count=1 age=36 on-ground=false
+entity 37 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 37 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 37 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 37 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 37 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 37 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 37 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 37 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 37 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=27 on-ground=false
+entity 37 e24 8.5 11.178429332643892 35.5 0 -0.47168422496296997 0 in-ground=false life=0 on-ground=false
+entity 37 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 37 e28 8.5 76.01000000000003 41.5 0 3.9000000000000026 0 on-ground=false
+entity 37 e29 3.5 29.64000000000001 44.5 0 1.4400000000000006 0 on-ground=false
+entity 37 e30 8.5 29.64000000000001 44.5 0 1.4400000000000006 0 on-ground=false
+entity 37 e31 4.0097095791817585 2.0 35.444429382428154 9.116438612808773E-5 0 -6.229213866062107E-4 item=minecraft:item_frame count=1 age=29 pickup-delay=0 on-ground=true
+entity 37 e32 8.720710465336959 1.0 36.125 0.0013488512685333885 -0.04 0 item=minecraft:item_frame count=1 age=29 pickup-delay=0 on-ground=true
+
+entity-order 38 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 38 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 38 e2 8.5 7.154715509208584 2.5 0 -0.38223577546042986 0 on-ground=false
+entity 38 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 38 e4 8.5 7.154715509208584 5.5 0 -0.38223577546042986 0 on-ground=false
+entity 38 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 38 e6 8.5 7.154715509208584 8.5 0 -0.38223577546042986 0 on-ground=false
+entity 38 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 38 e8 8.5 14.909999999999991 11.5 0 -0.20000000000000037 0 on-ground=false
+entity 38 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 38 e10 8.5 14.909999999999991 14.5 0 -0.20000000000000037 0 on-ground=false
+entity 38 e11 3.5 4.0 17.5 0 0 0 fuse=163 on-ground=true
+entity 38 e12 8.5 10.778320731399289 17.5 0 -0.3453664146279863 0 fuse=163 on-ground=false
+entity 38 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=37 on-ground=true
+entity 38 e14 8.5 14.6426903481443 20.5 0 -0.12265359462366925 0 value=3 count=1 age=37 on-ground=false
+entity 38 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 38 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 38 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 38 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 38 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 38 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 38 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 38 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 38 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=28 on-ground=false
+entity 38 e24 8.5 10.706745107680922 35.5 0 -0.5169673872116716 0 in-ground=false life=0 on-ground=false
+entity 38 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 38 e28 8.5 80.01000000000003 41.5 0 4.000000000000003 0 on-ground=false
+entity 38 e29 3.5 31.12000000000001 44.5 0 1.4800000000000006 0 on-ground=false
+entity 38 e30 8.5 31.12000000000001 44.5 0 1.4800000000000006 0 on-ground=false
+entity 38 e31 4.0097095791817585 2.0 35.444429382428154 9.116438612808773E-5 -0.04 -6.229213866062107E-4 item=minecraft:item_frame count=1 age=30 pickup-delay=0 on-ground=true
+entity 38 e32 8.720710465336959 1.0 36.125 0.0013488512685333885 -0.08 0 item=minecraft:item_frame count=1 age=30 pickup-delay=0 on-ground=true
+
+entity-order 39 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 39 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 39 e2 8.5 6.732479733748154 2.5 0 -0.40112398668740834 0 on-ground=false
+entity 39 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 39 e4 8.5 6.732479733748154 5.5 0 -0.40112398668740834 0 on-ground=false
+entity 39 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 39 e6 8.5 6.732479733748154 8.5 0 -0.40112398668740834 0 on-ground=false
+entity 39 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 39 e8 8.5 14.669999999999991 11.5 0 -0.24000000000000038 0 on-ground=false
+entity 39 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 39 e10 8.5 14.669999999999991 14.5 0 -0.24000000000000038 0 on-ground=false
+entity 39 e11 3.5 4.0 17.5 0 0 0 fuse=162 on-ground=true
+entity 39 e12 8.5 10.392954316771302 17.5 0 -0.37765908633542655 0 fuse=162 on-ground=false
+entity 39 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=38 on-ground=true
+entity 39 e14 8.5 14.49003675352063 20.5 0 -0.1496005256428321 0 value=3 count=1 age=38 on-ground=false
+entity 39 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 39 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 39 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 39 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 39 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 39 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 39 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 39 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 39 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=29 on-ground=false
+entity 39 e24 8.5 10.18977772046925 35.5 0 -0.5617977182697401 0 in-ground=false life=0 on-ground=false
+entity 39 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 39 e28 8.5 84.11000000000004 41.5 0 4.100000000000002 0 on-ground=false
+entity 39 e29 3.5 32.640000000000015 44.5 0 1.5200000000000007 0 on-ground=false
+entity 39 e30 8.5 32.640000000000015 44.5 0 1.5200000000000007 0 on-ground=false
+entity 39 e31 4.0097095791817585 2.0 35.444429382428154 9.116438612808773E-5 -0.08 -6.229213866062107E-4 item=minecraft:item_frame count=1 age=31 pickup-delay=0 on-ground=true
+entity 39 e32 8.720710465336959 1.0 36.125 0.0013488512685333885 -0.12 0 item=minecraft:item_frame count=1 age=31 pickup-delay=0 on-ground=true
+
+entity-order 40 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22 e23 e24 e27 e28 e29 e30 e31 e32
+entity 40 e1 3.5 4.0 2.5 0 0 0 on-ground=true
+entity 40 e2 8.5 6.291355747060746 2.5 0 -0.4190677873530379 0 on-ground=false
+entity 40 e3 3.5 4.0 5.5 0 0 0 on-ground=true
+entity 40 e4 8.5 6.291355747060746 5.5 0 -0.4190677873530379 0 on-ground=false
+entity 40 e5 3.5 4.0 8.5 0 0 0 on-ground=true
+entity 40 e6 8.5 6.291355747060746 8.5 0 -0.4190677873530379 0 on-ground=false
+entity 40 e7 3.5 4.0 11.5 0 0 0 on-ground=true
+entity 40 e8 8.5 14.38999999999999 11.5 0 -0.28000000000000036 0 on-ground=false
+entity 40 e9 3.5 4.0 14.5 0 0 0 on-ground=true
+entity 40 e10 8.5 14.38999999999999 14.5 0 -0.28000000000000036 0 on-ground=false
+entity 40 e11 3.5 4.0 17.5 0 0 0 fuse=161 on-ground=true
+entity 40 e12 8.5 9.975295230435876 17.5 0 -0.409305904608718 0 fuse=161 on-ground=false
+entity 40 e13 3.5 4.0 20.5 0 0 0 value=3 count=1 age=39 on-ground=true
+entity 40 e14 8.5 14.3104362278778 20.5 0 -0.17600851855558364 0 value=3 count=1 age=39 on-ground=false
+entity 40 e15 3.5 4.01 23.5 0 0 0 on-ground=false
+entity 40 e16 8.5 4.01 23.5 0 1.0 0 on-ground=false
+entity 40 e17 3.5 3.0 26.5 0 0 0 on-ground=false
+entity 40 e18 8.5 3.0 26.5 0 0 0 on-ground=false
+entity 40 e19 3.5 3.0 29.5 0 0 0 on-ground=false
+entity 40 e20 8.5 3.0 29.5 0 0 0 on-ground=false
+entity 40 e21 3.5 3.0 32.5 0 0 0 on-ground=false
+entity 40 e22 8.5 3.0 32.5 0 0 0 on-ground=false
+entity 40 e23 3.5 4.050000000745058 35.5 0 0 0 in-ground=true life=30 on-ground=false
+entity 40 e24 8.5 9.627980002199509 35.5 0 -0.6061797464447634 0 in-ground=false life=0 on-ground=false
+entity 40 e27 3.5 4.02 41.5 0 0 0 on-ground=false
+entity 40 e28 8.5 88.31000000000004 41.5 0 4.200000000000002 0 on-ground=false
+entity 40 e29 3.5 34.20000000000002 44.5 0 1.5600000000000007 0 on-ground=false
+entity 40 e30 8.5 34.20000000000002 44.5 0 1.5600000000000007 0 on-ground=false
+entity 40 e31 4.0097095791817585 2.0 35.444429382428154 9.116438612808773E-5 -0.12 -6.229213866062107E-4 item=minecraft:item_frame count=1 age=32 pickup-delay=0 on-ground=true
+entity 40 e32 8.722059316605492 1.0 36.125 7.931246256522508E-4 0 0 item=minecraft:item_frame count=1 age=32 pickup-delay=0 on-ground=true

@@ -62,7 +62,7 @@ bool clear(RuleContext& ctx, BlockPos p) {
 bool footing(RuleContext& ctx, BlockPos p) {
     if (!clear(ctx,p) || !clear(ctx,p.relative(Direction::up)) || !ctx.world().contains_y(p.y-1)) return false;
     const auto support = ctx.block(p.relative(Direction::down));
-    return !support.is_unloaded() && face_sturdy(support,Direction::up);
+    return !support.is_unloaded() && face_sturdy(ctx, support,Direction::up);
 }
 
 bool prepare(RuleContext& ctx, Entity& actor, const focus::Target& victim) {

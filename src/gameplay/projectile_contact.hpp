@@ -13,7 +13,8 @@ inline constexpr std::int32_t arrow_despawn_life = 1200;
 Vec3 embedded_point(Vec3 at, Vec3 velocity);
 void moved(RuleContext&, EntityId, Vec3 start, Vec3 to);
 void remove(RuleContext&, EntityId, Vec3 at, RemovalReason);
-bool touches_blocks(RuleContext&, const physics::Aabb&);
+// Leaves out what moves along with a piston's block at `mover`.
+bool touches_blocks(RuleContext&, const physics::Aabb&, std::optional<BlockPos> mover = {});
 void arrow_in_fire(RuleContext&, Vec3 at, std::int32_t& fire, bool with_lava);
 
 // The owner's launch direction is already in the shot. During flight

@@ -43,7 +43,7 @@ PreparedSummon typed_summon(const VersionBundle& bundle, const Wire& wire, std::
     if (kind == "painting" || kind == "item_frame" || kind == "glow_item_frame")
         return wrap(view::wall_summon(bundle, wire, kind, level, source, point, tag));
     if (exhibit_type(name)) return wrap(view::exhibit_summon(bundle, wire, kind, level, source, point, tag));
-    if (cart_data::type(name) != gameplay::CartType::passenger)
+    if (cart_data::type(name) != gameplay::CartType::passenger || !cart_data::vessel_id(name).empty())
         return wrap(view::cart_summon(bundle, wire, name, level, source, point, tag));
     if (name == "end_crystal" || name == "minecraft:end_crystal")
         return wrap(view::crystal_summon(bundle, level, source, point, tag));

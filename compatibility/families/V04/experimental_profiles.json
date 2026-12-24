@@ -6,7 +6,7 @@
   ],
   "impl": "partial",
   "evidence": "compared",
-  "note": "The default control advertises vanilla alone. With a verified server pack, one built-in experiment may be selected at world creation. Combinations and experimental gameplay remain unverified.",
+  "note": "The default control advertises vanilla alone. With a verified server pack, one built-in experiment may be selected at world creation. With the minecart improvements, carts on the ground, in water and in contact match both official servers; on rails and curves the last bit of a position can differ. With the redstone experiments, dust shapes, steps and quasi-connectivity match",
   "cases": [
     "observation/profiles/default/selection"
   ],
@@ -14,5 +14,10 @@
     "minecart_improvements": "observation/profiles/minecart_improvements/selection",
     "redstone_experiments": "observation/profiles/redstone_experiments/selection",
     "trade_rebalance": "observation/profiles/trade_rebalance/selection"
-  }
+  },
+  "deviations": [
+    "combinations of experiments cannot be selected",
+    "the redstone experiments draw level random numbers in an order that is not established",
+    "villager trades of the trade rebalance have not been compared"
+  ]
 }

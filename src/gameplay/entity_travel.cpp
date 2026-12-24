@@ -288,6 +288,9 @@ void start_cooldown(Entity& e) {
 void ride_along(const Entity& lead, Entity& rider, float turned) {
     turn(rider, turned);
     rider.position = boats::seat_of(lead, rider);
+    // Only the column of the vehicle is sure to be there on arrival.
+    if (contracts::chunk_of(contracts::block_of(rider.position)) != contracts::chunk_of(contracts::block_of(lead.position)))
+        rider.position.x = lead.position.x, rider.position.z = lead.position.z;
     rider.velocity = {};
     rider.on_ground = false;
     rider.fall_distance = 0;

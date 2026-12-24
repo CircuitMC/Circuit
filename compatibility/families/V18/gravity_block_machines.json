@@ -7,10 +7,11 @@
   "impl": "partial",
   "evidence": "compared",
   "cases": [
-    "trace/gravity_machines"
+    "trace/gravity_machines",
+    "machine/falling_into_blocks"
   ],
   "deviations": [
     "gravity-block duplication needs end portals and is not supported"
   ],
-  "note": "Sand and gravel in piston machines (carried by slime, pushed off ledges, dropped by pulled supports, landing on moving pistons) as both official servers do"
+  "note": "Sand and gravel in piston machines (carried by slime, pushed off ledges, dropped by pulled supports, landing on moving pistons) and on every partial, sticky and restricting block, as both official servers do"
 }

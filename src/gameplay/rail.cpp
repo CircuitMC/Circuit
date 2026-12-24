@@ -241,7 +241,10 @@ bool line_power(RuleContext& ctx, BlockPos pos, BlockState s, bool forward, int 
     return below_too && powered_along(ctx, next.relative(Direction::down), forward, distance, axis, s.variant());
 }
 
-bool rigid_top(RuleContext& ctx, BlockPos p) { return supports_dust(ctx.block(p)); }
+// A block at the end of its move bears a rail already (carried_machines).
+bool rigid_top(RuleContext& ctx, BlockPos p) {
+    return supports_dust(ctx, ctx.bundle().rules->id == contracts::portal_rules ? as_settled(ctx, p) : ctx.block(p));
+}
 
 bool unsupported(RuleContext& ctx, BlockPos pos, RailShape r) {
     if (!rigid_top(ctx, pos.relative(Direction::down))) return true;

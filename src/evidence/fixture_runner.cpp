@@ -20,10 +20,15 @@ using Outcome = FixtureReport::Outcome;
 namespace {
 class EngineExecutor final : public FixtureExecutor {
 public:
-    EngineExecutor(std::unique_ptr<runtime::Engine> engine, std::shared_ptr<const gameplay::GameData> data)
-        : data_(std::move(data)), engine_(std::move(engine)) {}
+    using Restart = std::function<std::unique_ptr<runtime::Engine>(gameplay::WorldDump)>;
+    EngineExecutor(std::unique_ptr<runtime::Engine> engine, std::shared_ptr<const gameplay::GameData> data, contracts::Tick every,
+                   Restart restart)
+        : data_(std::move(data)), engine_(std::move(engine)), every_(every), restart_(std::move(restart)) {}
     const gameplay::GameData* data() const override { return data_.get(); }
-    void advance(const std::vector<Command>& commands) override { engine_->advance(commands); }
+    void advance(const std::vector<Command>& commands) override {
+        if (every_ && ++ticks_ % every_ == 0) engine_ = restart_(engine_->dump());
+        engine_->advance(commands);
+    }
     const std::vector<contracts::TraceRecord>& trace() const override { return engine_->trace(); }
     // Fixtures run in the overworld (the runner refuses other dimensions).
     BlockState block(BlockPos pos) const override {
@@ -43,6 +48,8 @@ public:
 private:
     std::shared_ptr<const gameplay::GameData> data_;
     std::unique_ptr<runtime::Engine> engine_;
+    contracts::Tick every_{}, ticks_{};
+    Restart restart_;
 };
 
 struct MappedChange {
@@ -307,12 +314,17 @@ std::optional<FixtureReport> enchant(Prepared& p, const FixtureExecutor& exec) {
     return std::nullopt;
 }
 
-std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_observations) {
+std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_observations, const FixtureOptions& options = {}) {
     Prepared p;
     const contracts::VersionBundle* found = nullptr;
     for (const auto& b : contracts::BundleRegistry::candidates())
         if (b.game_version == f.game_version && b.rules) found = &b;
     if (!found) return std::unexpected(report(Outcome::unsupported, std::format("no executable bundle for {}", f.game_version)));
+    if (!options.rules.empty()) {
+        const auto chosen = contracts::BundleRegistry::select_for_replay(found->id, options.rules);
+        if (!chosen) return std::unexpected(report(Outcome::unsupported, std::format("no rules {} for {}", options.rules, f.game_version)));
+        found = *chosen;
+    }
     p.mapping = ContentMapping::for_game_version(found->schema.content_release);
     if (!p.mapping) return std::unexpected(report(Outcome::unsupported, std::format("no content mapping for {}", f.game_version)));
     // Reject unknown game rules and non-default values without a model.
@@ -391,6 +403,8 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
     for (const auto& a : f.actions) {
         if (a.kind == Action::Kind::command) {
             auto bodies = forceload(a.command, forced, next_ticket);
+            if (!bodies && options.commands)
+                if (auto read = options.commands(p.bundle, a.command); !read.empty()) bodies = std::move(read);
             if (!bodies) return fail_line(a.line, bodies.error());
             for (auto& body : *bodies) {
                 if (const auto* rule = contracts::get_if<contracts::SetGameRule>(&body); rule && rule->name == "spawnChunkRadius") {
@@ -584,14 +598,16 @@ std::string change_text(const ContentMapping& m, const MappedChange& c) {
 // ---- circuit-trace 2 observations of Circuit ---------------------------------
 
 // The target version's removal reasons for Circuit's.
-std::string removal_reason(std::uint64_t reason) {
+std::string removal_reason(std::uint64_t reason, gameplay::EntityKind kind) {
     switch (static_cast<gameplay::RemovalReason>(reason)) {
     case gameplay::RemovalReason::despawned:
     case gameplay::RemovalReason::fell_out_of_world:
     case gameplay::RemovalReason::picked_up:
     case gameplay::RemovalReason::merged:
-    case gameplay::RemovalReason::exploded:
-    case gameplay::RemovalReason::hurt: return "discarded";
+    case gameplay::RemovalReason::exploded: return "discarded";
+    case gameplay::RemovalReason::hurt:
+        // Carts and what hangs on a wall are killed by what breaks them.
+        return kind == gameplay::EntityKind::minecart || gameplay::hanging_kind(kind) ? "killed" : "discarded";
     case gameplay::RemovalReason::changed_dimension: return "changed_dimension";
     case gameplay::RemovalReason::command: return "killed";
     case gameplay::RemovalReason::unloaded: return "unloaded_to_chunk";
@@ -668,7 +684,7 @@ public:
                 if (const auto it = handles_.find(r.a); f.observe_entities && it != handles_.end()) {
                     // Entities leave with their chunk outside the instrumented stages, as they come back.
                     const auto stage = r.b == static_cast<std::uint64_t>(gameplay::RemovalReason::unloaded) ? std::string("other") : stage_of(r);
-                    entities.push_back({tick, stage, EntityEvent::Kind::removed, it->second, "", {}, {}, {}, removal_reason(r.b), seq++, 0});
+                    entities.push_back({tick, stage, EntityEvent::Kind::removed, it->second, "", {}, {}, {}, removal_reason(r.b, kinds_.at(r.a)), seq++, 0});
                     removed_[r.a] = r.key;
                 }
                 break;
@@ -692,6 +708,19 @@ public:
                 break;
             default: break;
             }
+        }
+    }
+
+    // The kinds of the minecarts that appeared, which their records do not
+    // tell apart, from the entities at the end of the tick.
+    void name_carts(std::span<EntityEvent> events, const std::vector<gameplay::Entity>& live) const {
+        for (const auto& e : live) {
+            if (e.kind != gameplay::EntityKind::minecart) continue;
+            const auto kind = e.minecart().load.type();
+            const auto it = handles_.find(e.id.value);
+            if (kind == gameplay::CartType::passenger || it == handles_.end()) continue;
+            for (auto& event : events)
+                if (event.handle == it->second && !event.type.empty()) event.type = cart_name(kind);
         }
     }
 
@@ -734,8 +763,14 @@ public:
     // removed during their own tick or later.
     std::optional<EntityOrder> order(Tick tick, Tick circuit_tick, const std::vector<gameplay::Entity>& live) const {
         std::vector<std::uint64_t> ids;
+        // What a boat or a cart carries has no turn of its own.
+        std::set<std::uint64_t> riders;
         for (const auto& e : live)
-            if (handles_.contains(e.id.value) && !removed_.contains(e.id.value) && e.last_tick == circuit_tick) ids.push_back(e.id.value);
+            if (e.is_vehicle())
+                for (const auto& seat : e.vehicle_ride().read().seats)
+                    if (seat.creature.value) riders.insert(seat.creature.value);
+        for (const auto& e : live)
+            if (!riders.contains(e.id.value) && handles_.contains(e.id.value) && !removed_.contains(e.id.value) && e.last_tick == circuit_tick) ids.push_back(e.id.value);
         // Removed after the entity phase, or in it by its own root (the
         // entity's id) or a later one: it ticked first. Removed by an earlier
         // entity's root (merged into it), it did not tick.
@@ -751,6 +786,18 @@ public:
     }
 
 private:
+    static std::string cart_name(gameplay::CartType kind) {
+        switch (kind) {
+        case gameplay::CartType::hopper: return "minecraft:hopper_minecart";
+        case gameplay::CartType::chest: return "minecraft:chest_minecart";
+        case gameplay::CartType::spawner: return "minecraft:spawner_minecart";
+        case gameplay::CartType::furnace: return "minecraft:furnace_minecart";
+        case gameplay::CartType::tnt: return "minecraft:tnt_minecart";
+        case gameplay::CartType::command: return "minecraft:command_block_minecart";
+        case gameplay::CartType::passenger: break;
+        }
+        return "minecraft:minecart";
+    }
     // What an entity is when it appears: an item's stack, a falling block's
     // state, primed TNT's fuse.
     Properties payload_properties(gameplay::EntityKind kind, std::uint64_t payload) const {
@@ -846,16 +893,24 @@ std::size_t stream_line(const StreamEvent& e) {
 }
 } // namespace
 
-ExecutorFactory engine_executor(runtime::EngineFactory engine, DataSource data) {
-    return [engine = std::move(engine), data = std::move(data)](const contracts::VersionBundle& bundle,
+ExecutorFactory engine_executor(runtime::EngineFactory engine, DataSource data, FixtureRestarts restarts) {
+    return [engine = std::move(engine), data = std::move(data), restarts = std::move(restarts)](const contracts::VersionBundle& bundle,
                                                                 std::uint64_t seed) -> std::unique_ptr<FixtureExecutor> {
         runtime::EngineOptions options;
         options.data = data ? data(bundle) : nullptr;
         options.level_random_seed = 0;
         options.sequence_seed = 0;
         options.chunk_lifecycle = runtime::ChunkLifecycle::live;
-        auto made = engine(bundle, seed, options, nullptr);
-        return std::make_unique<EngineExecutor>(std::move(made), options.data);
+        // Later rule sets start from a world that names its entities.
+        gameplay::WorldDump fresh;
+        fresh.entity_namespace = entity::Uuid{0x636972637569742dULL, 0x66697874757265ULL};
+        fresh.next_entity_id = 1;
+        auto made = engine(bundle, seed, options, contracts::persistent_rules(bundle.rules->id) ? &fresh : nullptr);
+        const auto restart = [engine, bundle, seed, options, through = restarts.through](gameplay::WorldDump state) {
+            const auto back = through(bundle, seed, std::move(state));
+            return engine(bundle, seed, options, &back);
+        };
+        return std::make_unique<EngineExecutor>(std::move(made), options.data, restarts.through ? restarts.every : 0, restart);
     };
 }
 
@@ -877,8 +932,8 @@ std::expected<FixtureInputs, std::string> fixture_inputs(const Fixture& f) {
     return FixtureInputs{prepared->bundle, prepared->inputs};
 }
 
-FixtureReport evaluate_fixture(const Fixture& f, const ExecutorFactory& factory) {
-    auto prepared = prepare(f, true);
+FixtureReport evaluate_fixture(const Fixture& f, const ExecutorFactory& factory, const FixtureOptions& options) {
+    auto prepared = prepare(f, true, options);
     if (!prepared) return prepared.error();
     const auto& p = *prepared;
     auto exec = factory(p.bundle, 0);
@@ -912,6 +967,8 @@ FixtureReport evaluate_fixture(const Fixture& f, const ExecutorFactory& factory)
         std::vector<ChunkEvent> observed_chunks;
         std::size_t seq = 0;
         if (v2) tracker.collect(f, t, exec->trace(), merged, observed_changes, observed_entities, observed_chunks, seq);
+        if (std::ranges::contains(observed_entities, "minecraft:minecart", &EntityEvent::type))
+            tracker.name_carts(observed_entities, exec->entities());
         if (f.changes != ChangeMode::none && t >= 1 && !merged) {
             auto actual = area_changes(f, exec->trace());
             const auto it = p.changes.find(t);
@@ -1102,8 +1159,8 @@ FixtureReport evaluate_fixture(const Fixture& f, const ExecutorFactory& factory)
     return {Outcome::passed, std::format("{} changes, {} probes and {} events matched", changes, probes, events), changes, probes, events};
 }
 
-std::expected<Fixture, std::string> record_fixture(const Fixture& skeleton, const ExecutorFactory& factory) {
-    auto prepared = prepare(skeleton, false);
+std::expected<Fixture, std::string> record_fixture(const Fixture& skeleton, const ExecutorFactory& factory, const FixtureOptions& options) {
+    auto prepared = prepare(skeleton, false, options);
     if (!prepared) return std::unexpected(prepared.error().detail);
     const auto& p = *prepared;
     auto out = skeleton;
@@ -1124,6 +1181,8 @@ std::expected<Fixture, std::string> record_fixture(const Fixture& skeleton, cons
         if (out.format >= 2) {
             std::vector<MappedChange> changes;
             tracker.collect(out, t, exec->trace(), out.changes != ChangeMode::none, changes, out.entity_events, out.chunk_events, seq);
+            if (std::ranges::any_of(out.entity_events, [&](const auto& e) { return e.tick == t && e.type == "minecraft:minecart"; }))
+                tracker.name_carts(out.entity_events, exec->entities());
             for (const auto& c : changes)
                 out.recorded_changes.push_back({t, c.stage, c.pos, p.mapping->notation(c.before), p.mapping->notation(c.after), c.seq, 0});
         } else if (out.changes != ChangeMode::none && t >= 1) {

@@ -46,7 +46,15 @@ using DataSource = std::function<std::shared_ptr<const gameplay::GameData>(const
 // Fixtures on any engine (runtime::Engine): the overworld's level random
 // starts from 0 and random sequences from the world seed 0, as on the
 // reference harness's worlds; `data` gives the data packs' data per bundle.
-ExecutorFactory engine_executor(runtime::EngineFactory engine, DataSource data = {});
+//
+// With `restarts` the world goes through its stored form before every
+// `every`-th tick and a new engine continues from what comes back, as after a
+// stop of the server: nothing a machine depends on may live only in memory.
+struct FixtureRestarts {
+    contracts::Tick every{};
+    std::function<gameplay::WorldDump(const contracts::VersionBundle& bundle, std::uint64_t seed, gameplay::WorldDump state)> through{};
+};
+ExecutorFactory engine_executor(runtime::EngineFactory engine, DataSource data = {}, FixtureRestarts restarts = {});
 
 struct FixtureReport {
     enum class Outcome : std::uint8_t {
@@ -75,12 +83,25 @@ std::expected<FixtureInputs, std::string> fixture_inputs(const Fixture& fixture)
 // fixtures and the server's command read it (absolute coordinates).
 std::expected<contracts::SummonEntity, std::string> parse_summon(const std::string& command);
 
-FixtureReport evaluate_fixture(const Fixture& fixture, const ExecutorFactory& executor);
+// Reads a command the fixture model above has no rule for, such as a summon
+// of any other entity with its data. Programs that link the server's command
+// parsers supply it; an empty result leaves the fixture unsupported.
+using CommandReader =
+    std::function<std::vector<contracts::CommandBody>(const contracts::VersionBundle& bundle, std::string_view command)>;
+// How to run a fixture: the parsers above, and the rule set (the default
+// bundle's when empty; the live server's is contracts::portal_rules).
+struct FixtureOptions {
+    CommandReader commands{};
+    std::string_view rules{};
+};
+
+FixtureReport evaluate_fixture(const Fixture& fixture, const ExecutorFactory& executor, const FixtureOptions& options = {});
 
 // Runs a fixture (usually a skeleton) and fills every observation from the
 // reference rules: all area changes when `changes` is enabled, and every block
 // and slot probe. The result's source is circuit_reference: it documents
 // Circuit's behavior and is never compatibility evidence.
-std::expected<Fixture, std::string> record_fixture(const Fixture& skeleton, const ExecutorFactory& executor);
+std::expected<Fixture, std::string> record_fixture(const Fixture& skeleton, const ExecutorFactory& executor,
+                                                   const FixtureOptions& options = {});
 
 } // namespace circuit::evidence

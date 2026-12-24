@@ -138,6 +138,8 @@ std::optional<std::string_view> kind_fault(const Entity& e, const HostScope& at,
         return "a colored sheep requires v15";
     if (e.kind == EntityKind::sheep && e.animal().sheared && at.bundle.rules->id != contracts::portal_rules)
         return "a sheared sheep requires v15";
+    if (e.pushed_animal() && at.bundle.rules->id != contracts::portal_rules)
+        return "a pushed animal requires v15";
     if ((e.has_breeding_activity() || e.kind == EntityKind::pig) &&
         (at.bundle.rules->id != contracts::portal_rules ||
          !breeding_host(e.kind, e.animal().activity.origin, at.level)))

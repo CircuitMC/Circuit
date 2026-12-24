@@ -504,7 +504,7 @@ CIRCUIT_TEST("animal health and prior hit preserve exact fractions without alias
     }
 }
 
-CIRCUIT_TEST("only a validated fixed arrow wound may retain motion in the new rule set") {
+CIRCUIT_TEST("a fixed animal keeps finite motion, with or without a wound, in the new rule set only") {
     for (auto kind : {EntityKind::cow, EntityKind::chicken, EntityKind::sheep, EntityKind::pig}) {
         for (bool ai : {false, true}) {
             auto e = of(kind);
@@ -514,7 +514,10 @@ CIRCUIT_TEST("only a validated fixed arrow wound may retain motion in the new ru
                 p.timers.no_ai = false;
             }
             e.velocity.x = 0.4f;
-            require(entity_payload_fault(e).has_value(), "no velocity on an uninjured fixed animal");
+            // Boats and slime blocks set one moving that has no wound (push_slime_a, own_kinds_stop_carts).
+            require(!entity_payload_fault(e) && !e.has_active_kind(circuit::contracts::player_rules) &&
+                    !e.has_active_kind() && (ai || e.has_active_kind(circuit::contracts::portal_rules)),
+                    "velocity on an uninjured fixed animal needs v15");
             p.injury = {3, 10, 0, false, 3};
             p.timers.arrow_fire = 100;
             require(!entity_payload_fault(e) && !e.has_active_kind(circuit::contracts::player_rules) &&
@@ -528,7 +531,7 @@ CIRCUIT_TEST("only a validated fixed arrow wound may retain motion in the new ru
             require(!entity_payload_fault(e) && copy.restore_fields(kind, e.fields()) && !copy.animal().injury.active(),
                     "fire can outlive the wound");
             e.velocity.y = .25;
-            require(entity_payload_fault(e).has_value(), "fire alone cannot authorize motion");
+            require(!entity_payload_fault(e) && !e.has_active_kind(circuit::contracts::player_rules), "nor does fire stop it");
             e.velocity = {};
             p.injury = {3, 10, 0, false, 4};
             require(entity_payload_fault(e).has_value(), "no excess loss");
@@ -4786,10 +4789,20 @@ CIRCUIT_TEST("stationary animal records require a species-specific payload and s
         };
         invalid([](Entity& v) { v.seeded = false; });
         invalid([](Entity& v) { v.own_random = std::uint64_t{1} << 48; });
-        invalid([](Entity& v) { v.velocity.z = 0.01; });
         invalid([](Entity& v) { v.velocity.x = std::numeric_limits<double>::quiet_NaN(); });
-        invalid([](Entity& v) { v.piston_push.y = -0.125; });
-        invalid([](Entity& v) { v.fall_distance = 0.5; });
+        invalid([](Entity& v) { v.piston_push.y = std::numeric_limits<double>::quiet_NaN(); });
+        invalid([](Entity& v) { v.fall_distance = -0.5; });
+        // What stands still is still pushed and lowered (push_slime_a, lift_kinds_a), on the newest rules.
+        const auto moved = [&](auto modify) {
+            auto other = e;
+            modify(other);
+            expect(other, std::nullopt, "an animal that something moved");
+            require(e.has_active_kind(circuit::contracts::player_rules) && !other.has_active_kind(circuit::contracts::player_rules) &&
+                    other.has_active_kind(circuit::contracts::portal_rules), "older rules do not have it");
+        };
+        moved([](Entity& v) { v.velocity.z = 0.01; });
+        moved([](Entity& v) { v.piston_push.y = -0.125; });
+        moved([](Entity& v) { v.fall_distance = 0.5; });
         invalid([](Entity& v) { v.animal().no_gravity = false; });
         invalid([](Entity& v) { v.animal().timers.no_ai = false; });
         invalid([](Entity& v) {

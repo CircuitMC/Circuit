@@ -1,0 +1,2989 @@
+circuit-trace 2
+title Every kind of body slides down a wall of honey, pressed against it and past it
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms item_entity vehicle
+area 0 0 0 23 20 47
+ticks 60
+changes ordered
+entities observed
+rng observed
+
+at 0 set 0 0 0 minecraft:stone
+at 0 set 0 0 1 minecraft:stone
+at 0 set 0 0 2 minecraft:stone
+at 0 set 0 0 3 minecraft:stone
+at 0 set 0 0 4 minecraft:stone
+at 0 set 0 0 5 minecraft:stone
+at 0 set 0 0 6 minecraft:stone
+at 0 set 0 0 7 minecraft:stone
+at 0 set 0 0 8 minecraft:stone
+at 0 set 0 0 9 minecraft:stone
+at 0 set 0 0 10 minecraft:stone
+at 0 set 0 0 11 minecraft:stone
+at 0 set 0 0 12 minecraft:stone
+at 0 set 0 0 13 minecraft:stone
+at 0 set 0 0 14 minecraft:stone
+at 0 set 0 0 15 minecraft:stone
+at 0 set 0 0 16 minecraft:stone
+at 0 set 0 0 17 minecraft:stone
+at 0 set 0 0 18 minecraft:stone
+at 0 set 0 0 19 minecraft:stone
+at 0 set 0 0 20 minecraft:stone
+at 0 set 0 0 21 minecraft:stone
+at 0 set 0 0 22 minecraft:stone
+at 0 set 0 0 23 minecraft:stone
+at 0 set 0 0 24 minecraft:stone
+at 0 set 0 0 25 minecraft:stone
+at 0 set 0 0 26 minecraft:stone
+at 0 set 0 0 27 minecraft:stone
+at 0 set 0 0 28 minecraft:stone
+at 0 set 0 0 29 minecraft:stone
+at 0 set 0 0 30 minecraft:stone
+at 0 set 0 0 31 minecraft:stone
+at 0 set 0 0 32 minecraft:stone
+at 0 set 0 0 33 minecraft:stone
+at 0 set 0 0 34 minecraft:stone
+at 0 set 0 0 35 minecraft:stone
+at 0 set 0 0 36 minecraft:stone
+at 0 set 0 0 37 minecraft:stone
+at 0 set 0 0 38 minecraft:stone
+at 0 set 0 0 39 minecraft:stone
+at 0 set 0 0 40 minecraft:stone
+at 0 set 0 0 41 minecraft:stone
+at 0 set 0 0 42 minecraft:stone
+at 0 set 0 0 43 minecraft:stone
+at 0 set 0 0 44 minecraft:stone
+at 0 set 0 0 45 minecraft:stone
+at 0 set 0 0 46 minecraft:stone
+at 0 set 0 0 47 minecraft:stone
+at 0 set 1 0 0 minecraft:stone
+at 0 set 1 0 1 minecraft:stone
+at 0 set 1 0 2 minecraft:stone
+at 0 set 1 0 3 minecraft:stone
+at 0 set 1 0 4 minecraft:stone
+at 0 set 1 0 5 minecraft:stone
+at 0 set 1 0 6 minecraft:stone
+at 0 set 1 0 7 minecraft:stone
+at 0 set 1 0 8 minecraft:stone
+at 0 set 1 0 9 minecraft:stone
+at 0 set 1 0 10 minecraft:stone
+at 0 set 1 0 11 minecraft:stone
+at 0 set 1 0 12 minecraft:stone
+at 0 set 1 0 13 minecraft:stone
+at 0 set 1 0 14 minecraft:stone
+at 0 set 1 0 15 minecraft:stone
+at 0 set 1 0 16 minecraft:stone
+at 0 set 1 0 17 minecraft:stone
+at 0 set 1 0 18 minecraft:stone
+at 0 set 1 0 19 minecraft:stone
+at 0 set 1 0 20 minecraft:stone
+at 0 set 1 0 21 minecraft:stone
+at 0 set 1 0 22 minecraft:stone
+at 0 set 1 0 23 minecraft:stone
+at 0 set 1 0 24 minecraft:stone
+at 0 set 1 0 25 minecraft:stone
+at 0 set 1 0 26 minecraft:stone
+at 0 set 1 0 27 minecraft:stone
+at 0 set 1 0 28 minecraft:stone
+at 0 set 1 0 29 minecraft:stone
+at 0 set 1 0 30 minecraft:stone
+at 0 set 1 0 31 minecraft:stone
+at 0 set 1 0 32 minecraft:stone
+at 0 set 1 0 33 minecraft:stone
+at 0 set 1 0 34 minecraft:stone
+at 0 set 1 0 35 minecraft:stone
+at 0 set 1 0 36 minecraft:stone
+at 0 set 1 0 37 minecraft:stone
+at 0 set 1 0 38 minecraft:stone
+at 0 set 1 0 39 minecraft:stone
+at 0 set 1 0 40 minecraft:stone
+at 0 set 1 0 41 minecraft:stone
+at 0 set 1 0 42 minecraft:stone
+at 0 set 1 0 43 minecraft:stone
+at 0 set 1 0 44 minecraft:stone
+at 0 set 1 0 45 minecraft:stone
+at 0 set 1 0 46 minecraft:stone
+at 0 set 1 0 47 minecraft:stone
+at 0 set 2 0 0 minecraft:stone
+at 0 set 2 0 1 minecraft:stone
+at 0 set 2 0 2 minecraft:stone
+at 0 set 2 0 3 minecraft:stone
+at 0 set 2 0 4 minecraft:stone
+at 0 set 2 0 5 minecraft:stone
+at 0 set 2 0 6 minecraft:stone
+at 0 set 2 0 7 minecraft:stone
+at 0 set 2 0 8 minecraft:stone
+at 0 set 2 0 9 minecraft:stone
+at 0 set 2 0 10 minecraft:stone
+at 0 set 2 0 11 minecraft:stone
+at 0 set 2 0 12 minecraft:stone
+at 0 set 2 0 13 minecraft:stone
+at 0 set 2 0 14 minecraft:stone
+at 0 set 2 0 15 minecraft:stone
+at 0 set 2 0 16 minecraft:stone
+at 0 set 2 0 17 minecraft:stone
+at 0 set 2 0 18 minecraft:stone
+at 0 set 2 0 19 minecraft:stone
+at 0 set 2 0 20 minecraft:stone
+at 0 set 2 0 21 minecraft:stone
+at 0 set 2 0 22 minecraft:stone
+at 0 set 2 0 23 minecraft:stone
+at 0 set 2 0 24 minecraft:stone
+at 0 set 2 0 25 minecraft:stone
+at 0 set 2 0 26 minecraft:stone
+at 0 set 2 0 27 minecraft:stone
+at 0 set 2 0 28 minecraft:stone
+at 0 set 2 0 29 minecraft:stone
+at 0 set 2 0 30 minecraft:stone
+at 0 set 2 0 31 minecraft:stone
+at 0 set 2 0 32 minecraft:stone
+at 0 set 2 0 33 minecraft:stone
+at 0 set 2 0 34 minecraft:stone
+at 0 set 2 0 35 minecraft:stone
+at 0 set 2 0 36 minecraft:stone
+at 0 set 2 0 37 minecraft:stone
+at 0 set 2 0 38 minecraft:stone
+at 0 set 2 0 39 minecraft:stone
+at 0 set 2 0 40 minecraft:stone
+at 0 set 2 0 41 minecraft:stone
+at 0 set 2 0 42 minecraft:stone
+at 0 set 2 0 43 minecraft:stone
+at 0 set 2 0 44 minecraft:stone
+at 0 set 2 0 45 minecraft:stone
+at 0 set 2 0 46 minecraft:stone
+at 0 set 2 0 47 minecraft:stone
+at 0 set 3 0 0 minecraft:stone
+at 0 set 3 0 1 minecraft:stone
+at 0 set 3 0 2 minecraft:stone
+at 0 set 3 0 3 minecraft:stone
+at 0 set 3 0 4 minecraft:stone
+at 0 set 3 0 5 minecraft:stone
+at 0 set 3 0 6 minecraft:stone
+at 0 set 3 0 7 minecraft:stone
+at 0 set 3 0 8 minecraft:stone
+at 0 set 3 0 9 minecraft:stone
+at 0 set 3 0 10 minecraft:stone
+at 0 set 3 0 11 minecraft:stone
+at 0 set 3 0 12 minecraft:stone
+at 0 set 3 0 13 minecraft:stone
+at 0 set 3 0 14 minecraft:stone
+at 0 set 3 0 15 minecraft:stone
+at 0 set 3 0 16 minecraft:stone
+at 0 set 3 0 17 minecraft:stone
+at 0 set 3 0 18 minecraft:stone
+at 0 set 3 0 19 minecraft:stone
+at 0 set 3 0 20 minecraft:stone
+at 0 set 3 0 21 minecraft:stone
+at 0 set 3 0 22 minecraft:stone
+at 0 set 3 0 23 minecraft:stone
+at 0 set 3 0 24 minecraft:stone
+at 0 set 3 0 25 minecraft:stone
+at 0 set 3 0 26 minecraft:stone
+at 0 set 3 0 27 minecraft:stone
+at 0 set 3 0 28 minecraft:stone
+at 0 set 3 0 29 minecraft:stone
+at 0 set 3 0 30 minecraft:stone
+at 0 set 3 0 31 minecraft:stone
+at 0 set 3 0 32 minecraft:stone
+at 0 set 3 0 33 minecraft:stone
+at 0 set 3 0 34 minecraft:stone
+at 0 set 3 0 35 minecraft:stone
+at 0 set 3 0 36 minecraft:stone
+at 0 set 3 0 37 minecraft:stone
+at 0 set 3 0 38 minecraft:stone
+at 0 set 3 0 39 minecraft:stone
+at 0 set 3 0 40 minecraft:stone
+at 0 set 3 0 41 minecraft:stone
+at 0 set 3 0 42 minecraft:stone
+at 0 set 3 0 43 minecraft:stone
+at 0 set 3 0 44 minecraft:stone
+at 0 set 3 0 45 minecraft:stone
+at 0 set 3 0 46 minecraft:stone
+at 0 set 3 0 47 minecraft:stone
+at 0 set 4 0 0 minecraft:stone
+at 0 set 4 0 1 minecraft:stone
+at 0 set 4 0 2 minecraft:stone
+at 0 set 4 0 3 minecraft:stone
+at 0 set 4 0 4 minecraft:stone
+at 0 set 4 0 5 minecraft:stone
+at 0 set 4 0 6 minecraft:stone
+at 0 set 4 0 7 minecraft:stone
+at 0 set 4 0 8 minecraft:stone
+at 0 set 4 0 9 minecraft:stone
+at 0 set 4 0 10 minecraft:stone
+at 0 set 4 0 11 minecraft:stone
+at 0 set 4 0 12 minecraft:stone
+at 0 set 4 0 13 minecraft:stone
+at 0 set 4 0 14 minecraft:stone
+at 0 set 4 0 15 minecraft:stone
+at 0 set 4 0 16 minecraft:stone
+at 0 set 4 0 17 minecraft:stone
+at 0 set 4 0 18 minecraft:stone
+at 0 set 4 0 19 minecraft:stone
+at 0 set 4 0 20 minecraft:stone
+at 0 set 4 0 21 minecraft:stone
+at 0 set 4 0 22 minecraft:stone
+at 0 set 4 0 23 minecraft:stone
+at 0 set 4 0 24 minecraft:stone
+at 0 set 4 0 25 minecraft:stone
+at 0 set 4 0 26 minecraft:stone
+at 0 set 4 0 27 minecraft:stone
+at 0 set 4 0 28 minecraft:stone
+at 0 set 4 0 29 minecraft:stone
+at 0 set 4 0 30 minecraft:stone
+at 0 set 4 0 31 minecraft:stone
+at 0 set 4 0 32 minecraft:stone
+at 0 set 4 0 33 minecraft:stone
+at 0 set 4 0 34 minecraft:stone
+at 0 set 4 0 35 minecraft:stone
+at 0 set 4 0 36 minecraft:stone
+at 0 set 4 0 37 minecraft:stone
+at 0 set 4 0 38 minecraft:stone
+at 0 set 4 0 39 minecraft:stone
+at 0 set 4 0 40 minecraft:stone
+at 0 set 4 0 41 minecraft:stone
+at 0 set 4 0 42 minecraft:stone
+at 0 set 4 0 43 minecraft:stone
+at 0 set 4 0 44 minecraft:stone
+at 0 set 4 0 45 minecraft:stone
+at 0 set 4 0 46 minecraft:stone
+at 0 set 4 0 47 minecraft:stone
+at 0 set 5 0 0 minecraft:stone
+at 0 set 5 0 1 minecraft:stone
+at 0 set 5 0 2 minecraft:stone
+at 0 set 5 0 3 minecraft:stone
+at 0 set 5 0 4 minecraft:stone
+at 0 set 5 0 5 minecraft:stone
+at 0 set 5 0 6 minecraft:stone
+at 0 set 5 0 7 minecraft:stone
+at 0 set 5 0 8 minecraft:stone
+at 0 set 5 0 9 minecraft:stone
+at 0 set 5 0 10 minecraft:stone
+at 0 set 5 0 11 minecraft:stone
+at 0 set 5 0 12 minecraft:stone
+at 0 set 5 0 13 minecraft:stone
+at 0 set 5 0 14 minecraft:stone
+at 0 set 5 0 15 minecraft:stone
+at 0 set 5 0 16 minecraft:stone
+at 0 set 5 0 17 minecraft:stone
+at 0 set 5 0 18 minecraft:stone
+at 0 set 5 0 19 minecraft:stone
+at 0 set 5 0 20 minecraft:stone
+at 0 set 5 0 21 minecraft:stone
+at 0 set 5 0 22 minecraft:stone
+at 0 set 5 0 23 minecraft:stone
+at 0 set 5 0 24 minecraft:stone
+at 0 set 5 0 25 minecraft:stone
+at 0 set 5 0 26 minecraft:stone
+at 0 set 5 0 27 minecraft:stone
+at 0 set 5 0 28 minecraft:stone
+at 0 set 5 0 29 minecraft:stone
+at 0 set 5 0 30 minecraft:stone
+at 0 set 5 0 31 minecraft:stone
+at 0 set 5 0 32 minecraft:stone
+at 0 set 5 0 33 minecraft:stone
+at 0 set 5 0 34 minecraft:stone
+at 0 set 5 0 35 minecraft:stone
+at 0 set 5 0 36 minecraft:stone
+at 0 set 5 0 37 minecraft:stone
+at 0 set 5 0 38 minecraft:stone
+at 0 set 5 0 39 minecraft:stone
+at 0 set 5 0 40 minecraft:stone
+at 0 set 5 0 41 minecraft:stone
+at 0 set 5 0 42 minecraft:stone
+at 0 set 5 0 43 minecraft:stone
+at 0 set 5 0 44 minecraft:stone
+at 0 set 5 0 45 minecraft:stone
+at 0 set 5 0 46 minecraft:stone
+at 0 set 5 0 47 minecraft:stone
+at 0 set 6 0 0 minecraft:stone
+at 0 set 6 0 1 minecraft:stone
+at 0 set 6 0 2 minecraft:stone
+at 0 set 6 0 3 minecraft:stone
+at 0 set 6 0 4 minecraft:stone
+at 0 set 6 0 5 minecraft:stone
+at 0 set 6 0 6 minecraft:stone
+at 0 set 6 0 7 minecraft:stone
+at 0 set 6 0 8 minecraft:stone
+at 0 set 6 0 9 minecraft:stone
+at 0 set 6 0 10 minecraft:stone
+at 0 set 6 0 11 minecraft:stone
+at 0 set 6 0 12 minecraft:stone
+at 0 set 6 0 13 minecraft:stone
+at 0 set 6 0 14 minecraft:stone
+at 0 set 6 0 15 minecraft:stone
+at 0 set 6 0 16 minecraft:stone
+at 0 set 6 0 17 minecraft:stone
+at 0 set 6 0 18 minecraft:stone
+at 0 set 6 0 19 minecraft:stone
+at 0 set 6 0 20 minecraft:stone
+at 0 set 6 0 21 minecraft:stone
+at 0 set 6 0 22 minecraft:stone
+at 0 set 6 0 23 minecraft:stone
+at 0 set 6 0 24 minecraft:stone
+at 0 set 6 0 25 minecraft:stone
+at 0 set 6 0 26 minecraft:stone
+at 0 set 6 0 27 minecraft:stone
+at 0 set 6 0 28 minecraft:stone
+at 0 set 6 0 29 minecraft:stone
+at 0 set 6 0 30 minecraft:stone
+at 0 set 6 0 31 minecraft:stone
+at 0 set 6 0 32 minecraft:stone
+at 0 set 6 0 33 minecraft:stone
+at 0 set 6 0 34 minecraft:stone
+at 0 set 6 0 35 minecraft:stone
+at 0 set 6 0 36 minecraft:stone
+at 0 set 6 0 37 minecraft:stone
+at 0 set 6 0 38 minecraft:stone
+at 0 set 6 0 39 minecraft:stone
+at 0 set 6 0 40 minecraft:stone
+at 0 set 6 0 41 minecraft:stone
+at 0 set 6 0 42 minecraft:stone
+at 0 set 6 0 43 minecraft:stone
+at 0 set 6 0 44 minecraft:stone
+at 0 set 6 0 45 minecraft:stone
+at 0 set 6 0 46 minecraft:stone
+at 0 set 6 0 47 minecraft:stone
+at 0 set 7 0 0 minecraft:stone
+at 0 set 7 0 1 minecraft:stone
+at 0 set 7 0 2 minecraft:stone
+at 0 set 7 0 3 minecraft:stone
+at 0 set 7 0 4 minecraft:stone
+at 0 set 7 0 5 minecraft:stone
+at 0 set 7 0 6 minecraft:stone
+at 0 set 7 0 7 minecraft:stone
+at 0 set 7 0 8 minecraft:stone
+at 0 set 7 0 9 minecraft:stone
+at 0 set 7 0 10 minecraft:stone
+at 0 set 7 0 11 minecraft:stone
+at 0 set 7 0 12 minecraft:stone
+at 0 set 7 0 13 minecraft:stone
+at 0 set 7 0 14 minecraft:stone
+at 0 set 7 0 15 minecraft:stone
+at 0 set 7 0 16 minecraft:stone
+at 0 set 7 0 17 minecraft:stone
+at 0 set 7 0 18 minecraft:stone
+at 0 set 7 0 19 minecraft:stone
+at 0 set 7 0 20 minecraft:stone
+at 0 set 7 0 21 minecraft:stone
+at 0 set 7 0 22 minecraft:stone
+at 0 set 7 0 23 minecraft:stone
+at 0 set 7 0 24 minecraft:stone
+at 0 set 7 0 25 minecraft:stone
+at 0 set 7 0 26 minecraft:stone
+at 0 set 7 0 27 minecraft:stone
+at 0 set 7 0 28 minecraft:stone
+at 0 set 7 0 29 minecraft:stone
+at 0 set 7 0 30 minecraft:stone
+at 0 set 7 0 31 minecraft:stone
+at 0 set 7 0 32 minecraft:stone
+at 0 set 7 0 33 minecraft:stone
+at 0 set 7 0 34 minecraft:stone
+at 0 set 7 0 35 minecraft:stone
+at 0 set 7 0 36 minecraft:stone
+at 0 set 7 0 37 minecraft:stone
+at 0 set 7 0 38 minecraft:stone
+at 0 set 7 0 39 minecraft:stone
+at 0 set 7 0 40 minecraft:stone
+at 0 set 7 0 41 minecraft:stone
+at 0 set 7 0 42 minecraft:stone
+at 0 set 7 0 43 minecraft:stone
+at 0 set 7 0 44 minecraft:stone
+at 0 set 7 0 45 minecraft:stone
+at 0 set 7 0 46 minecraft:stone
+at 0 set 7 0 47 minecraft:stone
+at 0 set 8 0 0 minecraft:stone
+at 0 set 8 0 1 minecraft:stone
+at 0 set 8 0 2 minecraft:stone
+at 0 set 8 0 3 minecraft:stone
+at 0 set 8 0 4 minecraft:stone
+at 0 set 8 0 5 minecraft:stone
+at 0 set 8 0 6 minecraft:stone
+at 0 set 8 0 7 minecraft:stone
+at 0 set 8 0 8 minecraft:stone
+at 0 set 8 0 9 minecraft:stone
+at 0 set 8 0 10 minecraft:stone
+at 0 set 8 0 11 minecraft:stone
+at 0 set 8 0 12 minecraft:stone
+at 0 set 8 0 13 minecraft:stone
+at 0 set 8 0 14 minecraft:stone
+at 0 set 8 0 15 minecraft:stone
+at 0 set 8 0 16 minecraft:stone
+at 0 set 8 0 17 minecraft:stone
+at 0 set 8 0 18 minecraft:stone
+at 0 set 8 0 19 minecraft:stone
+at 0 set 8 0 20 minecraft:stone
+at 0 set 8 0 21 minecraft:stone
+at 0 set 8 0 22 minecraft:stone
+at 0 set 8 0 23 minecraft:stone
+at 0 set 8 0 24 minecraft:stone
+at 0 set 8 0 25 minecraft:stone
+at 0 set 8 0 26 minecraft:stone
+at 0 set 8 0 27 minecraft:stone
+at 0 set 8 0 28 minecraft:stone
+at 0 set 8 0 29 minecraft:stone
+at 0 set 8 0 30 minecraft:stone
+at 0 set 8 0 31 minecraft:stone
+at 0 set 8 0 32 minecraft:stone
+at 0 set 8 0 33 minecraft:stone
+at 0 set 8 0 34 minecraft:stone
+at 0 set 8 0 35 minecraft:stone
+at 0 set 8 0 36 minecraft:stone
+at 0 set 8 0 37 minecraft:stone
+at 0 set 8 0 38 minecraft:stone
+at 0 set 8 0 39 minecraft:stone
+at 0 set 8 0 40 minecraft:stone
+at 0 set 8 0 41 minecraft:stone
+at 0 set 8 0 42 minecraft:stone
+at 0 set 8 0 43 minecraft:stone
+at 0 set 8 0 44 minecraft:stone
+at 0 set 8 0 45 minecraft:stone
+at 0 set 8 0 46 minecraft:stone
+at 0 set 8 0 47 minecraft:stone
+at 0 set 9 0 0 minecraft:stone
+at 0 set 9 0 1 minecraft:stone
+at 0 set 9 0 2 minecraft:stone
+at 0 set 9 0 3 minecraft:stone
+at 0 set 9 0 4 minecraft:stone
+at 0 set 9 0 5 minecraft:stone
+at 0 set 9 0 6 minecraft:stone
+at 0 set 9 0 7 minecraft:stone
+at 0 set 9 0 8 minecraft:stone
+at 0 set 9 0 9 minecraft:stone
+at 0 set 9 0 10 minecraft:stone
+at 0 set 9 0 11 minecraft:stone
+at 0 set 9 0 12 minecraft:stone
+at 0 set 9 0 13 minecraft:stone
+at 0 set 9 0 14 minecraft:stone
+at 0 set 9 0 15 minecraft:stone
+at 0 set 9 0 16 minecraft:stone
+at 0 set 9 0 17 minecraft:stone
+at 0 set 9 0 18 minecraft:stone
+at 0 set 9 0 19 minecraft:stone
+at 0 set 9 0 20 minecraft:stone
+at 0 set 9 0 21 minecraft:stone
+at 0 set 9 0 22 minecraft:stone
+at 0 set 9 0 23 minecraft:stone
+at 0 set 9 0 24 minecraft:stone
+at 0 set 9 0 25 minecraft:stone
+at 0 set 9 0 26 minecraft:stone
+at 0 set 9 0 27 minecraft:stone
+at 0 set 9 0 28 minecraft:stone
+at 0 set 9 0 29 minecraft:stone
+at 0 set 9 0 30 minecraft:stone
+at 0 set 9 0 31 minecraft:stone
+at 0 set 9 0 32 minecraft:stone
+at 0 set 9 0 33 minecraft:stone
+at 0 set 9 0 34 minecraft:stone
+at 0 set 9 0 35 minecraft:stone
+at 0 set 9 0 36 minecraft:stone
+at 0 set 9 0 37 minecraft:stone
+at 0 set 9 0 38 minecraft:stone
+at 0 set 9 0 39 minecraft:stone
+at 0 set 9 0 40 minecraft:stone
+at 0 set 9 0 41 minecraft:stone
+at 0 set 9 0 42 minecraft:stone
+at 0 set 9 0 43 minecraft:stone
+at 0 set 9 0 44 minecraft:stone
+at 0 set 9 0 45 minecraft:stone
+at 0 set 9 0 46 minecraft:stone
+at 0 set 9 0 47 minecraft:stone
+at 0 set 10 0 0 minecraft:stone
+at 0 set 10 0 1 minecraft:stone
+at 0 set 10 0 2 minecraft:stone
+at 0 set 10 0 3 minecraft:stone
+at 0 set 10 0 4 minecraft:stone
+at 0 set 10 0 5 minecraft:stone
+at 0 set 10 0 6 minecraft:stone
+at 0 set 10 0 7 minecraft:stone
+at 0 set 10 0 8 minecraft:stone
+at 0 set 10 0 9 minecraft:stone
+at 0 set 10 0 10 minecraft:stone
+at 0 set 10 0 11 minecraft:stone
+at 0 set 10 0 12 minecraft:stone
+at 0 set 10 0 13 minecraft:stone
+at 0 set 10 0 14 minecraft:stone
+at 0 set 10 0 15 minecraft:stone
+at 0 set 10 0 16 minecraft:stone
+at 0 set 10 0 17 minecraft:stone
+at 0 set 10 0 18 minecraft:stone
+at 0 set 10 0 19 minecraft:stone
+at 0 set 10 0 20 minecraft:stone
+at 0 set 10 0 21 minecraft:stone
+at 0 set 10 0 22 minecraft:stone
+at 0 set 10 0 23 minecraft:stone
+at 0 set 10 0 24 minecraft:stone
+at 0 set 10 0 25 minecraft:stone
+at 0 set 10 0 26 minecraft:stone
+at 0 set 10 0 27 minecraft:stone
+at 0 set 10 0 28 minecraft:stone
+at 0 set 10 0 29 minecraft:stone
+at 0 set 10 0 30 minecraft:stone
+at 0 set 10 0 31 minecraft:stone
+at 0 set 10 0 32 minecraft:stone
+at 0 set 10 0 33 minecraft:stone
+at 0 set 10 0 34 minecraft:stone
+at 0 set 10 0 35 minecraft:stone
+at 0 set 10 0 36 minecraft:stone
+at 0 set 10 0 37 minecraft:stone
+at 0 set 10 0 38 minecraft:stone
+at 0 set 10 0 39 minecraft:stone
+at 0 set 10 0 40 minecraft:stone
+at 0 set 10 0 41 minecraft:stone
+at 0 set 10 0 42 minecraft:stone
+at 0 set 10 0 43 minecraft:stone
+at 0 set 10 0 44 minecraft:stone
+at 0 set 10 0 45 minecraft:stone
+at 0 set 10 0 46 minecraft:stone
+at 0 set 10 0 47 minecraft:stone
+at 0 set 11 0 0 minecraft:stone
+at 0 set 11 0 1 minecraft:stone
+at 0 set 11 0 2 minecraft:stone
+at 0 set 11 0 3 minecraft:stone
+at 0 set 11 0 4 minecraft:stone
+at 0 set 11 0 5 minecraft:stone
+at 0 set 11 0 6 minecraft:stone
+at 0 set 11 0 7 minecraft:stone
+at 0 set 11 0 8 minecraft:stone
+at 0 set 11 0 9 minecraft:stone
+at 0 set 11 0 10 minecraft:stone
+at 0 set 11 0 11 minecraft:stone
+at 0 set 11 0 12 minecraft:stone
+at 0 set 11 0 13 minecraft:stone
+at 0 set 11 0 14 minecraft:stone
+at 0 set 11 0 15 minecraft:stone
+at 0 set 11 0 16 minecraft:stone
+at 0 set 11 0 17 minecraft:stone
+at 0 set 11 0 18 minecraft:stone
+at 0 set 11 0 19 minecraft:stone
+at 0 set 11 0 20 minecraft:stone
+at 0 set 11 0 21 minecraft:stone
+at 0 set 11 0 22 minecraft:stone
+at 0 set 11 0 23 minecraft:stone
+at 0 set 11 0 24 minecraft:stone
+at 0 set 11 0 25 minecraft:stone
+at 0 set 11 0 26 minecraft:stone
+at 0 set 11 0 27 minecraft:stone
+at 0 set 11 0 28 minecraft:stone
+at 0 set 11 0 29 minecraft:stone
+at 0 set 11 0 30 minecraft:stone
+at 0 set 11 0 31 minecraft:stone
+at 0 set 11 0 32 minecraft:stone
+at 0 set 11 0 33 minecraft:stone
+at 0 set 11 0 34 minecraft:stone
+at 0 set 11 0 35 minecraft:stone
+at 0 set 11 0 36 minecraft:stone
+at 0 set 11 0 37 minecraft:stone
+at 0 set 11 0 38 minecraft:stone
+at 0 set 11 0 39 minecraft:stone
+at 0 set 11 0 40 minecraft:stone
+at 0 set 11 0 41 minecraft:stone
+at 0 set 11 0 42 minecraft:stone
+at 0 set 11 0 43 minecraft:stone
+at 0 set 11 0 44 minecraft:stone
+at 0 set 11 0 45 minecraft:stone
+at 0 set 11 0 46 minecraft:stone
+at 0 set 11 0 47 minecraft:stone
+at 0 set 12 0 0 minecraft:stone
+at 0 set 12 0 1 minecraft:stone
+at 0 set 12 0 2 minecraft:stone
+at 0 set 12 0 3 minecraft:stone
+at 0 set 12 0 4 minecraft:stone
+at 0 set 12 0 5 minecraft:stone
+at 0 set 12 0 6 minecraft:stone
+at 0 set 12 0 7 minecraft:stone
+at 0 set 12 0 8 minecraft:stone
+at 0 set 12 0 9 minecraft:stone
+at 0 set 12 0 10 minecraft:stone
+at 0 set 12 0 11 minecraft:stone
+at 0 set 12 0 12 minecraft:stone
+at 0 set 12 0 13 minecraft:stone
+at 0 set 12 0 14 minecraft:stone
+at 0 set 12 0 15 minecraft:stone
+at 0 set 12 0 16 minecraft:stone
+at 0 set 12 0 17 minecraft:stone
+at 0 set 12 0 18 minecraft:stone
+at 0 set 12 0 19 minecraft:stone
+at 0 set 12 0 20 minecraft:stone
+at 0 set 12 0 21 minecraft:stone
+at 0 set 12 0 22 minecraft:stone
+at 0 set 12 0 23 minecraft:stone
+at 0 set 12 0 24 minecraft:stone
+at 0 set 12 0 25 minecraft:stone
+at 0 set 12 0 26 minecraft:stone
+at 0 set 12 0 27 minecraft:stone
+at 0 set 12 0 28 minecraft:stone
+at 0 set 12 0 29 minecraft:stone
+at 0 set 12 0 30 minecraft:stone
+at 0 set 12 0 31 minecraft:stone
+at 0 set 12 0 32 minecraft:stone
+at 0 set 12 0 33 minecraft:stone
+at 0 set 12 0 34 minecraft:stone
+at 0 set 12 0 35 minecraft:stone
+at 0 set 12 0 36 minecraft:stone
+at 0 set 12 0 37 minecraft:stone
+at 0 set 12 0 38 minecraft:stone
+at 0 set 12 0 39 minecraft:stone
+at 0 set 12 0 40 minecraft:stone
+at 0 set 12 0 41 minecraft:stone
+at 0 set 12 0 42 minecraft:stone
+at 0 set 12 0 43 minecraft:stone
+at 0 set 12 0 44 minecraft:stone
+at 0 set 12 0 45 minecraft:stone
+at 0 set 12 0 46 minecraft:stone
+at 0 set 12 0 47 minecraft:stone
+at 0 set 13 0 0 minecraft:stone
+at 0 set 13 0 1 minecraft:stone
+at 0 set 13 0 2 minecraft:stone
+at 0 set 13 0 3 minecraft:stone
+at 0 set 13 0 4 minecraft:stone
+at 0 set 13 0 5 minecraft:stone
+at 0 set 13 0 6 minecraft:stone
+at 0 set 13 0 7 minecraft:stone
+at 0 set 13 0 8 minecraft:stone
+at 0 set 13 0 9 minecraft:stone
+at 0 set 13 0 10 minecraft:stone
+at 0 set 13 0 11 minecraft:stone
+at 0 set 13 0 12 minecraft:stone
+at 0 set 13 0 13 minecraft:stone
+at 0 set 13 0 14 minecraft:stone
+at 0 set 13 0 15 minecraft:stone
+at 0 set 13 0 16 minecraft:stone
+at 0 set 13 0 17 minecraft:stone
+at 0 set 13 0 18 minecraft:stone
+at 0 set 13 0 19 minecraft:stone
+at 0 set 13 0 20 minecraft:stone
+at 0 set 13 0 21 minecraft:stone
+at 0 set 13 0 22 minecraft:stone
+at 0 set 13 0 23 minecraft:stone
+at 0 set 13 0 24 minecraft:stone
+at 0 set 13 0 25 minecraft:stone
+at 0 set 13 0 26 minecraft:stone
+at 0 set 13 0 27 minecraft:stone
+at 0 set 13 0 28 minecraft:stone
+at 0 set 13 0 29 minecraft:stone
+at 0 set 13 0 30 minecraft:stone
+at 0 set 13 0 31 minecraft:stone
+at 0 set 13 0 32 minecraft:stone
+at 0 set 13 0 33 minecraft:stone
+at 0 set 13 0 34 minecraft:stone
+at 0 set 13 0 35 minecraft:stone
+at 0 set 13 0 36 minecraft:stone
+at 0 set 13 0 37 minecraft:stone
+at 0 set 13 0 38 minecraft:stone
+at 0 set 13 0 39 minecraft:stone
+at 0 set 13 0 40 minecraft:stone
+at 0 set 13 0 41 minecraft:stone
+at 0 set 13 0 42 minecraft:stone
+at 0 set 13 0 43 minecraft:stone
+at 0 set 13 0 44 minecraft:stone
+at 0 set 13 0 45 minecraft:stone
+at 0 set 13 0 46 minecraft:stone
+at 0 set 13 0 47 minecraft:stone
+at 0 set 14 0 0 minecraft:stone
+at 0 set 14 0 1 minecraft:stone
+at 0 set 14 0 2 minecraft:stone
+at 0 set 14 0 3 minecraft:stone
+at 0 set 14 0 4 minecraft:stone
+at 0 set 14 0 5 minecraft:stone
+at 0 set 14 0 6 minecraft:stone
+at 0 set 14 0 7 minecraft:stone
+at 0 set 14 0 8 minecraft:stone
+at 0 set 14 0 9 minecraft:stone
+at 0 set 14 0 10 minecraft:stone
+at 0 set 14 0 11 minecraft:stone
+at 0 set 14 0 12 minecraft:stone
+at 0 set 14 0 13 minecraft:stone
+at 0 set 14 0 14 minecraft:stone
+at 0 set 14 0 15 minecraft:stone
+at 0 set 14 0 16 minecraft:stone
+at 0 set 14 0 17 minecraft:stone
+at 0 set 14 0 18 minecraft:stone
+at 0 set 14 0 19 minecraft:stone
+at 0 set 14 0 20 minecraft:stone
+at 0 set 14 0 21 minecraft:stone
+at 0 set 14 0 22 minecraft:stone
+at 0 set 14 0 23 minecraft:stone
+at 0 set 14 0 24 minecraft:stone
+at 0 set 14 0 25 minecraft:stone
+at 0 set 14 0 26 minecraft:stone
+at 0 set 14 0 27 minecraft:stone
+at 0 set 14 0 28 minecraft:stone
+at 0 set 14 0 29 minecraft:stone
+at 0 set 14 0 30 minecraft:stone
+at 0 set 14 0 31 minecraft:stone
+at 0 set 14 0 32 minecraft:stone
+at 0 set 14 0 33 minecraft:stone
+at 0 set 14 0 34 minecraft:stone
+at 0 set 14 0 35 minecraft:stone
+at 0 set 14 0 36 minecraft:stone
+at 0 set 14 0 37 minecraft:stone
+at 0 set 14 0 38 minecraft:stone
+at 0 set 14 0 39 minecraft:stone
+at 0 set 14 0 40 minecraft:stone
+at 0 set 14 0 41 minecraft:stone
+at 0 set 14 0 42 minecraft:stone
+at 0 set 14 0 43 minecraft:stone
+at 0 set 14 0 44 minecraft:stone
+at 0 set 14 0 45 minecraft:stone
+at 0 set 14 0 46 minecraft:stone
+at 0 set 14 0 47 minecraft:stone
+at 0 set 15 0 0 minecraft:stone
+at 0 set 15 0 1 minecraft:stone
+at 0 set 15 0 2 minecraft:stone
+at 0 set 15 0 3 minecraft:stone
+at 0 set 15 0 4 minecraft:stone
+at 0 set 15 0 5 minecraft:stone
+at 0 set 15 0 6 minecraft:stone
+at 0 set 15 0 7 minecraft:stone
+at 0 set 15 0 8 minecraft:stone
+at 0 set 15 0 9 minecraft:stone
+at 0 set 15 0 10 minecraft:stone
+at 0 set 15 0 11 minecraft:stone
+at 0 set 15 0 12 minecraft:stone
+at 0 set 15 0 13 minecraft:stone
+at 0 set 15 0 14 minecraft:stone
+at 0 set 15 0 15 minecraft:stone
+at 0 set 15 0 16 minecraft:stone
+at 0 set 15 0 17 minecraft:stone
+at 0 set 15 0 18 minecraft:stone
+at 0 set 15 0 19 minecraft:stone
+at 0 set 15 0 20 minecraft:stone
+at 0 set 15 0 21 minecraft:stone
+at 0 set 15 0 22 minecraft:stone
+at 0 set 15 0 23 minecraft:stone
+at 0 set 15 0 24 minecraft:stone
+at 0 set 15 0 25 minecraft:stone
+at 0 set 15 0 26 minecraft:stone
+at 0 set 15 0 27 minecraft:stone
+at 0 set 15 0 28 minecraft:stone
+at 0 set 15 0 29 minecraft:stone
+at 0 set 15 0 30 minecraft:stone
+at 0 set 15 0 31 minecraft:stone
+at 0 set 15 0 32 minecraft:stone
+at 0 set 15 0 33 minecraft:stone
+at 0 set 15 0 34 minecraft:stone
+at 0 set 15 0 35 minecraft:stone
+at 0 set 15 0 36 minecraft:stone
+at 0 set 15 0 37 minecraft:stone
+at 0 set 15 0 38 minecraft:stone
+at 0 set 15 0 39 minecraft:stone
+at 0 set 15 0 40 minecraft:stone
+at 0 set 15 0 41 minecraft:stone
+at 0 set 15 0 42 minecraft:stone
+at 0 set 15 0 43 minecraft:stone
+at 0 set 15 0 44 minecraft:stone
+at 0 set 15 0 45 minecraft:stone
+at 0 set 15 0 46 minecraft:stone
+at 0 set 15 0 47 minecraft:stone
+at 0 set 16 0 0 minecraft:stone
+at 0 set 16 0 1 minecraft:stone
+at 0 set 16 0 2 minecraft:stone
+at 0 set 16 0 3 minecraft:stone
+at 0 set 16 0 4 minecraft:stone
+at 0 set 16 0 5 minecraft:stone
+at 0 set 16 0 6 minecraft:stone
+at 0 set 16 0 7 minecraft:stone
+at 0 set 16 0 8 minecraft:stone
+at 0 set 16 0 9 minecraft:stone
+at 0 set 16 0 10 minecraft:stone
+at 0 set 16 0 11 minecraft:stone
+at 0 set 16 0 12 minecraft:stone
+at 0 set 16 0 13 minecraft:stone
+at 0 set 16 0 14 minecraft:stone
+at 0 set 16 0 15 minecraft:stone
+at 0 set 16 0 16 minecraft:stone
+at 0 set 16 0 17 minecraft:stone
+at 0 set 16 0 18 minecraft:stone
+at 0 set 16 0 19 minecraft:stone
+at 0 set 16 0 20 minecraft:stone
+at 0 set 16 0 21 minecraft:stone
+at 0 set 16 0 22 minecraft:stone
+at 0 set 16 0 23 minecraft:stone
+at 0 set 16 0 24 minecraft:stone
+at 0 set 16 0 25 minecraft:stone
+at 0 set 16 0 26 minecraft:stone
+at 0 set 16 0 27 minecraft:stone
+at 0 set 16 0 28 minecraft:stone
+at 0 set 16 0 29 minecraft:stone
+at 0 set 16 0 30 minecraft:stone
+at 0 set 16 0 31 minecraft:stone
+at 0 set 16 0 32 minecraft:stone
+at 0 set 16 0 33 minecraft:stone
+at 0 set 16 0 34 minecraft:stone
+at 0 set 16 0 35 minecraft:stone
+at 0 set 16 0 36 minecraft:stone
+at 0 set 16 0 37 minecraft:stone
+at 0 set 16 0 38 minecraft:stone
+at 0 set 16 0 39 minecraft:stone
+at 0 set 16 0 40 minecraft:stone
+at 0 set 16 0 41 minecraft:stone
+at 0 set 16 0 42 minecraft:stone
+at 0 set 16 0 43 minecraft:stone
+at 0 set 16 0 44 minecraft:stone
+at 0 set 16 0 45 minecraft:stone
+at 0 set 16 0 46 minecraft:stone
+at 0 set 16 0 47 minecraft:stone
+at 0 set 17 0 0 minecraft:stone
+at 0 set 17 0 1 minecraft:stone
+at 0 set 17 0 2 minecraft:stone
+at 0 set 17 0 3 minecraft:stone
+at 0 set 17 0 4 minecraft:stone
+at 0 set 17 0 5 minecraft:stone
+at 0 set 17 0 6 minecraft:stone
+at 0 set 17 0 7 minecraft:stone
+at 0 set 17 0 8 minecraft:stone
+at 0 set 17 0 9 minecraft:stone
+at 0 set 17 0 10 minecraft:stone
+at 0 set 17 0 11 minecraft:stone
+at 0 set 17 0 12 minecraft:stone
+at 0 set 17 0 13 minecraft:stone
+at 0 set 17 0 14 minecraft:stone
+at 0 set 17 0 15 minecraft:stone
+at 0 set 17 0 16 minecraft:stone
+at 0 set 17 0 17 minecraft:stone
+at 0 set 17 0 18 minecraft:stone
+at 0 set 17 0 19 minecraft:stone
+at 0 set 17 0 20 minecraft:stone
+at 0 set 17 0 21 minecraft:stone
+at 0 set 17 0 22 minecraft:stone
+at 0 set 17 0 23 minecraft:stone
+at 0 set 17 0 24 minecraft:stone
+at 0 set 17 0 25 minecraft:stone
+at 0 set 17 0 26 minecraft:stone
+at 0 set 17 0 27 minecraft:stone
+at 0 set 17 0 28 minecraft:stone
+at 0 set 17 0 29 minecraft:stone
+at 0 set 17 0 30 minecraft:stone
+at 0 set 17 0 31 minecraft:stone
+at 0 set 17 0 32 minecraft:stone
+at 0 set 17 0 33 minecraft:stone
+at 0 set 17 0 34 minecraft:stone
+at 0 set 17 0 35 minecraft:stone
+at 0 set 17 0 36 minecraft:stone
+at 0 set 17 0 37 minecraft:stone
+at 0 set 17 0 38 minecraft:stone
+at 0 set 17 0 39 minecraft:stone
+at 0 set 17 0 40 minecraft:stone
+at 0 set 17 0 41 minecraft:stone
+at 0 set 17 0 42 minecraft:stone
+at 0 set 17 0 43 minecraft:stone
+at 0 set 17 0 44 minecraft:stone
+at 0 set 17 0 45 minecraft:stone
+at 0 set 17 0 46 minecraft:stone
+at 0 set 17 0 47 minecraft:stone
+at 0 set 18 0 0 minecraft:stone
+at 0 set 18 0 1 minecraft:stone
+at 0 set 18 0 2 minecraft:stone
+at 0 set 18 0 3 minecraft:stone
+at 0 set 18 0 4 minecraft:stone
+at 0 set 18 0 5 minecraft:stone
+at 0 set 18 0 6 minecraft:stone
+at 0 set 18 0 7 minecraft:stone
+at 0 set 18 0 8 minecraft:stone
+at 0 set 18 0 9 minecraft:stone
+at 0 set 18 0 10 minecraft:stone
+at 0 set 18 0 11 minecraft:stone
+at 0 set 18 0 12 minecraft:stone
+at 0 set 18 0 13 minecraft:stone
+at 0 set 18 0 14 minecraft:stone
+at 0 set 18 0 15 minecraft:stone
+at 0 set 18 0 16 minecraft:stone
+at 0 set 18 0 17 minecraft:stone
+at 0 set 18 0 18 minecraft:stone
+at 0 set 18 0 19 minecraft:stone
+at 0 set 18 0 20 minecraft:stone
+at 0 set 18 0 21 minecraft:stone
+at 0 set 18 0 22 minecraft:stone
+at 0 set 18 0 23 minecraft:stone
+at 0 set 18 0 24 minecraft:stone
+at 0 set 18 0 25 minecraft:stone
+at 0 set 18 0 26 minecraft:stone
+at 0 set 18 0 27 minecraft:stone
+at 0 set 18 0 28 minecraft:stone
+at 0 set 18 0 29 minecraft:stone
+at 0 set 18 0 30 minecraft:stone
+at 0 set 18 0 31 minecraft:stone
+at 0 set 18 0 32 minecraft:stone
+at 0 set 18 0 33 minecraft:stone
+at 0 set 18 0 34 minecraft:stone
+at 0 set 18 0 35 minecraft:stone
+at 0 set 18 0 36 minecraft:stone
+at 0 set 18 0 37 minecraft:stone
+at 0 set 18 0 38 minecraft:stone
+at 0 set 18 0 39 minecraft:stone
+at 0 set 18 0 40 minecraft:stone
+at 0 set 18 0 41 minecraft:stone
+at 0 set 18 0 42 minecraft:stone
+at 0 set 18 0 43 minecraft:stone
+at 0 set 18 0 44 minecraft:stone
+at 0 set 18 0 45 minecraft:stone
+at 0 set 18 0 46 minecraft:stone
+at 0 set 18 0 47 minecraft:stone
+at 0 set 19 0 0 minecraft:stone
+at 0 set 19 0 1 minecraft:stone
+at 0 set 19 0 2 minecraft:stone
+at 0 set 19 0 3 minecraft:stone
+at 0 set 19 0 4 minecraft:stone
+at 0 set 19 0 5 minecraft:stone
+at 0 set 19 0 6 minecraft:stone
+at 0 set 19 0 7 minecraft:stone
+at 0 set 19 0 8 minecraft:stone
+at 0 set 19 0 9 minecraft:stone
+at 0 set 19 0 10 minecraft:stone
+at 0 set 19 0 11 minecraft:stone
+at 0 set 19 0 12 minecraft:stone
+at 0 set 19 0 13 minecraft:stone
+at 0 set 19 0 14 minecraft:stone
+at 0 set 19 0 15 minecraft:stone
+at 0 set 19 0 16 minecraft:stone
+at 0 set 19 0 17 minecraft:stone
+at 0 set 19 0 18 minecraft:stone
+at 0 set 19 0 19 minecraft:stone
+at 0 set 19 0 20 minecraft:stone
+at 0 set 19 0 21 minecraft:stone
+at 0 set 19 0 22 minecraft:stone
+at 0 set 19 0 23 minecraft:stone
+at 0 set 19 0 24 minecraft:stone
+at 0 set 19 0 25 minecraft:stone
+at 0 set 19 0 26 minecraft:stone
+at 0 set 19 0 27 minecraft:stone
+at 0 set 19 0 28 minecraft:stone
+at 0 set 19 0 29 minecraft:stone
+at 0 set 19 0 30 minecraft:stone
+at 0 set 19 0 31 minecraft:stone
+at 0 set 19 0 32 minecraft:stone
+at 0 set 19 0 33 minecraft:stone
+at 0 set 19 0 34 minecraft:stone
+at 0 set 19 0 35 minecraft:stone
+at 0 set 19 0 36 minecraft:stone
+at 0 set 19 0 37 minecraft:stone
+at 0 set 19 0 38 minecraft:stone
+at 0 set 19 0 39 minecraft:stone
+at 0 set 19 0 40 minecraft:stone
+at 0 set 19 0 41 minecraft:stone
+at 0 set 19 0 42 minecraft:stone
+at 0 set 19 0 43 minecraft:stone
+at 0 set 19 0 44 minecraft:stone
+at 0 set 19 0 45 minecraft:stone
+at 0 set 19 0 46 minecraft:stone
+at 0 set 19 0 47 minecraft:stone
+at 0 set 20 0 0 minecraft:stone
+at 0 set 20 0 1 minecraft:stone
+at 0 set 20 0 2 minecraft:stone
+at 0 set 20 0 3 minecraft:stone
+at 0 set 20 0 4 minecraft:stone
+at 0 set 20 0 5 minecraft:stone
+at 0 set 20 0 6 minecraft:stone
+at 0 set 20 0 7 minecraft:stone
+at 0 set 20 0 8 minecraft:stone
+at 0 set 20 0 9 minecraft:stone
+at 0 set 20 0 10 minecraft:stone
+at 0 set 20 0 11 minecraft:stone
+at 0 set 20 0 12 minecraft:stone
+at 0 set 20 0 13 minecraft:stone
+at 0 set 20 0 14 minecraft:stone
+at 0 set 20 0 15 minecraft:stone
+at 0 set 20 0 16 minecraft:stone
+at 0 set 20 0 17 minecraft:stone
+at 0 set 20 0 18 minecraft:stone
+at 0 set 20 0 19 minecraft:stone
+at 0 set 20 0 20 minecraft:stone
+at 0 set 20 0 21 minecraft:stone
+at 0 set 20 0 22 minecraft:stone
+at 0 set 20 0 23 minecraft:stone
+at 0 set 20 0 24 minecraft:stone
+at 0 set 20 0 25 minecraft:stone
+at 0 set 20 0 26 minecraft:stone
+at 0 set 20 0 27 minecraft:stone
+at 0 set 20 0 28 minecraft:stone
+at 0 set 20 0 29 minecraft:stone
+at 0 set 20 0 30 minecraft:stone
+at 0 set 20 0 31 minecraft:stone
+at 0 set 20 0 32 minecraft:stone
+at 0 set 20 0 33 minecraft:stone
+at 0 set 20 0 34 minecraft:stone
+at 0 set 20 0 35 minecraft:stone
+at 0 set 20 0 36 minecraft:stone
+at 0 set 20 0 37 minecraft:stone
+at 0 set 20 0 38 minecraft:stone
+at 0 set 20 0 39 minecraft:stone
+at 0 set 20 0 40 minecraft:stone
+at 0 set 20 0 41 minecraft:stone
+at 0 set 20 0 42 minecraft:stone
+at 0 set 20 0 43 minecraft:stone
+at 0 set 20 0 44 minecraft:stone
+at 0 set 20 0 45 minecraft:stone
+at 0 set 20 0 46 minecraft:stone
+at 0 set 20 0 47 minecraft:stone
+at 0 set 21 0 0 minecraft:stone
+at 0 set 21 0 1 minecraft:stone
+at 0 set 21 0 2 minecraft:stone
+at 0 set 21 0 3 minecraft:stone
+at 0 set 21 0 4 minecraft:stone
+at 0 set 21 0 5 minecraft:stone
+at 0 set 21 0 6 minecraft:stone
+at 0 set 21 0 7 minecraft:stone
+at 0 set 21 0 8 minecraft:stone
+at 0 set 21 0 9 minecraft:stone
+at 0 set 21 0 10 minecraft:stone
+at 0 set 21 0 11 minecraft:stone
+at 0 set 21 0 12 minecraft:stone
+at 0 set 21 0 13 minecraft:stone
+at 0 set 21 0 14 minecraft:stone
+at 0 set 21 0 15 minecraft:stone
+at 0 set 21 0 16 minecraft:stone
+at 0 set 21 0 17 minecraft:stone
+at 0 set 21 0 18 minecraft:stone
+at 0 set 21 0 19 minecraft:stone
+at 0 set 21 0 20 minecraft:stone
+at 0 set 21 0 21 minecraft:stone
+at 0 set 21 0 22 minecraft:stone
+at 0 set 21 0 23 minecraft:stone
+at 0 set 21 0 24 minecraft:stone
+at 0 set 21 0 25 minecraft:stone
+at 0 set 21 0 26 minecraft:stone
+at 0 set 21 0 27 minecraft:stone
+at 0 set 21 0 28 minecraft:stone
+at 0 set 21 0 29 minecraft:stone
+at 0 set 21 0 30 minecraft:stone
+at 0 set 21 0 31 minecraft:stone
+at 0 set 21 0 32 minecraft:stone
+at 0 set 21 0 33 minecraft:stone
+at 0 set 21 0 34 minecraft:stone
+at 0 set 21 0 35 minecraft:stone
+at 0 set 21 0 36 minecraft:stone
+at 0 set 21 0 37 minecraft:stone
+at 0 set 21 0 38 minecraft:stone
+at 0 set 21 0 39 minecraft:stone
+at 0 set 21 0 40 minecraft:stone
+at 0 set 21 0 41 minecraft:stone
+at 0 set 21 0 42 minecraft:stone
+at 0 set 21 0 43 minecraft:stone
+at 0 set 21 0 44 minecraft:stone
+at 0 set 21 0 45 minecraft:stone
+at 0 set 21 0 46 minecraft:stone
+at 0 set 21 0 47 minecraft:stone
+at 0 set 22 0 0 minecraft:stone
+at 0 set 22 0 1 minecraft:stone
+at 0 set 22 0 2 minecraft:stone
+at 0 set 22 0 3 minecraft:stone
+at 0 set 22 0 4 minecraft:stone
+at 0 set 22 0 5 minecraft:stone
+at 0 set 22 0 6 minecraft:stone
+at 0 set 22 0 7 minecraft:stone
+at 0 set 22 0 8 minecraft:stone
+at 0 set 22 0 9 minecraft:stone
+at 0 set 22 0 10 minecraft:stone
+at 0 set 22 0 11 minecraft:stone
+at 0 set 22 0 12 minecraft:stone
+at 0 set 22 0 13 minecraft:stone
+at 0 set 22 0 14 minecraft:stone
+at 0 set 22 0 15 minecraft:stone
+at 0 set 22 0 16 minecraft:stone
+at 0 set 22 0 17 minecraft:stone
+at 0 set 22 0 18 minecraft:stone
+at 0 set 22 0 19 minecraft:stone
+at 0 set 22 0 20 minecraft:stone
+at 0 set 22 0 21 minecraft:stone
+at 0 set 22 0 22 minecraft:stone
+at 0 set 22 0 23 minecraft:stone
+at 0 set 22 0 24 minecraft:stone
+at 0 set 22 0 25 minecraft:stone
+at 0 set 22 0 26 minecraft:stone
+at 0 set 22 0 27 minecraft:stone
+at 0 set 22 0 28 minecraft:stone
+at 0 set 22 0 29 minecraft:stone
+at 0 set 22 0 30 minecraft:stone
+at 0 set 22 0 31 minecraft:stone
+at 0 set 22 0 32 minecraft:stone
+at 0 set 22 0 33 minecraft:stone
+at 0 set 22 0 34 minecraft:stone
+at 0 set 22 0 35 minecraft:stone
+at 0 set 22 0 36 minecraft:stone
+at 0 set 22 0 37 minecraft:stone
+at 0 set 22 0 38 minecraft:stone
+at 0 set 22 0 39 minecraft:stone
+at 0 set 22 0 40 minecraft:stone
+at 0 set 22 0 41 minecraft:stone
+at 0 set 22 0 42 minecraft:stone
+at 0 set 22 0 43 minecraft:stone
+at 0 set 22 0 44 minecraft:stone
+at 0 set 22 0 45 minecraft:stone
+at 0 set 22 0 46 minecraft:stone
+at 0 set 22 0 47 minecraft:stone
+at 0 set 23 0 0 minecraft:stone
+at 0 set 23 0 1 minecraft:stone
+at 0 set 23 0 2 minecraft:stone
+at 0 set 23 0 3 minecraft:stone
+at 0 set 23 0 4 minecraft:stone
+at 0 set 23 0 5 minecraft:stone
+at 0 set 23 0 6 minecraft:stone
+at 0 set 23 0 7 minecraft:stone
+at 0 set 23 0 8 minecraft:stone
+at 0 set 23 0 9 minecraft:stone
+at 0 set 23 0 10 minecraft:stone
+at 0 set 23 0 11 minecraft:stone
+at 0 set 23 0 12 minecraft:stone
+at 0 set 23 0 13 minecraft:stone
+at 0 set 23 0 14 minecraft:stone
+at 0 set 23 0 15 minecraft:stone
+at 0 set 23 0 16 minecraft:stone
+at 0 set 23 0 17 minecraft:stone
+at 0 set 23 0 18 minecraft:stone
+at 0 set 23 0 19 minecraft:stone
+at 0 set 23 0 20 minecraft:stone
+at 0 set 23 0 21 minecraft:stone
+at 0 set 23 0 22 minecraft:stone
+at 0 set 23 0 23 minecraft:stone
+at 0 set 23 0 24 minecraft:stone
+at 0 set 23 0 25 minecraft:stone
+at 0 set 23 0 26 minecraft:stone
+at 0 set 23 0 27 minecraft:stone
+at 0 set 23 0 28 minecraft:stone
+at 0 set 23 0 29 minecraft:stone
+at 0 set 23 0 30 minecraft:stone
+at 0 set 23 0 31 minecraft:stone
+at 0 set 23 0 32 minecraft:stone
+at 0 set 23 0 33 minecraft:stone
+at 0 set 23 0 34 minecraft:stone
+at 0 set 23 0 35 minecraft:stone
+at 0 set 23 0 36 minecraft:stone
+at 0 set 23 0 37 minecraft:stone
+at 0 set 23 0 38 minecraft:stone
+at 0 set 23 0 39 minecraft:stone
+at 0 set 23 0 40 minecraft:stone
+at 0 set 23 0 41 minecraft:stone
+at 0 set 23 0 42 minecraft:stone
+at 0 set 23 0 43 minecraft:stone
+at 0 set 23 0 44 minecraft:stone
+at 0 set 23 0 45 minecraft:stone
+at 0 set 23 0 46 minecraft:stone
+at 0 set 23 0 47 minecraft:stone
+at 0 set 4 1 3 minecraft:honey_block
+at 0 set 4 2 3 minecraft:honey_block
+at 0 set 4 3 3 minecraft:honey_block
+at 0 set 4 4 3 minecraft:honey_block
+at 0 set 4 5 3 minecraft:honey_block
+at 0 set 4 6 3 minecraft:honey_block
+at 0 set 4 7 3 minecraft:honey_block
+at 0 set 4 8 3 minecraft:honey_block
+at 0 set 4 9 3 minecraft:honey_block
+at 0 set 4 10 3 minecraft:honey_block
+at 0 set 4 11 3 minecraft:honey_block
+at 0 set 4 12 3 minecraft:honey_block
+at 0 set 4 13 3 minecraft:honey_block
+at 0 set 4 14 3 minecraft:honey_block
+at 0 set 14 1 3 minecraft:honey_block
+at 0 set 14 2 3 minecraft:honey_block
+at 0 set 14 3 3 minecraft:honey_block
+at 0 set 14 4 3 minecraft:honey_block
+at 0 set 14 5 3 minecraft:honey_block
+at 0 set 14 6 3 minecraft:honey_block
+at 0 set 14 7 3 minecraft:honey_block
+at 0 set 14 8 3 minecraft:honey_block
+at 0 set 14 9 3 minecraft:honey_block
+at 0 set 14 10 3 minecraft:honey_block
+at 0 set 14 11 3 minecraft:honey_block
+at 0 set 14 12 3 minecraft:honey_block
+at 0 set 14 13 3 minecraft:honey_block
+at 0 set 14 14 3 minecraft:honey_block
+at 0 set 4 1 7 minecraft:honey_block
+at 0 set 4 2 7 minecraft:honey_block
+at 0 set 4 3 7 minecraft:honey_block
+at 0 set 4 4 7 minecraft:honey_block
+at 0 set 4 5 7 minecraft:honey_block
+at 0 set 4 6 7 minecraft:honey_block
+at 0 set 4 7 7 minecraft:honey_block
+at 0 set 4 8 7 minecraft:honey_block
+at 0 set 4 9 7 minecraft:honey_block
+at 0 set 4 10 7 minecraft:honey_block
+at 0 set 4 11 7 minecraft:honey_block
+at 0 set 4 12 7 minecraft:honey_block
+at 0 set 4 13 7 minecraft:honey_block
+at 0 set 4 14 7 minecraft:honey_block
+at 0 set 14 1 7 minecraft:honey_block
+at 0 set 14 2 7 minecraft:honey_block
+at 0 set 14 3 7 minecraft:honey_block
+at 0 set 14 4 7 minecraft:honey_block
+at 0 set 14 5 7 minecraft:honey_block
+at 0 set 14 6 7 minecraft:honey_block
+at 0 set 14 7 7 minecraft:honey_block
+at 0 set 14 8 7 minecraft:honey_block
+at 0 set 14 9 7 minecraft:honey_block
+at 0 set 14 10 7 minecraft:honey_block
+at 0 set 14 11 7 minecraft:honey_block
+at 0 set 14 12 7 minecraft:honey_block
+at 0 set 14 13 7 minecraft:honey_block
+at 0 set 14 14 7 minecraft:honey_block
+at 0 set 4 1 11 minecraft:honey_block
+at 0 set 4 2 11 minecraft:honey_block
+at 0 set 4 3 11 minecraft:honey_block
+at 0 set 4 4 11 minecraft:honey_block
+at 0 set 4 5 11 minecraft:honey_block
+at 0 set 4 6 11 minecraft:honey_block
+at 0 set 4 7 11 minecraft:honey_block
+at 0 set 4 8 11 minecraft:honey_block
+at 0 set 4 9 11 minecraft:honey_block
+at 0 set 4 10 11 minecraft:honey_block
+at 0 set 4 11 11 minecraft:honey_block
+at 0 set 4 12 11 minecraft:honey_block
+at 0 set 4 13 11 minecraft:honey_block
+at 0 set 4 14 11 minecraft:honey_block
+at 0 set 14 1 11 minecraft:honey_block
+at 0 set 14 2 11 minecraft:honey_block
+at 0 set 14 3 11 minecraft:honey_block
+at 0 set 14 4 11 minecraft:honey_block
+at 0 set 14 5 11 minecraft:honey_block
+at 0 set 14 6 11 minecraft:honey_block
+at 0 set 14 7 11 minecraft:honey_block
+at 0 set 14 8 11 minecraft:honey_block
+at 0 set 14 9 11 minecraft:honey_block
+at 0 set 14 10 11 minecraft:honey_block
+at 0 set 14 11 11 minecraft:honey_block
+at 0 set 14 12 11 minecraft:honey_block
+at 0 set 14 13 11 minecraft:honey_block
+at 0 set 14 14 11 minecraft:honey_block
+at 0 set 4 1 15 minecraft:honey_block
+at 0 set 4 2 15 minecraft:honey_block
+at 0 set 4 3 15 minecraft:honey_block
+at 0 set 4 4 15 minecraft:honey_block
+at 0 set 4 5 15 minecraft:honey_block
+at 0 set 4 6 15 minecraft:honey_block
+at 0 set 4 7 15 minecraft:honey_block
+at 0 set 4 8 15 minecraft:honey_block
+at 0 set 4 9 15 minecraft:honey_block
+at 0 set 4 10 15 minecraft:honey_block
+at 0 set 4 11 15 minecraft:honey_block
+at 0 set 4 12 15 minecraft:honey_block
+at 0 set 4 13 15 minecraft:honey_block
+at 0 set 4 14 15 minecraft:honey_block
+at 0 set 14 1 15 minecraft:honey_block
+at 0 set 14 2 15 minecraft:honey_block
+at 0 set 14 3 15 minecraft:honey_block
+at 0 set 14 4 15 minecraft:honey_block
+at 0 set 14 5 15 minecraft:honey_block
+at 0 set 14 6 15 minecraft:honey_block
+at 0 set 14 7 15 minecraft:honey_block
+at 0 set 14 8 15 minecraft:honey_block
+at 0 set 14 9 15 minecraft:honey_block
+at 0 set 14 10 15 minecraft:honey_block
+at 0 set 14 11 15 minecraft:honey_block
+at 0 set 14 12 15 minecraft:honey_block
+at 0 set 14 13 15 minecraft:honey_block
+at 0 set 14 14 15 minecraft:honey_block
+at 0 set 4 1 19 minecraft:honey_block
+at 0 set 4 2 19 minecraft:honey_block
+at 0 set 4 3 19 minecraft:honey_block
+at 0 set 4 4 19 minecraft:honey_block
+at 0 set 4 5 19 minecraft:honey_block
+at 0 set 4 6 19 minecraft:honey_block
+at 0 set 4 7 19 minecraft:honey_block
+at 0 set 4 8 19 minecraft:honey_block
+at 0 set 4 9 19 minecraft:honey_block
+at 0 set 4 10 19 minecraft:honey_block
+at 0 set 4 11 19 minecraft:honey_block
+at 0 set 4 12 19 minecraft:honey_block
+at 0 set 4 13 19 minecraft:honey_block
+at 0 set 4 14 19 minecraft:honey_block
+at 0 set 14 1 19 minecraft:honey_block
+at 0 set 14 2 19 minecraft:honey_block
+at 0 set 14 3 19 minecraft:honey_block
+at 0 set 14 4 19 minecraft:honey_block
+at 0 set 14 5 19 minecraft:honey_block
+at 0 set 14 6 19 minecraft:honey_block
+at 0 set 14 7 19 minecraft:honey_block
+at 0 set 14 8 19 minecraft:honey_block
+at 0 set 14 9 19 minecraft:honey_block
+at 0 set 14 10 19 minecraft:honey_block
+at 0 set 14 11 19 minecraft:honey_block
+at 0 set 14 12 19 minecraft:honey_block
+at 0 set 14 13 19 minecraft:honey_block
+at 0 set 14 14 19 minecraft:honey_block
+at 0 set 4 1 23 minecraft:honey_block
+at 0 set 4 2 23 minecraft:honey_block
+at 0 set 4 3 23 minecraft:honey_block
+at 0 set 4 4 23 minecraft:honey_block
+at 0 set 4 5 23 minecraft:honey_block
+at 0 set 4 6 23 minecraft:honey_block
+at 0 set 4 7 23 minecraft:honey_block
+at 0 set 4 8 23 minecraft:honey_block
+at 0 set 4 9 23 minecraft:honey_block
+at 0 set 4 10 23 minecraft:honey_block
+at 0 set 4 11 23 minecraft:honey_block
+at 0 set 4 12 23 minecraft:honey_block
+at 0 set 4 13 23 minecraft:honey_block
+at 0 set 4 14 23 minecraft:honey_block
+at 0 set 14 1 23 minecraft:honey_block
+at 0 set 14 2 23 minecraft:honey_block
+at 0 set 14 3 23 minecraft:honey_block
+at 0 set 14 4 23 minecraft:honey_block
+at 0 set 14 5 23 minecraft:honey_block
+at 0 set 14 6 23 minecraft:honey_block
+at 0 set 14 7 23 minecraft:honey_block
+at 0 set 14 8 23 minecraft:honey_block
+at 0 set 14 9 23 minecraft:honey_block
+at 0 set 14 10 23 minecraft:honey_block
+at 0 set 14 11 23 minecraft:honey_block
+at 0 set 14 12 23 minecraft:honey_block
+at 0 set 14 13 23 minecraft:honey_block
+at 0 set 14 14 23 minecraft:honey_block
+at 0 set 4 1 27 minecraft:honey_block
+at 0 set 4 2 27 minecraft:honey_block
+at 0 set 4 3 27 minecraft:honey_block
+at 0 set 4 4 27 minecraft:honey_block
+at 0 set 4 5 27 minecraft:honey_block
+at 0 set 4 6 27 minecraft:honey_block
+at 0 set 4 7 27 minecraft:honey_block
+at 0 set 4 8 27 minecraft:honey_block
+at 0 set 4 9 27 minecraft:honey_block
+at 0 set 4 10 27 minecraft:honey_block
+at 0 set 4 11 27 minecraft:honey_block
+at 0 set 4 12 27 minecraft:honey_block
+at 0 set 4 13 27 minecraft:honey_block
+at 0 set 4 14 27 minecraft:honey_block
+at 0 set 14 1 27 minecraft:honey_block
+at 0 set 14 2 27 minecraft:honey_block
+at 0 set 14 3 27 minecraft:honey_block
+at 0 set 14 4 27 minecraft:honey_block
+at 0 set 14 5 27 minecraft:honey_block
+at 0 set 14 6 27 minecraft:honey_block
+at 0 set 14 7 27 minecraft:honey_block
+at 0 set 14 8 27 minecraft:honey_block
+at 0 set 14 9 27 minecraft:honey_block
+at 0 set 14 10 27 minecraft:honey_block
+at 0 set 14 11 27 minecraft:honey_block
+at 0 set 14 12 27 minecraft:honey_block
+at 0 set 14 13 27 minecraft:honey_block
+at 0 set 14 14 27 minecraft:honey_block
+at 0 set 4 1 31 minecraft:honey_block
+at 0 set 4 2 31 minecraft:honey_block
+at 0 set 4 3 31 minecraft:honey_block
+at 0 set 4 4 31 minecraft:honey_block
+at 0 set 4 5 31 minecraft:honey_block
+at 0 set 4 6 31 minecraft:honey_block
+at 0 set 4 7 31 minecraft:honey_block
+at 0 set 4 8 31 minecraft:honey_block
+at 0 set 4 9 31 minecraft:honey_block
+at 0 set 4 10 31 minecraft:honey_block
+at 0 set 4 11 31 minecraft:honey_block
+at 0 set 4 12 31 minecraft:honey_block
+at 0 set 4 13 31 minecraft:honey_block
+at 0 set 4 14 31 minecraft:honey_block
+at 0 set 14 1 31 minecraft:honey_block
+at 0 set 14 2 31 minecraft:honey_block
+at 0 set 14 3 31 minecraft:honey_block
+at 0 set 14 4 31 minecraft:honey_block
+at 0 set 14 5 31 minecraft:honey_block
+at 0 set 14 6 31 minecraft:honey_block
+at 0 set 14 7 31 minecraft:honey_block
+at 0 set 14 8 31 minecraft:honey_block
+at 0 set 14 9 31 minecraft:honey_block
+at 0 set 14 10 31 minecraft:honey_block
+at 0 set 14 11 31 minecraft:honey_block
+at 0 set 14 12 31 minecraft:honey_block
+at 0 set 14 13 31 minecraft:honey_block
+at 0 set 14 14 31 minecraft:honey_block
+at 0 set 4 1 35 minecraft:honey_block
+at 0 set 4 2 35 minecraft:honey_block
+at 0 set 4 3 35 minecraft:honey_block
+at 0 set 4 4 35 minecraft:honey_block
+at 0 set 4 5 35 minecraft:honey_block
+at 0 set 4 6 35 minecraft:honey_block
+at 0 set 4 7 35 minecraft:honey_block
+at 0 set 4 8 35 minecraft:honey_block
+at 0 set 4 9 35 minecraft:honey_block
+at 0 set 4 10 35 minecraft:honey_block
+at 0 set 4 11 35 minecraft:honey_block
+at 0 set 4 12 35 minecraft:honey_block
+at 0 set 4 13 35 minecraft:honey_block
+at 0 set 4 14 35 minecraft:honey_block
+at 0 set 14 1 35 minecraft:honey_block
+at 0 set 14 2 35 minecraft:honey_block
+at 0 set 14 3 35 minecraft:honey_block
+at 0 set 14 4 35 minecraft:honey_block
+at 0 set 14 5 35 minecraft:honey_block
+at 0 set 14 6 35 minecraft:honey_block
+at 0 set 14 7 35 minecraft:honey_block
+at 0 set 14 8 35 minecraft:honey_block
+at 0 set 14 9 35 minecraft:honey_block
+at 0 set 14 10 35 minecraft:honey_block
+at 0 set 14 11 35 minecraft:honey_block
+at 0 set 14 12 35 minecraft:honey_block
+at 0 set 14 13 35 minecraft:honey_block
+at 0 set 14 14 35 minecraft:honey_block
+at 0 set 4 1 39 minecraft:honey_block
+at 0 set 4 2 39 minecraft:honey_block
+at 0 set 4 3 39 minecraft:honey_block
+at 0 set 4 4 39 minecraft:honey_block
+at 0 set 4 5 39 minecraft:honey_block
+at 0 set 4 6 39 minecraft:honey_block
+at 0 set 4 7 39 minecraft:honey_block
+at 0 set 4 8 39 minecraft:honey_block
+at 0 set 4 9 39 minecraft:honey_block
+at 0 set 4 10 39 minecraft:honey_block
+at 0 set 4 11 39 minecraft:honey_block
+at 0 set 4 12 39 minecraft:honey_block
+at 0 set 4 13 39 minecraft:honey_block
+at 0 set 4 14 39 minecraft:honey_block
+at 0 set 14 1 39 minecraft:honey_block
+at 0 set 14 2 39 minecraft:honey_block
+at 0 set 14 3 39 minecraft:honey_block
+at 0 set 14 4 39 minecraft:honey_block
+at 0 set 14 5 39 minecraft:honey_block
+at 0 set 14 6 39 minecraft:honey_block
+at 0 set 14 7 39 minecraft:honey_block
+at 0 set 14 8 39 minecraft:honey_block
+at 0 set 14 9 39 minecraft:honey_block
+at 0 set 14 10 39 minecraft:honey_block
+at 0 set 14 11 39 minecraft:honey_block
+at 0 set 14 12 39 minecraft:honey_block
+at 0 set 14 13 39 minecraft:honey_block
+at 0 set 14 14 39 minecraft:honey_block
+at 0 set 4 1 43 minecraft:honey_block
+at 0 set 4 2 43 minecraft:honey_block
+at 0 set 4 3 43 minecraft:honey_block
+at 0 set 4 4 43 minecraft:honey_block
+at 0 set 4 5 43 minecraft:honey_block
+at 0 set 4 6 43 minecraft:honey_block
+at 0 set 4 7 43 minecraft:honey_block
+at 0 set 4 8 43 minecraft:honey_block
+at 0 set 4 9 43 minecraft:honey_block
+at 0 set 4 10 43 minecraft:honey_block
+at 0 set 4 11 43 minecraft:honey_block
+at 0 set 4 12 43 minecraft:honey_block
+at 0 set 4 13 43 minecraft:honey_block
+at 0 set 4 14 43 minecraft:honey_block
+at 0 set 14 1 43 minecraft:honey_block
+at 0 set 14 2 43 minecraft:honey_block
+at 0 set 14 3 43 minecraft:honey_block
+at 0 set 14 4 43 minecraft:honey_block
+at 0 set 14 5 43 minecraft:honey_block
+at 0 set 14 6 43 minecraft:honey_block
+at 0 set 14 7 43 minecraft:honey_block
+at 0 set 14 8 43 minecraft:honey_block
+at 0 set 14 9 43 minecraft:honey_block
+at 0 set 14 10 43 minecraft:honey_block
+at 0 set 14 11 43 minecraft:honey_block
+at 0 set 14 12 43 minecraft:honey_block
+at 0 set 14 13 43 minecraft:honey_block
+at 0 set 14 14 43 minecraft:honey_block
+
+at 2 spawn-item 5.0635 13 3.5 -0.02 0.0 0.0 minecraft:stone 1
+entity-added 2 commands e1 minecraft:item 5.0635 13.0 3.5 -0.02 0 0 item=minecraft:stone count=1
+at 2 spawn-item 15.0425 16 3.5 0.01 0.0 0.0 minecraft:stone 1
+entity-added 2 commands e2 minecraft:item 15.0425 16.0 3.5 0.01 0 0 item=minecraft:stone count=1
+at 2 command summon minecraft:tnt 5.4285000000000005 13.0 7.5 {fuse:200,Motion:[-0.02d,0.0d,0.0d]}
+entity-added 2 commands e3 minecraft:tnt 5.4285000000000005 13.0 7.5 -0.02 0 0 fuse=200
+at 2 command summon minecraft:tnt 15.4075 16.0 7.5 {fuse:200,Motion:[0.01d,0.0d,0.0d]}
+entity-added 2 commands e4 minecraft:tnt 15.4075 16.0 7.5 0.01 0 0 fuse=200
+at 2 command summon minecraft:experience_orb 5.1885 13.0 11.5 {Value:3,Motion:[-0.02d,0.0d,0.0d]}
+entity-added 2 commands e5 minecraft:experience_orb 5.1885 13.0 11.5 -0.02 0 0 value=3 count=1
+at 2 command summon minecraft:experience_orb 15.1675 16.0 11.5 {Value:3,Motion:[0.01d,0.0d,0.0d]}
+entity-added 2 commands e6 minecraft:experience_orb 15.1675 16.0 11.5 0.01 0 0 value=3 count=1
+at 2 command summon minecraft:armor_stand 5.1885 13.0 15.5 {Motion:[-0.02d,0.0d,0.0d]}
+entity-added 2 commands e7 minecraft:armor_stand 5.1885 13.0 15.5 -0.02 0 0
+at 2 command summon minecraft:armor_stand 15.1675 16.0 15.5 {Motion:[0.01d,0.0d,0.0d]}
+entity-added 2 commands e8 minecraft:armor_stand 15.1675 16.0 15.5 0.01 0 0
+at 2 command summon minecraft:minecart 5.4285000000000005 13.0 19.5 {Motion:[-0.02d,0.0d,0.0d]}
+entity-added 2 commands e9 minecraft:minecart 5.4285000000000005 13.0 19.5 -0.02 0 0
+at 2 command summon minecraft:minecart 15.4075 16.0 19.5 {Motion:[0.01d,0.0d,0.0d]}
+entity-added 2 commands e10 minecraft:minecart 15.4075 16.0 19.5 0.01 0 0
+at 2 command summon minecraft:chest_minecart 5.4285000000000005 13.0 23.5 {Motion:[-0.02d,0.0d,0.0d]}
+entity-added 2 commands e11 minecraft:chest_minecart 5.4285000000000005 13.0 23.5 -0.02 0 0
+at 2 command summon minecraft:chest_minecart 15.4075 16.0 23.5 {Motion:[0.01d,0.0d,0.0d]}
+entity-added 2 commands e12 minecraft:chest_minecart 15.4075 16.0 23.5 0.01 0 0
+at 2 command summon minecraft:oak_boat 5.626 13.0 27.5 {Motion:[-0.02d,0.0d,0.0d]}
+entity-added 2 commands e13 minecraft:oak_boat 5.626 13.0 27.5 -0.02 0 0
+at 2 command summon minecraft:oak_boat 15.605 16.0 27.5 {Motion:[0.01d,0.0d,0.0d]}
+entity-added 2 commands e14 minecraft:oak_boat 15.605 16.0 27.5 0.01 0 0
+at 2 command summon minecraft:arrow 5.1885 13.0 31.5 {Motion:[-0.02d,0.0d,0.0d]}
+entity-added 2 commands e15 minecraft:arrow 5.1885 13.0 31.5 -0.02 0 0
+at 2 command summon minecraft:arrow 15.1675 16.0 31.5 {Motion:[0.01d,0.0d,0.0d]}
+entity-added 2 commands e16 minecraft:arrow 15.1675 16.0 31.5 0.01 0 0
+at 2 command summon minecraft:end_crystal 5.9385 13.0 35.5 {ShowBottom:0b,Motion:[-0.02d,0.0d,0.0d]}
+entity-added 2 commands e17 minecraft:end_crystal 5.9385 13.0 35.5 -0.02 0 0
+at 2 command summon minecraft:end_crystal 15.9175 16.0 35.5 {ShowBottom:0b,Motion:[0.01d,0.0d,0.0d]}
+entity-added 2 commands e18 minecraft:end_crystal 15.9175 16.0 35.5 0.01 0 0
+at 2 command summon minecraft:villager 5.2385 13.0 39.5 {NoAI:1b,Silent:1b,Motion:[-0.02d,0.0d,0.0d]}
+entity-added 2 commands e19 minecraft:villager 5.2385 13.0 39.5 -0.02 0 0
+at 2 command summon minecraft:villager 15.217500000000001 16.0 39.5 {NoAI:1b,Silent:1b,Motion:[0.01d,0.0d,0.0d]}
+entity-added 2 commands e20 minecraft:villager 15.217500000000001 16.0 39.5 0.01 0 0
+at 2 command summon minecraft:firework_rocket 5.0635 13.0 43.5 {LifeTime:200,Motion:[-0.02d,0.0d,0.0d]}
+entity-added 2 commands e21 minecraft:firework_rocket 5.0635 13.0 43.5 -0.02 0 0
+at 2 command summon minecraft:firework_rocket 15.0425 16.0 43.5 {LifeTime:200,Motion:[0.01d,0.0d,0.0d]}
+entity-added 2 commands e22 minecraft:firework_rocket 15.0425 16.0 43.5 0.01 0 0
+entity-order 2 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 2 e1 5.0625 12.96 3.5 0 -0.0392 0 item=minecraft:stone count=1 age=1 pickup-delay=0 on-ground=false
+entity 2 e2 15.0525 15.96 3.5 0.009800000190734863 -0.0392 0 item=minecraft:stone count=1 age=1 pickup-delay=0 on-ground=false
+entity 2 e3 5.427500009536743 12.96 7.5 0 -0.0392 0 fuse=199 on-ground=false
+entity 2 e4 15.4175 15.96 7.5 0.0098 -0.0392 0 fuse=199 on-ground=false
+entity 2 e5 5.1875 12.97 11.5 0 -0.02940000057220459 0 value=3 count=1 age=1 on-ground=false
+entity 2 e6 15.1775 15.97 11.5 0.009800000190734863 -0.02940000057220459 0 value=3 count=1 age=1 on-ground=false
+entity 2 e7 5.1875 13.0 15.5 0 -0.0784000015258789 0 on-ground=false
+entity 2 e8 15.1775 16.0 15.5 0.009100000262260438 -0.0784000015258789 0 on-ground=false
+entity 2 e9 5.427500009536743 12.96 19.5 0 -0.038 0 on-ground=false
+entity 2 e10 15.4175 15.96 19.5 0.0095 -0.038 0 on-ground=false
+entity 2 e11 5.427500009536743 12.96 23.5 0 -0.038 0 on-ground=false
+entity 2 e12 15.4175 15.96 23.5 0.0095 -0.038 0 on-ground=false
+entity 2 e13 5.625 12.96 27.5 0 -0.04 0 on-ground=false
+entity 2 e14 15.613999999761582 15.96 27.5 0.008999999761581421 -0.04 0 on-ground=false
+entity 2 e15 5.168500000000001 13.0 31.5 -0.019800000190734864 -0.05 0 in-ground=false life=0 on-ground=false
+entity 2 e16 15.1775 16.0 31.5 0.009900000095367432 -0.05 0 in-ground=false life=0 on-ground=false
+entity 2 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 2 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 2 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 2 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 2 e21 5.0625 13.04 43.5 -0.023 0.04 0 on-ground=false
+entity 2 e22 15.054 16.04 43.5 0.0115 0.04 0 on-ground=false
+
+entity-order 3 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 3 e1 5.0625 12.8808 3.5 0 -0.07761599999999999 0 item=minecraft:stone count=1 age=2 pickup-delay=0 on-ground=false
+entity 3 e2 15.062300000190735 15.8808 3.5 0.009604000373840335 -0.07761599999999999 0 item=minecraft:stone count=1 age=2 pickup-delay=0 on-ground=false
+entity 3 e3 5.427500009536743 12.8808 7.5 0 -0.07761599999999999 0 fuse=198 on-ground=false
+entity 3 e4 15.4273 15.8808 7.5 0.009604 -0.07761599999999999 0 fuse=198 on-ground=false
+entity 3 e5 5.1875 12.910599999427797 11.5 0 -0.05821200169372559 0 value=3 count=1 age=2 on-ground=false
+entity 3 e6 15.187300000190735 15.910599999427797 11.5 0.009604000373840335 -0.05821200169372559 0 value=3 count=1 age=2 on-ground=false
+entity 3 e7 5.1875 12.921599998474122 15.5 0 -0.1552320045166016 0 on-ground=false
+entity 3 e8 15.18660000026226 15.921599998474122 15.5 0.008281000477314003 -0.1552320045166016 0 on-ground=false
+entity 3 e9 5.427500009536743 12.882000000000001 19.5 0 -0.0741 0 on-ground=false
+entity 3 e10 15.427 15.882000000000001 19.5 0.009025 -0.0741 0 on-ground=false
+entity 3 e11 5.427500009536743 12.882000000000001 23.5 0 -0.0741 0 on-ground=false
+entity 3 e12 15.427 15.882000000000001 23.5 0.009025 -0.0741 0 on-ground=false
+entity 3 e13 5.625 12.88 27.5 0 -0.08 0 on-ground=false
+entity 3 e14 15.622099999332429 15.88 27.5 0.008099999570846563 -0.08 0 on-ground=false
+entity 3 e15 5.148699999809266 12.95 31.5 -0.01960200037765503 -0.09950000047683716 0 in-ground=false life=0 on-ground=false
+entity 3 e16 15.187400000095368 15.95 31.5 0.009801000188827515 -0.09950000047683716 0 in-ground=false life=0 on-ground=false
+entity 3 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 3 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 3 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 3 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 3 e21 5.0625 13.12 43.5 -0.023 0.08 0 on-ground=false
+entity 3 e22 15.067225 16.119999999999997 43.5 0.013224999999999999 0.08 0 on-ground=false
+
+draws 4 entities level 2
+entity-order 4 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 4 e1 5.0625 12.763184 3.5 0 -0.11526368 0 item=minecraft:stone count=1 age=3 pickup-delay=0 on-ground=false
+entity 4 e2 15.071904000564576 15.763184 3.5 0.009411920549545299 -0.11526368 0 item=minecraft:stone count=1 age=3 pickup-delay=0 on-ground=false
+entity 4 e3 5.427500009536743 12.763184 7.5 0 -0.11526368 0 fuse=197 on-ground=false
+entity 4 e4 15.436904 15.763184 7.5 0.009411919999999999 -0.11526368 0 fuse=197 on-ground=false
+entity 4 e5 5.1875 12.82238799773407 11.5 0 -0.08644776334236148 0 value=3 count=1 age=3 on-ground=false
+entity 4 e6 15.196904000564576 15.82238799773407 11.5 0.009411920549545299 -0.08644776334236148 0 value=3 count=1 age=3 on-ground=false
+entity 4 e7 5.1875 12.76636799395752 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 4 e8 15.194881000739574 15.76636799395752 15.5 0.007535710651533623 -0.230527368912964 0 on-ground=false
+entity 4 e9 5.427500009536743 12.767900000000001 19.5 0 -0.108395 0 on-ground=false
+entity 4 e10 15.436024999999999 15.767900000000001 19.5 0.00857375 -0.108395 0 on-ground=false
+entity 4 e11 5.427500009536743 12.767900000000001 23.5 0 -0.108395 0 on-ground=false
+entity 4 e12 15.436024999999999 15.767900000000001 23.5 0.00857375 -0.108395 0 on-ground=false
+entity 4 e13 5.625 12.760000000000002 27.5 0 -0.12 0 on-ground=false
+entity 4 e14 15.629389998753071 15.760000000000002 27.5 0.007289999420642868 -0.12 0 on-ground=false
+entity 4 e15 5.129097999431611 12.850499999523162 31.5 -0.019405980560817722 -0.14850500142097472 0 in-ground=false life=0 on-ground=false
+entity 4 e16 15.197201000284196 15.850499999523162 31.5 0.009702990280408861 -0.14850500142097472 0 in-ground=false life=0 on-ground=false
+entity 4 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 4 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 4 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 4 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 4 e21 5.0625 13.239999999999998 43.5 -0.023 0.12 0 on-ground=false
+entity 4 e22 15.08243375 16.24 43.5 0.015208749999999998 0.12 0 on-ground=false
+
+draws 5 entities level 4
+entity-order 5 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 5 e1 5.0625 12.607920320000002 3.5 0 -0.15215840639999997 0 item=minecraft:stone count=1 age=4 pickup-delay=0 on-ground=false
+entity 5 e2 15.081315921114122 15.607920320000002 3.5 0.00922368231807253 -0.15215840639999997 0 item=minecraft:stone count=1 age=4 pickup-delay=0 on-ground=false
+entity 5 e3 5.427500009536743 12.607920320000002 7.5 0 -0.15215840639999997 0 fuse=196 on-ground=false
+entity 5 e4 15.44631592 15.607920320000002 7.5 0.009223681599999999 -0.15215840639999997 0 fuse=196 on-ground=false
+entity 5 e5 5.1875 12.70594023439171 11.5 0 -0.11411881029657907 0 value=3 count=1 age=4 on-ground=false
+entity 5 e6 15.206315921114122 15.70594023439171 11.5 0.00922368231807253 -0.11411881029657907 0 value=3 count=1 age=4 on-ground=false
+entity 5 e7 5.1875 12.638967991477966 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 5 e8 15.202416711391107 15.535840625044555 15.5 0.006857496890527474 -0.30431682745754424 0 on-ground=false
+entity 5 e9 5.427500009536743 12.619505 19.5 0 -0.14097525 0 on-ground=false
+entity 5 e10 15.444598749999999 15.619505 19.5 0.0081450625 -0.14097525 0 on-ground=false
+entity 5 e11 5.427500009536743 12.619505 23.5 0 -0.14097525 0 on-ground=false
+entity 5 e12 15.444598749999999 15.619505 23.5 0.0081450625 -0.14097525 0 on-ground=false
+entity 5 e13 5.625 12.600000000000001 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 5 e14 15.635950998057842 15.600000000000001 27.5 0.006560999304771451 -0.16 0 on-ground=false
+entity 5 e15 5.109692018870794 12.701994998102187 31.5 -0.019211920940279396 -0.19701995282301904 0 in-ground=false life=0 on-ground=false
+entity 5 e16 15.206903990564605 15.701994998102187 31.5 0.009605960470139698 -0.19701995282301904 0 in-ground=false life=0 on-ground=false
+entity 5 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 5 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 5 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 5 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 5 e21 5.0625 13.399999999999999 43.5 -0.023 0.16 0 on-ground=false
+entity 5 e22 15.0999238125 16.4 43.5 0.017490062499999997 0.16 0 on-ground=false
+
+draws 6 entities level 10
+entity-order 6 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 6 e1 5.0625 12.4157619136 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=5 pickup-delay=0 on-ground=false
+entity 6 e2 15.090539603432195 15.4157619136 3.5 0.009039208847638858 -0.18831523827199997 0 item=minecraft:stone count=1 age=5 pickup-delay=0 on-ground=false
+entity 6 e3 5.427500009536743 12.4157619136 7.5 0 -0.12485200242996215 0 fuse=195 on-ground=false
+entity 6 e4 15.4555396016 15.4157619136 7.5 0.009039207967999998 -0.18831523827199997 0 fuse=195 on-ground=false
+entity 6 e5 5.1875 12.56182142409513 11.5 0 -0.14123643683949566 0 value=3 count=1 age=5 on-ground=false
+entity 6 e6 15.215539603432195 15.56182142409513 11.5 0.009039208847638858 -0.14123643683949566 0 value=3 count=1 age=5 on-ground=false
+entity 6 e7 5.1875 12.511567988998411 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 6 e8 15.209274208281634 15.23152379758701 15.5 0.006240322350225014 -0.37663049823865513 0 on-ground=false
+entity 6 e9 5.427500009536743 12.43852975 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 6 e10 15.4527438125 15.43852975 19.5 0.007737809374999999 -0.1719264875 0 on-ground=false
+entity 6 e11 5.427500009536743 12.43852975 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 6 e12 15.4527438125 15.43852975 23.5 0.007737809374999999 -0.1719264875 0 on-ground=false
+entity 6 e13 5.625 12.432599997520448 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 6 e14 15.64185589727571 15.400000000000002 27.5 0.005904899217867893 -0.2 0 on-ground=false
+entity 6 e15 5.090480097930515 12.504975045279167 31.5 -0.019019801914095757 -0.24504975517371752 0 in-ground=false life=0 on-ground=false
+entity 6 e16 15.216509951034745 15.504975045279167 31.5 0.009509900957047878 -0.24504975517371752 0 in-ground=false life=0 on-ground=false
+entity 6 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 6 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 6 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 6 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 6 e21 5.0625 13.599999999999998 43.5 -0.023 0.2 0 on-ground=false
+entity 6 e22 15.120037384375 16.599999999999998 43.5 0.020113571874999996 0.2 0 on-ground=false
+
+draws 7 entities level 12
+entity-order 7 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 7 e1 5.0625 12.250909911170039 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=false
+entity 7 e2 15.099578812279834 15.187446675328001 3.5 0.008858424843095307 -0.22374893350655997 0 item=minecraft:stone count=1 age=6 pickup-delay=0 on-ground=false
+entity 7 e3 5.427500009536743 12.250909911170039 7.5 0 -0.12485200242996215 0 fuse=194 on-ground=false
+entity 7 e4 15.464578809568 15.187446675328001 7.5 0.008858423808639998 -0.22374893350655997 0 fuse=194 on-ground=false
+entity 7 e5 5.1875 12.390584987255634 11.5 0 -0.12485200485992436 0 value=3 count=1 age=6 on-ground=false
+entity 7 e6 15.224578812279834 15.390584987255634 11.5 0.008858424843095307 -0.1678117113687816 0 value=3 count=1 age=6 on-ground=false
+entity 7 e7 5.1875 12.384167986518857 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 7 e8 15.215514530631859 14.854893299348356 15.5 7.538812614645692E-4 -0.12740000247955321 0 on-ground=false
+entity 7 e9 5.427500009536743 12.277499747644425 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 7 e10 15.460481621875 15.226603262500001 19.5 0.007350918906249998 -0.201330163125 0 on-ground=false
+entity 7 e11 5.427500009536743 12.277499747644425 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 7 e12 15.460481621875 15.226603262500001 23.5 0.007350918906249998 -0.201330163125 0 on-ground=false
+entity 7 e13 5.625 12.265199995040895 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 7 e14 15.647170306431006 15.160000000000002 27.5 0.005314409155297336 -0.24000000000000002 0 on-ground=false
+entity 7 e15 5.071460296016419 12.25992529010545 31.5 -0.018829604076341766 -0.2925992599589569 0 in-ground=false life=0 on-ground=false
+entity 7 e16 15.226019851991792 15.25992529010545 31.5 0.009414802038170883 -0.2925992599589569 0 in-ground=false life=0 on-ground=false
+entity 7 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 7 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 7 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 7 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 7 e21 5.0625 13.839999999999998 43.5 -0.023 0.24000000000000002 0 on-ground=false
+entity 7 e22 15.14316799203125 16.839999999999996 43.5 0.023130607656249993 0.24000000000000002 0 on-ground=false
+
+draws 8 entities level 16
+entity-order 8 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 8 e1 5.0625 12.086057908740077 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=false
+entity 8 e2 15.10843723712293 14.92369774182144 3.5 0.0022950311770232206 -0.12485200242996215 0 item=minecraft:stone count=1 age=7 pickup-delay=0 on-ground=false
+entity 8 e3 5.427500009536743 12.086057908740077 7.5 0 -0.12485200242996215 0 fuse=193 on-ground=false
+entity 8 e4 15.47343723337664 14.92369774182144 7.5 0.0022950308643500603 -0.12485200242996215 0 fuse=193 on-ground=false
+entity 8 e5 5.1875 12.23573298239571 11.5 0 -0.15175496771629346 0 value=3 count=1 age=7 on-ground=false
+entity 8 e6 15.23343723712293 15.192773275886852 11.5 0.008681256515194446 -0.19385548091436494 0 value=3 count=1 age=7 on-ground=false
+entity 8 e7 5.1875 12.256767984039303 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 8 e8 15.215514530631859 14.727493296868802 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 8 e9 5.427500009536743 12.11646974528885 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 8 e10 15.467832540781249 14.985273099375002 19.5 0.006983372960937498 -0.22926365496874998 0 on-ground=false
+entity 8 e11 5.427500009536743 12.11646974528885 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 8 e12 15.467832540781249 14.985273099375002 23.5 0.006983372960937498 -0.22926365496874998 0 on-ground=false
+entity 8 e13 5.625 12.097799992561342 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 8 e14 15.651953274544068 14.880000000000003 27.5 0.0011625270033497907 -0.12740000247955321 0 on-ground=false
+entity 8 e15 5.0526306919400765 11.967326030146493 31.5 -0.018641308215151448 -0.3396732701498113 0 in-ground=false life=0 on-ground=false
+entity 8 e16 15.235434654029962 14.967326030146493 31.5 0.009320654107575724 -0.3396732701498113 0 in-ground=false life=0 on-ground=false
+entity 8 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 8 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 8 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 8 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 8 e21 5.0625 14.119999999999997 43.5 -0.023 0.28 0 on-ground=false
+entity 8 e22 15.169768190835937 17.119999999999997 43.5 0.02660019880468749 0.28 0 on-ground=false
+
+draws 9 entities level 20
+entity-order 9 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 9 e1 5.0625 11.921205906310115 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=8 pickup-delay=0 on-ground=false
+entity 9 e2 15.110732268299953 14.758845739391479 3.5 0.002249130597257002 -0.12485200242996215 0 item=minecraft:stone count=1 age=8 pickup-delay=0 on-ground=false
+entity 9 e3 5.427500009536743 11.921205906310115 7.5 0 -0.12485200242996215 0 fuse=192 on-ground=false
+entity 9 e4 15.475732264240989 14.758845739391479 7.5 0.002249130247063059 -0.12485200242996215 0 fuse=192 on-ground=false
+entity 9 e5 5.1875 12.053978014679418 11.5 0 -0.12485200485992436 0 value=3 count=1 age=8 on-ground=false
+entity 9 e6 15.242118493638124 14.968917794972487 11.5 0.008507631550472385 -0.2193783755657821 0 value=3 count=1 age=8 on-ground=false
+entity 9 e7 5.1875 12.12936798155975 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 9 e8 15.215514530631859 14.600093294389248 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 9 e9 5.427500009536743 11.955439742933274 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 9 e10 15.474815913742185 14.716009444406252 19.5 0.0017031845078655163 -0.12103000235557555 0 on-ground=false
+entity 9 e11 5.427500009536743 11.955439742933274 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 9 e12 15.474815913742185 14.716009444406252 23.5 0.0017031845078655163 -0.12103000235557555 0 on-ground=false
+entity 9 e13 5.625 11.930399990081789 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 9 e14 15.652999548819366 14.71259999752045 27.5 0.001046274275298008 -0.12740000247955321 0 on-ground=false
+entity 9 e15 5.033989383724925 11.627652759996682 31.5 -0.018454895310777302 -0.3862765406876899 0 in-ground=false life=0 on-ground=false
+entity 9 e16 15.244755308137538 14.627652759996682 31.5 0.0017305442163883414 -0.1761260036697388 0 in-ground=false life=0 on-ground=false
+entity 9 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 9 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 9 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 9 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 9 e21 5.0625 14.439999999999998 43.5 -0.023 0.32 0 on-ground=false
+entity 9 e22 15.200358419461327 17.439999999999998 43.5 0.03059022862539061 0.32 0 on-ground=false
+
+draws 10 entities level 20
+entity-order 10 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 10 e1 5.0625 11.756353903880154 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=9 pickup-delay=0 on-ground=false
+entity 10 e2 15.11298139889721 14.593993736961517 3.5 0.0022041480282106235 -0.12485200242996215 0 item=minecraft:stone count=1 age=9 pickup-delay=0 on-ground=false
+entity 10 e3 5.427500009536743 11.756353903880154 7.5 0 -0.12485200242996215 0 fuse=191 on-ground=false
+entity 10 e4 15.477981394488053 14.593993736961517 7.5 0.0022041476421217976 -0.12485200242996215 0 fuse=191 on-ground=false
+entity 10 e5 5.1875 11.899126009819494 11.5 0 -0.15175496771629346 0 value=3 count=1 age=9 on-ground=false
+entity 10 e6 15.250626125188596 14.719539419406706 11.5 0.0023894044217593175 -0.12485200485992436 0 value=3 count=1 age=9 on-ground=false
+entity 10 e7 5.1875 12.001967979080195 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 10 e8 15.215514530631859 14.472693291909694 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 10 e9 5.427500009536743 11.794409740577699 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 10 e10 15.476519098250051 14.554979442050676 19.5 0.0016180252824722404 -0.12103000235557555 0 on-ground=false
+entity 10 e11 5.427500009536743 11.794409740577699 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 10 e12 15.476519098250051 14.554979442050676 23.5 0.0016180252824722404 -0.12103000235557555 0 on-ground=false
+entity 10 e13 5.625 11.762999987602235 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 10 e14 15.65394119564219 14.545199995040896 27.5 9.416468228230845E-4 -0.12740000247955321 0 on-ground=false
+entity 10 e15 5.015534488414147 11.241376219308991 31.5 -0.018270346533669126 -0.4324137789646332 0 in-ground=false life=0 on-ground=false
+entity 10 e16 15.246485852353926 14.451526756326944 31.5 0.0017132387907282138 -0.1761260036697388 0 in-ground=false life=0 on-ground=false
+entity 10 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 10 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 10 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 10 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 10 e21 5.0625 14.799999999999997 43.5 -0.023 0.36 0 on-ground=false
+entity 10 e22 15.235537182380527 17.799999999999997 43.5 0.0351787629191992 0.36 0 on-ground=false
+
+draws 11 entities level 20
+entity-order 11 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 11 e1 5.0625 11.591501901450192 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=10 pickup-delay=0 on-ground=false
+entity 11 e2 15.11518554692542 14.429141734531555 3.5 0.002160065109687198 -0.12485200242996215 0 item=minecraft:stone count=1 age=10 pickup-delay=0 on-ground=false
+entity 11 e3 5.427500009536743 11.591501901450192 7.5 0 -0.12485200242996215 0 fuse=190 on-ground=false
+entity 11 e4 15.480185542130174 14.429141734531555 7.5 0.0021600646892793616 -0.12485200242996215 0 fuse=190 on-ground=false
+entity 11 e5 5.1875 11.717371042103201 11.5 0 -0.12485200485992436 0 value=3 count=1 age=10 on-ground=false
+entity 11 e6 15.253015529610355 14.564687414546782 11.5 0.002341616378898404 -0.15175496771629346 0 value=3 count=1 age=10 on-ground=false
+entity 11 e7 5.1875 11.874567976600641 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 11 e8 15.215514530631859 14.34529328943014 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 11 e9 5.427500009536743 11.633379738222123 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 11 e10 15.478137123532523 14.3939494396951 19.5 0.0015371240183486283 -0.12103000235557555 0 on-ground=false
+entity 11 e11 5.427500009536743 11.633379738222123 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 11 e12 15.478137123532523 14.3939494396951 23.5 0.0015371240183486283 -0.12103000235557555 0 on-ground=false
+entity 11 e13 5.625 11.595599985122682 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 11 e14 15.65478867776028 14.377799992561343 27.5 8.474821180901663E-4 -0.12740000247955321 0 on-ground=false
+entity 11 e15 4.9972641418804775 10.808962440344358 31.5 -0.018087643242572036 -0.478089645298806 0 in-ground=false life=0 on-ground=false
+entity 11 e16 15.248199091144654 14.275400752657205 31.5 0.0016961064191596499 -0.1761260036697388 0 in-ground=false life=0 on-ground=false
+entity 11 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 11 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 11 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 11 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 11 e21 5.0395 15.199999999999998 43.5 -0.023 0.39999999999999997 0 on-ground=false
+entity 11 e22 15.275992759737607 18.199999999999996 43.5 0.040455577357079074 0.39999999999999997 0 on-ground=false
+
+draws 12 entities level 20
+entity-order 12 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 12 e1 5.0625 11.42664989902023 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=11 pickup-delay=0 on-ground=false
+entity 12 e2 15.117345612035107 14.264289732101593 3.5 0.0021168638486934264 -0.12485200242996215 0 item=minecraft:stone count=1 age=11 pickup-delay=0 on-ground=false
+entity 12 e3 5.427500009536743 11.42664989902023 7.5 0 -0.12485200242996215 0 fuse=189 on-ground=false
+entity 12 e4 15.482345606819454 14.264289732101593 7.5 0.0021168633954937745 -0.12485200242996215 0 fuse=189 on-ground=false
+entity 12 e5 5.1875 11.562519037243277 11.5 0 -0.15175496771629346 0 value=3 count=1 age=11 on-ground=false
+entity 12 e6 15.255357145989253 14.38293244683049 11.5 0.0022947840959832238 -0.17811987182866848 0 value=3 count=1 age=11 on-ground=false
+entity 12 e7 5.1875 11.747167974121087 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 12 e8 15.215514530631859 14.217893286950586 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 12 e9 5.427500009536743 11.472349735866548 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 12 e10 15.479674247550872 14.232919437339525 19.5 0.0014602678174311969 -0.12103000235557555 0 on-ground=false
+entity 12 e11 5.427500009536743 11.472349735866548 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 12 e12 15.479674247550872 14.232919437339525 23.5 0.0014602678174311969 -0.12103000235557555 0 on-ground=false
+entity 12 e13 5.625 11.428199982643129 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 12 e14 15.655551411646355 14.21039999008179 27.5 7.627338860756015E-4 -0.12740000247955321 0 on-ground=false
+entity 12 e15 4.979176498637906 10.330872795045552 31.5 -0.017906766982643523 -0.5233087534052361 0 in-ground=false life=0 on-ground=false
+entity 12 e16 15.249895197563815 14.099274748987467 31.5 0.0016791453711433846 -0.1761260036697388 0 in-ground=false life=0 on-ground=false
+entity 12 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 12 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 12 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 12 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 12 e21 5.013050000000001 15.639999999999997 43.5 -0.026449999999999998 0.43999999999999995 0 on-ground=false
+entity 12 e22 15.322516673698248 18.639999999999997 43.5 0.046523913960640935 0.43999999999999995 0 on-ground=false
+
+draws 13 entities level 20
+entity-order 13 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 13 e1 5.0625 11.261797896590268 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=12 pickup-delay=0 on-ground=false
+entity 13 e2 15.1194624758838 14.099437729671632 3.5 0.0020745266120955315 -0.12485200242996215 0 item=minecraft:stone count=1 age=12 pickup-delay=0 on-ground=false
+entity 13 e3 5.427500009536743 11.261797896590268 7.5 0 -0.12485200242996215 0 fuse=188 on-ground=false
+entity 13 e4 15.484462470214948 14.099437729671632 7.5 0.002074526127583899 -0.12485200242996215 0 fuse=188 on-ground=false
+entity 13 e5 5.1875 11.380764069526984 11.5 0 -0.12485200485992436 0 value=3 count=1 age=12 on-ground=false
+entity 13 e6 15.257651930085236 14.174812575001821 11.5 0.0022488884578330923 -0.20395747836166664 0 value=3 count=1 age=12 on-ground=false
+entity 13 e7 5.1875 11.619767971641533 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 13 e8 15.215514530631859 14.090493284471032 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 13 e9 5.427500009536743 11.311319733510972 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 13 e10 15.481134515368304 14.07188943498395 19.5 0.0013872544265596369 -0.12103000235557555 0 on-ground=false
+entity 13 e11 5.427500009536743 11.311319733510972 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 13 e12 15.481134515368304 14.07188943498395 23.5 0.0013872544265596369 -0.12103000235557555 0 on-ground=false
+entity 13 e13 5.625 11.260799980163576 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 13 e14 15.656237872125638 14.042999987602236 27.5 6.864604792830484E-4 -0.12740000247955321 0 on-ground=false
+entity 13 e15 4.961269731655262 9.807564041640315 31.5 -0.017727699483589324 -0.568075670861845 0 in-ground=false life=0 on-ground=false
+entity 13 e16 15.251574342934958 13.923148745317729 31.5 0.0016623539334455289 -0.2243647453127099 0 in-ground=false life=0 on-ground=false
+entity 13 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 13 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 13 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 13 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 13 e21 4.9826325 16.119999999999997 43.5 -0.030417499999999997 0.4799999999999999 0 on-ground=false
+entity 13 e22 15.376019174752985 19.119999999999997 43.5 0.05350250105473707 0.4799999999999999 0 on-ground=false
+
+draws 14 entities level 20
+entity-order 14 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 14 e1 5.0625 11.096945894160307 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=13 pickup-delay=0 on-ground=false
+entity 14 e2 15.121537002495895 13.93458572724167 3.5 0.0020330361194220757 -0.12485200242996215 0 item=minecraft:stone count=1 age=13 pickup-delay=0 on-ground=false
+entity 14 e3 5.427500009536743 11.096945894160307 7.5 0 -0.12485200242996215 0 fuse=187 on-ground=false
+entity 14 e4 15.486536996342533 13.93458572724167 7.5 0.002033035605032221 -0.12485200242996215 0 fuse=187 on-ground=false
+entity 14 e5 5.1875 11.22591206466706 11.5 0 -0.15175496771629346 0 value=3 count=1 age=13 on-ground=false
+entity 14 e6 15.25990081854307 13.940855096640155 11.5 0.0022039107315705735 -0.22927833325681807 0 value=3 count=1 age=13 on-ground=false
+entity 14 e7 5.1875 11.492367969161979 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 14 e8 15.215514530631859 13.963093281991478 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 14 e9 5.427500009536743 11.150289731155397 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 14 e10 15.482521769794863 13.910859432628374 19.5 0.001317891705231655 -0.12103000235557555 0 on-ground=false
+entity 14 e11 5.427500009536743 11.150289731155397 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 14 e12 15.482521769794863 13.910859432628374 23.5 0.001317891705231655 -0.12103000235557555 0 on-ground=false
+entity 14 e13 5.625 11.093399977684022 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 14 e14 15.656855686540627 13.875599985122683 27.5 6.178144149882504E-4 -0.12740000247955321 0 on-ground=false
+entity 14 e15 4.943542032171673 9.23948837077847 31.5 -0.01755042265781795 -0.6123949195708184 0 in-ground=false life=0 on-ground=false
+entity 14 e16 15.253236696868404 13.698784000005018 31.5 0.001645730409964516 -0.27212109999929174 0 in-ground=false life=0 on-ground=false
+entity 14 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 14 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 14 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 14 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 14 e21 4.9476523750000005 16.639999999999997 43.5 -0.034980124999999994 0.5199999999999999 0 on-ground=false
+entity 14 e22 15.437547050965932 19.639999999999997 43.5 0.06152787621294763 0.5199999999999999 0 on-ground=false
+
+draws 15 entities level 20
+entity-order 15 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 15 e1 5.0625 10.932093891730345 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=14 pickup-delay=0 on-ground=false
+entity 15 e2 15.123570038615318 13.769733724811708 3.5 0.001992375435810721 -0.12485200242996215 0 item=minecraft:stone count=1 age=14 pickup-delay=0 on-ground=false
+entity 15 e3 5.427500009536743 10.932093891730345 7.5 0 -0.12485200242996215 0 fuse=186 on-ground=false
+entity 15 e4 15.488570031947566 13.769733724811708 7.5 0.0019923748929315762 -0.12485200242996215 0 fuse=186 on-ground=false
+entity 15 e5 5.1875 11.044157096950768 11.5 0 -0.12485200485992436 0 value=3 count=1 age=14 on-ground=false
+entity 15 e6 15.26210472927464 13.681576763383337 11.5 0.0021598325589754232 -0.2540927715370234 0 value=3 count=1 age=14 on-ground=false
+entity 15 e7 5.1875 11.364967966682425 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 15 e8 15.215514530631859 13.835693279511924 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 15 e9 5.427500009536743 10.989259728799821 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 15 e10 15.483839661500093 13.749829430272799 19.5 0.0012519971199700722 -0.12103000235557555 0 on-ground=false
+entity 15 e11 5.427500009536743 10.989259728799821 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 15 e12 15.483839661500093 13.749829430272799 23.5 0.0012519971199700722 -0.12103000235557555 0 on-ground=false
+entity 15 e13 5.625 10.92599997520447 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 15 e14 15.657411719499386 13.70819998264313 27.5 5.560329587595818E-4 -0.12740000247955321 0 on-ground=false
+entity 15 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=0 on-ground=false
+entity 15 e16 15.25488242727837 13.426662900005727 31.5 0.0016292731215597793 -0.31939989159444787 0 in-ground=false life=0 on-ground=false
+entity 15 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 15 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 15 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 15 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 15 e21 4.90742523125 17.199999999999996 43.5 -0.04022714374999999 0.5599999999999999 0 on-ground=false
+entity 15 e22 15.508304108610822 20.199999999999996 43.5 0.07075705764488976 0.5599999999999999 0 on-ground=false
+
+draws 16 entities level 20
+entity-order 16 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 16 e1 5.0625 10.767241889300383 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=false
+entity 16 e2 15.125562414051128 13.604881722381746 3.5 0.0019525279650960522 -0.12485200242996215 0 item=minecraft:stone count=1 age=15 pickup-delay=0 on-ground=false
+entity 16 e3 5.427500009536743 10.767241889300383 7.5 0 -0.12485200242996215 0 fuse=185 on-ground=false
+entity 16 e4 15.490562406840498 13.604881722381746 7.5 0.0019525273950729448 -0.12485200242996215 0 fuse=185 on-ground=false
+entity 16 e5 5.1875 10.889305092090844 11.5 0 -0.15175496771629346 0 value=3 count=1 age=15 on-ground=false
+entity 16 e6 15.264264561833615 13.397483991846313 11.5 0.0021166359489914514 -0.27841092152492253 0 value=3 count=1 age=15 on-ground=false
+entity 16 e7 5.1875 11.23756796420287 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 16 e8 15.215514530631859 13.70829327703237 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 16 e9 5.427500009536743 10.828229726444246 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 16 e10 15.485091658620064 13.588799427917223 19.5 0.0011893972639715686 -0.12103000235557555 0 on-ground=false
+entity 16 e11 5.427500009536743 10.828229726444246 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 16 e12 15.485091658620064 13.588799427917223 23.5 0.0011893972639715686 -0.12103000235557555 0 on-ground=false
+entity 16 e13 5.625 10.758599972724916 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 16 e14 15.657912149149013 13.540799980163577 27.5 5.004296496267649E-4 -0.12740000247955321 0 on-ground=false
+entity 16 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=1 on-ground=false
+entity 16 e16 15.25651170039993 13.107263008411278 31.5 0.0016129804058821408 -0.3662058957245381 0 in-ground=false life=0 on-ground=false
+entity 16 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 16 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 16 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 16 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 16 e21 4.861164015937501 17.799999999999997 43.5 -0.046261215312499986 0.6 0 on-ground=false
+entity 16 e22 15.589674724902446 20.799999999999997 43.5 0.08137061629162322 0.6 0 on-ground=false
+
+draws 17 entities level 18
+entity-order 17 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 17 e1 5.0625 10.602389886870421 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=16 pickup-delay=0 on-ground=false
+entity 17 e2 15.127514942016225 13.440029719951784 3.5 0.0019134774430356466 -0.1615549623813629 0 item=minecraft:stone count=1 age=16 pickup-delay=0 on-ground=false
+entity 17 e3 5.427500009536743 10.602389886870421 7.5 0 -0.12485200242996215 0 fuse=184 on-ground=false
+entity 17 e4 15.49251493423557 13.440029719951784 7.5 0.0019134768471714858 -0.1615549623813629 0 fuse=184 on-ground=false
+entity 17 e5 5.1875 10.707550124374551 11.5 0 -0.12485200485992436 0 value=3 count=1 age=16 on-ground=false
+entity 17 e6 15.266381197782607 13.08907307032139 11.5 0.002074303270383249 -0.3022427089768956 0 value=3 count=1 age=16 on-ground=false
+entity 17 e7 5.1875 11.110167961723317 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 17 e8 15.215514530631859 13.580893274552816 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 17 e9 5.427500009536743 10.66719972408867 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 17 e10 15.486281055884035 13.427769425561648 19.5 0.00112992740077299 -0.12103000235557555 0 on-ground=false
+entity 17 e11 5.427500009536743 10.66719972408867 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 17 e12 15.486281055884035 13.427769425561648 23.5 0.00112992740077299 -0.12103000235557555 0 on-ground=false
+entity 17 e13 5.625 10.591199970245363 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 17 e14 15.658362535821746 13.373399977684024 27.5 4.5038667273291575E-4 -0.12740000247955321 0 on-ground=false
+entity 17 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=2 on-ground=false
+entity 17 e16 15.258124680805812 12.74105711268674 31.5 0.0015968506172058992 -0.41254384025970425 0 in-ground=false life=0 on-ground=false
+entity 17 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 17 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 17 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 17 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 17 e21 4.807963618328126 18.439999999999998 43.5 -0.05320039760937498 0.64 0 on-ground=false
+entity 17 e22 15.683250933637813 21.439999999999998 43.5 0.09357620873536669 0.64 0 on-ground=false
+
+draws 18 entities level 18
+entity-order 18 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 18 e1 5.0625 10.43753788444046 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=17 pickup-delay=0 on-ground=false
+entity 18 e2 15.129428419459261 13.23847475757042 3.5 0.0018752079306716195 -0.19752386313373566 0 item=minecraft:stone count=1 age=17 pickup-delay=0 on-ground=false
+entity 18 e3 5.427500009536743 10.43753788444046 7.5 0 -0.12485200242996215 0 fuse=183 on-ground=false
+entity 18 e4 15.494428411082742 13.23847475757042 7.5 0.0018752073102280562 -0.19752386313373566 0 fuse=183 on-ground=false
+entity 18 e5 5.1875 10.552698119514627 11.5 0 -0.15175496771629346 0 value=3 count=1 age=17 on-ground=false
+entity 18 e6 15.26845550105299 12.756830361344495 11.5 0.002032817244539779 -0.32559786113438444 0 value=3 count=1 age=17 on-ground=false
+entity 18 e7 5.1875 10.982767959243763 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 18 e8 15.215514530631859 13.453493272073262 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 18 e9 5.427500009536743 10.506169721733094 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 18 e10 15.487410983284809 13.266739423206072 19.5 0.0010734310307343405 -0.12103000235557555 0 on-ground=false
+entity 18 e11 5.427500009536743 10.506169721733094 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 18 e12 15.487410983284809 13.266739423206072 23.5 0.0010734310307343405 -0.12103000235557555 0 on-ground=false
+entity 18 e13 5.625 10.42379996776581 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 18 e14 15.658767883816468 13.20599997520447 27.5 4.0534799472156913E-4 -0.12740000247955321 0 on-ground=false
+entity 18 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=3 on-ground=false
+entity 18 e16 15.259721531423018 12.328513272427035 31.5 0.0015808821262625944 -0.45841840579143184 0 in-ground=false life=0 on-ground=false
+entity 18 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 18 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 18 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 18 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 18 e21 4.746783161077344 19.119999999999997 43.5 -0.06118045725078122 0.68 0 on-ground=false
+entity 18 e22 15.790863573683485 22.119999999999997 43.5 0.10761264004567168 0.68 0 on-ground=false
+
+draws 19 entities level 18
+entity-order 19 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 19 e1 5.0625 10.272685882010498 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=18 pickup-delay=0 on-ground=false
+entity 19 e2 15.131303627389933 13.000950894436684 3.5 0.00183770380782494 -0.23277338587106094 0 item=minecraft:stone count=1 age=18 pickup-delay=0 on-ground=false
+entity 19 e3 5.427500009536743 10.272685882010498 7.5 0 -0.12485200242996215 0 fuse=182 on-ground=false
+entity 19 e4 15.49630361839297 13.000950894436684 7.5 0.001837703164023495 -0.23277338587106094 0 fuse=182 on-ground=false
+entity 19 e5 5.1875 10.370943151798334 11.5 0 -0.12485200485992436 0 value=3 count=1 age=18 on-ground=false
+entity 19 e6 15.27048831829753 12.40123250021011 11.5 0.0019921609384218955 -0.34848591069418766 0 value=3 count=1 age=18 on-ground=false
+entity 19 e7 5.1875 10.855367956764209 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 19 e8 15.215514530631859 13.326093269593708 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 19 e9 5.427500009536743 10.345139719377519 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 19 e10 15.488484414315543 13.105709420850497 19.5 0.0010197594791976235 -0.12103000235557555 0 on-ground=false
+entity 19 e11 5.427500009536743 10.345139719377519 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 19 e12 15.488484414315543 13.105709420850497 23.5 0.0010197594791976235 -0.12103000235557555 0 on-ground=false
+entity 19 e13 5.625 10.256399965286256 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 19 e14 15.659132697002054 13.038599972724917 27.5 3.648131855851629E-4 -0.12740000247955321 0 on-ground=false
+entity 19 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=4 on-ground=false
+entity 19 e16 15.26130241354928 11.870094866635602 31.5 0.0015650733200764353 -0.5038342261053361 0 in-ground=false life=0 on-ground=false
+entity 19 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 19 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 19 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 19 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 19 e21 4.676425635238946 19.839999999999996 43.5 -0.0703575258383984 0.7200000000000001 0 on-ground=false
+entity 19 e22 15.914618109736008 22.839999999999996 43.5 0.12375453605252243 0.7200000000000001 0 on-ground=false
+
+draws 20 entities level 18
+entity-order 20 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 20 e1 5.0625 10.107833879580536 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=19 pickup-delay=0 on-ground=false
+entity 20 e2 15.133141331197757 12.728177508565624 3.5 0.0018009497667198595 -0.2673179181536397 0 item=minecraft:stone count=1 age=19 pickup-delay=0 on-ground=false
+entity 20 e3 5.427500009536743 10.107833879580536 7.5 0 -0.12485200242996215 0 fuse=181 on-ground=false
+entity 20 e4 15.498141321556993 12.728177508565624 7.5 0.001800949100743025 -0.2673179181536397 0 fuse=181 on-ground=false
+entity 20 e5 5.1875 10.21609114693841 11.5 0 -0.15175496771629346 0 value=3 count=1 age=19 on-ground=false
+entity 20 e6 15.272480479235952 12.022746589515922 11.5 0.001952317757650912 -0.3709161996993498 0 value=3 count=1 age=19 on-ground=false
+entity 20 e7 5.1875 10.727967954284654 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 20 e8 15.215514530631859 13.198693267114153 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 20 e9 5.427500009536743 10.184109717021943 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 20 e10 15.48950417379474 12.944679418494921 19.5 9.687715052377423E-4 -0.12103000235557555 0 on-ground=false
+entity 20 e11 5.427500009536743 10.184109717021943 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 20 e12 15.48950417379474 12.944679418494921 23.5 9.687715052377423E-4 -0.12103000235557555 0 on-ground=false
+entity 20 e13 5.625 10.088999962806703 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 20 e14 15.659461028860383 12.871199970245364 27.5 3.2833185832882247E-4 -0.12740000247955321 0 on-ground=false
+entity 20 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=5 on-ground=false
+entity 20 e16 15.262867486869357 11.366260640530266 31.5 0.0015494226018013732 -0.5487958886492204 0 in-ground=false life=0 on-ground=false
+entity 20 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 20 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 20 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 20 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 20 e21 4.595514480524788 20.599999999999998 43.5 -0.08091115471415815 0.7600000000000001 0 on-ground=false
+entity 20 e22 16.05693582619641 23.599999999999998 43.5 0.14231771646040078 0.7600000000000001 0 on-ground=false
+
+draws 21 entities level 14
+entity-order 21 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 21 e1 5.0625 9.942981877150574 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=20 pickup-delay=0 on-ground=false
+entity 21 e2 15.134942280964477 12.420859590411984 3.5 0.001764930805735853 -0.30117155979056687 0 item=minecraft:stone count=1 age=20 pickup-delay=0 on-ground=false
+entity 21 e3 5.427500009536743 9.942981877150574 7.5 0 -0.12485200242996215 0 fuse=180 on-ground=false
+entity 21 e4 15.499942270657735 12.420859590411984 7.5 0.0017649301187281645 -0.30117155979056687 0 fuse=180 on-ground=false
+entity 21 e5 5.1875 10.034336179222118 11.5 0 -0.12485200485992436 0 value=3 count=1 age=20 on-ground=false
+entity 21 e6 15.274432796993603 11.621830389816573 11.5 0.0019132714397353998 -0.3928978833522324 0 value=3 count=1 age=20 on-ground=false
+entity 21 e7 5.1875 10.6005679518051 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 21 e8 15.215514530631859 13.0712932646346 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 21 e9 5.427500009536743 10.023079714666368 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 21 e10 15.490472945299977 12.783649416139346 19.5 9.203329299758552E-4 -0.15297850223779677 0 on-ground=false
+entity 21 e11 5.427500009536743 10.023079714666368 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 21 e12 15.490472945299977 12.783649416139346 23.5 9.203329299758552E-4 -0.15297850223779677 0 on-ground=false
+entity 21 e13 5.625 9.92159996032715 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 21 e14 15.659756527525051 12.70379996776581 27.5 2.9549866466789873E-4 -0.12740000247955321 0 on-ground=false
+entity 21 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=6 on-ground=false
+entity 21 e16 15.264416909471159 10.817464751881046 31.5 0.001533928390559805 -0.5933079349964536 0 in-ground=false life=0 on-ground=false
+entity 21 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 21 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 21 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 21 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 21 e21 4.5024666526035055 21.4 43.5 -0.09304782792128187 0.8000000000000002 0 on-ground=false
+entity 21 e22 16.22060120012587 24.4 43.5 0.1636653739294609 0.8000000000000002 0 on-ground=false
+
+draws 22 entities level 14
+entity-order 22 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 22 e1 5.0625 9.778129874720612 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=false
+entity 22 e2 15.136707211770213 12.079688030621417 3.5 0.0017296322232845196 -0.3343481285947555 0 item=minecraft:stone count=1 age=21 pickup-delay=0 on-ground=false
+entity 22 e3 5.427500009536743 9.778129874720612 7.5 0 -0.12485200242996215 0 fuse=179 on-ground=false
+entity 22 e4 15.501707200776464 12.079688030621417 7.5 0.0017296315163536013 -0.3343481285947555 0 fuse=179 on-ground=false
+entity 22 e5 5.1875 9.879484174362194 11.5 0 -0.15175496771629346 0 value=3 count=1 age=21 on-ground=false
+entity 22 e6 15.276346068433337 11.19893250646434 11.5 0.0018750060474334485 -0.41443993375132476 0 value=3 count=1 age=21 on-ground=false
+entity 22 e7 5.1875 10.473167949325546 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 22 e8 15.215514530631859 12.943893262155045 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 22 e9 5.427500009536743 9.862049712310792 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 22 e10 15.491393278229953 12.59067091390155 19.5 8.743162834770623E-4 -0.18332957712590692 0 on-ground=false
+entity 22 e11 5.427500009536743 9.862049712310792 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 22 e12 15.491393278229953 12.59067091390155 23.5 8.743162834770623E-4 -0.18332957712590692 0 on-ground=false
+entity 22 e13 5.625 9.754199957847597 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 22 e14 15.660022476316207 12.536399965286257 27.5 2.659487911558717E-4 -0.12740000247955321 0 on-ground=false
+entity 22 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=7 on-ground=false
+entity 22 e16 15.265950837861718 10.224156816884593 31.5 0.001518589121282888 -0.6373748613047145 0 in-ground=false life=0 on-ground=false
+entity 22 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 22 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 22 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 22 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 22 e21 4.395461650494031 22.24 43.5 -0.10700500210947414 0.8400000000000002 0 on-ground=false
+entity 22 e22 16.40881638014475 25.24 43.5 0.18821518001888002 0.8400000000000002 0 on-ground=false
+
+draws 23 entities level 14
+entity-order 23 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 23 e1 5.0625 9.61327787229065 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=22 pickup-delay=0 on-ground=false
+entity 23 e2 15.138436843993498 11.705339902026662 3.5 0.0016950396118089457 -0.36686116602286034 0 item=minecraft:stone count=1 age=22 pickup-delay=0 on-ground=false
+entity 23 e3 5.427500009536743 9.61327787229065 7.5 0 -0.12485200242996215 0 fuse=178 on-ground=false
+entity 23 e4 15.503436832292817 11.705339902026662 7.5 0.0016950388860265293 -0.36686116602286034 0 fuse=178 on-ground=false
+entity 23 e5 5.1875 9.697729206645901 11.5 0 -0.12485200485992436 0 value=3 count=1 age=22 on-ground=false
+entity 23 e6 15.27822107448077 10.754492572713016 11.5 0.0018375059622476816 -0.43555114355331725 0 value=3 count=1 age=22 on-ground=false
+entity 23 e7 5.1875 10.345767946845992 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 23 e8 15.215514530631859 12.816493259675491 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 23 e9 5.427500009536743 9.701019709955217 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 23 e10 15.49226759451343 12.367341336775642 19.5 8.306004693032092E-4 -0.21216309826961158 0 on-ground=false
+entity 23 e11 5.427500009536743 9.701019709955217 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 23 e12 15.49226759451343 12.367341336775642 23.5 8.306004693032092E-4 -0.21216309826961158 0 on-ground=false
+entity 23 e13 5.625 9.586799955368043 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 23 e14 15.660261830221907 12.368999962806704 27.5 2.393539056995712E-4 -0.12740000247955321 0 on-ground=false
+entity 23 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=8 on-ground=false
+entity 23 e16 15.267469426983 9.586781955579879 31.5 0.0015034032445524535 -0.6810011187701478 0 in-ground=false life=0 on-ground=false
+entity 23 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 23 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 23 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 23 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 23 e21 4.272405898068136 23.119999999999997 43.5 -0.12305575242589525 0.8800000000000002 0 on-ground=false
+entity 23 e22 16.62526383716646 26.119999999999997 43.5 0.216447457021712 0.8800000000000002 0 on-ground=false
+
+draws 24 entities level 14
+entity-order 24 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 24 e1 5.0625 9.448425869860689 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=23 pickup-delay=0 on-ground=false
+entity 24 e2 15.140131883605306 11.298478736003801 3.5 0.0016611388519030817 -0.39872394270240313 0 item=minecraft:stone count=1 age=23 pickup-delay=0 on-ground=false
+entity 24 e3 5.427500009536743 9.448425869860689 7.5 0 -0.12485200242996215 0 fuse=177 on-ground=false
+entity 24 e4 15.505131871178843 11.298478736003801 7.5 0.0016611381083059987 -0.39872394270240313 0 fuse=177 on-ground=false
+entity 24 e5 5.1875 9.542877201785977 11.5 0 -0.15175496771629346 0 value=3 count=1 age=23 on-ground=false
+entity 24 e6 15.280058580443018 10.2889414291597 11.5 0.0018007558780503729 -0.4562401295619343 0 value=3 count=1 age=23 on-ground=false
+entity 24 e7 5.1875 10.218367944366438 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 24 e8 15.215514530631859 12.689093257195937 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 24 e9 5.427500009536743 9.539989707599641 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 24 e10 15.493098194982734 12.11517823850603 19.5 7.890704458380487E-4 -0.239554943356131 0 on-ground=false
+entity 24 e11 5.427500009536743 9.539989707599641 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 24 e12 15.493098194982734 12.11517823850603 23.5 7.890704458380487E-4 -0.239554943356131 0 on-ground=false
+entity 24 e13 5.625 9.41939995288849 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 24 e14 15.66047724873133 12.201599960327151 27.5 2.1541850942297227E-4 -0.12740000247955321 0 on-ground=false
+entity 24 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=9 on-ground=false
+entity 24 e16 15.268972830227552 8.90578083680973 31.5 0.0014883692264444997 -0.7241911140769791 0 in-ground=false life=0 on-ground=false
+entity 24 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 24 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 24 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 24 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 24 e21 4.130891782778357 24.04 43.5 -0.14151411528977953 0.9200000000000003 0 on-ground=false
+entity 24 e22 16.87417841274143 27.04 43.5 0.2489145755749688 0.9200000000000003 0 on-ground=false
+
+draws 25 entities level 14
+entity-order 25 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 25 e1 5.0625 9.283573867430727 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=24 pickup-delay=0 on-ground=false
+entity 25 e2 15.14179302245721 10.859754793301398 3.5 0.0016279161065487291 -0.42994946384835503 0 item=minecraft:stone count=1 age=24 pickup-delay=0 on-ground=false
+entity 25 e3 5.427500009536743 9.283573867430727 7.5 0 -0.12485200242996215 0 fuse=176 on-ground=false
+entity 25 e4 15.506793009287149 10.859754793301398 7.5 0.0016279153461398787 -0.42994946384835503 0 fuse=176 on-ground=false
+entity 25 e5 5.1875 9.361122234069684 11.5 0 -0.12485200485992436 0 value=3 count=1 age=24 on-ground=false
+entity 25 e6 15.28185933632107 9.802701299597764 11.5 0.001764740794836058 -0.4765153362449901 0 value=3 count=1 age=24 on-ground=false
+entity 25 e7 5.1875 10.090967941886884 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 25 e8 15.215514530631859 12.561693254716383 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 25 e9 5.427500009536743 9.378959705244066 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 25 e10 15.493887265428572 11.8356232951499 19.5 7.496169235461462E-4 -0.2655771961883244 0 on-ground=false
+entity 25 e11 5.427500009536743 9.378959705244066 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 25 e12 15.493887265428572 11.8356232951499 23.5 7.496169235461462E-4 -0.2655771961883244 0 on-ground=false
+entity 25 e13 5.625 9.251999950408937 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 25 e14 15.660671125384676 12.034199957847598 27.5 1.9387665334469754E-4 -0.12740000247955321 0 on-ground=false
+entity 25 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=10 on-ground=false
+entity 25 e16 15.270461199453997 8.181589722732753 31.5 0.0014734855483742497 -0.766949209842634 0 in-ground=false life=0 on-ground=false
+entity 25 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 25 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 25 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 25 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 25 e21 3.9681505501951104 25.0 43.5 -0.16274123258324644 0.9600000000000003 0 on-ground=false
+entity 25 e22 17.160430174652642 28.0 43.5 0.2862517619112141 0.9600000000000003 0 on-ground=false
+
+draws 26 entities level 14
+entity-order 26 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 26 e1 5.0625 9.118721865000765 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=25 pickup-delay=0 on-ground=false
+entity 26 e2 15.143420938563757 10.389805329453043 3.5 0.0015953578154677902 -0.4605504745713879 0 item=minecraft:stone count=1 age=25 pickup-delay=0 on-ground=false
+entity 26 e3 5.427500009536743 9.118721865000765 7.5 0 -0.12485200242996215 0 fuse=175 on-ground=false
+entity 26 e4 15.508420924633288 10.389805329453043 7.5 0.0015953570392170811 -0.4605504745713879 0 fuse=175 on-ground=false
+entity 26 e5 5.1875 9.20627022920976 11.5 0 -0.15175496771629346 0 value=3 count=1 age=25 on-ground=false
+entity 26 e6 15.283624077115906 9.296185963352775 11.5 0.0017294460125990962 -0.49638503918110366 0 value=3 count=1 age=25 on-ground=false
+entity 26 e7 5.1875 9.96356793940733 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 26 e8 15.215514530631859 12.434293252236829 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 26 e9 5.427500009536743 9.21792970288849 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 26 e10 15.494636882352118 11.530046098961575 19.5 7.121360773688388E-4 -0.2902983363789082 0 on-ground=false
+entity 26 e11 5.427500009536743 9.21792970288849 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 26 e12 15.494636882352118 11.530046098961575 23.5 7.121360773688388E-4 -0.2902983363789082 0 on-ground=false
+entity 26 e13 5.625 9.084599947929384 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 26 e14 15.660845614368064 11.866799955368045 27.5 1.7448898338784816E-4 -0.12740000247955321 0 on-ground=false
+entity 26 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=11 on-ground=false
+entity 26 e16 15.271934685002371 7.414640512890118 31.5 0.0014587507069427604 -0.8092797250584054 0 in-ground=false life=0 on-ground=false
+entity 26 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 26 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 26 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 26 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 26 e21 3.780998132724377 26.0 43.5 -0.18715241747073338 1.0000000000000002 0 on-ground=false
+entity 26 e22 17.48961970085054 29.0 43.5 0.3291895261978962 1.0000000000000002 0 on-ground=false
+
+draws 27 entities level 14
+entity-order 27 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 27 e1 5.0625 8.953869862570803 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=26 pickup-delay=0 on-ground=false
+entity 27 e2 15.145016296379225 9.889254854881656 3.5 0.0015634506895874699 -0.49053946507996016 0 item=minecraft:stone count=1 age=26 pickup-delay=0 on-ground=false
+entity 27 e3 5.427500009536743 8.953869862570803 7.5 0 -0.12485200242996215 0 fuse=174 on-ground=false
+entity 27 e4 15.510016281672506 9.889254854881656 7.5 0.0015634498984327394 -0.49053946507996016 0 fuse=174 on-ground=false
+entity 27 e5 5.1875 9.024515261493468 11.5 0 -0.12485200485992436 0 value=3 count=1 age=26 on-ground=false
+entity 27 e6 15.285353523128505 8.76980092417167 11.5 0.0016948571253336791 -0.5158573484374794 0 value=3 count=1 age=26 on-ground=false
+entity 27 e7 5.1875 9.836167936927776 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 27 e8 15.215514530631859 12.306893249757275 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 27 e9 5.427500009536743 9.056899700532915 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 27 e10 15.495349018429486 11.199747762582668 19.5 6.765292735003969E-4 -0.31378341955996275 0 on-ground=false
+entity 27 e11 5.427500009536743 9.056899700532915 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 27 e12 15.495349018429486 11.199747762582668 23.5 6.765292735003969E-4 -0.31378341955996275 0 on-ground=false
+entity 27 e13 5.625 8.91719994544983 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 27 e14 15.661002654448954 11.699399952888491 27.5 1.570400808889218E-4 -0.12740000247955321 0 on-ground=false
+entity 27 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=12 on-ground=false
+entity 27 e16 15.273393435709314 6.605360787831713 31.5 0.0014441632137850637 -0.8511869355257142 0 in-ground=false life=0 on-ground=false
+entity 27 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 27 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 27 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 27 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 27 e21 3.565772852633034 27.04 43.5 -0.21522528009134337 1.0400000000000003 0 on-ground=false
+entity 27 e22 17.86818765597812 30.04 43.5 0.3785679551275806 1.0400000000000003 0 on-ground=false
+
+draws 28 entities level 14
+entity-order 28 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 28 e1 5.0625 8.789017860140842 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=27 pickup-delay=0 on-ground=false
+entity 28 e2 15.146579747068813 9.358715389801697 3.5 0.0015321817056161758 -0.519928675778361 0 item=minecraft:stone count=1 age=27 pickup-delay=0 on-ground=false
+entity 28 e3 5.427500009536743 8.789017860140842 7.5 0 -0.12485200242996215 0 fuse=173 on-ground=false
+entity 28 e4 15.511579731570938 9.358715389801697 7.5 0.0015321809004640845 -0.519928675778361 0 fuse=173 on-ground=false
+entity 28 e5 5.1875 8.869663256633544 11.5 0 -0.15175496771629346 0 value=3 count=1 age=27 on-ground=false
+entity 28 e6 15.287048380253838 8.223943575734191 11.5 0.0016609600151538397 -0.5349402118801325 0 value=3 count=1 age=27 on-ground=false
+entity 28 e7 5.1875 9.708767934448222 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 28 e8 15.215514530631859 12.17949324727772 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 28 e9 5.427500009536743 8.89586969817734 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 28 e10 15.496025547702986 10.845964343022704 19.5 6.42702809825377E-4 -0.33609424858196457 0 on-ground=false
+entity 28 e11 5.427500009536743 8.89586969817734 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 28 e12 15.496025547702986 10.845964343022704 23.5 6.42702809825377E-4 -0.33609424858196457 0 on-ground=false
+entity 28 e13 5.625 8.749799942970277 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 28 e14 15.66114399051801 11.531999950408938 27.5 1.4133606905590234E-4 -0.12740000247955321 0 on-ground=false
+entity 28 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=13 on-ground=false
+entity 28 e16 15.2748375989231 5.754173852305999 31.5 0.0014297215954198266 -0.8926750742880083 0 in-ground=false life=0 on-ground=false
+entity 28 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 28 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 28 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 28 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 28 e21 3.318263780527989 28.12 43.5 -0.24750907210504486 1.0800000000000003 0 on-ground=false
+entity 28 e22 18.303540804374837 31.12 43.5 0.4353531483967177 1.0800000000000003 0 on-ground=false
+
+draws 29 entities level 14
+entity-order 29 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 29 e1 5.0625 8.62416585771088 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=28 pickup-delay=0 on-ground=false
+entity 29 e2 15.14811192877443 8.798786714023336 3.5 0.001501538100727899 -0.5487301022627938 0 item=minecraft:stone count=1 age=28 pickup-delay=0 on-ground=false
+entity 29 e3 5.427500009536743 8.62416585771088 7.5 0 -0.12485200242996215 0 fuse=172 on-ground=false
+entity 29 e4 15.513111912471402 8.798786714023336 7.5 0.0015015372824548029 -0.5487301022627938 0 fuse=172 on-ground=false
+entity 29 e5 5.1875 8.687908288917251 11.5 0 -0.12485200485992436 0 value=3 count=1 age=28 on-ground=false
+entity 29 e6 15.288709340268992 7.659003363854058 11.5 0.001627740846531061 -0.5536414184179093 0 value=3 count=1 age=28 on-ground=false
+entity 29 e7 5.1875 9.581367931968668 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 29 e8 15.215514530631859 12.052093244798167 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 29 e9 5.427500009536743 8.734839695821764 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 29 e10 15.496668250512812 10.46987009444074 19.5 6.105676693341081E-4 -0.3572895361528663 0 on-ground=false
+entity 29 e11 5.427500009536743 8.734839695821764 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 29 e12 15.496668250512812 10.46987009444074 23.5 6.105676693341081E-4 -0.3572895361528663 0 on-ground=false
+entity 29 e13 5.625 8.582399940490724 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 29 e14 15.661271192976791 11.364599947929385 27.5 1.2720245878059764E-4 -0.12740000247955321 0 on-ground=false
+entity 29 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=14 on-ground=false
+entity 29 e16 15.276267320518519 4.861498778017991 31.5 0.001415424393100516 -0.9337483320583412 0 in-ground=false life=0 on-ground=false
+entity 29 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 29 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 29 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 29 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 29 e21 3.0336283476071872 29.240000000000002 43.5 -0.28463543292080157 1.1200000000000003 0 on-ground=false
+entity 29 e22 18.80419692503106 32.24 43.5 0.5006561206562253 1.1200000000000003 0 on-ground=false
+
+draws 30 entities level 14
+entity-order 30 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 30 e1 5.0625 8.459313855280918 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=29 pickup-delay=0 on-ground=false
+entity 30 e2 15.149613466875158 8.210056611760542 3.5 0.0014715073673529076 -0.5769555002175379 0 item=minecraft:stone count=1 age=29 pickup-delay=0 on-ground=false
+entity 30 e3 5.427500009536743 8.459313855280918 7.5 0 -0.12485200242996215 0 fuse=171 on-ground=false
+entity 30 e4 15.514613449753856 8.210056611760542 7.5 0.0014715065368057067 -0.5769555002175379 0 fuse=171 on-ground=false
+entity 30 e5 5.1875 8.533056284057327 11.5 0 -0.15175496771629346 0 value=3 count=1 age=29 on-ground=false
+entity 30 e6 15.290337081115524 7.075361945436149 11.5 0.0015951860606471327 -0.5719686011816277 0 value=3 count=1 age=29 on-ground=false
+entity 30 e7 5.1875 9.453967929489114 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 30 e8 15.215514530631859 11.924693242318613 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 30 e9 5.427500009536743 8.573809693466188 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 30 e10 15.497278818182146 10.072580558287873 19.5 5.800392858674026E-4 -0.37742505934522297 0 on-ground=false
+entity 30 e11 5.427500009536743 8.573809693466188 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 30 e12 15.497278818182146 10.072580558287873 23.5 5.800392858674026E-4 -0.37742505934522297 0 on-ground=false
+entity 30 e13 5.625 8.41499993801117 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 30 e14 15.661385675186661 11.197199945449832 27.5 1.1448220986979493E-4 -0.12740000247955321 0 on-ground=false
+entity 30 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=15 on-ground=false
+entity 30 e16 15.277682744911619 3.9277504459596493 31.5 0.0014012701626680499 -0.9744108576426759 0 in-ground=false life=0 on-ground=false
+entity 30 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 30 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 30 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 30 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 30 e21 2.7062975997482654 30.400000000000002 43.5 -0.3273307478589218 1.1600000000000004 0 on-ground=false
+entity 30 e22 19.37995146378572 33.400000000000006 43.5 0.5757545387546591 1.1600000000000004 0 on-ground=false
+
+draws 31 entities level 14
+entity-order 31 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 31 e1 5.0625 8.294461852850956 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=30 pickup-delay=0 on-ground=false
+entity 31 e2 15.15108497424251 7.593101111543005 3.5 0.001442077248072625 -0.6046163902131872 0 item=minecraft:stone count=1 age=30 pickup-delay=0 on-ground=false
+entity 31 e3 5.427500009536743 8.294461852850956 7.5 0 -0.12485200242996215 0 fuse=170 on-ground=false
+entity 31 e4 15.516084956290662 7.593101111543005 7.5 0.0014420764060695925 -0.6046163902131872 0 fuse=170 on-ground=false
+entity 31 e5 5.1875 8.351301316341035 11.5 0 -0.12485200485992436 0 value=3 count=1 age=30 on-ground=false
+entity 31 e6 15.291932267176172 6.4733933442545215 11.5 0.0015632823698599496 -0.5899292406396351 0 value=3 count=1 age=30 on-ground=false
+entity 31 e7 5.1875 9.32656792700956 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 31 e8 15.215514530631859 11.797293239839059 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 31 e9 5.427500009536743 8.412779691110613 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 31 e10 15.497858857468014 9.65515549894265 19.5 5.510373215740325E-4 -0.3965538063779618 0 on-ground=false
+entity 31 e11 5.427500009536743 8.412779691110613 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 31 e12 15.497858857468014 9.65515549894265 23.5 5.510373215740325E-4 -0.3965538063779618 0 on-ground=false
+entity 31 e13 5.625 8.247599935531618 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 31 e14 15.661488709172815 11.029799942970278 27.5 1.0303398615334685E-4 -0.12740000247955321 0 on-ground=false
+entity 31 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=16 on-ground=false
+entity 31 e16 15.279084015074288 2.9533395883169735 31.5 0.001387257474404923 -1.0146667583589553 0 in-ground=false life=0 on-ground=false
+entity 31 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 31 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 31 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 31 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 31 e21 2.3298672397105054 31.6 43.5 -0.37643036003776004 1.2000000000000004 0 on-ground=false
+entity 31 e22 20.042069183353576 34.60000000000001 43.5 0.6621177195678579 1.2000000000000004 0 on-ground=false
+
+draws 32 entities level 14
+entity-order 32 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 32 e1 5.0625 8.129609850420994 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=31 pickup-delay=0 on-ground=false
+entity 32 e2 15.152527051490582 6.948484721329818 3.5 0.0014132357306166133 -0.6317240624089235 0 item=minecraft:stone count=1 age=31 pickup-delay=0 on-ground=false
+entity 32 e3 5.427500009536743 8.129609850420994 7.5 0 -0.12485200242996215 0 fuse=169 on-ground=false
+entity 32 e4 15.517527032696732 6.948484721329818 7.5 0.0014132348779482007 -0.6317240624089235 0 fuse=169 on-ground=false
+entity 32 e5 5.1875 8.19644931148111 11.5 0 -0.15175496771629346 0 value=3 count=1 age=31 on-ground=false
+entity 32 e6 15.293495549546032 5.853464103614886 11.5 0.0015320167522799954 -0.6075306676510543 0 value=3 count=1 age=31 on-ground=false
+entity 32 e7 5.1875 9.199167924530006 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 32 e8 15.215514530631859 11.669893237359505 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 32 e9 5.427500009536743 8.251749688755037 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 32 e10 15.498409894789589 9.218601692564688 19.5 5.234854554953309E-4 -0.4147261160590637 0 on-ground=false
+entity 32 e11 5.427500009536743 8.251749688755037 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 32 e12 15.498409894789589 9.218601692564688 23.5 5.234854554953309E-4 -0.4147261160590637 0 on-ground=false
+entity 32 e13 5.625 8.080199933052064 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 32 e14 15.661581439757896 10.862399940490725 27.5 9.27305850814905E-5 -0.12740000247955321 0 on-ground=false
+entity 32 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=17 on-ground=false
+entity 32 e16 15.280471272548693 1.9386728299580183 31.5 0.0013733849128907919 -1.054520100451982 0 in-ground=false life=0 on-ground=false
+entity 32 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 32 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 32 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 32 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 32 e21 1.8969723256670814 32.84 43.5 -0.432894914043424 1.2400000000000004 0 on-ground=false
+entity 32 e22 20.803504560856613 35.84000000000001 43.5 0.7614353775030366 1.2400000000000004 0 on-ground=false
+
+draws 33 entities level 14
+entity-order 33 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 33 e1 5.0625 7.964757847991033 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=32 pickup-delay=0 on-ground=false
+entity 33 e2 15.153940287221198 6.276760658920894 3.5 0.0013849710429596133 -0.6582895811607451 0 item=minecraft:stone count=1 age=32 pickup-delay=0 on-ground=false
+entity 33 e3 5.427500009536743 7.964757847991033 7.5 0 -0.12485200242996215 0 fuse=168 on-ground=false
+entity 33 e4 15.51894026757468 6.276760658920894 7.5 0.0013849701803892367 -0.6582895811607451 0 fuse=168 on-ground=false
+entity 33 e5 5.1875 8.014694343764818 11.5 0 -0.12485200485992436 0 value=3 count=1 age=32 on-ground=false
+entity 33 e6 15.295027566298312 5.215933435963832 11.5 0.0015013764464552961 -0.6247800664579658 0 value=3 count=1 age=32 on-ground=false
+entity 33 e7 5.1875 9.071767922050451 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 33 e8 15.215514530631859 11.54249323487995 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 33 e9 5.427500009536743 8.090719686399462 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 33 e10 15.498933380245084 8.763875576505624 19.5 4.973111827205643E-4 -0.43198981025611044 0 on-ground=false
+entity 33 e11 5.427500009536743 8.090719686399462 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 33 e12 15.498933380245084 8.763875576505624 23.5 4.973111827205643E-4 -0.43198981025611044 0 on-ground=false
+entity 33 e13 5.625 7.912799930572511 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 33 e14 15.66166489728226 10.694999938011172 27.5 8.345752436247202E-5 -0.12740000247955321 0 on-ground=false
+entity 33 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=18 on-ground=false
+entity 33 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=0 on-ground=false
+entity 33 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 33 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 33 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 33 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 33 e21 1.3991431745171439 34.120000000000005 43.5 -0.4978291511499376 1.2800000000000005 0 on-ground=false
+entity 33 e22 21.679155244985104 37.12000000000001 43.5 0.875650684128492 1.2800000000000005 0 on-ground=false
+
+draws 34 entities level 14
+entity-order 34 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 34 e1 5.0625 7.799905845561071 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=33 pickup-delay=0 on-ground=false
+entity 34 e2 15.155325258264158 5.578471077760149 3.5 0.0013572716485166472 -0.6843237895375303 0 item=minecraft:stone count=1 age=33 pickup-delay=0 on-ground=false
+entity 34 e3 5.427500009536743 7.799905845561071 7.5 0 -0.12485200242996215 0 fuse=167 on-ground=false
+entity 34 e4 15.520325237755069 5.578471077760149 7.5 0.001357270776781452 -0.6843237895375303 0 fuse=167 on-ground=false
+entity 34 e5 5.1875 7.859842338904894 11.5 0 -0.15175496771629346 0 value=3 count=1 age=33 on-ground=false
+entity 34 e6 15.296528942744768 4.561153369505866 11.5 0.0014713489461626733 -0.6416844776177452 0 value=3 count=1 age=33 on-ground=false
+entity 34 e7 5.1875 8.944367919570897 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 34 e8 15.215514530631859 11.415093232400396 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 34 e9 5.427500009536743 7.929689684043886 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 34 e10 15.499430691427804 8.291885766249514 19.5 4.724456235845361E-4 -0.4483903197433049 0 on-ground=false
+entity 34 e11 5.427500009536743 7.929689684043886 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 34 e12 15.499430691427804 8.291885766249514 23.5 4.724456235845361E-4 -0.4483903197433049 0 on-ground=false
+entity 34 e13 5.625 7.745399928092958 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 34 e14 15.661740009052195 10.527599935531619 27.5 7.511176993644238E-5 -0.12740000247955321 0 on-ground=false
+entity 34 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=19 on-ground=false
+entity 34 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=1 on-ground=false
+entity 34 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 34 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 34 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 34 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 34 e21 0.8266396506947157 35.440000000000005 43.5 -0.5725035238224282 1.3200000000000005 0 on-ground=false
+entity 34 e22 22.68615353173287 38.44000000000001 43.5 1.0069982867477658 1.3200000000000005 0 on-ground=false
+
+draws 35 entities level 14
+entity-order 35 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 35 e1 5.0625 7.635053843131109 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=34 pickup-delay=0 on-ground=false
+entity 35 e2 15.156682529912676 4.854147288222618 3.5 0.0013301262414342164 -0.7098373137467797 0 item=minecraft:stone count=1 age=34 pickup-delay=0 on-ground=false
+entity 35 e3 5.427500009536743 7.635053843131109 7.5 0 -0.12485200242996215 0 fuse=166 on-ground=false
+entity 35 e4 15.52168250853185 4.854147288222618 7.5 0.001330125361245823 -0.7098373137467797 0 fuse=166 on-ground=false
+entity 35 e5 5.1875 7.6780873711886 11.5 0 -0.12485200485992436 0 value=3 count=1 age=34 on-ground=false
+entity 35 e6 15.298000291690931 3.8894688918881206 11.5 0.001441921995303174 -0.658250800876755 0 value=3 count=1 age=34 on-ground=false
+entity 35 e7 5.1875 8.816967917091343 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 35 e8 15.215514530631859 11.287693229920842 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 35 e9 5.427500009536743 7.768659681688311 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 35 e10 15.499903137051389 7.80349544650621 19.5 4.488233424053093E-4 -0.46397080375613964 0 on-ground=false
+entity 35 e11 5.427500009536743 7.768659681688311 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 35 e12 15.499903137051389 7.80349544650621 23.5 4.488233424053093E-4 -0.46397080375613964 0 on-ground=false
+entity 35 e13 5.625 7.577999925613405 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 35 e14 15.661807609643347 10.360199933052066 27.5 6.760059115199399E-5 -0.12740000247955321 0 on-ground=false
+entity 35 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=20 on-ground=false
+entity 35 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=2 on-ground=false
+entity 35 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 35 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 35 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 35 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 35 e21 0.16826059829892326 36.800000000000004 43.5 -0.6583790523957924 1.3600000000000005 0 on-ground=false
+entity 35 e22 23.844201561492802 39.80000000000001 43.5 1.1580480297599305 1.3600000000000005 0 on-ground=false
+
+draws 36 entities level 14
+entity-order 36 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 36 e1 5.0625 7.470201840701147 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=35 pickup-delay=0 on-ground=false
+entity 36 e2 15.15801265615411 4.1043099744758385 3.5 0.0013035237419756769 -0.7348405674718441 0 item=minecraft:stone count=1 age=35 pickup-delay=0 on-ground=false
+entity 36 e3 5.427500009536743 7.470201840701147 7.5 0 -0.12485200242996215 0 fuse=165 on-ground=false
+entity 36 e4 15.523012633893096 4.1043099744758385 7.5 0.0013035228540209064 -0.7348405674718441 0 fuse=165 on-ground=false
+entity 36 e5 5.1875 7.523235366328676 11.5 0 -0.15175496771629346 0 value=3 count=1 age=35 on-ground=false
+entity 36 e6 15.299442213686234 3.2012180910113655 11.5 0.00141308358289959 -0.6744857979865622 0 value=3 count=1 age=35 on-ground=false
+entity 36 e7 5.1875 8.68956791461179 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 36 e8 15.215514530631859 11.160293227441288 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 36 e9 5.427500009536743 7.607629679332735 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 36 e10 15.500351960393793 7.29952464275007 19.5 4.263821752850438E-4 -0.4787722635683327 0 on-ground=false
+entity 36 e11 5.427500009536743 7.607629679332735 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 36 e12 15.500351960393793 7.29952464275007 23.5 4.263821752850438E-4 -0.4787722635683327 0 on-ground=false
+entity 36 e13 5.625 7.4105999231338515 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 36 e14 15.661868450173772 10.192799930572512 27.5 6.0840530425070905E-5 -0.12740000247955321 0 on-ground=false
+entity 36 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=21 on-ground=false
+entity 36 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=3 on-ground=false
+entity 36 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 36 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 36 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 36 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 36 e21 -0.588875311956238 38.2 43.5 -0.7571359102551612 1.4000000000000006 0 on-ground=false
+entity 36 e22 25.175956795716722 41.20000000000001 43.5 1.33175523422392 1.4000000000000006 0 on-ground=false
+
+draws 37 entities level 14
+entity-order 37 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 37 e1 5.0625 7.3053498382711854 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=36 pickup-delay=0 on-ground=false
+entity 37 e2 15.159316179896086 3.3294694070039945 3.5 0.0012774532919989055 -0.7593437561224072 0 item=minecraft:stone count=1 age=36 pickup-delay=0 on-ground=false
+entity 37 e3 5.427500009536743 7.3053498382711854 7.5 0 -0.12485200242996215 0 fuse=164 on-ground=false
+entity 37 e4 15.524316156747117 3.3294694070039945 7.5 0.0012774523969404882 -0.7593437561224072 0 fuse=164 on-ground=false
+entity 37 e5 5.1875 7.341480398612383 11.5 0 -0.12485200485992436 0 value=3 count=1 age=36 on-ground=false
+entity 37 e6 15.300855297269134 2.4967322930248033 11.5 0.0013848219381940286 -0.6903960954638312 0 value=3 count=1 age=36 on-ground=false
+entity 37 e7 5.1875 8.562167912132235 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 37 e8 15.215514530631859 11.032893224961734 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 37 e9 5.427500009536743 7.44659967697716 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 37 e10 15.500778342569077 6.780752379181737 19.5 4.050630665207916E-4 -0.49283365038991606 0 on-ground=false
+entity 37 e11 5.427500009536743 7.44659967697716 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 37 e12 15.500778342569077 6.780752379181737 23.5 4.050630665207916E-4 -0.49283365038991606 0 on-ground=false
+entity 37 e13 5.625 7.243199920654298 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 37 e14 15.661923206649703 10.025399928092959 27.5 5.475647593201253E-5 -0.12740000247955321 0 on-ground=false
+entity 37 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=22 on-ground=false
+entity 37 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=4 on-ground=false
+entity 37 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 37 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 37 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 37 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 37 e21 -1.4595816087496734 39.64 43.5 -0.8707062967934354 1.4400000000000006 0 on-ground=false
+entity 37 e22 26.70747531507423 42.64000000000001 43.5 1.531518519357508 1.4400000000000006 0 on-ground=false
+
+draws 38 entities level 14
+entity-order 38 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 38 e1 5.0625 7.140497835841224 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=37 pickup-delay=0 on-ground=false
+entity 38 e2 15.160593633188086 2.5301256508815873 3.5 0.0012519042505244153 -0.7833568809999591 0 item=minecraft:stone count=1 age=37 pickup-delay=0 on-ground=false
+entity 38 e3 5.427500009536743 7.140497835841224 7.5 0 -0.12485200242996215 0 fuse=163 on-ground=false
+entity 38 e4 15.525593609144059 2.5301256508815873 7.5 0.0012519033490016784 -0.7833568809999591 0 fuse=163 on-ground=false
+entity 38 e5 5.1875 7.186628393752459 11.5 0 -0.15175496771629346 0 value=3 count=1 age=37 on-ground=false
+entity 38 e6 15.302240119207328 1.7763361975609722 11.5 0.0013571255258435304 -0.7059881872950197 0 value=3 count=1 age=37 on-ground=false
+entity 38 e7 5.1875 8.434767909652681 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 38 e8 15.215514530631859 10.90549322248218 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 38 e9 5.427500009536743 7.285569674621584 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 38 e10 15.501183405635599 6.247918728791821 19.5 3.84809913194752E-4 -0.5061919678704202 0 on-ground=false
+entity 38 e11 5.427500009536743 7.285569674621584 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 38 e12 15.501183405635599 6.247918728791821 23.5 3.84809913194752E-4 -0.5061919678704202 0 on-ground=false
+entity 38 e13 5.625 7.075799918174745 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 38 e14 15.661972487476737 9.857999925613406 27.5 4.928082703331516E-5 -0.12740000247955321 0 on-ground=false
+entity 38 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=23 on-ground=false
+entity 38 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=5 on-ground=false
+entity 38 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 38 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 38 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 38 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 38 e21 -2.4608938500621242 41.120000000000005 43.5 -1.0013122413124507 1.4800000000000006 0 on-ground=false
+entity 38 e22 28.468721612335365 44.12000000000001 43.5 1.761246297261134 1.4800000000000006 0 on-ground=false
+
+draws 39 entities level 14
+entity-order 39 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 39 e1 5.0625 6.975645833411262 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=38 pickup-delay=0 on-ground=false
+entity 39 e2 15.16184553743861 1.706768769881628 3.5 0.0012268661893921056 -0.80688974337996 0 item=minecraft:stone count=1 age=38 pickup-delay=0 on-ground=false
+entity 39 e3 5.427500009536743 6.975645833411262 7.5 0 -0.12485200242996215 0 fuse=162 on-ground=false
+entity 39 e4 15.52684551249306 1.706768769881628 7.5 0.001226865282021645 -0.80688974337996 0 fuse=162 on-ground=false
+entity 39 e5 5.1875 7.004873426036165 11.5 0 -0.12485200485992436 0 value=3 count=1 age=38 on-ground=false
+entity 39 e6 15.30359724473317 1.0403480102659524 11.5 0.001329983041211775 -0.7212684375869799 0 value=3 count=1 age=38 on-ground=false
+entity 39 e7 5.1875 8.307367907173127 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 39 e8 15.215514530631859 10.778093220002626 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 39 e9 5.427500009536743 7.124539672266009 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 39 e10 15.501568215548794 5.7017267609214 19.5 3.6556941753501437E-4 -0.5188823694768993 0 on-ground=false
+entity 39 e11 5.427500009536743 7.124539672266009 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 39 e12 15.501568215548794 5.7017267609214 23.5 3.6556941753501437E-4 -0.5188823694768993 0 on-ground=false
+entity 39 e13 5.625 6.908399915695192 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 39 e14 15.662016840219891 9.690599923133853 27.5 4.435274315503717E-5 -0.12740000247955321 0 on-ground=false
+entity 39 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=24 on-ground=false
+entity 39 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=6 on-ground=false
+entity 39 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 39 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 39 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 39 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 39 e21 -3.612402927571442 42.64000000000001 43.5 -1.1515090775093182 1.5200000000000007 0 on-ground=false
+entity 39 e22 30.49415485418567 45.640000000000015 43.5 2.025433241850304 1.5200000000000007 0 on-ground=false
+
+draws 40 entities level 14
+entity-order 40 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 40 e1 5.0625 6.8107938309813 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=39 pickup-delay=0 on-ground=false
+entity 40 e2 15.163072403628002 1.0 3.5 7.21397391904466E-4 0 0 item=minecraft:stone count=1 age=39 pickup-delay=0 on-ground=true
+entity 40 e3 5.427500009536743 6.8107938309813 7.5 0 -0.12485200242996215 0 fuse=161 on-ground=false
+entity 40 e4 15.52807237777508 1.0 7.5 8.416295834668484E-4 0 0 fuse=161 on-ground=true
+entity 40 e5 5.1875 6.850021421176241 11.5 0 -0.15175496771629346 0 value=3 count=1 age=39 on-ground=false
+entity 40 e6 15.304927227774382 1.0 11.5 7.820301068715051E-4 0.30050737503479197 0 value=3 count=1 age=39 on-ground=true
+entity 40 e7 5.1875 8.179967904693573 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 40 e8 15.215514530631859 10.650693217523072 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 40 e9 5.427500009536743 6.963509669910433 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 40 e10 15.50193378496633 5.142844391444501 19.5 3.4729094665826365E-4 -0.5309382510030543 0 on-ground=false
+entity 40 e11 5.427500009536743 6.963509669910433 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 40 e12 15.50193378496633 5.142844391444501 23.5 3.4729094665826365E-4 -0.5309382510030543 0 on-ground=false
+entity 40 e13 5.625 6.740999913215639 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 40 e14 15.662056757687674 9.5231999206543 27.5 3.991746778208165E-5 -0.12740000247955321 0 on-ground=false
+entity 40 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=25 on-ground=false
+entity 40 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=7 on-ground=false
+entity 40 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 40 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 40 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 40 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 40 e21 -4.936638366707158 44.20000000000001 43.5 -1.3242354391357158 1.5600000000000007 0 on-ground=false
+entity 40 e22 32.82340308231352 47.20000000000002 43.5 2.3292482281278493 1.5600000000000007 0 on-ground=false
+
+draws 41 entities level 14
+entity-order 41 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 41 e1 5.0625 6.645941828551338 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=40 pickup-delay=0 on-ground=false
+entity 41 e2 15.163072403628002 1.0 3.5 7.21397391904466E-4 -0.04 0 item=minecraft:stone count=1 age=40 pickup-delay=0 on-ground=true
+entity 41 e3 5.427500009536743 6.645941828551338 7.5 0 -0.12485200242996215 0 fuse=160 on-ground=false
+entity 41 e4 15.528914007358548 1.0 7.5 5.77357894258258E-4 0 0 fuse=160 on-ground=true
+entity 41 e5 5.1875 6.668266453459948 11.5 0 -0.12485200485992436 0 value=3 count=1 age=40 on-ground=false
+entity 41 e6 15.305709257881253 1.270507375034792 11.5 7.663895196501155E-4 0.26509723269361485 0 value=3 count=1 age=40 on-ground=false
+entity 41 e7 5.1875 8.052567902214019 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 41 e8 15.215514530631859 10.523293215043518 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 41 e9 5.427500009536743 6.802479667554858 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 41 e10 15.502281075912988 4.571906140441447 19.5 3.2992639932535043E-4 -0.5423913384529016 0 on-ground=false
+entity 41 e11 5.427500009536743 6.802479667554858 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 41 e12 15.502281075912988 4.571906140441447 23.5 3.2992639932535043E-4 -0.5423913384529016 0 on-ground=false
+entity 41 e13 5.625 6.573599910736085 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 41 e14 15.662092683407726 9.355799918174746 27.5 3.592572005216689E-5 -0.12740000247955321 0 on-ground=false
+entity 41 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=26 on-ground=false
+entity 41 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=8 on-ground=false
+entity 41 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 41 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 41 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 41 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 41 e21 -6.459509121713231 45.80000000000001 43.5 -1.5228707550060732 1.6000000000000008 0 on-ground=false
+entity 41 e22 35.50203854466054 48.80000000000002 43.5 2.6786354623470263 1.6000000000000008 0 on-ground=false
+
+draws 42 entities level 14
+entity-order 42 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 42 e1 5.0625 6.4810898261213765 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=41 pickup-delay=0 on-ground=false
+entity 42 e2 15.163072403628002 1.0 3.5 7.21397391904466E-4 -0.08 0 item=minecraft:stone count=1 age=41 pickup-delay=0 on-ground=true
+entity 42 e3 5.427500009536743 6.4810898261213765 7.5 0 -0.12485200242996215 0 fuse=159 on-ground=false
+entity 42 e4 15.529491365252806 1.0 7.5 3.960675154611649E-4 0 0 fuse=159 on-ground=true
+entity 42 e5 5.1875 6.513414448600024 11.5 0 -0.15175496771629346 0 value=3 count=1 age=41 on-ground=false
+entity 42 e6 15.306475647400903 1.5056046077284069 11.5 7.510617438748332E-4 0.2303952925238664 0 value=3 count=1 age=41 on-ground=false
+entity 42 e7 5.1875 7.925167899734466 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 42 e8 15.215514530631859 10.395893212563964 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 42 e9 5.427500009536743 6.641449665199282 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 42 e10 15.502611002312314 3.9895148019885456 19.5 3.134300793590829E-4 -0.5532717715302565 0 on-ground=false
+entity 42 e11 5.427500009536743 6.641449665199282 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 42 e12 15.502611002312314 3.9895148019885456 23.5 3.134300793590829E-4 -0.5532717715302565 0 on-ground=false
+entity 42 e13 5.625 6.406199908256532 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 42 e14 15.662125016554917 9.188399915695193 27.5 3.2333147190414286E-5 -0.12740000247955321 0 on-ground=false
+entity 42 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=27 on-ground=false
+entity 42 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=9 on-ground=false
+entity 42 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 42 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 42 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 42 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 42 e21 -8.210810489970216 47.44000000000001 43.5 -1.751301368256984 1.6400000000000008 0 on-ground=false
+entity 42 e22 38.58246932635962 50.44000000000002 43.5 3.08043078169908 1.6400000000000008 0 on-ground=false
+
+draws 43 entities level 14
+entity-order 43 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 43 e1 5.0625 6.316237823691415 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=42 pickup-delay=0 on-ground=false
+entity 43 e2 15.163793801019906 1.0 3.5 4.2418170909447225E-4 0 0 item=minecraft:stone count=1 age=42 pickup-delay=0 on-ground=true
+entity 43 e3 5.427500009536743 6.316237823691415 7.5 0 -0.12485200242996215 0 fuse=158 on-ground=false
+entity 43 e4 15.529887432768268 1.0 7.5 2.717023156063591E-4 0 0 fuse=158 on-ground=true
+entity 43 e5 5.1875 6.33165948088373 11.5 0 -0.12485200485992436 0 value=3 count=1 age=42 on-ground=false
+entity 43 e6 15.307226709144778 1.7059999002522732 11.5 7.360405233227024E-4 0.19638739049562595 0 value=3 count=1 age=42 on-ground=false
+entity 43 e7 5.1875 7.7977678972549125 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 43 e8 15.215514530631859 10.26849321008441 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 43 e9 5.427500009536743 6.4804196628437065 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 43 e10 15.502924432391673 3.396243030458289 19.5 2.9775857539112875E-4 -0.5636081829537437 0 on-ground=false
+entity 43 e11 5.427500009536743 6.4804196628437065 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 43 e12 15.502924432391673 3.396243030458289 23.5 2.9775857539112875E-4 -0.5636081829537437 0 on-ground=false
+entity 43 e13 5.625 6.238799905776979 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 43 e14 15.662154116386617 9.02099991321564 27.5 2.9099831700490556E-5 -0.12740000247955321 0 on-ground=false
+entity 43 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=28 on-ground=false
+entity 43 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=10 on-ground=false
+entity 43 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 43 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 43 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 43 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 43 e21 -10.224807063465747 49.12000000000001 43.5 -2.0139965734955316 1.6800000000000008 0 on-ground=false
+entity 43 e22 42.12496472531356 52.12000000000002 43.5 3.5424953989539416 1.6800000000000008 0 on-ground=false
+
+draws 44 entities level 14
+entity-order 44 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 44 e1 5.0625 6.151385821261453 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=43 pickup-delay=0 on-ground=false
+entity 44 e2 15.163793801019906 1.0 3.5 4.2418170909447225E-4 -0.04 0 item=minecraft:stone count=1 age=43 pickup-delay=0 on-ground=true
+entity 44 e3 5.427500009536743 6.151385821261453 7.5 0 -0.12485200242996215 0 fuse=157 on-ground=false
+entity 44 e4 15.529887432768268 1.0 7.5 1.8638778850596234E-4 0 0 fuse=157 on-ground=true
+entity 44 e5 5.1875 6.176807476023806 11.5 0 -0.15175496771629346 0 value=3 count=1 age=43 on-ground=false
+entity 44 e6 15.307962749668102 1.8723872907478991 11.5 7.213197268951073E-4 0.16305964585930105 0 value=3 count=1 age=43 on-ground=false
+entity 44 e7 5.1875 7.670367894775359 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 44 e8 15.215514530631859 10.141093207604856 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 44 e9 5.427500009536743 6.319389660488131 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 44 e10 15.503222190967064 2.7926348475045453 19.5 2.828706466215723E-4 -0.5734277738060566 0 on-ground=false
+entity 44 e11 5.427500009536743 6.319389660488131 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 44 e12 15.503222190967064 2.7926348475045453 23.5 2.828706466215723E-4 -0.5734277738060566 0 on-ground=false
+entity 44 e13 5.625 6.071399903297426 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 44 e14 15.662180306234454 8.853599910736087 27.5 2.618984783664745E-5 -0.12740000247955321 0 on-ground=false
+entity 44 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=29 on-ground=false
+entity 44 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=11 on-ground=false
+entity 44 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 44 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 44 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 44 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 44 e21 -12.540903122985608 50.84000000000001 43.5 -2.316096059519861 1.7200000000000009 0 on-ground=false
+entity 44 e22 46.198834434110594 53.84000000000002 43.5 4.073869708797033 1.7200000000000009 0 on-ground=false
+
+draws 45 entities level 14
+entity-order 45 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21 e22
+entity 45 e1 5.0625 5.986533818831491 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=44 pickup-delay=0 on-ground=false
+entity 45 e2 15.163793801019906 1.0 3.5 4.2418170909447225E-4 -0.08 0 item=minecraft:stone count=1 age=44 pickup-delay=0 on-ground=true
+entity 45 e3 5.427500009536743 5.986533818831491 7.5 0 -0.12485200242996215 0 fuse=156 on-ground=false
+entity 45 e4 15.529887432768268 1.0 7.5 1.2786202291509014E-4 0 0 fuse=156 on-ground=true
+entity 45 e5 5.1875 5.995052508307513 11.5 0 -0.12485200485992436 0 value=3 count=1 age=44 on-ground=false
+entity 45 e6 15.308684069394996 2.0054469366072003 11.5 7.06893346115287E-4 0.13039845548002638 0 value=3 count=1 age=44 on-ground=false
+entity 45 e7 5.1875 7.542967892295806 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 45 e8 15.215514530631859 10.013693205125302 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 45 e9 5.427500009536743 6.1583596581325555 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 45 e10 15.503505061613685 2.1792070736984885 19.5 2.687271142904937E-4 -0.5827563851157538 0 on-ground=false
+entity 45 e11 5.427500009536743 6.1583596581325555 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 45 e12 15.503505061613685 2.1792070736984885 23.5 2.687271142904937E-4 -0.5827563851157538 0 on-ground=false
+entity 45 e13 5.625 5.9039999008178725 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 45 e14 15.662203877096882 8.686199908256533 27.5 2.3570862428568074E-5 -0.12740000247955321 0 on-ground=false
+entity 45 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=30 on-ground=false
+entity 45 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=12 on-ground=false
+entity 45 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 45 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 45 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 45 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 45 e21 -15.204413591433447 52.60000000000001 43.5 -2.66351046844784 1.760000000000001 0 on-ground=false
+entity 45 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false
+
+draws 46 entities level 14
+entity-order 46 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20 e21
+entity 46 e1 5.0625 5.821681816401529 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=45 pickup-delay=0 on-ground=false
+entity 46 e2 15.163793801019906 1.0 3.5 4.2418170909447225E-4 -0.12 0 item=minecraft:stone count=1 age=45 pickup-delay=0 on-ground=true
+entity 46 e3 5.427500009536743 5.821681816401529 7.5 0 -0.12485200242996215 0 fuse=155 on-ground=false
+entity 46 e4 15.529887432768268 1.0 7.5 8.771334771975184E-5 0 0 fuse=155 on-ground=true
+entity 46 e5 5.1875 5.840200503447589 11.5 0 -0.15175496771629346 0 value=3 count=1 age=45 on-ground=false
+entity 46 e6 15.30939096274111 2.1058453920872267 11.5 6.927554926759019E-4 0.09839048828537442 0 value=3 count=1 age=45 on-ground=false
+entity 46 e7 5.1875 7.415567889816253 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 46 e8 15.215514530631859 9.886293202645748 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 46 e9 5.427500009536743 5.99732965577698 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 46 e10 15.503773788727976 1.5564506885827347 19.5 2.55290758575969E-4 -0.5916185658599661 0 on-ground=false
+entity 46 e11 5.427500009536743 5.99732965577698 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 46 e12 15.503773788727976 1.5564506885827347 23.5 2.55290758575969E-4 -0.5916185658599661 0 on-ground=false
+entity 46 e13 5.625 5.736599898338319 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 46 e14 15.662225090872505 8.51879990577698 27.5 2.1213775623738113E-5 -0.12740000247955321 0 on-ground=false
+entity 46 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=31 on-ground=false
+entity 46 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=13 on-ground=false
+entity 46 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 46 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 46 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 46 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 46 e21 -18.267450630148463 54.40000000000001 43.5 -3.063037038715016 1.800000000000001 0 on-ground=false
+entity 46 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false
+
+draws 47 entities level 14
+entity-order 47 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 47 e1 5.0625 5.656829813971568 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=46 pickup-delay=0 on-ground=false
+entity 47 e2 15.164217982729001 1.0 3.5 2.4941887002848416E-4 0 0 item=minecraft:stone count=1 age=46 pickup-delay=0 on-ground=true
+entity 47 e3 5.427500009536743 5.656829813971568 7.5 0 -0.12485200242996215 0 fuse=154 on-ground=false
+entity 47 e4 15.529887432768268 1.0 7.5 6.017135653574975E-5 0 0 fuse=154 on-ground=true
+entity 47 e5 5.1875 5.658445535731295 11.5 0 -0.12485200485992436 0 value=3 count=1 age=46 on-ground=false
+entity 47 e6 15.310083718233786 2.174235880372601 11.5 6.789003960356463E-4 0.06702267982411197 0 value=3 count=1 age=46 on-ground=false
+entity 47 e7 5.1875 7.2881678873367 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 47 e8 15.215514530631859 9.758893200166193 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 47 e9 5.427500009536743 5.836299653421404 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 47 e10 15.504029079486552 1.0 19.5 2.55290758575969E-4 0 0 on-ground=true
+entity 47 e11 5.427500009536743 5.836299653421404 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 47 e12 15.504029079486552 1.0 23.5 2.55290758575969E-4 0 0 on-ground=true
+entity 47 e13 5.625 5.569199895858766 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 47 e14 15.662244183270062 8.351399903297427 27.5 1.909239755558848E-5 -0.12740000247955321 0 on-ground=false
+entity 47 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=32 on-ground=false
+entity 47 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=14 on-ground=false
+entity 47 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 47 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 47 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 47 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 47 e21 -18.267450630148463 54.40000000000001 43.5 -3.063037038715016 1.800000000000001 0 on-ground=false
+entity 47 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false
+
+draws 48 entities level 14
+entity-order 48 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 48 e1 5.0625 5.491977811541606 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=47 pickup-delay=0 on-ground=false
+entity 48 e2 15.164217982729001 1.0 3.5 2.4941887002848416E-4 -0.04 0 item=minecraft:stone count=1 age=47 pickup-delay=0 on-ground=true
+entity 48 e3 5.427500009536743 5.491977811541606 7.5 0 -0.12485200242996215 0 fuse=153 on-ground=false
+entity 48 e4 15.529887432768268 1.0 7.5 4.127755058352433E-5 0 0 fuse=153 on-ground=true
+entity 48 e5 5.1875 5.503593530871371 11.5 0 -0.15175496771629346 0 value=3 count=1 age=47 on-ground=false
+entity 48 e6 15.310762618629822 2.211258560196713 11.5 6.653224010639307E-4 0.03628222693378132 0 value=3 count=1 age=47 on-ground=false
+entity 48 e7 5.1875 7.1607678848571465 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 48 e8 15.215514530631859 9.63149319768664 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 48 e9 5.427500009536743 5.675269651065829 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 48 e10 15.504029079486552 1.0 19.5 1.276453792879845E-4 0 0 on-ground=true
+entity 48 e11 5.427500009536743 5.675269651065829 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 48 e12 15.504029079486552 1.0 23.5 1.276453792879845E-4 0 0 on-ground=true
+entity 48 e13 5.625 5.401799893379213 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 48 e14 15.662261366427407 8.183999900817874 27.5 1.71831573448314E-5 -0.12740000247955321 0 on-ground=false
+entity 48 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=33 on-ground=false
+entity 48 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=15 on-ground=false
+entity 48 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 48 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 48 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 48 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 48 e21 -18.267450630148463 54.40000000000001 43.5 -3.063037038715016 1.800000000000001 0 on-ground=false
+entity 48 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false
+
+draws 49 entities level 14
+entity-order 49 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 49 e1 5.0625 5.327125809111644 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=48 pickup-delay=0 on-ground=false
+entity 49 e2 15.164217982729001 1.0 3.5 2.4941887002848416E-4 -0.08 0 item=minecraft:stone count=1 age=48 pickup-delay=0 on-ground=true
+entity 49 e3 5.427500009536743 5.327125809111644 7.5 0 -0.12485200242996215 0 fuse=152 on-ground=false
+entity 49 e4 15.529887432768268 1.0 7.5 2.8316399700297685E-5 0 0 fuse=152 on-ground=true
+entity 49 e5 5.1875 5.321838563155078 11.5 0 -0.12485200485992436 0 value=3 count=1 age=48 on-ground=false
+entity 49 e6 15.311427941030885 2.217540787130494 11.5 6.520159657326699E-4 0.006156582514929661 0 value=3 count=1 age=48 on-ground=false
+entity 49 e7 5.1875 7.033367882377593 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 49 e8 15.215514530631859 9.504093195207085 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 49 e9 5.427500009536743 5.514239648710253 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 49 e10 15.504029079486552 1.0 19.5 6.382268964399225E-5 0 0 on-ground=true
+entity 49 e11 5.427500009536743 5.514239648710253 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 49 e12 15.504029079486552 1.0 23.5 6.382268964399225E-5 0 0 on-ground=true
+entity 49 e13 5.625 5.23439989089966 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 49 e14 15.662276831268608 8.01659989833832 27.5 1.5464841200669864E-5 -0.12740000247955321 0 on-ground=false
+entity 49 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=34 on-ground=false
+entity 49 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=16 on-ground=false
+entity 49 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 49 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 49 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 49 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 49 e21 -18.267450630148463 54.40000000000001 43.5 -3.063037038715016 1.800000000000001 0 on-ground=false
+entity 49 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false
+
+draws 50 entities level 14
+entity-order 50 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 50 e1 5.0625 5.162273806681682 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=49 pickup-delay=0 on-ground=false
+entity 50 e2 15.164217982729001 1.0 3.5 2.4941887002848416E-4 -0.12 0 item=minecraft:stone count=1 age=49 pickup-delay=0 on-ground=true
+entity 50 e3 5.427500009536743 5.162273806681682 7.5 0 -0.12485200242996215 0 fuse=151 on-ground=false
+entity 50 e4 15.529887432768268 1.0 7.5 1.942505019440421E-5 0 0 fuse=151 on-ground=true
+entity 50 e5 5.1875 5.166986558295154 11.5 0 -0.15175496771629346 0 value=3 count=1 age=49 on-ground=false
+entity 50 e6 15.312079956996618 2.193697369645424 11.5 6.38975658854234E-4 -0.023366549590146026 0 value=3 count=1 age=49 on-ground=false
+entity 50 e7 5.1875 6.90596787989804 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 50 e8 15.215514530631859 9.376693192727531 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 50 e9 5.427500009536743 5.353209646354678 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 50 e10 15.504029079486552 1.0 19.5 3.1911344821996125E-5 0 0 on-ground=true
+entity 50 e11 5.427500009536743 5.353209646354678 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 50 e12 15.504029079486552 1.0 23.5 3.1911344821996125E-5 0 0 on-ground=true
+entity 50 e13 5.625 5.066999888420106 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 50 e14 15.66229074962532 7.849199895858767 27.5 1.3918356711892332E-5 -0.12740000247955321 0 on-ground=false
+entity 50 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=35 on-ground=false
+entity 50 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=17 on-ground=false
+entity 50 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 50 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 50 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 50 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 50 e21 -18.267450630148463 54.40000000000001 43.5 -3.063037038715016 1.800000000000001 0 on-ground=false
+entity 50 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false
+
+draws 51 entities level 14
+entity-order 51 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 51 e1 5.0625 4.9974218042517204 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=50 pickup-delay=0 on-ground=false
+entity 51 e2 15.164217982729001 1.0 3.5 1.4665831032433963E-4 0 0 item=minecraft:stone count=1 age=50 pickup-delay=0 on-ground=true
+entity 51 e3 5.427500009536743 4.9974218042517204 7.5 0 -0.12485200242996215 0 fuse=150 on-ground=false
+entity 51 e4 15.529887432768268 1.0 7.5 1.3325584433361286E-5 0 0 fuse=150 on-ground=true
+entity 51 e5 5.1875 4.98523159057886 11.5 0 -0.12485200485992436 0 value=3 count=1 age=50 on-ground=false
+entity 51 e6 15.312718932655471 2.140330820055278 11.5 6.261961578646429E-4 -0.05229921961622926 0 value=3 count=1 age=50 on-ground=false
+entity 51 e7 5.1875 6.778567877418487 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 51 e8 15.215514530631859 9.249293190247977 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 51 e9 5.427500009536743 5.192179643999102 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 51 e10 15.504029079486552 1.0 19.5 1.5955672410998062E-5 0 0 on-ground=true
+entity 51 e11 5.427500009536743 5.192179643999102 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 51 e12 15.504029079486552 1.0 23.5 1.5955672410998062E-5 0 0 on-ground=true
+entity 51 e13 5.625 4.899599885940553 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 51 e14 15.66230327614603 7.681799893379214 27.5 1.2526520708863616E-5 -0.12740000247955321 0 on-ground=false
+entity 51 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=36 on-ground=false
+entity 51 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=18 on-ground=false
+entity 51 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 51 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 51 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 51 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 51 e21 -18.267450630148463 54.40000000000001 43.5 -3.063037038715016 1.800000000000001 0 on-ground=false
+entity 51 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false
+
+draws 52 entities level 14
+entity-order 52 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 52 e1 5.0625 4.832569801821759 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=51 pickup-delay=0 on-ground=false
+entity 52 e2 15.164217982729001 1.0 3.5 1.4665831032433963E-4 -0.04 0 item=minecraft:stone count=1 age=51 pickup-delay=0 on-ground=true
+entity 52 e3 5.427500009536743 4.832569801821759 7.5 0 -0.12485200242996215 0 fuse=149 on-ground=false
+entity 52 e4 15.529887432768268 1.0 7.5 9.141350921285843E-6 0 0 fuse=149 on-ground=true
+entity 52 e5 5.1875 4.830379585718936 11.5 0 -0.15175496771629346 0 value=3 count=1 age=51 on-ground=false
+entity 52 e6 15.313345128813337 2.058031600439049 11.5 6.136722466510939E-4 -0.08065323679363773 0 value=3 count=1 age=51 on-ground=false
+entity 52 e7 5.1875 6.651167874938934 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 52 e8 15.215514530631859 9.121893187768423 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 52 e9 5.427500009536743 5.031149641643527 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 52 e10 15.504029079486552 1.0 19.5 7.977836205499031E-6 0 0 on-ground=true
+entity 52 e11 5.427500009536743 5.031149641643527 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 52 e12 15.504029079486552 1.0 23.5 7.977836205499031E-6 0 0 on-ground=true
+entity 52 e13 5.625 4.732199883461 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 52 e14 15.662314550014369 7.514399890899661 27.5 1.1273868339321727E-5 -0.12740000247955321 0 on-ground=false
+entity 52 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=37 on-ground=false
+entity 52 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=19 on-ground=false
+entity 52 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 52 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 52 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 52 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 52 e21 -18.267450630148463 54.40000000000001 43.5 -3.063037038715016 1.800000000000001 0 on-ground=false
+entity 52 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false
+
+draws 53 entities level 14
+entity-order 53 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 53 e1 5.0625 4.667717799391797 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=52 pickup-delay=0 on-ground=false
+entity 53 e2 15.164217982729001 1.0 3.5 1.4665831032433963E-4 -0.08 0 item=minecraft:stone count=1 age=52 pickup-delay=0 on-ground=true
+entity 53 e3 5.427500009536743 4.667717799391797 7.5 0 -0.12485200242996215 0 fuse=148 on-ground=false
+entity 53 e4 15.529887432768268 1.0 7.5 6.270966732002087E-6 0 0 fuse=148 on-ground=true
+entity 53 e5 5.1875 4.648624618002643 11.5 0 -0.12485200485992436 0 value=3 count=1 age=52 on-ground=false
+entity 53 e6 15.313958801059988 1.9473783636454112 11.5 6.013988134229411E-4 -0.10844017416830797 0 value=3 count=1 age=52 on-ground=false
+entity 53 e7 5.1875 6.523767872459381 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 53 e8 15.215514530631859 8.994493185288869 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 53 e9 5.427500009536743 4.870119639287951 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 53 e10 15.504029079486552 1.0 19.5 3.988918102749516E-6 0 0 on-ground=true
+entity 53 e11 5.427500009536743 4.870119639287951 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 53 e12 15.504029079486552 1.0 23.5 3.988918102749516E-6 0 0 on-ground=true
+entity 53 e13 5.625 4.564799880981447 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 53 e14 15.662324696495606 7.3469998884201075 27.5 1.0146481236599587E-5 -0.12740000247955321 0 on-ground=false
+entity 53 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=38 on-ground=false
+entity 53 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=20 on-ground=false
+entity 53 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 53 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 53 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 53 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 53 e21 -18.267450630148463 54.40000000000001 43.5 -3.063037038715016 1.800000000000001 0 on-ground=false
+entity 53 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false
+
+draws 54 entities level 14
+entity-order 54 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 54 e1 5.0625 4.502865796961835 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=53 pickup-delay=0 on-ground=false
+entity 54 e2 15.164217982729001 1.0 3.5 1.4665831032433963E-4 -0.12 0 item=minecraft:stone count=1 age=53 pickup-delay=0 on-ground=true
+entity 54 e3 5.427500009536743 4.502865796961835 7.5 0 -0.12485200242996215 0 fuse=147 on-ground=false
+entity 54 e4 15.529887432768268 1.0 7.5 4.3018831781534316E-6 0 0 fuse=147 on-ground=true
+entity 54 e5 5.1875 4.493772613142719 11.5 0 -0.15175496771629346 0 value=3 count=1 age=53 on-ground=false
+entity 54 e6 15.31456019987341 1.8089381894771033 11.5 5.893708486252544E-4 -0.13567137332547857 0 value=3 count=1 age=53 on-ground=false
+entity 54 e7 5.1875 6.396367869979827 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 54 e8 15.215514530631859 8.867093182809315 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 54 e9 5.427500009536743 4.709089636932376 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 54 e10 15.504029079486552 1.0 19.5 1.994459051374758E-6 0 0 on-ground=true
+entity 54 e11 5.427500009536743 4.709089636932376 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 54 e12 15.504029079486552 1.0 23.5 1.994459051374758E-6 0 0 on-ground=true
+entity 54 e13 5.625 4.3973998785018935 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 54 e14 15.662333828328476 7.179599885940554 27.5 9.131832871028664E-6 -0.12740000247955321 0 on-ground=false
+entity 54 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=39 on-ground=false
+entity 54 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=21 on-ground=false
+entity 54 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 54 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 54 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 54 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 54 e21 -18.267450630148463 54.40000000000001 43.5 -3.063037038715016 1.800000000000001 0 on-ground=false
+entity 54 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false
+
+draws 55 entities level 14
+entity-order 55 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 55 e1 5.0625 4.338013794531873 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=54 pickup-delay=0 on-ground=false
+entity 55 e2 15.164217982729001 1.0 3.5 8.623509514229606E-5 0 0 item=minecraft:stone count=1 age=54 pickup-delay=0 on-ground=true
+entity 55 e3 5.427500009536743 4.338013794531873 7.5 0 -0.12485200242996215 0 fuse=146 on-ground=false
+entity 55 e4 15.529887432768268 1.0 7.5 2.951091860213254E-6 0 0 fuse=146 on-ground=true
+entity 55 e5 5.1875 4.312017645426425 11.5 0 -0.12485200485992436 0 value=3 count=1 age=54 on-ground=false
+entity 55 e6 15.315149570722035 1.6432668161516246 11.5 5.77583442894106E-4 -0.16235794901889966 0 value=3 count=1 age=54 on-ground=false
+entity 55 e7 5.1875 6.268967867500274 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 55 e8 15.215514530631859 8.73969318032976 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 55 e9 5.427500009536743 4.5480596345768 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 55 e10 15.504029079486552 1.0 19.5 9.97229525687379E-7 0 0 on-ground=true
+entity 55 e11 5.427500009536743 4.5480596345768 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 55 e12 15.504029079486552 1.0 23.5 9.97229525687379E-7 0 0 on-ground=true
+entity 55 e13 5.625 4.22999987602234 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 55 e14 15.662342046977843 7.012199883461001 27.5 8.218649366205937E-6 -0.12740000247955321 0 on-ground=false
+entity 55 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=40 on-ground=false
+entity 55 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=22 on-ground=false
+entity 55 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 55 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 55 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 55 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 55 e21 -18.267450630148463 54.40000000000001 43.5 -3.063037038715016 1.800000000000001 0 on-ground=false
+entity 55 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false
+
+draws 56 entities level 14
+entity-order 56 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 56 e1 5.0625 4.1731617921019115 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=55 pickup-delay=0 on-ground=false
+entity 56 e2 15.164217982729001 1.0 3.5 8.623509514229606E-5 -0.04 0 item=minecraft:stone count=1 age=55 pickup-delay=0 on-ground=true
+entity 56 e3 5.427500009536743 4.1731617921019115 7.5 0 -0.12485200242996215 0 fuse=145 on-ground=false
+entity 56 e4 15.529887432768268 1.0 7.5 2.024449016106292E-6 0 0 fuse=145 on-ground=true
+entity 56 e5 5.1875 4.157165640566501 11.5 0 -0.15175496771629346 0 value=3 count=1 age=55 on-ground=false
+entity 56 e6 15.315727154164929 1.450908867132725 11.5 5.660317850527539E-4 -0.18851079370745838 0 value=3 count=1 age=55 on-ground=false
+entity 56 e7 5.1875 6.141567865020721 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 56 e8 15.215514530631859 8.612293177850207 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 56 e9 5.427500009536743 4.387029632221225 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 56 e10 15.504029079486552 1.0 19.5 4.986147628436894E-7 0 0 on-ground=true
+entity 56 e11 5.427500009536743 4.387029632221225 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 56 e12 15.504029079486552 1.0 23.5 4.986147628436894E-7 0 0 on-ground=true
+entity 56 e13 5.625 4.062599873542787 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 56 e14 15.662349443762077 6.844799880981448 27.5 7.396784233637473E-6 -0.12740000247955321 0 on-ground=false
+entity 56 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=41 on-ground=false
+entity 56 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=23 on-ground=false
+entity 56 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 56 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 56 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 56 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 56 e21 -18.267450630148463 54.40000000000001 43.5 -3.063037038715016 1.800000000000001 0 on-ground=false
+entity 56 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false
+
+draws 57 entities level 14
+entity-order 57 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 57 e1 5.0625 4.00830978967195 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=56 pickup-delay=0 on-ground=false
+entity 57 e2 15.164217982729001 1.0 3.5 8.623509514229606E-5 -0.08 0 item=minecraft:stone count=1 age=56 pickup-delay=0 on-ground=true
+entity 57 e3 5.427500009536743 4.00830978967195 7.5 0 -0.12485200242996215 0 fuse=144 on-ground=false
+entity 57 e4 15.529887432768268 1.0 7.5 1.3887720250489162E-6 0 0 fuse=144 on-ground=true
+entity 57 e5 5.1875 3.9754106728502077 11.5 0 -0.12485200485992436 0 value=3 count=1 age=56 on-ground=false
+entity 57 e6 15.31629318594998 1.2323980734252666 11.5 5.547111601478982E-4 -0.21414058200107186 0 value=3 count=1 age=56 on-ground=false
+entity 57 e7 5.1875 6.014167862541168 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 57 e8 15.215514530631859 8.484893175370653 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 57 e9 5.427500009536743 4.225999629865649 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 57 e10 15.504029079486552 1.0 19.5 2.493073814218447E-7 0 0 on-ground=true
+entity 57 e11 5.427500009536743 4.225999629865649 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 57 e12 15.504029079486552 1.0 23.5 2.493073814218447E-7 0 0 on-ground=true
+entity 57 e13 5.625 3.895199871063234 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 57 e14 15.662356100867711 6.677399878501895 27.5 6.657105633920647E-6 -0.12740000247955321 0 on-ground=false
+entity 57 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=42 on-ground=false
+entity 57 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=24 on-ground=false
+entity 57 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 57 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 57 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 57 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 57 e21 -18.267450630148463 54.40000000000001 43.5 -3.063037038715016 1.800000000000001 0 on-ground=false
+entity 57 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false
+
+draws 58 entities level 14
+entity-order 58 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 58 e1 5.0625 3.8434577872419875 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=57 pickup-delay=0 on-ground=false
+entity 58 e2 15.164217982729001 1.0 3.5 8.623509514229606E-5 -0.12 0 item=minecraft:stone count=1 age=57 pickup-delay=0 on-ground=true
+entity 58 e3 5.427500009536743 3.8434577872419875 7.5 0 -0.12485200242996215 0 fuse=143 on-ground=false
+entity 58 e4 15.529887432768268 1.0 7.5 9.526976091835564E-7 0 0 fuse=143 on-ground=true
+entity 58 e5 5.1875 3.820558667990283 11.5 0 -0.15175496771629346 0 value=3 count=1 age=57 on-ground=false
+entity 58 e6 15.31684789711013 1.0 11.5 3.261701949658189E-4 0.09765623280042875 0 value=3 count=1 age=57 on-ground=true
+entity 58 e7 5.1875 5.886767860061615 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 58 e8 15.215514530631859 8.357493172891099 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 58 e9 5.427500009536743 4.064969627510074 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 58 e10 15.504029079486552 1.0 19.5 1.2465369071092236E-7 0 0 on-ground=true
+entity 58 e11 5.427500009536743 4.064969627510074 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 58 e12 15.504029079486552 1.0 23.5 1.2465369071092236E-7 0 0 on-ground=true
+entity 58 e13 5.625 3.7277998685836806 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 58 e14 15.662362092262624 6.509999876022341 27.5 5.991394911810815E-6 -0.12740000247955321 0 on-ground=false
+entity 58 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=43 on-ground=false
+entity 58 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=25 on-ground=false
+entity 58 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 58 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 58 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 58 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 58 e21 -18.267450630148463 54.40000000000001 43.5 -3.063037038715016 1.800000000000001 0 on-ground=false
+entity 58 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false
+
+draws 59 entities level 14
+entity-order 59 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 59 e1 5.0625 3.6786057848120253 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=58 pickup-delay=0 on-ground=false
+entity 59 e2 15.164217982729001 1.0 3.5 5.07062410425622E-5 0 0 item=minecraft:stone count=1 age=58 pickup-delay=0 on-ground=true
+entity 59 e3 5.427500009536743 3.6786057848120253 7.5 0 -0.12485200242996215 0 fuse=142 on-ground=false
+entity 59 e4 15.529887432768268 1.0 7.5 6.535505598999197E-7 0 0 fuse=142 on-ground=true
+entity 59 e5 5.1875 3.6388037002739897 11.5 0 -0.12485200485992436 0 value=3 count=1 age=58 on-ground=false
+entity 59 e6 15.317174067305094 1.0676562328004287 11.5 3.196467972877053E-4 0.06630310943486041 0 value=3 count=1 age=58 on-ground=false
+entity 59 e7 5.1875 5.7593678575820615 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 59 e8 15.215514530631859 8.230093170411545 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 59 e9 5.427500009536743 3.903939625154498 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 59 e10 15.504029079486552 1.0 19.5 6.232684535546118E-8 0 0 on-ground=true
+entity 59 e11 5.427500009536743 3.903939625154498 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 59 e12 15.504029079486552 1.0 23.5 6.232684535546118E-8 0 0 on-ground=true
+entity 59 e13 5.625 3.5603998661041274 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 59 e14 15.662367484517901 6.342599873542788 27.5 5.392255277783747E-6 -0.12740000247955321 0 on-ground=false
+entity 59 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=44 on-ground=false
+entity 59 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=26 on-ground=false
+entity 59 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 59 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 59 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 59 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 59 e21 -18.267450630148463 54.40000000000001 43.5 -3.063037038715016 1.800000000000001 0 on-ground=false
+entity 59 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false
+
+draws 60 entities level 14
+entity-order 60 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19 e20
+entity 60 e1 5.0625 3.513753782382063 3.5 0 -0.12485200242996215 0 item=minecraft:stone count=1 age=59 pickup-delay=0 on-ground=false
+entity 60 e2 15.164217982729001 1.0 3.5 5.07062410425622E-5 -0.04 0 item=minecraft:stone count=1 age=59 pickup-delay=0 on-ground=true
+entity 60 e3 5.427500009536743 3.513753782382063 7.5 0 -0.12485200242996215 0 fuse=141 on-ground=false
+entity 60 e4 15.529887432768268 1.0 7.5 4.4833568409134484E-7 0 0 fuse=141 on-ground=true
+entity 60 e5 5.1875 3.4839516954140652 11.5 0 -0.15175496771629346 0 value=3 count=1 age=59 on-ground=false
+entity 60 e6 15.317493714102381 1.1039593422352891 11.5 3.1325386743873E-4 0.03557704793859007 0 value=3 count=1 age=59 on-ground=false
+entity 60 e7 5.1875 5.631967855102508 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 60 e8 15.215514530631859 8.10269316793199 15.5 0 -0.12740000247955321 0 on-ground=false
+entity 60 e9 5.427500009536743 3.7429096227989227 19.5 0 -0.12103000235557555 0 on-ground=false
+entity 60 e10 15.504029079486552 1.0 19.5 3.116342267773059E-8 0 0 on-ground=true
+entity 60 e11 5.427500009536743 3.7429096227989227 23.5 0 -0.12103000235557555 0 on-ground=false
+entity 60 e12 15.504029079486552 1.0 23.5 3.116342267773059E-8 0 0 on-ground=true
+entity 60 e13 5.625 3.392999863624574 27.5 0 -0.12740000247955321 0 on-ground=false
+entity 60 e14 15.662372337547522 6.175199871063235 27.5 4.853029621443988E-6 -0.12740000247955321 0 on-ground=false
+entity 60 e15 4.987500000745058 9.07866098132573 31.5 0 0 0 in-ground=true life=45 on-ground=false
+entity 60 e16 15.231693779655549 1.050000000745058 31.5 0 0 0 in-ground=true life=27 on-ground=false
+entity 60 e17 5.9385 13.0 35.5 -0.02 0 0 on-ground=false
+entity 60 e18 15.9175 16.0 35.5 0.01 0 0 on-ground=false
+entity 60 e19 5.2385 13.0 39.5 -0.02 0 0 on-ground=false
+entity 60 e20 15.217500000000001 16.0 39.5 0.01 0 0 on-ground=false
+entity 60 e21 -18.267450630148463 54.40000000000001 43.5 -3.063037038715016 1.800000000000001 0 on-ground=false
+entity 60 e22 50.883784599227184 55.600000000000016 43.5 4.684950165116588 1.760000000000001 0 on-ground=false

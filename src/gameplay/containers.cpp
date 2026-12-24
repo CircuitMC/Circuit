@@ -4,6 +4,7 @@
 #include "cart.hpp"
 #include <circuit/gameplay/bonus_chest.hpp>
 #include "jukebox_use.hpp"
+#include "sensor.hpp"
 #include <algorithm>
 #include <cmath>
 
@@ -66,7 +67,8 @@ struct Inventory {
             if (e && cart::inventory(*e)) options.push_back(id);
         }
         if (options.empty()) return {};
-        const auto n = options.size() == 1 ? 0 : ctx.random_int(static_cast<int>(options.size()));
+        // Even a single one is drawn (carts_at_work).
+        const auto n = ctx.random_int(static_cast<int>(options.size()));
         return vehicle(ctx, *ctx.peek_entity(options[n]));
     }
 
@@ -216,7 +218,9 @@ bool compost_one(RuleContext& ctx, const Inventory& from, BlockPos composter, Di
             const auto before = source;
             take_one(source);
             ctx.record(TraceKind::inventory_changed, from.parts[i], j, pack_stack(before), pack_stack(source));
+            const auto level = ctx.block(composter).level();
             compost(ctx, composter, before);
+            if (ctx.block(composter).level() != level) vibration::block(ctx, vibration::Event::block_change, composter); // sensor_works
             from.changed(ctx);
             return true;
         }

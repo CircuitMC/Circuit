@@ -86,7 +86,7 @@ bool shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d) {
     else if (n == "vine") vine_shape_update(ctx, pos, s, d);
     else if (living_coral(s)) living_coral_shape_update(ctx, pos, s, d);
     else if (dead_coral_plant(s)) {
-        if (d == Direction::down && !face_sturdy(at(ctx, pos.relative(d)), Direction::up)) destroy_block(ctx, pos);
+        if (d == Direction::down && !face_sturdy(ctx, at(ctx, pos.relative(d)), Direction::up)) destroy_block(ctx, pos);
     }
     else if (attached(s)) attached_shape_update(ctx, pos, s, d);
     else if (n == "pale_moss_carpet") carpet_shape_update(ctx, pos, s);

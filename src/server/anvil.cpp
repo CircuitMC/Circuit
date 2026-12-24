@@ -3935,12 +3935,22 @@ private:
                 if (passenger_links_.front().first != *anchor || passenger_links_.front().second != group[1].uuid)
                     return std::unexpected("inconsistent RootVehicle passenger");
                 seats[0].creature = group[1].id;
+                centre_rider(group[0], group[1]);
             }
             seats[count].player = player.player;
         }
         passenger_links_.clear();
         if (!gameplay::detail::boats::valid_parked(player)) return std::unexpected("invalid RootVehicle pose");
         return {};
+    }
+
+    // A seat of a boat lies up to a block off its middle; its next turn takes
+    // the rider back there.
+    static void centre_rider(const gameplay::Entity& hull, gameplay::Entity& rider) {
+        if (hull.kind != gameplay::EntityKind::boat || std::abs(rider.position.x - hull.position.x) > 1. ||
+            std::abs(rider.position.z - hull.position.z) > 1.) return;
+        rider.position.x = hull.position.x;
+        rider.position.z = hull.position.z;
     }
 
     std::expected<void, std::string> read_entities(const StoredChunk& c, bool attachment = false) {
@@ -4774,6 +4784,7 @@ private:
                 if (passenger == by_uuid.end()) continue; // named where it was read
                 auto& rider = *passenger->second;
                 const At at(*this, in_level(std::format("at {:.1f} {:.1f} {:.1f}", rider.position.x, rider.position.y, rider.position.z)));
+                if (carrier != by_uuid.end()) centre_rider(*carrier->second, rider);
                 if (carrier == by_uuid.end() || !seat(*carrier->second, rider))
                     unsupported("entity passengers", 1, "set down beside the carrier");
             }
@@ -5382,6 +5393,13 @@ private:
                     if (seat.creature.value) attached.insert(seat.creature);
             }
         }
+        // A rider is written with its boat, whose column it may lie outside of.
+        std::map<contracts::EntityId, ChunkPos> aboard;
+        for (const auto& e : state_.entities) {
+            if (e.kind != gameplay::EntityKind::boat) continue;
+            for (const auto& seat : e.vehicle_ride().read().seats)
+                if (seat.creature.value) aboard.emplace(seat.creature, contracts::chunk_of(contracts::block_of({e.position.x, 0, e.position.z})));
+        }
         for (const auto& e : state_.entities) {
             if (e.gateway_cell || (e.kind == gameplay::EntityKind::item && e.item().portal.waiting())) ++lost_contacts;
             if (attached.contains(e.id)) continue;
@@ -5416,7 +5434,8 @@ private:
                 if (drive.burning || drive.push_y != 0. || std::signbit(drive.push_y)) ++cold_drives;
             }
             if (e.fish_family() && (e.fish().activity.present() || e.fish().idle_ticks)) ++cold_fish;
-            const auto owner = contracts::chunk_of(contracts::block_of({e.position.x, 0, e.position.z}));
+            const auto ride = aboard.find(e.id);
+            const auto owner = ride != aboard.end() ? ride->second : contracts::chunk_of(contracts::block_of({e.position.x, 0, e.position.z}));
             const auto [it, first] = entities.try_emplace(owner);
             if (!ids.insert(e.id).second) return std::unexpected("duplicate entity id");
             if (!terrain.contains(owner)) {
@@ -6440,7 +6459,12 @@ private:
                         const auto* rider = nested.at(seat.creature);
                         if (!rider || rider->is_vehicle())
                             throw std::logic_error("invalid boat passenger");
-                        const auto one = entity_chunk_tag(pos, {rider});
+                        // Over the middle, in the column of its boat; its next
+                        // turn takes it back to its seat.
+                        auto centred = *rider;
+                        centred.position.x = e->position.x;
+                        centred.position.z = e->position.z;
+                        const auto one = entity_chunk_tag(pos, {&centred});
                         const auto& saved = one.find("Entities")->items();
                         if (saved.size() != 1) throw std::logic_error("missing boat passenger");
                         seats.push(saved.front());

@@ -7,6 +7,7 @@
 #include "scaffolding.hpp"
 #include "world_operation.hpp"
 #include <algorithm>
+#include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <array>
 #include <cmath>
@@ -264,7 +265,8 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
     }
     entity_fell(ctx, e, p, moved, e.on_ground);
     if (growth::live(ctx)) growth::ride_bubbles(ctx, start, p, size, v.y); // falling_bubbles
-    if (!e.on_ground && moved.y < 0.0) e.fall_distance = before - dropped;
+    // A web or powder snow has ended the fall (snow_catches).
+    if (!e.on_ground && moved.y < 0.0 && e.fall_distance > 0.0) e.fall_distance = longer_fall(before, -dropped);
     const auto cell = contracts::block_of(p);
     const auto here = ctx.block(cell);
     const bool in_water = gravity_of(e.falling().carried) == Gravity::concrete_powder &&
@@ -278,6 +280,10 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
         if (from != to) ctx.record(TraceKind::entity_changed_chunk, cell, id.value, contracts::pack_chunk(from), contracts::pack_chunk(to));
         ctx.relocate_entity(id, p); // `e` must not be used after relocation.
     }
+    // One that lands acts on the blocks it reaches before it goes: a big
+    // dripleaf tilts (falling_into_blocks). The others do so after their turn.
+    if (const auto* landed = ctx.peek_entity(id); landed->on_ground && ctx.bundle().rules->id == contracts::portal_rules)
+        entity_inside(ctx, *landed);
     auto* self = ctx.entity(id);
     // A portal takes it before it slows down or lands.
     if (travel::leaving(ctx, *self, start, p)) return;

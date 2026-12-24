@@ -230,7 +230,7 @@ struct Contact {
     int fire{}, campfire{};
 };
 
-void collect(RuleContext& ctx, const physics::Aabb& box, BlockPos feet, double low, Contact& out, bool ignores_web, bool ignores_berries) {
+void collect(RuleContext& ctx, const physics::Aabb& box, BlockPos feet, double low, Contact& out, bool ignores_web, bool ignores_berries, bool crust) {
     touching(ctx, box, [&](BlockPos pos, BlockState s) {
         if (ctx.bundle().protocol == 772 && fluid(s).is(BlockType::water)) {
             const auto above = ctx.world().contains_y(pos.y + 1) ? ctx.block(pos.relative(contracts::Direction::up))
@@ -242,6 +242,10 @@ void collect(RuleContext& ctx, const physics::Aabb& box, BlockPos feet, double l
         if (!block) return false;
         const auto name = registry::game_name(*block);
         if (name == "powder_snow") {
+            // After a fall of more than 2.5 blocks it lands on the snow's
+            // crust, and touches the snow only below that on 1.21.8; on
+            // 1.21.4 also what ended a tick in the snow's cell (snow_catches).
+            if (crust && low >= pos.y + static_cast<double>(.9f)) return false;
             out.snow = true;
             // Side overlap freezes the body, but only feet in the
             // snow acquire its restriction and reset fall distance.
@@ -411,7 +415,8 @@ void check_floor(RuleContext& ctx, const Entity& body, Vec3 opening) {
     creature_sweep(box, {feet.x - opening.x, feet.y - opening.y, feet.z - opening.z}, late,
         [&](const physics::Aabb& at, double low) {
             collect(ctx, at, contracts::block_of(feet), low, touch, body.spider_family(),
-                    body.kind == EntityKind::fox || body.kind == EntityKind::bee);
+                    body.kind == EntityKind::fox || body.kind == EntityKind::bee,
+                    late && ctx.bundle().rules->id == contracts::portal_rules && body.fall_distance > 2.5);
         });
     const bool moved = std::abs(body.position.x - opening.x) > .003 || std::abs(body.position.z - opening.z) > .003;
     const bool immune = immune_to_fire(body.kind);

@@ -111,6 +111,8 @@ inline void run_actor_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn 
     run_entity(ctx, id);
 }
 
+// The engine gives everything that rides the entity its turn right after this
+// one (boat_seats, full_carts_meet).
 inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
     if (ctx.bundle().rules->id != contracts::portal_rules) return run_actor_turn(ctx, id, turn);
     travel::open_turn(ctx, id);

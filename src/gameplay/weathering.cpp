@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "block_output.hpp"
 #include "internal.hpp"
 #include "block_tools.hpp"
 #include <circuit/gameplay/level_random.hpp>
@@ -180,6 +181,11 @@ bool clean_copper(RuleContext& ctx, BlockPos pos, bool full) {
 std::uint8_t rod_signal(BlockState state, std::optional<Direction> strong) {
     if (!lightning_rod(state) || value_of(state, "powered") != "true") return 0;
     return !strong || contracts::opposite(rod_direction(state)) == *strong ? 15 : 0;
+}
+
+BlockState without_signal(BlockState s) {
+    if (s.is(BlockType::target)) return s.with_level(0);
+    return lightning_rod(s) ? with(s, "powered", "false") : s;
 }
 
 void reset_rod(RuleContext& ctx, BlockPos pos, BlockState state) {

@@ -18,6 +18,7 @@
 #include "tripwire.hpp"
 #include "plate_internal.hpp"
 #include "statistics.hpp"
+#include "sensor.hpp"
 #include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
 #include <cmath>
@@ -84,6 +85,9 @@ void check_plate(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (signal != output(s)) {
         set_block_quiet(ctx, pos, with_output(s, signal));
         plate_updates(ctx, pos, s);
+        // Heard as it goes down and as it comes up (sensor_sources).
+        if (!signal != !output(s))
+            vibration::block(ctx, signal ? vibration::Event::block_activate : vibration::Event::block_deactivate, pos);
     }
     if (signal > 0) schedule(ctx, TickList::block, pos, s.type(), pressed_ticks(s), 0);
 }
@@ -122,6 +126,16 @@ static void press_plates(RuleContext& ctx, Aabb box) {
 void check_animal_plates(RuleContext& ctx, const Entity& e) {
     if (senses_creature(ctx, e) || can_contact_animal(e, ctx.bundle().rules->id, ctx.dimension()))
         press_plates(ctx, entity_box(e));
+    // One that stands on a big dripleaf bends it (sensor_works).
+    if (ctx.bundle().rules->id != contracts::portal_rules || !e.on_ground || e.position.y - std::floor(e.position.y) <= .6875) return;
+    const auto box = entity_box(e);
+    const auto low = contracts::block_of({box.min_x, box.min_y, box.min_z}), high = contracts::block_of({box.max_x, box.min_y, box.max_z});
+    for (auto z = low.z; z <= high.z; ++z)
+        for (auto x = low.x; x <= high.x; ++x) {
+            const BlockPos pos{x, low.y, z};
+            if (!in_world(ctx.world(), pos)) continue;
+            if (const auto s = ctx.block(pos); is_big_dripleaf(s)) dripleaf_entity_inside(ctx, pos, s, e);
+        }
 }
 
 void check_player_plates(RuleContext& ctx, const Presence& p) {

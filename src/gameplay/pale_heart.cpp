@@ -128,7 +128,7 @@ std::optional<Vec3> floor(RuleContext& ctx, BlockPos home) {
         if (!within_border(p) || !ctx.runs_entities(chunk_of(p))) continue;
         for (; p.y >= home.y-8; --p.y) {
             if (!ctx.world().contains_y(p.y-1) || !ctx.world().contains_y(p.y+2)) continue;
-            if (!face_sturdy(ctx.block(p.relative(Direction::down)),Direction::up)) continue;
+            if (!face_sturdy(ctx, ctx.block(p.relative(Direction::down)),Direction::up)) continue;
             bool open = true;
             for (int y = 0; y < 3; ++y) {
                 const auto cell = ctx.block({p.x,p.y+y,p.z});
@@ -226,7 +226,7 @@ void support(RuleContext& ctx, BlockPos pos, BlockState s) {
         if (property(s,side(d)) != "true") continue;
         const auto p = pos.relative(d);
         const auto block = ctx.world().contains_y(p.y) && within_border(p) ? ctx.block(p) : blocks::air();
-        if (block.is_unloaded() || face_sturdy(block,opposite(d))) left = true;
+        if (block.is_unloaded() || face_sturdy(ctx, block,opposite(d))) left = true;
         else next = with(next,side(d),"false");
     }
     if (!left) {

@@ -51,7 +51,7 @@ bool sand(BlockState s) {
 }
 
 std::optional<BlockPos> bank(RuleContext& ctx, BlockPos pos) {
-    if (!ctx.block(pos).is_air() || !supports_dust(ctx.block(pos.relative(Direction::down)))) return {};
+    if (!ctx.block(pos).is_air() || !supports_dust(ctx, ctx.block(pos.relative(Direction::down)))) return {};
     for (auto dir : {Direction::north, Direction::south, Direction::west, Direction::east}) {
         const auto beside = pos.relative(dir);
         if (ctx.block(beside).is_air() && nests::surface(ctx, beside)) return beside;

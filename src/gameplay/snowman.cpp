@@ -97,10 +97,19 @@ void trail(RuleContext& ctx, EntityId id) {
     const auto name = registry::find_block(ctx.bundle().schema.content_release, "snow");
     if (!name) return;
     const auto layer = BlockState::registered(registry::block(*name).default_state);
+    // A block at the end of its move bears snow already (lift_kinds_a).
+    const auto borne = [&](BlockPos p) {
+        if (supported_at(ctx, p, layer)) return true;
+        const auto under = p.relative(Direction::down);
+        return ctx.world().contains_y(under.y) && ctx.block(under).is(BlockType::moving_piston) &&
+               !as_settled(ctx, under).is(BlockType::honey_block) && // it does so by its name, which it has only at rest (carry_honey_a)
+               supported(layer, [&](BlockPos o) { return as_settled(ctx, {p.x + o.x, p.y + o.y, p.z + o.z}); },
+                         ctx.bundle().schema.content_release, [&] { return ctx.light(p); });
+    };
     for (int i = 0; i < 4; ++i) {
         const auto p = block_of({feet.x + (i & 1 ? .25 : -.25), feet.y, feet.z + (i & 2 ? .25 : -.25)});
         if (within_border(p) && ctx.world().contains_y(p.y) && ctx.chunk_generation(chunk_of(p)) &&
-            ctx.block(p).is_air() && supported_at(ctx, p, layer)) set_block(ctx, p, layer);
+            ctx.block(p).is_air() && borne(p)) set_block(ctx, p, layer);
     }
 }
 

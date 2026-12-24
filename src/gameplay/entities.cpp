@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "piston_motion.hpp"
 #include "ender_eye.hpp"
 #include "shell.hpp"
 #include "boat.hpp"
 #include "body_candidates.hpp"
 #include "growth.hpp"
 #include "internal.hpp"
+#include "block_path.hpp"
+#include "creature_drag.hpp"
+#include "sensor.hpp"
 #include "gateway.hpp"
 #include "fishing.hpp"
 #include "ominous_item.hpp"
@@ -69,10 +73,29 @@ constexpr double item_size = 0.25;
 // enter them). Above and below the world there is nothing.
 constexpr registry::Box full_cube{0.0, 0.0, 0.0, 1.0, 1.0, 1.0};
 
+bool live(const RuleContext& ctx) { return ctx.bundle().rules->id == contracts::portal_rules; }
+
+bool is_powder_snow(BlockState s) {
+    static const auto snow = registry::block(registry::find_block(registry::releases().front(), "powder_snow").value()).first_state;
+    return s.is(BlockType::other) && s.registry_state() == snow;
+}
+
+// The top of powder snow for a body: what has fallen more than 2.5 blocks stops
+// just below its top, and falling blocks land on it as on a whole block
+// otherwise. The others sink into it (snow_catches, falling_into_blocks).
+const registry::Box* snow_floor(const RuleContext& ctx, const Entity* self) {
+    static constexpr registry::Box crust{0., 0., 0., 1., static_cast<double>(.9f), 1.};
+    if (!self || !live(ctx)) return nullptr;
+    if (self->fall_distance > 2.5) return &crust;
+    return self->kind == EntityKind::falling_block ? &full_cube : nullptr;
+}
+
 // A moving block collides where it stands in its move.
-physics::ShapeAt shapes(RuleContext& ctx, std::optional<double> strider_feet = {}) {
+// What moves with the block or arm at `mover` is left out.
+physics::ShapeAt shapes(RuleContext& ctx, std::optional<double> strider_feet = {}, const registry::Box* snow = nullptr,
+                        std::optional<BlockPos> mover = {}) {
     auto moving = std::make_shared<std::deque<std::vector<registry::Box>>>();
-    return [&ctx, moving, strider_feet](contracts::BlockPos p) -> std::span<const registry::Box> {
+    return [&ctx, moving, strider_feet, snow, mover](contracts::BlockPos p) -> std::span<const registry::Box> {
         if (!ctx.world().contains_y(p.y)) return {};
         const auto s = ctx.block(p);
         if (s.is_unloaded()) return {&full_cube, 1};
@@ -84,11 +107,34 @@ physics::ShapeAt shapes(RuleContext& ctx, std::optional<double> strider_feet = {
             return {&surface, 1};
         }
         if (s.is(BlockType::moving_piston)) {
-            moving->push_back(detail::moving_block_boxes(ctx, p));
+            moving->push_back(detail::moving_block_boxes(ctx, p, !mover || !detail::moves_along(ctx, *mover, p)));
             return moving->back();
         }
+        if (snow && is_powder_snow(s)) return {snow, 1};
         return physics::collision_boxes(s, p, ctx.bundle());
     };
+}
+
+// The water a cell holds: a waterlogged block, a sea plant and a bubble column
+// hold a source. Rules before the live ones only know water blocks.
+BlockState water_in(const RuleContext& ctx, BlockState s) {
+    if (!s.is(BlockType::water) && !s.is_unloaded() && live(ctx) && detail::holds_water_fluid(s)) return blocks::water_source();
+    return s;
+}
+
+// The boats that meet an area, in the order of their ids.
+std::vector<EntityId> boats_meeting(RuleContext& ctx, const physics::Aabb& area) {
+    const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
+    auto ids = ctx.boats_in_cells({cell(area.min_x) - 1, cell(area.min_y) - 1, cell(area.min_z) - 1},
+                                  {cell(area.max_x) + 1, cell(area.max_y), cell(area.max_z) + 1});
+    std::erase_if(ids, [&](EntityId id) { return !detail::entity_box(*ctx.peek_entity(id)).intersects(area); });
+    return ids;
+}
+
+// A boat holds items and orbs inside it as a block does (boats_over_items,
+// boats_meet).
+bool inside_boat(RuleContext& ctx, const physics::Aabb& box) {
+    return live(ctx) && !boats_meeting(ctx, box.deflate(1.0e-7)).empty();
 }
 
 // ---- inside blocks ---------------------------------------------------------
@@ -107,15 +153,36 @@ physics::ShapeAt shapes(RuleContext& ctx, std::optional<double> strider_feet = {
 //   that order) whose neighbor is not a full cube, or through the top when
 //   none is; never down.
 bool inside_blocks(RuleContext& ctx, const physics::Aabb& box) {
-    return !physics::colliders(box.deflate(1.0e-7), shapes(ctx)).empty();
+    return !physics::colliders(box.deflate(1.0e-7), shapes(ctx)).empty() || inside_boat(ctx, box);
 }
 
+// A moving block counts by all its parts: a retracting piston at the end of
+// its move fills its cell, half way it does not (arms_draw_back, hanging_moves).
 bool full_cube_at(RuleContext& ctx, BlockPos p) {
     const auto at = shapes(ctx);
     const auto boxes = at(p);
-    if (boxes.size() != 1) return false;
-    const auto& b = boxes.front();
-    return b.min_x == 0.0 && b.min_y == 0.0 && b.min_z == 0.0 && b.max_x == 1.0 && b.max_y == 1.0 && b.max_z == 1.0;
+    if (boxes.size() == 1 || !live(ctx)) {
+        if (boxes.size() != 1) return false;
+        const auto& b = boxes.front();
+        return b.min_x == 0.0 && b.min_y == 0.0 && b.min_z == 0.0 && b.max_x == 1.0 && b.max_y == 1.0 && b.max_z == 1.0;
+    }
+    if (!ctx.world().contains_y(p.y) || !ctx.block(p).is(BlockType::moving_piston)) return false;
+    std::vector<double> xs{0., 1.}, ys{0., 1.}, zs{0., 1.};
+    const auto edge = [](std::vector<double>& to, double v) { if (v > 0. && v < 1.) to.push_back(v); };
+    for (const auto& b : boxes) {
+        edge(xs, b.min_x), edge(xs, b.max_x);
+        edge(ys, b.min_y), edge(ys, b.max_y);
+        edge(zs, b.min_z), edge(zs, b.max_z);
+    }
+    for (auto* cuts : {&xs, &ys, &zs}) std::ranges::sort(*cuts);
+    for (std::size_t x = 1; x < xs.size(); ++x)
+        for (std::size_t y = 1; y < ys.size(); ++y)
+            for (std::size_t z = 1; z < zs.size(); ++z)
+                if (std::ranges::none_of(boxes, [&](const registry::Box& b) {
+                        return b.min_x <= xs[x - 1] && b.max_x >= xs[x] && b.min_y <= ys[y - 1] && b.max_y >= ys[y] &&
+                               b.min_z <= zs[z - 1] && b.max_z >= zs[z];
+                    })) return false;
+    return true;
 }
 
 void move_out(RuleContext& ctx, Entity& e, const physics::Aabb& box, Vec3& v) {
@@ -191,12 +258,12 @@ Vec3 current(RuleContext& ctx, BlockPos p, BlockState water) {
     double dx = 0.0, dz = 0.0;
     for (const auto dir : {Direction::north, Direction::south, Direction::west, Direction::east}) {
         const auto n = p.relative(dir);
-        const auto there = ctx.block(n);
+        const auto there = water_in(ctx, ctx.block(n));
         if (there.is_unloaded() || !detail::holds_water(there)) continue;
         const double g = own_height(there);
         double h = 0.0;
         if (g == 0.0) {
-            const auto below = ctx.block(n.relative(Direction::down));
+            const auto below = water_in(ctx, ctx.block(n.relative(Direction::down)));
             if (!below.is_unloaded() && detail::holds_water(below)) {
                 const double g2 = own_height(below);
                 if (g2 > 0.0) h = own - (g2 - static_cast<double>(8.0f / 9.0f));
@@ -215,7 +282,7 @@ Vec3 current(RuleContext& ctx, BlockPos p, BlockState water) {
         for (const auto dir : {Direction::north, Direction::south, Direction::west, Direction::east}) {
             const auto n = p.relative(dir);
             const auto side = contracts::opposite(dir);
-            if (detail::face_sturdy(ctx.block(n), side) || detail::face_sturdy(ctx.block(n.relative(Direction::up)), side)) {
+            if (detail::face_sturdy(ctx, ctx.block(n), side) || detail::face_sturdy(ctx, ctx.block(n.relative(Direction::up)), side)) {
                 const auto across = normalized(flow);
                 flow = {across.x, -6.0, across.z};
                 break;
@@ -228,10 +295,7 @@ Vec3 current(RuleContext& ctx, BlockPos p, BlockState water) {
 } // namespace
 
 namespace detail {
-namespace {
-// With `held`, water inside other blocks counts too: waterlogged ones, sea
-// plants and bubble columns (bamboo_support; items only). It has no current.
-InWater water_in(RuleContext& ctx, const physics::Aabb& entity, bool held) {
+InWater water_at(RuleContext& ctx, const physics::Aabb& entity) {
     const auto box = entity.deflate(0.001);
     const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
     InWater out;
@@ -242,20 +306,10 @@ InWater water_in(RuleContext& ctx, const physics::Aabb& entity, bool held) {
             for (auto z = cell(box.min_z); z <= cell(box.max_z); ++z) {
                 const contracts::BlockPos p{x, y, z};
                 if (!ctx.world().contains_y(p.y)) continue;
-                const auto s = ctx.block(p);
-                if (held && !s.is(BlockType::water) && holds_water_fluid(s)) {
-                    const auto above = ctx.block(p.relative(Direction::up));
-                    const bool full = above.is(BlockType::water) || holds_water_fluid(above);
-                    const double top = static_cast<double>(static_cast<float>(y) + (full ? 1.0f : 8.0f / 9.0f));
-                    if (top < box.min_y) continue;
-                    out.inside = true;
-                    out.depth = std::max(out.depth, top - box.min_y);
-                    ++count;
-                    continue;
-                }
+                const auto s = water_in(ctx, ctx.block(p));
                 if (!s.is(BlockType::water)) continue;
                 // The surface's height in single precision, as the target versions add it.
-                const double top = static_cast<double>(static_cast<float>(y) + fluid_height(s, ctx.block(p.relative(Direction::up))));
+                const double top = static_cast<double>(static_cast<float>(y) + fluid_height(s, water_in(ctx, ctx.block(p.relative(Direction::up)))));
                 if (top < box.min_y) continue;
                 out.inside = true;
                 out.depth = std::max(out.depth, top - box.min_y);
@@ -271,9 +325,6 @@ InWater water_in(RuleContext& ctx, const physics::Aabb& entity, bool held) {
     }
     return out;
 }
-} // namespace
-
-InWater water_at(RuleContext& ctx, const physics::Aabb& entity) { return water_in(ctx, entity, false); }
 
 namespace {
 bool is_soul_sand(BlockState s) {
@@ -289,31 +340,112 @@ bool move_entity(RuleContext& ctx, Vec3& position, Vec3& velocity, double width,
 }
 
 static bool move_body(RuleContext&, Vec3&, Vec3&, Vec3, double, double, const Entity*, Vec3*, float,
-                      std::optional<BlockPos> support = {});
+                      std::optional<BlockPos> support = {}, std::optional<BlockPos> mover = {});
 
 void slope_step(RuleContext& ctx, const Entity& cart, BlockPos support, Vec3& p, Vec3 movement, Vec3& done) {
     Vec3 v = movement;
     move_body(ctx, p, v, movement, double(.98f), double(.7f), &cart, &done, 0.f, support);
 }
 
+// The kinds the target versions count as living.
+static bool living(const Entity& e) noexcept {
+    return animal_species(e.kind) || e.kind == EntityKind::endermite || e.undead_family() || e.fish_family() || e.has_ground_body();
+}
+
+static std::string_view block_name(BlockState s) {
+    if (!s.is(BlockType::other)) return {};
+    const auto block = registry::block_of(s.registry_state());
+    return block ? registry::game_name(*block) : std::string_view{};
+}
+
+// What holds back a body that is not living: a cobweb its box reaches, or
+// powder snow, where its last move ended (inside_blocks, items_on_shapes,
+// items_against_shapes); the snow only below its crust after a fall that ends
+// on that, and only on 1.21.8 (snow_catches). Berry bushes let it pass. Read from where it stands, as
+// the entity has no record of its last contact: a block put there or taken
+// away since then counts one move early.
+static CreatureDrag held_back(RuleContext& ctx, const Entity& e, const physics::Aabb& box) {
+    if (living(e) || e.tick_count <= 1) return CreatureDrag::none;
+    auto found = CreatureDrag::none;
+    const auto inner = box.deflate(1.0e-7);
+    const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
+    for (auto x = cell(inner.min_x); x <= cell(inner.max_x); ++x)
+        for (auto y = cell(inner.min_y); y <= cell(inner.max_y); ++y)
+            for (auto z = cell(inner.min_z); z <= cell(inner.max_z); ++z) {
+                if (!ctx.world().contains_y(y)) continue;
+                const auto name = block_name(ctx.block({x, y, z}));
+                if (name == "cobweb") found = CreatureDrag::cobweb;
+                else if (name == "powder_snow" && (e.fall_distance <= 2.5 || ctx.bundle().protocol == 769 || inner.min_y < y + static_cast<double>(.9f))) found = CreatureDrag::powder_snow;
+            }
+    return found;
+}
+
+bool caught(RuleContext& ctx, const Entity& e, Vec3 position) {
+    auto there = e;
+    there.position = position;
+    return live(ctx) && held_back(ctx, there, entity_box(there)) != CreatureDrag::none;
+}
+
+// How far below itself a body takes the floor that slows it: items and orbs
+// just under a block, the others half a block (floor_reach).
+static double floor_reach(RuleContext& ctx, const Entity* self) {
+    const bool small = self && live(ctx) && (self->kind == EntityKind::item || self->kind == EntityKind::experience_orb);
+    return small ? 0.999999 : 0.500001;
+}
+
+void lift_in_columns(RuleContext& ctx, Vec3 from, Vec3 to, Vec3& velocity, double width, double height, bool in_move) {
+    const auto touch = [&](BlockPos p, BlockState s) {
+        if (!is_bubble_column(s)) return;
+        const bool down = bubble_drags(s);
+        const auto over = p.relative(Direction::up);
+        if (ctx.world().contains_y(over.y) && !ctx.block(over).is_air()) {
+            velocity.y = down ? std::max(-0.3, velocity.y - 0.03) : std::min(0.7, velocity.y + 0.06);
+            return;
+        }
+        velocity.y = down ? std::max(-0.9, velocity.y - 0.03) : std::min(1.8, velocity.y + 0.1);
+        // Two drops and two bubbles, each at a place of its own.
+        for (int i = 0; i < 8; ++i) (void)ctx.random_double();
+    };
+    if (in_move) cells_moved_through(ctx, from, to, width, height, touch);
+    else cells_reached(ctx, from, to, width, height, touch);
+}
+
+// The kinds that bubble columns push as they move, before their speed is
+// damped; the others at the end of their tick (inside_blocks). Items and
+// falling blocks do it themselves (growth::ride_bubbles).
+static bool lifted_on_the_way(const Entity& e) noexcept {
+    return e.kind == EntityKind::experience_orb || e.kind == EntityKind::primed_tnt || e.kind == EntityKind::minecart;
+}
+
 bool move_entity(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement, double width, double height, const Entity* self,
                  Vec3* moved) {
+    if (self && live(ctx))
+        if (const auto drag = held_back(ctx, *self, physics::box_at(position, width, height)); drag != CreatureDrag::none) {
+            movement = animal::creature_displacement(drag, movement);
+            velocity = {};
+        }
+    const auto start = position;
     const auto* profile = self && ctx.bundle().rules->id == contracts::portal_rules ?
         ground_mob_profile(self->kind) : nullptr;
     const auto reach = profile && self->hostile_mob().health ? profile->step_height : 0.f;
-    const bool landed = move_body(ctx,position,velocity,movement,width,height,self,moved,reach);
+    Vec3 made{};
+    const bool landed = move_body(ctx,position,velocity,movement,width,height,self,&made,reach);
+    if (moved) *moved = made;
+    if (self && live(ctx) && lifted_on_the_way(*self))
+        lift_in_columns(ctx, self->kind == EntityKind::minecart ? position : start, position, velocity, width, height, true);
+    if (landed && self && live(ctx) && made != Vec3{})
+        if (const auto on = ground_cell(ctx, physics::box_at(position, width, height), position, made, true, 1.0e-5);
+            ctx.world().contains_y(on.y) && vibration::sensor(ctx.block(on))) vibration::stepped(ctx, on, *self, position);
     // Honey and soul sand slow what moves in or on them: the block at its
-    // feet, or the one half a block below (items and primed TNT observed),
-    // but not under water or, with the v15 rules, a bubble column
-    // (items_bubbles_diagonal).
-    const auto at = [&](double dy) {
-        const auto cell = contracts::block_of(Vec3{position.x, position.y + dy, position.z});
-        return ctx.world().contains_y(cell.y) ? ctx.block(cell) : blocks::air();
-    };
-    const auto here = at(0.0);
-    const bool water = here.is(BlockType::water) || (detail::growth::live(ctx) && detail::is_bubble_column(here));
+    // feet, or the one half a block below, in the column that holds it up
+    // (items and primed TNT observed), but not under water or, with the v15
+    // rules, a bubble column (items_bubbles_diagonal).
+    const auto read = [&](BlockPos cell) { return ctx.world().contains_y(cell.y) ? ctx.block(cell) : blocks::air(); };
+    const auto here = read(contracts::block_of(position));
+    const bool water = here.is(BlockType::water) || (live(ctx) && is_bubble_column(here));
     float f = water ? 1.0f : speed_factor(here);
-    if (f == 1.0f && !water) f = speed_factor(at(-0.500001));
+    if (f == 1.0f && !water)
+        f = speed_factor(read(ground_cell(ctx, physics::box_at(position, width, height), position, made, landed, floor_reach(ctx, self))));
     if (self && self->footsteps.traction) f = 1.f;
     velocity = {velocity.x * static_cast<double>(f), velocity.y, velocity.z * static_cast<double>(f)};
     return landed;
@@ -341,6 +473,16 @@ std::optional<BlockPos> supporting_block(RuleContext& ctx, const physics::Aabb& 
     return find(under.move(-moved.x, 0.0, -moved.z));
 }
 
+BlockPos ground_cell(RuleContext& ctx, const physics::Aabb& box, Vec3 position, Vec3 moved, bool landed, double depth) {
+    auto cell = contracts::block_of(Vec3{position.x, position.y - depth, position.z});
+    if (landed && live(ctx))
+        if (const auto support = supporting_block(ctx, box, position, moved)) {
+            cell.x = support->x;
+            cell.z = support->z;
+        }
+    return cell;
+}
+
 bool honey_slide(RuleContext& ctx, Vec3 position, Vec3& velocity, double width, double height, bool on_ground) {
     if (on_ground) return false;
     constexpr double drag = static_cast<double>(0.98f);
@@ -366,6 +508,50 @@ bool honey_slide(RuleContext& ctx, Vec3 position, Vec3& velocity, double width, 
     return false;
 }
 
+bool slide_on_honey(RuleContext& ctx, const Entity& e, Vec3 from, Vec3 to, Vec3& velocity, double width, double height, bool in_move) {
+    if (e.on_ground || !live(ctx)) return false;
+    constexpr double drag = static_cast<double>(0.98f);
+    const double reach = 0.4375 + width / 2.0;
+    const bool small = e.kind == EntityKind::item || e.kind == EntityKind::experience_orb || e.kind == EntityKind::arrow;
+    bool slid = false;
+    const auto touch = [&](BlockPos p, BlockState s) {
+        if (!s.is(BlockType::honey_block) || to.y > p.y + 0.9375 - 1.0e-7) return;
+        const double w = velocity.y / drag + 0.08;
+        if (w >= -0.08 || (std::abs(p.x + 0.5 - to.x) + 1.0e-7 <= reach && std::abs(p.z + 0.5 - to.z) + 1.0e-7 <= reach)) return;
+        if (w < -0.13) {
+            const double d = -0.05 / w;
+            velocity.x *= d;
+            velocity.z *= d;
+        }
+        velocity.y = (-0.05 - 0.08) * drag;
+        if (!small) {
+            (void)ctx.random_int(5);
+            (void)ctx.random_int(5);
+        }
+        slid = true;
+    };
+    if (in_move) cells_moved_through(ctx, from, to, width, height, touch);
+    else cells_reached(ctx, from, to, width, height, touch);
+    return slid;
+}
+
+// Orbs land on boats too (boats_over_items).
+static bool orb_on_boat(const RuleContext& ctx, const Entity& mover, const Entity& other) {
+    return mover.kind == EntityKind::experience_orb && other.kind == EntityKind::boat && live(ctx);
+}
+
+// A body that blocks do not stop still ends at the world's edge and at columns
+// that are not there.
+static Vec3 through(RuleContext& ctx, Vec3 from, Vec3 to) {
+    if (contracts::within_border(to)) {
+        const auto column = contracts::chunk_of(contracts::block_of(to));
+        if (column == contracts::chunk_of(contracts::block_of(from)) || ctx.chunk_generation(column)) return to;
+    }
+    return {from.x, to.y, from.z};
+}
+
+static bool is_bed(BlockState s) { return block_name(s).ends_with("_bed"); }
+
 bool vehicle_collides(const Entity& mover, const Entity& other) noexcept {
     if (other.id == mover.id) return false;
     const bool vehicle = mover.kind == EntityKind::boat || mover.kind == EntityKind::minecart;
@@ -375,9 +561,21 @@ bool vehicle_collides(const Entity& mover, const Entity& other) noexcept {
 }
 
 bool move_entity_by(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement, double width, double height, const Entity* self,
-                    Vec3* moved) {
+                    Vec3* moved, std::optional<BlockPos> mover) {
+    // An item on its way out of a block goes through them (arms_draw_back).
+    if (self && self->kind == EntityKind::item && self->passing.on && live(ctx)) {
+        position = through(ctx, position, {position.x + movement.x, position.y + movement.y, position.z + movement.z});
+        if (moved) *moved = {};
+        return self->on_ground;
+    }
+    // Webs and powder snow hold back these moves too (webs_in_passing).
+    if (self && live(ctx))
+        if (const auto drag = held_back(ctx, *self, physics::box_at(position, width, height)); drag != CreatureDrag::none) {
+            movement = animal::creature_displacement(drag, movement);
+            velocity = {};
+        }
     // External displacement (notably a piston stroke) cannot initiate a climb.
-    return move_body(ctx,position,velocity,movement,width,height,self,moved,0.f);
+    return move_body(ctx,position,velocity,movement,width,height,self,moved,0.f,{},mover);
 }
 
 // The world border as a moving body meets it (both official servers,
@@ -399,14 +597,17 @@ static void add_border(RuleContext& ctx, const physics::Aabb& body, const physic
 }
 
 static bool move_body(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement, double width, double height,
-                      const Entity* self, Vec3* moved, float reach, std::optional<BlockPos> support) {
-    const auto box = physics::box_at(position,width,height);
+                      const Entity* self, Vec3* moved, float reach, std::optional<BlockPos> support,
+                      std::optional<BlockPos> mover) {
+    // A wind charge's box starts below its position.
+    auto box = physics::box_at(position,width,height);
+    if (self && self->wind_charge() && live(ctx)) box = box.move(0, -.15, 0);
     Vec3 done = movement;
     bool stepped = false;
     if (movement.x != 0.0 || movement.y != 0.0 || movement.z != 0.0) {
         const auto lip = self && self->kind == EntityKind::strider ? std::optional{box.min_y} : std::nullopt;
         const auto obstacles = [&](physics::Aabb area) {
-            auto solids = physics::colliders(area, shapes(ctx, lip));
+            auto solids = physics::colliders(area, shapes(ctx, lip, snow_floor(ctx, self), mover));
             // On an incline the raised rail rests on this block. The
             // cart's extremity can overlap it while its centre climbs.
             if (support) std::erase_if(solids, [&](const auto& cell) { return cell.pos == *support; });
@@ -414,8 +615,14 @@ static bool move_body(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 mov
             add_border(ctx, box, area, result);
             if (self) {
                 std::vector<physics::Aabb> entities;
-                for (const auto id : entities_intersecting(ctx,area.inflate(1.e-7,1.e-7,1.e-7)))
-                    if (const auto* other = ctx.peek_entity(id); other && vehicle_collides(*self,*other))
+                const auto near = area.inflate(1.e-7,1.e-7,1.e-7);
+                // Vehicles meet each other and creatures; items, orbs, TNT and
+                // falling blocks meet boats, and other bodies nothing.
+                const bool meets = self->kind == EntityKind::item || self->kind == EntityKind::experience_orb ||
+                                   self->kind == EntityKind::primed_tnt || self->kind == EntityKind::falling_block;
+                for (const auto id : self->is_vehicle() ? entities_intersecting(ctx, near) :
+                                     meets ? boats_meeting(ctx, near) : std::vector<EntityId>{})
+                    if (const auto* other = ctx.peek_entity(id); other && (vehicle_collides(*self,*other) || orb_on_boat(ctx,*self,*other) || boats::stops(ctx,*self,*other)))
                         entities.push_back(entity_box(*other));
                 result.insert(result.begin(),entities.begin(),entities.end());
             }
@@ -462,14 +669,21 @@ static bool move_body(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 mov
     if (done.y != movement.y) {
         // A slime block under the entity sends it back up at 80% of the
         // speed it landed with (minecraft.wiki "Slime Block"; observed for
-        // items); anything else stops it.
-        const auto under = contracts::block_of(Vec3{position.x, position.y - 0.2, position.z});
-        const bool slime = landed && ctx.world().contains_y(under.y) && ctx.block(under).is(BlockType::slime_block);
-        velocity.y = slime && velocity.y < 0.0 ? -velocity.y * 0.8 : 0.0;
+        // items), a bed at 66% of that; anything else stops it. Living
+        // things keep all of it (floor_edges, items_on_shapes, lift_kinds).
+        const auto under = ground_cell(ctx, physics::box_at(position, width, height), position, done, landed, 0.2);
+        const auto floor = ctx.world().contains_y(under.y) ? ctx.block(under) : blocks::air();
+        const bool slime = landed && floor.is(BlockType::slime_block);
+        const bool bed = landed && live(ctx) && is_bed(floor);
+        // Over either, one that hits a ceiling keeps its speed (carried_machines).
+        const bool rising = !landed && velocity.y >= 0.0 && live(ctx) && (floor.is(BlockType::slime_block) || is_bed(floor));
+        const double back = self && living(*self) && live(ctx) ? 1.0 : 0.8;
+        velocity.y = velocity.y < 0.0 && (slime || bed) ? -velocity.y * (bed ? static_cast<double>(.66f) : 1.0) * back : rising ? velocity.y : 0.0;
         // Landed on it with less than 0.1 of vertical speed left, the entity
         // also loses horizontal speed: it keeps 0.4 plus a fifth of that
         // speed (both official servers; slime_landing).
-        if (slime && std::abs(velocity.y) < 0.1) {
+        // Creatures with a ground body lose it at the end of their turn (hostile.cpp).
+        if (slime && std::abs(velocity.y) < 0.1 && !(self && self->has_ground_body() && !self->fish_family() && live(ctx))) {
             const double keep = 0.4 + std::abs(velocity.y) * 0.2;
             velocity.x *= keep;
             velocity.z *= keep;
@@ -559,8 +773,7 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
     const bool lava = detail::in_lava(ctx, detail::entity_box(e), &lava_depth);
     const bool summoned = e.item().command_summon;
     const bool legacy_summon = summoned && ctx.bundle().protocol == 769;
-    const bool held = ctx.bundle().rules->id == contracts::portal_rules;
-    const bool wet = detail::water_in(ctx, detail::entity_box(e), held).inside;
+    const bool wet = water_at(ctx, detail::entity_box(e)).inside;
     // In a fire-to-water transfer 1.21.4 clears the burn first.
     if (wet && (!summoned || legacy_summon)) e.item().fire = 0;
     int burnt = 0;
@@ -586,7 +799,7 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
     // floats up by 0.0005 a tick (while slower than 0.06) and loses 1% of its
     // horizontal speed, instead of falling; more than 0.1 deep in lava it
     // floats as slowly and loses 5% (entities_in_lava).
-    if (const auto water = detail::water_in(ctx, detail::entity_box(e), held); water.inside) {
+    if (const auto water = water_at(ctx, detail::entity_box(e)); water.inside) {
         e.fall_distance = 0.0; // water breaks the fall
         v = {v.x + water.push.x, v.y + water.push.y, v.z + water.push.z};
         if (water.depth > 0.1) {
@@ -606,23 +819,26 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
     const auto box = detail::entity_box(e);
     const bool inside = inside_blocks(ctx, box);
     if (inside) move_out(ctx, e, box, v);
+    e.passing.on = inside;
     const bool moves = !(e.on_ground && v.x * v.x + v.z * v.z <= 1.0e-5 && (ticks + id.value) % 4 != 0);
     if (moves) {
+        Vec3 moved{};
         if (inside) {
-            p = {p.x + v.x, p.y + v.y, p.z + v.z};
+            p = detail::through(ctx, p, {p.x + v.x, p.y + v.y, p.z + v.z});
+            moved = v;
         } else {
-            Vec3 moved{};
             e.on_ground = detail::move_entity(ctx, p, v, item_size, item_size, &e, &moved);
             detail::entity_fell(ctx, e, p, moved, e.on_ground);
-            detail::honey_slide(ctx, p, v, item_size, item_size, e.on_ground);
+            if (live(ctx)) (void)detail::slide_on_honey(ctx, e, start, p, v, item_size, item_size, true);
+            else detail::honey_slide(ctx, p, v, item_size, item_size, e.on_ground);
         }
-        if (held) detail::growth::ride_bubbles(ctx, start, p, item_size, v.y);
+        if (live(ctx)) detail::growth::ride_bubbles(ctx, start, p, item_size, v.y);
         float f = 0.98f;
-        if (e.on_ground) f = slipperiness(ctx.block(contracts::block_of(Vec3{p.x, p.y - 0.5000001, p.z}))) * 0.98f;
+        if (e.on_ground) f = slipperiness(ctx.block(detail::ground_cell(ctx, physics::box_at(p, item_size, item_size), p, moved, true, live(ctx) ? detail::floor_reach(ctx, &e) : 0.5000001))) * 0.98f;
         v = {v.x * static_cast<double>(f), v.y * 0.98, v.z * static_cast<double>(f)};
         if (e.on_ground && v.y < 0.0) v.y *= -0.5;
     }
-    const auto water_after = detail::water_in(ctx, physics::box_at(p, item_size, item_size), held);
+    const auto water_after = water_at(ctx, physics::box_at(p, item_size, item_size));
     if (water_after.inside)
         v = {v.x + water_after.push.x, v.y + water_after.push.y, v.z + water_after.push.z};
     e.velocity = v;
@@ -648,7 +864,11 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
                 damage += fire;
                 self->item().fire = std::max(self->item().fire, 160);
             }
-            if (!resistant && ctx.bundle().rules->lava == contracts::LavaContact::after_move && detail::in_lava(ctx, box)) {
+            // One rising out of lava still meets the lava of the cell it ends
+            // in on its way (inside_blocks_b).
+            auto swept = box;
+            if (live(ctx) && start.y < box.min_y) swept.min_y = std::max(start.y, std::floor(box.min_y));
+            if (!resistant && ctx.bundle().rules->lava == contracts::LavaContact::after_move && detail::in_lava(ctx, swept)) {
                 if (!detail::item_resists(ctx, self->item().stack, "minecraft:lava")) damage += 4;
                 self->item().fire = std::max(self->item().fire, 300);
             }
@@ -736,9 +956,9 @@ bool eye_in_water(RuleContext& ctx, Vec3 feet) {
     const double eye = feet.y + orb_eye;
     const auto cell = contracts::block_of(Vec3{feet.x, eye, feet.z});
     if (!ctx.world().contains_y(cell.y)) return false;
-    const auto s = ctx.block(cell);
+    const auto s = water_in(ctx, ctx.block(cell));
     if (!s.is(BlockType::water)) return false;
-    const auto above = ctx.world().contains_y(cell.y + 1) ? ctx.block(cell.relative(Direction::up)) : blocks::air();
+    const auto above = ctx.world().contains_y(cell.y + 1) ? water_in(ctx, ctx.block(cell.relative(Direction::up))) : blocks::air();
     return eye < static_cast<double>(static_cast<float>(cell.y) + fluid_height(s, above));
 }
 
@@ -775,10 +995,16 @@ void run_orb(RuleContext& ctx, EntityId id, Entity& e) {
     auto p = e.position;
     // Inside a block it does not fall on 1.21.8 (OrbMotion::settling).
     const auto box = detail::entity_box(e);
-    const bool inside = inside_blocks(ctx, box);
+    // Of a boat it is enough to touch it, as when it rests on one
+    // (boats_over_items).
+    const auto in_or_on = [&](const physics::Aabb& b) { return inside_blocks(ctx, b) || inside_boat(ctx, b.inflate(2.0e-7, 2.0e-7, 2.0e-7)); };
+    const bool inside = in_or_on(box);
+    if (live(ctx) && e.fall_distance > 0. && water_at(ctx, box).inside) e.fall_distance = 0.;
     if (eye_in_water(ctx, p)) {
         constexpr double drag = 0.99f, rise = 0.0005f;
-        v = {v.x * drag, v.y + (v.y < 0.06 ? rise : 0.0), v.z * drag};
+        // The live rules keep it from rising any faster, also in a column of
+        // bubbles, which pushes it once more as it moves (bubble_columns).
+        v = {v.x * drag, live(ctx) ? std::min(v.y + rise, static_cast<double>(0.06f)) : v.y + (v.y < 0.06 ? rise : 0.0), v.z * drag};
     } else if (!settling || !inside) {
         v.y -= orb_gravity;
     }
@@ -794,7 +1020,7 @@ void run_orb(RuleContext& ctx, EntityId id, Entity& e) {
     }
     // Inside a block it moves out of it (still colliding as it moves); on
     // 1.21.8 only while its velocity would leave its box inside one.
-    if (inside && (!settling || inside_blocks(ctx, box.move(v)))) move_out(ctx, e, box, v);
+    if (inside && (!settling || in_or_on(box.move(v)))) move_out(ctx, e, box, v);
     // The nearest player within 8 blocks draws it toward the middle of their
     // body, the more the nearer they are (not compared tick by tick).
     if (const auto player = ctx.nearest_player(p, 8.0)) {
@@ -808,8 +1034,11 @@ void run_orb(RuleContext& ctx, EntityId id, Entity& e) {
     const double fall = v.y;
     Vec3 moved{};
     e.on_ground = detail::move_entity(ctx, p, v, orb_size, orb_size, &e, &moved);
+    // Its fall counts for the powder snow it lands on (snow_catches).
+    if (live(ctx)) detail::entity_fell(ctx, e, p, moved, e.on_ground);
+    (void)detail::slide_on_honey(ctx, e, start, p, v, orb_size, orb_size, true);
     float f = 0.98f;
-    if (e.on_ground) f = slipperiness(ctx.block(contracts::block_of(Vec3{p.x, p.y - 0.5000001, p.z}))) * 0.98f;
+    if (e.on_ground) f = slipperiness(ctx.block(detail::ground_cell(ctx, physics::box_at(p, orb_size, orb_size), p, moved, true, live(ctx) ? detail::floor_reach(ctx, &e) : 0.5000001))) * 0.98f;
     v = {v.x * static_cast<double>(f), settling ? v.y * static_cast<double>(f) : v.y * 0.98, v.z * static_cast<double>(f)};
     if (e.on_ground && (!settling || fall < -orb_gravity)) v.y = fall * -0.4;
     e.velocity = v;
@@ -945,13 +1174,18 @@ std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<En
     return ids;
 }
 
+std::vector<EntityId> all_in_section_order(RuleContext& ctx, std::vector<EntityId> ids) {
+    return entities_in_section_order(ctx, std::move(ids), true);
+}
+
 namespace {
 // Retain the original fixed-body cell bounds here. body_candidates
 // handles the additional reach of slimes before the box check.
 std::pair<BlockPos, BlockPos> body_cells(const physics::Aabb& area) {
     const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
     return {{cell(area.min_x) - 1, cell(area.min_y) - 2, cell(area.min_z) - 1},
-            {cell(area.max_x) + 1, cell(area.max_y), cell(area.max_z) + 1}};
+            // A wind charge's box starts 0.15 below its position (carry_honey_b).
+            {cell(area.max_x) + 1, cell(area.max_y + .15), cell(area.max_z) + 1}};
 }
 
 std::vector<EntityId> touching(RuleContext& ctx, std::vector<EntityId> ids, const physics::Aabb& area) {
@@ -1053,6 +1287,9 @@ void run_animal(RuleContext& ctx, EntityId id, Entity& e) {
     current.animal().timers = next.after.timers;
     if (current.animal().player_credit) --current.animal().player_credit;
     current.own_random = next.after.random_state;
+    // The older release damps the speed a slime block gave it (push_slime_a, lift_kinds_a).
+    if (live(ctx) && ctx.bundle().protocol == 769 && current.velocity != Vec3{})
+        current.velocity = {current.velocity.x * .98, current.velocity.y * .98, current.velocity.z * .98};
     current.last_tick = ctx.now();
     ++current.tick_count;
 }

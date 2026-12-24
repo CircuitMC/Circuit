@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "block_path.hpp"
+#include "sensor.hpp"
 #include <cmath>
 #include <numbers>
 #include <optional>
@@ -52,6 +54,7 @@ void prime(RuleContext& ctx, BlockPos pos, entity::Uuid by = {}) {
     if (ctx.bundle().rules->id == contracts::portal_rules) e.tnt().lit_by = by;
     const auto id = ctx.spawn_entity(e);
     record_spawn(ctx, id, e);
+    vibration::block(ctx, vibration::Event::prime_fuse, pos);
     set_block(ctx, pos, blocks::air());
 }
 } // namespace
@@ -99,6 +102,7 @@ bool prime_dispensed(RuleContext& ctx, BlockPos pos) {
     auto e = primed_at(ctx, pos);
     e.tnt().fuse = redstone_fuse;
     record_spawn(ctx, ctx.spawn_entity(e), e);
+    vibration::block(ctx, vibration::Event::entity_place, pos); // sensor_machines
     return true;
 }
 
@@ -120,7 +124,10 @@ void run_primed_tnt(RuleContext& ctx, EntityId id, Entity& e) {
     entity_fell(ctx, e, p, moved, landed);
     // Sliding TNT draws twice from the level random for the slide's sound
     // and particles (items do not).
-    if (honey_slide(ctx, p, v, size, size, landed)) {
+    if (ctx.bundle().rules->id == contracts::portal_rules) {
+        e.on_ground = landed;
+        (void)slide_on_honey(ctx, e, start, p, v, size, size, true);
+    } else if (honey_slide(ctx, p, v, size, size, landed)) {
         ctx.random_int(5);
         ctx.random_int(5);
     }

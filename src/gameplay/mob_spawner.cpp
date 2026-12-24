@@ -126,7 +126,7 @@ bool place_caged_mob(RuleContext& ctx, EntityKind kind, Vec3 feet, std::vector<p
         if ((!anywhere && !ctx.difficulty()) || !lit(ctx, *candidate->light, cell)) return false;
     } else if (guard || kind == EntityKind::villager || equine(kind) || kind == EntityKind::camel) {
         const auto below = cell.relative(contracts::Direction::down);
-        if (!ctx.world().contains_y(below.y) || !detail::face_sturdy(ctx.block(below), contracts::Direction::up))
+        if (!ctx.world().contains_y(below.y) || !detail::face_sturdy(ctx, ctx.block(below), contracts::Direction::up))
             return false;
     } else if (kind == EntityKind::cat) {
         if (!cat_ground(ctx, cell)) return false;

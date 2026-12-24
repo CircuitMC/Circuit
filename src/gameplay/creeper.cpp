@@ -7,6 +7,7 @@
 #include "hive.hpp"
 #include "bees.hpp"
 #include "marine.hpp"
+#include "flock.hpp"
 #include "companions.hpp"
 #include "guardians.hpp"
 #include "night_flight.hpp"
@@ -109,6 +110,11 @@ Entity hut_resident(EntityKind kind, contracts::Vec3 feet, LevelRandom& random,
 
 namespace circuit::gameplay::detail {
 void prepare_hostile_mob(RuleContext& ctx, Entity& actor) {
+    // An armor stand is no creature: nothing about it is drawn (arms_draw_back).
+    if (actor.kind == EntityKind::armor_stand && ctx.bundle().rules->id == contracts::portal_rules) {
+        equipped::prepare(ctx, actor);
+        return;
+    }
     initialize_mob(actor, LevelRandom(ctx.random_draws([](auto& r) { return r.next_long(); })),
                    actor.kind == EntityKind::cat && ctx.black_cat_site(contracts::block_of(actor.position)),
                    actor.kind == EntityKind::cat ? ctx.sky().day_time : 0);
@@ -402,6 +408,7 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
         kind == EntityKind::sniffer) profile.persistent = true;
     std::optional<contracts::Vec3> prey;
     const bool alive = c.health > 0.f;
+    if (alive && kind == EntityKind::parrot) flight::chatter(ctx, body);
     if (raid_actor(kind)) {
         if (const auto weapon = equipment::weapon(body.mob().equipped().profile.gear[0].item))
             profile.attack += weapon->damage;
@@ -554,6 +561,7 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
     if (kind == EntityKind::armor_stand && stand::retire(ctx, id)) return;
     animal::check_cauldron(ctx, id, opening);
     check_animal_plates(ctx, *ctx.peek_entity(id));
+    if (kind == EntityKind::armor_stand) boats::stand_among_carts(ctx, id);
     if ((kind == EntityKind::blaze || kind == EntityKind::strider) && alive) {
         const auto& current = *ctx.peek_entity(id);
         if (water_at(ctx, entity_box(current)).inside || climate::rain_at(ctx, block_of(current.position))) {

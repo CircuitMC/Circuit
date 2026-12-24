@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "block_ray.hpp"
+#include "piston_motion.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/shifted_shapes.hpp>
 #include <algorithm>
@@ -12,9 +13,9 @@ using contracts::Vec3;
 
 // Where the segment from `from` to `to` first meets a block's collision
 // box, visiting the cells it passes through in order.
-template<class Shapes, class Read>
+template<class Read, class Boxes>
 static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, RayPurpose purpose,
-                                                         const Shapes& shapes, const Read& read) {
+                                                         const Read& read, const Boxes& boxes_of, bool flying = false) {
     const std::array<double, 3> start{from.x, from.y, from.z}, delta{to.x - from.x, to.y - from.y, to.z - from.z};
     std::array<std::int32_t, 3> cell{static_cast<std::int32_t>(std::floor(from.x)), static_cast<std::int32_t>(std::floor(from.y)),
                                      static_cast<std::int32_t>(std::floor(from.z))};
@@ -32,6 +33,8 @@ static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, Ra
         t_max[i] = (boundary - start[i]) / delta[i];
         t_delta[i] = static_cast<double>(step[i]) / delta[i];
     }
+    // What does not move meets no block, not even one it is inside (push_head_b).
+    const bool still = flying && delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2] < 1.0e-7;
     double entered_cell = 0;
     for (int guard = 0; guard < 4096; ++guard) {
         const BlockPos p{cell[0], cell[1], cell[2]};
@@ -41,10 +44,10 @@ static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, Ra
         if (purpose == RayPurpose::item && !contracts::within_border(p)) return at(entered_cell, 0);
         const auto s = read(p);
         if (purpose == RayPurpose::item && s.is_unloaded()) return at(entered_cell, 0);
-        if (!s.is_air()) {
+        if (!s.is_air() && !still) {
             std::optional<double> best;
             int axis = 0;
-            const auto boxes = s.is_unloaded() ? std::span<const registry::Box>{} : shapes(s, p);
+            const auto boxes = s.is_unloaded() ? std::span<const registry::Box>{} : boxes_of(p, s);
             for (const auto& b : boxes) {
                 const std::array<double, 3> low{p.x + b.min_x, p.y + b.min_y, p.z + b.min_z};
                 const std::array<double, 3> high{p.x + b.max_x, p.y + b.max_y, p.z + b.max_z};
@@ -65,7 +68,11 @@ static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, Ra
                     if (t0 > t1) missed = true;
                 }
                 if (missed) continue;
-                // A segment that starts inside a box hits it at once.
+                // A segment that starts inside a box hits it at once. What flies does
+                // so where a thousandth of its way is inside already, so also from the
+                // face itself (lift_kinds_b, push_slime_b: arrows set down on a block).
+                if (flying) inside = t0 < 0.001 && t1 > 0.001;
+                if (inside) entered = -1;
                 const double t = inside ? 0.001 : t0;
                 if (!best || t < *best) {
                     best = t;
@@ -89,9 +96,14 @@ static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, Ra
 }
 
 std::optional<BlockIntersection> first_block(RuleContext& ctx, Vec3 from, Vec3 to, RayPurpose purpose) {
-    return first_block_along(from, to, purpose, [&](BlockState s, BlockPos p) { return physics::collision_boxes(s, p, ctx.bundle()); }, [&](BlockPos p) {
+    std::vector<registry::Box> room;
+    return first_block_along(from, to, purpose, [&](BlockPos p) {
         return ctx.world().contains_y(p.y) ? ctx.block(p) : blocks::air();
-    });
+    }, [&](BlockPos p, BlockState s) {
+        // Only for flying bodies is it observed that moving blocks stop them.
+        return purpose == RayPurpose::projectile ? boxes_struck(ctx, p, s, room)
+                                                 : physics::collision_boxes(s, p, ctx.bundle());
+    }, purpose == RayPurpose::projectile && ctx.bundle().rules->id == contracts::portal_rules);
 }
 
 std::optional<BlockIntersection> flight_stop(RuleContext& ctx, Vec3 from, Vec3 to) {
@@ -114,7 +126,9 @@ std::optional<contracts::BlockHit> brush_hit(Vec3 eye, float yaw, float pitch, d
     constexpr auto degrees = std::numbers::pi / 180.;
     const double y = yaw * degrees, p = pitch * degrees, horizontal = reach * std::cos(p);
     const Vec3 end{eye.x - std::sin(y) * horizontal, eye.y - reach * std::sin(p), eye.z + std::cos(y) * horizontal};
-    const auto hit = first_block_along(eye, end, RayPurpose::item, [&](BlockState s, BlockPos) { return physics::collision_boxes(s, release); }, read);
+    const auto hit = first_block_along(eye, end, RayPurpose::item, read, [&](BlockPos, BlockState s) {
+        return physics::collision_boxes(s, release);
+    });
     if (!hit || !contracts::within_border(hit->block) || read(hit->block).is_unloaded()) return {};
     using enum contracts::Direction;
     const auto face = hit->axis == 0 ? (end.x > eye.x ? west : east) :

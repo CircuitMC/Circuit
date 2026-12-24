@@ -6,7 +6,6 @@
 #include <circuit/storage/checkpoint.hpp>
 #include <algorithm>
 #include <cmath>
-#include <format>
 #include <fstream>
 #include <sstream>
 
@@ -354,13 +353,26 @@ CIRCUIT_TEST("a boat takes both its riders along and they have no cooldown of th
         require(hull->boat().ride.read().seats[0].creature == at(state, to, 51).id &&
                 hull->boat().ride.read().seats[1].creature == at(state, to, 52).id,
                 "still seated");
-        for (auto id : {51, 52}) {
-            const auto* rider = find(state, to, id);
-            require(rider->position == Vec3{hull->position.x, hull->position.y + .1875, hull->position.z} &&
-                    !rider->gateway_wait, "on the seat without a cooldown");
-        }
+        // Two riders sit before and behind the middle (boat_kinds); the boat looks
+        // along z. A seat over another column is left empty on arrival, and
+        // for good when that column is not there: the rider sits in the middle.
+        const auto on_seat = [&](const WorldDump& now, std::uint64_t id, bool arriving) {
+            const auto* boat = find(now, to);
+            const auto* rider = find(now, to, id);
+            auto middle = boat->position, feet = middle;
+            middle.y += .1875;
+            feet = {middle.x, middle.y, middle.z + (id == 51 ? .2f : -.6f)};
+            const auto column = chunk_of(block_of(feet));
+            const bool there = std::ranges::any_of(now.level(to).chunks, [&](const auto& c) {
+                return c.pos == column && c.level != ChunkLevel::unloaded; });
+            const bool over = column != chunk_of(block_of(middle));
+            return !rider->gateway_wait && ((over && (arriving || !there) && rider->position == middle) ||
+                                            (there && rider->position == feet));
+        };
+        for (auto id : {51, 52}) require(on_seat(state, id, true), "on the seat without a cooldown");
         trial.open(state);
-        trial.advance({});
+        const auto next = trial.advance({});
+        for (auto id : {51, 52}) require(on_seat(next, id, false), "on the seat after a turn");
     }
 }
 

@@ -41,7 +41,7 @@ void living_coral_placed(RuleContext& ctx, BlockPos pos, BlockState s) {
 }
 
 void living_coral_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d) {
-    if (d == Direction::down && plant(name_of(s)) && !face_sturdy(at(ctx, pos.relative(d)), Direction::up)) destroy_block(ctx, pos);
+    if (d == Direction::down && plant(name_of(s)) && !face_sturdy(ctx, at(ctx, pos.relative(d)), Direction::up)) destroy_block(ctx, pos);
     else draw_death(ctx, pos, s);
 }
 

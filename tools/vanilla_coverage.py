@@ -160,8 +160,7 @@ def observations(ledger, bundle, manifest, profile="default"):
         row = dict(id="case/" + name, kind="case", category=case["kind"], status=case["status"],
                    location=case["location"], features=sorted(links.get(name, [])), **route("V01"))
         if case["kind"] == "official_trace":
-            directory = "reference_traces" if case["status"] == "passing" else "open_traces"
-            location = Path(schemas[directory]) / (name.removeprefix("trace/") + ".ctrace")
+            location = Path(compat_ledger.trace_location(schemas, case))
             row.update(location=str(location), sha256=sha256((Path(compat_ledger.ROOT) / location).read_bytes()).hexdigest())
         if not row["features"]:
             row["gap"] = "No ledger feature references this case"

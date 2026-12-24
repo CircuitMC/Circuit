@@ -401,6 +401,7 @@ void StrictWorld::set_column_levels(ChunkPos pos, gameplay::ChunkLevels target, 
     } else if (first && lv.store.pending_structures().contains(pos))
         throw std::runtime_error("unfinished structure column requires its generation stage");
     if (status == ChunkLevel::unloaded) {
+        gameplay::detail::boats::gather(*this, pos);
         record(TraceKind::chunk_unloaded, chunk_origin(pos), lv.store.record(pos)->generation, 0, 0);
         if (const auto* data = lv.store.payload(pos)) {
             std::vector<const Entity*> leaving;
@@ -421,6 +422,7 @@ void StrictWorld::set_column_levels(ChunkPos pos, gameplay::ChunkLevels target, 
     lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); }, temporary || live_columns,
                         terrain, &fluids, &lv.next_block_entity,
                         structures ? &*structures : nullptr);
+    if (status == ChunkLevel::unloaded) lv.store.save_moving_blocks(pos, bundle());
     if (structures)
         for (const auto& [p, state] : structures->writes)
             lv.store.write(p, state, [this] { drop_cursor(); });
@@ -484,6 +486,11 @@ void StrictWorld::return_entities() {
         if (auto* list = lv.listed(e.kind)) {
             list->erase(prior);
             list->insert(e.id);
+        }
+        if (e.kind == gameplay::EntityKind::boat) {
+            const auto column = chunk_of(block_of(e.position));
+            lv.drop_boat(column, prior);
+            lv.boats[column].insert(e.id);
         }
         if (e.kind == gameplay::EntityKind::fishing_bobber) lv.lines.at(e.fishing().owner) = e.id;
         // Passengers share a column with the hull. A passenger may
@@ -664,6 +671,7 @@ StrictWorld::Party StrictWorld::take_party(EntityId id, Renamed* renamed) {
         lv.by_id.erase(member);
         lv.riders.erase(member);
         if (auto* list = lv.listed(party.back()->kind)) list->erase(member);
+        lv.drop_boat(from, member);
         lv.pearls.erase(member);
         if (gameplay::indexed_actor(*party.back())) lv.shooters.erase(party.back()->uuid);
         lv.update_activity(from);
@@ -698,6 +706,7 @@ void StrictWorld::publish_party(Party party, float turned, std::vector<Presence>
             gameplay::detail::order_mob(lv.players, lv.section_occupants(), e, e.position, true);
         }
         if (auto* list = lv.listed(e.kind)) list->insert(e.id);
+        if (e.kind == gameplay::EntityKind::boat) lv.boats[chunk_of(block_of(e.position))].insert(e.id);
         if (gameplay::indexed_actor(e) && e.uuid != entity::Uuid{} && !lv.shooters.emplace(e.uuid, e.id).second)
             throw std::logic_error("strict: duplicate shooter identity");
         const auto id = e.id;

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "block_output.hpp"
 #include "growth.hpp"
 #include "explorer_chart.hpp"
 #include "pale_heart.hpp"
@@ -221,8 +222,11 @@ Plan plan(RuleContext& ctx, const contracts::SetBlock& c, bool* changed = nullpt
             if (!ctx.available_block_entity_order()) return std::unexpected(ErrorCode::counter_overflow);
         }
     }
-    // Piston heads, moving pistons and extended pistons only arise from piston actions.
-    if (state->is(BlockType::piston_head) || state->is(BlockType::moving_piston) || (is_piston(state->type()) && state->flag()))
+    // A moving piston needs the block it carries, which only a piston's
+    // action gives. Earlier rules refuse heads and extended bases too.
+    if (state->is(BlockType::moving_piston) ||
+        (ctx.bundle().rules->id != contracts::portal_rules &&
+         (state->is(BlockType::piston_head) || (is_piston(state->type()) && state->flag()))))
         return std::unexpected(ErrorCode::invalid_block_state);
     if (c.command_placement && state->is(BlockType::observer)) {
         return [&ctx, pos = c.pos, s = *state, changed] {
@@ -235,6 +239,15 @@ Plan plan(RuleContext& ctx, const contracts::SetBlock& c, bool* changed = nullpt
             if (changed) *changed = placed;
         };
     }
+    // A lightning rod or a target set with a signal that nothing will end
+    // loses it as it is placed (comparator_blocks).
+    if (c.command_placement && ctx.bundle().rules->id == contracts::portal_rules)
+        if (const auto calm = detail::without_signal(*state); calm != *state)
+            return [&ctx, pos = c.pos, s = *state, calm, changed] {
+                const bool fresh = !same_block(ctx.block(pos), s);
+                const bool placed = set_block(ctx, pos, fresh ? calm : s);
+                if (changed) *changed = placed;
+            };
     return [&ctx, pos = c.pos, s = *state, changed] {
         const bool placed = set_block(ctx, pos, s);
         if (changed) *changed = placed;
@@ -453,6 +466,8 @@ Plan plan(RuleContext& ctx, const contracts::InsertItem& c) {
         }
         // A furnace's new input takes its cooking time.
         if (ctx.block(pos).is(BlockType::furnace) && slot == 0) detail::furnace_input_set(ctx, pos, existing);
+        // A bookshelf shows the book (comparator_containers).
+        if (ctx.bundle().rules->id == contracts::portal_rules) detail::bookshelf_slot_changed(ctx, pos, slot);
         for (const auto part : detail::container_parts(ctx, pos)) detail::container_changed(ctx, part);
     };
 }
@@ -1926,7 +1941,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     if (auto ok = check_loaded(ctx, target); !ok) return std::unexpected(ok.error());
     if (!replaced(ctx.block(target))) return std::unexpected(ErrorCode::occupied);
     // The placed block must be able to stand where it goes.
-    if ((state->is(BlockType::lever) || state->is(BlockType::button)) && (replace || !detail::face_sturdy(clicked, c.face)))
+    if ((state->is(BlockType::lever) || state->is(BlockType::button)) && (replace || !detail::face_sturdy(ctx, clicked, c.face)))
         return std::unexpected(ErrorCode::unsupported);
     if (!detail::can_survive(ctx, target, *state)) return std::unexpected(ErrorCode::unsupported);
     // A door needs room for its upper half.
