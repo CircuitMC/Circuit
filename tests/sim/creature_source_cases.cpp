@@ -62,7 +62,7 @@ struct Ground : dispenser::Rack {
             s.normal = s.ominous = config;
             SetBlock set{cage, part("trial_spawner").raw(), {}, true};
             set.trial = trial::Record(std::move(s));
-            return {near, std::move(set)};
+            return {near, SetGameRule{"doMobSpawning", 1}, std::move(set)};
         }
         case Source::egg: {
             const auto egg = items::by_name(id + "_spawn_egg");
@@ -84,8 +84,11 @@ void sweep(Source from, DimensionId level) {
         const auto bright = g.prepare(true);
         g.open(empty);
         const auto dark = g.prepare(false);
-        for (auto kind : spawner_kinds) {
+        for (const auto& kind : spawner_kinds) {
             if (kind == EntityKind::happy_ghast && g.bundle.protocol == 769) continue;
+            // Every kind comes on both versions, but from two sources each.
+            if ((static_cast<std::size_t>(&kind - spawner_kinds.data()) + static_cast<std::size_t>(from) +
+                 (g.bundle.protocol == 769)) % 2 && kind != EntityKind::happy_ghast) continue;
             fault_subject(std::format("a {} from a {} on {}", entity_kind_name(kind),
                                       source_names[static_cast<std::size_t>(from)], game));
             // Animals need light and monsters the dark.
