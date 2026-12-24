@@ -329,7 +329,7 @@ std::optional<Assembly> assemble(const VersionBundle& version, const Catalog& ca
         if (!entry.geometry) return {};
         auto origin = chunk_origin(pos, root.height);
         BlockPos pivot{};
-        if (root.settlement && !root.settlement->anchor.empty()) {
+        if (!root.target && root.settlement && !root.settlement->anchor.empty()) {
             const auto choices = connectors(entry,random,remaining);
             const auto chosen = std::ranges::find_if(choices,[&](const auto* socket) {
                 return socket->name == root.settlement->anchor;
@@ -337,6 +337,12 @@ std::optional<Assembly> assemble(const VersionBundle& version, const Catalog& ca
             if (chosen == choices.end()) return {};
             pivot = rotate((*chosen)->offset,turn);
             origin = subtract(origin,pivot);
+        }
+        if (root.target) {
+            const auto choices = connectors(entry,random,remaining);
+            const auto chosen = std::ranges::find(choices, root.target->name, [](const auto* socket) { return socket->name; });
+            if (chosen == choices.end()) return {};
+            origin = subtract(root.target->pos, rotate((*chosen)->offset,turn));
         }
         if (site) {
             const auto size = entry.geometry->size;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../src/server/block_interpreter.hpp"
+#include "../src/server/world_generator.hpp"
 #include "world.hpp"
 #include "../src/server/anvil_experiment.hpp"
 #include "../src/server/anvil_density.hpp"
@@ -698,6 +699,9 @@ runtime::EngineOptions World::options() const {
     result.data = data_->game;
     result.store_number = server::storage_edit::assign;
     result.block_interpreter = server::command_interpreter(*data_);
+    if (!generator_ && data_->packs && bundle_.rules->id == portal_rules)
+        generator_ = server::world_generator(bundle_, *data_->packs, terrain_, config_.seed);
+    result.generator = generator_;
     result.flat_tree = flat_tree_;
     result.structure_programs = programs_;
     result.native_plains_habitat = config_.passive_spawning.value_or(false);

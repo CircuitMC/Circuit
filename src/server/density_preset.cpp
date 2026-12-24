@@ -486,7 +486,7 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
                 first = end;
             }
             auto plan = structure_stages(bundle, seed, packs, level, *ground, noise_shape, std::move(floor), reach,
-                                         revision);
+                                         revision, biomes);
             if (!plan) return std::unexpected(plan.error());
             phases = std::move(*plan);
             if (phases.relief) {

@@ -125,6 +125,8 @@ private:
     gameplay::StructureSettings structures_{};
     gameplay::StructurePrograms programs_{};
     server::GeneratorRevision revision_{};
+    // Shared by every engine of this world, made with the first one.
+    mutable gameplay::WorldGenerator::Handle generator_{};
     std::string density_preset_;
     gameplay::Terrain::Handle terrain_;
     bool stored_biomes_{};
