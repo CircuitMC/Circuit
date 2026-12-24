@@ -274,5 +274,24 @@ CIRCUIT_TEST("a chest with more than 256 viewers survives a checkpoint") {
     require(copy.has_value(), copy ? "" : copy.error());
     require(copy->state == point.state, "all of them");
 }
+
+CIRCUIT_TEST("a long chain of recipes and advancements is followed to its end in order") {
+    constexpr std::size_t length = 100'000;
+    server::RecipeBook book;
+    book.recipes.resize(length + 1);
+    book.advancements.resize(length);
+    book.by_recipe.resize(length + 1);
+    for (std::size_t i = 0; i < length; ++i) {
+        book.advancements[i].criteria.emplace_back();
+        book.advancements[i].requirements = {{0}};
+        book.advancements[i].rewards = {i + 1};
+        book.by_recipe[i].push_back({i, 0});
+    }
+    server::PlayerBook player;
+    const std::size_t first[]{0};
+    const auto unlocks = server::award(book, player, first);
+    require(unlocks.size() == length + 1 && player.done.size() == length && player.known.size() == length + 1, "every step");
+    for (std::size_t i = 0; i < unlocks.size(); ++i) require(unlocks[i] == std::vector{i}, "in order");
+}
 } // namespace
 } // namespace circuit::test

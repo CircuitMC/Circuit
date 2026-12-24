@@ -604,7 +604,11 @@ RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::Ve
     return book;
 }
 
-Unlocks award(const RecipeBook& book, PlayerBook& player, std::span<const std::size_t> recipes) {
+namespace {
+// Gives the recipes the player does not know yet, and adds the criteria that
+// knowing them meets, in order.
+void learn(const RecipeBook& book, PlayerBook& player, std::span<const std::size_t> recipes, Unlocks& out,
+           std::vector<CriterionRef>& unlocked) {
     std::vector<std::size_t> fresh;
     for (const auto r : recipes)
         if (r < book.recipes.size() && book.recipes[r].in_book && player.known.insert(r).second) {
@@ -612,20 +616,25 @@ Unlocks award(const RecipeBook& book, PlayerBook& player, std::span<const std::s
             player.highlighted.insert(r);
             fresh.push_back(r);
         }
-    Unlocks out;
-    if (fresh.empty()) return out;
-    out.push_back(fresh);
-    std::vector<CriterionRef> unlocked;
+    if (fresh.empty()) return;
     for (const auto r : fresh) unlocked.insert(unlocked.end(), book.by_recipe[r].begin(), book.by_recipe[r].end());
-    auto more = trigger(book, player, std::move(unlocked));
-    out.insert(out.end(), more.begin(), more.end());
-    return out;
+    std::ranges::sort(unlocked);
+    out.push_back(std::move(fresh));
 }
 
-Unlocks trigger(const RecipeBook& book, PlayerBook& player, std::vector<CriterionRef> criteria) {
-    std::ranges::sort(criteria);
-    Unlocks out;
-    for (const auto& [a, k] : criteria) {
+// Meets the criteria. An advancement's recipes, and what they lead to, come
+// before the next criterion. A pack decides how long such a chain is, so it
+// is kept here and not on the call stack.
+void follow(const RecipeBook& book, PlayerBook& player, std::vector<CriterionRef> criteria, Unlocks& out) {
+    struct Step { std::vector<CriterionRef> criteria; std::size_t next{}; };
+    std::vector<Step> steps;
+    steps.push_back({std::move(criteria)});
+    while (!steps.empty()) {
+        if (steps.back().next == steps.back().criteria.size()) {
+            steps.pop_back();
+            continue;
+        }
+        const auto [a, k] = steps.back().criteria[steps.back().next++];
         if (player.done.contains(a)) continue;
         auto& progress = player.progress[a];
         if (!progress.insert(k).second) continue;
@@ -642,9 +651,25 @@ Unlocks trigger(const RecipeBook& book, PlayerBook& player, std::vector<Criterio
         player.progress.erase(a);
         player.done.insert(a);
         if (book.journal) player.earned.push_back(a);
-        auto more = award(book, player, adv.rewards);
-        out.insert(out.end(), more.begin(), more.end());
+        std::vector<CriterionRef> unlocked;
+        learn(book, player, adv.rewards, out, unlocked);
+        if (!unlocked.empty()) steps.push_back({std::move(unlocked)});
     }
+}
+} // namespace
+
+Unlocks award(const RecipeBook& book, PlayerBook& player, std::span<const std::size_t> recipes) {
+    Unlocks out;
+    std::vector<CriterionRef> unlocked;
+    learn(book, player, recipes, out, unlocked);
+    follow(book, player, std::move(unlocked), out);
+    return out;
+}
+
+Unlocks trigger(const RecipeBook& book, PlayerBook& player, std::vector<CriterionRef> criteria) {
+    std::ranges::sort(criteria);
+    Unlocks out;
+    follow(book, player, std::move(criteria), out);
     return out;
 }
 
