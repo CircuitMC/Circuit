@@ -2,7 +2,11 @@
 #include "entity_travel.hpp"
 #include "internal.hpp"
 #include "growth.hpp"
+#include "animal_environment.hpp"
+#include "player_internal.hpp"
 #include "scaffolding.hpp"
+#include "world_operation.hpp"
+#include <algorithm>
 #include <circuit/gameplay/items.hpp>
 #include <array>
 #include <cmath>
@@ -180,6 +184,45 @@ void spawn_falling_block(RuleContext& ctx, BlockPos pos, BlockState s, BlockStat
     record_spawn(ctx, id, e);
 }
 
+// Whether a creature wears something on its head.
+static bool covered(const Entity& body) {
+    constexpr auto head = static_cast<std::size_t>(equipment::Slot::head);
+    if (body.undead_family()) return !body.undead().loadout.get().equipment[head].empty();
+    return body.uses_mob_payload() && !body.mob().equipped().profile.gear[head].empty();
+}
+
+// What a landed anvil or the tip of a stalactite does to the creatures and
+// players its box overlaps (hurt-1.21.8.txt and hurt-1.21.4.txt, iron golems
+// under falls of 3 to 47 blocks): 2 and 6 for each block of the fall past the
+// first, at most 40, and a quarter less through anything worn on the head.
+// Other blocks, and the other pieces of a stalactite, do
+// nothing. Items below were not recorded and stay whole.
+static void crush(RuleContext& ctx, BlockState carried, Vec3 at, std::int32_t beyond) {
+    const auto n = growth::name_of(carried);
+    const bool anvil = gravity_of(carried) == Gravity::anvil;
+    if (!anvil && (n != "pointed_dripstone" || growth::value_of(carried, "thickness") != "tip" || growth::value_of(carried, "vertical_direction") != "down")) return;
+    contracts::DamageAction action;
+    action.amount = static_cast<float>(std::min(beyond, 40) * (anvil ? 2 : 6));
+    action.amount = std::min(action.amount, 40.0F);
+    action.type = anvil ? "minecraft:falling_anvil" : "minecraft:falling_stalactite";
+    const auto full = action.amount;
+    const auto strike = [&](const contracts::BoundActor& victim, bool helmet) {
+        action.target = victim;
+        action.amount = helmet ? full * 0.75F : full;
+        if (auto plan = operation::damage(ctx, action); plan && plan->apply) plan->apply();
+    };
+    const physics::Aabb box{at.x - size / 2, at.y, at.z - size / 2, at.x + size / 2, at.y + size, at.z + size / 2};
+    for (const auto target : entities_intersecting(ctx, box))
+        if (const auto* body = ctx.peek_entity(target); body && animal::woundable(*body))
+            strike({target, body->uuid.high, body->uuid.low, ctx.dimension()}, covered(*body));
+    std::vector<contracts::PlayerKey> players;
+    for (const auto& p : ctx.presences())
+        if (!p.spectator && box.intersects(player::body(p.position, ctx.player_pose(p.player)))) players.push_back(p.player);
+    for (const auto& key : players)
+        if (const auto* user = ctx.peek_player(key))
+            strike({{}, key.hi, key.lo, ctx.dimension()}, !living::equipped(user->slots, 0)[static_cast<std::size_t>(equipment::Slot::head)].empty());
+}
+
 void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
     ++e.tick_count;
     ++e.falling().fall_time;
@@ -197,8 +240,10 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
     bool gone = false;
     const bool with_landing = ctx.bundle().rules->falls == contracts::FallDistance::with_landing;
     const double fallen = with_landing && moved.y < 0.0 ? e.fall_distance - moved.y : e.fall_distance;
+    std::int32_t beyond = 0; // blocks of the fall past the first, when it lands
+    if (e.on_ground && fallen > 0.0)
+        beyond = static_cast<std::int32_t>(with_landing ? std::ceil(fallen - 1.0) : std::ceil(static_cast<float>(fallen) - 1.0f));
     if (e.on_ground && fallen > 0.0 && gravity_of(e.falling().carried) == Gravity::anvil) {
-        const auto beyond = static_cast<std::int32_t>(with_landing ? std::ceil(fallen - 1.0) : std::ceil(static_cast<float>(fallen) - 1.0f));
         if (beyond > 0) {
             auto r = own_random(e);
             const bool wears = r.next_float() < 0.05f + static_cast<float>(beyond) * 0.05f;
@@ -225,6 +270,10 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
     auto* self = ctx.entity(id);
     // A portal takes it before it slows down or lands.
     if (travel::leaving(ctx, *self, start, p)) return;
+    if (beyond > 0 && growth::live(ctx)) {
+        crush(ctx, carried, p, beyond);
+        self = ctx.entity(id); // drops of what died may have moved the table
+    }
     const auto remove = [&](RemovalReason reason) {
         ctx.record(TraceKind::entity_removed, cell, id.value, static_cast<std::uint64_t>(reason));
         ctx.remove_entity(id);

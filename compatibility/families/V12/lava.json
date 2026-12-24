@@ -13,7 +13,8 @@
     "trace/lava_edges",
     "trace/fluid_sources",
     "trace/fluid_washes",
-    "collision/flows"
+    "collision/flows",
+    "growth/lava_nether"
   ],
-  "note": "The overworld's lava; the Nether's, fire from lava and entities in lava are not modeled"
+  "note": "The overworld's lava and, under circuit-reference-rules-v15, the Nether's with its faster flow; fire from lava and entities in lava are in the fire and entity rows"
 }

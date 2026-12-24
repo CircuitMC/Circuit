@@ -16,6 +16,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace circuit::test {
@@ -27,6 +28,9 @@ struct NewestWorld {
     std::string biome{};                             // of the whole world; plains without
     gameplay::WorldGenerator::Handle generator{};    // of the release
     std::function<void(const runtime::Engine&)> after{}; // called after each tick
+    // The level a scene runs in. The fixture runner knows the overworld only;
+    // see take_level.
+    contracts::DimensionId level{};
 };
 inline runtime::EngineFactory newest_rules(runtime::EngineFactory inner, NewestWorld world = {}) {
     return [inner = std::move(inner), world = std::move(world)](const contracts::VersionBundle& requested, std::uint64_t seed,
@@ -47,32 +51,45 @@ inline runtime::EngineFactory newest_rules(runtime::EngineFactory inner, NewestW
 // tick, high above the scene.
 class JoinedExecutor final : public evidence::FixtureExecutor {
 public:
-    explicit JoinedExecutor(std::unique_ptr<evidence::FixtureExecutor> inner, std::function<void()> after = {})
-        : inner_(std::move(inner)), after_(std::move(after)) {}
-    void advance(const std::vector<contracts::Command>& commands) override {
+    JoinedExecutor(std::unique_ptr<evidence::FixtureExecutor> inner, const runtime::Engine& engine, const NewestWorld& world)
+        : inner_(std::move(inner)), engine_(engine), after_(world.after), level_(world.level) {}
+    void advance(const std::vector<contracts::Command>& given) override {
+        auto commands = given;
+        for (auto& c : commands) c.dimension = level_;
         if (joined_) {
             inner_->advance(commands);
-            if (after_) after_();
+            if (after_) after_(engine_);
             return;
         }
         joined_ = true;
         constexpr contracts::PlayerKey player{0x636972637569742dULL, 0x627265616b6572ULL};
-        std::vector<contracts::Command> all{{0, contracts::PlayerPresence{player, {0.5, 300.0, 0.5}}}, {0, contracts::PlayerMode{player, 0}}};
+        std::vector<contracts::Command> all{{0, contracts::PlayerPresence{player, {0.5, 300.0, 0.5}}, level_}, {0, contracts::PlayerMode{player, 0}, level_}};
         all.insert(all.end(), commands.begin(), commands.end());
         inner_->advance(all);
         for (const auto& r : inner_->trace())
             require(r.kind != contracts::TraceKind::command_rejected || r.a != 0, std::format("the player joins (error {})", r.b));
     }
     const std::vector<contracts::TraceRecord>& trace() const override { return inner_->trace(); }
-    gameplay::BlockState block(contracts::BlockPos pos) const override { return inner_->block(pos); }
-    std::optional<contracts::ItemStack> slot(contracts::BlockPos pos, std::uint8_t slot) const override { return inner_->slot(pos, slot); }
-    std::vector<gameplay::Entity> entities() const override { return inner_->entities(); }
-    std::optional<std::pair<std::uint8_t, std::uint8_t>> light(contracts::BlockPos pos) const override { return inner_->light(pos); }
+    gameplay::BlockState block(contracts::BlockPos pos) const override {
+        return engine_.block(level_, pos).value_or(gameplay::BlockState::unloaded_sentinel());
+    }
+    std::optional<contracts::ItemStack> slot(contracts::BlockPos pos, std::uint8_t slot) const override {
+        require(level_ == contracts::DimensionId::overworld, "slots are compared in the overworld only");
+        return inner_->slot(pos, slot);
+    }
+    std::vector<gameplay::Entity> entities() const override {
+        const auto world = engine_.dump();
+        const auto level = std::ranges::find(world.levels, level_, &gameplay::LevelDump::dimension);
+        return level == world.levels.end() ? std::vector<gameplay::Entity>{} : level->entities;
+    }
+    std::optional<std::pair<std::uint8_t, std::uint8_t>> light(contracts::BlockPos pos) const override { return engine_.light(level_, pos); }
     const gameplay::GameData* data() const override { return inner_->data(); }
 
 private:
     std::unique_ptr<evidence::FixtureExecutor> inner_;
-    std::function<void()> after_;
+    const runtime::Engine& engine_;
+    std::function<void(const runtime::Engine&)> after_;
+    contracts::DimensionId level_;
     bool joined_ = false;
 };
 
@@ -84,8 +101,8 @@ inline evidence::ExecutorFactory newest_executor(runtime::EngineFactory engine, 
             *made = e.get();
             return e;
         };
-        return std::make_unique<JoinedExecutor>(evidence::engine_executor(noted, data)(bundle, seed),
-                                                world.after ? [made, after = world.after] { after(**made); } : std::function<void()>{});
+        auto inner = evidence::engine_executor(noted, data)(bundle, seed);
+        return std::make_unique<JoinedExecutor>(std::move(inner), **made, world);
     };
 }
 
@@ -107,6 +124,15 @@ inline std::string take_biome(evidence::Fixture& f) {
         return true;
     });
     return biome;
+}
+
+// The level a scenario runs in, with its header set to the overworld that the
+// fixture runner accepts.
+inline contracts::DimensionId take_level(evidence::Fixture& f) {
+    const auto id = std::exchange(f.dimension, "minecraft:overworld");
+    if (id == "minecraft:the_nether") return contracts::DimensionId::the_nether;
+    require(id == "minecraft:overworld", "a scene of the overworld or the Nether");
+    return contracts::DimensionId::overworld;
 }
 
 inline bool rolls_loot(const evidence::Fixture& f) { return std::ranges::find(f.mechanisms, "loot") != f.mechanisms.end(); }

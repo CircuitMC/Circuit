@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/fixtures/growth_places/{1.21.4,1.21.8}/ (fire_spread_humid, fire_planks_humid, fire_wool_humid, fire_netherrack_nether), checked by tests/evidence/growth_cases.cpp on the engine and the oracle under circuit-reference-rules-v15; external: circuit-harness 0.38.0",
+  "status": "passing",
+  "description": "Fire spreading and burning in a jungle and a mangrove swamp, and on netherrack in the Nether"
+}

@@ -23,10 +23,11 @@ void compare(const char* release, const char* scenes = "growth") {
     for (const auto& entry : sorted_entries({directory})) {
         auto trace = read_fixture(entry.path());
         const auto biome = take_biome(trace);
+        const auto level = take_level(trace);
         require(trace.game_version == release && trace.source == circuit::contracts::EvidenceSource::harness_trace, "an official recording of this release");
         if (rolls_loot(trace)) continue;
         for (const bool reference : {false, true}) {
-            const auto executor = newest_executor(reference ? circuit::oracle::oracle_engine_factory() : engine_under_test(), {}, {.biome = biome});
+            const auto executor = newest_executor(reference ? circuit::oracle::oracle_engine_factory() : engine_under_test(), {}, {.biome = biome, .level = level});
             const auto r = circuit::evidence::evaluate_fixture(trace, executor);
             if (r.outcome != Outcome::passed)
                 failures += std::format("\n{} on {}: {}", entry.path().filename().string(), reference ? "the oracle" : "the engine", r.detail);
@@ -42,6 +43,7 @@ CIRCUIT_TEST("blocks grow, hold and fall as in the official recordings (1.21.4)"
 
 // Fire in humid biomes, and fire and lava in the Nether.
 CIRCUIT_TEST("fire and lava act by their biome and dimension as in the official recordings (1.21.8)") { compare("1.21.8", "growth_places"); }
+CIRCUIT_TEST("fire and lava act by their biome and dimension as in the official recordings (1.21.4)") { compare("1.21.4", "growth_places"); }
 
 // What the newest rules added must not reach histories of the older ones.
 CIRCUIT_TEST("the older rules leave the blocks that only the newest ones grow and drop") {

@@ -5,10 +5,7 @@
     "BL7"
   ],
   "impl": "partial",
-  "evidence": {
-    "java-1.21.4": "none",
-    "java-1.21.8": "compared"
-  },
+  "evidence": "compared",
   "cases": [
     "client/building",
     "client/chests",
