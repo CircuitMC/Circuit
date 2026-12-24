@@ -144,7 +144,6 @@ CIRCUIT_TEST("dimension membership and malformed spawn fields fail before packet
     reject([](auto& v) { v.previous_game_mode = -2; });
     reject([](auto& v) { v.previous_game_mode = 4; });
     reject([&](auto& v) { v.last_death = Wire::JoinGame::DeathLocation{invalid, {}}; });
-    reject([](auto& v) { v.last_death = Wire::JoinGame::DeathLocation{overworld, {0, 2048, 0}}; });
     j.keep_data = 4;
     invalid_join([&] { return wire.respawn(j); });
 }

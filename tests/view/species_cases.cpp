@@ -46,6 +46,7 @@ CIRCUIT_TEST("a voice reaches the players in earshot with its name, category, vo
         if (!near && !row.beyond) continue;
         const double distance = near ? row.heard : row.beyond;
         Scene h(game);
+        h.run("time set midnight"); // By day the zombie burns.
         h.run(std::format("summon {} {:.2f} 20.3 .5 {{NoAI:1b,NoGravity:1b,PersistenceRequired:1b}}", row.kind, distance + .5));
         h.stand({.5, 20.3, .5});
         std::vector<Packet> found;

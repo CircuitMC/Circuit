@@ -333,10 +333,11 @@ CIRCUIT_TEST("a malformed cow notifies only its sender and the change of the flo
         h.sessions.process(h.network, h.out, *h.engine);
         require(h.queue.next_admission() == next + 2, "queued after the change to the floor");
         h.tick();
-        const auto placed = h.selected(types);
+        const std::vector<int> chat{h.packet("system_chat")};
+        const auto placed = h.selected(chat);
         require(placed.size() == 1, std::format("{} answers", placed.size()));
         require(placed.front() != reply("commands.summon.failed"), "placed over a hole as well");
-        require(h.selected(bob->id(), read, types).empty(), "nothing for the other player");
+        require(h.selected(bob->id(), read, chat).empty(), "no answer for the other player");
         const auto next_id = h.engine->dump().next_entity_id;
         require(next_id == saved + 1, std::format("id {} after {}", next_id, saved));
     }

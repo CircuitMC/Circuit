@@ -131,13 +131,15 @@ CIRCUIT_TEST("a selector pays for the saved form of every entity that it reads")
     for (const auto version : versions) {
         Machine m(version, pack);
         m.step({ScoreMutation{ScoreMutation::Create{"o", {}}}});
+        m.step({SetGameRule{"maxEntityCramming", 0}});
         for (int i = 0; i < 100; ++i) m.step({m.run("summon pig 8 70 8 {NoAI:1b,NoGravity:1b}")});
         // Sixteen of these leave less than a thousand lines.
         std::vector<CommandBody> typed(16, m.run("function p:big"));
         typed.push_back(m.run("function p:one"));
         require(score(m.step(typed), "b") == 1, "there is work left after the lines alone");
         typed.insert(typed.begin(), m.run("function p:look"));
-        require(score(m.step(typed), "b") == 1, "two thousand forms use it up");
+        const auto after = score(m.step(typed), "b");
+        require(after == 1, std::format("two thousand forms use it up, not {}", after));
     }
 }
 

@@ -38,7 +38,11 @@ struct Dig : Host {
         return wire.block_destruction(sessions.find(id)->number, {at.x, at.y, at.z}, value);
     }
     void none(std::string_view why) { require(seen().empty(), why); }
-    void only(std::vector<Bytes> expected, std::string_view why) { require(seen() == expected, why); }
+    void only(const std::vector<Bytes>& expected, std::string_view why) {
+        const auto got = seen();
+        require(got == expected, std::format("{}: {} packets for {}, the last byte {}", why, got.size(), expected.size(),
+                                             got.empty() || got.back().empty() ? -1 : std::to_integer<int>(got.back().back())));
+    }
 };
 
 CIRCUIT_TEST("others see the cracks of a dig at the recorded ticks and the digger does not") {
@@ -87,7 +91,8 @@ CIRCUIT_TEST("cancelling takes back both positions while another start and a dis
         h.command("tp Alice 20.5 0 0.5");
         h.tick();
         h.dig(1);
-        for (int i = 0; i < 20; ++i) h.tick();
+        // The client has not said that it stands there, so it digs as in the air.
+        for (int i = 0; i < 80; ++i) h.tick();
         h.only({h.stage(1)}, "out of reach the cancel is ignored and the cracks grow");
     }
 }

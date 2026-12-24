@@ -403,7 +403,7 @@ struct Effects final : runtime::Engine {
         beacon.levels = 3;
         return beacon;
     }
-    std::optional<runtime::ColumnSnapshot> column(ChunkKey) const override { throw std::logic_error("no new column"); }
+    std::optional<runtime::ColumnSnapshot> column(ChunkKey) const override { return std::nullopt; }
     std::optional<Entity> entity(DimensionId, EntityId) const override { throw std::logic_error("no entity"); }
     void advance(const std::vector<Command>&) override { throw std::logic_error("advance"); }
     const std::vector<TraceRecord>& trace() const override { throw std::logic_error("trace"); }

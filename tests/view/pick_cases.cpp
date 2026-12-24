@@ -112,8 +112,8 @@ CIRCUIT_TEST("blocks without an item of their name give the recorded one or none
     for (auto version : versions) {
         Picker h(version);
         h.tick({place(target, blocks::air()), place({1, -1, 2}, h.named("farmland"))});
-        h.tick({place(target, h.named("wheat"))});
-        require(h.engine->block(level, target) == h.named("wheat"), "a crop on its field");
+        h.tick({place(target, blocks::wheat())});
+        require(h.engine->block(level, target) == blocks::wheat(), "a crop on its field");
         h.pick();
         require(h.slot(36) == ItemStack{items::wheat_seeds, 1}, "seeds from the crop");
         h.selected({});

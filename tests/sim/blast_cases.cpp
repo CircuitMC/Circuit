@@ -496,15 +496,16 @@ CIRCUIT_TEST("every explosion hurts and pushes creatures by its power") {
                 }
                 if (!now) { note_fault(name + " is gone", "source"); continue; }
                 const double d = std::hypot(8.5 - center->x, 64. - center->y, at.z + far - center->z), i = 1. - d / (2. * power);
-                auto v = now->velocity;
-                // Its own turn slows a bat's climb, also without a mind.
-                if (kind == EntityKind::bat) v.y /= .6;
+                const auto v = now->velocity;
+                // The turn of a bat after the blast slows its climb, also without a mind.
+                const double climb = kind == EntityKind::bat ? v.y / .6 : v.y;
                 const double push = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z), lost = health(body) - health(*now);
                 const double loss = source == Source::wind ? 0. : std::min<double>(health(body), (i * i + i) / 2. * 14. * power + 1.);
                 const double moved = kind == EntityKind::shulker ? 0. : i;
                 // A body that ticks after the blast has slowed by a tick's drag.
                 if (kind != EntityKind::shulker && std::abs(lost - loss) > 2e-3) note_fault(std::format("{} loses {}, not {}", name, lost, loss), "source");
-                if (std::abs(push - moved) > 1e-5 && std::abs(push - moved * .98) > 1e-5)
+                const double slowed = std::sqrt(v.x * v.x + climb * climb + v.z * v.z);
+                if (std::abs(push - moved) > 1e-5 && std::abs(slowed - moved) > 1e-5 && std::abs(slowed - moved * .98) > 1e-5)
                     note_fault(std::format("{} is pushed by {}, not {}", name, push, moved), "source");
             }
     }

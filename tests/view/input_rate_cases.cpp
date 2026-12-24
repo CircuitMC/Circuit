@@ -79,13 +79,14 @@ CIRCUIT_TEST("chat and commands share one count that falls with the ticks") {
 CIRCUIT_TEST("operators are never sent away for chat but keep their count") {
     for (auto version : versions) {
         Room room(version);
+        room.h.sessions.console_admin("whitelist add Alice", room.h.out); // The list is enforced here.
         room.h.sessions.console_admin("op Alice", room.h.out);
         room.burst(60);
         room.wait(1);
         require(room.here(), "an operator stays");
         room.h.sessions.console_admin("deop Alice", room.h.out);
         room.wait(1);
-        require(room.here(), "silence is no spam");
+        require(room.here(), "silence is no spam: " + room.reason());
         room.burst(1);
         room.wait(1);
         require(!room.here(), "the next message is one too many");
