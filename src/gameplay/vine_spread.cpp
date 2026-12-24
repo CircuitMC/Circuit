@@ -51,20 +51,9 @@ BlockState vine_with(RuleContext& ctx, Faces faces) {
     return named(ctx, "vine", props);
 }
 
-BlockState at(RuleContext& ctx, BlockPos pos) { return ctx.world().contains_y(pos.y) ? ctx.block(pos) : blocks::air(); }
-
-// Whether a vine beside `pos`, which lies on its side `side`, holds on it.
-bool backs(RuleContext& ctx, BlockPos pos, Direction side) {
-    const auto s = at(ctx, pos);
-    const auto face = contracts::opposite(side);
-    if (face_sturdy(s, face)) return true;
-    const auto state = physics::registry_state_of(s);
-    return state && registry::face_covered(*state, face);
-}
-
 bool holds(RuleContext& ctx, BlockPos pos, Direction d) {
     if (d == Direction::down) return false;
-    if (backs(ctx, pos.relative(d), d)) return true;
+    if (holds_side(ctx, pos.relative(d), d)) return true;
     if (d == Direction::up) return false;
     const auto above = at(ctx, pos.relative(Direction::up));
     return vine(above) && (faces_of(above) & bit(d));
@@ -82,22 +71,22 @@ bool sparse(RuleContext& ctx, BlockPos pos) {
 void spread_beside(RuleContext& ctx, BlockPos pos, Faces mine, Direction d) {
     const auto to = pos.relative(d);
     if (!at(ctx, to).is_air()) {
-        if (backs(ctx, to, d)) set_block(ctx, pos, vine_with(ctx, mine | bit(d)));
+        if (holds_side(ctx, to, d)) set_block(ctx, pos, vine_with(ctx, mine | bit(d)));
         return;
     }
     const std::array turns{contracts::clockwise(d), contracts::counter_clockwise(d)};
     for (const auto side : turns)
-        if ((mine & bit(side)) && backs(ctx, to.relative(side), side)) {
+        if ((mine & bit(side)) && holds_side(ctx, to.relative(side), side)) {
             set_block(ctx, to, vine_with(ctx, bit(side)));
             return;
         }
     for (const auto side : turns)
         if (const auto corner = to.relative(side);
-            (mine & bit(side)) && at(ctx, corner).is_air() && backs(ctx, pos.relative(side), contracts::opposite(d))) {
+            (mine & bit(side)) && at(ctx, corner).is_air() && holds_side(ctx, pos.relative(side), contracts::opposite(d))) {
             set_block(ctx, corner, vine_with(ctx, bit(contracts::opposite(d))));
             return;
         }
-    if (ctx.random_float() < 0.05F && backs(ctx, to.relative(Direction::up), Direction::up)) set_block(ctx, to, vine_with(ctx, bit(Direction::up)));
+    if (ctx.random_float() < 0.05F && holds_side(ctx, to.relative(Direction::up), Direction::up)) set_block(ctx, to, vine_with(ctx, bit(Direction::up)));
 }
 } // namespace
 
@@ -119,7 +108,7 @@ void vine_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
             if (!sparse(ctx, pos)) return;
             Faces next = mine;
             for (const auto side : sides)
-                if (ctx.random_boolean() || !backs(ctx, up.relative(side), side)) next &= static_cast<Faces>(~bit(side));
+                if (ctx.random_boolean() || !holds_side(ctx, up.relative(side), side)) next &= static_cast<Faces>(~bit(side));
             if (next & side_bits) set_block(ctx, up, vine_with(ctx, next & side_bits));
             return;
         }

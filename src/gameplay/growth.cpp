@@ -37,6 +37,33 @@ BlockState named(RuleContext& ctx, std::string_view name, const std::vector<regi
 
 bool water_source(BlockState s) { return s.is(BlockType::water) && s.level() == 0 && !s.flag(); }
 
+std::string_view key_of(Direction d) {
+    switch (d) {
+    case Direction::down: return "down";
+    case Direction::up: return "up";
+    case Direction::north: return "north";
+    case Direction::south: return "south";
+    case Direction::west: return "west";
+    case Direction::east: return "east";
+    }
+    return {};
+}
+
+BlockState at(RuleContext& ctx, BlockPos pos) { return ctx.world().contains_y(pos.y) ? ctx.block(pos) : blocks::air(); }
+
+bool holds_side(RuleContext& ctx, BlockPos pos, Direction side) {
+    const auto s = at(ctx, pos);
+    const auto face = contracts::opposite(side);
+    if (face_sturdy(s, face)) return true;
+    // Lichen that lies on nothing, as only a command puts it down, counts as
+    // a whole block (vine_hosts).
+    const auto n = name_of(s);
+    if ((n == "glow_lichen" || n == "resin_clump" || n == "sculk_vein") &&
+        std::ranges::none_of(contracts::all_directions, [&](Direction d) { return value_of(s, key_of(d)) == "true"; })) return true;
+    const auto state = physics::registry_state_of(s);
+    return state && registry::face_covered(*state, face);
+}
+
 namespace {
 bool chorus(std::string_view n) { return n == "chorus_plant" || n == "chorus_flower"; }
 } // namespace
@@ -55,14 +82,33 @@ bool shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d) {
     const auto n = name_of(s);
     if (chorus(n)) chorus_shape_update(ctx, pos, s, d);
     else if (n == "vine") vine_shape_update(ctx, pos, s, d);
+    else if (living_coral(s)) living_coral_shape_update(ctx, pos, s, d);
+    else if (dead_coral_plant(s)) {
+        if (d == Direction::down && !face_sturdy(at(ctx, pos.relative(d)), Direction::up)) destroy_block(ctx, pos);
+    }
+    else if (attached(s)) attached_shape_update(ctx, pos, s, d);
+    else if (n == "pale_moss_carpet") carpet_shape_update(ctx, pos, s);
     else return false;
     return true;
 }
 
-bool checks_support(BlockState s) { return s.is(BlockType::other) && chorus(name_of(s)); }
+bool too_dark(RuleContext& ctx, BlockPos pos, BlockState s) {
+    if (!live(ctx)) return false;
+    const auto n = name_of(s);
+    const bool crop = s.is(BlockType::wheat) || n == "carrots" || n == "potatoes" || n == "beetroots" || n == "torchflower_crop"
+                   || (n == "pitcher_crop" && value_of(s, "half") == "lower");
+    return crop && ctx.light(pos) < 8;
+}
 
-void support_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (!chorus_supported(ctx, pos, s)) destroy_block(ctx, pos);
+bool ticks(BlockState s) { return living_coral(s) || bamboo_stalk(s) || (s.is(BlockType::other) && chorus(name_of(s))); }
+
+void block_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
+    if (living_coral(s)) living_coral_tick(ctx, pos, s);
+    else if (bamboo_stalk(s) ? !supported_at(ctx, pos, s) : !chorus_supported(ctx, pos, s)) destroy_block(ctx, pos);
+}
+
+void placed(RuleContext& ctx, BlockPos pos, BlockState s) {
+    if (living_coral(s)) living_coral_placed(ctx, pos, s);
 }
 
 } // namespace circuit::gameplay::detail::growth

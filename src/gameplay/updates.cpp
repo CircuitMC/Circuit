@@ -268,7 +268,10 @@ void destroy_block(RuleContext& ctx, BlockPos pos) {
     // Drops first, then the block goes with full updates, leaving its water
     // when waterlogged.
     drop_items(ctx, pos, s);
-    set_block(ctx, pos, waterlogged(s) ? blocks::water_source() : blocks::air());
+    // Sea grass and kelp stand in water that they leave too (attached_support,
+    // bamboo_support).
+    const bool wet = waterlogged(s) || (growth::live(ctx) && growth::sea_plant(s));
+    set_block(ctx, pos, wet ? blocks::water_source() : blocks::air());
 }
 
 bool head_has_base(RuleContext& ctx, BlockPos pos, BlockState head) {
@@ -290,7 +293,7 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
     if (!d) return;
     // The water of a waterlogged block moves after any shape update, before
     // the block takes its new shape (waterlogged_flow).
-    if (!s.is(BlockType::water) && waterlogged(s)) schedule(ctx, TickList::fluid, target, s.type(), 5, 0);
+    if (!s.is(BlockType::water) && (waterlogged(s) || (growth::live(ctx) && growth::sea_plant(s)))) schedule(ctx, TickList::fluid, target, s.type(), 5, 0);
     switch (s.type()) {
     case BlockType::observer:
         if (s.facing() == *d) schedule(ctx, TickList::block, target, BlockType::observer, 2, 0);
@@ -312,7 +315,7 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
     case BlockType::coral_fan: case BlockType::coral_wall_fan: coral_shape_update(ctx, target, s, *d); break;
     // Wheat off its farmland breaks with its drops, on an update from any side (loot_rolls).
     case BlockType::wheat:
-        if (!can_survive(ctx, target, s)) destroy_block(ctx, target);
+        if (!can_survive(ctx, target, s) || growth::too_dark(ctx, target, s)) destroy_block(ctx, target);
         break;
     case BlockType::piston_head:
         // A head without its base disappears.
@@ -339,8 +342,10 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
         else if (*d == Direction::down && ctx.bundle().rules->id == contracts::portal_rules && is_campfire(s))
             camp::adjust(ctx, target, s);
         else if (is_bubble_column(s) || is_bubble_base(s)) bubble_shape_update(ctx, target, s, *d);
-        else if (falls(s) || (ctx.bundle().rules->id == contracts::portal_rules && (brushable(s) || growth::dragon_egg(s))))
-            schedule_fall(ctx, target);
+        else if (falls(s) || (ctx.bundle().rules->id == contracts::portal_rules && (brushable(s) || growth::dragon_egg(s)))) {
+            if (const auto wet = growth::live(ctx) ? growth::wet_concrete(ctx, target, s) : std::nullopt) set_block_quiet(ctx, target, *wet);
+            else schedule_fall(ctx, target);
+        }
         else if (is_connector(s)) connector_shape_update(ctx, target, s, *d);
         else if (is_stairs(s)) stairs_shape_update(ctx, target, s, *d);
         else if (is_attached_stem(s) && attached_stem_shape_update(ctx, target, s, *d)) {}
@@ -437,6 +442,7 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
         else if (is_frosted_ice(state)) frosted_ice_placed(ctx, pos);
         // Sugar cane or a cactus moved in where it cannot stay breaks a tick later.
         else if (moved_in) check_support_later(ctx, pos, state);
+        if (growth::live(ctx)) growth::placed(ctx, pos, state);
         break;
     default: break;
     }

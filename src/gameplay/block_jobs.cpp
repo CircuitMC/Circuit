@@ -38,7 +38,7 @@ BlockJob block_job(BlockState s, bool current) {
     if (is_growing_plant(s) &&
         registry::game_name(*registry::block_of(s.registry_state())).ends_with("eyeblossom")) return BlockJob::eyeblossom;
     if (falls(s) || (current && (brushable(s) || growth::dragon_egg(s)))) return BlockJob::falling;
-    if (current && growth::checks_support(s)) return BlockJob::chorus;
+    if (current && growth::ticks(s)) return BlockJob::growth;
     return BlockJob::none;
 }
 

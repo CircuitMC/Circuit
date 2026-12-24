@@ -7,6 +7,7 @@
 #include "bell.hpp"
 // Blocks that items place, as the server's placement used them since M4,
 // oriented by the player and the clicked face.
+#include "growth.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/copper_bulb.hpp>
 #include "tripwire.hpp"
@@ -443,6 +444,10 @@ std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block,
     const auto here = ctx.block(target);
     auto s = BlockState::registered(registry::block(block).default_state);
     if (nests::stack(here) && registry::game_name(block) == "turtle_egg") return nests::add(here);
+    if (growth::live(ctx)) {
+        // Put into water or beside it, concrete powder is concrete at once.
+        if (const auto wet = growth::wet_concrete(ctx, target, s)) return wet;
+    }
     if (hooks::strand(s) || hooks::hook(s)) return hooks::place(ctx, target, s, c.face);
     if (ctx.bundle().rules->id == contracts::portal_rules && hanging_sign(s)) return signs::mount(ctx, target, s, c);
     if (bell::present(s)) return bell::mount(ctx, target, c);

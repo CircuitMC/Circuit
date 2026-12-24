@@ -7,6 +7,7 @@
 #include "cow_breeding.hpp"
 #include "block_jobs.hpp"
 #include "boat.hpp"
+#include "growth.hpp"
 #include "internal.hpp"
 #include "tripwire.hpp"
 #include "item_wear.hpp"
@@ -58,7 +59,7 @@ std::optional<EntityTags> EntityTags::make(std::vector<std::string> names) {
 std::uint32_t fluid_ticks::target(BlockState state) {
     if (state.is(BlockType::water)) return state.level() == 0 && !state.flag() ? water : flowing_water;
     if (gameplay::is_lava(state)) return is_lava_source(state) ? lava : flowing_lava;
-    return detail::is_bubble_column(state) || waterlogged_block(state) ? water : 0;
+    return detail::is_bubble_column(state) || waterlogged_block(state) || detail::growth::sea_plant(state) ? water : 0;
 }
 
 std::uint32_t registry_tick_target(BlockState state) noexcept {

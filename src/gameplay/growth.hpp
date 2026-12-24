@@ -2,11 +2,13 @@
 #pragma once
 // Growth, support and movement of the blocks that only the newest rule set
 // runs: chorus plants (chorus.cpp), vines (vine_spread.cpp), saplings and
-// mangrove propagules (saplings.cpp), the dragon egg (dragon_egg.cpp) and bone
-// meal on them and on small plants (bone_meal_plants.cpp). Each function
-// answers whether the block is one of these, so that the shared dispatch asks
-// once and goes on otherwise.
+// mangrove propagules (saplings.cpp), coral blocks (coral_blocks.cpp), carpet
+// walls (pale_carpet.cpp), the dragon egg (dragon_egg.cpp) and bone meal on
+// them and on small plants (bone_meal_plants.cpp). Each function answers
+// whether the block is one of these, so that the shared dispatch asks once
+// and goes on otherwise.
 #include "internal.hpp"
+#include <circuit/gameplay/growth.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -25,14 +27,24 @@ BlockState with(BlockState s, std::string_view key, std::string_view value);
 BlockState named(RuleContext& ctx, std::string_view name);
 BlockState named(RuleContext& ctx, std::string_view name, const std::vector<registry::Property>& props);
 bool water_source(BlockState s);
+// The property that names a side; the block at a position, air outside the
+// world; and whether the block at `pos` holds what lies against it, `side`
+// being the way from that to `pos` (vines, lichen, moss carpet walls): its face is
+// sturdy or its shape covers it, as leaves' does.
+std::string_view key_of(Direction d);
+BlockState at(RuleContext& ctx, BlockPos pos);
+bool holds_side(RuleContext& ctx, BlockPos pos, Direction side);
 
 // A random tick.
 bool random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
 // A shape update from the neighbor on side `d`.
 bool shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d);
-// Whether the block looks at its support in a block tick, and that tick.
-bool checks_support(BlockState s);
-void support_tick(RuleContext& ctx, BlockPos pos, BlockState s);
+// Whether the block has block ticks of its own here (chorus looking at its
+// support, coral dying), and such a tick.
+bool ticks(BlockState s);
+void block_tick(RuleContext& ctx, BlockPos pos, BlockState s);
+// A state set in the world, whether put down or changed.
+void placed(RuleContext& ctx, BlockPos pos, BlockState s);
 // Bone meal: whether it acted; nullopt for a block of another file.
 std::optional<bool> bone_meal(RuleContext& ctx, BlockPos pos, BlockState s);
 
@@ -47,6 +59,47 @@ void vine_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d
 bool sapling(BlockState s);
 void sapling_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
 bool sapling_bone_meal(RuleContext& ctx, BlockPos pos, BlockState s);
+// The concrete that powder becomes at `pos` with water beside or above it
+// (falling.cpp); nothing for other blocks or without water.
+std::optional<BlockState> wet_concrete(RuleContext& ctx, BlockPos pos, BlockState s);
+// Whether a crop breaks at an update because its light is below 8; stems stay
+// (crops_dark). Always false under the older rules.
+bool too_dark(RuleContext& ctx, BlockPos pos, BlockState s);
+// ---- pale_carpet.cpp ----
+void carpet_shape_update(RuleContext& ctx, BlockPos pos, BlockState s);
+// ---- trees.cpp ----
+// Makes a configured feature at `pos` from the level's random and puts its
+// blocks in the world; false when it finds no room (or, by its id, when the
+// data packs lack it).
+bool grow_feature(RuleContext& ctx, const Growth& grow, BlockPos pos);
+bool grow_named(RuleContext& ctx, std::string_view id, BlockPos pos);
+void grow_tree(RuleContext& ctx, BlockPos pos, BlockState s);
+bool fungus(BlockState s);
+std::optional<bool> fungus_bone_meal(RuleContext& ctx, BlockPos pos, BlockState s);
+bool azalea_bone_meal(RuleContext& ctx, BlockPos pos, BlockState s);
+// ---- attached.cpp ----
+// Whether the block holds on another by the rules there; whether `s` (leaf
+// litter, a cactus flower, a pitcher plant or crop) stays over `below`.
+bool attached(BlockState s);
+// Sea grass and kelp, which leave water when they go; a stalk of bamboo, which
+// looks at its ground in a block tick.
+bool sea_plant(BlockState s);
+// Whether sea grass can stand on `below`.
+bool sea_ground(BlockState below);
+// ---- ground_meal.cpp ----
+// Bone meal on grass, moss and nylium; nothing for another block.
+std::optional<bool> ground_bone_meal(RuleContext& ctx, BlockPos pos, BlockState s);
+// Bone meal in the water at `pos`, beside a sturdy face.
+bool water_bone_meal(RuleContext& ctx, BlockPos pos);
+bool bamboo_stalk(BlockState s);
+bool stands_on(BlockState s, BlockState below, std::string_view release);
+void attached_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d);
+// ---- coral_blocks.cpp ----
+bool dead_coral_plant(BlockState s);
+bool living_coral(BlockState s);
+void living_coral_placed(RuleContext& ctx, BlockPos pos, BlockState s);
+void living_coral_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d);
+void living_coral_tick(RuleContext& ctx, BlockPos pos, BlockState s);
 // ---- dragon_egg.cpp ----
 bool dragon_egg(BlockState s);
 // A player's use of it, or their attack outside creative mode: it leaves for

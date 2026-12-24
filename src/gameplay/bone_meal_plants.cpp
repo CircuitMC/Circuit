@@ -2,6 +2,7 @@
 #include "growth.hpp"
 #include <algorithm>
 #include <array>
+#include <cstdlib>
 
 // Bone meal on the plants the older rules leave alone (meal_small and
 // lichen_spread, recorded on the official 1.21.8 server with a player's
@@ -23,28 +24,27 @@
 //   light in part were not recorded above it);
 // - a pale moss carpet with air above grows a wall over each side it covers
 //   that has a face to hold it above too, without a draw; the sides below them
-//   turn tall (meal_carpet).
+//   turn tall (meal_carpet);
+// - a sea pickle in water on a live coral block visits the 13 cells within two
+//   steps at its height, by x then z, with two draws in each: nextInt(2),
+//   which changed nothing in the recording, and nextInt(6), on 0 of which a
+//   water source on live coral takes 1 + nextInt(4) pickles; then the pickle
+//   used becomes four (pickle_spread);
+// - short dry grass grows tall; tall dry grass, bushes and firefly bushes with
+//   a free side (air over ground that bears them) shuffle north, east, south
+//   and west, and the first free one takes short dry grass or a bush
+//   (meal_small_new, meal_bushes);
+// - sea grass under two blocks of water grows tall (meal_bushes).
+// Whether new pickles, bushes and sea grass send neighbor updates was not
+// recorded; here pickles and bushes do and sea grass does not.
 namespace circuit::gameplay::detail::growth {
 namespace {
 constexpr std::array<Direction, 6> directions{Direction::down, Direction::up, Direction::north, Direction::south, Direction::west, Direction::east};
 
-std::string_view key_of(Direction d) {
-    switch (d) {
-    case Direction::down: return "down";
-    case Direction::up: return "up";
-    case Direction::north: return "north";
-    case Direction::south: return "south";
-    case Direction::west: return "west";
-    case Direction::east: return "east";
-    }
-    return {};
-}
-
-BlockState at(RuleContext& ctx, BlockPos pos) { return ctx.world().contains_y(pos.y) ? ctx.block(pos) : blocks::air(); }
 bool free(RuleContext& ctx, BlockPos pos) { return ctx.world().contains_y(pos.y) && ctx.block(pos).is_air(); }
 
-std::array<Direction, 6> shuffled(RuleContext& ctx) {
-    auto out = directions;
+template <std::size_t N>
+std::array<Direction, N> shuffled(RuleContext& ctx, std::array<Direction, N> out) {
     for (std::size_t left = out.size(); left > 1; --left)
         std::swap(out[left - 1], out[static_cast<std::size_t>(ctx.random_int(static_cast<std::int32_t>(left)))]);
     return out;
@@ -59,10 +59,7 @@ bool takes_face(RuleContext& ctx, BlockPos pos, Direction d) {
     const auto s = ctx.block(pos);
     if (!s.is_air() && !water_source(s) && !lichen(s)) return false;
     if (lichen(s) && lies(s, d)) return false;
-    const auto on = at(ctx, pos.relative(d));
-    const auto face = contracts::opposite(d);
-    const auto state = physics::registry_state_of(on);
-    return face_sturdy(on, face) || (state && registry::face_covered(*state, face));
+    return holds_side(ctx, pos.relative(d), d);
 }
 
 struct Spot {
@@ -83,9 +80,9 @@ bool spread_lichen(RuleContext& ctx, BlockPos pos, BlockState s) {
         return lies(s, from) && std::ranges::any_of(directions, [&](Direction d) { return spot(ctx, pos, s, from, d).has_value(); });
     });
     if (!any) return false;
-    for (const auto from : shuffled(ctx)) {
+    for (const auto from : shuffled(ctx, directions)) {
         if (!lies(s, from)) continue;
-        for (const auto d : shuffled(ctx)) {
+        for (const auto d : shuffled(ctx, directions)) {
             const auto to = spot(ctx, pos, s, from, d);
             if (!to) continue;
             const auto there = ctx.block(to->pos);
@@ -100,29 +97,19 @@ bool spread_lichen(RuleContext& ctx, BlockPos pos, BlockState s) {
     }
     return true;
 }
-bool holds_face(RuleContext& ctx, BlockPos pos, Direction d) {
-    const auto on = at(ctx, pos.relative(d));
-    const auto face = contracts::opposite(d);
-    const auto state = physics::registry_state_of(on);
-    return face_sturdy(on, face) || (state && registry::face_covered(*state, face));
-}
-
+// The sides below the new wall turn tall in their shape update (pale_carpet.cpp).
 bool grow_carpet(RuleContext& ctx, BlockPos pos, BlockState s) {
     const auto up = pos.relative(Direction::up);
     if (value_of(s, "bottom") != "true" || !free(ctx, up)) return false;
     auto above = with(named(ctx, "pale_moss_carpet"), "bottom", "false");
-    auto base = s;
     bool any = false;
     for (const auto d : {Direction::north, Direction::south, Direction::west, Direction::east}) {
-        if (value_of(s, key_of(d)) == "none" || !holds_face(ctx, up, d)) continue;
+        if (value_of(s, key_of(d)) == "none" || !holds_side(ctx, up.relative(d), d)) continue;
         above = with(above, key_of(d), "low");
-        base = with(base, key_of(d), "tall");
         any = true;
     }
-    if (!any) return false;
-    set_block(ctx, up, above);
-    if (ctx.block(pos) == s) set_block_quiet(ctx, pos, base);
-    return true;
+    if (any) set_block(ctx, up, above);
+    return any;
 }
 
 bool grow_nylium(RuleContext& ctx, BlockPos pos) {
@@ -141,6 +128,34 @@ bool grow_nylium(RuleContext& ctx, BlockPos pos) {
     set_block(ctx, pos, named(ctx, crimson ? "crimson_nylium" : "warped_nylium"));
     return true;
 }
+bool spread_beside(RuleContext& ctx, BlockPos pos, BlockState plant) {
+    constexpr std::array sides{Direction::north, Direction::east, Direction::south, Direction::west};
+    const auto takes = [&](Direction d) { return free(ctx, pos.relative(d)) && supported_at(ctx, pos.relative(d), plant); };
+    if (std::ranges::none_of(sides, takes)) return false;
+    for (const auto d : shuffled(ctx, sides))
+        if (takes(d)) return set_block(ctx, pos.relative(d), plant), true;
+    return false;
+}
+
+bool live_coral_below(RuleContext& ctx, BlockPos pos) {
+    const auto below = at(ctx, pos.relative(Direction::down));
+    return living_coral(below) && name_of(below).ends_with("_coral_block");
+}
+
+bool spread_pickles(RuleContext& ctx, BlockPos pos, BlockState s) {
+    if (value_of(s, "waterlogged") != "true" || !live_coral_below(ctx, pos)) return false;
+    for (int dx = -2; dx <= 2; ++dx)
+        for (int dz = std::abs(dx) - 2; dz <= 2 - std::abs(dx); ++dz) {
+            (void)ctx.random_int(2);
+            if (ctx.random_int(6) != 0) continue;
+            const BlockPos to{pos.x + dx, pos.y, pos.z + dz};
+            if (!water_source(ctx.block(to)) || !live_coral_below(ctx, to)) continue;
+            const auto count = ctx.random_int(4) + 1;
+            set_block(ctx, to, named(ctx, "sea_pickle", {{"pickles", std::to_string(count)}, {"waterlogged", "true"}}));
+        }
+    set_block_quiet(ctx, pos, with(s, "pickles", "4"));
+    return true;
+}
 } // namespace
 
 std::optional<bool> bone_meal(RuleContext& ctx, BlockPos pos, BlockState s) {
@@ -152,6 +167,18 @@ std::optional<bool> bone_meal(RuleContext& ctx, BlockPos pos, BlockState s) {
         const auto tall = n == "fern" ? "large_fern" : "tall_grass";
         set_block_quiet(ctx, pos, named(ctx, tall, {{"half", "lower"}}));
         set_block_quiet(ctx, up, named(ctx, tall, {{"half", "upper"}}));
+        return true;
+    }
+    if (n == "short_dry_grass") {
+        set_block_quiet(ctx, pos, named(ctx, "tall_dry_grass"));
+        return true;
+    }
+    if (n == "tall_dry_grass" || n == "bush" || n == "firefly_bush")
+        return spread_beside(ctx, pos, named(ctx, n == "tall_dry_grass" ? "short_dry_grass" : n));
+    if (n == "seagrass") {
+        if (!water_source(at(ctx, up))) return false;
+        set_block_quiet(ctx, pos, named(ctx, "tall_seagrass", {{"half", "lower"}}));
+        set_block_quiet(ctx, up, named(ctx, "tall_seagrass", {{"half", "upper"}}));
         return true;
     }
     if (n == "sunflower" || n == "lilac" || n == "rose_bush" || n == "peony") {
@@ -181,6 +208,7 @@ std::optional<bool> bone_meal(RuleContext& ctx, BlockPos pos, BlockState s) {
     }
     if (n == "netherrack") return grow_nylium(ctx, pos);
     if (n == "pale_moss_carpet") return grow_carpet(ctx, pos, s);
+    if (n == "sea_pickle") return spread_pickles(ctx, pos, s);
     if (n == "glow_lichen") return spread_lichen(ctx, pos, s);
     return std::nullopt;
 }

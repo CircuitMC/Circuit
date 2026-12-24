@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "growth.hpp"
 #include "internal.hpp"
 #include <algorithm>
 #include <array>
@@ -19,11 +20,14 @@ struct Fluid {
     int slope_find_distance;
     std::uint32_t delay;
     std::string_view sources_rule;
+    bool plants = false; // kelp and sea grass hold and spread water (attached_support)
 };
 constexpr Fluid water{false, 1, 4, 5, "waterSourceConversion"};
+constexpr Fluid planted_water{false, 1, 4, 5, "waterSourceConversion", true};
 constexpr Fluid lava{true, 2, 2, 30, "lavaSourceConversion"};
 constexpr Fluid hot_lava{true, 1, 4, 10, "lavaSourceConversion"};
 
+const Fluid& water_in(RuleContext& ctx) { return growth::live(ctx) ? planted_water : water; }
 const Fluid& lava_in(RuleContext& ctx) {
     return ctx.bundle().rules->id == contracts::portal_rules &&
            ctx.dimension() == contracts::DimensionId::the_nether ? hot_lava : lava;
@@ -84,14 +88,15 @@ const BubbleStates& bubbles() {
 
 // Water cannot wash away the source inside a bubble column.
 bool water_in_block(BlockState s) { return is_bubble_column(s) || waterlogged(s); }
-bool is_of(const Fluid& f, BlockState s) { return f.lava ? lava_level(s) >= 0 : s.is(BlockType::water) || water_in_block(s); }
+bool water_in_block(const Fluid& f, BlockState s) { return water_in_block(s) || (f.plants && growth::sea_plant(s)); }
+bool is_of(const Fluid& f, BlockState s) { return f.lava ? lava_level(s) >= 0 : s.is(BlockType::water) || water_in_block(f, s); }
 bool is_source(const Fluid& f, BlockState s) {
-    return f.lava ? lava_level(s) == 0 : (s.is(BlockType::water) && s.level() == 0 && !s.flag()) || water_in_block(s);
+    return f.lava ? lava_level(s) == 0 : (s.is(BlockType::water) && s.level() == 0 && !s.flag()) || water_in_block(f, s);
 }
 bool is_falling(const Fluid& f, BlockState s) { return f.lava ? lava_level(s) >= 8 : s.is(BlockType::water) && s.flag(); }
 int amount(const Fluid& f, BlockState s) {
     if (!is_of(f, s)) return 0;
-    if (water_in_block(s)) return 8;
+    if (water_in_block(f, s)) return 8;
     const int level = f.lava ? lava_level(s) : (s.flag() ? 8 : s.level());
     return level == 0 || level >= 8 ? 8 : 8 - level; // sources and falling fluid: 8
 }
@@ -310,7 +315,7 @@ void tick_bubble_column(RuleContext& ctx, BlockPos pos, BlockState s) {
     }
 }
 
-void tick_water(RuleContext& ctx, BlockPos pos, BlockState s) { tick_fluid(ctx, water, pos, s); }
+void tick_water(RuleContext& ctx, BlockPos pos, BlockState s) { tick_fluid(ctx, water_in(ctx), pos, s); }
 void tick_lava(RuleContext& ctx, BlockPos pos, BlockState s) { tick_fluid(ctx, lava_in(ctx), pos, s); }
 
 // Lava touching water above or beside it hardens, a source into obsidian and

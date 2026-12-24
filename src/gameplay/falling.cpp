@@ -20,6 +20,9 @@
 // it becomes its block again where its bottom center is, if that cell can be
 // replaced and the cell below cannot; otherwise it breaks and drops its item.
 // An anvil may wear as it lands (anvils_falling).
+// Concrete powder also becomes concrete at any update, and where a player puts
+// it, with water beside or above it; water below does not count, and a command
+// puts it down as it is (concrete_wet, concrete_checks).
 namespace circuit::gameplay::detail {
 namespace {
 using contracts::Vec3;
@@ -99,6 +102,13 @@ void drop(RuleContext& ctx, const Entity& e) {
 
 } // namespace
 
+
+std::optional<BlockState> growth::wet_concrete(RuleContext& ctx, BlockPos pos, BlockState s) {
+    if (gravity_of(s) != Gravity::concrete_powder) return std::nullopt;
+    for (const auto d : contracts::all_directions)
+        if (d != Direction::down && holds_water_fluid(growth::at(ctx, pos.relative(d)))) return concrete_of(ctx, s);
+    return std::nullopt;
+}
 
 BlockState dusted(BlockState s, std::uint8_t stage) {
     const auto block = registry::block_of(s.registry_state());
@@ -240,11 +250,12 @@ void run_falling_block(RuleContext& ctx, EntityId id, Entity& e) {
     }
     // Landed: back to its block where its bottom center is, when that cell
     // can be replaced (snow only with a single layer) and the cell below
-    // cannot; otherwise it breaks into its item.
+    // cannot; otherwise it breaks into its item. Concrete powder sets in water
+    // whatever is below (concrete_wet).
     const auto under = cell.relative(Direction::down);
     const auto below = ctx.world().contains_y(under.y) ? ctx.block(under) : blocks::air();
     bool fits = ctx.world().contains_y(cell.y) && block_replaceable(here) && !here.is_unloaded() && !below.is_unloaded()
-             && !block_replaceable(below);
+             && (!block_replaceable(below) || (in_water && growth::live(ctx)));
     if (fits && here.is(BlockType::other)) {
         const auto block = registry::block_of(here.registry_state());
         if (registry::block(*block).name == "snow")

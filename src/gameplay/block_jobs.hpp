@@ -12,7 +12,7 @@ enum class BlockJob : std::uint8_t {
     none,
     tripwire, command, scaffold, sensor, shrieker, catalyst,
     rod, bubble, support, dripleaf, farmland, fire, nest, dried_ghast,
-    frosted_ice, leaves, dripstone, cauldron, eyeblossom, chorus, falling,
+    frosted_ice, leaves, dripstone, cauldron, eyeblossom, growth, falling,
 };
 
 // `current` selects the blocks that only the newest rule set runs.

@@ -33,18 +33,6 @@ bool joins(BlockState s, Direction side) {
     return n == "chorus_plant" || n == "chorus_flower" || (side == Direction::down && n == "end_stone");
 }
 
-std::string_view key_of(Direction d) {
-    switch (d) {
-    case Direction::down: return "down";
-    case Direction::up: return "up";
-    case Direction::north: return "north";
-    case Direction::south: return "south";
-    case Direction::west: return "west";
-    case Direction::east: return "east";
-    }
-    return {};
-}
-
 // A plant joined to the plants, flowers and (below it) end stone around it.
 BlockState plant_at(RuleContext& ctx, BlockPos pos) {
     auto s = named(ctx, "chorus_plant");

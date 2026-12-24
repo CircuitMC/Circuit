@@ -31,11 +31,11 @@ void run_scheduled_tick(RuleContext& ctx, TickList list, const ScheduledTick& ti
         ? tick.registry_target == fluid_ticks::target(s)
         : (list == TickList::fluid && tick.block == BlockType::water && is_bubble_column(s)) ||
           (matches_tick_target(tick, s) &&
-           (list != TickList::fluid || tick.block != BlockType::other || is_lava(s) || waterlogged(s)));
+           (list != TickList::fluid || tick.block != BlockType::other || is_lava(s) || waterlogged(s) || (growth::live(ctx) && growth::sea_plant(s))));
     ctx.record(TraceKind::tick_executed, tick.pos, tick_code(list, tick.block), matches);
     if (!matches) return;
     if (list == TickList::fluid) {
-        if (tick.block == BlockType::water || waterlogged(s)) tick_water(ctx, tick.pos, s);
+        if (tick.block == BlockType::water || waterlogged(s) || (growth::live(ctx) && growth::sea_plant(s))) tick_water(ctx, tick.pos, s);
         else if (is_lava(s)) tick_lava(ctx, tick.pos, s);
         return;
     }
@@ -78,7 +78,7 @@ void run_scheduled_tick(RuleContext& ctx, TickList list, const ScheduledTick& ti
         case BlockJob::cauldron: tick_cauldron(ctx, tick.pos, s); break;
         case BlockJob::eyeblossom: (void)turn_eyeblossom(ctx, tick.pos, s); break;
         case BlockJob::falling: tick_falling_block(ctx, tick.pos, s); break;
-        case BlockJob::chorus: growth::support_tick(ctx, tick.pos, s); break;
+        case BlockJob::growth: growth::block_tick(ctx, tick.pos, s); break;
         }
         break;
     default: break;
