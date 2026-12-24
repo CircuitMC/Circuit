@@ -50,6 +50,7 @@ struct Live {
     net::ConnId id{};
     std::size_t read{};
     int sequence{};
+    std::string console{}; // what the console was told
 
     Live(const char* version, const char* jar, const DensityPack* pack = nullptr)
         : config(app::parse_config("player-rules=v15\nentity-namespace=6514614b-38ea-4024-b27d-e4754881f540\n"
@@ -73,6 +74,7 @@ struct Live {
             .give = true, .data = true, .player_data = true, .storage = true, .entity_data = true});
         options.allow_local_commands = options.command_blocks = true;
         options.command_help = menu.help;
+        options.console_reply = [this](std::string_view text) { console += std::string(text) + "\n"; };
         sessions = std::make_unique<view::Sessions>(config.bundle(), options, world->commands());
         sessions->restore(world->session_state());
         network = std::make_unique<MemoryNetwork>();

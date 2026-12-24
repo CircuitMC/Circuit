@@ -396,7 +396,7 @@ protocol::Bytes ChunkView::encode(const ColumnSnapshot& column, const Encoding& 
                     continue;
                 }
                 if (block.spawner) {
-                    add(pos, 9, data("a spawner", [&] { return spawner_data(*block.spawner); }));
+                    add(pos, 9, data("a spawner", [&] { return spawner_data(*block.spawner, block.plan); }));
                     continue;
                 }
             }

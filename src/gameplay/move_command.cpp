@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include "boat.hpp"
 #include "world_operation.hpp"
 
 // `teleport` and `rotate` for entities that are not players.
@@ -34,6 +33,7 @@ void place(Entity& body, Vec3 to) {
     body.fall_distance = 0;
     body.velocity.y = 0;
     body.on_ground = true;
+    if (body.exhibition()) body.exhibit().object.flags |= Exhibit::grounded;
 }
 } // namespace
 
@@ -46,10 +46,15 @@ Planned move(RuleContext& ctx, const MoveActors& op) {
         // Some stored states allow no such place or direction.
         auto moved = *body;
         const bool turned = op.looks.empty() || turn(moved, op.looks[i].yaw, op.looks[i].pitch);
-        if (op.to) place(moved, *op.to);
-        if (!turned || entity_payload_fault(moved)) return refused(OperationFault::unsupported);
+        if (op.to) {
+            const auto at = rest_point(*body, *op.to);
+            if (!ctx.chunk_generation(chunk_of(block_of(at)))) return refused(OperationFault::unloaded);
+            if (moved.hanging()) moved.wall().object.cell = block_of(*op.to);
+            place(moved, at);
+        }
+        if (!turned || entity_payload_fault(moved) || !moved.supports_hanging(ctx.bundle()) ||
+            !moved.supports_exhibit(ctx.bundle())) return refused(OperationFault::unsupported);
     }
-    if (op.to && !ctx.chunk_generation(chunk_of(block_of(*op.to)))) return refused(OperationFault::unloaded);
     Plan plan{true, static_cast<std::int32_t>(op.targets.size()), {}, op.targets.size()};
     plan.apply = [&ctx, op, level] {
         const CommandActorLevel inside(ctx, level);
@@ -58,7 +63,7 @@ Planned move(RuleContext& ctx, const MoveActors& op) {
             if (!op.looks.empty()) (void)turn(*ctx.entity(id), op.looks[i].yaw, op.looks[i].pitch);
             if (!op.to) continue;
             relocate(ctx, id, *op.to);
-            if (auto* body = ctx.entity(id)) place(*body, *op.to);
+            if (auto* body = ctx.entity(id)) place(*body, body->position);
         }
     };
     return plan;

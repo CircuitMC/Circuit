@@ -20,6 +20,7 @@
 #include "area_cloud.hpp"
 #include "fireball.hpp"
 #include "creeper.hpp"
+#include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
 #include "fish_turn.hpp"
 #include "item_travel.hpp"
@@ -1286,6 +1287,15 @@ const EntityDescriptor* entity_descriptor(EntityKind k) noexcept {
     return id && id < entity_kind_count && descriptors[id - 1].kind == k ? &descriptors[id - 1] : nullptr;
 }
 
+namespace {
+void fall_out(RuleContext& ctx, const Entity& e) {
+    const auto id = e.id;
+    ctx.record(TraceKind::entity_removed, contracts::block_of(e.position), id.value,
+               static_cast<std::uint64_t>(RemovalReason::fell_out_of_world));
+    ctx.remove_entity(id);
+}
+} // namespace
+
 void run_entity(RuleContext& ctx, EntityId id) {
     // Mutable lookup already touches the owning column.
     const auto* record = ctx.peek_entity(id);
@@ -1297,7 +1307,7 @@ void run_entity(RuleContext& ctx, EntityId id) {
         if (record->has_cow_activity()) throw std::invalid_argument("cow activity is not active");
         if (record->returns) return;
         if (record->last_tick > now || !contracts::within_border(record->position) ||
-            !ctx.world().contains_position_y(record->position.y) || entity_payload_fault(*record))
+            !valid_animal_height(*record, ctx.bundle(), ctx.world()) || entity_payload_fault(*record))
             throw std::invalid_argument("invalid stationary animal");
         entity_descriptor(record->kind)->tick(ctx, id, *ctx.entity(id));
         if (ctx.vehicle_of(id).value) detail::boats::follow(ctx, id);
@@ -1311,10 +1321,7 @@ void run_entity(RuleContext& ctx, EntityId id) {
     // until their time is up (falling_void, tnt_void).
     if (e->kind != EntityKind::falling_block && e->kind != EntityKind::primed_tnt
         && e->position.y < static_cast<double>(ctx.world().min_y - 64)) {
-        ctx.record(TraceKind::entity_removed, contracts::block_of(e->position), id.value,
-                   static_cast<std::uint64_t>(RemovalReason::fell_out_of_world));
-        ctx.remove_entity(id);
-        return;
+        return fall_out(ctx, *e);
     }
     const auto kind = e->kind;
     entity_descriptor(kind)->tick(ctx, id, *e);

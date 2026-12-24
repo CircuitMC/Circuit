@@ -163,7 +163,9 @@ contracts::Result<LootPlan> prepare_loot(RuleContext& ctx, const LootGrant& c, s
     const auto from = origin ? *origin : contracts::block_of(source->position);
     auto target = from;
     if (c.mode == Mode::spawn || c.mode == Mode::insert) target = contracts::block_of(c.destination);
-    if (!in_world(ctx.world(), target)) return std::unexpected(ErrorCode::out_of_bounds);
+    // Only a container has to lie inside the build limits.
+    if (c.mode == Mode::insert ? !in_world(ctx.world(), target) :
+        !contracts::within_border(target) || !entity_level(ctx, target.y)) return std::unexpected(ErrorCode::out_of_bounds);
     if (!ctx.chunk_generation(contracts::chunk_of(target))) return std::unexpected(ErrorCode::unloaded_chunk);
     if (c.mode == Mode::give) {
         for (const auto key : c.recipients) {

@@ -8,14 +8,16 @@ namespace {
 constexpr std::string_view cow = "{NoAI:1b,NoGravity:1b,PersistenceRequired:1b}";
 constexpr std::string_view stack = R"({Item:{id:"minecraft:stone",count:1},PickupDelay:10000})";
 
+// Both official servers summon above and below the blocks of a level. What
+// Circuit can save bounds the height.
 CIRCUIT_TEST("local item and animal summons check the requested world's exact height before narrowing coordinates") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& game = **BundleRegistry::select_for_replay(version, portal_rules);
         const auto& tables = *protocol::ContentTables::for_protocol(game.protocol);
         for (auto [y, in_main, in_other] : {
-                 std::tuple{"-64.001", false, false}, {"-64", true, false}, {"-0.001", true, false},
-                 {"0", true, true}, {"255.999", true, true}, {"256", true, false},
-                 {"319.999", true, false}, {"320", false, false}}) {
+                 std::tuple{"-131136.001", false, false}, {"-131136", true, false}, {"-131072.001", true, false},
+                 {"-131072", true, true}, {"-64.001", true, true}, {"320", true, true}, {"4351.999", true, true}, {"4352", true, false},
+                 {"4415.999", true, false}, {"4416", false, false}}) {
             std::array<std::string_view, 4> animal{"0", y, "1", cow}, item{"0", y, "1", stack};
             require(view::animal_summon(game, AnimalSpecies::cow, animal).has_value() == in_main &&
                     view::item_summon(game, tables, item).has_value() == in_main, "original Overworld bounds");
@@ -35,8 +37,8 @@ CIRCUIT_TEST("summon resolves loaded columns and records the command in its send
             f.h.network.receive(id, f.h.play("chat_command").string(text, 32767).take());
         };
         const auto animal = std::string(cow), item = std::string(stack);
-        send(f.a, "summon cow 2 -1 1 " + animal);
-        send(f.a, "summon item 3 256 1 " + item);
+        send(f.a, "summon cow 2 -140000 1 " + animal);
+        send(f.a, "summon item 3 5000 1 " + item);
         send(f.a, "summon cow 2 0 1 " + animal);
         send(f.a, "summon item 3 255.5 1 " + item);
         send(f.b, "summon cow 2 -1 1 " + animal);

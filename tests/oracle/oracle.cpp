@@ -197,8 +197,8 @@ public:
     }
     bool final_ids() const noexcept override { return true; }
     bool hold_gateway(ChunkPos pos) override {
-        gameplay::detail::request_return_column(o_.tickets_, o_.time_, o_.bundle_.limits,
-                                                 {pos.x * 16, 0, pos.z * 16}, dimension());
+        if (!gameplay::detail::request_gateway_column(o_.tickets_, o_.time_, o_.bundle_.limits, pos, dimension()))
+            return false;
         lv().last_active = o_.time_;
         o_.apply_levels(dimension());
         return chunk_generation(pos).has_value();
@@ -406,6 +406,7 @@ public:
         if (lv().level(contracts::chunk_of(contracts::block_of(position))) == ChunkLevel::unloaded)
             throw std::logic_error("oracle: relocation into an unloaded chunk");
         auto& e = lv().entities.at(id);
+        position.y = gameplay::entity_height(world(), position.y, e.rocket_ascent());
         gameplay::detail::order_mob(lv().presences, lv().section_occupants(), e, position);
         e.position = position;
     }
@@ -748,6 +749,7 @@ void Oracle::restore(const WorldDump& state) {
     if (state.traders != gameplay::TraderSchedule{} && (!state.traders.valid() || !extended_players))
         bad("invalid wandering trader schedule");
     if (!state.schedule.empty() && !extended_players) bad("scheduled functions require v15");
+    if (!state.siege.valid() || (state.siege != gameplay::SiegeState{} && !state.spawn_monsters)) bad("invalid zombie siege");
     if (state.insomnia_delay && (!state.spawn_monsters || state.insomnia_delay > 2380)) bad("invalid insomnia countdown");
     if (state.patrol_delay && (!state.spawn_monsters || state.patrol_delay > 13199)) bad("invalid patrol countdown");
     if (!state.raids.empty() && (!extended_players || !state.raids.valid())) bad("invalid raid state");
@@ -797,6 +799,7 @@ void Oracle::restore(const WorldDump& state) {
     traders_ = state.traders;
     schedule_ = state.schedule;
     insomnia_delay_ = state.insomnia_delay;
+    siege_ = state.siege;
     patrol_delay_ = state.patrol_delay;
     raids_ = state.raids;
     spawn_water_ambient_ = state.spawn_water_ambient;
@@ -879,7 +882,7 @@ void Oracle::restore(const WorldDump& state) {
                 bad("sealed inventory requires its loot table");
             if (be.bound_inventory() && (bundle_.rules->id != contracts::portal_rules || !be.bound_protocol(bundle_.protocol)))
                 bad("inactive or incompatible bound inventory");
-            if (be.spawner && bundle_.rules->id != contracts::portal_rules) bad("inactive spawner");
+            if (be.spawner && (bundle_.rules->id != contracts::portal_rules || !be.bound_protocol(bundle_.protocol))) bad("inactive spawner");
             if (!be.valid_cooldown(contracts::has_player_rules(bundle_.rules->id))) bad("block entity cooldown");
             if (!lv.block_entities.emplace(pos, be).second) bad("duplicate block entity");
         }
@@ -901,7 +904,7 @@ void Oracle::restore(const WorldDump& state) {
             if (!std::isfinite(e.fall_distance) || e.fall_distance < 0.0 || e.fall_distance > highest - lowest) bad("entity fall distance");
             if (const auto fault = entity_payload_fault(e)) bad(*fault);
             const auto owner = lv.chunks.find(contracts::chunk_of(contracts::block_of(e.position)));
-            if (animal_species(e.kind) && (owner == lv.chunks.end() || !circuit::gameplay::valid_animal_height(e, shape) || e.last_tick > time_))
+            if (animal_species(e.kind) && (owner == lv.chunks.end() || !circuit::gameplay::valid_animal_height(e, bundle_, shape) || e.last_tick > time_))
                 bad("stationary animal host or tick");
             if (!e.supports_leash(bundle_, shape)) bad("unsupported leash");
             if (!e.supports_locator(bundle_)) bad("unsupported locator");
@@ -1390,8 +1393,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         }
         auto& saved = account.pearls;
         for (const auto& p : saved) {
-            const auto pos = contracts::chunk_of(contracts::block_of(p.position));
-            if (next_entity_id_ == UINT64_MAX || !tickets_.hold_pearl(pos, p.dimension, time_, bundle_.limits))
+            if (next_entity_id_ == UINT64_MAX || !gameplay::detail::hold_returning_pearl(tickets_, p, time_, bundle_.limits))
                 throw std::overflow_error("oracle: pearl return exhausted");
             resumed[p.dimension].push_back(p.resume(key, {next_entity_id_++}));
         }
@@ -1426,12 +1428,14 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
                 gameplay::detail::record_arrival(*ctx_, e);
             }
         }
-        if (level == DimensionId::the_nether && !nether_arrivals_.empty()) accept_nether_arrivals();
-        if (level == DimensionId::the_end && !end_arrivals_.empty()) accept_end_arrivals();
         std::vector<Presence> landing;
+        if (level == DimensionId::the_nether && !nether_arrivals_.empty()) accept_nether_arrivals(landing);
+        if (level == DimensionId::the_end && !end_arrivals_.empty()) accept_end_arrivals(landing);
+        bool on_foot = false;
         for (auto& trip : forward) {
             if (trip.destination != level) continue;
-            if (landing.empty()) ctx_->begin_root(Phase::chunks, 2);
+            if (!on_foot) ctx_->begin_root(Phase::chunks, 2);
+            on_foot = true;
             if (trip.gate && !trip.gate->search.nearest()) find_portal(level, trip.gate->search);
             at(level).last_active = time_;
             landing.push_back(gameplay::detail::land_player(*ctx_, trip, shared_yaw()));
@@ -1492,6 +1496,8 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         const auto* monster_terrain = spawn_monsters_ && level != DimensionId::overworld && spatial_
             ? spatial_->select(level) : nullptr;
         const bool monster_level = level == DimensionId::overworld || (monster_terrain && monster_terrain->has_population());
+        if (spawn_monsters_ && level == DimensionId::overworld)
+            gameplay::spawning::decide_siege(*ctx_, siege_, seed_);
         if (spawn_monsters_ && monster_level && difficulty_ &&
             !at(level).presences.empty() && game_rule_value(bundle_, game_rules_, "doMobSpawning")) {
             std::vector<ChunkPos> ticking;
@@ -1506,7 +1512,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
                     ticking.push_back(pos);
             ctx_->begin_root(Phase::chunks, 4);
             const auto sea = spatial_ ? spatial_->sea_level() : bundle_.world.min_y + 1;
-            gameplay::spawning::spawn_monsters(*ctx_, shared_spawn(), sea, weather_, std::move(ticking), seed_, &patrol_delay_, &insomnia_delay_);
+            gameplay::spawning::spawn_monsters(*ctx_, shared_spawn(), sea, weather_, std::move(ticking), seed_, &patrol_delay_, &insomnia_delay_, &siege_);
         }
         if (spawn_water_ambient_ && level == DimensionId::overworld &&
             !at(level).presences.empty() && game_rule_value(bundle_, game_rules_, "doMobSpawning")) {
@@ -1756,6 +1762,7 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
         ctx_->record(TraceKind::chunk_loaded, origin, generation.value, static_cast<std::uint64_t>(want), 0);
         if (created) created->install_entities(*ctx_, c);
         if (structures) structures->install_residents(*ctx_);
+        if (created && native_plains_habitat_) gameplay::animal::first_animals(*ctx_, c, seed_);
     } else if (want == ChunkLevel::unloaded) {
         ctx_->record(TraceKind::chunk_unloaded, origin, lv.chunks[c].generation.value, 0, 0);
         for (auto& [id, e] : lv.entities) {
@@ -2033,19 +2040,19 @@ void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
     ctx_->use_level(target);
     if (trip || !spawn_held) {
         if (!trip) {
-            gameplay::detail::request_return_column(tickets_, time_, bundle_.limits, shared_spawn());
+            gameplay::detail::request_return_column(tickets_, time_, bundle_.limits, gameplay::detail::arrival_site(shared_spawn()));
             spawn_held = true;
         }
         apply_levels(target);
         at(target).last_active = time_;
     }
     const auto turned = trip ? gameplay::detail::finish_trip(*ctx_, party.front(), *trip)
-                             : gameplay::detail::return_arrival(*ctx_, party.front(), shared_spawn(), shared_yaw());
+                             : gameplay::detail::return_arrival(*ctx_, party.front(), gameplay::detail::arrival_site(shared_spawn()), shared_yaw());
     settle_party(target, party, turned);
     ctx_->use_level(from);
 }
 
-void Oracle::settle_party(DimensionId level, Party& party, float turned) {
+void Oracle::settle_party(DimensionId level, Party& party, float turned, std::vector<Presence>* waiting) {
     auto& lv = at(level);
     const auto lead = party.front().id;
     for (auto& member : party) {
@@ -2064,7 +2071,8 @@ void Oracle::settle_party(DimensionId level, Party& party, float turned) {
     if (hull.kind == EntityKind::item) return;
     for (const auto key : gameplay::detail::travel::seated_players(hull)) {
         const auto p = gameplay::detail::travel::settle(*ctx_, hull, key, turned);
-        if (!gameplay::detail::add_presence(lv.presences, lv.section_occupants(), p))
+        if (waiting) waiting->push_back(p);
+        else if (!gameplay::detail::add_presence(lv.presences, lv.section_occupants(), p))
             throw std::logic_error("oracle: duplicate seated player");
     }
 }
@@ -2078,7 +2086,7 @@ void Oracle::find_portal(DimensionId level, gameplay::detail::PortalSearch& sear
         if (gameplay::detail::is_nether_portal(it->second)) search.consider(it->first);
 }
 
-void Oracle::accept_nether_arrivals() {
+void Oracle::accept_nether_arrivals(std::vector<Presence>& waiting) {
     constexpr auto target = DimensionId::the_nether;
     auto& world = at(target);
     world.last_active = time_;
@@ -2086,12 +2094,12 @@ void Oracle::accept_nether_arrivals() {
     for (auto& [party, trip] : nether_arrivals_) {
         if (!trip.search.nearest()) find_portal(target, trip.search);
         const auto turned = gameplay::detail::finish_trip(*ctx_, party.front(), trip);
-        settle_party(target, party, turned);
+        settle_party(target, party, turned, &waiting);
     }
     nether_arrivals_.clear();
 }
 
-void Oracle::accept_end_arrivals() {
+void Oracle::accept_end_arrivals(std::vector<Presence>& waiting) {
     constexpr auto target = DimensionId::the_end;
     auto& world = at(target);
     world.last_active = time_;
@@ -2099,7 +2107,7 @@ void Oracle::accept_end_arrivals() {
     gameplay::detail::place_end_platform(*ctx_);
     for (auto& party : end_arrivals_) {
         const auto turned = gameplay::detail::end_arrival(party.front());
-        settle_party(target, party, turned);
+        settle_party(target, party, turned, &waiting);
     }
     end_arrivals_.clear();
 }
@@ -2137,6 +2145,7 @@ WorldDump Oracle::dump() const {
     d.traders = traders_;
     d.schedule = schedule_;
     d.insomnia_delay = insomnia_delay_;
+    d.siege = siege_;
     d.patrol_delay = patrol_delay_;
     d.raids = raids_;
     d.spawn_water_ambient = spawn_water_ambient_;

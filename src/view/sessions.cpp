@@ -187,6 +187,7 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
         const bool moving = client.motion || client.awaiting_resume || (client.avatar && client.avatar->fruit);
         departures_[uuid] = {p.held, static_cast<std::uint8_t>(p.profile.game_mode), moving};
     }
+    park_book(uuid);
     online_.erase(uuid);
     view_.leave(id);
     relocate(p, std::nullopt);
@@ -856,6 +857,7 @@ bool Sessions::rider_camera(Player& p, const gameplay::PlayerAvatar& avatar, boo
 
 void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
     departures_.clear();
+    drop_saved_books(engine);
     avatar_events(engine, out);
     std::map<PlayerKey, std::vector<const runtime::TransportEffect*>> transports;
     if (bundle_.rules->id == portal_rules) {
@@ -1278,6 +1280,9 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
     };
     try {
         play_packet(event, out, dispatch, engine);
+        // The message that goes too far has still been handled.
+        if (const auto it = players_.find(event.from); it != players_.end() && chats_too_much(it->second))
+            close("translate:disconnect.spam");
     } catch (const std::overflow_error&) {
         close("Too many pending actions");
     } catch (const std::exception&) {
@@ -1327,6 +1332,8 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
     if (!decoded) return malformed();
     if (!*decoded) return;
     const auto& intent = **decoded;
+    if (std::holds_alternative<server::intent::Command>(intent) || std::holds_alternative<server::intent::Chat>(intent))
+        count_chat(event.from);
     // Legacy sessions must not forward entity uses to a custom dispatcher.
     if (std::holds_alternative<server::intent::Interact>(intent) && !avatars()) return;
     if (const auto* confirmation = std::get_if<server::intent::ConfirmTeleport>(&intent)) {

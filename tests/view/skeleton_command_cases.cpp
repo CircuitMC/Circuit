@@ -54,10 +54,10 @@ CIRCUIT_TEST("skeleton summon publishes the right entity types and never falls b
         h.tick({SetDifficulty{2}});
         h.tick();
         h.selected({});
-        for (auto bad : {"summon skeleton 8 1", "summon stray 0 -200 0", "summon bogged 1 ~ 2 {Health:18f}",
+        for (auto bad : {"summon skeleton 8 1", "summon stray 0 -140000 0", "summon bogged 1 ~ 2 {Health:18f}",
                          "summon stray 100000 1 0", "summon skeleton 2 1 2 {IsBaby:1b}",
                          "execute in missing run summon bogged 2 60 2",
-                         "execute in the_nether run summon stray ~ -1 ~",
+                         "execute in the_nether run summon stray ~ -140000 ~",
                          "execute in the_nether run summon skeleton 2 60 2 {sheared:1b}"})
             h.command(bad);
         h.tick();

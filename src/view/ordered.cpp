@@ -1392,7 +1392,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             const auto body = appearance(engine, spawn, at, velocity);
             if (!body || body->id.value != spawn.a || std::to_underlying(body->kind) != spawn.c ||
                 body->position != at || velocity != Vec3{} || body->velocity != velocity ||
-                !within_border(at) || !bundle_.shape(level).contains_position_y(at.y) || block_of(at) != pos)
+                !within_border(at) || !gameplay::entity_level(bundle_, bundle_.shape(level), at.y) || block_of(at) != pos)
                 throw std::logic_error("inconsistent spawn egg appearance");
             const auto species = gameplay::animal_species(body->kind);
             const PlayerKey key{e.b, e.c};
@@ -2257,7 +2257,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (!state || !gameplay::is_passive_spawner(*state) || !entity || !*entity || !(*entity)->spawner) break;
             const auto& ids = update->second.viewers;
             send(ids, wire_.block_update(wire_pos(pos), palette().wire(*state)));
-            send(ids, wire_.block_entity_data(wire_pos(pos), 9, spawner_data(*(*entity)->spawner)));
+            send(ids, wire_.block_entity_data(wire_pos(pos), 9, spawner_data(*(*entity)->spawner, (*entity)->plan)));
             break;
         }
         case piglin_conversion:

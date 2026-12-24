@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "trial_data.hpp"
+#include <circuit/gameplay/spawner.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <algorithm>
 #include <cmath>
@@ -68,8 +69,8 @@ bool identities(const Tag* t, auto& dest) {
     });
 }
 
-bool potential(const Tag& t, Spawn& mob) {
-    if (!shape(t, {"entity", "equipment"})) return false;
+bool potential(const Tag& t, Spawn& mob, bool ruled = false) {
+    if (!shape(t, {"entity", "equipment", ruled ? "custom_spawn_rules" : "entity"})) return false;
     const auto* body = t.find("entity");
     if (!body || !shape(*body, {"id","Pos","IsBaby","Size","NoAI","NoGravity","PersistenceRequired","Silent"}) ||
         !resource(body->find("id"), mob.id) || !number(body->find("IsBaby"), mob.baby) ||
@@ -94,6 +95,35 @@ bool weights(const Tag* t, auto& dest, auto read) {
     });
 }
 
+// A level, a pair of them or a compound with both.
+bool levels(const Tag* t, std::uint8_t& low, std::uint8_t& high) {
+    if (!t) return true;
+    if (t->type() == TagType::list)
+        return t->items().size() == 2 && number(&t->items()[0], low) && number(&t->items()[1], high);
+    if (t->type() == TagType::int_array) {
+        if (t->array().size() != 2 || !std::in_range<std::uint8_t>(t->array()[0]) || !std::in_range<std::uint8_t>(t->array()[1])) return false;
+        low = static_cast<std::uint8_t>(t->array()[0]);
+        high = static_cast<std::uint8_t>(t->array()[1]);
+        return true;
+    }
+    if (t->type() == TagType::compound)
+        return shape(*t, {"min_inclusive", "max_inclusive"}) && t->find("min_inclusive") && t->find("max_inclusive") &&
+               number(t->find("min_inclusive"), low) && number(t->find("max_inclusive"), high);
+    if (!number(t, low)) return false;
+    high = low;
+    return true;
+}
+
+bool candidate(const Tag& t, contracts::cage_plan::Candidate& c) {
+    if (!potential(t, c.creature, true)) return false;
+    const auto* rules = t.find("custom_spawn_rules");
+    if (!rules) return true;
+    auto& light = c.light.emplace();
+    return shape(*rules, {"block_light_limit", "sky_light_limit"}) &&
+           levels(rules->find("block_light_limit"), light.block_min, light.block_max) &&
+           levels(rules->find("sky_light_limit"), light.sky_min, light.sky_max);
+}
+
 bool config(const Tag& t, Config& c) {
     return shape(t, {"spawn_range","ticks_between_spawn","total_mobs","simultaneous_mobs","total_mobs_added_per_player",
                      "simultaneous_mobs_added_per_player","spawn_potentials","loot_tables_to_eject","items_to_drop_when_ominous"}) &&
@@ -101,7 +131,7 @@ bool config(const Tag& t, Config& c) {
            number(t.find("total_mobs"), c.total) && number(t.find("simultaneous_mobs"), c.simultaneous) &&
            number(t.find("total_mobs_added_per_player"), c.total_per_player) &&
            number(t.find("simultaneous_mobs_added_per_player"), c.simultaneous_per_player) &&
-           weights(t.find("spawn_potentials"), c.potentials, potential) &&
+           weights(t.find("spawn_potentials"), c.potentials, [](const Tag& v, Spawn& mob) { return potential(v, mob); }) &&
            weights(t.find("loot_tables_to_eject"), c.rewards, [](const Tag& v, std::string& id) { return resource(&v, id); }) &&
            resource(t.find("items_to_drop_when_ominous"), c.hazards);
 }
@@ -169,6 +199,22 @@ std::optional<contracts::trial::Config> read_trial_config(const Tag& body) {
     Config out;
     if (!config(body, out) || !contracts::trial::valid(out)) return {};
     return out;
+}
+
+bool read_spawner_plan(const Tag& t, contracts::PassiveSpawner& cage, contracts::cage_plan::Record& out) {
+    contracts::cage_plan::Plan plan;
+    if (t.type() != TagType::compound) return false;
+    if (const auto* data = t.find("SpawnData"); data && !candidate(*data, plan.current)) return false;
+    if (!weights(t.find("SpawnPotentials"), plan.potentials, candidate) || !plan.valid()) return false;
+    const auto& target = plan.drawn() ? plan.current : plan.potentials.front().data;
+    const auto kind = gameplay::spawner_kind(target.creature.id);
+    if (!kind || !gameplay::set_spawner_target(cage, *kind)) return false;
+    contracts::cage_plan::Candidate plain;
+    plain.creature.id = target.creature.id;
+    const bool alone = target == plain && plan.drawn() && (plan.potentials.empty() ||
+        (plan.potentials.size() == 1 && plan.potentials.front().weight == 1 && plan.potentials.front().data == plain));
+    out = alone ? contracts::cage_plan::Record{} : contracts::cage_plan::Record(std::move(plan));
+    return true;
 }
 
 std::optional<BlockEntity> read_trial_cell(const contracts::VersionBundle& bundle, const Tag& body, BlockState state) {

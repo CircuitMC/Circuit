@@ -89,7 +89,7 @@ void spring_trap(RuleContext& ctx, EntityId id) {
         !std::get<MountData>(original->mob().equipped().profile.data).trap) return;
     const auto feet = original->position;
     const auto seat = jockey_seat(*original);
-    if (!near(ctx, feet) || !ctx.world().contains_position_y(seat.y) ||
+    if (!near(ctx, feet) || !entity_level(ctx, seat.y) ||
         !ctx.final_ids() || !ctx.can_spawn_linked(8)) return;
 
     // Construct all seven living additions before disarming the trap.
