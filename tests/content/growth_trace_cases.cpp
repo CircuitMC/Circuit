@@ -7,10 +7,12 @@
 #include "../support/newest_rules.hpp"
 #include "../../src/server/server_data.hpp"
 #include "../../src/server/world_generator.hpp"
+#include <circuit/evidence/content.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <array>
 #include <map>
 #include <memory>
+#include <sstream>
 #include <tuple>
 #include <utility>
 
@@ -125,6 +127,88 @@ CIRCUIT_TEST("saplings, fungi and bone meal grow the official features (1.21.8)"
 
 CIRCUIT_TEST("saplings, fungi and bone meal grow the official features (1.21.4)") {
     compare_features("1.21.4", "java-1.21.4", "CIRCUIT_VANILLA_JAR_1_21_4");
+}
+
+// The features that `/place feature` made on the official server, one after
+// another from the level's random state: the generator must leave the same
+// cells and take exactly as many draws. The distances of leaves, which settle
+// later, are not compared here (compare_features does).
+CIRCUIT_TEST("placed fungi, cherries and mangroves match the official ones cell by cell and draw by draw") {
+    const auto data = official("java-1.21.8", "CIRCUIT_VANILLA_JAR_1_21_8");
+    if (!data) return;
+    const std::string release = "1.21.8";
+    const auto* mapping = evidence::ContentMapping::for_game_version(release);
+    require(mapping, "the names of this release");
+    const auto plain = [](std::string state) {
+        const auto at = state.find("distance=");
+        return at == std::string::npos ? state : state.replace(at, 10, "distance=?");
+    };
+    std::size_t placed = 0;
+    std::string failures;
+    for (const auto& entry : sorted_entries({fs::path(CIRCUIT_SOURCE_DIR) / "tests/fixtures/placed_features" / release})) {
+        const auto trace = read_fixture(entry.path());
+        const auto name = entry.path().filename().string();
+        using Cell = std::tuple<int, int, int>;
+        std::map<Cell, gameplay::BlockState> world;
+        const auto state_of = [&](const std::string& notation) {
+            const auto state = mapping->block(notation);
+            require(state.has_value(), state ? "" : state.error());
+            return *state;
+        };
+        const auto read = [&](contracts::BlockPos p) {
+            const auto it = world.find({p.x, p.y, p.z});
+            return it == world.end() ? gameplay::blocks::air() : it->second;
+        };
+        gameplay::LevelRandom random(0);
+        for (const auto& action : trace.actions) {
+            if (action.kind == evidence::Action::Kind::set) {
+                world[{action.pos.x, action.pos.y, action.pos.z}] = state_of(action.state);
+                continue;
+            }
+            std::istringstream words(action.command);
+            std::string place, feature, id;
+            contracts::BlockPos at{};
+            words >> place >> feature >> id >> at.x >> at.y >> at.z;
+            require(words && place == "place" && feature == "feature", "a placed feature");
+            auto counted = random;
+            const auto draws = std::ranges::find_if(trace.rng, [&](const auto& r) { return r.tick == action.tick; });
+            require(draws != trace.rng.end(), "a recorded number of draws");
+            for (std::uint64_t i = 0; i < draws->draws; ++i) (void)counted.next_float();
+            const gameplay::GenerationWindow window{[](contracts::ChunkPos) { return true; }, read,
+                                                    [](contracts::BlockPos) { return std::string_view("minecraft:plains"); }};
+            const auto made = data->generator->feature(contracts::DimensionId::overworld, id, at, window, random);
+            std::map<Cell, std::string> want;
+            for (const auto& change : trace.recorded_changes)
+                if (change.tick == action.tick && change.stage == "commands")
+                    want[{change.pos.x, change.pos.y, change.pos.z}] = plain(change.after);
+            if (made)
+                for (const auto& block : made->blocks) world[{block.pos.x, block.pos.y, block.pos.z}] = block.state;
+            std::size_t different = 0;
+            std::string first;
+            const auto differs = [&](Cell cell, const std::string& expected, const std::string& got) {
+                if (expected == got || different++) return;
+                first = std::format("({},{},{}) {} not {}", std::get<0>(cell), std::get<1>(cell), std::get<2>(cell), got, expected);
+            };
+            const auto noted = [&](Cell cell) {
+                return plain(gameplay::registry::notation(read({std::get<0>(cell), std::get<1>(cell), std::get<2>(cell)}).registry_state()));
+            };
+            for (const auto& [cell, state] : want) differs(cell, state, noted(cell));
+            if (made)
+                for (const auto& block : made->blocks) {
+                    const Cell cell{block.pos.x, block.pos.y, block.pos.z};
+                    if (!want.contains(cell) && !block.state.is_air()) differs(cell, "nothing new", noted(cell));
+                }
+            if (different || random.state() != counted.state())
+                failures += std::format("\n{} tick {}: {} of {} cells differ {}{}", name, action.tick, different, want.size(), first,
+                                        random.state() != counted.state() ? "; other draws" : "");
+            random = counted;
+            for (const auto& change : trace.recorded_changes)
+                if (change.tick == action.tick) world[{change.pos.x, change.pos.y, change.pos.z}] = state_of(change.after);
+            ++placed;
+        }
+    }
+    require(failures.empty(), failures);
+    require(placed >= 60, std::format("{} features placed", placed));
 }
 
 // A scene made here, not recorded: it passes when no tick fails, every fifth
