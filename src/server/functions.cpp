@@ -51,6 +51,7 @@
 #include <circuit/evidence/trace_format.hpp>
 #include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/world_types.hpp>
+#include <circuit/gameplay/rules.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/content.hpp>
 #include <circuit/runtime/engine.hpp>
@@ -578,7 +579,7 @@ struct Origin {
             const auto [stop, ec] = std::from_chars(token.data(), end, out, std::chars_format::fixed);
             if (ec != std::errc{} || stop != end || !std::isfinite(out)) return false;
             if (relative & bit) return std::abs(out) < 2 * world_border;
-            if (bit == 2) return bundle.world.contains_position_y(out);
+            if (bit == 2) return gameplay::entity_level(bundle, bundle.world, out);
             if (!token.contains('.')) out += .5;
             return out >= -world_border && out < world_border;
         };
@@ -3145,7 +3146,7 @@ struct Plan {
             if (!resolved) return std::unexpected("Wait for a settled local coordinate frame.");
             const auto p = *resolved;
             frame.eyes = false;
-            if (!within_border(p) || !source.bundle.shape(frame.level).contains_position_y(p.y))
+            if (!within_border(p) || !gameplay::entity_level(source.bundle, source.bundle.shape(frame.level), p.y))
                 return std::unexpected("Invalid execution origin.");
             frame.uncertain &= pos->relative;
             frame.origin = block_of(p);
@@ -4611,7 +4612,10 @@ struct Plan {
             MoveActors op;
             if (!turn) {
                 op.to = base.position;
-                if (!source.engine.block(level, block_of(*op.to))) return refuse({"argument.pos.unloaded"}, frame, top, fork);
+                // Only the column has to be loaded, also beyond the build limits.
+                auto column = block_of(*op.to);
+                column.y = source.bundle.shape(level).min_y;
+                if (!source.engine.block(level, column)) return refuse({"argument.pos.unloaded"}, frame, top, fork);
             }
             for (const auto& body : bodies) {
                 op.targets.push_back({body.id, body.uuid.high, body.uuid.low, body.dimension});

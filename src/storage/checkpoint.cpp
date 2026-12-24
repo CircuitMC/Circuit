@@ -1948,7 +1948,7 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
             if (!contracts::within_border(e.position) ||
                 (e.kind == gameplay::EntityKind::item
                     ? e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0
-                    : !gameplay::valid_animal_height(e, shape)))
+                    : !gameplay::valid_animal_height(e, shape, c.rules_id)))
                 return std::unexpected("invalid hosted entity position");
             if (e.last_tick > c.state.time || (e.returns && e.returns <= c.state.time))
                 return std::unexpected("invalid hosted entity tick");

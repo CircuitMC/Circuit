@@ -168,7 +168,7 @@ std::optional<Plan> products(RuleContext& ctx, const PlayerUseAnimal& c, const E
     const auto reserve = count + cow.has_value() + spill;
     if (reserve && (!ctx.final_ids() || !ctx.can_spawn_linked(reserve))) return std::unexpected(ErrorCode::not_usable);
     eye.y -= .3f;
-    if ((count && !ctx.world().contains_position_y(pos.y)) || (spill && !ctx.world().contains_position_y(eye.y)))
+    if ((count && !entity_level(ctx, pos.y)) || (spill && !entity_level(ctx, eye.y)))
         return std::unexpected(ErrorCode::out_of_bounds);
     if (entity_payload_fault(next)) return std::unexpected(ErrorCode::invalid_argument);
     const auto stream = Rng::derive_seed({ctx.now(), admission, c.player.hi, c.player.lo, c.target.value, c.hand});

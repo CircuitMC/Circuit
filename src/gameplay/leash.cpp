@@ -342,6 +342,19 @@ void carry(const Entity& from, Entity& to) {
 
 void duplicate(RuleContext& ctx, Vec3 at) { drop_lead(ctx, at); }
 
+void let_go(RuleContext& ctx, const Entity& holder, bool drop) {
+    if (ctx.bundle().rules->id != portal_rules) return;
+    for (const auto held : attached(ctx, holder.position, holder.uuid)) {
+        if (!drop) {
+            detach(ctx, held, false);
+            continue;
+        }
+        auto link = *ctx.peek_entity(held)->leash();
+        link.missing = 100;
+        if (!ctx.entity(held)->set_leash(link)) throw std::logic_error("invalid orphaned leash");
+    }
+}
+
 void depart(RuleContext& ctx, EntityId id) {
     const auto* source = ctx.peek_entity(id);
     if (!source) return;

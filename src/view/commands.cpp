@@ -26,6 +26,7 @@
 #include "../server/entity_target.hpp"
 #include "../server/item_predicate.hpp"
 #include "../server/command_geometry.hpp"
+#include <circuit/gameplay/rules.hpp>
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -47,7 +48,7 @@ std::expected<SummonEntity, std::string_view> summon_bolt(const VersionBundle& b
     if (!literal.empty() && literal != "{}") return std::unexpected("command.unknown.argument");
     const auto point = summon_arguments::position(coordinates, origin);
     if (!point) return std::unexpected("command.unknown.argument");
-    if (!within_border(*point) || !bundle.shape(world).contains_position_y(point->y))
+    if (!within_border(*point) || !gameplay::entity_level(bundle, bundle.shape(world), point->y))
         return std::unexpected("commands.summon.invalidPosition");
     return SummonEntity{"minecraft:lightning_bolt", *point, {}};
 }

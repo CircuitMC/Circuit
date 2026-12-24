@@ -124,7 +124,7 @@ void redirect(RuleContext& ctx, Entity& e, Vec3 next) {
 bool shoot(RuleContext& ctx, const Entity& shooter, Vec3 origin, Vec3 destination, PlayerKey target, bool blue) {
     const bool skull = shooter.kind == EntityKind::wither;
     if ((!skull && shooter.kind != EntityKind::shulker) || shooter.uuid == entity::Uuid{} ||
-        !within_border(origin) || !ctx.world().contains_position_y(origin.y) ||
+        !within_border(origin) || !entity_level(ctx, origin.y) ||
         !ctx.chunk_generation(chunk_of(block_of(origin))) || !ctx.final_ids() || !ctx.can_spawn_linked(1)) return false;
     Entity e{skull ? EntityKind::wither_skull : EntityKind::shulker_bullet};
     e.last_tick = ctx.now();

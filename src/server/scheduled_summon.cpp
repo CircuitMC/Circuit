@@ -10,6 +10,7 @@
 #include "../view/projectile_summon.hpp"
 #include "../view/summon_arguments.hpp"
 #include "../view/zombie_summon.hpp"
+#include <circuit/gameplay/rules.hpp>
 #include <circuit/evidence/fixture_runner.hpp>
 #include <algorithm>
 #include <format>
@@ -24,10 +25,10 @@ PreparedSummon prepare_summon(const VersionBundle& bundle, const Wire& wire, std
     const auto arguments = std::span{words}.subspan(2);
     const auto point = arguments.first(std::min<std::size_t>(3, arguments.size()));
     const auto position = view::summon_arguments::position(point, source);
-    if (!position || !within_border(*position) || !bundle.shape(level).contains_position_y(position->y)) return {};
+    if (!position || !within_border(*position) || !gameplay::entity_level(bundle, bundle.shape(level), position->y)) return {};
     const auto tag = words.size() <= 5 ? std::string_view{} : line.substr(words[5].data() - line.data());
     const auto wrap = [&](auto actor) -> PreparedSummon {
-        if (!actor || !within_border(actor->position) || !bundle.shape(level).contains_position_y(actor->position.y))
+        if (!actor || !within_border(actor->position) || !gameplay::entity_level(bundle, bundle.shape(level), actor->position.y))
             return {};
         return {block_of(actor->position), std::make_shared<CommandBody>(std::move(*actor))};
     };

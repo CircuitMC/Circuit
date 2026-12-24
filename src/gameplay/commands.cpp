@@ -97,6 +97,13 @@ Result<void> check_loaded(RuleContext& ctx, BlockPos pos) {
     return {};
 }
 
+// Of an entity: only its column has to be loaded.
+Result<void> check_point(RuleContext& ctx, contracts::Vec3 at) {
+    if (!contracts::within_border(at) || !entity_level(ctx, at.y)) return std::unexpected(ErrorCode::out_of_bounds);
+    if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(at)))) return std::unexpected(ErrorCode::unloaded_chunk);
+    return {};
+}
+
 bool valid_stack(ItemStack s) {
     return items::valid(s.item) && s.count >= 1 && s.count <= items::max_stack(s) && items::valid_damage(s);
 }
@@ -417,10 +424,8 @@ Plan plan(RuleContext& ctx, const contracts::SpawnItem& c) {
     if (c.no_gravity && (!c.command_summon || ctx.bundle().rules->id != contracts::portal_rules))
         return std::unexpected(ErrorCode::invalid_argument);
     // The position is checked before it is narrowed to a block.
-    if (!contracts::within_border(c.position) || !ctx.world().contains_position_y(c.position.y))
-        return std::unexpected(ErrorCode::out_of_bounds);
+    if (auto ok = check_point(ctx, c.position); !ok) return std::unexpected(ok.error());
     const auto cell = contracts::block_of(c.position);
-    if (auto ok = check_loaded(ctx, cell); !ok) return std::unexpected(ok.error());
     if (!valid_stack(c.stack)) return std::unexpected(ErrorCode::invalid_argument);
     if (!valid_velocity(c.velocity)) return std::unexpected(ErrorCode::invalid_argument);
     if (c.pickup_delay > item_pickup_never || !valid_item_age(c.age)) return std::unexpected(ErrorCode::invalid_argument);
@@ -440,9 +445,7 @@ Plan plan(RuleContext& ctx, const contracts::SpawnItem& c) {
 
 template<class Command>
 Plan spawn_undead(RuleContext& ctx, const Command& c, EntityKind kind) {
-    if (!contracts::within_border(c.position) || !ctx.world().contains_position_y(c.position.y))
-        return std::unexpected(ErrorCode::out_of_bounds);
-    if (auto ok = check_loaded(ctx, contracts::block_of(c.position)); !ok) return std::unexpected(ok.error());
+    if (auto ok = check_point(ctx, c.position); !ok) return std::unexpected(ok.error());
     if (!c.valid() || !valid_velocity(c.velocity) || ctx.bundle().rules->id != contracts::portal_rules)
         return std::unexpected(ErrorCode::invalid_argument);
     if (!ctx.final_ids() || !ctx.can_spawn_linked(1)) return std::unexpected(ErrorCode::not_usable);
@@ -488,9 +491,7 @@ template<class Command>
 Plan spawn_hostile_mob(RuleContext& ctx, const Command& c, EntityKind kind) {
     Entity body{kind};
     if (!body.may_spawn_ground(ctx.bundle().rules->id)) return std::unexpected(ErrorCode::invalid_argument);
-    if (!contracts::within_border(c.position) || !ctx.world().contains_position_y(c.position.y))
-        return std::unexpected(ErrorCode::out_of_bounds);
-    if (auto ok = check_loaded(ctx, contracts::block_of(c.position)); !ok) return std::unexpected(ok.error());
+    if (auto ok = check_point(ctx, c.position); !ok) return std::unexpected(ok.error());
     if (!c.valid() || !valid_velocity(c.velocity)) return std::unexpected(ErrorCode::invalid_argument);
     if (!ctx.final_ids() || !ctx.can_spawn_linked(1)) return std::unexpected(ErrorCode::not_usable);
     body.position = c.position;
@@ -593,9 +594,7 @@ Plan plan(RuleContext& ctx, const contracts::SpawnCreeper& c) {
 }
 
 Plan plan(RuleContext& ctx, const contracts::SpawnFish& c) {
-    if (!contracts::within_border(c.position) || !ctx.world().contains_position_y(c.position.y))
-        return std::unexpected(ErrorCode::out_of_bounds);
-    if (auto ok = check_loaded(ctx, contracts::block_of(c.position)); !ok) return std::unexpected(ok.error());
+    if (auto ok = check_point(ctx, c.position); !ok) return std::unexpected(ok.error());
     if (!c.valid() || !valid_velocity(c.velocity) || ctx.bundle().rules->id != contracts::portal_rules)
         return std::unexpected(ErrorCode::invalid_argument);
     if (!ctx.final_ids() || !ctx.can_spawn_linked(1)) return std::unexpected(ErrorCode::not_usable);
@@ -648,9 +647,7 @@ Plan plan(RuleContext& ctx, const contracts::SpawnSkeleton& c) {
 }
 
 Plan plan(RuleContext& ctx, const contracts::SpawnAnimal& c) {
-    if (!contracts::within_border(c.position) || !ctx.world().contains_position_y(c.position.y))
-        return std::unexpected(ErrorCode::out_of_bounds);
-    if (auto ok = check_loaded(ctx, contracts::block_of(c.position)); !ok) return std::unexpected(ok.error());
+    if (auto ok = check_point(ctx, c.position); !ok) return std::unexpected(ok.error());
     const auto kind = animal_kind(c.species);
     if (!kind || (!c.natural && !contracts::valid_animal(c.species, c.egg_lay_time.has_value())))
         return std::unexpected(ErrorCode::invalid_argument);
@@ -707,9 +704,7 @@ Plan plan(RuleContext& ctx, const contracts::SpawnAnimal& c) {
 }
 
 Plan plan(RuleContext& ctx, const contracts::SummonEntity& c) {
-    if (!contracts::within_border(c.position) || !ctx.world().contains_position_y(c.position.y))
-        return std::unexpected(ErrorCode::out_of_bounds);
-    if (auto ok = check_loaded(ctx, contracts::block_of(c.position)); !ok) return std::unexpected(ok.error());
+    if (auto ok = check_point(ctx, c.position); !ok) return std::unexpected(ok.error());
     if (!valid_velocity(c.velocity) || c.fuse < -32768 || c.fuse > 32767 || c.fire < -32768 || c.fire > 32767)
         return std::unexpected(ErrorCode::invalid_argument);
     if (c.eye) {
@@ -1357,8 +1352,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPos
     const Vec3 at{eye.x, eye.y - 0.3f, eye.z};
     const auto yaw = a.yaw, pitch = a.pitch;
     if (drops) {
-        if (!ctx.world().contains_position_y(at.y)) return std::unexpected(ErrorCode::out_of_bounds);
-        if (auto ok = check_loaded(ctx, contracts::block_of(at)); !ok) return std::unexpected(ok.error());
+        if (auto ok = check_point(ctx, at); !ok) return std::unexpected(ok.error());
     }
     return [&ctx, c, slot, selected, milk, drops, at, yaw, pitch, admission] {
         auto& inventory = ctx.player(c.player);
@@ -1657,8 +1651,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
                 const auto pose = poses->get(c.player).pose.id();
                 at.y += pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f;
                 at.y -= 0.3f;
-                if (!ctx.world().contains_position_y(at.y)) return std::unexpected(ErrorCode::out_of_bounds);
-                if (auto ok = check_loaded(ctx, contracts::block_of(at)); !ok) return std::unexpected(ok.error());
+                if (auto ok = check_point(ctx, at); !ok) return std::unexpected(ok.error());
             }
             return [&ctx, c, action = std::move(*change), at, admission, yaw = avatar.yaw, pitch = avatar.pitch] {
                 auto extra = detail::exchange_vessel(ctx, ctx.player(c.player), c, action);
@@ -1932,7 +1925,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerGive& c, const AvatarPoses* p
     if (a.living.dead || a.living.health <= 0 || a.awaiting_credits || a.sleeping_at || a.dimension != ctx.dimension() ||
         a.position != presence->position || a.held > 8 || a.held != presence->held)
         return std::unexpected(ErrorCode::not_usable);
-    if (auto ok = check_loaded(ctx, contracts::block_of(a.position)); !ok) return std::unexpected(ok.error());
+    if (auto ok = check_point(ctx, a.position); !ok) return std::unexpected(ok.error());
     const auto stacks = static_cast<unsigned>((c.count + limit - 1) / limit);
     if (!ctx.final_ids() || !ctx.can_spawn_linked(stacks)) return std::unexpected(ErrorCode::not_usable);
 
@@ -2285,10 +2278,8 @@ Plan plan(RuleContext& ctx, const contracts::PickUp& c) {
 
 Plan plan(RuleContext& ctx, const contracts::DropItem& c) {
     if (c.slot >= contracts::player_slots) return std::unexpected(ErrorCode::invalid_slot);
-    if (!contracts::within_border(c.position) || !ctx.world().contains_position_y(c.position.y))
-        return std::unexpected(ErrorCode::out_of_bounds);
+    if (auto ok = check_point(ctx, c.position); !ok) return std::unexpected(ok.error());
     const auto cell = contracts::block_of(c.position);
-    if (auto ok = check_loaded(ctx, cell); !ok) return std::unexpected(ok.error());
     if (!valid_velocity(c.velocity)) return std::unexpected(ErrorCode::invalid_argument);
     const auto* inv = ctx.peek_player(c.player);
     if (!inv || inv->slots[c.slot].empty()) return std::unexpected(ErrorCode::not_usable);
@@ -2590,8 +2581,7 @@ Plan equip_player(RuleContext& ctx, const contracts::PlayerUseItem& use, const P
     }
     const Vec3 at{use.eye.x, use.eye.y - 0.3f, use.eye.z};
     if (!left.empty()) {
-        if (!ctx.world().contains_position_y(at.y)) return std::unexpected(ErrorCode::out_of_bounds);
-        if (auto ok = check_loaded(ctx, contracts::block_of(at)); !ok) return std::unexpected(ok.error());
+        if (auto ok = check_point(ctx, at); !ok) return std::unexpected(ok.error());
     }
     return [&ctx, actor = use.player, slots = std::move(slots), extra = std::move(extra), from, to, left, at, admission,
             yaw = avatar.yaw, pitch = avatar.pitch] {

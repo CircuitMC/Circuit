@@ -506,7 +506,7 @@ struct TradeImages {
                 if (!e.a || e.a == UINT64_MAX || born.id.value != e.a || !born.matches_kind() ||
                     !born.has_active_kind(portal_rules) || gameplay::entity_payload_fault(born) ||
                     !born.supports_village(bundle) || born.returns || born.tick_count || !within_border(born.position) ||
-                    !bundle.shape(level).contains_position_y(born.position.y) || e.pos != block_of(born.position) ||
+                    !gameplay::entity_level(bundle, bundle.shape(level), born.position.y) || e.pos != block_of(born.position) ||
                     !finite(born.velocity) || e.b != gameplay::entity_payload(born) || e.c != std::to_underlying(born.kind) ||
                     !same(1,entity_spawn_position,born.position) || !same(2,entity_spawn_velocity,born.velocity) ||
                     (previous && (previous->spawned.contains(target) || previous->captured.contains(target))) ||
@@ -549,7 +549,7 @@ struct TradeImages {
                 !actor.supports_equipped(bundle) ||
                 target.second != actor.id || actor.returns || !actor.supports_village(bundle) ||
                 !actor.supports_zombie(bundle) || gameplay::entity_payload_fault(actor) ||
-                !within_border(actor.position) || !bundle.shape(target.first).contains_position_y(actor.position.y))
+                !within_border(actor.position) || !gameplay::entity_level(bundle, bundle.shape(target.first), actor.position.y))
                 invalid();
         }
     }
