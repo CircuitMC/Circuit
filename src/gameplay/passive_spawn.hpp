@@ -16,13 +16,17 @@ using spawning::natural_range;
 
 // The caller checks the trigger (population or cage) before checking the
 // terrain and takes the reservation immediately before applying a group.
-[[nodiscard]] bool grass_site(RuleContext&, SpawnSite site, std::span<const physics::Aabb> occupied);
-void place_passive(RuleContext&, SpawnSite site, bool cage = false);
+// `born`: for an animal of a new column, whose light is not solved yet.
+[[nodiscard]] bool grass_site(RuleContext&, SpawnSite site, std::span<const physics::Aabb> occupied, bool born = false);
+void place_passive(RuleContext&, SpawnSite site, bool cage = false, bool baby = false);
 void tick_spawner(RuleContext&, BlockPos pos);
 void tick_cart_spawner(RuleContext&, EntityId id);
 
 // One serial root in an opted-in plains overworld. Only fully resumed,
 // entity-ticking chunks are candidates. Candidate order is canonical.
 void natural_groups(RuleContext&, BlockPos spawn, std::vector<ChunkPos> ticking);
+
+// The animals of a column of generated terrain in the tick it first loads.
+void first_animals(RuleContext&, ChunkPos column, std::uint64_t seed);
 
 } // namespace circuit::gameplay::animal

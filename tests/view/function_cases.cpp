@@ -205,6 +205,24 @@ CIRCUIT_TEST("configured spawners require a complete single-species command in v
             require(!server::enqueue_placement(server::command_words(command), {}, bundle, h.queue) && !h.queue.size(),
                     "old inputs cannot carry cage data");
         }
+        const auto plan = [&](const std::string& text) -> std::optional<SetBlock> {
+            if (!server::enqueue_placement(server::command_words(text), {}, h.bundle, h.queue, level)) return {};
+            return contracts::get<SetBlock>(h.queue.drain().at(0).body);
+        };
+        const auto mixed = plan(R"(setblock 14 -59 6 spawner{Delay:3s,SpawnData:{entity:{id:cow}},SpawnPotentials:[{weight:1,data:{entity:{id:pig}}},{weight:3,data:{entity:{id:"minecraft:zombie",IsBaby:1b,NoAI:1b},custom_spawn_rules:{block_light_limit:[0,7],sky_light_limit:{min_inclusive:2,max_inclusive:9}}}}]})");
+        require(mixed && mixed->spawner == PassiveSpawner{AnimalSpecies::cow, 3, 200, 800, 4, 6, 16, 4} && mixed->plan &&
+                mixed->plan->current.creature.id == "minecraft:cow" && mixed->plan->potentials.size() == 2, "candidates and defaults");
+        const auto& last = mixed->plan->potentials[1];
+        require(last.weight == 3 && last.data.creature.baby && last.data.creature.no_ai &&
+                last.data.light == contracts::cage_plan::LightRule{0, 7, 2, 9}, "data and light of a candidate");
+        const auto open = plan(R"(setblock 14 -59 6 spawner{SpawnPotentials:[{weight:1,data:{entity:{id:pig}}}]})");
+        require(open && open->plan && !open->plan->drawn() && open->spawner->species == AnimalSpecies::pig, "drawn at the first pulse");
+        for (const auto* bad : {"{SpawnPotentials:[]}", "{SpawnPotentials:[{weight:0,data:{entity:{id:pig}}}]}",
+                                "{SpawnPotentials:[{weight:1,data:{entity:{id:warden}}}]}",
+                                "{SpawnPotentials:[{weight:1,data:{entity:{id:pig,NoAI:1b}}}]}",
+                                "{SpawnPotentials:[{weight:1,data:{entity:{id:zombie,Health:7f}}}]}",
+                                "{SpawnPotentials:[{weight:1,data:{entity:{id:pig},custom_spawn_rules:{sky_light_limit:16}}}]}"})
+            reject(std::string("setblock 14 -59 6 spawner") + bad);
         for (auto kind : gameplay::spawner_kinds) {
             if (gameplay::animal_species(kind)) continue;
             auto expanded = command;

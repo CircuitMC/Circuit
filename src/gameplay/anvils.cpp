@@ -88,7 +88,7 @@ struct Forged {
 Forged forge(const GameData& data, const ItemStack& left, const ItemStack& right, const std::string& name, bool creative) {
     if (left.empty() || !data.enchantments_of || !data.with_enchantments || !data.repair_cost_of || !data.with_custom_name) return {};
     auto made = left;
-    std::int32_t cost = 0;
+    std::int64_t cost = 0; // a pack may set an anvil_cost up to the largest number
     std::int32_t materials = 0;
     const bool book_target = left.item == items::enchanted_book;
     auto levels = data.enchantments_of(left.components, book_target);
@@ -138,7 +138,7 @@ Forged forge(const GameData& data, const ItemStack& left, const ItemStack& right
                 if (there == levels.end()) levels.emplace_back(id, next);
                 else there->second = next;
                 const auto per_level = book ? std::max(1, rules->second.anvil_cost / 2) : rules->second.anvil_cost;
-                cost += per_level * next;
+                cost += std::int64_t{per_level} * next;
             }
             if (left_out && !joined) return {};
         }

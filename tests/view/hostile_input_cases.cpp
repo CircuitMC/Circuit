@@ -407,12 +407,14 @@ CIRCUIT_TEST("command text of any script is echoed or ignored up to the packet's
                             used += units;
                         }
                         h.command(text);
+                        if (!allowed) h.calm();
                     }
                 }
                 h.tick();
                 h.tick();
                 echoed += h.selected({chat}).size();
-                require(h.sessions.find(h.id) && !h.network.delivered(h.id).kicked, "the connection stays open");
+                require(h.sessions.find(h.id) && !h.network.delivered(h.id).kicked,
+                        "the connection stays open, not " + h.network.delivered(h.id).kicked.value_or("closed") + (allowed ? " with" : " without") + " commands");
             }
             require(echoed > 0, "errors quote the input");
             h.give(36, items::stone);

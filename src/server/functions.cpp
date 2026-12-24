@@ -31,6 +31,7 @@
 #include "../view/player_label.hpp"
 #include "entity_target.hpp"
 #include "registries.hpp"
+#include "cart_data.hpp"
 #include "trial_data.hpp"
 #include "excavation_data.hpp"
 #include "hive_data.hpp"
@@ -54,6 +55,7 @@
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/light.hpp>
 #include <circuit/gameplay/world_types.hpp>
+#include <circuit/gameplay/rules.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <circuit/protocol/content.hpp>
 #include <circuit/runtime/engine.hpp>
@@ -144,13 +146,14 @@ struct Box {
     Brushable treasure{};
     apiary::Record hive{};
     HeartRecord heart{};
+    cage_plan::Record plan{};
 
     bool enqueue(CommandQueue& queue, bool placement, DimensionId level) const {
         const auto first = queue.next_admission();
         for (auto y = low.y; y <= high.y; ++y) {
             for (auto z = low.z; z <= high.z; ++z) {
                 for (auto x = low.x; x <= high.x; ++x) {
-                    if (!queue.admit(SetBlock{{x, y, z}, state, {}, placement, spawner, program, device, treasure, hive, heart}, level)) {
+                    if (!queue.admit(SetBlock{{x, y, z}, state, {}, placement, spawner, program, device, treasure, hive, heart, plan}, level)) {
                         for (auto id = first; id < queue.next_admission(); ++id) queue.cancel(id);
                         return false;
                     }
@@ -171,6 +174,7 @@ struct Placement {
     Brushable treasure{};
     apiary::Record hive{};
     HeartRecord heart{};
+    cage_plan::Record plan{};
 
     std::optional<Box> resolve(BlockPos origin, const WorldShape& shape) const {
         auto a = origin, b = origin;
@@ -183,7 +187,7 @@ struct Placement {
         const BlockPos high{std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)};
         const auto volume = std::int64_t{high.x - low.x + 1} * (high.z - low.z + 1) * (high.y - low.y + 1);
         if (volume > static_cast<std::int64_t>(max_writes)) return {};
-        return Box{low, high, state, static_cast<std::size_t>(volume), spawner, program, device, treasure, hive, heart};
+        return Box{low, high, state, static_cast<std::size_t>(volume), spawner, program, device, treasure, hive, heart, plan};
     }
 };
 
@@ -232,6 +236,28 @@ std::optional<PassiveSpawner> parse_spawner(std::string_view input) {
         if (input.empty()) return {};
     }
     if (!entity || std::ranges::find(seen, false) != seen.end() || !result.valid()) return {};
+    return result;
+}
+
+// A spawner with several candidates, light rules or data of its creatures.
+std::optional<PassiveSpawner> parse_spawner(const protocol::nbt::Tag& data, cage_plan::Record& plan) {
+    using protocol::nbt::TagType;
+    if (data.type() != TagType::compound) return {};
+    PassiveSpawner result;
+    for (const auto& key : data.keys()) {
+        if (key == "SpawnData" || key == "SpawnPotentials") continue;
+        const auto field = std::ranges::find(cart_data::timing, key, [](const auto& pair) { return pair.first; });
+        const auto* value = data.find(key);
+        if (field == std::end(cart_data::timing) || value->type() < TagType::byte_ || value->type() > TagType::long_ ||
+            !std::in_range<std::int16_t>(value->integer())) return {};
+        result.*(field->second) = static_cast<std::int16_t>(value->integer());
+    }
+    if (!read_spawner_plan(data, result, plan) || !plan) return {};
+    gameplay::BlockEntity cell{};
+    cell.kind = gameplay::BlockType::other;
+    cell.spawner = result;
+    cell.plan = plan;
+    if (!cell.valid_spawner()) return {};
     return result;
 }
 
@@ -313,6 +339,10 @@ std::optional<Placement> parse_placement(std::span<const std::string_view> args,
         } else {
             if (result.fill || (id != "spawner" && id != "minecraft:spawner")) return {};
             result.spawner = parse_spawner(token.substr(brace));
+            if (!result.spawner && !capture) {
+                const auto data = storage_literal(token.substr(brace), bundle.protocol == 772);
+                if (data) result.spawner = parse_spawner(*data, result.plan);
+            }
             if (!result.spawner || (capture && result.spawner->extended())) return {};
         }
         token = id;
@@ -594,7 +624,7 @@ struct Origin {
             const auto [stop, ec] = std::from_chars(token.data(), end, out, std::chars_format::fixed);
             if (ec != std::errc{} || stop != end || !std::isfinite(out)) return false;
             if (relative & bit) return std::abs(out) < 2 * world_border;
-            if (bit == 2) return bundle.world.contains_position_y(out);
+            if (bit == 2) return gameplay::entity_level(bundle, bundle.world, out);
             if (!token.contains('.')) out += .5;
             return out >= -world_border && out < world_border;
         };
@@ -3318,7 +3348,7 @@ struct Plan {
             if (!resolved) return std::unexpected("Wait for a settled local coordinate frame.");
             const auto p = *resolved;
             frame.eyes = false;
-            if (!within_border(p) || !source.bundle.shape(frame.level).contains_position_y(p.y))
+            if (!within_border(p) || !gameplay::entity_level(source.bundle, source.bundle.shape(frame.level), p.y))
                 return std::unexpected("Invalid execution origin.");
             frame.uncertain &= pos->relative;
             frame.origin = block_of(p);
@@ -4841,7 +4871,10 @@ struct Plan {
             MoveActors op;
             if (!turn) {
                 op.to = base.position;
-                if (!source.engine.block(level, block_of(*op.to))) return refuse({"argument.pos.unloaded"}, frame, top, fork);
+                // Only the column has to be loaded, also beyond the build limits.
+                auto column = block_of(*op.to);
+                column.y = source.bundle.shape(level).min_y;
+                if (!source.engine.block(level, column)) return refuse({"argument.pos.unloaded"}, frame, top, fork);
             }
             for (const auto& body : bodies) {
                 op.targets.push_back({body.id, body.uuid.high, body.uuid.low, body.dimension});
@@ -5238,7 +5271,9 @@ struct Plan {
                     return std::unexpected("Unsupported summon result.");
                 return defer_operation(std::move(receipt), frame, top, fork);
             }
-            if (!source.engine.block(frame.level, built.block)) return std::unexpected("Unloaded destination.");
+            auto column = built.block;
+            column.y = source.bundle.shape(frame.level).min_y;
+            if (!source.engine.block(frame.level, column)) return std::unexpected("Unloaded destination.");
             if (source.spoken && (top || fork)) report.births.push_back(queue.next_admission() + report.admissions);
             changes.emplace_back(Spawn{frame.level, std::move(built.body)});
             ++report.admissions;

@@ -82,7 +82,10 @@ Condition Compiler::condition(const Json& node, int depth) {
         Conditions terms;
         for (const auto& v : list.items()) terms.push_back(condition(v, depth + 1));
         return [terms = std::move(terms), any = kind == "any_of"](Draw& d) {
-            for (const auto& c : terms) if (c(d) == any) return any;
+            for (const auto& c : terms) {
+                d.spend();
+                if (c(d) == any) return any;
+            }
             return !any;
         };
     }

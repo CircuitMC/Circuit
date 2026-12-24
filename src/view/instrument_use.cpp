@@ -64,6 +64,9 @@ std::optional<ItemCooldown> ItemCooldowns::resolve(std::uint64_t admission) {
 }
 
 void ItemCooldowns::start(net::ConnId id, ItemCooldown timer, const server::Wire& wire, net::Outbox& out) {
+    // An item may name any group. Beyond the limit a use has no cooldown,
+    // for the client either.
+    if (running_.size() >= max_groups && !running_.contains(timer.group)) return;
     out.send(id, wire.cooldown(timer.group, timer.ticks));
     running_.insert_or_assign(std::move(timer.group), turn_ + static_cast<std::uint32_t>(timer.ticks));
 }

@@ -90,6 +90,7 @@ public:
 };
 
 [[nodiscard]] bool valid(const Config&) noexcept;
+[[nodiscard]] bool valid(const Spawn&) noexcept;
 [[nodiscard]] std::vector<std::byte> encode(const Record&);
 [[nodiscard]] std::optional<Record> decode(std::span<const std::byte>, bool vault);
 

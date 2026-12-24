@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "boat.hpp"
+#include "wall_mount.hpp"
 #include "world_operation.hpp"
 #include <circuit/gameplay/sequence_hash.hpp>
 #include <cmath>
@@ -8,7 +9,26 @@
 namespace circuit::gameplay::operation {
 using namespace contracts;
 
+namespace {
+WallObject hung_at(const Entity& body, Vec3 to) {
+    auto object = body.wall().object;
+    object.cell = block_of(to);
+    return object;
+}
+} // namespace
+
+Vec3 rest_point(const Entity& body, Vec3 to) {
+    return body.hanging() ? hung_at(body, to).center(body.kind == EntityKind::painting) : to;
+}
+
 void relocate(RuleContext& ctx, EntityId id, Vec3 to) {
+    if (const auto* hung = ctx.peek_entity(id); hung && hung->hanging()) {
+        // It hangs in the block that holds the point, facing as before.
+        detail::walls::removed(ctx, id); // off the map it shows
+        const auto object = hung_at(*hung, to);
+        to = rest_point(*hung, to);
+        ctx.entity(id)->wall().object = object;
+    }
     if (ctx.vehicle_of(id).value) detail::boats::leave_seat(ctx, id);
     // Seats lie up to four blocks from the vehicle and must stay in range.
     if (std::abs(to.y) > 4092.) detail::boats::removed(ctx, id);

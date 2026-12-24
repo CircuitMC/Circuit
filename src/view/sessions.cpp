@@ -1277,6 +1277,9 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
     };
     try {
         play_packet(event, out, dispatch, engine);
+        // The message that goes too far has still been handled.
+        if (const auto it = players_.find(event.from); it != players_.end() && chats_too_much(it->second))
+            close("translate:disconnect.spam");
     } catch (const std::overflow_error&) {
         close("Too many pending actions");
     } catch (const std::exception&) {
@@ -1326,6 +1329,8 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
     if (!decoded) return malformed();
     if (!*decoded) return;
     const auto& intent = **decoded;
+    if (std::holds_alternative<server::intent::Command>(intent) || std::holds_alternative<server::intent::Chat>(intent))
+        count_chat(event.from);
     // Legacy sessions must not forward entity uses to a custom dispatcher.
     if (std::holds_alternative<server::intent::Interact>(intent) && !avatars()) return;
     if (const auto* confirmation = std::get_if<server::intent::ConfirmTeleport>(&intent)) {

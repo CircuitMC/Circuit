@@ -199,7 +199,7 @@ CIRCUIT_TEST("ambiguous and unrepresentable cow attributes cannot consume admiss
                             R"(NoAI:1b,attributes:[{id:"minecraft:movement_speed",base:0d}])"}) {
             reject(std::string("summon cow 4 0 4 {NoGravity:1b,PersistenceRequired:1b,") + fields + "}");
         }
-        for (auto start : {"chicken 4 0 4", "sheep 4 0 4", "cow 4096 0 4", "cow 4 -65 4"})
+        for (auto start : {"chicken 4 0 4", "sheep 4 0 4", "cow 4096 0 4", "cow 4 -131137 4"})
             reject(std::string("summon ") + start + " {" + std::string(controlled) + "}");
         reject("summon cow 4 0 4 {NoGravity:1b,PersistenceRequired:1b,NoAI:0b}");
         reject(R"(summon cow 4 0 4 {NoAI:0b,NoGravity:1b,attributes:[{id:"minecraft:movement_speed",base:0d}]})");
@@ -700,7 +700,7 @@ CIRCUIT_TEST("farm animal variants accept one exact climate on the authorized 77
                    std::numeric_limits<std::size_t>::max(), layout);
             h.join();
             h.tick();
-            const auto next = h.queue.next_admission();
+            auto next = h.queue.next_admission();
             std::vector<SpawnAnimal> accepted;
             for (auto species : {cow, pig, chicken}) for (auto variant : {warm, cold}) {
                 const std::string name = species == cow ? "cow" : species == pig ? "pig" : "chicken";
@@ -710,6 +710,12 @@ CIRCUIT_TEST("farm animal variants accept one exact climate on the authorized 77
                 const auto text = "summon " + name + " 4 0 4 {" + profile;
                 h.command(text + "}");
                 h.command(text + R"(,variant:"minecraft:temperate"})");
+                if (!permitted) {
+                    h.sessions.process(h.network, h.out, *h.engine);
+                    require(!h.queue.size() && h.queue.next_admission() == next, "no permission, no command");
+                    h.calm(2);
+                    next = h.queue.next_admission();
+                }
                 SpawnAnimal expected{.species = species, .position = {4.5, 0, 4.5}, .variant = variant};
                 if (species == chicken) expected.egg_lay_time = 8200;
                 accepted.push_back(expected);

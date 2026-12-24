@@ -35,6 +35,7 @@ private:
     // The reported duration can exceed the remaining positive range
     // of the signed player clock. Keep the deadline as its 32-bit pattern.
     std::uint32_t turn_{};
+    static constexpr std::size_t max_groups = 256;
     std::map<std::string, std::uint32_t, std::less<>> running_;
     std::map<std::uint64_t, ItemCooldown> pending_;
 };

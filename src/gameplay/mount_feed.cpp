@@ -243,7 +243,7 @@ Plan use(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& e, std::uint8
         passengers(e)[0] == PlayerKey{} && (flying ? harness(equipped(e, 1).item) : !equipped(e, 0).empty())) {
         auto position = e.position;
         position.y += pig ? .9f - .03125 : e.kind == EntityKind::horse ? ground_body(e).height - .15625 : ground_body(e).height;
-        if (!ctx.final_ids() || !ctx.can_spawn_linked(1) || !ctx.world().contains_position_y(position.y))
+        if (!ctx.final_ids() || !ctx.can_spawn_linked(1) || !entity_level(ctx, position.y))
             return std::unexpected(ErrorCode::not_usable);
         return [&ctx, c, slot, creative, position, flying] {
             auto& body = *ctx.entity(c.target);

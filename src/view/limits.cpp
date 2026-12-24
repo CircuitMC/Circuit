@@ -67,6 +67,18 @@ void Sessions::spend_work(Client& client, std::size_t work, std::size_t bytes) {
     turn_.work += work;
 }
 
+// Recorded on both official releases: each chat message or command adds 20,
+// each tick takes 1 away, and 200 or more end the connection. Operators only
+// escape the end, not the count.
+void Sessions::count_chat(ConnId id) {
+    auto& sum = clients_.at(id).chatter;
+    sum += std::min<std::uint32_t>(20, UINT32_MAX - sum);
+}
+
+bool Sessions::chats_too_much(const Player& player) const {
+    return clients_.at(player.id).chatter >= 200 && !permission(player);
+}
+
 bool Sessions::reserve_payload(std::size_t bytes, std::size_t copies) {
     if (copies && bytes > remaining(payload_, tick_payload) / copies) return false;
     payload_ += bytes * copies;
@@ -170,7 +182,13 @@ bool Sessions::send_offers(ConnId id, Client& client, std::int32_t window, const
 }
 
 void Sessions::end_turn() {
-    for (auto& [_, client] : clients_) client.turn = {};
+    for (auto& [_, client] : clients_) {
+        client.turn = {};
+        // Whether the official count falls while the world is frozen has not
+        // been recorded. It does here, so that a freeze does not end a slow
+        // talk.
+        if (client.chatter) --client.chatter;
+    }
     turn_ = {};
 }
 

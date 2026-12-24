@@ -3,6 +3,7 @@
 #include "summon_arguments.hpp"
 #include "../server/item_argument.hpp"
 #include "../server/item_text.hpp"
+#include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include "../server/wire.hpp"
 #include "../server/storage_order.hpp"
@@ -110,7 +111,7 @@ std::expected<Actor, std::string_view> parse(
         return std::unexpected("commands.summon.failed");
     const auto point = summon_arguments::position(coordinates, source);
     if (!point || (!literal.empty() && coordinates.empty())) return std::unexpected("command.unknown.argument");
-    if (!within_border(*point) || !bundle.shape(level).contains_position_y(point->y))
+    if (!within_border(*point) || !gameplay::entity_level(bundle, bundle.shape(level), point->y))
         return std::unexpected("commands.summon.invalidPosition");
     request.position = *point;
     request.natural = literal.empty();

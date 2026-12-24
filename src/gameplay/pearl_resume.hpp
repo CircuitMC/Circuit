@@ -6,6 +6,15 @@
 
 namespace circuit::gameplay::detail {
 
+// The ticket of a flight reaches two more columns, which do not exist next
+// to the world border. There the pearl only gets its own column back.
+[[nodiscard]] inline bool hold_returning_pearl(TicketSet& tickets, const SavedPearl& pearl, Tick now,
+                                               const contracts::RuleLimits& limits) {
+    const auto column = contracts::chunk_of(contracts::block_of(pearl.position));
+    return tickets.hold_pearl(column, pearl.dimension, now, limits) ||
+           boats::hold_root(tickets, column, pearl.dimension, now, limits);
+}
+
 // Check before an avatar is changed. Ticket IDs are picked only after
 // all commands, so an intervening ticket removal cannot undo the join.
 [[nodiscard]] inline contracts::Result<void> check_pearl_return(
@@ -31,11 +40,9 @@ namespace circuit::gameplay::detail {
     if (inv->pearls.size() > UINT64_MAX - next || ctx.now() >= UINT64_MAX - 41)
         return std::unexpected(contracts::ErrorCode::capacity_exceeded);
     TicketSet probe;
-    for (const auto& pearl : inv->pearls) {
-        const auto pos = contracts::chunk_of(contracts::block_of(pearl.position));
-        if (!probe.hold_pearl(pos, pearl.dimension, ctx.now() + 1, ctx.bundle().limits))
+    for (const auto& pearl : inv->pearls)
+        if (!hold_returning_pearl(probe, pearl, ctx.now() + 1, ctx.bundle().limits))
             return std::unexpected(contracts::ErrorCode::out_of_bounds);
-    }
     return {};
 }
 
