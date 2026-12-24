@@ -208,4 +208,42 @@ CIRCUIT_TEST("a cow that was a mooshroom on a lead stays on it") {
     require(!h.refused() && cow && cow->leash() && cow->leash()->fence == post, "a cow on the same lead");
     h.save(state);
 }
+
+CIRCUIT_TEST("caged wolves and striders follow the floor and the space of their species") {
+    struct Site { const char* floor; const char* cell; int light; bool wolf, strider; };
+    // Recorded on both official servers.
+    constexpr std::array sites{Site{"grass_block", "air", 0, false, true}, Site{"grass_block", "light", 8, false, false},
+                               Site{"grass_block", "light", 9, true, false}, Site{"podzol", "light", 9, true, false},
+                               Site{"coarse_dirt", "light", 9, true, false}, Site{"snow_block", "light", 9, true, false},
+                               Site{"dirt", "light", 15, false, false}, Site{"mycelium", "light", 15, false, false},
+                               Site{"stone", "light", 15, false, false}, Site{"glowstone", "air", 0, false, true},
+                               Site{"stone", "lava", 0, false, true}, Site{"stone", "water", 0, false, true}};
+    for (auto game : games) for (const auto& site : sites) for (const bool wolf : {true, false}) {
+        Host h(game, DimensionId::the_nether); // without a sky, so that only blocks shine
+        const auto kind = wolf ? EntityKind::wolf : EntityKind::strider;
+        // Blocks with rules of their own have no plain registry state.
+        const auto block = [&](std::string_view name) {
+            return name == "air" ? blocks::air() : name == "stone" ? blocks::stone() : name == "water" ? blocks::water_source() :
+                   name == "lava" ? lava_source() : h.part(name);
+        };
+        auto cell = block(site.cell);
+        if (site.light) cell = registry_block("light", {{"level", std::to_string(site.light)}, {"waterlogged", "false"}});
+        h.prepare();
+        std::vector<CommandBody> field{near};
+        for (int x = 1; x <= 15; ++x) for (int z = 1; z <= 15; ++z) {
+            field.push_back(place({x, 63, z}, block(site.floor)));
+            const std::string_view fill(site.cell);
+            const int top = fill == "air" ? 63 : fill == "lava" ? 64 : fill == "water" ? 66 : 68;
+            for (int y = 64; y <= top; ++y)
+                if (BlockPos{x, y, z} != cage) field.push_back(place({x, y, z}, cell));
+        }
+        h.step(std::move(field));
+        require(!h.refused(), std::format("a field of {} and {}", site.floor, site.cell));
+        for (int i = 0; i < 3; ++i) h.step({near});
+        auto state = h.step({near, h.spawner(kind)});
+        for (int i = 0; i < 90 && !born(state, h.level, kind); ++i) state = h.step({near});
+        require((born(state, h.level, kind) != nullptr) == (wolf ? site.wolf : site.strider),
+                std::format("{} on {} in {} {}", entity_kind_name(kind), site.floor, site.cell, site.light));
+    }
+}
 } // namespace

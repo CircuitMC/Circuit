@@ -65,6 +65,25 @@ bool cat_ground(RuleContext& ctx, BlockPos feet) {
     return block && registry::game_name(*block) == "grass_block" && ctx.light(feet) >= 9;
 }
 
+// Wolves need the light of a farm animal and a floor from the
+// wolves_spawnable_on tag. Both releases have the same list.
+static bool wolf_ground(RuleContext& ctx, BlockPos feet) {
+    if (feet.y == ctx.world().min_y || !ctx.spawn_light_ready(contracts::chunk_of(feet))) return false;
+    const auto state = physics::registry_state_of(ctx.block(feet.relative(contracts::Direction::down)));
+    const auto block = state ? registry::block_of(*state) : std::nullopt;
+    if (!block) return false;
+    const auto name = registry::game_name(*block);
+    return (name == "grass_block" || name == "snow" || name == "snow_block" || name == "coarse_dirt" || name == "podzol") &&
+           ctx.light(feet) >= 9;
+}
+
+// The first cell above a strider that is not lava must be air. Its own cell
+// can hold any fluid. Neither light nor difficulty matters.
+static bool strider_space(RuleContext& ctx, BlockPos p) {
+    do ++p.y; while (ctx.world().contains_y(p.y) && is_lava(ctx.block(p)));
+    return !ctx.world().contains_y(p.y) || ctx.block(p).is_air();
+}
+
 bool place_caged_mob(RuleContext& ctx, EntityKind kind, Vec3 feet, std::vector<physics::Aabb>& occupied) {
     const auto cell = contracts::block_of(feet);
     if (!contracts::within_border(cell) || !ctx.world().contains_y(cell.y) ||
@@ -76,7 +95,7 @@ bool place_caged_mob(RuleContext& ctx, EntityKind kind, Vec3 feet, std::vector<p
     // Reserve the largest salmon before consuming the variation draw.
     if (kind == EntityKind::salmon) actor.fish().variant = 2;
     const auto box = detail::entity_box(actor);
-    if (!spawning::spawn_space(ctx, box, aquatic || guard || kind == EntityKind::drowned) ||
+    if (!spawning::spawn_space(ctx, box, aquatic || guard || kind == EntityKind::drowned || kind == EntityKind::strider) ||
         std::ranges::any_of(occupied, [&](const auto& other) { return box.intersects(other); }))
         return false;
     // A golem needs a supporting floor, even in a cage. Both releases
@@ -87,6 +106,10 @@ bool place_caged_mob(RuleContext& ctx, EntityKind kind, Vec3 feet, std::vector<p
             return false;
     } else if (kind == EntityKind::cat) {
         if (!cat_ground(ctx, cell)) return false;
+    } else if (kind == EntityKind::wolf) {
+        if (!wolf_ground(ctx, cell)) return false;
+    } else if (kind == EntityKind::strider) {
+        if (!strider_space(ctx, cell)) return false;
     } else if (kind != EntityKind::armor_stand && kind != EntityKind::allay &&
                (aquatic ? !fish_site(ctx, kind, cell) : !hostile_site(ctx, kind, cell))) return false;
     if (!ctx.can_spawn_linked(1)) return false;
