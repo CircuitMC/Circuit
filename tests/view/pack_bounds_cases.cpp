@@ -2,6 +2,7 @@
 #include "../../src/server/recipe_book.hpp"
 #include "../../src/server/server_data.hpp"
 #include "live_world.hpp"
+#include <circuit/server/anvil.hpp>
 #include <set>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/loot.hpp>
@@ -109,6 +110,85 @@ CIRCUIT_TEST("loot tables with numbers beyond any stack are refused and no table
             if (items) dropped += items->size();
         }
         require(dropped == 3, "three swords and nothing from the endless one, not " + std::to_string(dropped));
+    }
+}
+
+CIRCUIT_TEST("enchantments with numbers outside their format refuse the pack and huge costs stay finite") {
+    for (auto version : releases) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto load = [&](std::string_view level, std::string_view weight, std::string_view base) {
+            Authored pack;
+            pack.files["data/minecraft/enchantment/sharpness.json"] = R"({"description":"a","supported_items":"minecraft:diamond_sword","weight":)" +
+                std::string(weight) + R"(,"max_level":)" + std::string(level) + R"(,"min_cost":{"base":)" + std::string(base) +
+                R"(,"per_level_above_first":11},"max_cost":{"base":21,"per_level_above_first":11},"anvil_cost":1,"slots":["mainhand"]})";
+            pack.files["data/minecraft/tags/enchantment/in_enchanting_table.json"] = R"({"values":["minecraft:sharpness"]})";
+            pack.save();
+            return server::load_server_data(bundle, {{}, {pack.root}});
+        };
+        for (const auto& [level, weight] : {std::pair{"2147483647", "10"}, {"0", "10"}, {"1e300", "10"}, {"256", "10"}, {"5", "0"}, {"5", "-1"}}) {
+            const auto data = load(level, weight, "1");
+            require(!data && data.error().contains("sharpness"), std::string("max_level ") + level + " and weight " + weight);
+        }
+        require(load("255", "1024", "1").has_value(), "the bounds themselves");
+        const auto data = load("5", "10", "1e300");
+        require(data && data->game->table_enchantments.size() == 1, "one offer");
+        require(data->game->table_enchantments[0].min_cost.first > 1'000'000, "a huge cost stays huge");
+    }
+}
+
+CIRCUIT_TEST("a reward table with text beyond an NBT string is left out") {
+    for (auto version : releases) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        Authored pack;
+        const auto chest = [](const std::string& data) {
+            return R"({"type":"minecraft:chest","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:stone","functions":[)"
+                   R"({"function":"minecraft:set_components","components":{"minecraft:custom_data":{"a":")" + data + R"("}}}]}]}]})";
+        };
+        pack.files["data/lab/loot_table/long.json"] = chest(std::string(70'000, 'x'));
+        pack.files["data/lab/loot_table/short.json"] = chest("x");
+        pack.save();
+        const auto data = server::load_server_data(bundle, {{}, {pack.root}});
+        require(data.has_value(), "the pack loads");
+        require(data->game->reward_tables.contains("lab:short") && !data->game->reward_tables.contains("lab:long"), "only the short one");
+    }
+}
+
+CIRCUIT_TEST("the recipe book shows no recipe that cannot be made") {
+    for (auto version : releases) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        Authored pack;
+        const auto recipe = [&](const std::string& name, const std::string& body) {
+            pack.files["data/lab/recipe/" + name + ".json"] = "{" + body + "}";
+        };
+        const std::string key = R"("key":{"A":"minecraft:stone"},)", stone = R"("result":{"id":"minecraft:dirt"})";
+        recipe("good", R"("type":"minecraft:crafting_shaped","pattern":["AAA","A  "],)" + key + stone);
+        recipe("uneven", R"("type":"minecraft:crafting_shaped","pattern":["AAA","A"],)" + key + stone);
+        recipe("wide", R"("type":"minecraft:crafting_shaped","pattern":["AAAAA"],)" + key + stone);
+        recipe("count", R"("type":"minecraft:crafting_shapeless","ingredients":["minecraft:stone"],"result":{"id":"minecraft:dirt","count":256})");
+        recipe("empty", R"("type":"minecraft:crafting_shapeless","ingredients":[],)" + stone);
+        recipe("slow", R"("type":"minecraft:smelting","ingredient":"minecraft:stone","cookingtime":1e300,)" + stone);
+        pack.save();
+        const auto data = server::load_server_data(bundle, {{}, {pack.root}}).value();
+        std::string names;
+        for (const auto& [id, at] : data.recipe_book->by_id) names += id + " ";
+        require(names == "lab:good ", "recipes in the book: " + names);
+    }
+}
+
+CIRCUIT_TEST("an export that cannot write a value leaves nothing behind that stops the next one") {
+    for (auto version : releases) {
+        Host h(version, portal_rules);
+        Directory dir;
+        server::anvil::ExportOptions options;
+        options.expected_entity_namespace = h.engine->dump().entity_namespace;
+        options.level_name = std::string(70'000, 'x');
+        const auto target = dir.path / "copy";
+        const auto failed = server::anvil::export_world(h.engine->dump(), h.bundle, target, options);
+        require(!failed, "a name beyond an NBT string");
+        require(std::filesystem::is_empty(dir.path), "nothing is left");
+        options.level_name = "Copy";
+        const auto done = server::anvil::export_world(h.engine->dump(), h.bundle, target, options);
+        require(done.has_value(), done ? "" : done.error());
     }
 }
 } // namespace
