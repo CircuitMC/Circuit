@@ -30,12 +30,14 @@ std::optional<Blob> place(const ComponentPatch& patch, const protocol::Component
         if (!saved) return {};
         if (key == "custom_name") block.set("CustomName", std::move(*saved));
         else if (key == "banner_patterns") {
+            if (saved->items().size() > max_layers) return {};
             if (!saved->items().empty()) block.set("patterns", std::move(*saved));
         } else other.set("minecraft:" + std::string(key), std::move(*saved));
     }
     if (codec.protocol() == 772 || !other.keys().empty()) block.set("components", std::move(other));
     protocol::Writer w;
     protocol::nbt::write_network(w, protocol::nbt::canonical(block));
+    if (w.bytes().size() > max_record_bytes) return {};
     return Blob(w.take());
 }
 
@@ -52,7 +54,7 @@ std::optional<Tag> data(const Blob& saved, int version, std::optional<contracts:
     } else if (version == 772) result.set("components", Tag::compound());
     if (const auto* name = record->find("CustomName")) result.set("CustomName", *name);
     if (const auto* layers = record->find("patterns")) {
-        if (layers->type() != TagType::list || layers->items().size() > 256) return {};
+        if (layers->type() != TagType::list || layers->items().size() > max_layers) return {};
         if (!layers->items().empty()) result.set("patterns", *layers);
     }
     if (full) {

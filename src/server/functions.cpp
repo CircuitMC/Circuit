@@ -209,7 +209,7 @@ std::optional<PassiveSpawner> parse_spawner(std::string_view input) {
         auto value = field.substr(colon + 1);
         if (key == "SpawnData") {
             constexpr std::string_view start = "{entity:{id:\"";
-            if (entity || !value.starts_with(start) || !value.ends_with("\"}}")) return {};
+            if (entity || value.size() < start.size() + 3 || !value.starts_with(start) || !value.ends_with("\"}}")) return {};
             value.remove_prefix(start.size());
             value.remove_suffix(3);
             if (!gameplay::set_spawner_target(result, value)) return {};
