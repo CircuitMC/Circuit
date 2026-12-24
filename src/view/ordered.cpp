@@ -83,9 +83,21 @@ std::array<int, 9> assembly_data(const server::BlockPalette& palette, std::span<
     return states;
 }
 
+bool conversion(TraceKind kind) {
+    using enum TraceKind;
+    return kind == husk_conversion || kind == drowned_conversion || kind == skeleton_conversion || kind == piglin_conversion;
+}
+
+// The records of a conversion from the birth of the new body on. A body that
+// sat in a boat or minecart leaves its seat between the removal and the end.
+std::size_t conversion_size(std::span<const TraceRecord> events) {
+    if (events.size() > 4 && conversion(events[4].kind)) return 5;
+    return events.size() > 5 && events[4].kind == TraceKind::boat_release && conversion(events[5].kind) ? 6 : 0;
+}
+
 EntityView::Conversion conversion_frame(std::span<const TraceRecord> group) {
     using enum TraceKind;
-    if (group.size() != 5) throw std::logic_error("incomplete undead conversion");
+    if (group.size() < 5 || conversion_size(group) != group.size()) throw std::logic_error("incomplete undead conversion");
     const auto& e = group.back();
     const bool frozen = e.kind == skeleton_conversion;
     const bool piglin = e.kind == piglin_conversion;
@@ -94,7 +106,7 @@ EntityView::Conversion conversion_frame(std::span<const TraceRecord> group) {
                              dry ? EntityKind::zombie : EntityKind::drowned;
     // A lightning bolt transforms another creature during the bolt's own turn.
     const bool linked = piglin ? e.key.root && e.key.root != e.a && e.key.root < e.b : e.key.root == e.a;
-    if ((!piglin && !frozen && !dry && e.kind != drowned_conversion) || e.key.phase != Phase::entities || !linked ||
+    if ((group.size() == 6 && (!group[4].a || group[4].b != e.a)) || e.key.phase != Phase::entities || !linked ||
         !e.a || e.b <= e.a || e.c > 1 ||
         group[3].kind != entity_removed || group[3].a != e.a || group[3].c ||
         group[3].b != std::to_underlying(gameplay::RemovalReason::despawned) ||
@@ -103,8 +115,8 @@ EntityView::Conversion conversion_frame(std::span<const TraceRecord> group) {
         group[1].kind != entity_spawn_position || group[2].kind != entity_spawn_velocity)
         throw std::logic_error("inconsistent undead conversion");
     auto prior = e.key;
-    for (std::size_t j = 1; j <= 4; ++j) {
-        const auto& step = group[4 - j];
+    for (auto j = group.size() - 1; j--;) {
+        const auto& step = group[j];
         if (!prior.seq) throw std::logic_error("missing conversion step");
         --prior.seq;
         if (step.key != prior || step.dimension != e.dimension || step.pos != e.pos)
@@ -1600,11 +1612,9 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 view_.announce(level, *entity, out, true, &family);
                 break;
             }
-            if (e.kind == entity_spawned && e.key.phase == Phase::entities && i + 4 < events.size() &&
-                (events[i + 4].kind == husk_conversion ||
-                 events[i + 4].kind == drowned_conversion || events[i + 4].kind == skeleton_conversion ||
-                 events[i + 4].kind == piglin_conversion)) {
-                const auto conversion = conversion_frame(std::span{events}.subspan(i, 5));
+            if (const auto count = conversion_size(std::span{events}.subspan(i));
+                count && e.kind == entity_spawned && e.key.phase == Phase::entities) {
+                const auto frame = conversion_frame(std::span{events}.subspan(i, count));
                 if (!entity || std::to_underlying(entity->kind) != e.c || entity->position != unpack(events[i + 1]) ||
                     entity->velocity != unpack(events[i + 2]))
                     throw std::logic_error("inconsistent undead appearance");
@@ -1612,7 +1622,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 // Drowning announces its effect after removing the old one.
                 if (entity->kind == EntityKind::stray && !entity->undead().silent)
                     send(nearby(center, 64, level), wire_.level_event(1048, wire_pos(pos), 0));
-                view_.announce(level, *entity, out, true, &family, nullptr, {}, {}, conversion);
+                view_.announce(level, *entity, out, true, &family, nullptr, {}, {}, frame);
                 break;
             }
             if (current_projection && e.kind == entity_spawned && e.c == std::to_underlying(EntityKind::area_effect_cloud)) {
@@ -2256,11 +2266,13 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case skeleton_conversion:
         case husk_conversion:
         case drowned_conversion: {
-            if (i < 4) throw std::logic_error("missing undead conversion");
-            (void)conversion_frame(std::span{events}.subspan(i - 4, 5));
+            const std::size_t before = i && events[i - 1].kind == boat_release ? 5 : 4;
+            if (i < before) throw std::logic_error("missing undead conversion");
+            const auto group = std::span{events}.subspan(i - before, before + 1);
+            (void)conversion_frame(group);
             if (e.kind == drowned_conversion || e.kind == husk_conversion) {
                 const bool dry = e.kind == husk_conversion;
-                const auto body = appearance(engine, events[i - 4], unpack(events[i - 3]), unpack(events[i - 2]));
+                const auto body = appearance(engine, group[0], unpack(group[1]), unpack(group[2]));
                 if (!body || body->kind != (dry ? EntityKind::zombie : EntityKind::drowned))
                     throw std::logic_error("missing water conversion replacement");
                 if (!body->undead().silent)
