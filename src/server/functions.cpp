@@ -1671,7 +1671,7 @@ Words command_words(std::string_view text) {
         // spaces inside the quoted command. Keep the source slice intact.
         if (end != text.npos) {
             const auto brace = text.substr(0, end).find('{');
-            if (brace != text.npos && programmable(text.substr(0, brace))) {
+            if (brace != text.npos && (programmable(text.substr(0, brace)) || editable(text.substr(0, brace)))) {
                 std::size_t depth = 0;
                 char quote{};
                 bool escaped{};

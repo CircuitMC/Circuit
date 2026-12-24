@@ -102,6 +102,8 @@ void check_directory(const fs::path& root, bool creating) {
     if (creating) throw std::invalid_argument("import requires an empty or missing destination");
     for (const auto& entry : fs::directory_iterator(root)) {
         const auto name = entry.path().filename();
+        // Structure files, see World::keep_templates.
+        if (name == "generated" && !entry.is_symlink() && entry.is_directory()) continue;
         if (name == "level.dat" || name == "level.dat_old" || name == "region" || entry.is_symlink() ||
             !entry.is_regular_file() || entry.hard_link_count() != 1)
             throw std::invalid_argument("unsafe world entry: " + entry.path().string());

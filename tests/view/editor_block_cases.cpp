@@ -275,7 +275,7 @@ CIRCUIT_TEST("fields given by a command follow the version") {
         require(s.offset.y == (modern ? 1 : 0) && s.ignore_entities == modern && s.show_box == modern, "missing fields");
         const auto words = host::command_words("setblock 4 4 4 jigsaw{name:\"Bad Name\"}");
         CommandQueue queue;
-        require(bool(host::enqueue_placement(words, {}, b.bundle, queue)) == modern, "1.21.4 refuses a bad name");
+        require(bool(host::enqueue_placement(words, {}, b.bundle, queue)) == modern, std::format("1.21.4 refuses a bad name, {}", id));
     }
 }
 
@@ -294,7 +294,7 @@ CIRCUIT_TEST("a player in creative mode places both blocks") {
         use.survival = false;
         b.step({use});
         const auto s = b.structure({4, 5, 4});
-        require(s.mode == ed::Mode::load && s.author == "alice", "placed to load, with its author");
+        require(s.mode == ed::Mode::load && s.author == "alice", "placed to load, with its author: " + s.author);
         b.step({PlayerBreak{alice, {4, 5, 4}, true}});
         require(same(b.at({4, 5, 4}), "structure_block"), "survival does not break it");
         b.step({PlayerBreak{alice, {4, 5, 4}}, give("jigsaw")});

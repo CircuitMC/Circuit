@@ -1030,7 +1030,8 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
     if (c.place_item && !plain_placement_matches(c.place_item, state))
         return std::unexpected(ErrorCode::not_usable);
     if (ctx.bundle().rules->id == contracts::portal_rules && (pot || banner || brushable(state) || hive_block(state) || heart_block(state) || jukebox_record(state) || bell::present(state) ||
-        is_campfire(state) || is_sign(state) || vibration::sensor(state) || vibration::shrieker(state) || catalyst::block(state) || conduit::block(state) || gateway::block(state) || command_cell::mode(state)) &&
+        is_campfire(state) || is_sign(state) || vibration::sensor(state) || vibration::shrieker(state) || catalyst::block(state) || conduit::block(state) || gateway::block(state) || command_cell::mode(state) ||
+        editor_cell::kind(state) != editor_cell::Kind::none) &&
         !ctx.available_block_entity_order())
         return std::unexpected(ErrorCode::counter_overflow);
     if (detail::has_collision(state) && (c.free & bit) == 0) return std::unexpected(ErrorCode::occupied);
@@ -1063,6 +1064,8 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         if (hive && ctx.block(target) == state) {
             if (auto* box = ctx.block_entity(target); box && box->hive) box->hive = hive;
         }
+        if (editor_cell::kind(state) == editor_cell::Kind::structure && ctx.block(target) == state)
+            editor_cell::placed_by(ctx, target, c.player);
         if (!vibration::dampens(state)) vibration::block(ctx, vibration::Event::block_place, target, c.player);
         if (ctx.bundle().rules->id == contracts::portal_rules)
             statistics::item(ctx, ctx.player(c.player), statistics::used, held.item);

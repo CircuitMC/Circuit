@@ -111,8 +111,6 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
         on_removed(ctx, pos, prev);
     }
     if (replaced) create_contents(ctx, pos, next);
-    if (replaced && builder != contracts::PlayerKey{} && editor_cell::kind(next) == editor_cell::Kind::structure)
-        editor_cell::placed_by(ctx, pos, builder);
     if (replaced && next.is(BlockType::other) && ctx.bundle().rules->id == contracts::portal_rules &&
         assemble_golem(ctx, pos, next, builder)) return true;
     on_placed(ctx, pos, next, prev);
