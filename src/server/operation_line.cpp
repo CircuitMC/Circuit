@@ -11,6 +11,8 @@
 #include <circuit/protocol/content.hpp>
 #include <algorithm>
 #include <charconv>
+#include <map>
+#include <set>
 
 namespace circuit::server {
 using namespace contracts;
@@ -24,6 +26,29 @@ constexpr Root roots[]{
     {"clone", 2}, {"damage", 2}, {"enchant", 2}, {"fillbiome", 2}, {"random", 0},
     {"ride", 2}, {"schedule", 2}, {"spreadplayers", 2}, {"tag", 2},
 };
+
+// The states of the whole block registry by block, read once: a function can
+// name a filter in every line.
+struct RegistryState {
+    std::uint32_t state{};
+    std::vector<std::pair<std::string_view, std::string_view>> properties;
+};
+using RegistryStates = std::map<std::string, std::vector<RegistryState>, std::less<>>;
+const RegistryStates& registry_states() {
+    static const auto all = [] {
+        static std::set<std::string, std::less<>> words;
+        RegistryStates out;
+        for (std::uint32_t state = 1; state <= gameplay::registry_state_count(); ++state) {
+            const auto spec = evidence::parse_state(gameplay::block_notation(gameplay::BlockState::registered(state)));
+            if (!spec) continue;
+            auto& entry = out[spec->id].emplace_back(state);
+            for (const auto& [name, value] : spec->properties)
+                entry.properties.emplace_back(*words.insert(name).first, *words.insert(value).first);
+        }
+        return out;
+    }();
+    return all;
+}
 
 class Parser {
 public:
@@ -319,14 +344,18 @@ private:
         if (!pattern) return;
         if (pattern->data) return in.refuse("Block data is not supported in this filter.");
         std::vector<std::uint32_t> states;
-        for (std::uint32_t state = 1; state <= gameplay::registry_state_count(); ++state) {
-            const auto spec = evidence::parse_state(gameplay::block_notation(gameplay::BlockState::registered(state)));
-            if (!spec || !std::ranges::binary_search(pattern->blocks, spec->id)) continue;
-            if (std::ranges::all_of(pattern->properties, [&](const auto& p) {
-                    const auto found = std::ranges::find(spec->properties, p.first, [](const auto& q) { return q.first; });
-                    return found != spec->properties.end() && found->second == p.second;
-                })) states.push_back(state);
+        for (const auto& id : pattern->blocks) {
+            const auto block = registry_states().find(id);
+            if (block == registry_states().end()) continue;
+            for (const auto& [state, properties] : block->second)
+                if (std::ranges::all_of(pattern->properties, [&](const auto& p) {
+                        const auto found = std::ranges::find(properties, p.first, [](const auto& q) { return q.first; });
+                        return found != properties.end() && found->second == p.second;
+                    })) states.push_back(state);
         }
+        std::ranges::sort(states);
+        const auto [last, end] = std::ranges::unique(states);
+        states.erase(last, end);
         const auto filter = StateFilter::of(states);
         if (!filter) return in.fail("argument.block.id.invalid", {pattern->id}, start);
         out = *filter;
