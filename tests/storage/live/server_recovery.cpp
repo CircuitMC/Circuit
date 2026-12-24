@@ -2484,7 +2484,7 @@ CIRCUIT_TEST("a world keeps the generator revision it was created with, and one 
             {"type":"minecraft:fixed_placement","positions":[[6,250,6],[38,250,6]]}]})";
         pack.replace(pack.plains, "[[],[],[],[],[],[],[],[],[],[],[]]", R"([[],[],[],[],[],[],[],[],[],["lab:vines"],[]])");
         pack.save();
-        auto c = app::parse_config("level-type=lab:hollow\nlevel-seed=835017\ngame-rule.spawnChunkRadius=0\n"
+        auto c = app::parse_config(std::string("entity-namespace=") + ns + "\nlevel-type=lab:hollow\nlevel-seed=835017\nplayer-rules=v15\ngame-rule.spawnChunkRadius=0\n"
                                    "omit-pristine-columns=false\nlog-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
         c.world = tmp.path / "world";
         c.version = game;
