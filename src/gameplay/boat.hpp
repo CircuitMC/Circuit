@@ -34,7 +34,20 @@ void removed(RuleContext&, EntityId);
 void detach(RuleContext&, contracts::PlayerKey, bool dismount = false);
 void constrain(PlayerAvatar&, float boat_yaw);
 void follow(RuleContext&, EntityId passenger);
+// A creature that others push: vehicles stop at it, take it along or push it
+// away. Armor stands and bats are not (kinds_stop_carts, boats_meet).
+[[nodiscard]] bool pushable(const Entity&);
+// Whether a creature that a vehicle `mover` runs into stops it: any that is
+// pushable, but its own passengers.
+[[nodiscard]] bool stops(RuleContext&, const Entity& mover, const Entity& creature);
+// Whether a passing minecart takes the creature along.
+[[nodiscard]] bool rides_rails(const Entity&);
+// Takes a creature that a boat met into a free seat of it.
+bool pick_up(RuleContext&, EntityId boat, EntityId creature, bool underwater);
 void passengers(RuleContext&, EntityId, bool underwater, bool land);
-void rail_seat(RuleContext&, EntityId, bool eject);
+// `fast`: whether it moved fast enough to take a creature along.
+void rail_seat(RuleContext&, EntityId, bool eject, bool fast);
+// An armor stand pushes away the open minecarts whose middle comes near its own.
+void stand_among_carts(RuleContext&, EntityId stand);
 [[nodiscard]] contracts::Vec3 rail_passenger(const Entity&, EntityKind);
 } // namespace circuit::gameplay::detail::boats

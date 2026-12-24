@@ -51,6 +51,8 @@ bool can_carry(const Entity& passenger, bool rail = false) {
     if (passenger.undead_family()) return passenger.undead().health > 0;
     if (!passenger.has_ground_body() || passenger.hostile_mob().health <= 0 ||
         passenger.kind == EntityKind::warden) return false;
+    if (passenger.kind == EntityKind::armor_stand || passenger.kind == EntityKind::bat || passenger.kind == EntityKind::shulker ||
+        (rail && passenger.kind == EntityKind::iron_golem)) return false;
     const auto box = entity_box(passenger);
     return rail || box.max_x - box.min_x < 1.375;
 }
@@ -437,23 +439,42 @@ void passengers(RuleContext& ctx, EntityId id, bool underwater, bool land) {
             t = static_cast<std::uint8_t>((t + 1) & 15);
         }
     }
-    if (underwater || saved.read().seats[0].player != PlayerKey{} ||
-        saved.read().seats[payload.chest() ? 0 : 1].occupied()) return;
-    const auto box = entity_box(*hull).inflate(.2, -.01, .2);
-    for (const auto candidate : entities_in_section_order(ctx, entities_intersecting(ctx, box))) {
-        if (candidate == id || ctx.vehicle_of(candidate).value) continue;
-        const auto* other = ctx.peek_entity(candidate);
-        if (!other || other->returns || other->leash() || !can_carry(*other)) continue;
-        const auto index = static_cast<std::size_t>(saved.read().seats[0].occupied());
-        saved.edit().seats[index].creature = candidate;
-        ctx.bind_vehicle(candidate, id);
-        ctx.record(TraceKind::boat_pickup, block_of(hull->position), id.value, candidate.value);
-        follow(ctx, candidate);
-        if (payload.chest() || index == 1) break;
-    }
 }
 
-void rail_seat(RuleContext& ctx, EntityId id, bool eject) {
+bool pick_up(RuleContext& ctx, EntityId id, EntityId candidate, bool underwater) {
+    auto* hull = ctx.entity(id);
+    if (!hull || hull->kind != EntityKind::boat) return false;
+    auto& payload = hull->boat();
+    auto& saved = payload.ride;
+    if (underwater || saved.read().seats[0].player != PlayerKey{} ||
+        saved.read().seats[payload.chest() ? 0 : 1].occupied()) return false;
+    const auto* other = ctx.peek_entity(candidate);
+    if (!other || other->returns || other->leash() || !can_carry(*other)) return false;
+    const auto index = static_cast<std::size_t>(saved.read().seats[0].occupied());
+    saved.edit().seats[index].creature = candidate;
+    ctx.bind_vehicle(candidate, id);
+    ctx.record(TraceKind::boat_pickup, block_of(hull->position), id.value, candidate.value);
+    follow(ctx, candidate);
+    return true;
+}
+
+bool pushable(const Entity& e) {
+    if (e.returns || e.kind == EntityKind::armor_stand || e.kind == EntityKind::bat) return false;
+    if (animal_species(e.kind)) return !e.animal().injury.dead(e.kind);
+    if (e.kind == EntityKind::endermite) return e.endermite().health > 0;
+    if (e.undead_family()) return e.undead().health > 0;
+    if (e.fish_family()) return e.fish().health > 0;
+    return e.has_ground_body() && e.hostile_mob().health > 0;
+}
+
+bool stops(RuleContext& ctx, const Entity& mover, const Entity& creature) {
+    return mover.is_vehicle() && ctx.bundle().rules->id == portal_rules && pushable(creature) &&
+           ctx.vehicle_of(creature.id) != mover.id;
+}
+
+bool rides_rails(const Entity& e) { return !e.returns && !e.leash() && can_carry(e, true); }
+
+void rail_seat(RuleContext& ctx, EntityId id, bool eject, bool fast) {
     const auto* body = ctx.peek_entity(id);
     if (!body || body->kind != EntityKind::minecart || body->minecart().load.type() != CartType::passenger) return;
     const auto present = body->vehicle_ride().read().seats[0];
@@ -463,14 +484,13 @@ void rail_seat(RuleContext& ctx, EntityId id, bool eject) {
         else sync(ctx, car);
         return;
     }
-    if (eject || (!cart::improved(ctx) && body->velocity.x * body->velocity.x + body->velocity.z * body->velocity.z <= .01))
-        return;
+    if (eject || (!cart::improved(ctx) && !fast)) return;
     const auto area = entity_box(*body).inflate(.2, 0., .2);
     const auto pos = block_of(body->position);
     for (auto rider : entities_in_section_order(ctx, entities_intersecting(ctx, area))) {
         if (rider == id || ctx.vehicle_of(rider).value) continue;
         const auto* other = ctx.peek_entity(rider);
-        if (!other || other->returns || other->leash() || !can_carry(*other, true)) continue;
+        if (!other || !rides_rails(*other)) continue;
         ctx.entity(id)->vehicle_ride().edit().seats[0].creature = rider;
         ctx.bind_vehicle(rider, id);
         ctx.record(TraceKind::boat_pickup, pos, id.value, rider.value);

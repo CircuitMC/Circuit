@@ -185,7 +185,7 @@ void airborne(RuleContext& ctx, Entity& e, Vec3& p, Vec3& v, double cap, bool& c
     entity_fell(ctx, e, p, moved, e.on_ground);
     if (!e.on_ground) v = scale(v, .95);
     else if (std::abs(v.y) < .1) {
-        const auto below = contracts::block_of(Vec3{p.x, p.y - .2, p.z});
+        const auto below = ground_cell(ctx, physics::box_at(p, double(.98f), double(.7f)), p, moved, true, .2);
         if (ctx.world().contains_y(below.y) && ctx.block(below).is(BlockType::slime_block)) {
             const double keep = .4 + std::abs(v.y) * .2;
             v.x *= keep;
