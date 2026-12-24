@@ -109,7 +109,9 @@ std::optional<gameplay::GeneratedPlacement> grow(
         for (const auto& change : edits.tiles[i]) {
             const bool of_block = change.detail == Change::turn, now = change.detail == Change::spring;
             if (change.detail != 1 && !of_block && !now) continue;
-            result.turns.push_back({site(change.cell), of_block || now ? std::optional(0) : std::nullopt, !of_block});
+            // Official servers let a block placed in a live level run in the next tick.
+            result.turns.push_back({site(change.cell), of_block ? std::optional(1) : now ? std::optional(0) : std::nullopt,
+                                    !of_block});
         }
     }
     std::ranges::reverse(result.blocks);
@@ -139,9 +141,17 @@ gameplay::Growth compile_growth(const contracts::VersionBundle& bundle, const da
     return [feature = living(bundle, packs, id, std::move(plan))](
                Site at, const gameplay::GrowthRead& read, gameplay::LevelRandom& random)
                -> std::optional<std::vector<GrownBlock>> {
-        auto grown = grow(*feature, at, read, random);
-        if (!grown) return {};
-        return std::move(grown->blocks);
+        try {
+            auto grown = grow(*feature, at, [&](Site p) {
+                const auto block = read(p);
+                if (block.is_unloaded()) throw Unloaded{};
+                return block;
+            }, random);
+            if (!grown) return {};
+            return std::move(grown->blocks);
+        } catch (const Unloaded&) {
+            return {}; // no room
+        }
     };
 }
 

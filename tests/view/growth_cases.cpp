@@ -69,6 +69,13 @@ CIRCUIT_TEST("one tree grows from a level's random state without touching the wo
             ++heights[logs];
         }
         require(heights.size() == 3, "all three heights occur");
+        {
+            // One of the four columns below the crown is not loaded.
+            gameplay::LevelRandom random(0);
+            require(!grow(root, [&](BlockPos p) {
+                return p.x >= 16 ? gameplay::BlockState::unloaded_sentinel() : meadow(p);
+            }, random), "no room beside a column that is not loaded");
+        }
         gameplay::LevelRandom random(1);
         const auto roof = [&](BlockPos p) { return p.y == 72 ? gameplay::blocks::stone() : meadow(p); };
         require(!grow(root, roof, random), "no room under a roof");
