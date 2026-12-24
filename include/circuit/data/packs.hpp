@@ -67,6 +67,9 @@ public:
     // Only definitions still supplied by the verified base pack qualify.
     // A filter, a replacement, or a same-named directory cannot opt in.
     [[nodiscard]] bool builtin_noise_settings(const contracts::VersionBundle& bundle, std::string_view id) const noexcept;
+    // The loot tables of mobs whose text is no longer the verified base
+    // pack's: replaced, hidden by a filter, or new. Empty without that pack.
+    [[nodiscard]] std::vector<std::string> replaced_mob_tables() const;
     // Reports are private to the operator. They are never pack resources
     // and cannot be replaced by a file in a data pack.
     [[nodiscard]] const std::string* biome_parameters(const contracts::VersionBundle& bundle, std::string_view preset) const;
@@ -88,6 +91,7 @@ private:
     std::map<std::string, std::map<std::string, std::string>> resources_;
     std::string base_version_;
     std::vector<std::string> base_noise_settings_;
+    std::map<std::string, std::string> base_mob_tables_;
     std::map<std::string, std::string, std::less<>> biome_parameters_;
     std::vector<std::string> notes_;
     std::map<std::string, std::string> language_;

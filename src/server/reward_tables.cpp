@@ -149,6 +149,7 @@ void compile_reward_tables(gameplay::GameData& game, const data::DataPacks& pack
             // A value of the pack that no component or number can hold.
         }
     }
+    for (auto& name : packs.replaced_mob_tables()) game.replaced_mob_tables.insert(std::move(name));
     game.item_modifiers.clear();
     if (const auto* modifiers = packs.resources("item_modifier"))
         for (const auto& [name, text] : *modifiers) {

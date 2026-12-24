@@ -3,6 +3,7 @@
 // enchantment adds to the experience of a killed mob
 // (phase3-20261223/packs/loot_conditions, enchantment_effects).
 #include "avatar_fixture.hpp"
+#include "../../src/server/item_argument.hpp"
 #include <filesystem>
 #include <fstream>
 
@@ -103,6 +104,60 @@ CIRCUIT_TEST("enchantments change the experience of a killed mob in the order th
         };
         require(experience("minecraft:pig", 1) == 15.f && experience("minecraft:pig", 2) == 25.f, "the recorded additions");
         require(experience("minecraft:zombie", 2) == 50.f, "a requirement on the mob, after the addition");
+    }
+}
+
+CIRCUIT_TEST("a pack's loot table replaces what a killed mob drops, and an enchantment its experience") {
+    const Pack pack;
+    for (const auto* kind : {"zombie", "cow", "silverfish"})
+        pack.file("minecraft/loot_table/entities/" + std::string(kind) + ".json",
+                  R"({"pools":[{"rolls":3,"entries":[{"type":"minecraft:item","name":"minecraft:diamond"}],
+                      "conditions":[{"condition":"minecraft:killed_by_player"}]}]})");
+    pack.file("minecraft/enchantment/looting.json", R"({"anvil_cost":4,"description":{"translate":"enchantment.minecraft.looting"},
+        "max_cost":{"base":65,"per_level_above_first":9},"max_level":3,"min_cost":{"base":15,"per_level_above_first":9},
+        "slots":["mainhand"],"supported_items":"#minecraft:enchantable/sword","weight":2,"effects":{"minecraft:mob_experience":[
+            {"effect":{"type":"minecraft:add","value":70}}]}})");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto data = pack.load(bundle);
+        if (!data) continue;
+        require(data->game->replaced_mob_tables == std::set<std::string, std::less<>>{
+                    "minecraft:entities/cow", "minecraft:entities/silverfish", "minecraft:entities/zombie"}, "only the pack's");
+        const auto sword = server::item_argument(bundle.protocol == 772 ? "diamond_sword[enchantments={looting:1}]" :
+                                                                         "diamond_sword[enchantments={levels:{looting:1}}]",
+            *protocol::ContentTables::for_protocol(bundle.protocol), Host(version, portal_rules).wire.components(),
+            server::component_context(bundle, data->registries));
+        require(sword.has_value(), "a sword");
+        for (const auto* kind : {"zombie", "cow", "silverfish", "pig"}) for (bool enchanted : {false, true}) {
+            Host h(version, portal_rules, nullptr, 0, true, data, false, 2, true);
+            h.join();
+            const auto run = [&](std::string_view command) {
+                h.command(command);
+                h.tick();
+            };
+            run("gamerule doMobSpawning false");
+            run("tp @s 0.5 0 0.5");
+            run(std::format("summon {} 0.5 0 2 {{NoAI:1b,Health:1f}}", kind));
+            h.tick({SetPlayerSlot{player, hotbar_first, enchanted ? sword->stack :
+                                  ItemStack{gameplay::items::by_name("minecraft:diamond_sword").value(), 1}}});
+            const auto count = [&] {
+                std::pair<int, int> n{};
+                for (const auto& e : h.engine->dump().level(level).entities) {
+                    if (e.kind == EntityKind::item) (e.item().stack.item == gameplay::items::by_name("minecraft:diamond") ? n.first : n.second) += e.item().stack.count;
+                }
+                return n;
+            };
+            for (const auto& e : h.engine->dump().level(level).entities)
+                if (gameplay::entity_kind_name(e.kind) == "minecraft:" + std::string(kind))
+                    h.tick({contracts::PlayerAttackAnimal{.player = player, .target = e.id, .charge_ticks = 40}});
+            const auto [diamonds, others] = count();
+            if (std::string_view(kind) == "pig") require(!diamonds && others, "a table of the game");
+            else require(diamonds == 3 && !others, "three of the pack's and nothing of the game's");
+            int points = 0;
+            for (const auto& e : h.engine->dump().level(level).entities)
+                if (e.kind == EntityKind::experience_orb) points += e.orb().experience * std::max<int>(1, e.orb().count);
+            require(enchanted ? points > 70 && points <= 75 : points > 0 && points <= 5, "seventy points more");
+        }
     }
 }
 

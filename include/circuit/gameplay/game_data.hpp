@@ -68,6 +68,9 @@ struct GameData {
     // Empty when no compatible chests/spawn_bonus_chest table was selected.
     std::vector<BonusPool> bonus_chest;
     std::map<std::string, std::shared_ptr<const RewardTable>, std::less<>> reward_tables;
+    // The tables of mobs ("minecraft:entities/zombie") a pack replaced. The
+    // rules write out what the others hold.
+    std::set<std::string, std::less<>> replaced_mob_tables{};
     // The packs' item_modifier files; an id whose functions Circuit cannot
     // run is absent.
     std::map<std::string, std::shared_ptr<const ItemModifier>, std::less<>> item_modifiers{};
