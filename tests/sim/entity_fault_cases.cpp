@@ -329,6 +329,37 @@ CIRCUIT_TEST("a piston does not move an area effect cloud") {
     }
 }
 
+// Without game data nobody knows the effect on the tipped arrow of a stray
+// or a bogged. The arrow is left out; the death itself still has to work.
+CIRCUIT_TEST("archers that a player wounded die in lava without game data") {
+    for (auto game : games) for (auto kind : {EntityKind::stray, EntityKind::bogged}) {
+        Field f(game);
+        std::vector<CommandBody> floor{SetGameRule{"doMobLoot", 1}};
+        for (int x = 52; x < 62; ++x) for (int z = 6; z < 11; ++z) {
+            floor.push_back(place({x, 63, z}, blocks::stone()));
+            floor.push_back(place({x, 64, z}, part(f, "lava")));
+        }
+        auto state = f.step(std::move(floor));
+        for (int x = 53; x < 61; ++x) for (int z = 7; z < 10; ++z) {
+            put(state, kind, {x + .5, 64., z + .5});
+            auto& body = state.level(level).entities.back().undead();
+            body.no_ai = true;
+            body.health = 1;
+            body.player_credit = 100;
+        }
+        f.open(state);
+        bool credited = false;
+        for (int i = 0; i < 3; ++i) {
+            state = f.saved_step();
+            credited |= std::ranges::contains(state.level(level).entities, EntityKind::experience_orb, &Entity::kind);
+        }
+        require(std::ranges::none_of(state.level(level).entities, [&](const Entity& e) {
+            return e.kind == kind && e.undead().health > 0;
+        }), "all of them died");
+        require(credited, "and a player was given the credit");
+    }
+}
+
 CIRCUIT_TEST("a saved raider keeps the pause between its shots") {
     for (auto game : games) for (auto kind : {EntityKind::pillager, EntityKind::illusioner}) {
         Field f(game);
