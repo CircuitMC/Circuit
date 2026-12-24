@@ -59,8 +59,9 @@ struct WorldBorder {
 // The border as one dimension's blocks and entities meet it. The Nether
 // divides the center by eight and keeps the diameter.
 struct BorderEdges {
-    double min_x{-WorldBorder::farthest}, min_z{-WorldBorder::farthest};
-    double max_x{WorldBorder::farthest}, max_z{WorldBorder::farthest};
+    // Without a border the coordinate limit alone holds (older rule sets).
+    double min_x{-world_border}, min_z{-world_border};
+    double max_x{world_border}, max_z{world_border};
 
     // Positive inside. Beyond a corner only the farther axis counts.
     [[nodiscard]] double distance(double x, double z) const noexcept {
@@ -71,6 +72,12 @@ struct BorderEdges {
     [[nodiscard]] bool contains(BlockPos pos) const noexcept { return contains(pos.x, pos.z); }
     [[nodiscard]] bool contains(double x, double z) const noexcept {
         return x >= min_x && x < max_x && z >= min_z && z < max_z;
+    }
+    // The point itself, or the nearest one inside. Observed on both official
+    // servers: 9.99999 beside an edge at 10.
+    [[nodiscard]] Vec3 clamp(Vec3 p) const noexcept {
+        constexpr double margin = 1.0e-5f;
+        return {std::max(min_x, std::min(p.x, max_x - margin)), p.y, std::max(min_z, std::min(p.z, max_z - margin))};
     }
     bool operator==(const BorderEdges&) const = default;
 };

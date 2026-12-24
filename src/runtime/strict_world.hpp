@@ -307,7 +307,7 @@ private:
     bool command_blocks() const override { return header.command_blocks; }
     bool force_game_mode() const override { return header.forced_modes; }
     contracts::ChunkPos world_spawn_column() const override { return contracts::chunk_of(shared_spawn()); }
-    contracts::BorderEdges border() const override { return contracts::edges(header.border, dimension()); }
+    contracts::BorderEdges border() const override { return bundle().rules->id == contracts::portal_rules ? contracts::edges(header.border, dimension()) : contracts::BorderEdges{}; }
     const contracts::WorldBorder& world_border() const override { return header.border; }
     gameplay::command_cell::Reply run_command_block(BlockPos, const contracts::CommandMemory&, EntityId) override;
     Sky sky() override { return {header.day_time, darken, header.weather.rain_visible(), header.weather.thunder_visible()}; }

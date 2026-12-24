@@ -203,7 +203,7 @@ bool try_pack(RuleContext& ctx, BlockPos source, BlockPos spawn, std::span<const
         site = shift(ctx, site);
         const Vec3 feet{site.x + .5, static_cast<double>(site.y), site.z + .5};
         const auto chunk = contracts::chunk_of(site);
-        if (!std::ranges::binary_search(ticking, chunk) || !census.open(chunk) || !natural_range(players, spawn, feet))
+        if (!std::ranges::binary_search(ticking, chunk) || !census.open(chunk) || !natural_range(ctx, players, spawn, feet))
             continue;
         const auto biome = ctx.biome_at(site);
         const auto* table = ctx.biome_population(biome);

@@ -214,7 +214,7 @@ public:
     bool command_blocks() const override { return o_.command_blocks_; }
     bool force_game_mode() const override { return o_.forced_modes_; }
     contracts::ChunkPos world_spawn_column() const override { return contracts::chunk_of(o_.shared_spawn()); }
-    contracts::BorderEdges border() const override { return contracts::edges(o_.border_, dimension()); }
+    contracts::BorderEdges border() const override { return bundle().rules->id == contracts::portal_rules ? contracts::edges(o_.border_, dimension()) : contracts::BorderEdges{}; }
     const contracts::WorldBorder& world_border() const override { return o_.border_; }
     gameplay::command_cell::Reply run_command_block(BlockPos pos, const contracts::CommandMemory& memory, EntityId vehicle) override {
         runtime::detail::BlockProgramState source{*this, o_.interpreter_, o_.game_rules_, o_.day_time_, o_.weather_,
@@ -2020,6 +2020,7 @@ void Oracle::run_block_entities(DimensionId level) {
             order.push_back({be.order, pos});
     std::ranges::sort(order);
     for (const auto& [o, pos] : order) {
+        if (!ctx_->border().contains(pos)) continue;
         ctx_->begin_root(Phase::block_entities, o);
         run_block_entity(*ctx_, pos);
     }

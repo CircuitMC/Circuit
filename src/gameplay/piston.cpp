@@ -55,9 +55,11 @@ public:
         : ctx_(ctx), piston_(piston), movement_(movement), pulling_(pulling) {}
 
     bool resolve(BlockPos start) {
+        // Beyond the world border not even an empty cell takes the head.
+        if (!border_.contains(start)) return false;
         const auto s = ctx_.block(start);
         if (s.is_air()) return true;
-        if (!movable(s) || start == piston_) {
+        if (!movable(s, start) || start == piston_) {
             if (destroyed_by_piston(s)) {
                 destroyed.push_back(start);
                 return true;
@@ -75,18 +77,21 @@ public:
 
 private:
     bool contains(BlockPos p) const { return std::ranges::find(moved, p) != moved.end(); }
-    bool movable(BlockState s) const { return is_movable(s) && !(pulling_ && push_only(s)); }
+    // A block may leave the world border. One outside stays where it is.
+    bool movable(BlockState s, BlockPos p) const {
+        return is_movable(s) && !(pulling_ && push_only(s)) && border_.contains(p);
+    }
 
     bool line(BlockPos origin) {
         auto state = ctx_.block(origin);
-        if (state.is_air() || !movable(state) || origin == piston_ || contains(origin)) return true;
+        if (state.is_air() || !movable(state, origin) || origin == piston_ || contains(origin)) return true;
         std::size_t count = 1;
         if (count + moved.size() > push_limit) return false;
         // Sticky blocks drag the chain behind them.
         while (sticky(state)) {
             const auto behind = origin.relative(contracts::opposite(movement_), static_cast<std::int32_t>(count));
             const auto bs = ctx_.block(behind);
-            if (bs.is_air() || !stick(state, bs) || !movable(bs) || behind == piston_) break;
+            if (bs.is_air() || !stick(state, bs) || !movable(bs, behind) || behind == piston_) break;
             if (++count + moved.size() > push_limit) return false;
             state = bs;
         }
@@ -96,11 +101,11 @@ private:
             const auto ahead = origin.relative(movement_, j);
             const auto as = ctx_.block(ahead);
             if (as.is_air()) return true;
-            if (destroyed_by_piston(as)) {
+            if (destroyed_by_piston(as) && border_.contains(ahead)) {
                 destroyed.push_back(ahead);
                 return true;
             }
-            if (!movable(as) || ahead == piston_) return false;
+            if (!movable(as, ahead) || ahead == piston_) return false;
             if (contains(ahead)) return true;
             if (moved.size() + 1 > push_limit) return false;
             moved.push_back(ahead);
@@ -112,7 +117,7 @@ private:
             if (d == movement_ || d == contracts::opposite(movement_)) continue;
             const auto n = p.relative(d);
             const auto ns = ctx_.block(n);
-            if (ns.is_air() || !stick(ctx_.block(p), ns) || !movable(ns) || n == piston_) continue;
+            if (ns.is_air() || !stick(ctx_.block(p), ns) || !movable(ns, n) || n == piston_) continue;
             if (!line(n)) return false;
         }
         return true;
@@ -122,6 +127,7 @@ private:
     BlockPos piston_;
     Direction movement_;
     bool pulling_;
+    contracts::BorderEdges border_ = ctx_.border();
 };
 
 // Writes of one piston action, in the target version's order. Every write

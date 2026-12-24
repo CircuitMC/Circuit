@@ -445,6 +445,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return difficulty_command(sender, text, out);
     if (text == "forceload" || text.starts_with("forceload ")) return forceload_command(sender, text, out);
     if (text == "gamerule" || text.starts_with("gamerule ")) return gamerule_command(sender, text, out);
+    if (bundle_.rules->id == portal_rules && (text == "worldborder" || text.starts_with("worldborder ")))
+        return border_command(sender, text, sender.position, out);
     const auto root = text.substr(0, text.find(' '));
     if ((root == "say" || root == "me" || root == "msg" || root == "tell" || root == "w" ||
          (scores_ && config_.command_help && team_commands(*config_.command_help) && (root == "tm" || root == "teammsg"))) &&

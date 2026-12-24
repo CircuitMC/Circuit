@@ -12,6 +12,8 @@ namespace circuit::gameplay::spawning {
 // uses distance to the center of the chunk containing each actor.
 [[nodiscard]] std::size_t population_limit(std::span<const Presence> players, std::size_t per_player);
 [[nodiscard]] bool natural_range(std::span<const Presence> players, BlockPos spawn, Vec3 feet);
+// The same inside the world border.
+[[nodiscard]] bool natural_range(const RuleContext& ctx, std::span<const Presence> players, BlockPos spawn, Vec3 feet);
 
 // Density is independent of the category cap. A neighbouring species
 // contributes the charge at its own location, even across biome borders.

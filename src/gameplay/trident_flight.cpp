@@ -234,7 +234,7 @@ void step(RuleContext& ctx, EntityId id, Entity& e) {
     const auto v = e.velocity;
     aim(t, v);
     const Vec3 to{start.x + v.x, start.y + v.y, start.z + v.z};
-    const auto hit = first_block(ctx, start, to, RayPurpose::projectile);
+    const auto hit = flight_stop(ctx, start, to);
     const vibration::Projectile emitter{e.uuid, t.owner, t.mob_owner};
     if (first) emitter.launch(ctx, hit ? hit->at : to);
     if (!t.dealt_damage) {
@@ -243,7 +243,7 @@ void step(RuleContext& ctx, EntityId id, Entity& e) {
             return;
         }
     }
-    if (hit) {
+    if (hit && !hit->border) {
         emitter.hit(ctx, hit->block);
         const auto at = embedded_point(hit->at, v);
         bell::impact(ctx, hit->block, hit->at, hit->axis, v);
@@ -272,9 +272,12 @@ void step(RuleContext& ctx, EntityId id, Entity& e) {
         dripleaf_hit(ctx, hit->block);
         return;
     }
-    e.velocity = {v.x * .99f, v.y * .99f - arrow_gravity, v.z * .99f};
-    burn(ctx, to, t.fire, true);
-    moved(ctx, id, start, to);
+    // The world border throws it back like an arrow.
+    const double kept = hit ? -.1 : 1.;
+    const auto end = hit ? hit->at : to;
+    e.velocity = {kept * v.x * .99f, kept * v.y * .99f - arrow_gravity, kept * v.z * .99f};
+    burn(ctx, end, t.fire, true);
+    moved(ctx, id, start, end);
 }
 } // namespace
 

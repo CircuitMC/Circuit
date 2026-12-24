@@ -548,6 +548,7 @@ void Sessions::restore(const gameplay::WorldDump& state) {
             forced_.at(std::to_underlying(t.dimension))[t.center].push_back(t.id);
     }
     game_rules_ = state.game_rules;
+    border_ = state.border;
     if (config_.use_spawn_radius) spawn_radius_ = gameplay::game_rule_value(bundle_, game_rules_, "spawnRadius");
     published_ = state.time;
     weather_ = state.weather;

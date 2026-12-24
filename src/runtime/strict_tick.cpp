@@ -663,7 +663,11 @@ void StrictWorld::tick_block_entities() {
         for (const auto& [pos, be] : data->block_entities) order.emplace_back(be->order, pos);
     }
     std::ranges::sort(order);
+    // Those beyond the world border rest, each by its own position (both
+    // official servers), while blocks and entities around them go on.
+    const auto inside = border();
     for (const auto& [index, pos] : order) {
+        if (!inside.contains(pos)) continue;
         root(Phase::block_entities, index);
         gameplay::run_block_entity(*this, pos);
     }

@@ -479,7 +479,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
             out.send(id, teleport);
             if (client.live_settings) out.send(id, server_data_);
             roster();
-            if (client.live_settings) out.send(id, wire_.initialize_border());
+            if (client.live_settings) out.send(id, wire_.initialize_border(present_border()));
         } else out.send(id, shared_spawn);
         const auto sky = engine->globals();
         out.send(id, wire_.set_time(engine->time(), day_time_.value_or(sky.day_time), daylight_.value_or(sky.daylight_cycle)));
@@ -807,7 +807,7 @@ bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, 
     const auto base = block_of(a.spawn.value_or(p.position));
     const auto sky = engine.globals();
     send_respawn_level(wire_, p.id, {{base.x, base.y, base.z}, config_.spawn_angle, static_cast<std::int64_t>(engine.time()),
-                                     sky.day_time, sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps}, out);
+                                     sky.day_time, sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps, present_border()}, out);
     if (p.dimension == level && sky.weather.rain_visible()) {
         out.send(p.id, wire_.game_event(1, 0));
         out.send(p.id, wire_.game_event(7, sky.weather.rain_level));
@@ -1122,7 +1122,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                 const auto sky = engine.globals();
                 send_respawn_level(wire_, id, {{base.x, base.y, base.z}, config_.spawn_angle,
                                               static_cast<std::int64_t>(engine.time()), sky.day_time,
-                                              sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps}, out);
+                                              sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps, present_border()}, out);
             } else {
                 out.send(id, spawn);
                 out.send(id, wire_.game_event(13, 0));
