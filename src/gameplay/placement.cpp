@@ -458,7 +458,7 @@ std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block,
     // Snow placed into snow is a layer more.
     if (registry::game_name(block) == "snow" && snow_replaced(block, here, c.face, false))
         return with(here, {{"layers", std::to_string(std::stoi(value_of(here, "layers")) + 1)}});
-    const std::string water = here == blocks::water_source() ? "true" : "false";
+    const std::string water = here == blocks::water_source() || (growth::live(ctx) && growth::sea_plant(here)) ? "true" : "false";
     if (is_dried_ghast(s)) {
         if (ctx.bundle().protocol != 772 || ctx.bundle().rules->id != contracts::portal_rules) return std::nullopt;
         return with(s, {{"facing", std::string(name_of(contracts::opposite(c.horizontal)))}, {"waterlogged", water}});
