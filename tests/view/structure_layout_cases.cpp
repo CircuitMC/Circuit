@@ -97,6 +97,52 @@ CIRCUIT_TEST("Structure placement uses the legacy treasure, mineshaft and biased
         require(flat->selected(0, flat_sites[i]) && five->selected(0, five_sites[i]) &&
                 mixed->selected(0, mixed_sites[i]), "located stronghold " + std::to_string(i));
 }
+CIRCUIT_TEST("a layout searches only the stronghold rings that a question needs") {
+    StructureSet rings;
+    rings.name = "minecraft:strongholds";
+    rings.members = {{"minecraft:stronghold", 1, {"minecraft:plains"}}};
+    rings.pattern = StructureSet::Pattern::concentric;
+    rings.distance = 32;
+    rings.spread = 3;
+    rings.count = 128;
+    rings.preferred = {"minecraft:plains"};
+    int asked = 0;
+    // One search reads a square of 57 by 57 quarts.
+    constexpr int search = 57 * 57;
+    const auto patches = [&](int x, int, int z) -> std::string_view {
+        ++asked;
+        return ((x >> 5) + (z >> 5)) & 1 ? "minecraft:plains" : "minecraft:ocean";
+    };
+    const auto compile = [&] { return StructureLayout::compile(5, overworld, {rings}, patches).value(); };
+    const auto all = compile()->ring_positions(0);
+    require(all.size() == 128 && asked == 128 * search, "every ring");
+    asked = 0;
+    const auto layout = compile();
+    require(asked == 0 && !layout->selected(0, {}) && asked == 0, "no search at the origin");
+    for (const auto site : all) {
+        const int before = asked;
+        require(layout->selected(0, site) && asked - before <= 2 * search, "a site by its own column");
+        require(!layout->selected(0, {site.x + 1, site.z}) || std::ranges::contains(all, ChunkPos{site.x + 1, site.z}),
+                "no other column");
+    }
+    require(asked == 128 * search, "each ring once");
+    for (const contracts::BlockPos at : {contracts::BlockPos{0, 0, 0}, {-4000, 90, 2500}, {19000, 0, -21000}}) {
+        const auto far = [&](ChunkPos pos) {
+            const auto x = std::int64_t{pos.x} * 16 - at.x, z = std::int64_t{pos.z} * 16 - at.z;
+            return x * x + z * z;
+        };
+        auto expected = all;
+        std::ranges::stable_sort(expected, {}, far);
+        const auto fresh = compile();
+        asked = 0;
+        std::vector<ChunkPos> seen;
+        fresh->nearest_rings(0, at, [&](ChunkPos pos) { seen.push_back(pos); return true; });
+        require(seen.size() == 1 && seen.front() == expected.front() && asked <= 4 * search, "the nearest after few searches");
+        seen.clear();
+        fresh->nearest_rings(0, at, [&](ChunkPos pos) { seen.push_back(pos); return false; });
+        require(seen == expected, "all of them in order");
+    }
+}
 
 CIRCUIT_TEST("Structure exclusions have finite work and preserve weighted alternatives") {
     auto primary = huts(), adjacent = huts();

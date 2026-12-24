@@ -1367,7 +1367,7 @@ std::expected<gameplay::StructureProgram::Handle, std::string> flat_structure_pr
             return std::unexpected("the supplied layers do not match the structure surface");
         rows = std::move(*flat);
     }
-    const auto field = [&](int, int, int) -> std::string_view { return biome; };
+    const auto field = [name = std::string(biome)](int, int, int) -> std::string_view { return name; };
     const auto registered = compile_structure_registry(packs, seed, contracts::DimensionId::overworld,
                                                        std::span{&biome, 1}, field, sets, {.seed = 0, .fixed_biome = true});
     if (!registered) return std::unexpected(registered.error());
@@ -1400,7 +1400,7 @@ std::expected<gameplay::StructureProgram::Handle, std::string> spatial_structure
     if (!sets || sets->empty()) return std::unexpected("spatial structures require an explicit set registry");
     auto sites = std::make_shared<const jigsaw::Sites>(std::move(root), level);
     const auto registered = compile_structure_registry(packs, seed, level, sites->palette(),
-        [&](int x, int y, int z) { return sites->biome(x, y, z); }, {}, {.seed = {}, .fixed_biome = sites->fixed()});
+        [sites](int x, int y, int z) { return sites->biome(x, y, z); }, {}, {.seed = {}, .fixed_biome = sites->fixed()});
     if (!registered) return std::unexpected(registered.error());
     auto catalog = jigsaw::resolve(version, packs, *registered, sites->palette(), std::nullopt);
     if (!catalog.scripts.empty() && !sites->terrain()->structure_survey())
@@ -1426,7 +1426,7 @@ std::expected<StructureStages, std::string> structure_stages(
     if (!sets || sets->empty()) return std::unexpected("spatial structures require an explicit set registry");
     auto sites = std::make_shared<const jigsaw::Sites>(std::move(survey), level, true);
     const auto registered = compile_structure_registry(packs, seed, level, sites->palette(),
-        [&](int x, int y, int z) { return sites->biome(x, y, z); }, {}, {.seed = {}, .fixed_biome = sites->fixed()});
+        [sites](int x, int y, int z) { return sites->biome(x, y, z); }, {}, {.seed = {}, .fixed_biome = sites->fixed()});
     if (!registered) return std::unexpected(registered.error());
     auto catalog = jigsaw::resolve(version, packs, *registered, sites->palette(), std::nullopt, noise);
     std::array<bool, 11> steps{};
