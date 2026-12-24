@@ -103,6 +103,7 @@ std::optional<Assembly> portal_marker(ChunkPos pos, const gameplay::StructureSet
     constexpr auto border = world_border / 16 * 16;
     if (lo.x < -border || lo.z < -border || hi.x >= border || hi.z >= border) return {};
     const int x = lo.x + (hi.x-lo.x+1)/2, z = lo.z + (hi.z-lo.z+1)/2;
+    if (!sites.possible(member, x, z)) return {};
     const bool ocean = setup.placement == Mode::ocean;
     const auto shape = options.shape;
     const int top = ocean ? floor({x,0,z}, StructureProbe::ocean_floor).value_or(shape.min_y-1)

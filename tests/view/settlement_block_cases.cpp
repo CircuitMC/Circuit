@@ -6,6 +6,7 @@
 #include <circuit/runtime/strict.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include "../../src/server/anvil_density.hpp"
+#include "../../src/server/settlement_blocks.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 
@@ -70,6 +71,30 @@ CIRCUIT_TEST("a list overlays a rotated village, drives a feature and keeps an u
         }).value();
         require(finished.index==program->column({},ship_sample::empty).value().index,
                 "the preserved list, road, feature, connectors and origin match a fresh start");
+    }
+}
+
+CIRCUIT_TEST("a column keeps its pieces when an earlier neighbour asks for too much work") {
+    const auto& version = **BundleRegistry::select_for_replay("java-1.21.8",portal_rules);
+    DensityPack pack;
+    district(pack,version);
+    const auto packs = jigsaw::load(version,pack);
+    const auto ground = server::read_spatial_preset(version,packs,"lab:hollow",3523,true).value();
+    const std::vector<std::string> palette{"minecraft:plains"};
+    const auto registry = server::compile_structure_registry(packs,3523,DimensionId::overworld,palette,
+        [](int,int,int) { return std::string_view("minecraft:plains"); },{},{.seed = {},.fixed_biome = true}).value();
+    const auto catalog = server::jigsaw::resolve(version,packs,registry,palette,std::nullopt);
+    const server::jigsaw::Piece flower{&catalog.pools.at("lab:garden")->entries.front(),TemplateRotation::none,
+                                       {8,120,8},{{8,120,8},{8,120,8}},{}};
+    for (const bool costly : {false,true}) {
+        const auto layer = server::jigsaw::settlements(version,packs,{ground->biomes(),{},{},true,true},3523,catalog,ground,
+            [=](ChunkPos pos) {
+                if (costly && pos == ChunkPos{-1,0}) throw std::invalid_argument("excessive settlement work");
+                server::jigsaw::SettlementSlices result;
+                if (pos == ChunkPos{}) result.push_back({0,{},0,flower,{}});
+                return result;
+            });
+        require(name(layer,{8,120,8}) == "lapis_block","the neighbour fails alone");
     }
 }
 

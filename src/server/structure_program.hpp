@@ -57,6 +57,9 @@ public:
     [[nodiscard]] virtual Result place_start(std::string_view id, contracts::ChunkPos, const Live&, const data::DataPacks&) const = 0;
     [[nodiscard]] virtual Result place_pool(const gameplay::JigsawRequest&, const Live&, const data::DataPacks&) const = 0;
     [[nodiscard]] virtual contracts::WorldShape generated() const noexcept = 0;
+    // The live terrain has to carry this very field. A world of several
+    // dimensions holds a copy of it.
+    [[nodiscard]] virtual gameplay::BiomeField::Handle biomes() const noexcept = 0;
 };
 std::expected<StructureStages, std::string> structure_stages(
     const contracts::VersionBundle&, std::uint64_t seed, const data::DataPacks&,

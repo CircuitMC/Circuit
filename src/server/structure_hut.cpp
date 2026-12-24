@@ -16,6 +16,7 @@ std::optional<Assembly> hut_marker(ChunkPos pos, const gameplay::StructureSet::M
     const auto origin = chunk_origin(pos, marker);
     if (!std::ranges::all_of(sites.palette(), [&](const auto& name) { return member.allows(name); })) {
         const int x = origin.x + 8, z = origin.z + 8;
+        if (!sites.possible(member, x, z)) return {};
         if (!member.allows(sites.biome(x >> 2, (sites.surface(x,z) - 1) >> 2, z >> 2))) return {};
     }
     const auto facing = (static_cast<unsigned>(random.next_int(4)) + 2) & 3;

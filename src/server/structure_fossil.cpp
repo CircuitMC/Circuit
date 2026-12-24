@@ -78,6 +78,7 @@ std::optional<Assembly> fossil_piece(const VersionBundle& version, const Catalog
     origin.x += random.next_int(16);
     origin.z += random.next_int(16);
     origin.y = settings.low + (settings.uniform ? random.next_int(settings.high - settings.low + 1) : 0);
+    if (!sites.possible(member, origin.x, origin.z)) return {};
     const auto y = floor(origin, StructureProbe::dry_floor);
     if (!y || !member.allows(sites.biome(origin.x >> 2, *y >> 2, origin.z >> 2))) return {};
     origin.y = *y;

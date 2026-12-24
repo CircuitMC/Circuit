@@ -323,8 +323,11 @@ class TemplateProgram final : public StructureProgram, public StructurePlacer {
     std::shared_ptr<const Only> only_;
     const gameplay::Terrain* terrain() const noexcept { return sites_ ? sites_->terrain() : nullptr; }
 
-    // The start that a member of a set has at its site, if any.
-    std::optional<jigsaw::Assembly> begin(const gameplay::StructureSet::Member& member, jigsaw::Root root, ChunkPos pos) const {
+    // The start that a member of a set has at its site, if any. The caches know
+    // a start by structure and column alone, so a start under other rules, as a
+    // command asks for in any biome, must neither read nor fill them.
+    std::optional<jigsaw::Assembly> begin(const gameplay::StructureSet::Member& member, jigsaw::Root root, ChunkPos pos,
+                                          bool natural = true) const {
         // Every start has the same allowance. A shared one would let the
         // starts around a column decide whether a further one exists, and the
         // answer would differ from one column to the next.
@@ -345,7 +348,10 @@ class TemplateProgram final : public StructureProgram, public StructurePlacer {
         if (root.treasure)
             return settled([&] { return jigsaw::treasure_marker(pos, member, root, *sites_, floor_); })();
         auto random = StructureLayout::start_random(layout().seed(), pos);
-        if (root.masonry() || root.mine) return forts_->select(name,pos,remaining,settled([&] {
+        const auto keep = [&](const auto& cache, const auto& key, const auto& make) {
+            return natural ? cache->select(key, pos, remaining, make) : make();
+        };
+        if (root.masonry() || root.mine) return keep(forts_,name,settled([&] {
             if (root.mansion)
                 return jigsaw::mansion_layout(root,pos,random,member,*sites_,remaining);
             if (root.city)
@@ -379,8 +385,8 @@ class TemplateProgram final : public StructureProgram, public StructurePlacer {
                 heights = [&](int x, int z) { return sites_->surface(x, z); };
             return jigsaw::assemble(version_, catalog_, root, pos, random, remaining, site, layout().seed(), heights);
         });
-        return root.trial ? trials_->select(root.trial.get(), pos, remaining, assemble) :
-            root.settlement ? districts_->select(name, pos, remaining, assemble) : assemble();
+        return root.trial ? keep(trials_, root.trial.get(), assemble) :
+            root.settlement ? keep(districts_, name, assemble) : assemble();
     }
 
     // Filter entire sets. Filtering individual members would let a
@@ -705,6 +711,7 @@ public:
         biome_map_ = biomes;
     }
     contracts::WorldShape generated() const noexcept override { return generated_; }
+    gameplay::BiomeField::Handle biomes() const noexcept override { return terrain() ? terrain()->biomes() : nullptr; }
 
     Result place_start(std::string_view id, ChunkPos pos, const Live& live, const data::DataPacks& packs) const override {
         using enum gameplay::GenerationFailure;
@@ -715,7 +722,7 @@ public:
         const auto palette = sites_->palette();
         std::vector<std::string> biomes(palette.begin(), palette.end());
         std::ranges::sort(biomes);
-        auto layout = begin({std::string(id), 1, std::move(biomes)}, script->second, pos);
+        auto layout = begin({std::string(id), 1, std::move(biomes)}, script->second, pos, false);
         if (!layout) return std::unexpected(gameplay::GenerationError{refused, "the structure has no start here"});
         return paint(std::string(id), pos, std::move(*layout), live, packs);
     }
@@ -737,7 +744,8 @@ public:
         // The official servers lay the pieces out from the seed and the column,
         // the same on every run, and farther than any structure of their packs.
         root.max_distance = 128;
-        root.target = {request.target, request.pos};
+        // Every start piece has a ground level one above its lowest layer.
+        root.target = {request.target, request.pos.relative(contracts::Direction::down)};
         const auto pos = contracts::chunk_of(request.pos);
         auto remaining = allowance_;
         auto random = StructureLayout::start_random(this->layout().seed(), pos);
@@ -854,6 +862,30 @@ public:
         std::vector<std::string> names;
         for (const auto& [key, piece] : placements(pos)) names.push_back(key);
         return names;
+    } catch (const std::invalid_argument& e) {
+        return std::unexpected(e.what());
+    }
+
+    // Whether a member starts does not depend on the others, only whether it
+    // is the first to do so. Ask the wanted ones first: the villages that a
+    // search passes on its way to another kind need not be assembled.
+    std::expected<std::optional<std::string>, std::string> predict_member(
+        ChunkPos pos, std::size_t set, const Wanted& wanted) const override try {
+        if (only_) return StructureProgram::predict_member(pos, set, wanted);
+        if (!addressable(pos)) return std::unexpected("structure source outside world");
+        const auto& members = layout().sets()[set].members;
+        const auto starts = [&](std::size_t m) {
+            const auto it = catalog_.scripts.find(members[m].name);
+            return it != catalog_.scripts.end() && it->second.depth && begin(members[m], it->second, pos);
+        };
+        const auto order = layout().attempts(set, pos);
+        for (std::size_t n = 0; n < order.size(); ++n) {
+            if (!wanted(members[order[n]].name) || !starts(order[n])) continue;
+            for (std::size_t k = 0; k < n; ++k)
+                if (!wanted(members[order[k]].name) && starts(order[k])) return std::nullopt;
+            return members[order[n]].name;
+        }
+        return std::nullopt;
     } catch (const std::invalid_argument& e) {
         return std::unexpected(e.what());
     }
@@ -1327,7 +1359,9 @@ private:
             // A halo in the terrain sampler carries no structure reference.
             // Retain it by the same column identity check as other features.
             // The pending map is reserved for actual inter-column references.
-            const bool publish_origin = !saved && pos != target &&
+            // One step on its own records no references to surface templates,
+            // so with their starts the column would be refused as a whole.
+            const bool publish_origin = !saved && pos != target && !(render && biome_map_.revised) &&
                 std::ranges::any_of(plan, [&](const auto& item) { return item.second.bounds.intersects(target); });
             auto other = Tag::compound();
             for (const auto& [key, layout] : plan) {

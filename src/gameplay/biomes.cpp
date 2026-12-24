@@ -11,7 +11,7 @@ namespace circuit::gameplay {
 
 std::expected<BiomeField::Handle, std::string> BiomeField::create(
     const contracts::VersionBundle& bundle, std::uint64_t seed, std::span<const std::string> names, Sample sample,
-    ClimateTies ties, Point point) {
+    ClimateTies ties, Point point, Tower tower) {
     if ((ties != ClimateTies::declaration && ties != ClimateTies::column) ||
         !sample || names.empty() || names.size() > 256 ||
         bundle.world.height <= 0 || bundle.world.height > 384 ||
@@ -32,6 +32,7 @@ std::expected<BiomeField::Handle, std::string> BiomeField::create(
     }
     field->sample_ = std::move(sample);
     field->point_ = std::move(point);
+    field->tower_ = std::move(tower);
     return field;
 }
 

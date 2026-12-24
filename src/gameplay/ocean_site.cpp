@@ -27,8 +27,8 @@ std::optional<contracts::BlockPos> StructureProgram::eye_site(
                 const auto* known = column->start(name);
                 if (!known || !known->valid()) return false;
             } else {
-                const auto predicted = predict(col);
-                if (!predicted || std::ranges::find(*predicted,name) == predicted->end()) return false;
+                const auto predicted = predict_member(col, i, [name](std::string_view id) { return id == name; });
+                if (!predicted || !*predicted) return false;
             }
             nearest = distance;
             result = point;
@@ -51,7 +51,9 @@ std::optional<contracts::BlockPos> StructureProgram::dolphin_site(
     std::optional<contracts::BlockPos> result;
     std::int64_t best = INT64_MAX;
     const auto& plan = layout();
-    for (const auto& set : plan.sets()) {
+    const auto sets = plan.sets();
+    for (std::size_t i = 0; i < sets.size(); ++i) {
+        const auto& set = sets[i];
         if (!set.active || !set.spacing || set.pattern == StructureSet::Pattern::concentric ||
             !std::ranges::any_of(set.members, [&](const auto& m) { return wanted(m.name); })) continue;
         const int steps = (range + set.spacing - 1) / set.spacing;
@@ -72,11 +74,8 @@ std::optional<contracts::BlockPos> StructureProgram::dolphin_site(
                     if (start && start->valid()) valid = true;
                 }
             } else {
-                const auto names = predict(*col);
-                if (!names) continue;
-                valid = std::ranges::any_of(set.members, [&](const auto& m) {
-                    return wanted(m.name) && std::ranges::find(*names, m.name) != names->end();
-                });
+                const auto found = predict_member(*col, i, wanted);
+                valid = found && *found;
             }
             if (valid) {
                 result = point;

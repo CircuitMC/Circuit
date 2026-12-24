@@ -3,6 +3,7 @@
 #include "../../src/server/hive_data.hpp"
 #include "../../src/server/sensor_data.hpp"
 #include "../../src/server/density_preset.hpp"
+#include "../../src/server/tile_cache.hpp"
 #include "../support/density_pack.hpp"
 #include "../support/jigsaw_pack.hpp"
 #include <circuit/gameplay/block_registry.hpp>
@@ -50,6 +51,29 @@ std::string_view name(gameplay::BlockState block) {
     return gameplay::registry::game_name(gameplay::registry::block_of(id).value());
 }
 int cell(int x, int y, int z) { return (y + 64) * 256 + (z & 15) * 16 + (x & 15); }
+
+CIRCUIT_TEST("the proposals of feature passes stay within a common budget of bytes, however much a pack writes") {
+    server::CachePool pool{1000};
+    using Cache = server::WeighedCache<const int, 32>;
+    const auto put = [](const Cache& cache, Chunk at, std::size_t bytes) { cache.keep(at, std::make_shared<const int>(at.x), bytes); };
+    {
+        const Cache large(pool, 300), small(pool, 300);
+        for (int x = 0; x < 32; ++x) put(large, {x, 0}, 100);
+        require(large.bytes() == 1000 && !large.find({21, 0}) && large.find({22, 0}) && *large.find({31, 0}) == 31,
+                "one pass may use the whole pool, for its latest columns");
+        for (int x = 0; x < 32; ++x) put(small, {x, 0}, 100);
+        require(small.bytes() == 300 && small.find({29, 0}) && !small.find({28, 0}), "another still has its share");
+        put(large, {32, 0}, 100);
+        require(large.bytes() == 700 && pool.used == 1000, "and the first gives the excess back");
+        put(large, {31 + 32, 0}, 50);
+        require(!large.find({31, 0}) && large.find({63, 0}) && large.bytes() == 650, "a column replaces the one in its slot");
+        put(large, {5, 5}, 5000);
+        require(large.find({5, 5}) && large.bytes() == 5000, "one larger than the pool is kept alone");
+        put(large, {6, 5}, 10);
+        require(!large.find({5, 5}) && large.bytes() == 10, "and gives way to the next");
+    }
+    require(pool.used == 0, "a pass that ends returns its bytes");
+}
 
 CIRCUIT_TEST("fixed placements clip once across four columns and do not depend on who asked first") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
@@ -903,6 +927,39 @@ CIRCUIT_TEST("sculk generation starts with a converted floor, four exposed veins
             const auto& box = boxes.at({7, y, 7});
             require(box.catalyst && box.catalyst->empty() && box.valid_catalyst(), "no running worldgen cursors");
         }
+    }
+}
+
+CIRCUIT_TEST("extra shriekers stand on the floor of a sculk patch, anywhere in a square of five by five") {
+    // 45 of the 48 shriekers in two official ancient cities stand at the height
+    // of their patch, one in the middle, 15 beside it and 27 two cells away.
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(game, contracts::portal_rules);
+        Features f;
+        f.files[f.shape] = R"({"type":"minecraft:y_clamped_gradient","from_y":188,"to_y":189,"from_value":1,"to_value":-1})";
+        f.place(4, "patch", R"({"type":"minecraft:sculk_patch","config":{"charge_count":1,"amount_per_charge":1,
+            "growth_rounds":0,"spread_rounds":1,"catalyst_chance":0,"extra_rare_growths":32,"spread_attempts":1}})",
+            R"([{"type":"minecraft:fixed_placement","positions":[[8,189,8]]}])");
+        f.finish();
+        f.save();
+        const auto packs = data::DataPacks::load(b, {{}, {f.root}}, {}).value();
+        const auto t = server::read_spatial_preset(b, packs, "lab:hollow", 1271313, true, gameplay::ClimateTies::column,
+                                                   false, server::GeneratorRevision::latest).value();
+        const auto cells = t->column({});
+        int count = 0, corners = 0;
+        for (const auto& [p, box] : t->initial_blocks({}, cells)) {
+            require(box.shrieker && p.y == 189 && std::abs(p.x - 8) <= 2 && std::abs(p.z - 8) <= 2, "beside the patch");
+            ++count;
+            corners += std::abs(p.x - 8) == 2 && std::abs(p.z - 8) == 2;
+        }
+        require(count >= 14 && corners >= 2, "32 even draws leave few of the 25 cells empty: " + std::to_string(count));
+        // A world of revision 1 keeps its own places.
+        const auto old = server::read_spatial_preset(b, packs, "lab:hollow", 1271313, true, gameplay::ClimateTies::column,
+                                                     false, server::GeneratorRevision::official).value();
+        std::string places;
+        for (const auto& [p, box] : old->initial_blocks({}, old->column({})))
+            places += std::to_string(p.x) + ' ' + std::to_string(p.y) + ' ' + std::to_string(p.z) + ';';
+        require(places == "?", "revision 1: " + places);
     }
 }
 
