@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/contracts/villager.hpp>
 #include <circuit/gameplay/physics.hpp>
+#include <vector>
 
 namespace circuit::gameplay::detail::village {
 
@@ -40,10 +41,22 @@ inline bool bed_head(BlockState state) {
     return false;
 }
 
-inline bool point_of_interest(BlockState state) {
+inline bool named_site(BlockState state) {
     const auto name = site_name(state);
     return name == "bell" || occupation(name) != contracts::Profession::none ||
            (name.ends_with("_bed") && bed_head(state));
+}
+
+// The same from a table. Every villager without a home or work asks for all
+// states around it.
+inline bool point_of_interest(BlockState state) {
+    static const auto sites = [] {
+        std::vector<bool> out(registry::state_count() + 1);
+        for (std::uint32_t s = 1; s < out.size(); ++s) out[s] = named_site(BlockState::registered(s));
+        return out;
+    }();
+    const auto s = physics::registry_state_of(state);
+    return s && *s < sites.size() && sites[*s];
 }
 
 } // namespace circuit::gameplay::detail::village
