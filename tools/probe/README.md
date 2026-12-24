@@ -63,6 +63,7 @@ Otherwise put `run(context)` in `<probe>.py`, and `prepare(context)` if somethin
 
 - Ask `version.can(...)`, `version.form(...)` or `version.name(...)`. Never compare version or protocol numbers. If a difference has no name yet, add a question to `capabilities.json` and answer it in every description.
 - Wait with `server.step(n)` or `server.sprint(n)`, never with `sleep`. With `ticks` in `needs` the clock is frozen from the start. A sprint can run a tick too many. `TickRecorder` counts for itself and samples exactly the ticks it was asked for.
+- Record parts that may be supported separately as cases of their own, so that one missing command does not hide the rest. `capture(function)` reads such a part at the right moment and records it later; `menus/beacon` shows how.
 - `client.rows()` returns everything the server sent up to now, including the effects of what the client just sent.
 - Return names, not registry numbers: `context.reports.names("item")` maps them. The official server generates that report from its own jar.
 
@@ -79,6 +80,6 @@ These parts do not carry over: the recordings themselves, clients for a protocol
 
 ## Circuit
 
-Circuit's console accepts the clock commands. All others go through a client that may use local commands, and its chat messages are turned back into console text with the language file in the official jar. For that reason, a Circuit run needs the jar, the client modules and a private loopback port. The binary is copied first, so a build cannot replace it during a run.
+Circuit's console accepts the clock commands. All others go through a client that may use local commands, and its chat messages are turned back into console text with the language file in the official jar. For that reason, a Circuit run needs the jar, the client modules and a private loopback port. Circuit answers questions about the world only while its clock runs, so a question asked with a frozen clock is recorded as `unsupported`. The binary is copied first, so a build cannot replace it during a run.
 
 A run ends only the servers it started. If the tool itself dies, the kernel ends them. Runs that share a work directory start one official server at a time.
