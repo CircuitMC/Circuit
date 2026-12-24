@@ -3,6 +3,7 @@
 #include <circuit/gameplay/items.hpp>
 #include <algorithm>
 #include <array>
+#include <format>
 #include <utility>
 
 namespace circuit::server::anvil::nested {
@@ -15,6 +16,18 @@ std::optional<Layout> layout(std::string_view key) {
     if (key == "charged_projectiles") return Layout::charged;
     if (key == "use_remainder") return Layout::single;
     return {};
+}
+
+std::size_t nesting(const Tag& tag) {
+    std::size_t levels{};
+    if (tag.type() == TagType::list) {
+        if (tag.element() == TagType::list || tag.element() == TagType::compound) {
+            for (const auto& item : tag.items()) levels = std::max(levels, nesting(item) + 1);
+        } else levels = !tag.items().empty();
+    } else if (tag.type() == TagType::compound) {
+        for (const auto& key : tag.keys()) levels = std::max(levels, nesting(*tag.find(key)) + 1);
+    }
+    return levels;
 }
 
 namespace {
@@ -100,11 +113,18 @@ std::expected<Tag, std::string> Stacks::write(Layout form, std::span<const std::
     const auto n = form == Layout::single ? protocol::Decoded<std::int32_t>(1) : reader.varint();
     if (!n || *n < 0 || !consume(cursor, form, static_cast<std::size_t>(*n)))
         return std::unexpected("nested item depth or slot limit");
+    cursor.loose_count = form != Layout::indexed;
     auto list = Tag::list(TagType::end);
+    bool empties{};
     for (std::int32_t i = 0; i < *n; ++i) {
         const auto count = reader.varint();
         if (!count || *count < 0 || *count > contracts::max_stack_size) return std::unexpected("invalid nested item count");
         if (!*count && form == Layout::indexed && i + 1 < *n) continue;
+        if (!*count && cursor.lost && form != Layout::single) {
+            if (!empties) cursor.lost->push_back("empty slots");
+            empties = true;
+            continue;
+        }
         if (!*count) return std::unexpected("unrepresentable empty nested slot");
         const auto wire = reader.varint();
         const auto name = wire && *wire > 0 ? tables.item_name(*wire) : std::nullopt;
@@ -113,11 +133,13 @@ std::expected<Tag, std::string> Stacks::write(Layout form, std::span<const std::
         auto patch = codec.read(reader, context);
         if (!patch) return std::unexpected(patch.error());
         contracts::ItemStack stack{*id, static_cast<std::uint8_t>(*count), 0, std::move(patch->rest)};
-        if (form == Layout::indexed && *count > gameplay::items::max_stack(stack))
+        if (!cursor.lost && form == Layout::indexed && *count > gameplay::items::max_stack(stack))
             return std::unexpected("nested item exceeds stack limit");
         if ((patch->damage == 0 && gameplay::items::info(stack.item)->max_damage) ||
-            !gameplay::items::assign_damage(stack, codec.protocol(), patch->damage))
-            return std::unexpected("invalid nested item damage");
+            !gameplay::items::assign_damage(stack, codec.protocol(), patch->damage)) {
+            if (!cursor.lost) return std::unexpected("invalid nested item damage");
+            cursor.lost->push_back(std::format("minecraft:damage of {} (invalid value)", *name));
+        }
         auto item = Tag::compound();
         item.set("id", Tag::string(std::string(*name)));
         item.set("count", Tag::int_(*count));
