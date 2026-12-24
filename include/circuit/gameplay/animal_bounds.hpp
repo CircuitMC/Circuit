@@ -40,4 +40,13 @@ inline constexpr std::int32_t legacy_walking_min_y = -64;
            !e.animal().no_gravity && !e.on_ground;
 }
 
+// The heights a restored world accepts for an actor. Nothing in the rules
+// keeps one between the build limits.
+[[nodiscard]] constexpr bool restorable_height(double y, contracts::WorldShape shape) noexcept {
+    return y >= shape.min_y - 131072.0 && y < static_cast<double>(shape.min_y) + shape.height + 4096.0;
+}
+[[nodiscard]] inline bool valid_creature_height(const Entity& e, contracts::WorldShape shape) noexcept {
+    return animal_species(e.kind) ? valid_animal_height(e, shape) : restorable_height(e.position.y, shape);
+}
+
 } // namespace circuit::gameplay
