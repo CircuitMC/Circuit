@@ -27,10 +27,9 @@ bool voice(EntityKind kind) {
 }
 
 void mimic(RuleContext& ctx, const Entity& parrot, Vec3 origin, LevelRandom& random, bool shoulder) {
-    // Recorded: a parrot of its own asks the level at every tick, also when it is silent or has no mind.
-    const bool asks = !shoulder && ctx.bundle().rules->id == contracts::portal_rules;
-    if (asks ? ctx.random_int(400) != 0 || parrot.mob().silent
-             : parrot.mob().silent || random.next_int(shoulder ? 200 : 400)) return;
+    // One of its own asks the level at every tick, also when it is silent,
+    // rides or has no mind (kinds_that_draw, boat_kinds).
+    if (shoulder ? parrot.mob().silent || random.next_int(200) : ctx.random_int(400) || parrot.mob().silent) return;
     const auto box = physics::box_at(origin, .5, .9).inflate(20.,20.,20.);
     unsigned choices = 0;
     EntityKind selected{};
@@ -114,6 +113,12 @@ bool cling(RuleContext& ctx, Entity& actor, Bat& bat, LevelRandom& r, bool water
 }
 } // namespace
 
+void chatter(RuleContext& ctx, Entity& parrot) {
+    auto random = own_random(parrot);
+    mimic(ctx, parrot, parrot.position, random, false);
+    keep_random(parrot, random);
+}
+
 void on_shoulders(RuleContext& ctx, PlayerInventory& player) {
     if (!player.avatar || player.avatar->living.dead) return;
     for (auto& actor : player.shoulders) {
@@ -139,7 +144,6 @@ void steer(RuleContext& ctx, Entity& actor, Vec3& v, bool water, std::optional<V
         state = &bat.flight;
     } else if (species == EntityKind::parrot) {
         auto& bird = as<Parrot>(p);
-        mimic(ctx, actor, actor.position, random, false);
         if (bird.sitting) {
             bird.flight = {};
             v = {v.x * .3, m.no_gravity ? v.y : std::max(v.y - .08, -.3), v.z * .3};

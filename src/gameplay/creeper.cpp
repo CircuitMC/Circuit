@@ -7,6 +7,7 @@
 #include "hive.hpp"
 #include "bees.hpp"
 #include "marine.hpp"
+#include "flock.hpp"
 #include "companions.hpp"
 #include "guardians.hpp"
 #include "night_flight.hpp"
@@ -402,6 +403,7 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
         kind == EntityKind::sniffer) profile.persistent = true;
     std::optional<contracts::Vec3> prey;
     const bool alive = c.health > 0.f;
+    if (alive && kind == EntityKind::parrot) flight::chatter(ctx, body);
     if (raid_actor(kind)) {
         if (const auto weapon = equipment::weapon(body.mob().equipped().profile.gear[0].item))
             profile.attack += weapon->damage;
