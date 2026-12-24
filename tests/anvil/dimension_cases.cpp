@@ -144,6 +144,43 @@ CIRCUIT_TEST("Anvil keeps a configured spawner in every dimension") {
     }
 }
 
+CIRCUIT_TEST("an export forgets a pending portal contact and says so") {
+    // The contact can wait for good in a column without entity ticks.
+    Directory dir;
+    for (const auto id : {"java-1.21.4", "java-1.21.8"}) for (int form = 0; form < 4; ++form) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        auto state = dimensions();
+        auto& drop = state.level(form ? nether : end).entities.front();
+        require(drop.kind == EntityKind::item, "a dropped item");
+        const auto calm = drop;
+        if (form == 0) drop.item().portal = {false, 0, true};
+        else if (form == 1) drop.item().portal = {}, drop.item().portal.nether_entry = block_of(drop.position);
+        else {
+            drop = Entity{EntityKind::primed_tnt};
+            drop.id = calm.id;
+            drop.uuid = calm.uuid;
+            drop.position = calm.position;
+            drop.last_tick = calm.last_tick;
+            drop.seeded = true;
+            drop.tnt().fuse = 40;
+            if (form == 3) drop.gateway_wait = 250;
+            else {
+                drop.gateway_cell = block_of(drop.position);
+                drop.contact_kind = PortalContactKind::nether;
+            }
+        }
+        const auto target = dir.root / std::format("contact-{}-{}", id, form);
+        const auto report = anvil::export_world(state, bundle, target, output());
+        require(report.has_value(), report ? "" : report.error());
+        require(std::ranges::any_of(report->notes, [](const auto& n) { return n.contains("portal contact of 1 entities"); }) == (form < 3), "a note");
+        const auto back = anvil::import_world(target, bundle, input);
+        require(back.has_value(), back ? "" : back.error());
+        const auto& saved = back->state.level(form ? nether : end).entities;
+        require(saved.size() == 1 && !saved.front().gateway_cell && !saved.front().has_item_portal_state() &&
+                saved.front().gateway_wait == (form == 3 ? 250 : 0), "the body stays, without a contact but with its cooldown");
+    }
+}
+
 CIRCUIT_TEST("Anvil fails closed for mismatched dimensions, inter-level identity collisions and pending transfers") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         Directory dir;
@@ -162,7 +199,7 @@ CIRCUIT_TEST("Anvil fails closed for mismatched dimensions, inter-level identity
         reject(valid, bad);
         auto state = valid;
         auto& drop = state.level(end).entities.front();
-        drop.item().portal = {false, 0, true};
+        drop.item().portal = {true, 0, true};
         reject(state, output());
         state = valid;
         state.level(nether).entities.front().id = {1};
