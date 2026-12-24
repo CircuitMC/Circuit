@@ -247,8 +247,13 @@ void split_slime(RuleContext& ctx, const Entity& parent) {
         child.set_kind(parent.kind);
         child.position = {parent.position.x + (i & 1 ? offset : -offset), parent.position.y + .5,
                           parent.position.z + (i & 2 ? offset : -offset)};
-        if (!contracts::within_border(child.position) || !ctx.world().contains_position_y(child.position.y))
-            throw std::overflow_error("split slime outside the world");
+        // Like the parent, a child may lie above the ceiling or below the
+        // floor. Only the limits of an entity position keep it at the parent.
+        if (!contracts::within_border(child.position)) {
+            child.position.x = parent.position.x;
+            child.position.z = parent.position.z;
+        }
+        if (child.position.y >= ctx.world().min_y + ctx.world().height + 4096.) child.position.y = parent.position.y;
         auto& m = child.mob();
         m.slime.size = old.slime.size / 2;
         m.health = m.slime.maximum();

@@ -572,8 +572,11 @@ static void emit_creature_items(RuleContext& ctx, contracts::Vec3 feet, const Cr
 }
 
 void finish_creature_death(RuleContext& ctx, const Entity& body, contracts::Vec3 feet, const CreatureDrops* drops) {
-    if (((body.skeleton_family() || raider(body.kind)) && ctx.vehicle_of(body.id).value) || body.jockey().value)
-        boats::removed(ctx, body.id);
+    // A mounted rider falls off as it dies. A passenger of a boat or a
+    // minecart keeps its seat until it is removed.
+    const auto carrier = ctx.vehicle_of(body.id);
+    const auto* mount = carrier.value ? ctx.peek_entity(carrier) : nullptr;
+    if ((mount && mount->jockey() == body.id) || body.jockey().value) boats::removed(ctx, body.id);
     const bool kitten = body.kind == EntityKind::cat && body.mob().cat().profile.age < 0;
     if (drops && !kitten) emit_creature_items(ctx, feet, *drops);
     const int award = drops ? drops->experience : 0;

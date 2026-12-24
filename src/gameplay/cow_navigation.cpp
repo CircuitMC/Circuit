@@ -40,7 +40,8 @@ bool inside(const GroundView& terrain, Vec3 feet, bool falling = false) {
     return terrain.available && terrain.read && contracts::within_border(feet) &&
            terrain.world.min_y >= -4096 && terrain.world.height > 0 && terrain.world.height <= 8192 &&
            terrain.world.min_y <= 4096 && (terrain.world.contains_position_y(feet.y) ||
-           (falling && feet.y < terrain.world.min_y && feet.y >= terrain.world.min_y - 131072.0));
+           (falling && feet.y >= terrain.world.min_y - 131072.0 &&
+            feet.y < terrain.world.min_y + terrain.world.height + 4096.0));
 }
 
 bool valid(const GroundView& terrain, const Cow& cow) {
@@ -75,9 +76,9 @@ displacement(const GroundView& terrain, Vec3 feet, Vec3 velocity, Dimensions siz
                 const BlockPos p{x, y, z};
                 if (!contracts::within_border(p) || !terrain.available(contracts::chunk_of(p)))
                     return std::unexpected(NavigationError::unavailable);
-                // Only a passive descent can leave the build interval. The
-                // horizontal column must still be known below the terrain.
-                if (falling && y < terrain.world.min_y) continue;
+                // Only passive motion can leave the build interval. The
+                // horizontal column must still be known beyond the terrain.
+                if (falling && !terrain.world.contains_y(y)) continue;
                 if (!terrain.world.contains_y(y)) return std::unexpected(NavigationError::unavailable);
                 const auto cell = terrain.read(p);
                 if (cell == GroundCell::unknown) return std::unexpected(NavigationError::unavailable);

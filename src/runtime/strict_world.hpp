@@ -252,7 +252,9 @@ private:
         gameplay::AvatarPoses poses;
         gameplay::AttackHands hands;
         std::uint64_t next_root{};
-        std::set<PlayerKey> pearl_returns;
+        // Each with the level of its login. A later command of the same
+        // batch can take the player elsewhere, but not the saved vehicle.
+        std::map<PlayerKey, DimensionId> pearl_returns;
         // The hook can outlive the socket until the level resumes.
         std::set<entity::Uuid> cut_lines;
     };

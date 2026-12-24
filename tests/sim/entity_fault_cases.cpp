@@ -1,0 +1,564 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// World states that ordinary play reaches and that once ended a tick, a
+// save or a restore with an exception.
+#include "../oracle/oracle_engine.hpp"
+#include "../support/check.hpp"
+#include "../support/scenario.hpp"
+#include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/level_random.hpp>
+#include <circuit/runtime/strict.hpp>
+#include <circuit/storage/checkpoint.hpp>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <format>
+#include <map>
+
+namespace {
+using namespace circuit::test;
+namespace rt = circuit::runtime;
+namespace disk = circuit::storage;
+constexpr PlayerKey player{17, 20};
+constexpr Vec3 feet{56.5, 64., 8.5};
+constexpr auto level = DimensionId::overworld;
+constexpr std::array games{"java-1.21.4", "java-1.21.8"};
+
+struct Field {
+    const VersionBundle& bundle;
+    rt::EngineOptions options;
+    std::unique_ptr<rt::Engine> strict, oracle;
+    Admissions admit;
+    std::vector<TraceRecord> trace; // of the last tick; a restart clears the engine's own
+
+    explicit Field(std::string_view game) : bundle(**BundleRegistry::select_for_replay(game, portal_rules)) {
+        WorldDump seed;
+        seed.entity_namespace = circuit::entity::Uuid{161, 83};
+        seed.next_entity_id = 1;
+        open(seed);
+        step({ticket(11, {3, 0}, 1), SetGameRule{"randomTickSpeed", 0}, SetGameRule{"doMobSpawning", 0},
+              SetGameRule{"doMobLoot", 0}, SetGameRule{"mobGriefing", 0}, SetDifficulty{2}});
+    }
+    void open(const WorldDump& state) {
+        strict = rt::strict_engine_factory()(bundle, 41, options, &state);
+        oracle = circuit::oracle::oracle_engine_factory()(bundle, 41, options, &state);
+        require(strict->dump() == oracle->dump(), "same actors at restart");
+    }
+    WorldDump run(const std::vector<Command>& actions) {
+        strict->advance(actions);
+        oracle->advance(actions);
+        auto state = strict->dump();
+        const auto reference = oracle->dump();
+        require(state == reference && digest(state) == digest(reference) && strict->trace() == oracle->trace() &&
+                strict->events() == oracle->events() && strict->changes() == oracle->changes() &&
+                strict->persistence() == oracle->persistence(), "both engines agree");
+        trace.assign(strict->trace().begin(), strict->trace().end());
+        return state;
+    }
+    WorldDump step(std::vector<CommandBody> input = {}) { return run(admit(std::move(input))); }
+    // A server may save after any tick and must then open what it saved.
+    void save(const WorldDump& state) {
+        const disk::Checkpoint c{std::string(bundle.id), std::string(portal_rules), 41, state, {}};
+        const auto back = disk::decode_checkpoint(disk::encode_checkpoint(c));
+        require(back.has_value(), back ? "" : "unreadable checkpoint: " + back.error());
+        require(*back == c, "the checkpoint keeps the whole state");
+        open(back->state);
+        require(strict->dump() == state, "the restored world is the saved one");
+    }
+    WorldDump saved_step(std::vector<CommandBody> input = {}) {
+        auto state = step(std::move(input));
+        save(state);
+        return state;
+    }
+};
+
+BlockState part(const Field& field, std::string_view name) {
+    const auto block = registry::find_block(field.bundle.schema.content_release, name).value();
+    return BlockState::registered(registry::block(block).default_state);
+}
+
+Entity& put(WorldDump& state, EntityKind kind, Vec3 position = feet) {
+    auto& e = state.level(level).entities.emplace_back(kind);
+    e.position = position;
+    e.assign_spawn_id({state.next_entity_id++});
+    e.uuid = {21, e.id.value};
+    e.seeded = true;
+    e.own_random = LevelRandom(4411).state();
+    return e;
+}
+
+Entity& creature(WorldDump& state, EntityKind kind, Vec3 position = feet) {
+    auto& e = put(state, kind, position);
+    e.mob().persistent = true;
+    return e;
+}
+
+Entity& cow(WorldDump& state, Vec3 position, std::int32_t age, animal::CowOrigin origin = animal::CowOrigin::born) {
+    auto& e = put(state, EntityKind::cow, position);
+    e.animal().timers.age = age;
+    e.animal().timers.no_ai = false;
+    e.animal().no_gravity = false;
+    e.animal().activity.origin = origin;
+    return e;
+}
+
+const Entity* find(const WorldDump& state, EntityId id) { return entity_in(state, id); }
+
+CIRCUIT_TEST("a creaking bound to its heart ignores a fall, a cactus, lava and lightning") {
+    constexpr BlockPos root{60, 65, 12};
+    for (auto game : games) for (const std::string_view hazard : {"fall", "cactus", "lava", "wall", "lightning"}) {
+        Field f(game);
+        const auto log = part(f, "pale_oak_log");
+        std::vector<CommandBody> build{SetDayTime{18000}, place(root.relative(Direction::down), log),
+                                       place(root.relative(Direction::up), log), place(root, part(f, "creaking_heart"))};
+        for (int x = 54; x < 59; ++x) for (int z = 6; z < 11; ++z) build.push_back(place({x, 63, z}, blocks::stone()));
+        auto state = f.step(std::move(build));
+        auto& actor = creature(state, EntityKind::creaking, {hazard == "cactus" ? 56.68 : 56.5, hazard == "fall" ? 79. : 64., 8.5});
+        std::get<CreakingData>(actor.mob().edit_equipped().profile.data).home = root;
+        actor.mob().health = 1.f;
+        const auto id = actor.id;
+        for (auto& [pos, cell] : state.level(level).block_entities)
+            if (pos == root) {
+                auto& link = cell.heart.edit();
+                link.high = actor.uuid.high;
+                link.low = actor.uuid.low;
+            }
+        f.open(state);
+        if (hazard == "cactus") f.step({place({57, 62, 8}, blocks::stone()), place({57, 63, 8}, part(f, "sand")), place({57, 64, 8}, part(f, "cactus"))});
+        if (hazard == "lava") f.step({place({56, 64, 8}, part(f, "lava"))});
+        if (hazard == "wall") f.step({place({56, 66, 8}, blocks::stone())});
+        for (int i = 0; i < 30; ++i) {
+            state = i == 2 && hazard == "lightning" ? f.saved_step({SummonEntity{"minecraft:lightning_bolt", feet, {}}}) :
+                    i % 9 == 0 ? f.saved_step() : f.step();
+            const auto* now = find(state, id);
+            require(now && now->mob().health == 1.f && !now->mob().hurt_time && !now->mob().death_time,
+                    std::format("{} leaves a bound creaking untouched", hazard));
+        }
+        require(hazard != "fall" || find(state, id)->position.y == 64., "the fall ends on the floor");
+    }
+}
+
+CIRCUIT_TEST("a curled armadillo survives several contacts within one hurt window") {
+    for (auto game : games) for (bool wall : {false, true}) {
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone()), place({57, 62, 8}, blocks::stone()), place({57, 63, 8}, part(f, "sand")),
+                             place(wall ? BlockPos{56, 64, 8} : BlockPos{57, 64, 8}, wall ? blocks::stone() : part(f, "cactus"))});
+        auto& actor = creature(state, EntityKind::armadillo, {wall ? 56.5 : 56.8, 64., 8.5});
+        actor.mob().no_ai = true;
+        actor.mob().health = 12.f;
+        wildlife::as<wildlife::Armadillo>(actor.mob().edit_equipped().profile).state = 2;
+        const auto id = actor.id;
+        f.open(state);
+        // A wall leaves it curled at 12 points. A cactus opens the shell, so
+        // that the next contact is stronger than the absorbed one.
+        std::vector<float> health{12.f};
+        unsigned hits{};
+        std::uint8_t window{};
+        for (int i = 0; i < 24; ++i) {
+            state = i < 4 ? f.saved_step() : f.step();
+            const auto* now = find(state, id);
+            require(now != nullptr, "alive");
+            if (now->mob().health != health.back()) health.push_back(now->mob().health);
+            hits += now->mob().hurt_time > window;
+            window = now->mob().hurt_time;
+            require(hits || now->mob().health == 12.f, "nothing before the first hit");
+            if (hits == 1 && i == 0) require(now->mob().health == 12.f, "the shell absorbs one point");
+        }
+        require(hits >= 2, std::format("each window starts with a hit: {} in {}, at {}", hits, health.size(), find(state, id)->position.x));
+        require(wall ? health.size() == 1 : health.size() > 1 && health[1] == 11.f, "the health seen on the official servers");
+    }
+}
+
+CIRCUIT_TEST("a charging wither ignores a cactus, a wall and lightning") {
+    for (auto game : games) for (const std::string_view hazard : {"cactus", "wall", "lightning"}) {
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone()), place({57, 62, 8}, blocks::stone()), place({57, 63, 8}, part(f, "sand"))});
+        auto& boss = creature(state, EntityKind::wither, feet);
+        boss.mob().health = 100.f;
+        boss.mob().no_ai = true;
+        std::get<WitherData>(boss.mob().edit_equipped().profile.data).invulnerable = 100;
+        const auto id = boss.id;
+        f.open(state);
+        if (hazard == "cactus") f.step({place({57, 64, 8}, part(f, "cactus"))});
+        if (hazard == "wall") f.step({place({56, 66, 8}, blocks::stone()), place({56, 67, 8}, blocks::stone())});
+        for (int i = 0; i < 12; ++i) {
+            state = i == 1 && hazard == "lightning" ? f.saved_step({SummonEntity{"minecraft:lightning_bolt", feet, {}}}) : f.saved_step();
+            const auto* now = find(state, id);
+            require(now && now->mob().health >= 100.f && !now->mob().hurt_time, "the charge protects it");
+        }
+    }
+}
+
+CIRCUIT_TEST("a creature set on fire late in a tick can be saved at once") {
+    // The bolt is newer than the creature and so strikes after its turn.
+    for (auto game : games)
+        for (auto kind : {EntityKind::horse, EntityKind::wolf, EntityKind::armadillo, EntityKind::hoglin, EntityKind::panda,
+                          EntityKind::camel, EntityKind::iron_golem, EntityKind::cat, EntityKind::spider, EntityKind::villager,
+                          EntityKind::zombie, EntityKind::skeleton, EntityKind::cow}) {
+            Field f(game);
+            auto state = f.step({place({56, 63, 8}, blocks::stone())});
+            const auto id = kind == EntityKind::cow ? cow(state, feet, 6000, animal::CowOrigin::walking_born).id : put(state, kind).id;
+            f.open(state);
+            f.saved_step();
+            state = f.saved_step({SummonEntity{"minecraft:lightning_bolt", feet, {}}});
+            require(!of_kind(f.trace, TraceKind::entity_spawned).empty(), "a strike");
+            for (int i = 0; i < 4; ++i) state = f.saved_step();
+            require(find(state, id) || kind == EntityKind::villager, std::format("{} survives one strike", entity_kind_name(kind)));
+        }
+}
+
+CIRCUIT_TEST("a burning arrow wounds and lights a horse") {
+    for (auto game : games) {
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone())});
+        const auto id = put(state, EntityKind::horse).id;
+        const auto whole = find(state, id)->mob().health;
+        f.open(state);
+        state = f.saved_step();
+        auto& arrow = put(state, EntityKind::arrow, {54.5, 65., 8.5});
+        arrow.velocity = {2., 0., 0.};
+        arrow.arrow().fire = 100;
+        PlayerArrow shot;
+        shot.has_origin = shot.ownerless = shot.launched = shot.recorded_air = true;
+        arrow.arrow().shot = shot;
+        f.open(state);
+        for (int i = 0; i < 3; ++i) state = f.saved_step();
+        require(find(state, id)->mob().health < whole && find(state, id)->mob().activity.arrow_fire > 80, "wounded and alight");
+    }
+}
+
+CIRCUIT_TEST("slimes and magma cubes split wherever they finish dying") {
+    for (auto game : games) for (auto kind : {EntityKind::slime, EntityKind::magma_cube})
+        for (const double height : {319., 320., 400., -80.}) {
+            Field f(game);
+            auto state = f.step();
+            auto& parent = creature(state, kind, {56.5, height, 8.5});
+            parent.mob().no_ai = parent.mob().no_gravity = true;
+            parent.mob().slime.size = 2;
+            parent.mob().health = 0.f;
+            parent.mob().death_time = 19;
+            const auto id = parent.id;
+            f.open(state);
+            state = f.saved_step();
+            const auto& all = state.level(level).entities;
+            require(!find(state, id) && all.size() >= 2 && all.size() <= 4, "two to four children replace the parent");
+            for (const auto& child : all)
+                require(child.kind == kind && child.mob().slime.size == 1 && child.position.y == height + .5 &&
+                        std::abs(child.position.x - 56.5) < .6 && std::abs(child.position.z - 8.5) < .6,
+                        "half a block above the parent, as on the official servers");
+            for (int i = 0; i < 3; ++i) f.saved_step();
+        }
+}
+
+CIRCUIT_TEST("a calf and a grown animal fly over the build limit and come back") {
+    for (auto game : games) for (bool grown : {false, true}) {
+        Field f(game);
+        auto state = f.step();
+        auto& actor = cow(state, {56.5, 319.5, 8.5}, grown ? 6000 : -24000,
+                          grown ? animal::CowOrigin::walking_born : animal::CowOrigin::born);
+        actor.velocity.y = 1.;
+        const auto id = actor.id;
+        f.open(state);
+        double top{};
+        for (int i = 0; i < 60; ++i) {
+            state = i < 30 ? f.saved_step() : f.step();
+            const auto* now = find(state, id);
+            require(now != nullptr, "still in the world");
+            top = std::max(top, now->position.y);
+        }
+        require(top > 324. && find(state, id)->position.y < 300., "a full arc through the ceiling");
+    }
+}
+
+CIRCUIT_TEST("an animal in full flight stops at the edge of the loaded columns") {
+    for (auto game : games) {
+        Field f(game);
+        auto state = f.step();
+        auto& calf = cow(state, {56.5, 100., 8.5}, -24000);
+        calf.velocity = {60., .5, 0.};
+        const auto id = calf.id;
+        f.open(state);
+        for (int i = 0; i < 4; ++i) {
+            state = f.saved_step();
+            const auto* now = find(state, id);
+            require(now && now->position.x > 56.5 && now->position.x < 112. && !now->velocity.x, "no turn in an unknown column");
+        }
+    }
+}
+
+CIRCUIT_TEST("a blast leaves an area effect cloud where it is and in a state that can be saved") {
+    for (auto game : games) for (double distance : {1., 3.}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 53; x < 62; ++x) for (int z = 6; z < 11; ++z) floor.push_back(place({x, 63, z}, part(f, "obsidian")));
+        auto state = f.step(std::move(floor));
+        auto& cloud = put(state, EntityKind::area_effect_cloud);
+        cloud.area_cloud().effects = {{0, {{1, 600}}}};
+        cloud.tick_count = cloud.area_cloud().age = 9;
+        const auto id = cloud.id;
+        f.open(state);
+        state = f.step({SummonEntity{"minecraft:tnt", {56.5 + distance, 64., 8.5}, {}, 2}});
+        for (int i = 0; i < 5; ++i) {
+            state = f.saved_step();
+            const auto* now = find(state, id);
+            require(now && now->position == feet && now->velocity == Vec3{}, "clouds have no motion");
+        }
+    }
+}
+
+CIRCUIT_TEST("a piston does not move an area effect cloud") {
+    for (auto game : games) for (const std::string_view load : {"stone", "slime_block", "honey_block"}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 52; x < 62; ++x) for (int z = 6; z < 11; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
+        floor.push_back(place({54, 64, 8}, blocks::piston(Direction::east)));
+        floor.push_back(place({55, 64, 8}, part(f, load)));
+        auto state = f.step(std::move(floor));
+        const auto id = put(state, EntityKind::area_effect_cloud, {56.3, 64., 8.5}).id;
+        auto& cloud = state.level(level).entities.back();
+        cloud.area_cloud().effects = {{0, {{1, 600}}}};
+        cloud.tick_count = cloud.area_cloud().age = 9;
+        f.open(state);
+        f.saved_step({place({54, 64, 7}, blocks::redstone_block())});
+        for (int i = 0; i < 5; ++i) {
+            state = f.saved_step();
+            const auto* now = find(state, id);
+            require(now && now->position == Vec3{56.3, 64., 8.5} && now->velocity == Vec3{}, "clouds ignore pistons");
+        }
+        require(state_at(state, {55, 64, 8}).is(BlockType::piston_head),
+                std::format("the piston has pushed its {}: {} {}", load, int(state_at(state, {55, 64, 8}).type()), int(state_at(state, {56, 64, 8}).type())));
+    }
+}
+
+CIRCUIT_TEST("many blasts in one tick keep a speed that a saved world accepts") {
+    for (auto game : games) {
+        Field f(game);
+        std::vector<CommandBody> shot{place({56, 63, 8}, part(f, "obsidian"))};
+        shot.push_back(SummonEntity{"minecraft:tnt", {56.5, 69., 8.5}, {}, 60});
+        for (int i = 0; i < 140; ++i) shot.push_back(SummonEntity{"minecraft:tnt", {56.5, 68., 8.5}, {}, 2});
+        auto state = f.step(std::move(shot));
+        double fastest{};
+        for (int i = 0; i < 5; ++i) {
+            state = f.saved_step();
+            for (const auto& e : state.level(level).entities) fastest = std::max(fastest, std::abs(e.velocity.y));
+        }
+        require(fastest > 60. && fastest <= max_entity_speed, std::format("the launch reaches the documented limit, not {}", fastest));
+    }
+}
+
+// The passenger is newer than its vehicle and so acts after it.
+CIRCUIT_TEST("a passenger that dies on its own turn stays seated until it is removed") {
+    for (auto game : games) for (auto hull : {EntityKind::boat, EntityKind::minecart})
+        for (auto kind : {EntityKind::cow, EntityKind::villager, EntityKind::zombie, EntityKind::skeleton,
+                          EntityKind::pillager, EntityKind::endermite}) {
+            Field f(game);
+            std::vector<CommandBody> floor;
+            for (int x = 54; x < 59; ++x) for (int z = 6; z < 11; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
+            auto state = f.step(std::move(floor));
+            const auto carrier = put(state, hull).id;
+            auto& rider = kind == EntityKind::cow ? cow(state, feet, -24000) : put(state, kind);
+            const auto id = rider.id;
+            if (kind == EntityKind::cow) {
+                rider.animal().injury = {9, 0, 0, true};
+                rider.animal().timers.arrow_fire = 41;
+            } else if (kind == EntityKind::endermite) {
+                rider.endermite().health = 1.f;
+                rider.endermite().activity.arrow_fire = 41;
+            } else if (rider.undead_family()) {
+                rider.undead().health = 1.f;
+                rider.undead().activity.arrow_fire = 41;
+            } else {
+                rider.hostile_mob().health = 1.f;
+                rider.hostile_mob().activity.arrow_fire = 41;
+            }
+            auto& seated = *std::ranges::find(state.level(level).entities, carrier, &Entity::id);
+            seated.vehicle_ride().edit().seats[0].creature = id;
+            for (auto& e : state.level(level).entities)
+                if (e.id == id) e.position.y += hull == EntityKind::boat ? .1875 : 0.;
+            f.open(state);
+            const auto dying = [&](const Entity& e) {
+                return kind == EntityKind::cow ? e.animal().injury.dead(e.kind) : kind == EntityKind::endermite ? !e.endermite().health :
+                       e.undead_family() ? !e.undead().health : !e.hostile_mob().health;
+            };
+            unsigned down{};
+            for (int i = 0; i < 80; ++i) {
+                state = f.step();
+                const auto* body = find(state, id);
+                if (!body) break;
+                if (!dying(*body)) continue;
+                if (down < 3 || down > 17) f.save(state);
+                ++down;
+                require(find(state, carrier)->vehicle_ride().read().seats[0].creature == id, "still aboard while it falls over");
+            }
+            f.save(state);
+            require(down >= 18 && !find(state, id) && !find(state, carrier)->vehicle_ride().read().seats[0].occupied(),
+                    std::format("{} in {}: an empty seat after the removal, {} dying ticks",
+                                entity_kind_name(kind), entity_kind_name(hull), down));
+        }
+}
+
+CIRCUIT_TEST("a seated enderman lets arrows pass and burns without teleporting") {
+    for (auto game : games) for (bool burning : {false, true}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 32; x < 80; ++x) for (int z = -16; z < 32; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
+        auto state = f.step(std::move(floor));
+        const auto carrier = put(state, EntityKind::boat).id;
+        auto& rider = creature(state, EntityKind::enderman, {feet.x, feet.y + .1875, feet.z});
+        if (burning) rider.mob().activity.arrow_fire = 90;
+        const auto id = rider.id;
+        if (!burning) {
+            auto& arrow = put(state, EntityKind::arrow, {53.5, 65.5, 8.5});
+            arrow.velocity = {2., 0., 0.};
+            PlayerArrow shot;
+            shot.has_origin = shot.ownerless = shot.launched = shot.recorded_air = true;
+            arrow.arrow().shot = shot;
+        }
+        std::ranges::find(state.level(level).entities, carrier, &Entity::id)->vehicle_ride().edit().seats[0].creature = id;
+        f.open(state);
+        const auto check = [&] {
+            require(of_kind(f.trace, TraceKind::enderman_teleport).empty() &&
+                    find(state, carrier)->vehicle_ride().read().seats[0].creature == id &&
+                    find(state, id)->position.x == feet.x && find(state, id)->position.z == feet.z, "it keeps its seat");
+        };
+        if (burning) {
+            for (int i = 0; i < 90; ++i) {
+                state = i % 9 ? f.step() : f.saved_step();
+                check();
+            }
+            require(find(state, id)->mob().health < 40.f, "the fire hurts it");
+            continue;
+        }
+        // The flight that both official servers showed, 48 blocks to the east.
+        const std::array path = f.bundle.protocol == 772
+            ? std::array{55.5, 56.199999988079071, 58.160200025844574, 60.100798081926346}
+            : std::array{55.5, 55.899999976158142, 57.860200013923645, 59.800798070005417};
+        state = f.saved_step();
+        for (const double x : path) {
+            const auto arrow = std::ranges::find(state.level(level).entities, EntityKind::arrow, &Entity::kind);
+            require(arrow != state.level(level).entities.end(), "the arrow flies on");
+            require(std::abs(arrow->position.x - x) < 1e-9, std::format("arrow at {}, not {}", arrow->position.x, x));
+            require(find(state, id)->mob().health == 40.f, "the arrow does no harm");
+            check();
+            state = f.saved_step();
+        }
+    }
+}
+
+CIRCUIT_TEST("a cow stays in its boat when a player hits it") {
+    for (auto game : games) for (bool grown : {false, true}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 50; x < 63; ++x) for (int z = 4; z < 13; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
+        floor.push_back(PlayerPresence{player, {58.5, 64., 8.5}});
+        floor.push_back(PlayerMode{player, 0});
+        auto state = f.step(std::move(floor));
+        const auto carrier = put(state, EntityKind::boat).id;
+        const auto id = cow(state, {feet.x, feet.y + .1875, feet.z}, grown ? 6000 : -24000,
+                            grown ? animal::CowOrigin::walking_born : animal::CowOrigin::born).id;
+        std::ranges::find(state.level(level).entities, carrier, &Entity::id)->vehicle_ride().edit().seats[0].creature = id;
+        f.open(state);
+        state = f.saved_step({PlayerAttackAnimal{player, id, 40, true}});
+        require(find(state, id)->animal().injury.damage, "hurt");
+        for (int i = 0; i < 12; ++i) {
+            state = f.saved_step();
+            require(find(state, carrier)->vehicle_ride().read().seats[0].creature == id &&
+                    find(state, id)->position.x == find(state, carrier)->position.x, "the seat holds the animal");
+        }
+    }
+}
+
+CIRCUIT_TEST("a piston moves a boat together with its passengers") {
+    for (auto game : games) for (bool rider : {false, true}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 52; x < 63; ++x) for (int z = 4; z < 13; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
+        floor.push_back(place({54, 64, 8}, blocks::piston(Direction::east)));
+        floor.push_back(PlayerPresence{player, {56.5, 64., 10.5}});
+        floor.push_back(PlayerMode{player, 0});
+        auto state = f.step(std::move(floor));
+        const auto carrier = put(state, EntityKind::boat, {55.9, 64., 8.5}).id;
+        if (!rider) {
+            const auto id = put(state, EntityKind::zombie, {55.9, 64.1875, 8.5}).id;
+            std::ranges::find(state.level(level).entities, carrier, &Entity::id)->vehicle_ride().edit().seats[0].creature = id;
+        }
+        f.open(state);
+        state = f.saved_step(rider ? std::vector<CommandBody>{PlayerBoat{player, carrier, PlayerBoat::Action::board}} : std::vector<CommandBody>{});
+        require(find(state, carrier)->vehicle_ride().read().seats[0].occupied(), "aboard");
+        const auto start = find(state, carrier)->position.x;
+        f.saved_step({place({54, 64, 7}, blocks::redstone_block())});
+        for (int i = 0; i < 6; ++i) state = f.saved_step();
+        require(find(state, carrier)->position.x > start + .2 && find(state, carrier)->vehicle_ride().read().seats[0].occupied(),
+                "pushed with the passenger aboard");
+    }
+}
+
+struct Ferry {
+    Field f;
+    EntityId hull;
+    Vec3 berth;
+
+    explicit Ferry(std::string_view game, rt::BlockInterpreter program = {}) : f(game) {
+        f.options.block_interpreter = std::move(program);
+        std::vector<CommandBody> floor;
+        for (int x = 52; x < 63; ++x) for (int z = 4; z < 13; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
+        floor.push_back(PlayerPresence{player, {56.5, 64., 10.5}});
+        floor.push_back(PlayerMode{player, 1});
+        auto state = f.step(std::move(floor));
+        hull = put(state, EntityKind::boat).id;
+        f.open(state);
+        f.step({PlayerBoat{player, hull, PlayerBoat::Action::board}});
+        state = f.step();
+        berth = find(state, hull)->position;
+        require(state.players.front().avatar->vehicle == hull, "aboard");
+    }
+    WorldDump leave(std::vector<CommandBody> more = {}) {
+        more.insert(more.begin(), PlayerPresence{player, f.strict->player(player)->avatar->position, false, false});
+        const auto state = f.step(std::move(more));
+        require(!state.players.front().saved_boat.empty() && state.level(level).entities.empty(), "the boat leaves with its only player");
+        return state;
+    }
+    void check(const WorldDump& state, DimensionId where) {
+        const auto& avatar = *state.players.front().avatar;
+        require(avatar.dimension == where && !avatar.vehicle.value, "the player went on without the boat");
+        const auto& there = state.level(level).entities;
+        require(there.size() == 1 && there.front().kind == EntityKind::boat && there.front().position == berth &&
+                !there.front().vehicle_ride().read().seats[0].occupied(), "the empty boat is where it was saved");
+        for (const auto& l : state.levels) require(l.dimension == level || l.entities.empty(), "and nowhere else");
+    }
+};
+
+CIRCUIT_TEST("a boat returns to the level it was saved in when the same batch takes its player away") {
+    for (auto game : games) for (auto where : {DimensionId::the_nether, DimensionId::the_end, DimensionId::overworld}) {
+        Ferry ferry(game);
+        ferry.leave();
+        ferry.f.step();
+        const PlayerTransport away{player, PlayerTransport::Mode::teleport, {100.5, 80., 0.5}};
+        const auto state = ferry.f.run(ferry.f.admit({PlayerResume{player}, away}, [&](std::size_t i) { return i ? where : level; }));
+        ferry.f.save(state);
+        ferry.check(state, where);
+        ferry.f.saved_step();
+    }
+}
+
+CIRCUIT_TEST("a command block that teleports a returning player leaves an empty boat") {
+    for (auto game : games) for (auto where : {DimensionId::the_nether, DimensionId::overworld}) {
+        Ferry ferry(game, [where](rt::BlockSource& source, const CommandMemory&) {
+            const auto done = source.apply({0, PlayerTransport{player, PlayerTransport::Mode::teleport, {100.5, 80., 0.5}}, where});
+            return command_cell::Reply{done.value, {}};
+        });
+        auto& f = ferry.f;
+        f.open(f.strict->dump());
+        const BlockPos cell{152, 64, 12};
+        const EditCommandBlock edit{player, cell, CommandBlockMode::automatic, "tp @a 100 80 0", true, false, true};
+        SetBlock put_cell{cell, part(f, "repeating_command_block").raw(), std::nullopt};
+        put_cell.command_placement = true;
+        ferry.leave();
+        // The boat's own column holds still, so that nothing tidies its seats.
+        f.step({SetCommandBlocks{true}, RemoveTicket{11}, ticket(12, {9, 0}, 1)});
+        f.step({put_cell});
+        const auto state = f.run(f.admit({PlayerResume{player}, edit}, [&](std::size_t) { return level; }));
+        f.save(state);
+        ferry.check(state, where);
+    }
+}
+} // namespace
