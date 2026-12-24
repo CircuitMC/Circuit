@@ -99,6 +99,7 @@ void Sessions::send_recipes(net::ConnId id, std::span<const std::pair<std::size_
 }
 
 void Sessions::book_start(const Player& p, Client& client, const gameplay::PlayerInventory& inventory, net::Outbox& out) {
+    parked_books_.erase(p.profile.uuid);
     auto& book = books_[p.profile.uuid];
     const auto& definitions = *config_.data->recipe_book;
     const bool restore = definitions.journal && !book.loaded;
@@ -120,6 +121,30 @@ void Sessions::book_start(const Player& p, Client& client, const gameplay::Playe
         advancement_update(p, client, out);
     } catch (const std::exception& e) {
         if (!tolerate(e, "the advancements of a player", "They are not shown.")) throw;
+    }
+}
+
+void Sessions::park_book(const protocol::Uuid& uuid) {
+    if (!has_book() || !config_.data->recipe_book->journal) return;
+    const auto it = books_.find(uuid);
+    if (it == books_.end() || !it->second.loaded) return;
+    if (auto saved = server::save_book(*config_.data->recipe_book, it->second))
+        parked_books_.insert_or_assign(uuid, ParkedBook{std::move(*saved)});
+}
+
+void Sessions::drop_saved_books(const runtime::Engine& engine) {
+    for (auto it = parked_books_.begin(); it != parked_books_.end();) {
+        const auto& [uuid, parked] = *it;
+        const bool back = online_.contains(uuid);
+        if (!back) {
+            const auto inventory = engine.player({uuid.high, uuid.low});
+            if ((inventory ? inventory->knowledge : contracts::Knowledge{}) == parked.saved) books_.erase(uuid);
+            else if (--it->second.looks) {
+                ++it;
+                continue;
+            }
+        }
+        it = parked_books_.erase(it);
     }
 }
 
