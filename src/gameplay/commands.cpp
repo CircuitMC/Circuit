@@ -324,6 +324,7 @@ Plan plan(RuleContext& ctx, const contracts::EditCommandBlock& edit) {
 
 Plan plan(RuleContext&, const contracts::PlayerTransport&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetWorldSpawn&) { return std::unexpected(ErrorCode::unknown_command); }
+Plan plan(RuleContext&, const contracts::WorldBorderChange&) { return std::unexpected(ErrorCode::unknown_command); }
 Plan plan(RuleContext&, const contracts::SetCommandBlocks&) { return std::unexpected(ErrorCode::unknown_command); }
 
 Plan plan(RuleContext& ctx, const contracts::PlayerSignUpdate& update) {

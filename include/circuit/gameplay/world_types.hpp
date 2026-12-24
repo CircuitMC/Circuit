@@ -2693,6 +2693,7 @@ struct WorldDump {
     bool command_blocks{};
     bool forced_modes{};
     std::optional<contracts::SetWorldSpawn> world_spawn{};
+    contracts::WorldBorder border{};
     // The world's weather (contracts::SetWeather), as the overworld's: only it has weather.
     Weather weather;
     // How new random sequences start (random_sequence.hpp).

@@ -461,6 +461,7 @@ std::uint16_t tag_of(const CommandBody& body) {
     if (contracts::holds_alternative<SetPlayerSpawn>(body)) return 79;
     if (contracts::holds_alternative<WaypointChange>(body)) return 302;
     if (contracts::holds_alternative<SetWorldSpawn>(body)) return 203;
+    if (contracts::holds_alternative<WorldBorderChange>(body)) return 304;
     if (contracts::holds_alternative<PlayerTransport>(body)) return 208;
     if (contracts::holds_alternative<PlayerAttack>(body)) return 55;
     if (const auto* key = contracts::get_if<PlayerSneak>(&body)) return key->held ? 58 : 66;
@@ -1918,6 +1919,15 @@ void encode_command(Writer& w, const Command& c) {
         } else if constexpr (std::is_same_v<T, SetWorldSpawn>) {
             w.pos(body.position);
             w.put(std::bit_cast<std::uint32_t>(body.angle));
+        } else if constexpr (std::is_same_v<T, WorldBorderChange>) {
+            w.put(static_cast<std::uint64_t>(body.milliseconds));
+            w.put(static_cast<std::uint8_t>(body.state.has_value()));
+            if (body.state) {
+                const auto& b = *body.state;
+                for (const double v : {b.x, b.z, b.from, b.to, b.damage, b.buffer}) w.put(std::bit_cast<std::uint64_t>(v));
+                for (const auto v : {b.duration, b.elapsed}) w.put(static_cast<std::uint64_t>(v));
+                for (const auto v : {b.warning_blocks, b.warning_seconds}) w.put(static_cast<std::uint32_t>(v));
+            }
         } else if constexpr (std::is_same_v<T, WaypointChange>) {
             w.player(body.player);
             w.put(body.entity.value);
@@ -2586,6 +2596,33 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
         if (!r.pos(body.position) || !r.get(angle)) return false;
         body.angle = std::bit_cast<float>(angle);
         c.body = body;
+        return valid_extension(c);
+    }
+    case 304: {
+        WorldBorderChange body;
+        std::uint64_t passed;
+        std::uint8_t stated;
+        if (!r.get(passed) || !r.get(stated) || stated > 1) return false;
+        body.milliseconds = static_cast<std::int64_t>(passed);
+        if (stated) {
+            auto& b = body.state.emplace();
+            for (double* v : {&b.x, &b.z, &b.from, &b.to, &b.damage, &b.buffer}) {
+                std::uint64_t bits;
+                if (!r.get(bits)) return false;
+                *v = std::bit_cast<double>(bits);
+            }
+            for (auto* v : {&b.duration, &b.elapsed}) {
+                std::uint64_t bits;
+                if (!r.get(bits)) return false;
+                *v = static_cast<std::int64_t>(bits);
+            }
+            for (auto* v : {&b.warning_blocks, &b.warning_seconds}) {
+                std::uint32_t bits;
+                if (!r.get(bits)) return false;
+                *v = static_cast<std::int32_t>(bits);
+            }
+        }
+        c.body = std::move(body);
         return valid_extension(c);
     }
     case 302: {

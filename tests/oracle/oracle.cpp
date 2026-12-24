@@ -214,6 +214,8 @@ public:
     bool command_blocks() const override { return o_.command_blocks_; }
     bool force_game_mode() const override { return o_.forced_modes_; }
     contracts::ChunkPos world_spawn_column() const override { return contracts::chunk_of(o_.shared_spawn()); }
+    contracts::BorderEdges border() const override { return bundle().rules->id == contracts::portal_rules ? contracts::edges(o_.border_, dimension()) : contracts::BorderEdges{}; }
+    const contracts::WorldBorder& world_border() const override { return o_.border_; }
     runtime::detail::BlockProgramState command_program() {
         return {*this, o_.interpreter_, o_.game_rules_, o_.day_time_, o_.weather_,
             o_.batch_->weather, o_.difficulty_, o_.default_game_mode_, o_.world_spawn_, o_.scoreboard_, o_.command_store_,
@@ -789,6 +791,8 @@ void Oracle::restore(const WorldDump& state) {
     forced_modes_ = state.forced_modes;
     if (state.world_spawn && (!extended_players || !state.world_spawn->valid())) bad("overworld spawn");
     world_spawn_ = state.world_spawn;
+    if (state.border != contracts::WorldBorder{} && (!extended_players || !state.border.valid())) bad("world border");
+    border_ = state.border;
     default_game_mode_ = state.default_game_mode;
     spawn_monsters_ = state.spawn_monsters;
     traders_ = state.traders;
@@ -1281,6 +1285,8 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
             default_game_mode_ = choice->mode;
         } else if (const auto* home = contracts::get_if<contracts::SetWorldSpawn>(&c.body)) {
             world_spawn_ = *home;
+        } else if (const auto* change = contracts::get_if<contracts::WorldBorderChange>(&c.body)) {
+            change->apply(border_);
         } else if (const auto* setting = contracts::get_if<contracts::SetCommandBlocks>(&c.body)) {
             command_blocks_ = setting->enabled;
             forced_modes_ = setting->force_modes;
@@ -2052,6 +2058,7 @@ void Oracle::run_block_entities(DimensionId level) {
             order.push_back({be.order, pos});
     std::ranges::sort(order);
     for (const auto& [o, pos] : order) {
+        if (!ctx_->border().contains(pos)) continue;
         ctx_->begin_root(Phase::block_entities, o);
         run_block_entity(*ctx_, pos);
     }
@@ -2072,6 +2079,7 @@ WorldDump Oracle::dump() const {
     d.command_blocks = command_blocks_;
     d.forced_modes = forced_modes_;
     d.world_spawn = world_spawn_;
+    d.border = border_;
     d.default_game_mode = default_game_mode_;
     d.spawn_monsters = spawn_monsters_;
     d.traders = traders_;

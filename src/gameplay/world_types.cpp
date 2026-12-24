@@ -1311,6 +1311,7 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
     if (a.default_game_mode != b.default_game_mode) return "default game mode";
     if (a.end_fight != b.end_fight) return "End fight";
     if (a.world_spawn != b.world_spawn) return "overworld spawn";
+    if (a.border != b.border) return "world border";
     if (a.command_blocks != b.command_blocks || a.forced_modes != b.forced_modes) return "command block setting";
     if (a.difficulty != b.difficulty) return std::format("difficulty {} != {}", a.difficulty, b.difficulty);
     if (a.sequence_settings != b.sequence_settings) return "random sequence settings";
@@ -1594,6 +1595,13 @@ std::uint64_t digest(const WorldDump& d) {
         h.add(std::bit_cast<std::uint32_t>(d.world_spawn->angle));
     }
     if (d.spawn_monsters) h.add(0x6d6f6e7374657273ULL);
+    if (d.border != contracts::WorldBorder{}) {
+        const auto& b = d.border;
+        h.add(0x626f72646572ULL);
+        for (const double v : {b.x, b.z, b.from, b.to, b.damage, b.buffer}) h.add(std::bit_cast<std::uint64_t>(v));
+        for (const auto v : {b.duration, b.elapsed}) h.add(static_cast<std::uint64_t>(v));
+        for (const auto v : {b.warning_blocks, b.warning_seconds}) h.add(static_cast<std::uint64_t>(static_cast<std::uint32_t>(v)));
+    }
     if (!d.schedule.empty()) {
         h.add(0x5343484544554c45ULL);
         h.add(d.schedule.entries().size());

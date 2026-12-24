@@ -52,6 +52,7 @@ bool detail::world_changed(const gameplay::WorldDump& before, const gameplay::Wo
         || before.spawn_water_ambient != after.spawn_water_ambient
         || before.end_fight != after.end_fight
         || before.default_game_mode != after.default_game_mode
+        || before.border != after.border
         || before.world_spawn != after.world_spawn || before.command_blocks != after.command_blocks
         || before.forced_modes != after.forced_modes
         || before.game_rules != after.game_rules || before.tickets != after.tickets || before.players != after.players

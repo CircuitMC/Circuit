@@ -210,6 +210,8 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
             header.default_game_mode = mode->mode;
         } else if (const auto* home = contracts::get_if<contracts::SetWorldSpawn>(&body)) {
             header.world_spawn = *home;
+        } else if (const auto* change = contracts::get_if<contracts::WorldBorderChange>(&body)) {
+            change->apply(header.border);
         } else if (const auto* setting = contracts::get_if<contracts::SetCommandBlocks>(&body)) {
             header.command_blocks = setting->enabled;
             header.forced_modes = setting->force_modes;
@@ -675,7 +677,11 @@ void StrictWorld::tick_block_entities() {
         for (const auto& [pos, be] : data->block_entities) order.emplace_back(be->order, pos);
     }
     std::ranges::sort(order);
+    // Those beyond the world border rest, each by its own position (both
+    // official servers), while blocks and entities around them go on.
+    const auto inside = border();
     for (const auto& [index, pos] : order) {
+        if (!inside.contains(pos)) continue;
         root(Phase::block_entities, index);
         gameplay::run_block_entity(*this, pos);
     }

@@ -92,6 +92,7 @@ struct Globals {
     bool daylight_cycle{};
     std::optional<std::uint8_t> default_game_mode{};
     std::optional<contracts::SetWorldSpawn> world_spawn{};
+    contracts::WorldBorder border{};
     bool operator==(const Globals&) const = default;
 };
 

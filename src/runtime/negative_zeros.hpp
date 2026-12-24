@@ -176,6 +176,7 @@ private:
     void walk(const gameplay::WorldDump& w) {
         all(w.weather.rain_level, w.weather.thunder_level);
         if (w.world_spawn) walk(w.world_spawn->angle);
+        all(w.border.x, w.border.z, w.border.from, w.border.to, w.border.damage, w.border.buffer);
         for (const auto& level : w.raids.levels) walk(level.events);
     }
 };
