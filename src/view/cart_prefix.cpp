@@ -5,6 +5,7 @@
 #include "../gameplay/boat.hpp"
 #include <circuit/gameplay/items.hpp>
 #include "sessions.hpp"
+#include "../server/server_data.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <algorithm>
 #include <bit>
@@ -60,7 +61,7 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
             body.kind != kind || body.id.value != birth.a || !body.matches_kind() || !body.supports_cart(bundle_) ||
             gameplay::entity_payload_fault(body) || birth.c != std::to_underlying(kind) ||
             birth.b != gameplay::entity_payload(body) || !within_border(body.position) ||
-            !bundle_.shape(level).contains_position_y(body.position.y) || birth.pos != block_of(body.position) ||
+            !std::isfinite(body.position.y) || birth.pos != block_of(body.position) ||
             !finite(body.velocity) || body.tick_count || body.returns ||
             !same(events[1], entity_spawn_position, body.position) ||
             !same(events[2], entity_spawn_velocity, body.velocity) ||
@@ -234,8 +235,11 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
         const auto& body = spawn(Kind::minecart);
         const auto pos = hand->pos;
         const auto& load = body.minecart().load;
+        // Rails hold a cart higher with the minecart improvements.
+        const bool improved = config_.data && config_.data->game && config_.data->game->minecart_improvements;
+        const auto rest = improved ? pos.y + .1 : pos.y + .0625;
         if (body.position.x != pos.x + .5 || body.position.z != pos.z + .5 ||
-            (body.position.y != pos.y + .0625 && body.position.y != pos.y + .5625) ||
+            (body.position.y != rest && body.position.y != rest + .5) ||
             body.velocity != Vec3{} || (load && (load->disabled || load->reversed || load->hurt || load->damage ||
             load->type == gameplay::CartType::spawner))) invalid_cart();
         const auto item = load.type() == gameplay::CartType::command ? CartItem::command :
@@ -407,7 +411,7 @@ void Sessions::check_carts(const runtime::CommandPrefix& receipt, const CartUpda
         const auto it = expected.find(target);
         if (it == expected.end() || body.id != target.second || !body.matches_kind() ||
             gameplay::entity_payload_fault(body) || !within_border(body.position) ||
-            !bundle_.shape(target.first).contains_position_y(body.position.y) || !finite(body.velocity)) invalid_cart();
+            !std::isfinite(body.position.y) || !finite(body.velocity)) invalid_cart();
         const auto& check = it->second;
         if (gameplay::detail::mounts::rideable(body.kind)) {
             const auto passengers = gameplay::detail::mounts::passengers(body);

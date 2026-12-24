@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "structure_overlay.hpp"
+#include "generation_guard.hpp"
 #include "structure_hut.hpp"
 #include <circuit/gameplay/world_types.hpp>
 #include <mutex>
@@ -107,7 +108,7 @@ Terrain::Handle overlay_structures(const contracts::VersionBundle& version, Terr
             objects.erase(contracts::BlockPos{origin.x + change.cell % 16, origin.y + change.cell / 256,
                                               origin.z + change.cell / 16 % 16});
     };
-    return Terrain::with_features(version, std::move(ground), std::move(palette), std::move(sample),
+    return guarded_features(version, std::move(ground), std::move(palette), std::move(sample),
                                   {}, std::move(replace), std::move(residents));
 }
 } // namespace circuit::server

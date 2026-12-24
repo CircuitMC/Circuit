@@ -1310,7 +1310,8 @@ void Sessions::commit_prefix(std::span<const Command> admitted, const runtime::C
                         const EntityView::Target target{command.dimension, item.id};
                         if (!e.a || e.a != item.id.value || e.b != gameplay::entity_payload(item) ||
                             e.c != std::to_underlying(item.kind) || block_of(item.position) != e.pos ||
-                            (item.kind != gameplay::EntityKind::item && item.kind != gameplay::EntityKind::experience_orb) ||
+                            (item.kind != gameplay::EntityKind::item && item.kind != gameplay::EntityKind::experience_orb &&
+                             item.kind != gameplay::EntityKind::parrot) || // From a shoulder.
                             (prefix_ && prefix_->snapshot.spawned.contains(target)) || !spawned.emplace(target, item).second)
                             fail();
                         notice.drops.push_back(item);

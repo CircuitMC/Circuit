@@ -6,5 +6,6 @@ namespace circuit::gameplay::detail::creaking {
 bool bound(const Entity&);
 bool still(const Entity&);
 bool attend(RuleContext&, Entity&, HostileProfile);
-bool recoil(RuleContext&, EntityId);
+// blow is the third value of creaking_recoil. False if the body takes no hit now.
+bool recoil(RuleContext&, EntityId, std::uint64_t blow = 0);
 } // namespace circuit::gameplay::detail::creaking

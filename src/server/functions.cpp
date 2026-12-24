@@ -34,6 +34,7 @@
 #include <circuit/gameplay/trial_cell.hpp>
 #include "structure_template.hpp"
 #include <circuit/contracts/text.hpp>
+#include <circuit/protocol/nbt_text.hpp>
 #include <circuit/gameplay/spawner.hpp>
 #include <circuit/gameplay/jukebox.hpp>
 #include <circuit/gameplay/decorated_pot.hpp>
@@ -201,7 +202,7 @@ std::optional<PassiveSpawner> parse_spawner(std::string_view input) {
         auto value = field.substr(colon + 1);
         if (key == "SpawnData") {
             constexpr std::string_view start = "{entity:{id:\"";
-            if (entity || !value.starts_with(start) || !value.ends_with("\"}}")) return {};
+            if (entity || value.size() < start.size() + 3 || !value.starts_with(start) || !value.ends_with("\"}}")) return {};
             value.remove_prefix(start.size());
             value.remove_suffix(3);
             if (!gameplay::set_spawner_target(result, value)) return {};
@@ -895,6 +896,8 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
                                                 CommandSource::ItemError* error = nullptr, bool expanded = false) {
     Step step;
     if (args.empty()) return std::unexpected("empty command");
+    // Any part of the text can become one NBT string.
+    if (!protocol::nbt::encodable(text)) return std::unexpected("command too long");
     // A redirected execute continues with the same frame and authority.
     // Flatten it here so all modifiers and the leaf are still validated
     // before an empty branch can skip any part of the command.
