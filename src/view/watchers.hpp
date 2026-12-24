@@ -36,6 +36,10 @@ public:
     // the environmental packets, ahead of this tick's normal publish.
     void send_center(net::ConnId id, net::Outbox& out);
     void resend(net::ConnId id);
+    // Send chunks at the rate the clients report, and wait for their
+    // reports. Peers that never report would stop after one batch.
+    void pace() { paced_ = true; }
+    void received(net::ConnId id, float chunks);
     void leave(net::ConnId id);
 
     // Initial entity candidates come from exactly the snapshots sent to
@@ -66,6 +70,11 @@ private:
         // Exhausted cameras wait for movement, a resend or a generation change.
         std::optional<std::size_t> next{0};
         std::set<contracts::ChunkKey> known{};
+        // Recorded on both official servers: nine chunks first, then what
+        // the client asks for, with ten batches under way at most and only
+        // one before the first report.
+        float rate{9}, quota{};
+        int waiting{}, allowed{1};
     };
 
     // A missing column has no generation. Its subscribers wait for a
@@ -96,6 +105,7 @@ private:
     ChunkProjection projection_;
     std::vector<std::vector<contracts::ChunkPos>> offsets_;
     std::size_t soft_limit_;
+    bool paced_{};
     std::optional<contracts::Tick> published_;
     std::map<std::pair<std::uint16_t, std::uint32_t>, std::uint32_t> latest_;
     std::map<net::ConnId, Observer> observers_;

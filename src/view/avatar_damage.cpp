@@ -485,9 +485,13 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
     text.set("with", std::move(with));
     const auto key = splash ? "indirectMagic" : keys[static_cast<unsigned>(harm)];
     text.set("translate", Tag::string(fell ? "death.fell.accident.generic" : std::string("death.attack.") + key));
-    out.send(p.id, wire_.combat_kill(p.number, text));
+    // Teams hide the message from the chat only, the rule also from the
+    // victim's screen.
+    const bool shown = config_.chunk_projection != ChunkProjection::current || rule_set("showDeathMessages");
+    out.send(p.id, wire_.combat_kill(p.number, shown ? text : Tag::string("")));
     const auto chat = wire_.system_chat(text);
     for (const auto& [id, _] : clients_) {
+        if (!shown) break;
         if (scores_) {
             const auto recipient = players_.find(id);
             if (recipient == players_.end() ||

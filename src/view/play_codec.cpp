@@ -59,7 +59,7 @@ void spawn_info(Writer& w, const Wire::JoinGame& j) {
 
 Bytes Wire::join_game(const JoinGame& j) const {
     Writer w;
-    w.i32(j.entity_id).boolean(false);           // hardcore
+    w.i32(j.entity_id).boolean(j.hardcore);
     if (j.dimensions.empty() || j.dimensions.size() > contracts::dimension_count ||
         std::ranges::find(j.dimensions, j.dimension) == j.dimensions.end())
         throw std::invalid_argument("login requires the current world in its dimension list");
@@ -73,7 +73,7 @@ Bytes Wire::join_game(const JoinGame& j) const {
         w.string(key);
     }
     w.varint(j.max_players).varint(j.view_distance).varint(j.simulation_distance);
-    w.boolean(false).boolean(true).boolean(false); // reduced debug info, respawn screen, limited crafting
+    w.boolean(j.reduced_debug_info).boolean(j.respawn_screen).boolean(j.limited_crafting);
     spawn_info(w, j);
     w.boolean(j.secure_chat);
     return packet(id_->login, w);
@@ -111,6 +111,9 @@ Bytes Wire::damage_event(std::int32_t entity_id, std::int32_t damage_type, std::
 }
 Bytes Wire::hurt_animation(std::int32_t entity_id, float angle) const {
     return packet(id_->hurt_animation, Writer().varint(entity_id).f32(angle));
+}
+Bytes Wire::block_destruction(std::int32_t digger, WirePosition at, std::int32_t stage) const {
+    return packet(id_->block_destruction, Writer().varint(digger).position(at).u8(static_cast<std::uint8_t>(stage)));
 }
 Bytes Wire::particles(Particle particle, Vec3 at, Vec3 offset, float speed, std::int32_t count) const {
     // Particle type ids of each protocol (PrismarineJS minecraft-data

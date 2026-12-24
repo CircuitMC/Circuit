@@ -62,6 +62,18 @@ std::expected<std::int32_t, Tag> boolean(std::string_view input, std::size_t& cu
 }
 } // namespace
 
+bool Sessions::rule_set(std::string_view name) const {
+    return bundle_.schema.game_rule(name) && gameplay::game_rule_value(bundle_, game_rules_, name);
+}
+
+void Sessions::announce_rule(const contracts::SetGameRule& rule, net::Outbox& out) {
+    if (config_.chunk_projection != ChunkProjection::current) return;
+    if (rule.name == "doImmediateRespawn") broadcast(wire_.game_event(11, rule.value ? 1.f : 0.f), out);
+    else if (rule.name == "doLimitedCrafting") broadcast(wire_.game_event(12, rule.value ? 1.f : 0.f), out);
+    else if (rule.name == "reducedDebugInfo")
+        for (const auto& [id, p] : players_) out.send(id, wire_.entity_event(p.number, rule.value ? 22 : 23));
+}
+
 void Sessions::gamerule_command(const Player& sender, std::string_view input, net::Outbox& out) {
     auto cursor = std::string_view("gamerule").size();
     const auto send = [&](const Tag& message) { out.send(sender.id, wire_.system_chat(message)); };
@@ -116,6 +128,7 @@ void Sessions::gamerule_command(const Player& sender, std::string_view input, ne
     gameplay::set_game_rule(bundle_, game_rules_, set);
     if (name == "doDaylightCycle") daylight_ = *value != 0;
     if (config_.use_spawn_radius && name == "spawnRadius") spawn_radius_ = *value;
+    announce_rule(set, out);
     send(translated("commands.gamerule.set", strings({name, text(*value)})));
 }
 } // namespace circuit::view

@@ -392,6 +392,19 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             return;
         }
     }
+    if (const auto* request = std::get_if<input::ModeRequest>(&intent)) {
+        // The menu runs the command for those who may use it. Nobody else
+        // gets an answer.
+        static constexpr std::string_view names[]{"survival", "creative", "adventure", "spectator"};
+        if (current_roster(p) && (config_.allow_local_commands || config_.access) && permission(p) >= 2)
+            local_command(p, "gamemode " + std::string(names[request->mode]), out, engine);
+        return;
+    }
+    if (const auto* target = std::get_if<input::Pick>(&intent)) {
+        const bool near = !target->block || allowed(block(*target->block));
+        if (current_roster(p) && !pending && near) pick(p, *target, engine, out);
+        return;
+    }
     if (p.profile.game_mode == 3 && spectator_action(p, intent, engine, out)) return;
     if (avatars() && avatar_action(p, intent, out, engine)) return;
     if (menu_action(p, intent, pending, out) || book_action(p, intent, out)) return;
@@ -497,7 +510,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         }
         client.acknowledgements.push_back(dig->sequence);
         const auto at = block(dig->pos);
-        if (dig->status == 1) client.digging.reset();
+        if (dig->status == 1 && reachable(p, at)) cancel_dig(p, at, out);
         if (dig->status != 0 && dig->status != 2) return;
         if (!allowed(at)) {
             correct(engine, out, id, at);
@@ -517,14 +530,18 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             }
             if (dig->status == 0) {
                 client.digging = Client::Dig{level, at, engine.time()};
-                if (*progress < 1) return;
+                if (*progress < 1) {
+                    client.digging->stage = dig_stage_after(*progress, 1);
+                    dig_stage(p, at, client.digging->stage, out);
+                    return;
+                }
             } else if (!client.digging || client.digging->dimension != level || client.digging->at != at) {
                 correct(engine, out, id, at);
                 return;
             } else if (*progress * static_cast<float>(engine.time() - client.digging->start + 1) < 0.7f) {
                 client.digging->delayed = true;
                 return;
-            }
+            } else dig_stage(p, at, -1, out);
             client.digging.reset();
         }
         admit(PlayerBreak{p.key(), at, !creative, hand}, {id, {at}}, mined);
@@ -942,6 +959,8 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
             } else if (commands_.can_admit(1) && *progress * static_cast<float>(engine.time() - request->start + 1) >= 1) {
                 const auto hand = static_cast<std::uint8_t>(hotbar_first + p.held);
                 admit(PlayerBreak{p.key(), at, true, hand}, {id, {at}}, *state);
+                const auto stage = dig_stage_after(*progress, engine.time() - request->start + 1);
+                if (stage != request->stage) dug_.push_back({id, at, stage});
                 request.reset();
             }
         }

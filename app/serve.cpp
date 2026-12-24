@@ -102,6 +102,7 @@ void serve(const Config& config, bool read_console) {
         .difficulty = config.difficulty,
         .hide_online_players = config.hide_online_players,
         .query_enabled = config.enable_query,
+        .chunk_feedback = true,
         .flat_biome = world.flat_biome(),
         .void_preset = world.void_preset(),
         .biomes = world.biomes(),

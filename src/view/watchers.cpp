@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "watchers.hpp"
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <stdexcept>
 #include <utility>
@@ -199,8 +200,14 @@ void ChunkWatchers::send_batch(Observer& observer, const runtime::Engine& engine
     const auto [dimension, center] = observer.center;
     const auto& offsets = offsets_for(observer);
     auto next = *observer.next;
-    int count = 0;
-    while (next < offsets.size() && count < batch_limit) {
+    int count = 0, limit = batch_limit;
+    if (paced_) {
+        if (observer.waiting >= observer.allowed) return;
+        observer.quota = std::min(observer.quota + observer.rate, std::max(1.f, observer.rate));
+        if (observer.quota < 1) return;
+        limit = static_cast<int>(observer.quota);
+    }
+    while (next < offsets.size() && count < limit) {
         const auto delta = offsets[next++];
         const ChunkPos pos{center.x + delta.x, center.z + delta.z};
         const ChunkKey key{dimension, pos};
@@ -233,7 +240,20 @@ void ChunkWatchers::send_batch(Observer& observer, const runtime::Engine& engine
     }
     if (next == offsets.size()) observer.next.reset();
     else observer.next = projection_ == ChunkProjection::first_generation ? 0 : next;
-    if (count) out.send(id, wire_.chunk_batch_finished(count));
+    if (!count) return;
+    out.send(id, wire_.chunk_batch_finished(count));
+    observer.quota -= static_cast<float>(count);
+    ++observer.waiting;
+}
+
+void ChunkWatchers::received(ConnId id, float chunks) {
+    const auto it = observers_.find(id);
+    if (it == observers_.end()) return;
+    auto& observer = it->second;
+    observer.allowed = 10;
+    observer.rate = std::isnan(chunks) ? 0.f : std::clamp(chunks, 0.f, 64.f);
+    if (observer.waiting) --observer.waiting;
+    if (!observer.waiting) observer.quota = std::max(observer.quota, 1.f);
 }
 
 void ChunkWatchers::send_center(net::ConnId id, net::Outbox& out) {

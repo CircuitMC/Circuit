@@ -69,6 +69,9 @@ public:
         bool query_enabled{};
         // Set explicitly when playing a first-generation recording.
         ChunkProjection chunk_projection{ChunkProjection::current};
+        // Let clients set the pace of their chunks. Synthetic peers that do
+        // not answer the batches leave this off.
+        bool chunk_feedback{};
         // Wire-input playback can supply a fixed seed. Player histories
         // carry each wear stream. Earlier histories retain the decision.
         std::optional<std::uint64_t> tool_seed{};
@@ -529,6 +532,7 @@ private:
             contracts::BlockPos at;
             contracts::Tick start;
             bool delayed{};
+            std::int32_t stage{-1}; // last shown to the others
         };
         std::optional<Dig> digging{};
         std::array<contracts::ItemStack, contracts::player_slots> items{};
@@ -709,6 +713,10 @@ private:
     using ForcedColumns = std::map<contracts::ChunkPos, std::vector<std::uint32_t>, ForcedOrder>;
     std::array<ForcedColumns, contracts::dimension_count> forced_;
     void gamerule_command(const Player&, std::string_view input, net::Outbox&);
+    [[nodiscard]] bool rule_set(std::string_view name) const;
+    // Clients keep their own copy of three rules. Every write tells them,
+    // also one that changes nothing.
+    void announce_rule(const contracts::SetGameRule&, net::Outbox&);
     void calendar_command(const Player&, const std::vector<std::string_view>&, net::Outbox&, const runtime::Engine&);
     void clock_sync(const runtime::Engine&, net::Outbox&);
     void weather(const runtime::Engine&, net::Outbox&);
@@ -734,6 +742,19 @@ private:
     // No value means the tool cannot mine this block. Zero progress
     // still represents a permitted attempt on an unbreakable state.
     std::optional<float> dig_progress(const Player&, gameplay::BlockState, const runtime::Engine&);
+    void dig_stage(const Player&, contracts::BlockPos, std::int32_t stage, net::Outbox&);
+    // `turns` counts the tick of the start as one.
+    [[nodiscard]] static std::int32_t dig_stage_after(float progress, contracts::Tick turns);
+    void dig_stages(const runtime::Engine&, net::Outbox&);
+    void cancel_dig(const Player&, contracts::BlockPos, net::Outbox&);
+    // The middle mouse button (pick.cpp).
+    void pick(Player&, const server::intent::Pick&, const runtime::Engine&, net::Outbox&);
+    void take_pick(Player&, contracts::ItemStack, const runtime::Engine&, net::Outbox&);
+    [[nodiscard]] contracts::ItemStack block_pick(const Player&, contracts::BlockPos, bool data, const runtime::Engine&);
+    [[nodiscard]] contracts::ItemStack entity_pick(const Player&, std::int32_t number, const runtime::Engine&) const;
+    // Finished by the server itself during this tick's preparation.
+    struct DugBlock { net::ConnId digger; contracts::BlockPos at; std::int32_t stage; };
+    std::vector<DugBlock> dug_{};
     void handle(std::uint64_t arrival, Player& p, const server::Intent& intent, net::Outbox& out,
                 const runtime::Engine& engine, const Dispatch& fallback);
     void admit(contracts::CommandBody body, Action&& action, std::optional<gameplay::BlockState> mined = {});

@@ -387,7 +387,8 @@ std::uint8_t Sessions::publish_mode(Player& p, std::uint8_t mode, net::Outbox& o
     p.profile.game_mode = mode;
     if (hidden != (mode == 3)) moved_.insert(p.id);
     auto& client = clients_.at(p.id);
-    client.digging.reset();
+    // Watchers keep seeing a dig that a change of mode interrupts.
+    if (mode == 3 || (client.digging && client.digging->delayed)) client.digging.reset();
     client.sprinting = false;
     if (client.avatar && (mode == 1 || mode == 3)) {
         client.avatar->flight = {};
@@ -837,6 +838,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 if (const auto* rule = std::get_if<SetGameRule>(&update.value)) {
                     if (update.admission) {
                         gameplay::set_game_rule(bundle_, game_rules_, *rule);
+                        announce_rule(*rule, out);
                         if (rule->name == "doDaylightCycle") daylight_ = rule->value != 0;
                         if (config_.use_spawn_radius && rule->name == "spawnRadius") spawn_radius_ = rule->value;
                     }
@@ -1133,7 +1135,6 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         if (!relocate_camera(p, to)) return;
         if (stationary) view_.move(p.id, {p.dimension, to, p.view_distance, config_.tracking_distance});
         auto& c = clients_.at(p.id);
-        c.digging.reset();
         c.hit.reset();
         c.pending_camera.reset();
         if (c.camera) {

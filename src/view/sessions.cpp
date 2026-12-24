@@ -85,6 +85,7 @@ Sessions::Sessions(const VersionBundle& bundle, Config config, CommandQueue& com
       dimension_type_(server::registry_index(config_.data ? config_.data->registries : *server::synced_registries(bundle.protocol),
                                              "minecraft:dimension_type", "minecraft:overworld").value()),
       next_ticket_(config_.first_ticket) {
+    if (config_.chunk_feedback) view_.pace_chunks();
     if (config_.keep_alive_interval.count() <= 0 || config_.keep_alive_timeout.count() <= 0 ||
         (difficulty_ && *difficulty_ > max_difficulty) ||
         (config_.verified_only && config_.allow_local_commands) ||
@@ -421,7 +422,13 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         p.presence_dirty = false;
     }
 
-    out.send(id, wire_.join_game(player_level(bundle_, config_, dimension_type_, p, saved ? &*saved : nullptr)));
+    auto login = player_level(bundle_, config_, dimension_type_, p, saved ? &*saved : nullptr);
+    if (config_.chunk_projection == ChunkProjection::current) {
+        login.reduced_debug_info = rule_set("reducedDebugInfo");
+        login.respawn_screen = !rule_set("doImmediateRespawn");
+        login.limited_crafting = rule_set("doLimitedCrafting");
+    }
+    out.send(id, wire_.join_game(login));
     // Deliver the new player's identity before introducing the body to
     // clients already tracking its column.
     if (avatars() && !players_.empty()) out.flush();
@@ -671,7 +678,8 @@ void Sessions::report_move(Player& p, const server::intent::Move& move, const ru
             if (!state) return {};
             return gameplay::physics::collision_boxes(*state, bundle_.schema.content_release);
         };
-        if (gameplay::player::refuses(from, c.motion->position, pose.id(), shapes)) c.withheld.push_back(move);
+        const auto furthest = gameplay::player::furthest_move(bundle_, from, [&](std::string_view name) { return rule_set(name); });
+        if (gameplay::player::refuses(from, c.motion->position, pose.id(), shapes, furthest)) c.withheld.push_back(move);
     } else if (!c.withheld.empty()) c.withheld.push_back(move);
     if (!c.withheld.empty()) return;
     c.departure = c.motion ? Client::Departure{c.motion->position, c.motion->on_ground}
@@ -941,7 +949,6 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                 }
                 p.presence_dirty = false;
                 c.motion.reset();
-                c.digging.reset();
                 c.hit.reset();
                 c.pending_camera.reset();
                 if (c.camera) {
@@ -1300,6 +1307,10 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         // observes the last move. Only the later correction can unlock play.
         if (clients_.at(event.from).awaiting_resume) return;
         if (confirmation->id == clients_.at(event.from).teleport) p.awaiting_position = false;
+        return;
+    }
+    if (const auto* rate = std::get_if<server::intent::ChunkRate>(&intent)) {
+        view_.received_chunks(event.from, rate->chunks);
         return;
     }
     if (const auto* settings = std::get_if<server::intent::ClientInformation>(&intent)) {

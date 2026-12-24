@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
 #include "../support/engine_under_test.hpp"
+#include <circuit/gameplay/player.hpp>
+#include <cmath>
 
 namespace circuit::test::avatar {
 namespace {
@@ -93,6 +95,37 @@ CIRCUIT_TEST("a wall placed earlier in the turn still refuses the move into it")
         h.tick();
         require(h.corrections() == std::vector<Bytes>{h.wire.player_position(2, {1, 0, 0.5}, 0, 0)} && h.x() == 1,
                 "the receipt of the refused move brings the correction");
+    }
+}
+
+// Recorded on both official servers (movement, too quickly).
+CIRCUIT_TEST("two game rules lift the limit on the length of a move") {
+    for (const auto version : versions) {
+        const auto run = [&](std::string_view rule, double x) {
+            Host h(version, portal_rules, nullptr, 0, true);
+            h.join();
+            h.tick();
+            if (!rule.empty()) h.command("gamerule " + std::string(rule) + " true");
+            h.tick();
+            h.selected({});
+            h.input(h.play("move_player_pos").f64(x).f64(0).f64(.5).u8(1).take());
+            h.tick();
+            const bool moved = h.engine->player(player)->avatar->position.x == x;
+            require(h.selected({h.packet("player_position")}).empty() == moved, "corrected exactly when refused");
+            return moved;
+        };
+        require(run("", 10.5) && !run("", 10.51), "ten blocks");
+        require(run("disablePlayerMovementCheck", 20.5) && !run("disableElytraMovementCheck", 20.5), "walking needs the first rule");
+
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        PlayerAvatar body;
+        const auto limit = [&](std::string_view on) {
+            return gameplay::player::furthest_move(bundle, body, [&](std::string_view name) { return name == on; });
+        };
+        require(limit("") == 100, "on foot");
+        body.glide.emplace();
+        require(limit("") == 300 && std::isinf(limit("disableElytraMovementCheck")) &&
+                    std::isinf(limit("disablePlayerMovementCheck")), "gliding");
     }
 }
 } // namespace circuit::test::avatar
