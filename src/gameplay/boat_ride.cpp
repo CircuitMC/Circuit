@@ -518,7 +518,7 @@ void passengers(RuleContext& ctx, EntityId id, bool underwater, bool land) {
     if (underwater || saved.read().seats[0].player != PlayerKey{} ||
         saved.read().seats[payload.chest() ? 0 : 1].occupied()) return;
     const auto box = entity_box(*hull).inflate(.2, -.01, .2);
-    for (const auto candidate : by_section(ctx, entities_intersecting(ctx, box))) {
+    for (const auto candidate : entities_in_section_order(ctx, entities_intersecting(ctx, box), true)) {
         if (candidate == id || ctx.vehicle_of(candidate).value) continue;
         const auto* other = ctx.peek_entity(candidate);
         if (!other || other->returns || other->leash() || !can_carry(*other)) continue;

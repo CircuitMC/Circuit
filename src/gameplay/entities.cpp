@@ -887,14 +887,10 @@ physics::Aabb entity_box(const Entity& e) {
     return physics::box_at(e.position, d.width, d.height);
 }
 
-std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids) {
-    // Force responses are outside the stationary timer model. Keep the
+std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids, bool animals) {
+    // Most force responses are outside the stationary timer model. Keep the
     // full geometry in read-only queries, including the adult bounds.
-    std::erase_if(ids, [&](EntityId id) { return animal_species(ctx.peek_entity(id)->kind).has_value(); });
-    return by_section(ctx, std::move(ids));
-}
-
-std::vector<EntityId> by_section(RuleContext& ctx, std::vector<EntityId> ids) {
+    if (!animals) std::erase_if(ids, [&](EntityId id) { return animal_species(ctx.peek_entity(id)->kind).has_value(); });
     // Sections by chunk x (ascending), then chunk z and section y as the
     // target versions key them: in 22 and 20 bits, so that negative ones
     // come after positive ones (tnt_items, tnt_entity_order).
