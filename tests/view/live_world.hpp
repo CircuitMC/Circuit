@@ -70,6 +70,7 @@ struct Live {
         world = std::make_unique<app::World>(config, *data, mode);
         view::Sessions::Config options{4, 2, 1, 64, world->next_ticket(), [](const auto&) { return middle; }, 1};
         options.data = data;
+        options.template_file = [this](std::string_view name) { return world->template_file(name); };
         const auto menu = view::operator_menu(config.bundle(), 2, true, true, {.recipes = bool(data->recipe_book), .items = true,
             .give = true, .data = true, .player_data = true, .storage = true, .entity_data = true});
         options.allow_local_commands = options.command_blocks = true;
