@@ -144,6 +144,7 @@ public:
     std::vector<StorageUpdate> storage_updates;
     gameplay::StorageWriter store_number{};
     BlockInterpreter block_interpreter{};
+    gameplay::WorldGenerator::Handle world_generator{};
     const gameplay::StructurePrograms structure_programs;
     gameplay::PlacementBudget placement_budget{};
     std::vector<PlacementUpdate> placement_updates;
@@ -278,6 +279,7 @@ private:
 
     Tick now() const override;
     std::string_view biome_at(BlockPos pos) const override;
+    const gameplay::WorldGenerator* generator() const noexcept override { return world_generator.get(); }
     BlockState load_block(BlockPos pos) override;
     void write_block(BlockPos pos, BlockState state) override;
     std::int32_t game_rule(std::string_view name) override;

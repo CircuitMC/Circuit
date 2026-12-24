@@ -22,6 +22,7 @@ namespace circuit::gameplay {
 class StructureWindow;
 class Scoreboard;
 struct BiomeWeather;
+class WorldGenerator;
 using contracts::TraceKind;
 
 [[nodiscard]] inline bool arrow_shooter(const Entity& e) noexcept {
@@ -137,6 +138,9 @@ public:
     // Read the biome at a block without loading or generating a stored
     // column. The returned name is borrowed until the next mutation.
     [[nodiscard]] virtual std::string_view biome_at(BlockPos) const { return {}; }
+    // Places features, jigsaws and structures of the data packs in a live level
+    // (world_generator.hpp). Null in a world without that service.
+    [[nodiscard]] virtual const WorldGenerator* generator() const noexcept { return nullptr; }
     // Flat and empty Overworld generators use the first level above the minimum.
     [[nodiscard]] virtual bool has_spawn_costs() const noexcept { return false; }
     // A present pool overrides just one category. Terrain still owns the cost of a spawn.

@@ -148,6 +148,7 @@ public:
         return o_.overworld_weather(biome);
     }
     std::int32_t overworld_sea_level() const noexcept override { return o_.overworld_sea_level(); }
+    const gameplay::WorldGenerator* generator() const noexcept override { return o_.generator_.get(); }
     std::string_view biome_at(BlockPos pos) const override {
         return o_.biome_at(dimension(), pos);
     }
