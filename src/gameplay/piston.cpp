@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "boat.hpp"
 #include <map>
 #include <circuit/gameplay/physics.hpp>
 #include <algorithm>
@@ -415,6 +416,7 @@ void piston_move(RuleContext& ctx, EntityId id, Vec3 push) {
     const auto to = contracts::chunk_of(contracts::block_of(p));
     if (from != to) ctx.record(TraceKind::entity_changed_chunk, contracts::block_of(p), id.value, contracts::pack_chunk(from), contracts::pack_chunk(to));
     ctx.relocate_entity(id, p);
+    boats::moved(ctx, id);
 }
 
 // Entities in the space the moving block sweeps through this step are

@@ -56,6 +56,7 @@ std::optional<Vec3> choose(RuleContext& ctx, Vec3 feet, LevelRandom& random, std
 bool relocate(RuleContext& ctx, EntityId id, std::optional<Vec3> toward, unsigned attempts) {
     auto* actor = ctx.entity(id);
     if (!actor || actor->kind != EntityKind::enderman || !actor->mob().health) return false;
+    if (ctx.vehicle_of(id).value) return false;
     auto random = own_random(*actor);
     const auto feet = actor->position;
     const auto silent = actor->mob().silent;
@@ -88,6 +89,8 @@ Dodge projectile(RuleContext& ctx, EntityId id) {
     const auto* actor = ctx.peek_entity(id);
     if (!actor || actor->kind != EntityKind::enderman) return Dodge::ordinary;
     if (!actor->mob().health || actor->mob().invulnerable) return Dodge::stopped;
+    // A projectile passes through a seated one, which stays where it is.
+    if (ctx.vehicle_of(id).value) return Dodge::escaped;
     return relocate(ctx, id, {}, 64) ? Dodge::escaped : Dodge::stopped;
 }
 

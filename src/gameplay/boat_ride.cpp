@@ -42,17 +42,25 @@ Vec3 rider_feet(const Entity& boat) {
     return feet;
 }
 
-bool can_carry(const Entity& passenger, bool rail = false) {
+// A dying passenger keeps its seat for the nineteen ticks until it is
+// removed (both official servers).
+bool can_sit(const Entity& passenger, bool rail = false) {
     if (passenger.jockey().value) return false;
     // A boat only takes creatures narrower than its own collision box.
     if (mounts::rideable(passenger.kind) && mounts::passengers(passenger)[0] != PlayerKey{}) return false;
+    if (animal_species(passenger.kind) || passenger.kind == EntityKind::endermite || passenger.undead_family())
+        return true;
+    if (!passenger.has_ground_body() || passenger.kind == EntityKind::warden) return false;
+    const auto box = entity_box(passenger);
+    return rail || box.max_x - box.min_x < 1.375;
+}
+
+bool can_carry(const Entity& passenger, bool rail = false) {
+    if (!can_sit(passenger, rail)) return false;
     if (animal_species(passenger.kind)) return !passenger.animal().injury.dead(passenger.kind);
     if (passenger.kind == EntityKind::endermite) return passenger.endermite().health > 0;
     if (passenger.undead_family()) return passenger.undead().health > 0;
-    if (!passenger.has_ground_body() || passenger.hostile_mob().health <= 0 ||
-        passenger.kind == EntityKind::warden) return false;
-    const auto box = entity_box(passenger);
-    return rail || box.max_x - box.min_x < 1.375;
+    return passenger.hostile_mob().health > 0;
 }
 
 bool fits(RuleContext& ctx, const physics::Aabb& box) {
@@ -182,7 +190,7 @@ void sync(RuleContext& ctx, Entity& boat) {
         const auto& seat = seats[i];
         if (seat.creature.value) {
             const auto* body = ctx.peek_entity(seat.creature);
-            if (!body || !can_carry(*body, boat.kind == EntityKind::minecart)) {
+            if (!body || !can_sit(*body, boat.kind == EntityKind::minecart)) {
                 unseat(ctx, boat, i, false);
                 continue;
             }
@@ -303,7 +311,7 @@ void follow(RuleContext& ctx, EntityId passenger) {
     const bool horseman = hull->jockey() == passenger;
     if (!horseman && !hull->is_vehicle()) return;
     if (horseman ? !mounts::adult(*hull) || !mounts::valid_jockey(*hull, *body) :
-                    !can_carry(*body, hull->kind == EntityKind::minecart)) return removed(ctx, passenger);
+                    !can_sit(*body, hull->kind == EntityKind::minecart)) return removed(ctx, passenger);
     const auto from = chunk_of(block_of(body->position));
     auto feet = horseman ? mounts::jockey_seat(*hull) : hull->position;
     if (hull->kind == EntityKind::minecart) feet = rail_passenger(*hull, body->kind);
@@ -318,6 +326,14 @@ void follow(RuleContext& ctx, EntityId passenger) {
     body->on_ground = false;
     body->fall_distance = 0;
     if (body->position != feet) ctx.relocate_entity(passenger, feet);
+}
+
+void moved(RuleContext& ctx, EntityId id) {
+    if (ctx.vehicle_of(id).value) return follow(ctx, id);
+    auto* body = ctx.entity(id);
+    if (!body) return;
+    if (body->is_vehicle()) sync(ctx, *body);
+    else if (mounts::rideable(body->kind) || body->jockey().value) mounts::sync(ctx, *body);
 }
 
 Plan interact(RuleContext& ctx, const PlayerBoat& c) {
@@ -502,7 +518,7 @@ std::vector<Entity> parking(RuleContext& ctx, const CommandBody& body) {
             ++passengers;
         } else if (seat.creature.value) {
             animal = ctx.peek_entity(seat.creature);
-            if (!animal || !can_carry(*animal)) return {};
+            if (!animal || !can_sit(*animal)) return {};
         }
     }
     if (passengers != 1) return {};
@@ -609,7 +625,7 @@ bool valid_parked(const PlayerInventory& owner) {
         if (seat.player == owner.player) ++players;
         else if (seat.player != PlayerKey{}) return false;
         if (seat.creature.value) {
-            if (group.size() != 2 || seat.creature != group[1].id || !can_carry(group[1]) ||
+            if (group.size() != 2 || seat.creature != group[1].id || !can_sit(group[1]) ||
                 group[1].position.x != hull.position.x || group[1].position.z != hull.position.z)
                 return false;
             ++creatures;
@@ -660,7 +676,7 @@ bool valid_links(const WorldDump& world) {
                 if (seat.creature.value) {
                     const auto it = std::ranges::lower_bound(level.entities, seat.creature, {}, &Entity::id);
                     if (it == level.entities.end() || it->id != seat.creature || !it->matches_kind() ||
-                        it->returns != boat.returns || !can_carry(*it, rail) || !carried.insert(seat.creature).second ||
+                        it->returns != boat.returns || !can_sit(*it, rail) || !carried.insert(seat.creature).second ||
                         it->position.x != boat.position.x || it->position.z != boat.position.z) return false;
                 }
             }

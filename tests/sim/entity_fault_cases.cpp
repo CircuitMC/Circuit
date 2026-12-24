@@ -344,4 +344,151 @@ CIRCUIT_TEST("many blasts in one tick keep a speed that a saved world accepts") 
         require(fastest > 60. && fastest <= max_entity_speed, std::format("the launch reaches the documented limit, not {}", fastest));
     }
 }
+
+// The passenger is newer than its vehicle and so acts after it.
+CIRCUIT_TEST("a passenger that dies on its own turn stays seated until it is removed") {
+    for (auto game : games) for (auto hull : {EntityKind::boat, EntityKind::minecart})
+        for (auto kind : {EntityKind::cow, EntityKind::villager, EntityKind::zombie, EntityKind::skeleton,
+                          EntityKind::pillager, EntityKind::endermite}) {
+            Field f(game);
+            std::vector<CommandBody> floor;
+            for (int x = 54; x < 59; ++x) for (int z = 6; z < 11; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
+            auto state = f.step(std::move(floor));
+            const auto carrier = put(state, hull).id;
+            auto& rider = kind == EntityKind::cow ? cow(state, feet, -24000) : put(state, kind);
+            const auto id = rider.id;
+            if (kind == EntityKind::cow) {
+                rider.animal().injury = {9, 0, 0, true};
+                rider.animal().timers.arrow_fire = 41;
+            } else if (kind == EntityKind::endermite) {
+                rider.endermite().health = 1.f;
+                rider.endermite().activity.arrow_fire = 41;
+            } else if (rider.undead_family()) {
+                rider.undead().health = 1.f;
+                rider.undead().activity.arrow_fire = 41;
+            } else {
+                rider.hostile_mob().health = 1.f;
+                rider.hostile_mob().activity.arrow_fire = 41;
+            }
+            auto& seated = *std::ranges::find(state.level(level).entities, carrier, &Entity::id);
+            seated.vehicle_ride().edit().seats[0].creature = id;
+            for (auto& e : state.level(level).entities)
+                if (e.id == id) e.position.y += hull == EntityKind::boat ? .1875 : 0.;
+            f.open(state);
+            const auto dying = [&](const Entity& e) {
+                return kind == EntityKind::cow ? e.animal().injury.dead(e.kind) : kind == EntityKind::endermite ? !e.endermite().health :
+                       e.undead_family() ? !e.undead().health : !e.hostile_mob().health;
+            };
+            unsigned down{};
+            for (int i = 0; i < 80; ++i) {
+                state = f.step();
+                const auto* body = find(state, id);
+                if (!body) break;
+                if (!dying(*body)) continue;
+                if (down < 3 || down > 17) f.save(state);
+                ++down;
+                require(find(state, carrier)->vehicle_ride().read().seats[0].creature == id, "still aboard while it falls over");
+            }
+            f.save(state);
+            require(down >= 18 && !find(state, id) && !find(state, carrier)->vehicle_ride().read().seats[0].occupied(),
+                    std::format("{} in {}: an empty seat after the removal, {} dying ticks",
+                                entity_kind_name(kind), entity_kind_name(hull), down));
+        }
+}
+
+CIRCUIT_TEST("a seated enderman lets arrows pass and burns without teleporting") {
+    for (auto game : games) for (bool burning : {false, true}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 32; x < 80; ++x) for (int z = -16; z < 32; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
+        auto state = f.step(std::move(floor));
+        const auto carrier = put(state, EntityKind::boat).id;
+        auto& rider = creature(state, EntityKind::enderman, {feet.x, feet.y + .1875, feet.z});
+        if (burning) rider.mob().activity.arrow_fire = 90;
+        const auto id = rider.id;
+        if (!burning) {
+            auto& arrow = put(state, EntityKind::arrow, {53.5, 65.5, 8.5});
+            arrow.velocity = {2., 0., 0.};
+            PlayerArrow shot;
+            shot.has_origin = shot.ownerless = shot.launched = shot.recorded_air = true;
+            arrow.arrow().shot = shot;
+        }
+        std::ranges::find(state.level(level).entities, carrier, &Entity::id)->vehicle_ride().edit().seats[0].creature = id;
+        f.open(state);
+        const auto check = [&] {
+            require(of_kind(f.trace, TraceKind::enderman_teleport).empty() &&
+                    find(state, carrier)->vehicle_ride().read().seats[0].creature == id &&
+                    find(state, id)->position.x == feet.x && find(state, id)->position.z == feet.z, "it keeps its seat");
+        };
+        if (burning) {
+            for (int i = 0; i < 90; ++i) {
+                state = i % 9 ? f.step() : f.saved_step();
+                check();
+            }
+            require(find(state, id)->mob().health < 40.f, "the fire hurts it");
+            continue;
+        }
+        // The flight that both official servers showed, 48 blocks to the east.
+        const std::array path = f.bundle.protocol == 772
+            ? std::array{55.5, 56.199999988079071, 58.160200025844574, 60.100798081926346}
+            : std::array{55.5, 55.899999976158142, 57.860200013923645, 59.800798070005417};
+        state = f.saved_step();
+        for (const double x : path) {
+            const auto arrow = std::ranges::find(state.level(level).entities, EntityKind::arrow, &Entity::kind);
+            require(arrow != state.level(level).entities.end(), "the arrow flies on");
+            require(std::abs(arrow->position.x - x) < 1e-9, std::format("arrow at {}, not {}", arrow->position.x, x));
+            require(find(state, id)->mob().health == 40.f, "the arrow does no harm");
+            check();
+            state = f.saved_step();
+        }
+    }
+}
+
+CIRCUIT_TEST("a cow stays in its boat when a player hits it") {
+    for (auto game : games) for (bool grown : {false, true}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 50; x < 63; ++x) for (int z = 4; z < 13; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
+        floor.push_back(PlayerPresence{player, {58.5, 64., 8.5}});
+        floor.push_back(PlayerMode{player, 0});
+        auto state = f.step(std::move(floor));
+        const auto carrier = put(state, EntityKind::boat).id;
+        const auto id = cow(state, {feet.x, feet.y + .1875, feet.z}, grown ? 6000 : -24000,
+                            grown ? animal::CowOrigin::walking_born : animal::CowOrigin::born).id;
+        std::ranges::find(state.level(level).entities, carrier, &Entity::id)->vehicle_ride().edit().seats[0].creature = id;
+        f.open(state);
+        state = f.saved_step({PlayerAttackAnimal{player, id, 40, true}});
+        require(find(state, id)->animal().injury.damage, "hurt");
+        for (int i = 0; i < 12; ++i) {
+            state = f.saved_step();
+            require(find(state, carrier)->vehicle_ride().read().seats[0].creature == id &&
+                    find(state, id)->position.x == find(state, carrier)->position.x, "the seat holds the animal");
+        }
+    }
+}
+
+CIRCUIT_TEST("a piston moves a boat together with its passengers") {
+    for (auto game : games) for (bool rider : {false, true}) {
+        Field f(game);
+        std::vector<CommandBody> floor;
+        for (int x = 52; x < 63; ++x) for (int z = 4; z < 13; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
+        floor.push_back(place({54, 64, 8}, blocks::piston(Direction::east)));
+        floor.push_back(PlayerPresence{player, {56.5, 64., 10.5}});
+        floor.push_back(PlayerMode{player, 0});
+        auto state = f.step(std::move(floor));
+        const auto carrier = put(state, EntityKind::boat, {55.9, 64., 8.5}).id;
+        if (!rider) {
+            const auto id = put(state, EntityKind::zombie, {55.9, 64.1875, 8.5}).id;
+            std::ranges::find(state.level(level).entities, carrier, &Entity::id)->vehicle_ride().edit().seats[0].creature = id;
+        }
+        f.open(state);
+        state = f.saved_step(rider ? std::vector<CommandBody>{PlayerBoat{player, carrier, PlayerBoat::Action::board}} : std::vector<CommandBody>{});
+        require(find(state, carrier)->vehicle_ride().read().seats[0].occupied(), "aboard");
+        const auto start = find(state, carrier)->position.x;
+        f.saved_step({place({54, 64, 7}, blocks::redstone_block())});
+        for (int i = 0; i < 6; ++i) state = f.saved_step();
+        require(find(state, carrier)->position.x > start + .2 && find(state, carrier)->vehicle_ride().read().seats[0].occupied(),
+                "pushed with the passenger aboard");
+    }
+}
 } // namespace
