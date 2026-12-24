@@ -24,7 +24,9 @@
 #include "internal.hpp"
 #include <circuit/gameplay/jukebox.hpp>
 #include <circuit/gameplay/game_data.hpp>
+#include <algorithm>
 #include <array>
+#include <iterator>
 #include <vector>
 
 namespace circuit::gameplay::detail {
