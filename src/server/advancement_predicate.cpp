@@ -205,7 +205,12 @@ class Matcher {
                     !actor.variant.empty() && name(text(expected)) == actor.variant;
             });
             if (key == "type_specific") return fields(value, [&](auto field, const auto& expected) {
-                if (field == "type") return name(text(expected)) == actor.type;
+                if (field == "type") {
+                    // The data of these two are not named after their entity.
+                    const auto kind = name(text(expected));
+                    return actor.type == (kind == "minecraft:lightning" ? "minecraft:lightning_bolt" :
+                                          kind == "minecraft:fishing_hook" ? "minecraft:fishing_bobber" : kind);
+                }
                 if (field == "variant") return !actor.variant.empty() && name(text(expected)) == actor.variant;
                 if (field == "blocks_set_on_fire") {
                     require(actor.fires.has_value());

@@ -103,11 +103,11 @@ Modifier Compiler::component(const Json& node, std::string_view kind, int depth)
     }
     if (kind == "set_stew_effect") {
         fields(node, {"function", "conditions", "effects"});
-        const auto& effects = field(node, "effects");
-        require(effects.kind() == Json::Kind::array);
+        const auto* effects = node.find("effects"); // without any, the stew stays as it is
+        require(!effects || effects->kind() == Json::Kind::array);
         const auto target = part(codec, "suspicious_stew_effects");
         std::vector<std::pair<std::uint8_t, Number>> values;
-        for (const auto& entry : effects.items()) {
+        if (effects) for (const auto& entry : effects->items()) {
             fields(entry, {"type", "duration"});
             const auto id = gameplay::effects::id(key(field(entry, "type")));
             require(id.has_value());

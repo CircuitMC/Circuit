@@ -2,9 +2,11 @@
 #include "../../src/server/item_argument.hpp"
 #include "../../src/server/item_metadata.hpp"
 #include "../../src/server/nested_argument.hpp"
+#include "../../src/server/potion_components.hpp"
 #include "../../src/server/reward_attributes.hpp"
 #include "../../src/server/reward_tables.hpp"
 #include "../../src/server/server_data.hpp"
+#include "../../src/server/stew_components.hpp"
 #include "../support/check.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <filesystem>
@@ -82,6 +84,8 @@ struct Lab {
             }
             std::optional<protocol::Bytes> bytes;
             if (const auto form = server::anvil::nested::layout(key)) bytes = nested.encode(*form, value);
+            else if (key == "potion_contents") bytes = server::potion_from_tag(value, server::potion_form(*id, true));
+            else if (key == "suspicious_stew_effects") bytes = server::stew_from_tag(value, server::StewForm::saved);
             else if (server::item_metadata::firework(key)) bytes = server::item_metadata::encode(codec, *type, value, data.components);
             else {
                 auto loaded = codec.from_save(*type, value, data.components);
@@ -200,7 +204,15 @@ CIRCUIT_TEST("item modifiers change a stack as on both official servers") {
                     std::getline(text, components);
                     want = lab.stack(name, count, components);
                 }
-                if (*got != want) fail(std::format("{}, not {}", lab.show(*got), lab.show(want)));
+                // The horn is drawn from a tag: the recording shows one of the
+                // possible draws, not which one a given seed takes.
+                bool drawn = *got == want;
+                for (std::uint64_t seed = 0; !drawn && row[0] == "set_instrument" && seed < 64; ++seed) {
+                    gameplay::RewardRandom other{gameplay::LevelRandom(seed * 0x9e3779b97f4a7c15ULL)};
+                    const auto again = program->apply(*data->game, other, context, base);
+                    drawn = again && *again == want;
+                }
+                if (!drawn) fail(std::format("{}, not {}", lab.show(*got), lab.show(want)));
             } catch (const std::exception& e) {
                 fail(e.what());
             }

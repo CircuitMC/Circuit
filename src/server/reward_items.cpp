@@ -66,6 +66,21 @@ std::optional<Bytes> default_component(const Kit& kit, std::uint16_t item, std::
     if (key == "enchantments" || (key == "stored_enchantments" && item == items::enchanted_book))
         return version == 769 ? Bytes{std::byte{0}, std::byte{1}} : zeros(1);
     if (key == "tooltip_display") return zeros(2);
+    if (key == "jukebox_playable") {
+        // A disc of the game names the song it is called after.
+        constexpr std::string_view disc = "minecraft:music_disc_";
+        const auto* info = items::info(item);
+        if (!info || !info->name.starts_with(disc)) return {};
+        auto song = Tag::string("minecraft:" + std::string(info->name.substr(disc.size())));
+        if (version == 769) {
+            auto wrapped = Tag::compound();
+            wrapped.set("song", std::move(song));
+            song = std::move(wrapped);
+        }
+        auto value = kit.codec.from_save(*kit.codec.type_id(key), song, kit.context);
+        require(value.has_value());
+        return std::move(*value);
+    }
     if (key == "writable_book_content" && item == items::writable_book) return zeros(1);
     if (key == "banner_patterns") {
         const auto* info = items::info(item);

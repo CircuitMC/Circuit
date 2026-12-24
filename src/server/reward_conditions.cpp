@@ -19,7 +19,9 @@ bool within(Draw& d, const Compiler::Bounds& range, std::int64_t value) {
 
 Number Compiler::number(const Json& node, int depth) {
     consume(depth);
-    if (node.kind() == Json::Kind::number || type(node) == "constant") {
+    // A provider that names no type is a uniform one.
+    const bool untyped = node.kind() == Json::Kind::object && !node.find("type");
+    if (node.kind() == Json::Kind::number || (!untyped && type(node) == "constant")) {
         const bool raw = node.kind() == Json::Kind::number;
         if (!raw) fields(node, {"type", "value"});
         return [value = scalar(raw ? node : field(node, "value"))](Draw&, bool whole) {
@@ -27,7 +29,7 @@ Number Compiler::number(const Json& node, int depth) {
             return whole ? std::floor(value + .5f) : value;
         };
     }
-    if (type(node) == "uniform") {
+    if (untyped || type(node) == "uniform") {
         fields(node, {"type", "min", "max"});
         return [min = number(field(node, "min"), depth + 1), max = number(field(node, "max"), depth + 1)](
                    Draw& d, bool whole) {

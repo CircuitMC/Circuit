@@ -140,8 +140,11 @@ CIRCUIT_TEST("a pack's loot table replaces what a killed mob drops, and an encha
                 h.tick();
             };
             run("gamerule doMobSpawning false");
+            run("difficulty normal"); // the world starts peaceful and keeps no zombie
             run("tp @s 0.5 0 0.5");
-            run(std::format("summon {} 0.5 0 2 {{NoAI:1b,Health:1f}}", kind));
+            h.confirm(2); // no animal is summoned for a player still on the way
+            h.tick();
+            run(std::format("summon {} 0.5 0 2{}", kind, std::string_view(kind) == "zombie" ? " {NoAI:1b}" : ""));
             h.tick({SetPlayerSlot{player, hotbar_first, enchanted ? sword->stack :
                                   ItemStack{gameplay::items::by_name("minecraft:diamond_sword").value(), 1}}});
             const auto count = [&] {
@@ -152,10 +155,14 @@ CIRCUIT_TEST("a pack's loot table replaces what a killed mob drops, and an encha
                 }
                 return n;
             };
-            const auto before = h.engine->dump();
-            for (const auto& e : before.level(level).entities)
-                if (gameplay::entity_kind_name(e.kind) == "minecraft:" + std::string(kind))
-                    h.tick({contracts::PlayerAttackAnimal{.player = player, .target = e.id, .charge_ticks = 40}});
+            // The strongest of them dies of the third blow at the latest.
+            for (int blow = 0; blow < 5 && count() == std::pair{0, 0}; ++blow) {
+                if (blow) for (int i = 0; i < 12; ++i) h.tick();
+                const auto before = h.engine->dump();
+                for (const auto& e : before.level(level).entities)
+                    if (gameplay::entity_kind_name(e.kind) == "minecraft:" + std::string(kind))
+                        h.tick({contracts::PlayerAttackAnimal{.player = player, .target = e.id, .charge_ticks = 40}});
+            }
             const auto [diamonds, others] = count();
             if (std::string_view(kind) == "pig") require(!diamonds && others, "a table of the game");
             else require(diamonds == 3 && !others, "three of the pack's and nothing of the game's");
