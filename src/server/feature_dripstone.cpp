@@ -136,7 +136,7 @@ struct Cluster {
           edge(integer(d, "max_distance_from_edge_affecting_chance_of_dripstone_column", 1, 128)),
           delta(integer(d, "max_stalagmite_stalactite_height_diff", 0, 128)),
           deviation(integer(d, "height_deviation", 0, 128)),
-          chance_at_edge(chance(d, "chance_of_dripstone_column_at_max_distance_from_center")), official(c.plan.stock) {
+          chance_at_edge(chance(d, "chance_of_dripstone_column_at_max_distance_from_center")), official(c.plan.official) {
         fields(d, 11);
         // The scan stops one block short of the configured range.
         if (official) --range;
@@ -379,7 +379,7 @@ Action Compiler::dripstone(std::string_view id, const Json& data) const {
     if (id == "minecraft:pointed_dripstone") return pointed(*this, data);
     if (id == "minecraft:dripstone_cluster")
         return [s = Cluster(*this, data)](Window& v, Site p, Stream& r) { return s.draw(v, p, r); };
-    if (id == "minecraft:large_dripstone" && plan.stock)
+    if (id == "minecraft:large_dripstone" && plan.official)
         return [s = Column(*this, data)](Window& v, Site p, Stream& r) { return s.draw(v, p, r); };
     if (id == "minecraft:large_dripstone")
         return [s = Large(*this, data)](Window& v, Site p, Stream& r) { return s.draw(v, p, r); };

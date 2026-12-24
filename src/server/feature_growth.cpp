@@ -53,7 +53,7 @@ gameplay::Growth compile_growth(const contracts::VersionBundle& bundle, const da
     auto plan = std::make_shared<Program>();
     plan->release = bundle.schema.content_release;
     plan->shape = bundle.world;
-    plan->stock = true;
+    plan->official = true;
     plan->materials.add(gameplay::blocks::air());
     const Compiler compiler{bundle, packs, *plan};
     Mask everywhere;

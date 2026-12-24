@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "generator_revision.hpp"
 #include "structure_registry.hpp"
 #include "structure_template.hpp"
 #include <circuit/gameplay/flat.hpp>
@@ -12,13 +13,14 @@ namespace circuit::server {
 std::expected<gameplay::StructureProgram::Handle, std::string> flat_structure_program(
     const contracts::VersionBundle&, std::uint64_t seed, const data::DataPacks&,
     const std::string& biome, int surface, std::span<const std::string> sets,
-    std::span<const gameplay::FlatLayer> layers = {});
+    std::span<const gameplay::FlatLayer> layers = {}, GeneratorRevision = GeneratorRevision::original);
 
 // Select by dimension within the same immutable spatial source used by
 // the engine. A missing or incomplete generator cannot produce predictions.
 std::expected<gameplay::StructureProgram::Handle, std::string> spatial_structure_program(
     const contracts::VersionBundle&, std::uint64_t seed, const data::DataPacks&,
-    std::shared_ptr<const gameplay::Terrain> root, contracts::DimensionId level);
+    std::shared_ptr<const gameplay::Terrain> root, contracts::DimensionId level,
+    GeneratorRevision = GeneratorRevision::original);
 
 // The search observes the original density column and its fluids. Never
 // consult a painted, adapted or already loaded surface to select a start.
@@ -28,9 +30,6 @@ enum class StructureProbe { dry_floor, ocean_floor, solid_below, covered_below }
 using StructureFloor = std::function<std::optional<int>(contracts::BlockPos, StructureProbe)>;
 using StructureRelief = std::function<void(contracts::ChunkPos, std::span<double>)>;
 struct BiomeMap;
-// The steps that the assembly of one start may take; a start that needs more
-// is left out. Villages of the official packs need more than the first.
-inline constexpr std::size_t structure_allowance = 1u << 20, stock_structure_allowance = 1u << 24;
 struct StructureStages {
     using Source = std::shared_ptr<const gameplay::Terrain>;
     gameplay::StructureProgram::Handle index;
@@ -47,7 +46,7 @@ std::expected<StructureStages, std::string> structure_stages(
     const contracts::VersionBundle&, std::uint64_t seed, const data::DataPacks&,
     contracts::DimensionId level, std::shared_ptr<const gameplay::Terrain> survey,
     contracts::WorldShape noise, StructureFloor search, int decoration_reach,
-    std::size_t allowance = structure_allowance);
+    GeneratorRevision = GeneratorRevision::original);
 
 namespace jigsaw {
 struct Hull;

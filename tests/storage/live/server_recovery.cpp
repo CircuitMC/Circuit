@@ -2,6 +2,7 @@
 #include "../../../app/world.hpp"
 #include "../../../src/server/arrow_effects.hpp"
 #include "../../../src/server/anvil_density.hpp"
+#include "../../../src/server/density_preset.hpp"
 #include "../../../src/storage/columns.hpp"
 #include "../../support/check.hpp"
 #include "../../support/density_pack.hpp"
@@ -2461,6 +2462,92 @@ CIRCUIT_TEST("spatial worlds restore pristine columns from the original pack whi
             require(w.engine().block(level, east) == blocks::air() && w.engine().block(level, west) == blocks::stone() &&
                     w.engine().block(level, remote) == blocks::stone(), "edited, pristine and journal-only surfaces");
         }
+    }
+}
+
+CIRCUIT_TEST("a world keeps the generator revision it was created with, and one without a saved revision the original") {
+    using server::GeneratorRevision;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        pack.spatial();
+        // The order of the leaves decides where the vines hang.
+        pack.files["data/lab/worldgen/configured_feature/vines.json"] = R"({"type":"minecraft:tree","config":{
+            "trunk_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_log"}},
+            "dirt_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:dirt"}},
+            "foliage_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_leaves"}},
+            "trunk_placer":{"type":"minecraft:straight_trunk_placer","base_height":7,"height_rand_a":0,"height_rand_b":0},
+            "foliage_placer":{"type":"minecraft:blob_foliage_placer","height":3,"offset":0,"radius":2},
+            "minimum_size":{"type":"minecraft:two_layers_feature_size"},
+            "decorators":[{"type":"minecraft:leave_vine","probability":0.5}]}})";
+        pack.files["data/lab/worldgen/placed_feature/vines.json"] = R"({"feature":"lab:vines","placement":[
+            {"type":"minecraft:fixed_placement","positions":[[6,250,6],[38,250,6]]}]})";
+        pack.replace(pack.plains, "[[],[],[],[],[],[],[],[],[],[],[]]", R"([[],[],[],[],[],[],[],[],[],["lab:vines"],[]])");
+        pack.save();
+        auto c = app::parse_config("level-type=lab:hollow\nlevel-seed=835017\ngame-rule.spawnChunkRadius=0\n"
+                                   "omit-pristine-columns=false\nlog-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
+        c.world = tmp.path / "world";
+        c.version = game;
+        const auto& bundle = c.bundle();
+        const auto packs = data::DataPacks::load(bundle, {{}, {pack.root}}, {}).value();
+        const auto field = [&](GeneratorRevision revision) {
+            return server::read_spatial_preset(bundle, packs, "lab:hollow", 835017, true, gameplay::ClimateTies::column,
+                                               false, revision).value();
+        };
+        const std::array fields{field(GeneratorRevision::original), field(GeneratorRevision::official)};
+        // The blocks around the tree of one column, of a generator or a world.
+        const auto crown = [&](int column, auto&& block) {
+            std::vector<BlockState> blocks;
+            for (int y = 248; y < 262; ++y) for (int z = 2; z < 11; ++z) for (int x = 2; x < 11; ++x)
+                blocks.push_back(block(BlockPos{column * 16 + x, y, z}));
+            return blocks;
+        };
+        const auto grown = [&](GeneratorRevision revision, int column) {
+            const auto& terrain = *fields[static_cast<std::size_t>(revision)];
+            const auto cells = terrain.column({column, 0});
+            return crown(column, [&](BlockPos p) {
+                return terrain.palette()[cells[static_cast<std::size_t>((p.y - bundle.world.min_y) * 256 + p.z * 16 + p.x % 16)]];
+            });
+        };
+        require(grown(GeneratorRevision::original, 0) != grown(GeneratorRevision::official, 0) &&
+                grown(GeneratorRevision::original, 2) != grown(GeneratorRevision::official, 2), "the revisions differ");
+        const auto visit = [&](World& w, int column) {
+            w.commands().admit(AddTicket{1000u + static_cast<unsigned>(column), {column, 0}, 0, TicketType::unknown, 33}).value();
+            w.advance();
+            return crown(column, [&](BlockPos p) { return w.engine().block(level, p); });
+        };
+        storage::PosixFilesystem fs;
+        const auto rewrite = [&](auto change) {
+            storage::WorldDirectory dir(fs, c.world, c.version, std::string(portal_rules), c.entity_namespace);
+            auto saved = dir.recover().value().value().checkpoint;
+            change(saved.extras.at("circuit:server"));
+            dir.checkpoint_columns(std::move(saved)).value();
+        };
+        const auto prefix = protocol::Writer().varint(300).varint(1).take();
+        {
+            World w(c, World::Open::play);
+            require(visit(w, 0) == grown(GeneratorRevision::official, 0), "a new world of a pack follows the official output");
+            w.save(1100);
+        }
+        rewrite([&](std::vector<std::byte>& record) {
+            require(record.size() > prefix.size() && std::ranges::equal(prefix, std::span(record).first(prefix.size())),
+                    "the revision is saved before the generator");
+            record[prefix.size() - 1] = std::byte{static_cast<unsigned char>(GeneratorRevision::latest) + 1};
+        });
+        require(refuses_start([&] { World w(c, World::Open::play); }), "a later revision is refused");
+        rewrite([&](std::vector<std::byte>& record) { record[prefix.size() - 1] = std::byte{0}; });
+        require(refuses_start([&] { World w(c, World::Open::play); }), "the original revision has no record");
+        rewrite([&](std::vector<std::byte>& record) {
+            record.erase(record.begin(), record.begin() + static_cast<std::ptrdiff_t>(prefix.size()));
+        });
+        {
+            World w(c, World::Open::play);
+            require(visit(w, 2) == grown(GeneratorRevision::original, 2), "a world without a revision keeps its generator");
+            w.save(1101);
+        }
+        rewrite([&](std::vector<std::byte>& record) {
+            require(!std::ranges::equal(prefix, std::span(record).first(prefix.size())), "saving does not upgrade the world");
+        });
     }
 }
 

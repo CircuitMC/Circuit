@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "config.hpp"
+#include "../src/server/generator_revision.hpp"
 #include "../src/server/server_data.hpp"
 #include <circuit/runtime/engine.hpp>
 #include <circuit/server/anvil.hpp>
@@ -123,6 +124,7 @@ private:
     bool bonus_chest_{};
     gameplay::StructureSettings structures_{};
     gameplay::StructurePrograms programs_{};
+    server::GeneratorRevision revision_{};
     std::string density_preset_;
     gameplay::Terrain::Handle terrain_;
     bool stored_biomes_{};

@@ -137,8 +137,8 @@ bool Tree::plant(Window& view, Site p, Stream& random) const {
     for (auto tip : growth.tips) growth.crown(tip);
     if (growth.logs.empty() && growth.leaves.empty()) return false;
     if (!decorators.empty()) {
-        const auto ordered = [stock = view.plan.stock](auto& list) {
-            if (stock) scatter(list);
+        const auto ordered = [official = view.plan.official](auto& list) {
+            if (official) scatter(list);
             std::stable_sort(list.begin(), list.end(), [](Site a, Site b) { return a.y < b.y; });
         };
         ordered(growth.logs);

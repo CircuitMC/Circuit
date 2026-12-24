@@ -184,9 +184,7 @@ struct Program {
     std::vector<std::function<bool(const Materials&, Slot)>> guards; // see Change::guarded
     unsigned expanded{};
     bool turns{}, wooded_ground{}, residents{};
-    // A built-in preset. It follows official details that a custom preset
-    // does not have yet: saved worlds of those rebuild their columns.
-    bool stock{};
+    bool official{}; // see GeneratorRevision
     // A source proposal is independent of the clock. Resolve time-sensitive
     // traits only on the owning column's first installation of a copy.
     void (*at_birth)(gameplay::Entity&, std::int64_t day_time){};

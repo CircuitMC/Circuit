@@ -640,11 +640,11 @@ public:
                 StructureLayout::Handle layout, jigsaw::Catalog catalog,
                 std::vector<gameplay::BlockState> layers,
                 std::shared_ptr<const jigsaw::Sites> sites = {}, int reach = -1, StructureFloor floor = {},
-                std::size_t allowance = structure_allowance)
+                GeneratorRevision revision = GeneratorRevision::original)
         : version_(version), biome_(std::move(biome)), identity_(std::move(identity)),
           layers_(std::move(layers)), layout_(std::move(layout)), catalog_(std::move(catalog)),
           sites_(std::move(sites)), dimension(layout_->dimension()), reach_(reach), floor_(std::move(floor)),
-          allowance_(allowance) {
+          allowance_(structure_allowance(revision)) {
         if (std::ranges::any_of(catalog_.scripts, [](const auto& entry) { return entry.second.masonry() || entry.second.mine; })) {
             forts_ = std::make_shared<jigsaw::SettlementCache>();
             if (!sites_) flat_holds_ = jigsaw::flat_strongholds(version_,layout_->seed());
@@ -1346,7 +1346,7 @@ private:
 std::expected<gameplay::StructureProgram::Handle, std::string> flat_structure_program(
     const contracts::VersionBundle& version, std::uint64_t seed, const data::DataPacks& packs,
     const std::string& biome, int surface, std::span<const std::string> sets,
-    std::span<const gameplay::FlatLayer> layers) {
+    std::span<const gameplay::FlatLayer> layers, GeneratorRevision revision) {
     if (!version.rules || version.rules->id != contracts::portal_rules ||
         surface < version.world.min_y || surface > version.world.min_y + version.world.height)
         return std::unexpected("invalid flat structure source");
@@ -1375,7 +1375,8 @@ std::expected<gameplay::StructureProgram::Handle, std::string> flat_structure_pr
             for (const auto& key : sets) source.string(key, contracts::max_storage_id_bytes);
         }
         return std::make_shared<const TemplateProgram>(version, biome, source.take(), registered->layout,
-                                                   std::move(catalog), std::move(rows));
+                                                   std::move(catalog), std::move(rows),
+                                                   std::shared_ptr<const jigsaw::Sites>{}, -1, StructureFloor{}, revision);
     } catch (const std::invalid_argument& e) {
         return std::unexpected(e.what());
     }
@@ -1383,7 +1384,7 @@ std::expected<gameplay::StructureProgram::Handle, std::string> flat_structure_pr
 
 std::expected<gameplay::StructureProgram::Handle, std::string> spatial_structure_program(
     const contracts::VersionBundle& version, std::uint64_t seed, const data::DataPacks& packs,
-    std::shared_ptr<const gameplay::Terrain> root, contracts::DimensionId level) try {
+    std::shared_ptr<const gameplay::Terrain> root, contracts::DimensionId level, GeneratorRevision revision) try {
     if (!version.rules || version.rules->id != contracts::portal_rules || !root || !root->matches(version, seed))
         return std::unexpected("invalid spatial structure source");
     const auto* sets = packs.resources("worldgen/structure_set");
@@ -1398,7 +1399,8 @@ std::expected<gameplay::StructureProgram::Handle, std::string> spatial_structure
     // Spatial columns with structure data retain their complete saved
     // records until the omission codec can bind both source identities.
     return std::make_shared<const TemplateProgram>(version, "minecraft:plains", protocol::Bytes{},
-        registered->layout, std::move(catalog), std::vector<gameplay::BlockState>{}, std::move(sites));
+        registered->layout, std::move(catalog), std::vector<gameplay::BlockState>{}, std::move(sites),
+        -1, StructureFloor{}, revision);
 } catch (const std::invalid_argument& e) {
     return std::unexpected(e.what());
 }
@@ -1406,7 +1408,7 @@ std::expected<gameplay::StructureProgram::Handle, std::string> spatial_structure
 std::expected<StructureStages, std::string> structure_stages(
     const contracts::VersionBundle& version, std::uint64_t seed, const data::DataPacks& packs,
     contracts::DimensionId level, gameplay::Terrain::Handle survey, contracts::WorldShape noise,
-    StructureFloor search, int reach, std::size_t allowance) try {
+    StructureFloor search, int reach, GeneratorRevision revision) try {
     if (!version.rules || version.rules->id != contracts::portal_rules || !survey ||
         !contracts::valid_dimension(static_cast<std::uint8_t>(level)) || !survey->matches(version, seed) ||
         survey->has_dimensions() || !survey->structure_survey() || reach < 0 || reach > 32 ||
@@ -1431,7 +1433,7 @@ std::expected<StructureStages, std::string> structure_stages(
     }
     auto source = std::make_shared<const TemplateProgram>(version, "minecraft:plains", protocol::Bytes{},
         registered->layout, std::move(catalog), std::vector<gameplay::BlockState>{}, std::move(sites),
-        reach, std::move(search), allowance);
+        reach, std::move(search), revision);
     StructureStages result{};
     result.index = source;
     if (adapted) result.relief = [source, bottom = noise.min_y](ChunkPos pos, std::span<double> density) {

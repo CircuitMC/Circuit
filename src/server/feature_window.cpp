@@ -513,7 +513,7 @@ Program prepare_features(const contracts::VersionBundle& bundle, const Terrain::
     plan.factors = gameplay::decoration::weights(seed);
     plan.biomes = biomes;
     plan.hash = hashed_world_seed(seed);
-    plan.stock = biomes.stock;
+    plan.official = biomes.official;
     for (auto state : ground->palette()) {
         const auto slot = plan.materials.add(state, true);
         const auto& m = plan.materials[slot];
@@ -551,7 +551,7 @@ Terrain::Handle decorate(const contracts::VersionBundle& bundle, const data::Dat
     if (first > last || last > lists.size()) unsupported("decoration stage range");
     auto plan = prepare_features(bundle,ground,biomes,seed);
     // Custom presets have saved columns that count from the build height.
-    if (plan.stock) plan.generated = generated;
+    if (plan.official) plan.generated = generated;
     // Every stage extends the palette of the previous one.
     const auto now = ground->palette(), before = bare.source->palette();
     if (now.size() < before.size() || !std::ranges::equal(now.first(before.size()), before))

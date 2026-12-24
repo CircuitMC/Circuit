@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "generator_revision.hpp"
 #include <circuit/data/packs.hpp>
 #include <circuit/gameplay/biomes.hpp>
 #include <circuit/gameplay/flat.hpp>
@@ -58,6 +59,6 @@ namespace circuit::server {
 [[nodiscard]] std::expected<gameplay::Terrain::Handle, std::string> read_spatial_preset(
     const contracts::VersionBundle& bundle, const data::DataPacks& packs, std::string_view preset, std::uint64_t seed,
     bool allow_biomes = false, gameplay::ClimateTies ties = gameplay::ClimateTies::column,
-    bool structures = false);
+    bool structures = false, GeneratorRevision revision = GeneratorRevision::original);
 
 } // namespace circuit::server

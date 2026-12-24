@@ -61,7 +61,7 @@ Action vein(const Compiler& c, const Json& config, bool scattered) {
     // Dirt can replace andesite and andesite cannot replace dirt, whichever of
     // two neighbouring columns the official server decorates first.
     std::uint16_t guard{};
-    if (c.plan.stock && c.plan.guards.size() < Change::turn - Change::guarded) {
+    if (c.plan.official && c.plan.guards.size() < Change::turn - Change::guarded) {
         guard = static_cast<std::uint16_t>(Change::guarded + c.plan.guards.size());
         c.plan.guards.push_back([targets](const Materials& table, Slot before) {
             return std::ranges::any_of(targets, [&](const auto& target) { return target.fits(table, before); });
@@ -85,7 +85,7 @@ Action vein(const Compiler& c, const Json& config, bool scattered) {
             }
         };
         OreGround ground;
-        if (view.plan.stock) ground = [&](int reach, int low) {
+        if (view.plan.official) ground = [&](int reach, int low) {
             for (int x = p.x - reach; x <= p.x + reach; ++x)
                 for (int z = p.z - reach; z <= p.z + reach; ++z)
                     if (low <= view.top({x, 0, z}, Surface::initial_ocean)) return true;
