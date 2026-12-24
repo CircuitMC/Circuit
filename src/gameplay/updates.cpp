@@ -20,6 +20,7 @@
 #include <circuit/gameplay/bonus_chest.hpp>
 #include "jukebox_use.hpp"
 #include "cake.hpp"
+#include "block_output.hpp"
 #include <algorithm>
 #include <array>
 
@@ -76,6 +77,9 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
     // container drops its contents.
     if (replaced) {
         drop_contents(ctx, pos, contents);
+        // Comparators that read it through a block hear that it is gone
+        // (comparator_containers).
+        if (is_container(prev.type()) && ctx.bundle().rules->id == contracts::portal_rules) container_changed(ctx, pos);
         // A removed lectern's book pops out on top.
         if (!book.empty()) drop_lectern_book(ctx, pos, prev, book);
         // A removed furnace gives the experience of what it cooked.
@@ -140,9 +144,11 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
         if (vibration::read(prev).power) notify_neighbors(ctx, pos.relative(Direction::down), std::nullopt, prev);
         container_changed(ctx, pos);
     }
-    // A comparator can also read a cake through a neighboring conductor.
+    // A comparator can also read a block through a neighboring conductor. One
+    // whose block goes away keeps its signal until something else updates it
+    // (comparator_blocks).
     if ((prev.is(BlockType::other) || next.is(BlockType::other)) && ctx.bundle().rules->id == contracts::portal_rules &&
-        (cake::signal(prev) != cake::signal(next) || bulb::signal(prev) != bulb::signal(next) ||
+        ((state_output(next) && state_output(prev) != state_output(next)) ||
          (replaced && (command_cell::mode(prev) || heart_block(prev) || jukebox_record(prev) || is_decorated_pot(prev)))))
         container_changed(ctx, pos);
     shape_updates(ctx, pos, prev, next);
@@ -403,7 +409,12 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
         break;
     case BlockType::other:
         if (ctx.bundle().rules->id == contracts::portal_rules && nests::pending(state)) {
-            if (!same_block(previous, state)) nests::arm(ctx, pos, state);
+            if (!same_block(previous, state)) {
+                nests::arm(ctx, pos, state);
+                // A sniffer egg is heard wherever it comes from (sensor_sources).
+                if (registry::game_name(*registry::block_of(state.registry_state())) == "sniffer_egg")
+                    vibration::block(ctx, vibration::Event::block_place, pos);
+            }
             break;
         }
         if (ctx.bundle().rules->id == contracts::portal_rules && bulb::present(state)) {

@@ -9,11 +9,45 @@
 #include "cart.hpp"
 #include "jukebox_use.hpp"
 #include "cake.hpp"
+#include "block_output.hpp"
+#include <charconv>
+#include <vector>
 #include <algorithm>
 
 namespace circuit::gameplay::detail {
 namespace {
 constexpr std::uint32_t comparator_delay = 2;
+constexpr std::uint8_t no_output = 255;
+
+// The outputs of all registry states.
+const std::vector<std::uint8_t>& outputs() {
+    static const auto table = [] {
+        std::vector<std::uint8_t> out;
+        for (std::uint32_t i = 0; i < registry::block_count(); ++i) {
+            const auto block = registry::block(i);
+            if (out.size() < block.first_state + block.state_count) out.resize(block.first_state + block.state_count, no_output);
+            const auto name = registry::game_name(i);
+            const bool layered = name == "water_cauldron" || name == "powder_snow_cauldron";
+            const bool hive = name == "beehive" || name == "bee_nest", anchor = name == "respawn_anchor";
+            for (std::uint32_t n = 0; n < block.state_count; ++n) {
+                const auto s = BlockState::registered(block.first_state + n);
+                auto& value = out[block.first_state + n];
+                if (const auto lit = bulb::signal(s)) value = *lit;
+                else if (const auto food = cake::signal(s)) value = *food;
+                else if (name == "cauldron") value = 0;
+                else if (name == "lava_cauldron") value = 3;
+                if (!layered && !hive && !anchor) continue;
+                for (const auto& [key, text] : registry::properties(block.first_state + n)) {
+                    if (key != "level" && key != "honey_level" && key != "charges") continue;
+                    std::from_chars(text.data(), text.data() + text.size(), value);
+                    if (anchor) value = static_cast<std::uint8_t>(value * 15 / 4); // full at 4 charges
+                }
+            }
+        }
+        return out;
+    }();
+    return table;
+}
 
 // Rear input: a container, lectern or composter (its level) behind, or the
 // power behind (dust whatever its shape); one of them behind a conductor
@@ -37,8 +71,7 @@ std::int32_t rear_input(RuleContext& ctx, BlockPos pos, BlockState s) {
         if (is_decorated_pot(b)) return container_signal(ctx, behind);
         if (jukebox_record(b)) return music::signal(ctx, behind);
         if (heart_block(b)) return hearts::signal(ctx,behind);
-        if (const auto output = bulb::signal(b)) return *output;
-        if (const auto output = cake::signal(b)) return *output;
+        if (const auto output = state_output(b)) return *output;
     }
     if (contracts::has_player_rules(ctx.bundle().rules->id) && has_portal_eye(b)) return 15;
     if (is_detector_rail(b)) return cart::detector(ctx, behind);
@@ -62,8 +95,7 @@ std::int32_t rear_input(RuleContext& ctx, BlockPos pos, BlockState s) {
         else if (ctx.bundle().rules->id == contracts::portal_rules) {
             if (jukebox_record(ctx.block(further))) power = music::signal(ctx, further);
             else if (heart_block(ctx.block(further))) power = hearts::signal(ctx,further);
-            else if (const auto value = bulb::signal(ctx.block(further))) power = *value;
-            else if (const auto food = cake::signal(ctx.block(further))) power = *food;
+            else if (const auto value = state_output(ctx.block(further))) power = *value;
         }
     }
     return power;
@@ -86,6 +118,12 @@ std::int32_t side_input(RuleContext& ctx, BlockPos pos, BlockState s) {
 }
 
 } // namespace
+
+std::optional<std::uint8_t> state_output(BlockState s) {
+    if (!s.is(BlockType::other)) return std::nullopt;
+    const auto value = outputs().at(s.registry_state());
+    return value == no_output ? std::nullopt : std::optional(value);
+}
 
 std::int32_t comparator_output(RuleContext& ctx, BlockPos pos, BlockState s) {
     const auto rear = rear_input(ctx, pos, s);

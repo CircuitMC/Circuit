@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "block_output.hpp"
 #include "explorer_chart.hpp"
 #include "pale_heart.hpp"
 #include "hive.hpp"
@@ -214,6 +215,15 @@ Plan plan(RuleContext& ctx, const contracts::SetBlock& c, bool* changed = nullpt
             if (changed) *changed = placed;
         };
     }
+    // A lightning rod or a target set with a signal that nothing will end
+    // loses it as it is placed (comparator_blocks).
+    if (c.command_placement && ctx.bundle().rules->id == contracts::portal_rules)
+        if (const auto calm = detail::without_signal(*state); calm != *state)
+            return [&ctx, pos = c.pos, s = *state, calm, changed] {
+                const bool fresh = !same_block(ctx.block(pos), s);
+                const bool placed = set_block(ctx, pos, fresh ? calm : s);
+                if (changed) *changed = placed;
+            };
     return [&ctx, pos = c.pos, s = *state, changed] {
         const bool placed = set_block(ctx, pos, s);
         if (changed) *changed = placed;
@@ -410,6 +420,8 @@ Plan plan(RuleContext& ctx, const contracts::InsertItem& c) {
         }
         // A furnace's new input takes its cooking time.
         if (ctx.block(pos).is(BlockType::furnace) && slot == 0) detail::furnace_input_set(ctx, pos, existing);
+        // A bookshelf shows the book (comparator_containers).
+        if (ctx.bundle().rules->id == contracts::portal_rules) detail::bookshelf_slot_changed(ctx, pos, slot);
         for (const auto part : detail::container_parts(ctx, pos)) detail::container_changed(ctx, part);
     };
 }
