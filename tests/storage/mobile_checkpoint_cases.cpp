@@ -1176,6 +1176,47 @@ CIRCUIT_TEST("marker 87 isolates configured spawners and reconstructs cold clock
     }
 }
 
+CIRCUIT_TEST("configured spawners in every dimension survive columns and the world directory") {
+    constexpr BlockPos pos{-2, 70, 6};
+    using contracts::AnimalSpecies;
+    using contracts::PassiveSpawner;
+    using contracts::SpawnerMob;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (const auto dimension : contracts::level_order) {
+        storage::Checkpoint c{game, std::string(contracts::portal_rules), 41, {}, {}};
+        constexpr circuit::entity::Uuid ns{14, 55};
+        c.state.entity_namespace = ns;
+        c.state.time = 39;
+        c.state.next_entity_id = 1;
+        auto& level = c.state.level(dimension);
+        level.chunks.push_back({home.pos, 1, circuit::gameplay::ChunkLevel::unloaded, 34, 34});
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(game, contracts::portal_rules);
+        const auto block = registry::find_block(bundle.schema.content_release, "spawner").value();
+        level.blocks.emplace_back(pos, BlockState::registered(registry::block(block).default_state).raw());
+        auto& box = level.block_entities.emplace_back(pos, BlockEntity{}).second;
+        box.kind = BlockType::other;
+        level.next_block_entity_order = 1;
+        for (auto mob : {SpawnerMob{}, SpawnerMob::blaze, SpawnerMob::zombie, SpawnerMob::cave_spider}) {
+            box.spawner = PassiveSpawner{mob == SpawnerMob{} ? AnimalSpecies::cow : AnimalSpecies{}, 1273, 256, 720, 5, 7, 12, 3};
+            box.spawner->mob = mob;
+            const contracts::ChunkKey key{dimension, home.pos};
+            auto payload = level;
+            payload.next_block_entity_order = 0;
+            require(decode_column(encode_column(level, 55), key, 55) == payload, "column row");
+            require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c, "whole checkpoint");
+            circuit::test::MemoryFilesystem fs;
+            const storage::Path root{"/cages"};
+            storage::WorldDirectory(fs, root, game, c.rules_id, ns).checkpoint_columns(c).value();
+            auto image = fs.crashed();
+            const auto back = storage::WorldDirectory(image, root, game, c.rules_id, ns).recover().value().value();
+            require(back.checkpoint == c, "saved world");
+        }
+        c.rules_id = contracts::player_rules;
+        bool written = true;
+        try { (void)storage::encode_checkpoint(c); } catch (const std::invalid_argument&) { written = false; }
+        require(!written, "earlier rules still refuse a configured spawner");
+    }
+}
+
 CIRCUIT_TEST("spawner marker 152 requires a new target and preserves mixed columns and passive bytes") {
     constexpr BlockPos pos{-2, -59, 6};
     constexpr BlockPos second{-1, -59, 6};
@@ -2217,7 +2258,10 @@ CIRCUIT_TEST("eggs and chicken descendants require their actual host in checkpoi
             require(refused, "cannot demote this history");
         };
         verify(102);
+        // A thrown chick flies above the ceiling, as on both official servers.
         actor.position.y = 256;
+        verify(102);
+        actor.position.y = 4352;
         require(!saving_format(c), "top is exclusive");
         actor.position.y = 255.875;
         verify(102);

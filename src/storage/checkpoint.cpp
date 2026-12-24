@@ -1448,7 +1448,6 @@ Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDum
         }
         if (be.spawner) {
             if (!be.valid_spawner() || format.base != detail::player_format ||
-                level.dimension != contracts::DimensionId::overworld ||
                 (checkpoint && checkpoint->rules_id != contracts::portal_rules))
                 return std::unexpected("invalid or unsupported spawner");
             format.spawners = true;

@@ -162,6 +162,9 @@ void follow(RuleContext& ctx, Entity& e) {
     }
     e.velocity = {};
     e.on_ground = false;
+    // A teleported player can arrive before the column does. The hook
+    // waits where it is and follows as soon as it has a place to go.
+    if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(*at)))) return;
     // The first turn after contact stops the line at the end of its
     // trajectory. The following turn starts following the target.
     if (line.state == FishingState::hooked)

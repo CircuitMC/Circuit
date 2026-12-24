@@ -2575,8 +2575,8 @@ private:
         BlockEntity out;
         if (options_.active_spawners() &&
             (id == "minecraft:mob_spawner" || (block && gameplay::is_passive_spawner(*block)))) {
-            if (dimension_ != contracts::DimensionId::overworld || !block || !gameplay::is_passive_spawner(*block))
-                return std::unexpected(where + ": configured spawner without an overworld spawner block");
+            if (!block || !gameplay::is_passive_spawner(*block))
+                return std::unexpected(where + ": configured spawner without a spawner block");
             out.kind = BlockType::other;
             out.spawner = read_spawner(be, pos, bundle_, options_.read_mob_spawners);
             if (!out.spawner) return std::unexpected(where + ": unsupported, incomplete or invalid configured spawner");
@@ -4110,7 +4110,7 @@ private:
             if (!be.spawner) continue;
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !world_.entity_namespace ||
                 !bundle_.shape(state_.dimension).contains_y(pos.y))
-                return std::unexpected("configured spawner export requires a v15 overworld and world namespace");
+                return std::unexpected("configured spawner export requires v15 and a world namespace");
         }
         const bool structures = bundle_.rules && bundle_.rules->id == contracts::portal_rules;
         auto room = gameplay::PendingStructureColumn::max_total;

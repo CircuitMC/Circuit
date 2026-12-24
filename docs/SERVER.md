@@ -585,7 +585,7 @@ Use `/rotate <player> <yaw> <pitch>` to send angles to a connected player. Angle
 
 Direct angles only send a packet. A `facing` turn also sets the direction for subsequent relative angles and local coordinates in the same input batch. Positions still use the last accepted movement. Eye height accounts for sneaking, flight and low ceilings. Small angle differences can affect local coordinates after a turn. Switching to spectator mode while crawling can also give a different eye height.
 
-The v15 Overworld accepts one configured species in a direct `setblock` command. For example, place a cow spawner with the following command.
+In v15 a direct `setblock` command accepts one configured species in any dimension. For example, place a cow spawner with the following command.
 
 ```text
 /setblock 14 -59 6 spawner{SpawnData:{entity:{id:"minecraft:cow"}},Delay:1s,MinSpawnDelay:200s,MaxSpawnDelay:200s,SpawnCount:4s,SpawnRange:4s,RequiredPlayerRange:16s,MaxNearbyEntities:6s}
@@ -601,7 +601,7 @@ Provide all eight fields without spaces, in any order. End each decimal number w
 
 Only the four farm animals are available inside `execute store` or `return run` placements. A configured cage runs near a player even if `doMobSpawning` is off. At zero delay, failed placement leaves it ready to retry. Reaching the nearby limit for the selected species or making at least one successful placement restarts the clock. A zombie and a drowned count separately.
 
-Farm animals need a lit grass site. The eight hostile and neutral choices require non-Peaceful difficulty and a stable light snapshot. They can appear in open air without a floor. Endermites and zombified piglins accept adjusted light through 11. The others use randomized darkness checks and require zero block light. Only drowned among these eight can occupy water. Fish can spawn on Peaceful. They need water below, at and above the target cell, from 13 blocks below sea level through sea level. Tropical fish in lush caves can also use other depths. Clearance for salmon reserves space for the largest size before selecting the variant.
+Farm animals need a lit grass site. The eight hostile and neutral choices require non-Peaceful difficulty and a stable light snapshot. They can appear in open air without a floor. Endermites and zombified piglins accept adjusted light through 11. So do silverfish, piglins, piglin brutes, zoglins and breezes. Hoglins, shulkers, phantoms and snow golems accept any light. The others use randomized darkness checks and require zero block light. In the Nether they accept block light through 7 instead. Only drowned among these eight can occupy water. Fish can spawn on Peaceful. They need water below, at and above the target cell, from 13 blocks below sea level through sea level. Sea level is 32 in the Nether and 0 in the End. Tropical fish in lush caves can also use other depths. Clearance for salmon reserves space for the largest size before selecting the variant.
 
 The local command handler accepts integer absolute and relative coordinates, plus local coordinates under v15, for `setblock` and `fill` (up to 32,768 positions), supported `summon` inputs, `xp` and `experience` additions and assignments, and player-rule `effect` and `kill` actions. Block arguments use the fixture block-state notation. Effects accept an online player's name or a player selector. For example, use `/effect give @a[level=5..] speed 30` and `/effect clear @p[name=Bob] speed`. With no effect name, `clear` removes all of each selected player's effects, including those queued earlier in the same tick. If the group does not fit in the command queue, the server queues none of it. For compatibility, the bare `@e` in an effect command still means online players. These test-world controls do not implement a complete operator console or general selector language.
 
@@ -1331,7 +1331,7 @@ Use the matching egg on an adult or young farm animal to create a baby at its fe
 
 Clicking a zombie, husk, drowned or zombified piglin with the matching egg produces an unequipped infant at its feet. This also works on a baby. A direct child takes the egg's item name and skips its embedded placement fields. Other monsters and fish have no direct offspring action.
 
-Use any of the supported spawn eggs on a configured Overworld spawner to change its species. Both releases keep its current delay and other settings. Java 1.21.4 still requires a block change when replacing the configuration by command. A plain spawner with no supported configuration cannot be changed this way.
+Use any of the supported spawn eggs on a configured spawner to change its species. Both releases keep its current delay and other settings. Java 1.21.4 still requires a block change when replacing the configuration by command. A plain spawner with no supported configuration cannot be changed this way.
 
 Survival players spend one egg per successful use. Creative players keep the stack. Adventure players can still use matching eggs on farm animals. Eggs can carry inert custom data and a custom cooldown. The cooldown starts on direct liquid use.
 
@@ -1598,7 +1598,7 @@ A hopper or dropper can insert a playable item. A hopper below can take it once 
 
 Use `/data get block 11 -60 6 RecordItem` to inspect the inserted stack. During playback, `ticks_since_song_started` gives the elapsed time. To replace the record directly, use `/item replace block 11 -60 6 container.0 with music_disc_11`. Replacing it with an ordinary item stops playback. Use `with air` to clear the slot.
 
-The song must belong to the active registry. For example, Java 1.21.4 accepts `/give Bob paper[jukebox_playable={song:"minecraft:cat",show_in_tooltip:0b}]`. Java 1.21.8 uses `/give Bob paper[jukebox_playable="minecraft:cat"]`. Removing the component disables the item's default song. Inline songs and state-only writes that would hide or synthesize a record are unsupported.
+The song must belong to the active registry. For example, Java 1.21.4 accepts `/give Bob paper[jukebox_playable={song:"minecraft:cat",show_in_tooltip:0b}]`. Java 1.21.8 uses `/give Bob paper[jukebox_playable="minecraft:cat"]`. Removing the component disables the item's default song. Inline songs and state-only writes that would hide or synthesize a record are unsupported. A `fill` inside `execute store` that meets such a cell is refused before it changes any block.
 
 ### Dispensers and droppers
 
@@ -1814,7 +1814,7 @@ Select `--game-version java-1.21.4` for DataVersion 4189 or `--game-version java
 "$server" --export-anvil /path/to/new-java-world --world "$PWD/worlds/imported"
 ```
 
-With `--player-rules=v15` and a world namespace, `--import-anvil` can activate configured Overworld spawners. Choose `--activate-passive-spawners` for cows, white sheep, chickens and pigs, or `--activate-mob-spawners` for all eighteen supported species. If you supply both options, the broader choice applies. By default the imported block data stays opaque and the clock stays inactive.
+With `--player-rules=v15` and a world namespace, `--import-anvil` can activate configured spawners. This includes the Nether and the End when you import those dimensions. Choose `--activate-passive-spawners` for cows, white sheep, chickens and pigs, or `--activate-mob-spawners` for all eighteen supported species. If you supply both options, the broader choice applies. By default the imported block data stays opaque and the clock stays inactive.
 
 Activation requires a complete record with one unmodified species, one matching alternative of weight one and no extra components. Unsupported or incomplete records stop the import even with substitution enabled. The selected species and remaining delay survive export. Finish pending block actions first. Living entities in the same world must separately meet the Anvil export requirements.
 

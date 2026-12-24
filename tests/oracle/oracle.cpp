@@ -1220,7 +1220,7 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
                 } else if (presence->present) {
                     const auto it = players_.find(presence->player);
                     if (it != players_.end() && (!it->second.pearls.empty() || !it->second.saved_boat.empty()))
-                        returning.insert(it->first);
+                        returning.try_emplace(it->first, it->second.avatar.value().dimension);
                 }
                 auto destination = c.dimension;
                 if (contracts::holds_alternative<contracts::PlayerRespawn>(c.body)) {
@@ -1367,14 +1367,13 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         ++day_time_;
     }
     std::map<DimensionId, std::vector<Entity>> resumed;
-    for (const auto key : batch_->pearl_returns) {
+    for (const auto& [key, host] : batch_->pearl_returns) {
         auto& account = players_.at(key);
         if (!account.saved_boat.empty()) {
-            const auto host = account.avatar.value().dimension;
             const auto column = contracts::chunk_of(contracts::block_of(account.saved_boat.front().position));
             if (!gameplay::detail::boats::hold_root(tickets_, column, host, time_, bundle_.limits))
                 throw std::overflow_error("oracle: no ticket for returning boat");
-            for (auto& body : gameplay::detail::boats::resume_root(account, next_entity_id_))
+            for (auto& body : gameplay::detail::boats::resume_root(account, host, next_entity_id_))
                 resumed[host].push_back(std::move(body));
         }
         auto& saved = account.pearls;
@@ -1407,6 +1406,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
             auto& lv = at(level);
             lv.last_active = time_;
             for (auto& e : queue->second) {
+                gameplay::detail::boats::recheck_root(*ctx_, e);
                 if (!e.is_vehicle() && e.kind != EntityKind::ender_pearl)
                     gameplay::detail::order_mob(lv.presences, lv.section_occupants(), e, e.position, true);
                 if (!lv.entities.emplace(e.id, e).second) throw std::logic_error("oracle: duplicate pearl");

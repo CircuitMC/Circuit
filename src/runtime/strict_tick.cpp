@@ -142,7 +142,8 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
                             cut_lines.insert(level->by_id.at(it->second)->uuid);
                     }
                 } else if (p->present) {
-                    if (const auto* inv = peek_player(p->player); inv && (!inv->pearls.empty() || !inv->saved_boat.empty())) pearl_returns.insert(p->player);
+                    if (const auto* inv = peek_player(p->player); inv && (!inv->pearls.empty() || !inv->saved_boat.empty()))
+                        pearl_returns.try_emplace(p->player, inv->avatar.value().dimension);
                 }
                 auto destination = dimension();
                 if (contracts::holds_alternative<contracts::PlayerRespawn>(body)) {
@@ -764,15 +765,14 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
     // Wait for the last command before allocating IDs. A join followed
     // by another disconnect keeps the flights in the player record.
     std::vector<std::pair<DimensionId, Entity>> returning;
-    for (const auto owner : pending->pearl_returns) {
+    for (const auto& [owner, host] : pending->pearl_returns) {
         auto& account = player(owner);
         if (!account.saved_boat.empty()) {
-            const auto host = account.avatar.value().dimension;
             const auto column = chunk_of(block_of(account.saved_boat.front().position));
             if (!gameplay::detail::boats::hold_root(tickets, column, host, header.time, bundle().limits))
                 throw std::overflow_error("strict: no ticket for returning boat");
             level(host).tickets_changed = true;
-            for (auto& e : gameplay::detail::boats::resume_root(account, header.next_entity_id))
+            for (auto& e : gameplay::detail::boats::resume_root(account, host, header.next_entity_id))
                 returning.emplace_back(host, std::move(e));
         }
         auto& saved = account.pearls;
@@ -796,6 +796,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         for (auto& [host, e] : returning) {
             if (host != id) continue;
             active().last_active = header.time;
+            gameplay::detail::boats::recheck_root(*this, e);
             if (e.is_vehicle()) {
                 for (const auto& seat : e.vehicle_ride().read().seats)
                     if (seat.creature.value) bind_vehicle(seat.creature, e.id);

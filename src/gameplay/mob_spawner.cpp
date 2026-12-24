@@ -13,7 +13,11 @@ namespace circuit::gameplay::animal {
 namespace {
 
 bool fish_site(RuleContext& ctx, EntityKind kind, BlockPos p) {
-    const auto sea = ctx.overworld_sea_level();
+    // The noise settings of both releases put the sea of the Nether at 32
+    // and that of the End at 0. Overworld generators choose their own.
+    const auto level = ctx.dimension();
+    const auto sea = level == contracts::DimensionId::the_nether ? 32 :
+                     level == contracts::DimensionId::the_end ? 0 : ctx.overworld_sea_level();
     const bool lush = kind == EntityKind::tropical_fish && ctx.biome_at(p) == "minecraft:lush_caves";
     if (!lush && (p.y > sea || static_cast<std::int64_t>(sea) - p.y > 13)) return false;
     // The cage probes required water on all three levels. In particular
@@ -30,11 +34,20 @@ bool hostile_site(RuleContext& ctx, EntityKind kind, BlockPos p) {
     // cage. Keep the difficulty, collision and liquid checks.
     if (kind == EntityKind::slime || kind == EntityKind::magma_cube) return true;
     if (kind == EntityKind::ghast) return spawning::ghast_attempt(ctx);
+    // Both releases also accept these in full daylight.
+    if (kind == EntityKind::hoglin || kind == EntityKind::shulker || kind == EntityKind::phantom ||
+        kind == EntityKind::snow_golem) return true;
     const auto sky = ctx.sky_light(p);
     const auto block = ctx.block_light(p);
     const auto weather = ctx.sky();
-    if (kind == EntityKind::blaze || kind == EntityKind::endermite || kind == EntityKind::zombified_piglin)
+    if (kind == EntityKind::pillager) return block <= 8;
+    if (kind == EntityKind::blaze || kind == EntityKind::endermite || kind == EntityKind::zombified_piglin ||
+        kind == EntityKind::silverfish || kind == EntityKind::piglin || kind == EntityKind::piglin_brute ||
+        kind == EntityKind::zoglin || kind == EntityKind::breeze)
         return block < 12 && sky - weather.darken < 12;
+    // The limits of the other monsters belong to the dimension type. The
+    // Nether has no sky and admits block light seven without a draw.
+    if (ctx.dimension() == contracts::DimensionId::the_nether) return block <= 7;
     if (block != 0) return false;
     const auto sky_draw = ctx.random_int(32);
     if (sky_draw < sky) return false;

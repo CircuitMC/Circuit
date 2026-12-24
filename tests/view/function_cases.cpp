@@ -145,7 +145,7 @@ CIRCUIT_TEST("the command inventory work limit counts every player in every fork
             "the full Cartesian product is charged before writes");
 }
 
-CIRCUIT_TEST("configured spawners require a complete single-species command in the v15 overworld") {
+CIRCUIT_TEST("configured spawners require a complete single-species command in v15") {
     constexpr auto shape = R"({SpawnData:{entity:{id:"minecraft:cow"}},Delay:1s,MinSpawnDelay:200s,MaxSpawnDelay:200s,SpawnCount:4s,SpawnRange:4s,RequiredPlayerRange:16s,MaxNearbyEntities:6s})";
     const std::string command = std::string("setblock 14 -59 6 spawner") + shape;
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
@@ -157,8 +157,16 @@ CIRCUIT_TEST("configured spawners require a complete single-species command in t
             require(!server::enqueue_placement(server::command_words(text), {}, h.bundle, h.queue, dimension) &&
                     !h.queue.size() && first == h.queue.next_admission(), text);
         };
-        reject(command, DimensionId::the_nether);
-        reject(command, DimensionId::the_end);
+        const auto accept = [&](const std::string& text, DimensionId dimension) {
+            require(server::enqueue_placement(server::command_words(text), {}, h.bundle, h.queue, dimension), text);
+            const auto writes = h.queue.drain();
+            require(writes.size() == 1 && writes.front().dimension == dimension &&
+                    contracts::get<SetBlock>(writes.front().body).spawner, "a cage in its own dimension");
+        };
+        const std::string high = std::string("setblock 14 64 6 spawner") + shape;
+        accept(high, DimensionId::the_nether);
+        accept(high, DimensionId::the_end);
+        reject(command, DimensionId::the_nether); // below its lowest block
         reject(std::string("fill 14 -59 6 14 -59 6 spawner") + shape);
         reject(std::string("setblock 14 -59 6 stone") + shape);
         reject(command + " replace");
@@ -201,8 +209,10 @@ CIRCUIT_TEST("configured spawners require a complete single-species command in t
             if (gameplay::animal_species(kind)) continue;
             auto expanded = command;
             expanded.replace(expanded.find("minecraft:cow"), std::string_view("minecraft:cow").size(), gameplay::entity_kind_name(kind));
-            reject(expanded, DimensionId::the_nether);
-            reject(expanded, DimensionId::the_end);
+            auto raised = expanded;
+            raised.replace(raised.find("-59"), 3, "64");
+            accept(raised, DimensionId::the_nether);
+            accept(raised, DimensionId::the_end);
             h.command(expanded);
             h.sessions.process(h.network, h.out, *h.engine);
             const auto writes = h.queue.drain();
@@ -244,8 +254,12 @@ CIRCUIT_TEST("spawner functions preserve properties, reject malformed resources 
                 h.queue.next_admission() == 15 && !h.queue.size(), "no partial writes on invalid input or capacity");
         h.queue = CommandQueue{4, 15};
         src.level = DimensionId::the_end;
-        require(!invoke("function probe:all") && !h.queue.size() && h.queue.next_admission() == 15,
+        require(!invoke("function probe:bad") && !h.queue.size() && h.queue.next_admission() == 15,
                 "a late cage cannot leak an earlier plain write in another dimension");
+        require(invoke("function probe:all").value().writes == 4 &&
+                std::ranges::all_of(h.queue.drain(), [&](const auto& c) { return c.dimension == src.level; }),
+                "cages of a function in the End");
+        h.queue = CommandQueue{4, 15};
         src.level = level;
         const auto report = invoke("function probe:all").value();
         const auto commands = h.queue.drain();
