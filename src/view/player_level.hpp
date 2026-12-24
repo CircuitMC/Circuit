@@ -13,6 +13,7 @@ inline server::Wire::JoinGame player_level(const contracts::VersionBundle& bundl
     server::Wire::JoinGame j{player.number, config.max_players, config.view_distance, config.simulation_distance,
                              overworld_type, static_cast<std::uint8_t>(player.profile.game_mode), config.hashed_seed};
     j.secure_chat = config.secure_chat;
+    j.hardcore = config.host_rules.hardcore;
     if (bundle.rules->id != contracts::portal_rules || config.chunk_projection != ChunkProjection::current) return j;
     j.dimensions = contracts::level_order;
     j.dimension = player.dimension;

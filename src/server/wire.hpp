@@ -385,6 +385,7 @@ public:
         std::span<const contracts::DimensionId> dimensions{contracts::level_order.data(), 1};
         contracts::DimensionId dimension{contracts::DimensionId::overworld};
         std::int32_t sea_level{-63};
+        bool hardcore{};
         bool flat{true};
         std::int32_t portal_cooldown{};
         std::uint8_t keep_data{}; // Respawn only. Bit 0 keeps attributes, bit 1 keeps entity data.
@@ -429,7 +430,8 @@ public:
     Bytes set_health(float health, std::int32_t food, float saturation) const;
     Bytes spawn_position(WirePosition pos, float angle) const;
     Bytes server_data(std::string_view motd) const;
-    Bytes initialize_border() const;
+    // Portals lead no farther out than `limit`.
+    Bytes initialize_border(std::int32_t limit = 29'999'984) const;
     Bytes ticking_state(float rate, bool frozen) const;
     Bytes ticking_step(std::int32_t steps) const;
     Bytes set_time(std::int64_t world_age, std::int64_t time_of_day, bool advancing) const;

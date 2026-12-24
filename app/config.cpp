@@ -317,6 +317,11 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "entity-broadcast-range-percentage") broadcast_range = number(value, 10, 1000);
     else if (key == "force-game-mode") force_game_mode = choice(value, {"false", "true"}) == 1;
     else if (key == "game-mode") game_mode = choice(value, {"survival", "creative", "adventure", "spectator"});
+    else if (key == "hardcore") host_rules.hardcore = choice(value, {"false", "true"}) == 1;
+    else if (key == "pvp") host_rules.pvp = choice(value, {"false", "true"}) == 1;
+    else if (key == "allow-nether") host_rules.nether = choice(value, {"false", "true"}) == 1;
+    else if (key == "max-world-size") host_rules.size = number(value, 1, contracts::HostRules::max_size);
+    else if (key == "max-chained-neighbor-updates") host_rules.chain = number<std::int32_t>(value, INT32_MIN, INT32_MAX);
     else if (key == "difficulty") difficulty = choice(value, {"peaceful", "easy", "normal", "hard"});
     else if (key == "max-players") players = number(value, 1, 10000);
     else if (key == "max-connections") connections = number<std::size_t>(value, 1, 100000);
@@ -404,6 +409,8 @@ const contracts::VersionBundle& Config::bundle() const {
     if (player_rules && !entity_namespace) throw std::invalid_argument("--player-rules requires --entity-namespace");
     if (use_v15 && !player_rules) throw std::invalid_argument("v15 requires player rules");
     if (command_blocks && !use_v15) throw std::invalid_argument("enable-command-block requires --player-rules=v15");
+    if (host_rules != contracts::HostRules{} && !use_v15)
+        throw std::invalid_argument("hardcore, pvp, allow-nether, max-world-size and max-chained-neighbor-updates require --player-rules=v15");
     if (force_game_mode && !use_v15) throw std::invalid_argument("force-game-mode requires --player-rules=v15");
     if (game_mode > 3) throw std::invalid_argument("unknown game mode");
     if (game_mode == 3 && !use_v15)

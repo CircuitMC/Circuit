@@ -5752,7 +5752,7 @@ private:
         data.set("GameRules", std::move(rules));
         data.set("GameType", Tag::int_(world_.default_game_mode.value_or(1)));
         data.set("allowCommands", Tag::boolean(true));
-        data.set("hardcore", Tag::boolean(false));
+        data.set("hardcore", Tag::boolean(world_.host_rules.hardcore));
         data.set("initialized", Tag::boolean(true));
         data.set("Difficulty", Tag::byte(static_cast<std::int8_t>(world_.difficulty)));
         const auto& home = world_.world_spawn;

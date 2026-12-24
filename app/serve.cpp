@@ -77,6 +77,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     listener.player_listing = listing;
     std::mt19937 listing_random(std::random_device{}());
     net::BoundedInbox inbox({.sessions = config.connections});
+    const auto difficulty = config.host_rules.hardcore ? contracts::max_difficulty : config.difficulty;
     net::Server server({{config.address, config.port}}, inbox, listener, true);
     auto out = server.outbox();
     world.start();
@@ -85,7 +86,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     if (properties) if (const auto status = properties->save(); !status) std::cerr << status.error() << '\n';
     auto& engine = world.engine();
     const auto menu_for = [&](std::uint8_t level) {
-        return view::operator_menu(bundle, config.difficulty, config.player_rules, true,
+        return view::operator_menu(bundle, difficulty, config.player_rules, true,
             {.effects = true, .spawnpoint = true,
              .recipes = listener.data && listener.data->game && listener.data->recipe_book, .spectate = true, .attributes = true, .items = true,
              .clear = true, .default_mode = true, .give = true, .block_source = true, .block_target = true, .data = true,
@@ -111,7 +112,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         .allow_local_commands = config.allow_local_commands,
         .use_spawn_radius = config.player_rules,
         .local_command_tree = out->share(menu.packet),
-        .difficulty = config.difficulty,
+        .difficulty = difficulty,
         .hide_online_players = config.hide_online_players,
         .query_enabled = config.enable_query,
         .flat_biome = world.flat_biome(),
@@ -126,6 +127,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         .spawn_angle = world.spawn_angle(),
         .command_help = menu.help,
         .force_game_mode = config.force_game_mode,
+        .host_rules = config.host_rules,
         .verified_only = !config.offline,
         .chat_trust = chat_trust,
         .secure_chat = listener.secure_chat,

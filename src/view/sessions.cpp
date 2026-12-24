@@ -489,7 +489,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
             out.send(id, teleport);
             if (client.live_settings) out.send(id, server_data_);
             roster();
-            if (client.live_settings) out.send(id, wire_.initialize_border());
+            if (client.live_settings) out.send(id, wire_.initialize_border(config_.host_rules.size));
         } else out.send(id, shared_spawn);
         const auto sky = engine->globals();
         out.send(id, wire_.set_time(engine->time(), day_time_.value_or(sky.day_time), daylight_.value_or(sky.daylight_cycle)));
@@ -816,7 +816,7 @@ bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, 
     const auto base = block_of(a.spawn.value_or(p.position));
     const auto sky = engine.globals();
     send_respawn_level(wire_, p.id, {{base.x, base.y, base.z}, config_.spawn_angle, static_cast<std::int64_t>(engine.time()),
-                                     sky.day_time, sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps}, out);
+                                     sky.day_time, sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps, config_.host_rules.size}, out);
     if (p.dimension == level && sky.weather.rain_visible()) {
         out.send(p.id, wire_.game_event(1, 0));
         out.send(p.id, wire_.game_event(7, sky.weather.rain_level));
@@ -897,10 +897,13 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             p.held = avatar.held;
             out.send(id, wire_.set_held_slot(p.held));
         }
-        if (p.profile.game_mode != avatar.game_mode) publish_mode(p, avatar.game_mode, out);
         const auto* previous = c.avatar && c.avatar->previous ? &*c.avatar->previous : nullptr;
         const bool respawn = previous && (previous->living.dead || previous->awaiting_credits) &&
                              !avatar.living.dead && !avatar.awaiting_credits;
+        // In hardcore the respawn still names the old mode, and the
+        // spectator mode follows it.
+        const bool ghost = respawn && previous->living.dead && config_.host_rules.hardcore && avatar.game_mode == 3;
+        if (p.profile.game_mode != avatar.game_mode && !ghost) publish_mode(p, avatar.game_mode, out);
         if (c.transfer && c.transfer->destination != avatar.dimension) {
             // A preceding lethal command can invalidate the relocation.
             // Restore the original pair without exposing a false respawn.
@@ -1133,7 +1136,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                 const auto sky = engine.globals();
                 send_respawn_level(wire_, id, {{base.x, base.y, base.z}, config_.spawn_angle,
                                               static_cast<std::int64_t>(engine.time()), sky.day_time,
-                                              sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps}, out);
+                                              sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps, config_.host_rules.size}, out);
             } else {
                 out.send(id, spawn);
                 out.send(id, wire_.game_event(13, 0));
@@ -1141,6 +1144,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             send_settings(p, c.live_settings, out);
             // Respawn can discard the client chunk cache even at the same center.
             view_.resend_chunks(id);
+            if (ghost && p.profile.game_mode != avatar.game_mode) publish_mode(p, avatar.game_mode, out);
         }
         if (const auto from = std::exchange(c.avatar->fruit_origin, {})) {
             const auto particle = wire_.entity_event(p.number, 46);

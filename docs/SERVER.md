@@ -727,6 +727,8 @@ game-rule.spawnChunkRadius=1
 | `enforce-whitelist` | `false` | Remove connected players outside the [whitelist](#access-lists) |
 | `enable-status` | `true` | Answer requests of the server list |
 | `rate-limit` | `0` | Average packets per second above which a player is disconnected, zero disables the limit |
+| `hardcore`, `pvp`, `allow-nether` | `false`, `true`, `true` | [World rules](#official-serverproperties) of the operator, with v15 |
+| `max-world-size`, `max-chained-neighbor-updates` | 29999984, 1000000 | Their limits, with v15 |
 | `spawn-protection` | `0` | Distance from the world spawn within which only operators change blocks |
 | `entity-broadcast-range-percentage` | `100` | Scale of the entity tracking distances, from 10 to 1000 |
 | `op-permission-level` | `4` | Level assigned by `op`, from 0 to 4 |
@@ -763,9 +765,14 @@ As on the official server, a missing file is created with the defaults, and ever
 | `spawn-protection` | Only operators change blocks this near to the world spawn in the overworld, at any height. It is off while there are no operators. |
 | `entity-broadcast-range-percentage` | Scales the distance at which entities are sent, up to the view distance |
 | `enable-query`, `query.port` | As officially |
+| `hardcore` | The world stays hard, whatever the `difficulty` command says, and a player who dies respawns as a spectator |
+| `pvp` | `false` stops all damage that a player causes to a player |
+| `allow-nether` | `false` closes Nether portals in the overworld. Commands still reach the Nether. |
+| `max-world-size` | The farthest coordinate at which a Nether portal lets anyone out. It does not move the world border. |
+| `max-chained-neighbor-updates` | Neighbor updates one change may cause, a negative number removes the limit |
 | `resource-pack` and its companions | A usable offer is sent. Unusable parts are reported and left out. |
 
-These are kept in the file but have no effect yet: `allow-nether`, `enable-jmx-monitoring`, `enable-rcon` with its port and password, `function-permission-level`, `hardcore`, `initial-disabled-packs`, `initial-enabled-packs`, `max-chained-neighbor-updates`, `max-tick-time`, `max-world-size`, `prevent-proxy-connections`, `pvp`, `region-file-compression` and `text-filtering-config`. The start names each one that differs from its default. `broadcast-rcon-to-ops`, `log-ips`, `sync-chunk-writes` and `use-native-transport` have no counterpart in Circuit and are not reported.
+These are kept in the file but have no effect yet: `enable-jmx-monitoring`, `enable-rcon` with its port and password, `function-permission-level`, `initial-disabled-packs`, `initial-enabled-packs`, `max-tick-time`, `prevent-proxy-connections`, `region-file-compression` and `text-filtering-config`. The start names each one that differs from its default. `broadcast-rcon-to-ops`, `log-ips`, `sync-chunk-writes` and `use-native-transport` have no counterpart in Circuit and are not reported.
 
 The file can hold passwords. Circuit creates it readable by its owner only and keeps the permissions of an existing file.
 

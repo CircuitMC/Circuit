@@ -92,12 +92,12 @@ CIRCUIT_TEST("a server properties file sets the server directory, the world belo
     const auto c = file.config();
     require(c.world == at.path / "a b" && c.server_directory == at.path && c.address == "0.0.0.0" && c.port == 25960, "places");
     require(c.offline && !c.status && c.players == 0 && c.whitelist == true && c.idle_minutes == 7 && c.game_mode == 1 &&
-            c.difficulty == 3 && c.motd.empty() && c.spawn_protection == 5 && c.rate_limit == 50 && c.broadcast_range == 50,
+            c.difficulty == 3 && !c.host_rules.pvp && c.host_rules.nether && c.motd.empty() && c.spawn_protection == 5 && c.rate_limit == 50 && c.broadcast_range == 50,
             "values in force");
     require(c.simulation == 8, "the largest simulated radius");
     std::string notes;
     for (const auto& note : file.notes()) notes += note + '\n';
-    require(notes.contains("simulation-distance=32 is outside") && notes.contains("pvp has no effect") && !notes.contains("hidden"),
+    require(notes.contains("simulation-distance=32 is outside") && notes.contains("max-tick-time has no effect") && !notes.contains("hidden"),
             "limits are reported and the password is not");
     const auto merged = app::parse_config("white-list=false\nmotd=other\nport=1\n", c);
     require(merged.whitelist == false && merged.motd == "other" && merged.port == 1 && merged.idle_minutes == 7, "Circuit settings win");

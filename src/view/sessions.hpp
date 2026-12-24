@@ -98,6 +98,8 @@ public:
         std::function<void(std::string_view)> console_reply{};
         std::shared_ptr<const CommandHelp> command_help{};
         bool force_game_mode{};
+        // As given to the simulation (contracts::SetHostRules).
+        contracts::HostRules host_rules{};
         bool verified_only{};
         std::shared_ptr<const auth::ChatTrust> chat_trust{};
         bool secure_chat{};

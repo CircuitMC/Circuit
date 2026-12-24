@@ -2,6 +2,7 @@
 #pragma once
 #include "../src/net/resource_pack.hpp"
 #include "../src/server/generator_revision.hpp"
+#include <circuit/contracts/commands.hpp>
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/flat.hpp>
 #include <circuit/gameplay/structure_settings.hpp>
@@ -41,6 +42,7 @@ struct Config {
     std::optional<gameplay::VoidPreset> void_preset{};
     bool allow_flight{};
     bool command_blocks{};
+    contracts::HostRules host_rules{};
 
     // Keep the raw properties independent so the order in the file is immaterial.
     struct ClientPack {

@@ -22,9 +22,9 @@ namespace fs = std::filesystem;
 // Read for the file's sake only. Another value than the default changes
 // nothing in this server, and the operator is told so.
 constexpr std::string_view ineffective[]{
-    "allow-nether", "enable-jmx-monitoring", "enable-rcon", "function-permission-level", "hardcore",
-    "initial-disabled-packs", "initial-enabled-packs", "max-chained-neighbor-updates", "max-tick-time",
-    "max-world-size", "prevent-proxy-connections", "pvp", "region-file-compression", "text-filtering-config",
+    "enable-jmx-monitoring", "enable-rcon", "function-permission-level", "initial-disabled-packs",
+    "initial-enabled-packs", "max-tick-time", "prevent-proxy-connections", "region-file-compression",
+    "text-filtering-config",
 };
 
 std::string read(const fs::path& path) {
@@ -104,6 +104,9 @@ Config PropertiesFile::config() {
     c.allow_flight = v.flag("allow-flight");
     c.command_blocks = v.flag("enable-command-block");
     c.force_game_mode = v.flag("force-gamemode");
+    c.host_rules = {.hardcore = v.flag("hardcore"), .pvp = v.flag("pvp"), .nether = v.flag("allow-nether"),
+                    .size = static_cast<std::int32_t>(v.number("max-world-size")),
+                    .chain = static_cast<std::int32_t>(v.number("max-chained-neighbor-updates"))};
     c.enforce_whitelist = v.flag("enforce-whitelist");
     c.whitelist = v.flag("white-list");
     c.idle_minutes = small("player-idle-timeout", 0, INT32_MAX);
