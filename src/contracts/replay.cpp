@@ -2703,10 +2703,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
             if (!r.get(g.value)) return false;
             b.expected_generation = g;
         }
-        if (tag == 81 || tag == 125) {
-            if (c.dimension != DimensionId::overworld) return false;
-            if (!decode_spawner(r, b.spawner.emplace(), tag == 125)) return false;
-        }
+        if ((tag == 81 || tag == 125) && !decode_spawner(r, b.spawner.emplace(), tag == 125)) return false;
         if (tag == 255) {
             Excavation e;
             std::uint16_t size{};

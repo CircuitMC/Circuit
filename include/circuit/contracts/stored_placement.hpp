@@ -249,7 +249,7 @@ struct StoredPlacement {
                      from.y < -30'000'000 || from.y >= 30'000'000 || !loot->valid(true))) return false;
         if (!valid_dimension(static_cast<std::uint8_t>(level)) || (!fill && from != to) || !volume() ||
             (program && (spawner || !program->valid())) ||
-            (spawner && (level != DimensionId::overworld || fill || spawner->extended() || !spawner->valid())) ||
+            (spawner && (fill || spawner->extended() || !spawner->valid())) ||
             stores.empty() != return_only || stores.size() > max_destinations) return false;
         std::size_t left{max_targets}, bytes{StorageValue::max_bytes};
         for (const auto& store : stores) {
