@@ -37,6 +37,17 @@ contracts::Vec3 rail_passenger(const Entity& cart, EntityKind kind) {
 }
 
 namespace {
+// Animals; not allays, dolphins, squids, golems, villagers (boat_pairs).
+bool sits_ahead(EntityKind kind) {
+    using enum EntityKind;
+    switch (kind) {
+    case armadillo: case axolotl: case bee: case cat: case chicken: case cow: case fox: case frog: case goat: case llama:
+    case mooshroom: case ocelot: case panda: case parrot: case pig: case rabbit: case sheep: case strider: case trader_llama:
+    case turtle: case wolf: return true;
+    default: return false;
+    }
+}
+
 // Where a boat holds a creature: a chest leaves room only further ahead, and
 // two sit one behind the other, animals a little ahead of others (boat_seats).
 contracts::Vec3 boat_passenger(const Entity& boat, contracts::EntityId passenger, EntityKind kind) {
@@ -44,7 +55,7 @@ contracts::Vec3 boat_passenger(const Entity& boat, contracts::EntityId passenger
     float ahead = boat.boat().chest() ? .15f : 0.f;
     if (seats[1].occupied()) {
         ahead = seats[0].creature == passenger ? .2f : -.6f;
-        if (animal_species(kind)) ahead += .2f;
+        if (sits_ahead(kind)) ahead += .2f;
     }
     auto feet = boat.position;
     feet.y += boat.boat().raft() ? .5 : .1875;
