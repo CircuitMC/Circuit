@@ -84,6 +84,11 @@ struct Change {
     // indices 2..4097. Structural foliage can replace a solid cell.
     // The last two leave an immediate fluid turn or a block turn.
     static constexpr std::uint16_t structural = UINT16_MAX, spring = UINT16_MAX - 1, turn = UINT16_MAX - 2;
+    // Indices from here to `turn` name a guard of the program: the write
+    // replaces only blocks that the guard accepts, also those that a
+    // neighbouring source has put there.
+    static constexpr std::uint16_t guarded = 4098;
+    [[nodiscard]] bool guard() const { return detail >= guarded && detail < turn; }
     std::uint16_t detail{};
     [[nodiscard]] bool object() const { return detail >= 2 && detail < 4098; }
 };
@@ -159,12 +164,14 @@ struct Program {
     std::uint64_t seed{};
     std::array<std::uint64_t, 2> factors{};
     contracts::WorldShape shape{};
+    contracts::WorldShape generated{}; // the blocks that the noise fills; height anchors count from its ends
     Terrain::Handle ground;
     Terrain::Handle initial; // undecorated; `ground` stands in without it
     Materials materials;
     BiomeMap biomes;
     std::int64_t hash{};
     std::vector<Entry> placements;
+    std::vector<std::function<bool(const Materials&, Slot)>> guards; // see Change::guarded
     unsigned expanded{};
     bool turns{}, wooded_ground{}, residents{};
     // A built-in preset. It follows official details that a custom preset
@@ -227,6 +234,7 @@ struct Compiler {
 struct Undecorated { Terrain::Handle source, cached; };
 [[nodiscard]] Undecorated undecorated(Terrain::Handle);
 [[nodiscard]] Terrain::Handle decorate(const contracts::VersionBundle&, const data::DataPacks&, Terrain::Handle ground,
-                                      const Undecorated&, const BiomeMap&, const Schedule&, unsigned first, unsigned last, std::uint64_t seed);
+                                      const Undecorated&, const BiomeMap&, const Schedule&, unsigned first, unsigned last,
+                                      std::uint64_t seed, contracts::WorldShape generated);
 
 } // namespace circuit::server::features

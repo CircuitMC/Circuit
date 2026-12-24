@@ -15,9 +15,11 @@ struct Replacement {
     std::optional<float> chance;
     Slot output;
     bool any{};
+    bool fits(const Materials& table, Slot before) const {
+        return any || (exact ? *exact == before : matches.contains(table[before].name));
+    }
     bool accepts(const Window& view, Slot before, Stream& random) const {
-        if (!any && !(exact ? *exact == before : matches.contains(view.plan.materials[before].name))) return false;
-        return !chance || random.unit() < *chance;
+        return fits(view.plan.materials, before) && (!chance || random.unit() < *chance);
     }
 };
 
@@ -56,7 +58,16 @@ Action vein(const Compiler& c, const Json& config, bool scattered) {
     const auto discard = exposure ? static_cast<float>(number(config, "discard_chance_on_air_exposure", 0., 1.)) : 0.f;
     std::vector<Replacement> targets;
     for (const auto& entry : list.items()) targets.push_back(replacement(c, entry));
-    return [size, scattered, discard, targets = std::move(targets)](Window& view, Site p, Stream& random) {
+    // Dirt can replace andesite and andesite cannot replace dirt, whichever of
+    // two neighbouring columns the official server decorates first.
+    std::uint16_t guard{};
+    if (c.plan.stock && c.plan.guards.size() < Change::turn - Change::guarded) {
+        guard = static_cast<std::uint16_t>(Change::guarded + c.plan.guards.size());
+        c.plan.guards.push_back([targets](const Materials& table, Slot before) {
+            return std::ranges::any_of(targets, [&](const auto& target) { return target.fits(table, before); });
+        });
+    }
+    return [size, scattered, discard, guard, targets = std::move(targets)](Window& view, Site p, Stream& random) {
         bool done = false;
         const auto visit = [&](int x, int y, int z) {
             const Site q{x, y, z};
@@ -68,7 +79,7 @@ Action vein(const Compiler& c, const Json& config, bool scattered) {
                 if ((discard >= 1.f || (discard > 0.f && random.unit() < discard)) &&
                     std::ranges::any_of(contracts::all_directions, [&](Direction d) { return view.at(q.relative(d)).air; }))
                     continue;
-                view.put(q, target.output);
+                view.put(q, target.output, guard);
                 done = true;
                 break;
             }

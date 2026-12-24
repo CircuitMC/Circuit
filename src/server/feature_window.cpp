@@ -289,6 +289,7 @@ class Pass {
     mutable std::array<Cached, side * side> cache_{};
     mutable std::mutex mutex_;
     Program plan_;
+    std::vector<StateMask> guards_;
 
     std::shared_ptr<const Edits> proposals(Chunk src) const {
         auto& item = cache_[static_cast<std::size_t>((src.x & (side - 1)) + side * (src.z & (side - 1)))];
@@ -308,7 +309,14 @@ class Pass {
         return result;
     }
 public:
-    explicit Pass(Program plan) : plan_(std::move(plan)) {}
+    explicit Pass(Program plan) : plan_(std::move(plan)) {
+        for (const auto& accepts : plan_.guards) {
+            auto& mask = guards_.emplace_back();
+            for (std::size_t slot = 0; slot < plan_.materials.slots.size(); ++slot)
+                if (accepts(plan_.materials, static_cast<Slot>(slot))) mask.set(slot);
+        }
+        plan_.guards.clear();
+    }
     void turns(Chunk dest, Terrain::FluidUpdates& out) const {
         const auto base = contracts::chunk_origin(dest, plan_.shape.min_y);
         for (int i = 0; i < 9; ++i) {
@@ -349,6 +357,7 @@ public:
                 const auto n = change.cell;
                 const Site site{base.x + n % 16, base.y + n / 256, base.z + (n / 16) % 16};
                 if (plan_.materials[change.state].leaves && change.detail != Change::structural) continue;
+                if (change.guard()) continue;
                 if (!change.object()) out.erase(site);
                 else out.insert_or_assign(site, *edits->objects.at(change.detail - 2));
             }
@@ -372,6 +381,7 @@ public:
         const auto after = change.state;
         if (change.detail != Change::structural && table[after].leaves &&
             (table.logs[before] || !trees::clear(table[before]))) return false;
+        if (change.guard() && !guards_[change.detail - Change::guarded][before]) return false;
         before = after;
         return true;
     }
@@ -468,7 +478,7 @@ Program prepare_features(const contracts::VersionBundle& bundle, const Terrain::
     Program plan;
     plan.release = bundle.schema.content_release;
     plan.seed = seed;
-    plan.shape = bundle.world;
+    plan.shape = plan.generated = bundle.world;
     plan.factors = gameplay::decoration::weights(seed);
     plan.biomes = biomes;
     plan.hash = hashed_world_seed(seed);
@@ -505,9 +515,12 @@ Terrain::Handle apply_features(const contracts::VersionBundle& bundle, Terrain::
                                   [pass](Chunk p) { return pass->column(p); }, std::move(updates), std::move(boxes), std::move(actors));
 }
 Terrain::Handle decorate(const contracts::VersionBundle& bundle, const data::DataPacks& packs, Terrain::Handle ground,
-                         const Undecorated& bare, const BiomeMap& biomes, const Schedule& lists, unsigned first, unsigned last, std::uint64_t seed) {
+                         const Undecorated& bare, const BiomeMap& biomes, const Schedule& lists, unsigned first, unsigned last,
+                         std::uint64_t seed, contracts::WorldShape generated) {
     if (first > last || last > lists.size()) unsupported("decoration stage range");
     auto plan = prepare_features(bundle,ground,biomes,seed);
+    // Custom presets have saved columns that count from the build height.
+    if (plan.stock) plan.generated = generated;
     // Every stage extends the palette of the previous one.
     const auto now = ground->palette(), before = bare.source->palette();
     if (now.size() < before.size() || !std::ranges::equal(now.first(before.size()), before))

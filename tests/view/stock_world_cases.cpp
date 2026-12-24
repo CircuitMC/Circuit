@@ -11,6 +11,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <map>
+#include <span>
 
 namespace circuit::test {
 namespace {
@@ -62,6 +63,34 @@ constexpr std::array<Layer, 21> clustered{{
     {4, 'D', "e1 f1 e2"}, {4, 'p', "e3"}, {5, 'D', "f1 e2 e3 09"}, {6, 'D', "f1 e2 e3 09 0a"}, {7, 'D', "e3"},
     {13, 'D', "2f 3f"}}};
 
+// The ores of the Nether column at (38, 33) in the same form: quartz (q) and
+// ancient debris (a). Their height ranges end below the generated 128 blocks,
+// not below the build height.
+constexpr ChunkPos veins{38, 33};
+constexpr std::array<Layer, 6> ores{{
+    {9, 'q', "0a 1a"}, {10, 'q', "1a"}, {13, 'a', "6d"}, {13, 'q', "15 25"},
+    {14, 'q', "30 40 50 60 31 41 51 61 14 15 25 35 26 36 46 37 47"}, {15, 'q', "30 40 50 60 31 41 51 61 36 46 47"}}};
+
+// Every cell of the named blocks below y 128 in one column, layer by layer.
+void same_layers(const gameplay::Terrain& field, ChunkPos at, int bottom, const std::map<std::string_view, char>& kinds,
+                 std::span<const Layer> expected, const std::string& what) {
+    const auto cells = field.column(at);
+    const auto palette = field.palette();
+    std::map<std::pair<int, char>, std::string> found;
+    for (std::size_t i = 0; i < cells.size() && bottom + static_cast<int>(i / 256) < 128; ++i) {
+        const auto state = gameplay::physics::registry_state_of(palette[cells[i]]);
+        const auto kind = kinds.find(registry::game_name(*registry::block_of(state.value())));
+        if (kind == kinds.end()) continue;
+        auto& layer = found[{bottom + static_cast<int>(i / 256), kind->second}];
+        if (!layer.empty()) layer += ' ';
+        layer += "0123456789abcdef"[i % 16];
+        layer += "0123456789abcdef"[i / 16 % 16];
+    }
+    require(found.size() == expected.size(), what + ": number of layers");
+    for (const auto& layer : expected)
+        require((found[{layer.y, layer.kind}]) == layer.cells, what + ": layer " + std::to_string(layer.y));
+}
+
 // The presets of the official jar with every feature and structure of their
 // data packs, none left out. The seed is one of the recorded official worlds.
 void stock(std::string_view preset) {
@@ -109,20 +138,14 @@ void stock(std::string_view preset) {
                 require(expected == '#' || (block == "dripstone_block") == (expected == 'D'),
                         "the recorded large dripstone, layer " + std::to_string(y) + " cell " + std::to_string(i));
             }
-        const auto stones = field->column(cluster);
-        std::map<std::pair<int, char>, std::string> found;
-        for (int y = bundle.world.min_y; y < 128; ++y)
-            for (int z = 0; z < 16; ++z) for (int x = 0; x < 16; ++x) {
-                const auto block = name(stones, x, y, z);
-                if (block != "dripstone_block" && block != "pointed_dripstone") continue;
-                auto& layer = found[{y, block.front() == 'd' ? 'D' : 'p'}];
-                if (!layer.empty()) layer += ' ';
-                layer += "0123456789abcdef"[x];
-                layer += "0123456789abcdef"[z];
-            }
-        require(found.size() == clustered.size(), "the recorded cluster has the same layers");
-        for (const auto& layer : clustered)
-            require((found[{layer.y, layer.kind}]) == layer.cells, "the recorded cluster, layer " + std::to_string(layer.y));
+        same_layers(*field, cluster, bundle.world.min_y, {{"dripstone_block", 'D'}, {"pointed_dripstone", 'p'}}, clustered,
+                    "the recorded cluster");
+        same_layers(*(*world)->select(DimensionId::the_nether), veins, 0,
+                    {{"nether_quartz_ore", 'q'}, {"ancient_debris", 'a'}, {"nether_gold_ore", 'g'}}, ores, "the recorded ores");
+
+        // Gravel from one column over tuff from its neighbour, whichever is decorated first.
+        for (const BlockPos p : {BlockPos{743, -24, 925}, BlockPos{742, -23, 923}, BlockPos{741, -23, 924}, BlockPos{743, -23, 925}})
+            require(name(cave, p.x, p.y, p.z) == "gravel", "tuff does not replace a neighbour's gravel");
 
         const auto cells = field->column(chunk_of(root));
         const std::map<std::string_view, char> marks{{"air", '.'}, {"oak_log", 'O'}, {"oak_leaves", 'L'}, {"vine", 'v'}};
