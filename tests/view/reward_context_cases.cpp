@@ -155,7 +155,7 @@ CIRCUIT_TEST("a pack's loot table replaces what a killed mob drops, and an encha
             else require(diamonds == 3 && !others, "three of the pack's and nothing of the game's");
             int points = 0;
             for (const auto& e : h.engine->dump().level(level).entities)
-                if (e.kind == EntityKind::experience_orb) points += e.orb().experience * std::max<int>(1, e.orb().count);
+                if (e.kind == EntityKind::experience_orb) points += e.orb().experience * e.orb().orbs;
             require(enchanted ? points > 70 && points <= 75 : points > 0 && points <= 5, "seventy points more");
         }
     }
