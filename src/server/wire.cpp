@@ -2,6 +2,7 @@
 #include <circuit/contracts/commands.hpp>
 #include "../view/wire_ids.hpp"
 #include "common_payload.hpp"
+#include "text_admission.hpp"
 #include <circuit/protocol/content.hpp>
 #include <algorithm>
 #include <format>
@@ -22,6 +23,7 @@ Wire::Wire(std::int32_t protocol, protocol::ComponentContext components) : proto
     return *ids;
 }()), components_(protocol::ComponentCodec::for_protocol(protocol)), components_ctx_(std::move(components)) {
     if (!components_) throw std::invalid_argument(std::format("server: no component schema for protocol {}", protocol));
+    admission_ctx_ = admission_context(*components_, components_ctx_);
     const auto cb = [&](State s, std::string_view n) { return ids_.id(s, Bound::clientbound, n); };
     const auto sb = [&](State s, std::string_view n) { return ids_.id(s, Bound::serverbound, n); };
     auto ids = std::make_shared<Ids>();

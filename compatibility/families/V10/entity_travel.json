@@ -4,6 +4,17 @@
   "packages": [
     "WG3"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "observation/nether_arrivals",
+    "observation/entity_portals"
+  ],
+  "note": "Mobs, vehicles, projectiles, items and other bodies travel through Nether portals, End portals and gateways with their riders, under the v15 rules. Players travel on foot and seated.",
+  "deviations": [
+    "a seated player's first return from the End shows no credits; not recorded",
+    "llama spit, fishing bobbers and hanging entities stay; not recorded",
+    "animals without AI stay; on both official servers they travel",
+    "a portal block replaced between contact and transfer is judged by its replacement; the official servers keep the first portal"
+  ]
 }

@@ -46,5 +46,5 @@ private:
 // perpendicular distance even when the center is outside the slab.
 [[nodiscard]] Vec3 gate_position(Vec3 feet, double width, double height,
                                  std::optional<NetherOpening> from, NetherOpening to);
-void nether_arrival(Entity& item, std::optional<NetherOpening> from, NetherOpening to);
+float nether_arrival(Entity& e, std::optional<NetherOpening> from, NetherOpening to);
 } // namespace circuit::gameplay::detail

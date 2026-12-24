@@ -17,8 +17,8 @@ Bytes Wire::update_advancements(const RecipeBook& book, const PlayerBook& player
         if (!node.parent.empty()) w.string(node.parent);
         w.boolean(node.display.has_value());
         if (const auto& display = node.display) {
-            protocol::nbt::write_network(w, item_metadata::display_text(display->title));
-            protocol::nbt::write_network(w, item_metadata::display_text(display->description));
+            protocol::nbt::write_network(w, item_metadata::display_text(display->title, protocol_));
+            protocol::nbt::write_network(w, item_metadata::display_text(display->description, protocol_));
             const auto& icon = display->icon;
             slot(w, {item(icon.item), icon.count, icon.damage, icon.components});
             const bool background = !display->background.empty();

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "item_travel.hpp"
+#include "entity_travel.hpp"
 #include "portal_item.hpp"
 #include "internal.hpp"
+#include <circuit/gameplay/end_gateway.hpp>
 #include <circuit/gameplay/light.hpp>
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
@@ -29,17 +31,19 @@ namespace {
 // Examine only a thin band around the path. Each piece moves by at
 // most one cell per axis. The exact test always uses the original
 // endpoints so a subdivision cannot introduce a contact of its own.
-bool segment_hits(RuleContext& ctx, Vec3 begin, Vec3 end, std::optional<BlockPos>& gate) {
+std::optional<PortalContact> segment_contact(RuleContext& ctx, PortalBody body, Vec3 begin, Vec3 end, bool gateways) {
     const Vec3 delta{end.x - begin.x, end.y - begin.y, end.z - begin.z};
     const auto longest = std::max({std::abs(delta.x), std::abs(delta.y), std::abs(delta.z)});
     const auto parts = std::max(1, static_cast<int>(std::ceil(longest)));
     const auto portal = end_portal_block();
+    const auto half = body.width / 2;
     auto a = begin;
     for (int n = 1; n <= parts; ++n) {
         const auto u = static_cast<double>(n) / parts;
         const auto b = n == parts ? end : Vec3{begin.x + delta.x * u, begin.y + delta.y * u, begin.z + delta.z * u};
-        const auto low = contracts::block_of({std::min(a.x, b.x) - 0.125, std::min(a.y, b.y), std::min(a.z, b.z) - 0.125});
-        const auto high = contracts::block_of({std::max(a.x, b.x) + 0.125, std::max(a.y, b.y) + 0.25, std::max(a.z, b.z) + 0.125});
+        const auto low = contracts::block_of({std::min(a.x, b.x) - half, std::min(a.y, b.y) + body.bottom, std::min(a.z, b.z) - half});
+        const auto high = contracts::block_of({std::max(a.x, b.x) + half, std::max(a.y, b.y) + body.bottom + body.height,
+                                               std::max(a.z, b.z) + half});
         for (int y = low.y; y <= high.y; ++y) {
             if (!ctx.world().contains_y(y)) continue;
             for (int z = low.z; z <= high.z; ++z)
@@ -48,24 +52,28 @@ bool segment_hits(RuleContext& ctx, Vec3 begin, Vec3 end, std::optional<BlockPos
                     const auto state = ctx.block(p);
                     if (state.is_air()) continue;
                     if (ctx.dimension() != DimensionId::the_nether && state == portal &&
-                        touches_end_portal(p, begin, end, ItemPath::straight)) return true;
+                        touches_end_portal(p, begin, end, ItemPath::straight, body)) return PortalContact{p, false};
                     if (ctx.dimension() != DimensionId::the_end && is_nether_portal(state) &&
-                        touches_nether_cell(p, begin, end, ctx.bundle().protocol == 772)) {
-                        gate = p;
-                        return true;
-                    }
+                        touches_nether_cell(p, begin, end, ctx.bundle().protocol == 772, body)) return PortalContact{p, true};
+                    if (gateways && gateway::block(state) &&
+                        touches_nether_cell(p, begin, end, ctx.bundle().protocol == 772, body)) return PortalContact{p, false, true};
                 }
         }
         a = b;
     }
-    return false;
-}
-
-bool contact(RuleContext& ctx, Vec3 a, Vec3 b, std::optional<BlockPos>& gate) {
-    const auto path = ctx.bundle().protocol == 769 ? ItemPath::straight : ItemPath::separate_axes;
-    return item_path(a, b, path, [&](Vec3 from, Vec3 to) { return segment_hits(ctx, from, to, gate); });
+    return {};
 }
 } // namespace
+
+std::optional<PortalContact> portal_contact(RuleContext& ctx, PortalBody body, Vec3 a, Vec3 b, ItemPath path,
+                                            bool gateways) {
+    std::optional<PortalContact> found;
+    (void)item_path(a, b, path, [&](Vec3 from, Vec3 to) {
+        found = segment_contact(ctx, body, from, to, gateways);
+        return found.has_value();
+    });
+    return found;
+}
 
 bool transferring_item(const RuleContext& ctx, const Entity& e) {
     if (ctx.bundle().rules->id != contracts::portal_rules || e.kind != EntityKind::item || e.last_tick == ctx.now())
@@ -77,10 +85,11 @@ bool transferring_item(const RuleContext& ctx, const Entity& e) {
 void item_portal_turn(RuleContext& ctx, Entity& item, Vec3 start) {
     auto& state = item.item().portal;
     if (state.cooldown) --state.cooldown;
-    std::optional<BlockPos> gate;
-    if (!contact(ctx, start, item.position, gate)) return;
+    const auto path = ctx.bundle().protocol == 769 ? ItemPath::straight : ItemPath::separate_axes;
+    const auto contact = portal_contact(ctx, {}, start, item.position, path);
+    if (!contact) return;
     if (state.cooldown) state.cooldown = cooldown;
-    else if (gate) state.nether_entry = gate;
+    else if (contact->nether) state.nether_entry = contact->cell;
     else if (ctx.dimension() == DimensionId::the_end) state.returning = true;
     else state.pending = true;
 }
@@ -112,11 +121,10 @@ contracts::BorderEdges arrival_border(const RuleContext& ctx, DimensionId target
     return ctx.bundle().rules->id == contracts::portal_rules ? contracts::edges(ctx.world_border(), target) : contracts::BorderEdges{};
 }
 
-NetherTrip plan_trip(RuleContext& ctx, const Entity& item) {
-    const auto entry = item.item().portal.nether_entry.value();
+NetherTrip plan_trip(RuleContext& ctx, const Entity& e) {
+    const auto entry = (e.kind == EntityKind::item ? e.item().portal.nether_entry : e.gateway_cell).value();
     const auto dest = ctx.dimension() == DimensionId::the_nether ? DimensionId::overworld : DimensionId::the_nether;
-    return {nether_opening(entry, [&](BlockPos p) { return ctx.block(p); }), 
-            PortalSearch(dest, item.position, arrival_border(ctx, dest))};
+    return {nether_opening(entry, [&](BlockPos p) { return ctx.block(p); }), PortalSearch(dest, e.position, arrival_border(ctx, dest))};
 }
 
 void request_gate_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits,
@@ -134,8 +142,8 @@ NetherOpening gate_exit(RuleContext& ctx, const NetherTrip& trip) {
     return *to;
 }
 
-void finish_trip(RuleContext& ctx, Entity& item, const NetherTrip& trip) {
-    nether_arrival(item, trip.source, gate_exit(ctx, trip));
+float finish_trip(RuleContext& ctx, Entity& e, const NetherTrip& trip) {
+    return nether_arrival(e, trip.source, gate_exit(ctx, trip));
 }
 
 void request_end_platform(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits) {
@@ -165,43 +173,46 @@ void place_end_platform(RuleContext& ctx) {
             }
 }
 
-void end_arrival(Entity& item) {
-    auto& data = item.item();
+float end_arrival(Entity& e) {
     // Round the angle only after converting to radians. Rounding the
     // conversion factor first selects a different cell near table edges.
-    const float turn = std::fmod(data.rotation.yaw, 360.0f) - 90.0f;
+    const float turn = std::fmod(travel::yaw(e), 360.0f) - 90.0f;
     const auto angle = static_cast<float>(turn * std::numbers::pi / 180.0);
     const double c = table_cos(angle), s = table_sin(angle);
-    const auto v = item.velocity;
-    item.velocity = {v.x * c + v.z * s, v.y, v.z * c - v.x * s};
-    item.position = {platform.x + 0.5, platform.y + 2., platform.z + 0.5};
-    item.fall_distance = 0.;
-    item.on_ground = false;
-    data.rotation.yaw = 90.f;
-    data.portal = {false, cooldown};
+    const auto v = e.velocity;
+    e.velocity = {v.x * c + v.z * s, v.y, v.z * c - v.x * s};
+    e.position = {platform.x + 0.5, platform.y + 2., platform.z + 0.5};
+    e.fall_distance = 0.;
+    e.on_ground = false;
+    const auto turned = 90.f - travel::yaw(e);
+    travel::face(e, 90.f);
+    travel::start_cooldown(e);
+    return turned;
 }
 
-void return_arrival(RuleContext& ctx, Entity& item, BlockPos spawn, float heading) {
+float return_arrival(RuleContext& ctx, Entity& e, BlockPos spawn, float heading) {
     const auto surface = ctx.column_top(spawn.x, spawn.z);
     if (!surface) throw std::logic_error("missing return column");
     // The newer release adds the saved heading to the incoming yaw and
     // rotates the horizontal velocity about the vertical axis.
+    float turn = 0.f;
     if (ctx.bundle().protocol == 772 && heading != 0.f) {
-        const auto turn = std::fmod(heading, 360.f);
+        turn = std::fmod(heading, 360.f);
         const auto angle = static_cast<float>(-turn * std::numbers::pi / 180.0);
         const double c = table_cos(angle), s = table_sin(angle);
-        const auto v = item.velocity;
-        item.velocity = {v.x * c + v.z * s, v.y, v.z * c - v.x * s};
-        item.item().rotation.yaw += turn; // The resulting yaw need not be in a single revolution.
+        const auto v = e.velocity;
+        e.velocity = {v.x * c + v.z * s, v.y, v.z * c - v.x * s};
+        travel::turn(e, turn); // The resulting yaw need not be in a single revolution.
     }
     // Resolve the motion-blocking height without leaves. An empty
     // column lands at the dimension minimum, independent of saved Y.
     int y = *surface;
     while (y >= ctx.world().min_y && !motion_blocking_no_leaves(ctx.block({spawn.x, y, spawn.z}))) --y;
-    item.position = {spawn.x + 0.5, y + 1., spawn.z + 0.5};
-    item.fall_distance = 0.;
-    item.on_ground = false;
-    item.item().portal = {false, cooldown};
+    e.position = {spawn.x + 0.5, y + 1., spawn.z + 0.5};
+    e.fall_distance = 0.;
+    e.on_ground = false;
+    travel::start_cooldown(e);
+    return turn;
 }
 
 void record_arrival(RuleContext& ctx, const Entity& item) { record_spawn(ctx, item.id, item); }

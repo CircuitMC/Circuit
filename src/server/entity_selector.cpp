@@ -580,6 +580,7 @@ bool foreign(std::string_view field, bool alive, bool mob) {
 } // namespace
 
 std::optional<std::string> plain_name(const gameplay::Entity& entity, const protocol::ContentTables& tables, const data::DataPacks* packs) {
+    if (!packs) return actor_name(entity);
     const auto label = view::data_entity_name(entity, tables);
     std::string text;
     if (!label || !flatten(*label, packs, text)) return {};

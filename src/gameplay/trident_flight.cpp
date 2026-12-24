@@ -8,6 +8,7 @@
 #include "dragon_hit.hpp"
 #include "creeper_hit.hpp"
 #include "cart.hpp"
+#include "entity_travel.hpp"
 #include "internal.hpp"
 #include "precipitation.hpp"
 #include "projectile_contact.hpp"
@@ -275,7 +276,7 @@ void step(RuleContext& ctx, EntityId id, Entity& e) {
     // The world border throws it back like an arrow.
     const double kept = hit ? -.1 : 1.;
     const auto end = hit ? hit->at : to;
-    e.velocity = {kept * v.x * .99f, kept * v.y * .99f - arrow_gravity, kept * v.z * .99f};
+    if (!travel::leaving(ctx, e, start, end)) e.velocity = {kept * v.x * .99f, kept * v.y * .99f - arrow_gravity, kept * v.z * .99f};
     burn(ctx, end, t.fire, true);
     moved(ctx, id, start, end);
 }

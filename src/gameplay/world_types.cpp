@@ -379,8 +379,7 @@ bool LevelDump::valid_spawners(bool detached, bool borrowed) const {
     std::set<std::uint64_t> orders;
     for (const auto& [pos, be] : block_entities) {
         if (!be.spawner) continue;
-        if (dimension != contracts::DimensionId::overworld || !be.valid_spawner() ||
-            !contracts::within_border(pos) || (!detached && be.order >= next_block_entity_order) ||
+        if (!be.valid_spawner() || !contracts::within_border(pos) || (!detached && be.order >= next_block_entity_order) ||
             !cages.emplace(pos, false).second || !orders.insert(be.order).second) return false;
     }
     if (cages.empty()) return true;

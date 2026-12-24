@@ -3,6 +3,7 @@
 #include "../oracle/oracle_engine.hpp"
 #include <circuit/gameplay/spawner.hpp>
 #include <algorithm>
+#include <format>
 #include <span>
 
 namespace circuit::test::avatar {
@@ -241,6 +242,46 @@ CIRCUIT_TEST("mob spawners announce each hostile birth before the matching cage 
         require(observed, "night placement on an open column");
         h.tick();
         h.both({h.action()});
+    }
+}
+
+CIRCUIT_TEST("trial spawners and hives announce their creatures without the smoke of a cage") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (auto kind : {EntityKind::zombie, EntityKind::cow, EntityKind::bee}) {
+        Cages h(version, runtime::strict_engine_factory());
+        const auto part = [&](std::string_view name) {
+            const auto id = registry::find_block(h.bundle.schema.content_release, name).value();
+            return BlockState::registered(registry::block(id).default_state);
+        };
+        std::vector<CommandBody> field{SetDifficulty{2}, SetGameRule{"doDaylightCycle", 0}, SetDayTime{6000},
+                                       SetGameRule{"doMobSpawning", 1}, PlayerMode{player, 0}};
+        for (int x = 2; x <= 10; ++x) for (int z = 2; z <= 10; ++z) field.push_back(place({x, -1, z}, part("grass_block")));
+        h.tick(std::move(field));
+        SetBlock write{cage, part(kind == EntityKind::bee ? "beehive" : "trial_spawner").raw(), {}, true};
+        if (kind == EntityKind::bee) {
+            contracts::apiary::Bee bee;
+            bee.ticks = 700;
+            write.hive = contracts::apiary::Record({{}, {bee}});
+        } else {
+            trial::Config config;
+            trial::Spawn choice;
+            choice.id = gameplay::entity_kind_name(kind);
+            config.potentials.push_back({std::move(choice), 1});
+            trial::Spawner device;
+            device.normal = device.ominous = config;
+            write.trial = trial::Record(std::move(device));
+        }
+        h.drain();
+        h.tick({write});
+        const auto born = [&] {
+            const auto dump = h.engine->dump();
+            const auto& all = dump.level(level).entities;
+            return std::ranges::count(all, kind, &Entity::kind);
+        };
+        for (int i = 0; i < 160 && !born(); ++i) h.tick();
+        require(born() != 0, std::string("a birth of ") + std::string(gameplay::entity_kind_name(kind)));
+        const auto spawns = h.selected({h.packet("add_entity")});
+        require(std::ssize(spawns) == born(), std::format("{} announcements for {} births of {} in {}", spawns.size(), born(),
+                                                          gameplay::entity_kind_name(kind), version));
     }
 }
 

@@ -23,8 +23,8 @@ const CreakingData& state(const Entity& e) {
 CreakingData& edit(Entity& e) {
     return std::get<CreakingData>(e.mob().edit_equipped().profile.data);
 }
-void emit(RuleContext& ctx, const Entity& e, TraceKind kind) {
-    ctx.record(kind,block_of(e.position),e.id.value,e.mob().silent);
+void emit(RuleContext& ctx, const Entity& e, TraceKind kind, std::uint64_t detail = 0) {
+    ctx.record(kind,block_of(e.position),e.id.value,e.mob().silent,detail);
 }
 bool looks(RuleContext& ctx, const PlayerInventory& p, Vec3 eye, Vec3 pos, double height) {
     constexpr double rad = std::numbers::pi / 180.;
@@ -48,13 +48,13 @@ bool bound(const Entity& e) {
 bool still(const Entity& e) {
     return e.kind == EntityKind::creaking && (state(e).frozen || state(e).crumbling);
 }
-bool recoil(RuleContext& ctx, EntityId id) {
+bool recoil(RuleContext& ctx, EntityId id, std::uint64_t blow) {
     auto* actor = ctx.entity(id);
     if (!actor || !bound(*actor) || !actor->mob().health || actor->mob().invulnerable) return false;
     auto& data = edit(*actor);
     if (data.recoil || data.crumbling) return false;
     data.recoil = 8;
-    emit(ctx,*actor,TraceKind::creaking_recoil);
+    emit(ctx,*actor,TraceKind::creaking_recoil,blow);
     hearts::struck(ctx,*actor);
     return true;
 }

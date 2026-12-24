@@ -1875,8 +1875,9 @@ CIRCUIT_TEST("a bound creaking recoils once per eight ticks and tears down after
             after = f.step({hit});
             const auto& events = f.strict->events();
             const auto& m = after.overworld().entities.front().mob();
-            require(m.health == 1 && !m.hurt_time &&
-                    of_kind(events,TraceKind::creaking_recoil).size() == (i % 8 == 0 ? 1u : 0u),
+            const auto recoils = of_kind(events,TraceKind::creaking_recoil);
+            // Every blow is answered. All but one in eight are refused.
+            require(m.health == 1 && !m.hurt_time && recoils.size() == 1 && (recoils.front().c == 1) == (i % 8 != 0),
                     "impact cooldown is separate from ordinary hurt time");
             const auto deposits = of_kind(events,TraceKind::resin_grow).size();
             require(i == 0 ? (deposits == 2 || deposits == 3) : !deposits,

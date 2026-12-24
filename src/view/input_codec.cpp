@@ -152,7 +152,7 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
             TRY(it, r.varint());
             c.item = *it;
             // 1.21.5 and later prefix each component value with its length.
-            auto patch = components_->read(r, components_ctx_, protocol_ >= 770, work);
+            auto patch = components_->read(r, admission_ctx_, protocol_ >= 770, work);
             if (!patch) {
                 c.refused = patch.error();
                 return done(std::move(c)); // the rest of the packet is not read

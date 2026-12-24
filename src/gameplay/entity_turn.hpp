@@ -12,6 +12,7 @@
 #include "plate_internal.hpp"
 #include "mount.hpp"
 #include "leash.hpp"
+#include "entity_travel.hpp"
 
 namespace circuit::gameplay::animal {
 void check_cauldron(RuleContext&, contracts::EntityId, contracts::Vec3 opening);
@@ -39,7 +40,7 @@ struct EntityTurn {
 
 void run_breeding_turn(RuleContext&, contracts::EntityId, EntityTurn);
 
-inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
+inline void run_actor_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         cram(ctx, id);
         if (!ctx.peek_entity(id)) return;
@@ -108,6 +109,16 @@ inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn
         }
     }
     run_entity(ctx, id);
+}
+
+inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn turn) {
+    if (ctx.bundle().rules->id != contracts::portal_rules) return run_actor_turn(ctx, id, turn);
+    travel::open_turn(ctx, id);
+    const auto* e = ctx.peek_entity(id);
+    if (!e || e->last_tick == ctx.now()) return;
+    const auto start = e->position;
+    run_actor_turn(ctx, id, turn);
+    travel::close_turn(ctx, id, start);
 }
 
 } // namespace circuit::gameplay::detail

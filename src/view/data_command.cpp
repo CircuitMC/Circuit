@@ -96,7 +96,8 @@ struct SavedItems {
         if (field == "ShoulderEntityLeft" || field == "ShoulderEntityRight") {
             const auto* bird = inv.on_shoulder(field == "ShoulderEntityRight");
             if (!bird) return root;
-            const auto bundle = contracts::BundleRegistry::find(wire.protocol() == 769 ? "java-1.21.4" : "java-1.21.8");
+            const auto bundle = contracts::BundleRegistry::select_for_replay(
+                wire.protocol() == 769 ? "java-1.21.4" : "java-1.21.8", portal_rules);
             if (!bundle) return {};
             auto tag = server::anvil::equipped::shoulder(*bird, **bundle,
                 [&](const ItemStack& item) { return entry(item); });

@@ -4,6 +4,15 @@
   "packages": [
     "WG4"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "observation/nether_arrivals",
+    "observation/portal_piglins"
+  ],
+  "note": "Arrivals in an existing portal are compared, and so is how often zombified piglins come out of a portal.",
+  "deviations": [
+    "where a new portal is built is not compared",
+    "baby zombified piglins on chickens do not appear"
+  ]
 }

@@ -724,6 +724,8 @@ enum class TraceKind : std::uint16_t {
     creaking_watch = 701,
     creaking_release = 702,
     creaking_swing = 703,
+    // c = 0 for a projectile. After a player_attack: 1 refused, 2 weak,
+    // 3 strong, 4 sweep, 5 critical, 6 strong from a sprint.
     creaking_recoil = 704,
     creaking_crumble = 705,
     creaking_fell = 706,

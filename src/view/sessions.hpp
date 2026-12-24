@@ -274,11 +274,17 @@ private:
         net::ConnId sender{};
         std::string text{};
         int turns{};
+        // Behind "execute summon": what remains, and the births it waits for.
+        std::shared_ptr<const server::Suspension> rest{};
+        std::vector<std::uint64_t> births{};
+        std::vector<std::optional<server::EntityTarget>> born{};
     };
     static constexpr std::size_t max_waiting_commands = 256;
     static constexpr int max_waiting_turns = 20;
     std::vector<WaitingCommand> waiting_commands_{};
     std::optional<int> resuming_{}; // the turns of the one that runs now
+    const WaitingCommand* suspended_{}; // likewise, if it has begun already
+    void settle_births(const runtime::Engine&);
     void resume_commands(const runtime::Engine&, net::Outbox&);
     std::vector<std::pair<contracts::PlayerKey, std::size_t>> pending_reward_functions_{};
     // A suggestion request whose answer waits for pending changes.
@@ -307,7 +313,7 @@ private:
     void complete_command(net::ConnId, const server::Wire::Completion&, const runtime::Engine*, net::Outbox&);
     void suggest_command(const Player&, const CommandHint&, const runtime::Engine*, net::Outbox&);
     [[nodiscard]] std::vector<std::string> names_for(const Player&, NameList, std::string_view subject,
-                                                     const runtime::Engine*, bool& waits) const;
+                                                     const runtime::Engine*, bool& live) const;
     [[nodiscard]] std::vector<std::string> tags_of(const Player&, std::string_view target, const runtime::Engine&) const;
     std::vector<menu_detail::Node> plain_tree_{}; // for hosts without a command tree
     void score_command(std::optional<net::ConnId>, std::string_view, net::Outbox&);

@@ -613,7 +613,8 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
                 const auto it = appearances.find({event.dimension, {event.a}});
                 if (it == appearances.end() || it->second.id.value != event.a ||
                     (it->second.kind != gameplay::EntityKind::item &&
-                     it->second.kind != gameplay::EntityKind::experience_orb))
+                     it->second.kind != gameplay::EntityKind::experience_orb &&
+                     it->second.kind != gameplay::EntityKind::parrot))
                     throw std::logic_error("invalid frozen player drop");
                 result.frozen_drops.push_back(birth(i, it->second));
             } else if (event.kind == contracts::TraceKind::death_protection) {

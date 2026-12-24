@@ -2,6 +2,7 @@
 #include "internal.hpp"
 #include "placement_cell.hpp"
 #include "world_operation.hpp"
+#include <circuit/gameplay/jukebox.hpp>
 #include <circuit/gameplay/rules.hpp>
 #include <algorithm>
 #include <map>
@@ -47,6 +48,7 @@ Planned fill_blocks(RuleContext& ctx, const FillBlocks& op, const PlacementBudge
     // counts what was broken.
     const bool broken = ctx.bundle().protocol == 772;
     std::int32_t count{};
+    bool refuses{};
     for (auto y = low.y; y <= high.y; ++y)
         for (auto z = low.z; z <= high.z; ++z)
             for (auto x = low.x; x <= high.x; ++x) {
@@ -59,9 +61,18 @@ Planned fill_blocks(RuleContext& ctx, const FillBlocks& op, const PlacementBudge
                 const bool destroy = op.mode == FillBlocks::Mode::destroy && !before.is_air();
                 const bool changes = destroy ? broken || !next.is_air() : before != next;
                 // An equal block can still lose its contents.
-                if (changes || destroy || ctx.peek_block_entity(pos)) cells->push_back({pos, next, destroy});
-                count += changes;
+                const auto* box = ctx.peek_block_entity(pos);
+                if (!changes && !destroy && !box) continue;
+                // A block entity can refuse the new state, for example a
+                // jukebox whose disc the state would hide.
+                refuses |= op.strict && !ctx.available_block_entity_order();
+                refuses |= !destroy && !op.strict && !detail::placement_cell(ctx, SetBlock{pos, next.raw(), {}, true}, true);
+                cells->push_back({pos, next, destroy});
+                // In 1.21.4 taking the disc out already empties the state of
+                // a jukebox, so writing it does not count.
+                count += changes && (broken || destroy || !box || !jukebox_record(before) || !jukebox_record(next));
             }
+    if (refuses) return std::unexpected(PlacementStatus::unavailable);
     // A single destruction succeeds even where nothing stood.
     const bool success = count || (op.single && op.mode == destroy);
     if (cells->empty() && !success) {
@@ -80,8 +91,11 @@ Planned fill_blocks(RuleContext& ctx, const FillBlocks& op, const PlacementBudge
                 const auto contents = box && same_block(ctx.block(cell.pos), cell.next) ? std::optional{*box} : std::nullopt;
                 if (const auto before = exchange(ctx, cell.pos, cell.next, contents ? &*contents : nullptr))
                     detail::on_placed(ctx, cell.pos, ctx.block(cell.pos), *before);
-            } else if (!detail::placement_cell(ctx, SetBlock{cell.pos, cell.next.raw(), {}, true}, false))
-                throw std::logic_error("cannot place a filled block");
+            } else {
+                // Updates of earlier cells can still make a cell refuse. It
+                // stays as it is.
+                (void)detail::placement_cell(ctx, SetBlock{cell.pos, cell.next.raw(), {}, true}, false);
+            }
         }
     };
     return plan;

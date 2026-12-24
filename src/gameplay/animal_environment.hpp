@@ -11,6 +11,7 @@ namespace circuit::gameplay::animal {
 // A positive counter replaces either, even on a hit after the mob ran.
 inline void note_ignition(Entity& body) {
     if (body.kind == EntityKind::witch) body.mob().edit_witch().cooled = false;
+    if (equipped_kind(body.kind)) body.mob().edit_equipped().cooled = false;
     if (body.kind == EntityKind::breeze) body.mob().edit_breeze().cooled = false;
     else if (body.kind == EntityKind::cat) body.mob().edit_cat().cooled = false;
     else if (body.village_family()) body.edit_resident().cooled = false;

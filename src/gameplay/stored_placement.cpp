@@ -140,7 +140,16 @@ PlacementStatus check(RuleContext& ctx, const StoredPlacement& body, std::int32_
             if (!ctx.chunk_generation({x, z})) borrowed.push_back({x, z});
     if (!borrowed.empty() && !ctx.placement_columns(borrowed, RuleContext::PlacementPass::check, structures))
         return PlacementStatus::unavailable;
-    if (!detail::placement_cell(ctx, {body.from, body.state, {}, true, body.spawner, body.program}, true))
+    // An existing block entity can refuse the new state in any cell, for
+    // example a jukebox whose disc the state would hide. The columns still
+    // to be borrowed cannot be read before the placement enters them.
+    SetBlock cell{body.from, body.state, {}, true, body.spawner, body.program};
+    const auto accepts = [&](BlockPos pos) {
+        cell.pos = pos;
+        return !ctx.chunk_generation(chunk_of(pos)) || detail::placement_cell(ctx, cell, true).has_value();
+    };
+    const auto next = BlockState::decode(body.state);
+    if (!accepts(body.from) || (body.fill && !(next && inert(*next)) && !Box(body).visit(accepts)))
         return PlacementStatus::unavailable;
     return PlacementStatus::placed;
 }
@@ -329,8 +338,9 @@ PlacementResult apply_stored_placement(RuleContext& ctx, std::uint64_t admission
         const auto place = [&](BlockPos pos) {
             cell.pos = pos;
             const auto placed = detail::placement_cell(ctx, cell, false);
-            if (!placed) throw std::logic_error("placement preflight changed");
-            result.changed += *placed;
+            // Updates of earlier cells and a borrowed column can still
+            // present a cell that refuses. It stays as it is.
+            if (placed) result.changed += *placed;
             return true;
         };
         if (prepared) {

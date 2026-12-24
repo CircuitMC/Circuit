@@ -101,7 +101,8 @@ class Window {
     };
     std::array<Tile, 9> tiles_{};
     Edits changes_{};
-    int remaining_{1 << 20};
+    static constexpr int allowance = 1 << 20;
+    int remaining_{allowance};
     int tile(Chunk pos) const;
     int cell(Site site) const;
     Terrain::Cells& column(Chunk pos, int index);
@@ -122,6 +123,14 @@ public:
     bool install(Site site, Slot slot, gameplay::BlockEntity value);
     void resident(gameplay::Entity actor);
     Edits finish() { return std::move(changes_); }
+    // A feature starts with a full allowance. Undo what it has done since
+    // when it cannot finish.
+    struct Mark {
+        std::array<std::size_t, 9> changes{};
+        std::size_t objects{}, residents{};
+    };
+    [[nodiscard]] Mark begin();
+    void undo(const Mark&);
 };
 
 using Predicate = std::function<bool(Window&, Site)>;
@@ -136,6 +145,7 @@ struct Entry {
     unsigned step{}, index{};
     Mask active;
     Action action;
+    std::string name{};
 };
 
 struct Program {

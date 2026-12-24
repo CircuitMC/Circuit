@@ -1928,7 +1928,7 @@ struct Command {
             !set->trial && !set->treasure->strokes && set->treasure->valid();
         if (set->trial) return level && set->command_placement && !set->spawner && !set->program && set->trial.valid();
         if (set->program) return level && set->command_placement && !set->spawner && set->program->valid();
-        if (set->spawner) return dimension == DimensionId::overworld && set->command_placement && set->spawner->valid();
+        if (set->spawner) return level && set->command_placement && set->spawner->valid();
         if (set->command_placement) return level;
     }
     return true;

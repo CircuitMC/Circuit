@@ -48,6 +48,16 @@ using protocol::WirePosition;
 
 using Vec3 = contracts::Vec3;
 
+// What the block entities of one column, and each of them, may add to a
+// packet. A frame holds 2,097,151 bytes (net/outbox.cpp) and the blocks,
+// light and height maps of a column need room as well.
+inline constexpr std::size_t max_column_client_data = 1u << 20;
+inline constexpr std::size_t max_block_client_data = 1u << 17;
+
+// Writes a block entity's data for a client. Larger data than one block may
+// send is left out, and the client shows the plain block.
+void write_client_data(protocol::Writer& out, const protocol::nbt::Tag& tag);
+
 struct ProfileProperty {
     std::string name, value;
     std::optional<std::string> signature;
@@ -904,6 +914,7 @@ private:
     std::shared_ptr<const Ids> id_;
     const protocol::ComponentCodec* components_;
     protocol::ComponentContext components_ctx_;
+    protocol::ComponentContext admission_ctx_; // for components from a client
 };
 
 // Escapes text for a JSON string literal.
