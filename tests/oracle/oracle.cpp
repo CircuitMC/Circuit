@@ -1427,12 +1427,14 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
                 gameplay::detail::record_arrival(*ctx_, e);
             }
         }
-        if (level == DimensionId::the_nether && !nether_arrivals_.empty()) accept_nether_arrivals();
-        if (level == DimensionId::the_end && !end_arrivals_.empty()) accept_end_arrivals();
         std::vector<Presence> landing;
+        if (level == DimensionId::the_nether && !nether_arrivals_.empty()) accept_nether_arrivals(landing);
+        if (level == DimensionId::the_end && !end_arrivals_.empty()) accept_end_arrivals(landing);
+        bool on_foot = false;
         for (auto& trip : forward) {
             if (trip.destination != level) continue;
-            if (landing.empty()) ctx_->begin_root(Phase::chunks, 2);
+            if (!on_foot) ctx_->begin_root(Phase::chunks, 2);
+            on_foot = true;
             if (trip.gate && !trip.gate->search.nearest()) find_portal(level, trip.gate->search);
             at(level).last_active = time_;
             landing.push_back(gameplay::detail::land_player(*ctx_, trip, shared_yaw()));
@@ -2049,7 +2051,7 @@ void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
     ctx_->use_level(from);
 }
 
-void Oracle::settle_party(DimensionId level, Party& party, float turned) {
+void Oracle::settle_party(DimensionId level, Party& party, float turned, std::vector<Presence>* waiting) {
     auto& lv = at(level);
     const auto lead = party.front().id;
     for (auto& member : party) {
@@ -2068,7 +2070,8 @@ void Oracle::settle_party(DimensionId level, Party& party, float turned) {
     if (hull.kind == EntityKind::item) return;
     for (const auto key : gameplay::detail::travel::seated_players(hull)) {
         const auto p = gameplay::detail::travel::settle(*ctx_, hull, key, turned);
-        if (!gameplay::detail::add_presence(lv.presences, lv.section_occupants(), p))
+        if (waiting) waiting->push_back(p);
+        else if (!gameplay::detail::add_presence(lv.presences, lv.section_occupants(), p))
             throw std::logic_error("oracle: duplicate seated player");
     }
 }
@@ -2082,7 +2085,7 @@ void Oracle::find_portal(DimensionId level, gameplay::detail::PortalSearch& sear
         if (gameplay::detail::is_nether_portal(it->second)) search.consider(it->first);
 }
 
-void Oracle::accept_nether_arrivals() {
+void Oracle::accept_nether_arrivals(std::vector<Presence>& waiting) {
     constexpr auto target = DimensionId::the_nether;
     auto& world = at(target);
     world.last_active = time_;
@@ -2090,12 +2093,12 @@ void Oracle::accept_nether_arrivals() {
     for (auto& [party, trip] : nether_arrivals_) {
         if (!trip.search.nearest()) find_portal(target, trip.search);
         const auto turned = gameplay::detail::finish_trip(*ctx_, party.front(), trip);
-        settle_party(target, party, turned);
+        settle_party(target, party, turned, &waiting);
     }
     nether_arrivals_.clear();
 }
 
-void Oracle::accept_end_arrivals() {
+void Oracle::accept_end_arrivals(std::vector<Presence>& waiting) {
     constexpr auto target = DimensionId::the_end;
     auto& world = at(target);
     world.last_active = time_;
@@ -2103,7 +2106,7 @@ void Oracle::accept_end_arrivals() {
     gameplay::detail::place_end_platform(*ctx_);
     for (auto& party : end_arrivals_) {
         const auto turned = gameplay::detail::end_arrival(party.front());
-        settle_party(target, party, turned);
+        settle_party(target, party, turned, &waiting);
     }
     end_arrivals_.clear();
 }

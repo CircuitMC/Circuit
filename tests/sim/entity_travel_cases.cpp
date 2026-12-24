@@ -641,7 +641,7 @@ CIRCUIT_TEST("a player whose pearl or boat waits at the world border can come ba
         auto state = trial.advance(trial.admit({PlayerPresence{alice, home, false, false, 0}}));
         auto& account = *std::ranges::find(state.players, alice, &circuit::gameplay::PlayerInventory::player);
         if (sails) {
-            auto boat = plain(EntityKind::boat, home);
+            auto boat = plain(EntityKind::boat, home, 1); // saved ones count from one
             boat.boat().ride.edit().seats[0].player = alice;
             account.avatar->position = circuit::gameplay::detail::boats::player_seat(boat);
             account.saved_boat = {boat};
@@ -681,6 +681,55 @@ CIRCUIT_TEST("a bed next to the world border gives way to the world spawn on the
         require(!state.level(surface).presences.empty(), "back");
         const auto at = state.level(surface).presences.front().position;
         require(at.x == 40.5 && at.z == 24.5, "at the world spawn");
+    }
+}
+
+CIRCUIT_TEST("a seated player's effects, hunger, air and fire advance once in the tick of a trip") {
+    // Recorded in a minecart and on foot on both official servers (seatB).
+    constexpr circuit::contracts::PlayerKey alice{3, 9};
+    constexpr std::uint8_t hunger = 16;
+    for (auto game : games) for (bool nether : {true, false}) {
+        Transit trial(game);
+        const auto to = nether ? lower : destination;
+        Vec3 start{512.9, 64.1, 0.5};
+        if (nether) {
+            ignite(trial, lower, across, 11);
+            ignite(trial, surface, near, 12);
+        } else {
+            start = {0.5, 64.1, 0.5};
+            trial.advance(trial.admit({ticket(2, {}, 1)}));
+            trial.advance(trial.admit({place(gate, registry_block("end_portal"))}));
+        }
+        auto cart = plain(EntityKind::minecart, start);
+        put(trial, surface, {});
+        auto state = trial.advance(trial.admit({circuit::contracts::PlayerPresence{alice, {start.x, start.y, start.z + 2.}, false, true, 0},
+                                                circuit::contracts::PlayerMode{alice, 0}}));
+        cart.vehicle_ride().edit().seats[0].player = alice;
+        cart.last_tick = state.time;
+        state.next_entity_id = std::max<std::uint64_t>(state.next_entity_id, 51);
+        const auto rider = [&]() -> circuit::gameplay::PlayerAvatar& {
+            return *std::ranges::find(state.players, alice, &circuit::gameplay::PlayerInventory::player)->avatar;
+        };
+        auto& a = rider();
+        a.vehicle = cart.id;
+        a.position = circuit::gameplay::detail::boats::player_seat(cart);
+        a.living.effects = {{hunger, {{3, 600}}}};
+        a.living.air = 100;
+        a.living.fire_ticks = 150;
+        state.level(surface).presences.front().position = a.position;
+        state.level(surface).entities.push_back(cart);
+        trial.open(state);
+        for (int i = 0; i < 6; ++i) {
+            const auto before = rider();
+            trial.open(state = trial.advance({}));
+            const auto& now = rider();
+            require(now.vehicle.value && now.living.effects.front().levels.front().duration ==
+                        before.living.effects.front().levels.front().duration - 1, std::format("one tick of the effect in tick {}", i));
+            require(std::abs(now.exhaustion - before.exhaustion - .02f) < 1.e-5f, std::format("one tick of hunger in tick {}", i));
+            require(now.living.air == before.living.air + 4 && now.living.fire_ticks == before.living.fire_ticks - 1,
+                    std::format("one tick of air and fire in tick {}", i));
+        }
+        require(rider().dimension == to, "the trip was among them");
     }
 }
 

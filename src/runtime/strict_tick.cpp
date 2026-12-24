@@ -22,6 +22,7 @@
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <algorithm>
+#include <utility>
 #include <iterator>
 #include <circuit/gameplay/sky.hpp>
 
@@ -629,7 +630,7 @@ StrictWorld::Party StrictWorld::take_party(EntityId id) {
     return party;
 }
 
-void StrictWorld::publish_party(Party party, float turned) {
+void StrictWorld::publish_party(Party party, float turned, std::vector<Presence>* later) {
     auto& lv = active();
     const auto lead = party.front()->id;
     for (auto& member : party) {
@@ -650,6 +651,10 @@ void StrictWorld::publish_party(Party party, float turned) {
     if (const auto& hull = *lv.find(lead); hull.kind != gameplay::EntityKind::item)
         for (const auto key : gameplay::detail::travel::seated_players(hull)) {
             const auto p = gameplay::detail::travel::settle(*this, hull, key, turned);
+            if (later) {
+                later->push_back(p);
+                continue;
+            }
             if (!gameplay::detail::add_presence(lv.players, lv.section_occupants(), p))
                 throw std::logic_error("strict: duplicate seated player");
             lv.random_order.reset();
@@ -726,25 +731,25 @@ void StrictWorld::publish_traveller(std::unique_ptr<Entity> item) {
     gameplay::detail::record_arrival(*this, e);
 }
 
-void StrictWorld::accept_nether_arrivals() {
+void StrictWorld::accept_nether_arrivals(std::vector<Presence>& later) {
     root(Phase::chunks, 1);
     active().last_active = header.time;
     for (auto& [party, trip] : nether_arrivals) {
         // An earlier traveller may just have built a suitable exit.
         if (!trip.search.nearest()) active().store.find_portal(trip.search);
         const auto turned = gameplay::detail::finish_trip(*this, *party.front(), trip);
-        publish_party(std::move(party), turned);
+        publish_party(std::move(party), turned, &later);
     }
     nether_arrivals.clear();
 }
 
-void StrictWorld::accept_end_arrivals() {
+void StrictWorld::accept_end_arrivals(std::vector<Presence>& later) {
     root(Phase::chunks, 1);
     active().last_active = header.time;
     gameplay::detail::place_end_platform(*this);
     for (auto& party : end_arrivals) {
         const auto turned = gameplay::detail::end_arrival(*party.front());
-        publish_party(std::move(party), turned);
+        publish_party(std::move(party), turned, &later);
     }
     end_arrivals.clear();
 }
@@ -890,13 +895,14 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
             }
             publish_traveller(std::make_unique<Entity>(std::move(e)));
         }
-        if (id == DimensionId::the_nether && !nether_arrivals.empty()) accept_nether_arrivals();
-        if (id == DimensionId::the_end && !end_arrivals.empty()) accept_end_arrivals();
-        auto& lv = active();
         std::vector<Presence> incoming;
+        if (id == DimensionId::the_nether && !nether_arrivals.empty()) accept_nether_arrivals(incoming);
+        if (id == DimensionId::the_end && !end_arrivals.empty()) accept_end_arrivals(incoming);
+        auto& lv = active();
+        bool walked = false;
         for (auto& trip : arrivals) {
             if (trip.destination != id) continue;
-            if (incoming.empty()) root(Phase::chunks, 2);
+            if (!std::exchange(walked, true)) root(Phase::chunks, 2);
             if (trip.gate && !trip.gate->search.nearest()) lv.store.find_portal(trip.gate->search);
             incoming.push_back(gameplay::detail::land_player(*this, trip, shared_yaw()));
             lv.last_active = header.time;
