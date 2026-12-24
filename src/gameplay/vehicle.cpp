@@ -5,6 +5,7 @@
 #include "command_tick.hpp"
 #include "passive_spawn.hpp"
 #include <circuit/gameplay/physics.hpp>
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <circuit/gameplay/sky.hpp>
 #include <circuit/gameplay/survival.hpp>
 #include <algorithm>
@@ -63,7 +64,6 @@ enum class BoatStatus : std::uint8_t { in_water = 1, under_water = 2, under_flow
 // under the box; 0 when there are none.
 float ground_friction(RuleContext& ctx, const physics::Aabb& box) {
     const physics::Aabb under{box.min_x, box.min_y - 0.001, box.min_z, box.max_x, box.min_y, box.max_z};
-    const auto& release = ctx.bundle().schema.content_release;
     float sum = 0.0f;
     int count = 0;
     for (auto x = static_cast<std::int32_t>(cell(under.min_x)); x <= static_cast<std::int32_t>(cell(under.max_x)); ++x)
@@ -73,7 +73,7 @@ float ground_friction(RuleContext& ctx, const physics::Aabb& box) {
                 const auto s = ctx.block({x, y, z});
                 if (s.is_unloaded()) continue;
                 bool meets = false;
-                for (const auto& b : physics::collision_boxes(s, release))
+                for (const auto& b : physics::collision_boxes(s, {x, y, z}, ctx.bundle()))
                     if (physics::Aabb{x + b.min_x, y + b.min_y, z + b.min_z, x + b.max_x, y + b.max_y, z + b.max_z}.intersects(under)) meets = true;
                 if (!meets) continue;
                 sum += slipperiness(s);
