@@ -48,7 +48,6 @@ CIRCUIT_TEST("the border throws an arrow back with a tenth of its speed") {
     for (const auto* game : {"java-1.21.4", "java-1.21.8"}) {
         Yard yard(game);
         yard.step({SummonEntity{"minecraft:arrow", {8.5, 55.5, 3.5}, {.8, .2, 0}}});
-        if (near(yard.actors().at(0).position.x, 8.5)) yard.step();
         // Position after each tick of the official servers, there from y 0.5.
         constexpr double path[][2]{{9.3, .7}, {9.999990000000253, .8480000019073486}, {9.921581998489632, .7833480015773773},
                                    {9.843958076246361, .6693425206341361}, {9.767110392485243, .5064770934130864}};
@@ -129,7 +128,8 @@ CIRCUIT_TEST("only a player who cannot fly is wounded beyond the buffer, by dist
     struct Trial { double x; float amount; float wound; std::uint8_t mode{}; };
     for (const auto* game : {"java-1.21.4", "java-1.21.8"})
         for (const auto& t : {Trial{14.9, 1, 0}, Trial{15.1, .2f, 1}, Trial{15.1, 0, 0}, Trial{30.5, .2f, 3}, Trial{18.5, 1, 3},
-                              Trial{25.5, 1, 10}, Trial{25.5, 1, 10, 2}, Trial{25.5, 1, 0, 1}, Trial{25.5, 1, 0, 3}}) {
+                              Trial{25.5, 1, 10}, Trial{25.5, 1, 10, 2}, Trial{25.5, 1, 0, 1}, Trial{25.5, 1, 0, 3},
+                              Trial{25.5, 3e38f, 20}}) {
             Yard yard(game);
             WorldBorder border = yard.strict->globals().border;
             border.damage = t.amount;
@@ -141,7 +141,9 @@ CIRCUIT_TEST("only a player who cannot fly is wounded beyond the buffer, by dist
                 yard.step();
                 wounds += static_cast<int>(of_kind(yard.strict->events(), TraceKind::player_hurt).size());
             }
-            const auto health = yard.strict->player(player)->avatar->living.health;
+            const auto life = yard.strict->player(player)->avatar->living;
+            const auto health = life.health;
+            require(std::isfinite(life.last_hurt), "a wound that a save can hold");
             require(health == 20 - t.wound && wounds <= 1, std::to_string(t.x) + " health " + std::to_string(health));
         }
 }

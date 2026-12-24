@@ -10,6 +10,7 @@
 #include <circuit/gameplay/damage.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
 #include <algorithm>
+#include <limits>
 #include <optional>
 
 // `damage`: the wound a named damage type would leave. The reply depends on
@@ -67,7 +68,7 @@ float scaled(RuleContext& ctx, float amount, Harm cause, const Origin& source) {
     switch (ctx.difficulty()) {
     case 0: return 0;
     case 1: return std::min(amount / 2 + 1, amount);
-    case 3: return amount * 1.5f;
+    case 3: return std::min(amount, std::numeric_limits<float>::max() / 1.5f) * 1.5f;
     default: return amount;
     }
 }

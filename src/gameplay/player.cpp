@@ -729,7 +729,8 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose p
         const auto& border = ctx.world_border();
         const auto beyond = -ctx.border().distance(p.position.x, p.position.z) - border.buffer;
         if (beyond > 0 && border.damage > 0)
-            hit(ctx, inv, p, Harm::outside_border, static_cast<float>(std::max(1.0, std::floor(beyond * border.damage))));
+            hit(ctx, inv, p, Harm::outside_border, static_cast<float>(
+                std::clamp(std::floor(beyond * border.damage), 1.0, static_cast<double>(std::numeric_limits<float>::max()))));
         if (!s.dead && !on_ladder(ctx, p.position) &&
             detail::crammed(ctx, body(p.position, pose.id()), {}, inv.player, {}))
             hit(ctx, inv, p, Harm::cramming, detail::cramming_wound);
