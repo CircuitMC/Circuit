@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "growth.hpp"
 #include "internal.hpp"
 #include "precipitation.hpp"
 #include "splash_contact.hpp"
@@ -33,7 +34,9 @@
 //   removed; TNT burned is primed) and to spread to the empty cells from one
 //   below to four above it beside flammable blocks: x, then z, then y, with
 //   nextInt(100, 100 more for each level above the next) at most (their best
-//   ignite odds + 40 + 7 * difficulty) / (age + 30).
+//   ignite odds + 40 + 7 * difficulty) / (age + 30). In a humid biome the
+//   bounds of the neighbors are 50 less, and the chance to spread is halved
+//   (fire_*_humid; minecraft.wiki "Fire").
 // Entities in fire and lava (both official servers; items_in_fire,
 // entities_in_lava): an item whose box reaches a fire's cell after a move
 // takes the fire's damage (fire 1, soul fire 2) and burns for at least 160
@@ -441,6 +444,15 @@ void fire_shape_update(RuleContext& ctx, BlockPos pos, BlockState s) {
     else if (is_fire(s)) set_block_quiet(ctx, pos, fire_of_age(ctx, pos, age_of(s)));
 }
 
+// The biomes of the official tag worldgen/biome/increased_fire_burnout, the
+// same in both releases.
+static bool humid_biome(std::string_view biome) {
+    constexpr std::array<std::string_view, 8> names{"minecraft:bamboo_jungle", "minecraft:mushroom_fields", "minecraft:mangrove_swamp",
+                                                    "minecraft:snowy_slopes", "minecraft:frozen_peaks", "minecraft:jagged_peaks",
+                                                    "minecraft:swamp", "minecraft:jungle"};
+    return std::ranges::find(names, biome) != names.end();
+}
+
 void tick_fire(RuleContext& ctx, BlockPos pos, BlockState s) {
     schedule_fire(ctx, pos);
     if (ctx.game_rule("doFireTick") == 0) return;
@@ -472,7 +484,8 @@ void tick_fire(RuleContext& ctx, BlockPos pos, BlockState s) {
     }
     constexpr std::array<std::pair<Direction, int>, 6> sides{{{Direction::east, 300}, {Direction::west, 300}, {Direction::down, 250},
                                                               {Direction::up, 250}, {Direction::north, 300}, {Direction::south, 300}}};
-    for (const auto& [d, chance] : sides) burn(ctx, pos.relative(d), chance, age);
+    const bool humid = growth::live(ctx) && humid_biome(ctx.biome_at(pos));
+    for (const auto& [d, chance] : sides) burn(ctx, pos.relative(d), humid ? chance - 50 : chance, age);
     const int difficulty = ctx.difficulty();
     for (int dx = -1; dx <= 1; ++dx)
         for (int dz = -1; dz <= 1; ++dz)
@@ -481,7 +494,7 @@ void tick_fire(RuleContext& ctx, BlockPos pos, BlockState s) {
                 const BlockPos q{pos.x + dx, pos.y + dy, pos.z + dz};
                 const int ignite = ignite_odds_at(ctx, q);
                 if (ignite <= 0) continue;
-                const int chance = (ignite + 40 + difficulty * 7) / (age + 30);
+                const int chance = (ignite + 40 + difficulty * 7) / (age + 30) / (humid ? 2 : 1);
                 const int bound = dy > 1 ? 100 + (dy - 1) * 100 : 100;
                 if (chance > 0 && ctx.random_int(bound) <= chance && !near_rain(ctx, q))
                     set_block(ctx, q, fire_of_age(ctx, q, std::min(15, age + ctx.random_int(5) / 4)));
