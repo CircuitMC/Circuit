@@ -96,7 +96,7 @@ CIRCUIT_TEST("a new column is born with animals that depend on the seed and its 
             }
         }
         const auto columns = std::ranges::count_if(wide.level(level).chunks, [](const auto& c) { return c.level != ChunkLevel::unloaded; });
-        require(columns >= 121 && all.size() * 5 >= columns * 2u && all.size() * 5 <= columns * 3u,
+        require(columns >= 121 && std::ssize(all) * 5 >= columns * 2 && std::ssize(all) * 5 <= columns * 3,
                 std::format("{} of {} columns with a chance of one half", all.size(), columns));
         require(animals > all.size() * 2 && young && young * 8 < animals && edge, std::format("{} animals, {} young", animals, young));
 
