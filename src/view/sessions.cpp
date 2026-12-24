@@ -1362,9 +1362,16 @@ void Sessions::packet(net::InboundEvent& event, net::Outbox& out, const Dispatch
         leave(event.from, out);
     };
     try {
+        const auto chatter = [&] {
+            const auto it = clients_.find(event.from);
+            return it == clients_.end() ? 0 : it->second.chatter;
+        };
+        const auto before = chatter();
         play_packet(event, out, dispatch, engine);
-        // The message that goes too far has still been handled.
-        if (const auto it = players_.find(event.from); it != players_.end() && chats_too_much(it->second))
+        // The message that goes too far has still been handled. Only a message
+        // counts: a former operator may go on moving.
+        if (const auto it = players_.find(event.from);
+            it != players_.end() && chatter() > before && chats_too_much(it->second))
             close("translate:disconnect.spam");
     } catch (const std::overflow_error&) {
         close("Too many pending actions");
