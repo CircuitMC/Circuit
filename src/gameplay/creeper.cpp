@@ -64,6 +64,8 @@ void check_cauldron(RuleContext&, EntityId, contracts::Vec3 opening);
 
 namespace circuit::gameplay {
 namespace {
+// Cats and ocelots do not leave in the first 2400 turns after they appear or load.
+constexpr std::uint32_t stray_age = 2400;
 void initialize_mob(Entity& actor, LevelRandom random, bool black_cats, std::int64_t day_time) {
     const auto first = random.next_double();
     auto& c = actor.hostile_mob();
@@ -387,7 +389,8 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
     HostileProfile profile{species.width, species.height, species.speed, species.eyes, follow, species.attack,
                                  c.no_ai, c.no_gravity, c.persistent || kind == EntityKind::iron_golem || kind == EntityKind::villager ||
                              (kind == EntityKind::enderman && !body.mob().enderman.carried.is_air()) ||
-                             (kind == EntityKind::cat && body.mob().cat().profile.owner.has_value())};
+                             (kind == EntityKind::cat && body.mob().cat().profile.owner.has_value()),
+                             (kind == EntityKind::cat || kind == EntityKind::ocelot) && body.tick_count <= stray_age};
     if (kind == EntityKind::axolotl && contracts::wildlife::as<contracts::wildlife::Axolotl>(
             body.mob().equipped().profile).from_bucket) profile.persistent = true;
     if (kind == EntityKind::tadpole || kind == EntityKind::turtle || kind == EntityKind::frog ||
@@ -413,7 +416,7 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
         check_animal_plates(ctx, *ctx.peek_entity(id));
         return;
     }
-    if (kind == EntityKind::elder_guardian || creaking::bound(body)) profile.persistent = true;
+    if (creaking::bound(body)) profile.persistent = true;
     if (alive && kind == EntityKind::phantom) night_flight::sunlight(ctx, body);
     if (kind == EntityKind::snow_golem) {
         profile.persistent = true;
@@ -422,7 +425,15 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
         profile.persistent = true;
         if (alive && !profile.no_ai) prey = wither::attack(ctx, body);
     } else if (peaceful_equipped(kind)) {
-        profile.persistent = true;
+        // These animals leave like monsters do.
+        const bool stray = kind == EntityKind::ocelot &&
+            !contracts::wildlife::as<contracts::wildlife::Ocelot>(body.mob().equipped().profile).trusting;
+        if (!stray && kind != EntityKind::bat && kind != EntityKind::squid && kind != EntityKind::glow_squid &&
+            kind != EntityKind::dolphin && kind != EntityKind::axolotl) profile.persistent = true;
+        else if (alive && !keep_animal(ctx, body, profile)) {
+            remove(RemovalReason::despawned);
+            return;
+        }
         if (kind == EntityKind::armor_stand) {
             const auto& s = std::get<contracts::StandData>(body.mob().equipped().profile.data);
             if (s.marker || c.no_gravity) return;

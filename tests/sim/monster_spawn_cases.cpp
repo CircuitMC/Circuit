@@ -8,6 +8,8 @@
 #include <circuit/runtime/strict.hpp>
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <format>
 
 namespace {
 using namespace circuit::test;
@@ -129,6 +131,83 @@ CIRCUIT_TEST("insomnia uses elapsed rest, the special spawn rule and the saved o
                 night.insomnia_delay >= 1200 && night.insomnia_delay <= 2380,
                 "one airborne group independently of ordinary packs");
         require(scene.activate(start) == night, "same special spawn stream after restore");
+    }
+}
+
+CIRCUIT_TEST("monster spawning fills one player's area to the recorded cap and distances") {
+    // Recorded on both official servers (naturalB): one player on a dark
+    // plain reached 71 and 75 monsters within 40 ticks and never more than 76.
+    // The 499 births were 24.04 to 127.9 blocks away and centered on a block.
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Night scene(game);
+        scene.options.overworld_floor_y = 63;
+        scene.options.overworld_spawn = {0, 64, 0};
+        scene.open(scene.prepared(83));
+        // The other cases compare both engines. Here one of them is enough.
+        const auto step = [&](std::vector<CommandBody> input = {}) { scene.strict->advance(scene.admit(std::move(input))); };
+        step({ticket(12, {0, 0}, 9), PlayerPresence{observer, {.5, 64., .5}}});
+        step();
+        step({SetGameRule{"doMobSpawning", 1}});
+        std::size_t births = 0;
+        std::uint64_t newest = 0;
+        for (int turn = 0; turn < 50; ++turn) {
+            step();
+            const auto state = scene.strict->dump();
+            for (const auto& e : state.overworld().entities) {
+                if (e.id.value <= newest) continue;
+                ++births;
+                const auto dx = e.position.x - .5, dy = e.position.y - 64., dz = e.position.z - .5;
+                const auto away = std::sqrt(dx * dx + dy * dy + dz * dz);
+                require(away >= 23.9 && away <= 128.1, "born out of sight and within reach");
+            }
+            if (!state.overworld().entities.empty()) newest = state.next_entity_id - 1;
+            if (turn == 4) require(newest && state.overworld().entities.size() < 40, "a few packs per tick");
+        }
+        for (int turn = 0; turn < 20; ++turn) step();
+        const auto state = scene.strict->dump();
+        const auto count = state.overworld().entities.size();
+        require(births >= 70 && count >= 65 && count <= 76, std::format("{} monsters after {} births", count, births));
+    }
+}
+
+CIRCUIT_TEST("land animals appear in packs every 400 ticks up to the recorded cap") {
+    // Recorded on both official servers (naturalC, naturalD): one player on a
+    // grass plain at noon. Births came only in every 400th tick, in packs of
+    // at most four, and stopped at 12 animals, the first count above the cap
+    // of 10. With the animals removed after each cycle, a cycle gave 0 to 12.
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Night scene(game);
+        scene.options.overworld_floor_y.reset();
+        scene.options.flat_layers = {{"minecraft:stone", 127}, {"minecraft:grass_block", 1}};
+        scene.options.overworld_spawn = {0, 64, 0};
+        scene.options.native_plains_habitat = true;
+        WorldDump empty;
+        empty.entity_namespace = circuit::entity::Uuid{155, 281};
+        empty.next_entity_id = 1;
+        empty.spawn_monsters = true;
+        empty.time = 390;
+        scene.strict = rt::strict_engine_factory()(scene.bundle, 41, scene.options, &empty);
+        std::uint64_t time = empty.time;
+        std::size_t total = 0;
+        const auto step = [&](std::vector<CommandBody> input = {}) {
+            scene.strict->advance(scene.admit(std::move(input)));
+            ++time;
+            const auto births = of_kind(scene.strict->trace(), TraceKind::entity_spawned).size();
+            require(!births || (time % 400 == 0 && births <= 13 && total < 10), "a due tick with room below the cap");
+            if (!births) return;
+            for (const auto& e : scene.strict->dump().overworld().entities) {
+                if (e.id.value <= total) continue;
+                const auto dx = e.position.x - .5, dz = e.position.z - .5;
+                const auto away = std::sqrt(dx * dx + dz * dz);
+                require(e.position.y == 64. && away >= 24. && away <= 128., "on the grass, out of sight and within reach");
+            }
+            total += births;
+        };
+        step({ticket(12, {0, 0}, 9), PlayerPresence{observer, {.5, 64., .5}}, SetDayTime{6000}, SetDifficulty{0},
+              SetGameRule{"randomTickSpeed", 0}});
+        while (time < 4001) step();
+        require(scene.strict->dump().time == time, "one tick per step");
+        require(total >= 10 && total <= 13, std::format("{} animals", total));
     }
 }
 

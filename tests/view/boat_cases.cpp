@@ -345,4 +345,44 @@ CIRCUIT_TEST("frozen boarding and steering bind player and vehicle snapshots and
                 "the settled tick does not replay the frozen ride");
     }
 }
+
+CIRCUIT_TEST("a rider sees the other level, the boat and the seat after a portal") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(game, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
+        const auto number = launch(h, false);
+        board(h, number);
+        h.tick();
+        check_seat(h, number, true);
+        h.confirm(2);
+        const auto id = h.engine->player(player)->avatar->vehicle;
+        h.tick({place({0, 1, 2}, registry_block("end_portal"))});
+        h.selected({});
+        std::vector<net::Bytes> frames;
+        for (int turn = 0; turn < 4 && h.engine->player(player)->avatar->dimension == level; ++turn) {
+            h.tick();
+            auto sent = h.selected({h.packet("respawn"), h.packet("player_position"), h.packet("add_entity"),
+                                    h.packet("set_passengers")});
+            frames.insert(frames.end(), sent.begin(), sent.end());
+        }
+        const auto& rider = *h.engine->player(player)->avatar;
+        require(rider.dimension == DimensionId::the_end && rider.vehicle == id, "through the portal in the boat");
+        const auto hull = h.engine->entity(DimensionId::the_end, id);
+        require(hull && hull->position.x == 100.5 && rider.position.y == hull->position.y - .4125, "on the platform");
+        // The boat follows once its column was sent.
+        for (int turn = 0; turn < 20; ++turn) {
+            if (turn == 1) h.confirm(3);
+            h.tick();
+            auto sent = h.selected({h.packet("add_entity"), h.packet("player_position"), h.packet("set_passengers")});
+            frames.insert(frames.end(), sent.begin(), sent.end());
+        }
+        std::vector<int> order;
+        for (const auto& frame : frames) order.push_back(protocol::open_packet(frame)->id);
+        require(order == std::vector<int>{h.packet("respawn"), h.packet("player_position"), h.packet("add_entity"),
+                                          h.packet("set_passengers")}, "one of each, the seat last");
+        const auto shown = protocol::open_packet(frames[2])->fields.varint().value();
+        const std::array<std::int32_t, 1> seat{1};
+        require(frames[3] == h.wire.passengers(shown, seat), "the player sits in the boat that arrived");
+    }
+}
+
 } // namespace circuit::test::avatar

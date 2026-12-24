@@ -51,6 +51,9 @@ struct StrictLevel {
     bool tickets_changed{true};
     std::vector<ChunkPos> command_writes;
     std::vector<ChunkPos> temporary_borders;
+    // Columns whose entities started ticking in this tick's chunk stage.
+    // The entities already in them take their first turn in the next tick.
+    std::set<ChunkPos> raised;
     std::optional<std::vector<ChunkPos>> random_order;
     std::set<ChunkPos> entity_columns, block_entity_columns;
     void update_activity(ChunkPos pos);
@@ -268,12 +271,17 @@ private:
     void block_events();
     // Entries stay in the UUID index while in transit. No command or
     // checkpoint is admitted between the two level phases.
-    std::vector<std::unique_ptr<Entity>> end_arrivals;
+    // The traveller, then the creatures riding it.
+    using Party = std::vector<std::unique_ptr<Entity>>;
+    std::vector<Party> end_arrivals;
     void tick_entities();
     void accept_end_arrivals();
-    std::vector<std::pair<std::unique_ptr<Entity>, gameplay::detail::NetherTrip>> nether_arrivals;
+    std::vector<std::pair<Party, gameplay::detail::NetherTrip>> nether_arrivals;
     void accept_nether_arrivals();
     void publish_traveller(std::unique_ptr<Entity> item);
+    [[nodiscard]] Party take_party(EntityId id);
+    void publish_party(Party party, float turned);
+    void change_level(EntityId id, bool& return_ready);
     void tick_block_entities();
 
     Tick now() const override;

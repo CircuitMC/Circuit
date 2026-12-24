@@ -8,6 +8,7 @@
 #include "dragon_hit.hpp"
 #include "creeper_hit.hpp"
 #include "cart.hpp"
+#include "entity_travel.hpp"
 #include "internal.hpp"
 #include "precipitation.hpp"
 #include "projectile_contact.hpp"
@@ -272,7 +273,7 @@ void step(RuleContext& ctx, EntityId id, Entity& e) {
         dripleaf_hit(ctx, hit->block);
         return;
     }
-    e.velocity = {v.x * .99f, v.y * .99f - arrow_gravity, v.z * .99f};
+    if (!travel::leaving(ctx, e, start, to)) e.velocity = {v.x * .99f, v.y * .99f - arrow_gravity, v.z * .99f};
     burn(ctx, to, t.fire, true);
     moved(ctx, id, start, to);
 }

@@ -34,6 +34,9 @@ void removed(RuleContext&, EntityId);
 void detach(RuleContext&, contracts::PlayerKey, bool dismount = false);
 void constrain(PlayerAvatar&, float boat_yaw);
 void follow(RuleContext&, EntityId passenger);
+// Where a creature sits on its boat, minecart or mount.
+[[nodiscard]] contracts::Vec3 seat_of(const Entity& hull, const Entity& rider);
+[[nodiscard]] contracts::Vec3 player_seat(const Entity& hull);
 // Reseats everyone after something other than its own turn moved an actor.
 void moved(RuleContext&, EntityId);
 void passengers(RuleContext&, EntityId, bool underwater, bool land);
