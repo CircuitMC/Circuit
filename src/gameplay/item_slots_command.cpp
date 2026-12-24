@@ -2,6 +2,7 @@
 #include "mount.hpp"
 #include "world_operation.hpp"
 #include <circuit/gameplay/actor_items.hpp>
+#include <circuit/gameplay/equip_use.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include <circuit/gameplay/items.hpp>
 
@@ -30,14 +31,14 @@ std::string_view name_of(const ItemStack& stack) {
     const auto* info = items::info(stack.item);
     return info ? std::string_view(info->name) : std::string_view{};
 }
-// Recorded: the body of a horse takes horse armor, and the bodies of zombies,
-// foxes, donkeys and armor stands nothing.
-SlotChange body_takes(const Entity& e, const ItemStack& stack) {
+// Recorded: any mob of 1.21.8 takes what is worn on a body. In 1.21.4 a horse
+// takes horse armor, and zombies, foxes, donkeys and armor stands nothing.
+SlotChange body_takes(const Entity& e, const ItemStack& stack, std::int32_t protocol) {
+    if (protocol == 772)
+        return stack.empty() || equipment::accepts_extra(extra_equipment_first, stack) ? SlotChange::done : SlotChange::refused;
     if (e.kind == EntityKind::horse)
         return stack.empty() || name_of(stack).ends_with("_horse_armor") ? SlotChange::done : SlotChange::refused;
-    if (e.kind == EntityKind::wolf || llama_kind(e.kind) || undead_horse(e.kind) || e.kind == EntityKind::happy_ghast)
-        return SlotChange::unsupported;
-    return SlotChange::refused;
+    return e.kind == EntityKind::wolf || llama_kind(e.kind) || undead_horse(e.kind) ? SlotChange::unsupported : SlotChange::refused;
 }
 } // namespace
 
@@ -99,7 +100,9 @@ SlotChange set_actor_item(Entity& e, int slot, const ItemStack& stack, std::int3
     if (slot >= 499 && pack_kind(e.kind)) {
         auto& load = e.mob().edit_equipped().profile.inventory;
         if (slot == 499) {
-            if (load.empty() && stack.item == items::chest && !stack.empty()) load.resize(detail::mounts::columns(e) * 3);
+            if (!stack.empty() && stack.item == items::chest) {
+                if (load.empty()) load.resize(detail::mounts::columns(e) * 3);
+            }
             else if (!load.empty() && stack.empty()) load.clear();
             else return refused;
         } else {
@@ -122,7 +125,7 @@ SlotChange set_actor_item(Entity& e, int slot, const ItemStack& stack, std::int3
     const auto gear = gear_of(slot);
     if (!gear) return refused;
     if (slot == 105)
-        if (const auto takes = body_takes(e, stack); takes != done) return takes;
+        if (const auto takes = body_takes(e, stack, protocol); takes != done) return takes;
     if (*gear == 7) {
         if (!stack.empty() && name_of(stack) != "minecraft:saddle") return refused;
         if (protocol == 769 && !equine(e.kind)) return refused;

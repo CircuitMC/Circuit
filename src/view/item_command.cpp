@@ -180,7 +180,8 @@ std::expected<Replacement, CommandError> parse(std::string_view text, Fields arg
         }
         if (args.size() <= 1 || args[1] != "entity") return unexpected(1);
         if (args.size() <= 3) return unexpected(args.size());
-        if (args[2].starts_with('@') && !server::valid_player_selector(args[2], false)) {
+        const bool anybody = allow_blocks && (args[2].starts_with("@e") || args[2].starts_with("@n"));
+        if (args[2].starts_with('@') && !anybody && !server::valid_player_selector(args[2], false)) {
             if (server::valid_player_selector(args[2], true))
                 return std::unexpected(CommandError{translated("argument.entity.toomany"), 0});
             return unexpected(2);

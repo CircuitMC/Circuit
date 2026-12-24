@@ -498,7 +498,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         (args[3].starts_with("@e") || args[3].starts_with("@n")) && !args[3].contains("type=player") &&
         !args[3].contains("type=minecraft:player");
     // So does an item that goes to or comes from somebody who is no player.
-    const bool body_item = root == "item" && args.size() >= 7 && args[1] == "replace" && scores_ && avatars() &&
+    const bool body_item = root == "item" && args.size() >= 7 && args[1] == "replace" && server::parse_item_slot(args[4], bundle_.protocol == 772) && scores_ && avatars() &&
         config_.command_help && operation_commands(*config_.command_help) && bundle_.rules->id == portal_rules && [&] {
             const auto other = [](std::string_view token) {
                 return token.starts_with('@') && !server::valid_player_selector(token, false) && !server::valid_player_selector(token, true);
@@ -898,8 +898,17 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     labels.broadcast = true;
                 } else if (request.command.operation && request.mode != Mode::silent) {
                     labels = command_feedback::operation_labels(*request.command.operation, std::move(request.typed), actor_name, engine);
-                    if (const auto* item = std::get_if<contracts::SetActorItem>(&*request.command.operation))
+                    if (const auto* item = std::get_if<contracts::SetActorItem>(&*request.command.operation)) {
+                        if (item->targets.size() == 1 && labels.names.size() == 1 && !item->stack.empty()) {
+                            // A dropped item is named after its new stack.
+                            auto body = engine.entity(item->targets.front().level, item->targets.front().id);
+                            if (body && body->kind == gameplay::EntityKind::item) {
+                                body->item().stack = item->stack;
+                                if (auto name = data_entity_name(*body, tables_)) labels.names.front() = std::move(*name);
+                            }
+                        }
                         labels.names.push_back(stack_label(item->stack, bundle_.protocol == 772, tables_, &wire_));
+                    }
                 } else if (source.spoken && request.mode != Mode::silent && !request.command.actors.empty()) {
                     std::vector<server::EntityTarget> chosen;
                     for (const auto& actor : request.command.actors)

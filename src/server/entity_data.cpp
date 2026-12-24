@@ -108,6 +108,22 @@ constexpr Extra extras[]{
     {"DragonDeathTime", TagType::int_}, {"ShowBottom", TagType::byte_}, {"ignited", TagType::byte_}, {"NoPhysics", TagType::byte_},
 };
 
+// Stacks without a count are single items.
+Tag counted(const Tag& given) {
+    if (given.type() != TagType::compound && given.type() != TagType::list) return given;
+    const auto one = [](const Tag& stack) {
+        if (stack.type() != TagType::compound || !stack.find("id") || stack.find("count")) return stack;
+        auto out = stack;
+        out.set("count", Tag::int_(1));
+        return out;
+    };
+    auto out = given.type() == TagType::list ? Tag::list(given.element()) : Tag::compound();
+    for (std::size_t i = 0; i < given.items().size(); ++i)
+        if (given.type() == TagType::list) out.push(one(given.items()[i]));
+        else out.set(given.keys()[i], one(given.items()[i]));
+    return out;
+}
+
 // A value for a field with a default, or nothing when it does not fit.
 std::optional<Tag> fit(std::string_view key, const Tag& normal, const Tag& given) {
     if (numeric(normal)) return numeric(given) ? std::optional(as(normal.type(), given)) : std::nullopt;
@@ -153,7 +169,7 @@ std::optional<Tag> saved_entity(std::string_view type, const Tag& data, int prot
         if (key == "Tags" && given.type() != TagType::list) continue;
         const auto extra = std::ranges::find(extras, key, &Extra::name);
         if (extra == std::end(extras)) continue;
-        if (extra->type == any) out.set(std::string(key), given);
+        if (extra->type == any) out.set(std::string(key), key == "equipment" || key == "HandItems" || key == "ArmorItems" ? counted(given) : given);
         else if (numeric(given)) out.set(std::string(key), as(extra->type, given));
     }
     return out;
@@ -232,7 +248,7 @@ struct Loader {
         for (const auto field : {"CustomName", "text"}) {
             // A text that cannot be read leaves the field as it was.
             const auto* text = data.find(field);
-            if (!text || !name || item_metadata::text_value(*codec, *name, *text, components)) continue;
+            if (!text || !name || ((bundle.protocol == 772 || text->type() == TagType::string) && item_metadata::text_value(*codec, *name, *text, components))) continue;
             const auto base = saved_entity(kind, Tag::compound(), bundle.protocol);
             if (const auto* normal = base->find(field)) saved->set(field, *normal);
             else saved = without(*saved, field);
@@ -291,12 +307,30 @@ std::optional<Tag> entity_data(const gameplay::Entity& body, std::string_view fi
                                const protocol::ComponentContext& components, const EntityReader& known,
                                const std::function<std::optional<gameplay::Entity>(contracts::EntityId)>& find) {
     const auto read = [&](const gameplay::Entity& e) -> std::optional<Tag> {
-        if (auto own = known(e, field)) return own;
+        const auto own = known(e, field);
+        if (own && (field.empty() || own->find(field))) return own;
+        if (e.kind == gameplay::EntityKind::creeper || e.slime_family()) {
+            // The save format of these is not written here yet.
+            auto rest = Tag::compound();
+            if (e.slime_family()) {
+                rest.set("Size", Tag::int_(e.mob().slime.size - 1));
+                rest.set("wasOnGround", Tag::boolean(e.mob().slime.was_on_ground));
+            } else {
+                const auto& c = e.creeper();
+                rest.set("Fuse", Tag::short_(c.fuse));
+                rest.set("ExplosionRadius", Tag::byte(static_cast<std::int8_t>(c.explosion_radius)));
+                rest.set("ignited", Tag::boolean(c.ignited));
+                if (c.powered || bundle.protocol == 772) rest.set("powered", Tag::boolean(c.powered));
+            }
+            if (rest.find(field)) return rest;
+        }
         auto alone = e;
         // Riders are written below, for every kind alike.
         if (e.is_vehicle()) alone.vehicle_ride().edit() = {};
         auto saved = anvil::write_entity(bundle, components, contracts::DimensionId::overworld, {&alone});
-        if (!saved) return {};
+        if (!saved) return own;
+        // Everything is there, so a field that is not does not exist.
+        if (!field.empty() && !saved->find(field)) return Tag::compound();
         auto out = Tag::compound();
         for (std::size_t i = 0; i < saved->keys().size(); ++i)
             if (const auto& key = saved->keys()[i]; key != "id" && key != "Passengers") out.set(key, saved->items()[i]);

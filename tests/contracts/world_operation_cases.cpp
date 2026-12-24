@@ -24,11 +24,12 @@ std::vector<WorldOperation> samples() {
             RandomAction{RandomAction::Kind::reset, 0, 0, "circuit:a", RandomAction::Seed{-7, false, true}},
             ScheduleFunction{"t:say", true, 20, true}, ClearSchedule{"t:say", false},
             MoveActors{Vec3{1.5, -60, -2.5}, {pig(4), pig(5)}, {{-90, 45}, {0, -90}}},
-            MoveActors{Vec3{1.5, 60, -2.5}, {pig(4)}, {}, DimensionId::the_nether},
+            FillBlocks{{1, 2, 3}, {4, 5, 6}, 9, FillBlocks::Mode::hollow, false, false, true, *StateFilter::of(states)},
+            RunCommand{"function d:me", {7, 8}},
             SummonData{"minecraft:pig", {1.5, 60, -2.5}, std::string("\x0a\0", 2)},
             SetActorItem{{pig(4), pig(5)}, 98, {5, 3, 1}},
-            FillBlocks{{1, 2, 3}, {4, 5, 6}, 9, FillBlocks::Mode::hollow, false, false, true, *StateFilter::of(states)},
-            RunCommand{"function d:me", {7, 8}}};
+            // A second form of the eleventh.
+            MoveActors{Vec3{1.5, 60, -2.5}, {pig(4)}, {}, DimensionId::the_nether}};
 }
 
 StoredPlacement framed(WorldOperation op) {
@@ -41,11 +42,12 @@ StoredPlacement framed(WorldOperation op) {
 
 CIRCUIT_TEST("world operations keep their published ids and read back exactly") {
     const auto all = samples();
-    require(all.size() == 13, "one sample per published id");
+    require(all.size() == 16, "one sample per published id, and a second MoveActors");
     for (std::size_t i = 0; i < all.size(); ++i) {
         std::vector<std::byte> bytes;
         write_operation(bytes, all[i]);
-        require(bytes.front() == static_cast<std::byte>(i + 1) && operation_id(all[i]) == static_cast<WorldOperationId>(i + 1),
+        const auto id = i < 15 ? i + 1 : std::size_t{11};
+        require(bytes.front() == static_cast<std::byte>(id) && operation_id(all[i]) == static_cast<WorldOperationId>(id),
                 "operation ids are fixed");
         std::size_t used{};
         const auto size = bytes.size();
