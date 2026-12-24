@@ -37,6 +37,7 @@ CIRCUIT_TEST("falls, levitation and journeys fire their triggers with where they
         require(!t->has("fall_top") && t->has("fall_step"), "the fall starts after its first step");
 
         t->run("effect give @s levitation 3 1");
+        t->ticks(1); // what fired is written into the record in the next tick
         require(t->has("float") && !t->has("float_long"), "levitation fires from its first tick");
         int ticks = 0;
         while (!t->has("float_long") && ticks < 60) {
@@ -45,6 +46,7 @@ CIRCUIT_TEST("falls, levitation and journeys fire their triggers with where they
         }
         require(ticks >= 19 && ticks <= 21 && !t->has("float_high"), "the duration counts from the effect: " + std::to_string(ticks));
         t->move(.5, 3.5, .5, false);
+        t->ticks(1);
         require(t->has("float_high"), "the distance counts from where it began");
 
         t->run("effect clear @s");
@@ -75,6 +77,7 @@ CIRCUIT_TEST("blocks a player is inside and honey beside it fire their triggers"
         require(!t->has("slide"), "no slide without touching the honey");
         while (t->h->engine->time() % 20 != 1) t->ticks(1);
         t->move(3.24, 15, 2.5, false);
+        t->ticks(1); // what fired is written into the record in the next tick
         require(t->has("inside") && !t->has("stone"), "in the honey's cell");
         int ticks = 0;
         while (!t->has("slide") && ticks < 40) {

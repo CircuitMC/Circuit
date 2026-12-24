@@ -4,6 +4,7 @@
 // "predicates" parts of them (minecraft.wiki "Data component predicate").
 #include "reward_program.hpp"
 #include "item_argument.hpp"
+#include "potion_components.hpp"
 
 namespace circuit::server::rewards {
 namespace {
@@ -31,6 +32,14 @@ struct Range {
 std::optional<Tag> saved(const Kit& kit, const ItemStack& stack, std::string_view name) {
     const auto value = component_of(kit, stack, name);
     if (!value) return {};
+    if (name == "potion_contents") {
+        // Contents nobody wrote are the empty ones of the item.
+        if (!std::ranges::contains(stack.components.added(), *kit.codec.type_id(name), &contracts::ComponentPatch::Added::type))
+            return Tag::compound();
+        auto tag = potion_to_tag(kit.codec, stack.components, {*kit.codec.type_id(name), *value}, potion_form(stack.item, true));
+        require(tag.has_value());
+        return std::move(*tag);
+    }
     auto tag = kit.codec.to_save(*kit.codec.type_id(name), *value, kit.context);
     require(tag.has_value());
     return std::move(*tag);

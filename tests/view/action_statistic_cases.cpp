@@ -61,10 +61,13 @@ CIRCUIT_TEST("actions on blocks count their statistics once each") {
         t->run("setblock 0 0 2 campfire");
         t->use(0, 0, 2);
         require(count("interact_with_campfire") == 1, "a stick on a campfire");
-        t->teleport("tp @s 4.5 0 0.5");
+        // /summon takes no owner for an arrow yet, so the player shoots.
+        t->teleport("tp @s 0.5 0 4.2");
         t->run("setblock 0 1 6 target");
-        t->run(R"(summon arrow 0.5 1.5 3 {Motion:[0.0d,0.0d,1.0d],NoGravity:1b,Owner:[I;0,1,0,5]})");
-        t->ticks(20);
+        t->run("item replace entity @s hotbar.0 with minecraft:bow");
+        t->run("item replace entity @s hotbar.1 with minecraft:arrow");
+        t->h->tick({contracts::PlayerBow{player, hotbar_first, 20, 0, 0, 4198}});
+        t->ticks(10);
         require(count("target_hit") == 1, "an arrow into a target");
     }
 }
@@ -82,7 +85,7 @@ CIRCUIT_TEST("a ride in a minecart counts the way it rolled") {
         t->run("summon minecart 1.5 0 3.5");
         t->run("ride @s mount @e[type=minecart,limit=1]");
         require(!count(), "boarding is no ride");
-        t->run("data merge entity @e[type=minecart,limit=1] {Motion:[0.4d,0.0d,0.0d]}");
+        t->run("setblock 0 0 3 stone"); // a powered rail pushes a resting cart off a block
         const auto from = t->h->engine->player(player)->avatar->position.x;
         t->ticks(10);
         const auto way = 100 * (t->h->engine->player(player)->avatar->position.x - from);

@@ -85,7 +85,7 @@ private:
         loot::Number n;
         if (j.kind() == Json::Kind::object) {
             const auto* type = j.string("type");
-            if (type && *type == "minecraft:uniform") {
+            if (type ? *type == "minecraft:uniform" : j.find("min") && j.find("max")) {
                 const auto* min = j.find("min");
                 const auto* max = j.find("max");
                 if (!min || !max) refuse(std::format("uniform {} without bounds", what));

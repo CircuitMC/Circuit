@@ -3,6 +3,7 @@
 // is as both official servers did it for the same action
 // (phase3-20261223/packs/advancement_triggers, 2 and 3).
 #include "advancement_trial.hpp"
+#include "../../src/server/item_argument.hpp"
 
 namespace circuit::test::avatar {
 namespace {
@@ -101,13 +102,16 @@ CIRCUIT_TEST("a target hit by a player's projectile fires with its signal") {
         if (!t) continue;
         t->teleport("tp @s 4.5 0 0.5");
         t->run("setblock 0 1 6 target");
-        const auto shoot = [&](std::string_view type, std::string_view owner) {
-            t->run(std::format("summon {} 0.5 1.5 3 {{Motion:[0.0d,0.0d,3.0d]{}}}", type, owner));
-            t->ticks(30);
-        };
-        shoot("arrow", "");
+        t->run("summon arrow 0.5 1.5 3 {Motion:[0.0d,0.0d,3.0d]}");
+        t->ticks(30);
         require(!t->has("any"), "an arrow of nobody");
-        shoot("arrow", std::string(",Owner:") + alice);
+        // From near enough that neither its spread nor its fall leaves the
+        // middle; /summon takes no owner for an arrow yet.
+        t->teleport("tp @s 0.5 0 4.2");
+        t->run("item replace entity @s hotbar.0 with minecraft:bow");
+        t->run("item replace entity @s hotbar.1 with minecraft:arrow");
+        t->h->tick({contracts::PlayerBow{player, hotbar_first, 20, 0, 0, 4198}});
+        t->ticks(10);
         require(t->has("any") && t->has("middle") && t->has("arrow") && !t->has("far"), "an arrow of the player");
     }
 }
@@ -128,15 +132,29 @@ CIRCUIT_TEST("thrown items fire for who picks them up") {
         own("minecraft:stick", {.5, 0, .5});
         t->ticks(60);
         require(!t->has("mine"), "an own throw");
-        t->run("summon zombie 6 0 6");
+        // Neither /summon nor /data takes a thrower for an item yet, so the
+        // world is opened with one.
+        t->run("difficulty normal"); // the world starts peaceful and keeps no zombie
+        t->run("kill @e[type=item]");
+        t->run("summon zombie 6 0 6 {NoAI:1b}");
         t->run(R"(summon item 0.5 0 0.5 {Item:{id:"minecraft:stick",count:1},PickupDelay:32767})");
-        t->run("data modify entity @e[type=item,limit=1] Thrower set from entity @e[type=zombie,limit=1] UUID");
-        t->run("data modify entity @e[type=item,limit=1] PickupDelay set value 0s");
+        auto state = t->h->engine->dump();
+        std::optional<entity::Uuid> zombie;
+        for (const auto& e : state.level(level).entities)
+            if (e.kind == EntityKind::zombie) zombie = e.uuid;
+        require(zombie.has_value(), "a zombie");
+        for (auto& e : state.level(level).entities)
+            if (e.kind == EntityKind::item) {
+                require(e.set_item_thrower(zombie), "a thrower");
+                e.item().pickup_delay = 0;
+            }
+        t = Trial::open(version, probes, &state);
         t->ticks(5);
         require(t->has("mine") && t->has("from_zombie"), "a throw of a zombie");
-        t->run("summon piglin 8.5 0 8.5 {IsImmuneToZombification:1b}");
+        t->run("item replace entity @s armor.head with minecraft:golden_helmet"); // else it hunts the player instead
+        t->run("summon piglin 8.5 0 8.5 {IsImmuneToZombification:1b,CanPickUpLoot:1b}");
         own("minecraft:gold_ingot", {8.5, 0, 8.5});
-        t->ticks(60);
+        t->ticks(200);
         require(t->has("gold"), "a piglin takes the gold");
     }
 }
@@ -152,6 +170,7 @@ CIRCUIT_TEST("a cured villager and a bolt of lightning fire for the players they
     for (auto version : versions) {
         auto t = Trial::open(version, probes);
         if (!t) continue;
+        t->run("difficulty normal"); // the world starts peaceful and keeps no zombie
         t->run("summon zombie_villager 3 0 3 {ConversionTime:10}");
         t->ticks(30);
         require(!t->has("cured"), "nobody cured this one");
@@ -201,8 +220,11 @@ CIRCUIT_TEST("potions taken from a brewing stand and enchantments bought fire th
         if (!t) continue;
         constexpr BlockPos stand{0, 0, 2};
         t->run("setblock 0 0 2 brewing_stand");
-        t->run("item replace block 0 0 2 container.0 with minecraft:potion[potion_contents=\"minecraft:swiftness\"]");
-        t->run("item replace block 0 0 2 container.2 with minecraft:glass_bottle");
+        const auto potion = server::item_argument("minecraft:potion[potion_contents=\"minecraft:swiftness\"]",
+            *protocol::ContentTables::for_protocol(t->h->bundle.protocol), t->h->wire.components(), {});
+        require(potion.has_value(), "a potion");
+        t->h->tick({contracts::InsertItem{stand, 0, potion->stack},
+                    contracts::InsertItem{stand, 2, {items::by_name("minecraft:glass_bottle").value(), 1}}});
         const auto click = [&](std::int16_t slot, std::uint8_t mode) {
             t->h->tick({contracts::ContainerClick{player, stand, slot, 0, mode, false, {}, {}}});
             t->ticks(1);
@@ -222,9 +244,11 @@ CIRCUIT_TEST("potions taken from a brewing stand and enchantments bought fire th
         t->h->input(t->h->play("container_close").varint(1).take());
         t->ticks(1);
         t->use(0, 0, 4);
-        t->h->tick({SetPlayerSlot{player, contracts::enchant_first, {items::by_name("minecraft:diamond_sword").value(), 1}},
-                    SetPlayerSlot{player, contracts::enchant_first + 1, {items::by_name("minecraft:lapis_lazuli").value(), 20}}});
-        t->ticks(1);
+        // Put in by the player's own clicks: these make the table's offers.
+        t->h->tick({SetPlayerSlot{player, hotbar_first, {items::by_name("minecraft:diamond_sword").value(), 1}},
+                    SetPlayerSlot{player, hotbar_first + 1, {items::by_name("minecraft:lapis_lazuli").value(), 20}}});
+        t->h->tick({contracts::ContainerClick{player, table, 29, 0, 1, false, {}, {}}});
+        t->h->tick({contracts::ContainerClick{player, table, 30, 0, 1, false, {}, {}}});
         t->h->tick({contracts::ContainerButton{player, table, 0, false}});
         t->ticks(1);
         require(t->has("enchanted") && t->has("cheap") && !t->has("dear"), "the first offer costs one level");
@@ -246,7 +270,9 @@ CIRCUIT_TEST("a broken nest tells how many bees stayed in it") {
         for (const auto& [block, gentle] : {std::pair<std::string_view, bool>{"bee_nest", true}, std::pair<std::string_view, bool>{"bee_nest", false},
                                             std::pair<std::string_view, bool>{"beehive", true}}) {
             t->clear();
-            t->run(std::format("setblock 2 0 2 {}{{bees:[{},{}]}}", block, bee, bee));
+            t->run("setblock 2 0 2 air");
+            t->run(std::format("item replace entity @s weapon.mainhand with minecraft:{}[bees=[{},{}]]", block, bee, bee));
+            t->use(2, -1, 2);
             t->run("item replace entity @s weapon.mainhand with minecraft:diamond_axe" + (gentle ? silk : ""));
             t->h->tick({contracts::PlayerBreak{player, {2, 0, 2}, true}});
             t->ticks(1);
@@ -291,15 +317,18 @@ CIRCUIT_TEST("the fall after a wind charge fires in the air and a quiet landing 
         auto t = Trial::open(version, probes);
         if (!t) continue;
         t->run("summon wind_charge 0.5 1 0.5 {Motion:[0.0d,-1.0d,0.0d]}");
+        t->ticks(1); // it bursts at the player's feet before they move
         for (double y : {1., 2., 3., 4.}) t->move(.5, y, .5, false);
         require(!t->has("thrown"), "still going up");
         t->move(.5, 3, .5, false);
+        t->ticks(1); // what fired is written into the record in the next tick
         require(t->has("thrown") && t->has("charge") && t->has("three") && !t->has("four"), "the first step down");
         for (double y : {2., 1.}) t->move(.5, y, .5, false);
         t->move(.5, 0, .5, true);
         t->clear();
         t->run("setblock 3 0 0 sculk_sensor");
-        t->move(.5, 1, .5, false);
+        // Two steps down: 1.21.4 counts a landing by what was fallen before it.
+        for (double y : {1., .5}) t->move(.5, y, .5, false);
         t->move(.5, 0, .5, true);
         t->ticks(2);
         require(!t->has("quiet"), "a landing that is heard");
@@ -307,7 +336,7 @@ CIRCUIT_TEST("the fall after a wind charge fires in the air and a quiet landing 
         t->move(.6, 0, .5, true);
         t->move(.8, 0, .5, true);
         require(!t->has("quiet"), "sneaking steps");
-        t->move(.8, 1, .5, false);
+        for (double y : {1., .5}) t->move(.8, y, .5, false);
         t->move(.8, 0, .5, true);
         t->ticks(1);
         require(t->has("quiet"), "a landing that is not");

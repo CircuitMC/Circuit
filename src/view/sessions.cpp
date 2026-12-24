@@ -491,7 +491,9 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
             if (config_.force_game_mode) submit(commands_, p.dimension, {resume, selection});
             else submit(commands_, p.dimension, {resume});
         } else submit(commands_, p.dimension, {PlayerPresence{key(p), spawn, mode == 3, true, p.held}, selection});
-        if (config_.command_blocks && bundle_.rules->id == portal_rules)
+        // The rules look up scores by it: for command blocks, and for the
+        // loot tables and modifiers of the data packs.
+        if ((config_.command_blocks || (config_.data && config_.data->packs)) && bundle_.rules->id == portal_rules)
             submit(commands_, p.dimension, {BindPlayerName{key(p), p.profile.name}});
         p.presence_dirty = false;
     }
