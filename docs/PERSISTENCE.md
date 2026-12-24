@@ -1110,7 +1110,7 @@ Under v15, both import policies reject duplicate keys anywhere in an entity regi
 
 **Fish and fish buckets**
 
-Both v15 releases can exchange cod, salmon, tropical fish and pufferfish in full Overworld columns with a persistent entity namespace. The region carries UUID, position, velocity, rotation, ground state, air, fire, fall distance, health, hurt and death counters, origin, supported flags, name and visibility, ordered command tags and the species fields. Salmon use `type`, tropical fish use `Variant` and pufferfish use `PuffState`. A 1.21.4 tropical variant retains all 32 bits. The 1.21.8 reader rejects an invalid pattern or color instead of changing it during conversion.
+Both v15 releases can exchange cod, salmon, tropical fish and pufferfish in full columns of every dimension with a persistent entity namespace. The region carries UUID, position, velocity, rotation, ground state, air, fire, fall distance, health, hurt and death counters, origin, supported flags, name and visibility, ordered command tags and the species fields. Salmon use `type`, tropical fish use `Variant` and pufferfish use `PuffState`. A 1.21.4 tropical variant retains all 32 bits. The 1.21.8 reader rejects an invalid pattern or color instead of changing it during conversion.
 
 The reader checks the entire record, including the order and values of the supported movement speed and follow range attributes. On 1.21.4, empty hand and armor slots can have zero chances or the observed ordinary chances with a spawn bonus. A 1.21.8 record can retain a recent attacker and the remaining player credit. Loading a dead fish preserves the reference without awarding experience again.
 
@@ -1120,7 +1120,7 @@ Anvil export still rejects independent head rotation, live damage windows, activ
 
 **Farm animals**
 
-Under v15, both releases can exchange cows, chickens, sheep and unsaddled pigs in full Overworld columns with a persistent entity namespace. The converter accepts complete records with empty equipment. The older release uses explicit empty hand and armor lists and a false `Saddle` on pigs. The newer release stores one of the three supported variants for cows, chickens and pigs.
+Under v15, both releases can exchange cows, chickens, sheep and unsaddled pigs in full columns of every dimension with a persistent entity namespace. The converter accepts complete records with empty equipment. The older release uses explicit empty hand and armor lists and a false `Saddle` on pigs. The newer release stores one of the three supported variants for cows, chickens and pigs.
 
 Farm animals and endermites preserve the signed short `Air` from each complete region record. A live counter outside the range −32,768 through 32,767 prevents Anvil export. Native checkpoints preserve the full counter.
 
@@ -1144,7 +1144,7 @@ A custom modifier or equipment item, an unknown field, a mismatched attacker rec
 
 **Endermites**
 
-The same v15 Overworld and identity requirements apply. The converter reads the release's equipment defaults and fall distance type. It retains the UUID, motion, ground flag, yaw and pitch, health, fire, death clock, signed `Lifetime`, `NoAI`, `NoGravity`, `LeftHanded`, follow range bonus and supported attacker fields. The display and `PersistenceRequired` are independent. Export sets `PersistenceRequired` if either the imported flag or a name tag requested persistence.
+The same v15 and identity requirements apply, in every dimension. The converter reads the release's equipment defaults and fall distance type. It retains the UUID, motion, ground flag, yaw and pitch, health, fire, death clock, signed `Lifetime`, `NoAI`, `NoGravity`, `LeftHanded`, follow range bonus and supported attacker fields. The display and `PersistenceRequired` are independent. Export sets `PersistenceRequired` if either the imported flag or a name tag requested persistence.
 
 An imported live `HurtTime` changes only the display clock. Import initializes the private stream from the new local ID and the head angle from the saved yaw. Active effects use the same checked levels as farm animals. Strength and weakness require matching `attack_damage` modifiers with base 2. Detached modifiers and expired poison records are outside this profile.
 
@@ -1159,8 +1159,8 @@ Anvil export rejects a separate head angle, a live damage protection window and 
 | Item components | Supported stack components, nested item lists and removals as described under **Saved item stacks** below |
 | Entities | Every entity with how far it has fallen (`fall_distance`); item entities, with their age, pickup delay, health, fire (`Fire`), yaw and pitch (`Rotation`); experience orbs, with their value, the orbs merged into them (`Count`), age and health (the official 1.21.4 server saves their health as 0, and so does an export to 1.21.4); falling blocks, with their block state and time; boats by kind and minecarts by type and yaw (v15 also carries flipped rotation, custom names, cargo, mobile spawner settings and the device fields described under marker 186); plain arrows and snowballs (`inGround`, `life`, `Fire`). Plain arrows do not preserve shake or direction angles; primed TNT, with its fuse (`fuse`, `block_state` TNT and `explosion_power` 4 when exported; other display states and powers are unsupported on import) |
 | Projectiles | Under v15, supported firework rockets, arrows, tridents and ownerless thrown items as described under [Saved projectiles](#saved-projectiles) |
-| Farm animals | Stationary and imported mobile cows, chickens, sheep and unsaddled pigs in the v15 Overworld profile above |
-| Endermites | Complete Overworld records under v15 with the fields and restrictions described above |
+| Farm animals | Stationary and imported mobile cows, chickens, sheep and pigs in the v15 profile above, in every dimension. The region has no field for the source of an animal: a grown walking animal outside the Overworld returns with the local profile of spawn eggs |
+| Endermites | Complete records of every dimension under v15 with the fields and restrictions described above |
 | Creatures outside the build limits | Kept at their height, from 131,072 blocks below the floor to 4,096 above the ceiling, the range that a checkpoint restores. The official servers of both versions keep 44 kinds of entity 10 blocks above the ceiling and 6 below the floor through a save and a restart |
 | Scheduled ticks | Block and fluid ticks of blocks with rules of their own, lava's fluid ticks among them, and the block ticks of falling blocks, sugar cane, cacti, vines, dripleaves, farmland, fire, frosted ice and leaves, with their delay and priority |
 | Level data | Time, day time, difficulty (`Difficulty`, normal when absent; the server sets its configured difficulty at every start, as the official dedicated server does), weather (flags and timers; the levels follow the flags, as when the official servers load a world), game rules (rules the version lacks, or has only with experiments, are ignored with a note; invalid values are refused), seed, spawn point and level name. An exported world holds every rule of the version; the official 1.21.8 server read the day time and rules of one |

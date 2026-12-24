@@ -31,7 +31,7 @@ std::optional<EntityKind> kind(std::string_view name) noexcept {
 
 std::optional<std::string_view> fault(const Entity& e, const VersionBundle& bundle, DimensionId level) {
     if (!e.fish_family() || !e.matches_kind() || !e.supports_fish(bundle) || !e.supports_animal_name(bundle) ||
-        level != DimensionId::overworld) return "species, dimension or release";
+        !contracts::valid_dimension(static_cast<std::uint8_t>(level))) return "species, dimension or release";
     if (!e.id.value || !e.seeded || e.uuid == entity::Uuid{} || e.returns || gameplay::entity_payload_fault(e))
         return "identity or invalid live fields";
     if (!contracts::within_border(e.position) || !gameplay::entity_level(bundle, bundle.shape(level), e.position.y) ||

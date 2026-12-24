@@ -25,7 +25,7 @@ constexpr std::array<std::string_view, 3> variants{
 
 bool active(const VersionBundle& bundle, contracts::DimensionId level) {
     return bundle.rules && bundle.rules->id == contracts::portal_rules &&
-           level == contracts::DimensionId::overworld && (bundle.protocol == 769 || bundle.protocol == 772);
+           contracts::valid_dimension(static_cast<std::uint8_t>(level)) && (bundle.protocol == 769 || bundle.protocol == 772);
 }
 
 } // namespace
@@ -559,7 +559,8 @@ std::optional<Entity> read(const Tag& source, EntityKind species, entity::Uuid u
     p.no_gravity = number("NoGravity", TagType::byte_) != 0;
     if (!p.timers.no_ai) {
         using enum gameplay::animal::BreedOrigin;
-        p.activity.origin = p.timers.age < 0 ? born : species == EntityKind::cow ? mobile : walking_flock;
+        p.activity.origin = p.timers.age < 0 ? born :
+            gameplay::local_origin(species, level, species == EntityKind::cow ? mobile : walking_flock);
     }
     p.timers.in_love = number("InLove", TagType::int_);
     p.forced_age = number("ForcedAge", TagType::int_);
