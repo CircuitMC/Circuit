@@ -1019,8 +1019,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                         const auto key = entry.first;
                         auto& avatar = player(key).avatar.value();
                         auto trip = gameplay::detail::player_portal_turn(
-                            *this, key, avatar, pending->poses.get(key).pose,
-                            gameplay::detail::spawn_in_border(*this, shared_spawn()));
+                            *this, key, avatar, pending->poses.get(key).pose, shared_spawn());
                         if (!trip) return avatar.awaiting_credits;
                         const auto to = trip->destination;
                         auto& dst = level(to);

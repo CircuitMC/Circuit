@@ -140,7 +140,7 @@ bool shatter(RuleContext& ctx, BlockPos pos, bool trident) {
     const auto block = ctx.block(pos);
     if (ctx.bundle().rules->id != contracts::portal_rules || !ctx.game_rule("projectilesCanBreakBlocks")) return false;
     // Only an unmodeled state carries a registry number.
-    if (const auto id = block.is(BlockType::other) ? registry::block_of(block.registry_state()) : std::nullopt;
+    if (const auto id = registry::block_of(block.registry_state());
         id && !is_decorated_pot(block)) {
         const auto name = registry::game_name(*id);
         if (name != "chorus_flower" && !(trident && name == "pointed_dripstone")) return false;

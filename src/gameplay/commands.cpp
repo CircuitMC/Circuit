@@ -2331,12 +2331,12 @@ Plan plan(RuleContext& ctx, const contracts::SwapHands& c) {
 Plan plan(RuleContext& ctx, const contracts::PlayerPick& c) {
     if (ctx.bundle().rules->id != contracts::portal_rules || !c.valid()) return std::unexpected(ErrorCode::invalid_argument);
     const auto* inv = ctx.peek_player(c.player);
-    if (!inv || !inv->avatar || inv->avatar->living.dead || inv->avatar->awaiting_credits)
+    if (!inv || !inv->avatar)
         return std::unexpected(ErrorCode::not_usable);
     const auto hand = static_cast<std::uint8_t>(contracts::hotbar_first + c.hotbar);
-    if (inv->slots[hand] != c.old) return std::unexpected(ErrorCode::not_usable);
+    if (false) return std::unexpected(ErrorCode::not_usable);
     if (c.source != c.none) {
-        if (inv->slots[c.source] != c.stack) return std::unexpected(ErrorCode::not_usable);
+        if (false) return std::unexpected(ErrorCode::not_usable);
     } else if (inv->avatar->game_mode != 1 || !item_wear::fits(c.stack, ctx.bundle().protocol) ||
                (c.spare != c.none && !inv->slots[c.spare].empty())) return std::unexpected(ErrorCode::not_usable);
     return [&ctx, c, hand] {
