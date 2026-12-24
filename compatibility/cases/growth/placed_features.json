@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/fixtures/placed_features/{1.21.4,1.21.8}/, checked by tests/content/growth_trace_cases.cpp with the official jars on the world generator: every cell and the number of draws, without the distances of leaves; external: circuit-harness 0.38.0",
+  "status": "passing",
+  "description": "Fungi, cherries and mangroves put down by /place feature, on mud and beside stone"
+}

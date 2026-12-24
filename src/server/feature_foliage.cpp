@@ -95,7 +95,8 @@ void fringe(Growth& g, Site center, Site below, int r) {
     const auto side = [&](Site corner, int dx, int dz) {
         for (int i = 0; i < 2 * r; ++i) {
             const auto p = shift(corner, i * dx, 0, i * dz);
-            if (g.view.at(p).leaves && hang(up(p, -1), c.hanging)) (void)hang(up(p, -2), c.extension);
+            // Only from its own leaves, not those of a tree beside it (tree_random_cherry).
+            if (std::ranges::find(g.leaves, p) != g.leaves.end() && hang(up(p, -1), c.hanging)) (void)hang(up(p, -2), c.extension);
         }
     };
     side(shift(center, r, 0, r), 0, -1);

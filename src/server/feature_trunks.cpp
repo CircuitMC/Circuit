@@ -58,7 +58,8 @@ void giant(Growth& g) {
     g.tip(up(g.base, g.height), 0, true);
     if (g.tree.stem.kind != Stem::jungle) return;
     int y = g.height - 3 - g.rng.below(4);
-    while (y > g.height / 2) {
+    // The lowest branch may start at half the height (tree_random_jungle).
+    while (g.view.plan.official ? y >= g.height / 2 : y > g.height / 2) {
         const float angle = circle * g.rng.unit();
         Site end{};
         for (int i = 0; i < 5; ++i) {
