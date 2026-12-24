@@ -2,6 +2,14 @@
 // The commands of replay tag 303 against conversations with official servers.
 #include "command_exchange.hpp"
 #include "../../src/server/anvil_schedule.hpp"
+#include "../../src/server/text_component.hpp"
+#include <circuit/storage/checkpoint.hpp>
+#include <algorithm>
+#include <filesystem>
+#include <format>
+#include <fstream>
+#include <map>
+#include <unistd.h>
 
 namespace circuit::test::exchange {
 namespace {
@@ -22,6 +30,50 @@ void both(const std::string& name, bool ranked = false) {
     require(failures.empty(), failures);
 }
 
+// A server with its data for each version, or nothing without the jars.
+template <class Check> void on_both(Check check) {
+    for (const bool modern : {false, true}) {
+        const auto data = content(modern);
+        if (!data) continue;
+        Server server(modern ? "java-1.21.8" : "java-1.21.4", data);
+        check(server, modern);
+    }
+}
+
+// The world is written to a checkpoint, read back and opened.
+void reopen(const Server& server) {
+    const auto state = server.engine->dump();
+    const storage::Checkpoint saved{std::string(server.bundle.id), std::string(portal_rules), 1, state, {}};
+    const auto back = storage::decode_checkpoint(storage::encode_checkpoint(saved));
+    require(back.has_value(), back ? "" : "unreadable checkpoint: " + back.error());
+    runtime::EngineOptions options;
+    options.overworld_floor_y = -61;
+    require(runtime::server_engine_factory()(server.bundle, 1, options, &back->state)->dump() == state, "the same world");
+}
+
+std::string joined(const std::vector<std::string>& lines) {
+    std::string out;
+    for (const auto& line : lines) out += line.substr(0, 300) + "\n";
+    return out;
+}
+
+// Runs a command in a command block, then saves the world.
+std::int32_t in_block(Server& server, const std::string& command) {
+    std::string text;
+    for (const char c : command) {
+        if (c == '"' || c == '\\') text += '\\';
+        text += c;
+    }
+    (void)server.command("setblock 0 -60 9 air");
+    (void)server.command("setblock 0 -60 9 command_block{auto:1b,Command:\"" + text + "\"}");
+    server.tick(2);
+    reopen(server);
+    const auto state = server.engine->dump();
+    for (const auto& [pos, box] : state.overworld().block_entities)
+        if (pos == BlockPos{0, -60, 9} && box.program) return (*box.program).success;
+    return -1;
+}
+
 CIRCUIT_TEST("tag answers, stores and refuses like the official servers") { both("tag"); }
 CIRCUIT_TEST("random draws the official sequences of a seed") { both("random"); }
 CIRCUIT_TEST("a modifier that can fork the source hides the failures behind it") { both("cond"); }
@@ -30,6 +82,13 @@ CIRCUIT_TEST("the last of two equal score filters counts") { both("dups"); }
 CIRCUIT_TEST("execute on relations and positioned over follow the official servers") { both("rel"); }
 CIRCUIT_TEST("execute summon continues as the new entity like the official servers") { both("xsum"); }
 CIRCUIT_TEST("a line of a function sees what earlier lines changed") { both("dep"); }
+CIRCUIT_TEST("strict placement keeps, replaces and copies contents like the official server") {
+    if (const auto data = content(true)) {
+        Server server("java-1.21.8", data);
+        replay(server, "strictbe-1.21.8");
+        reopen(server);
+    }
+}
 CIRCUIT_TEST("ride mounts, dismounts and refuses like the official servers") { both("ride"); }
 CIRCUIT_TEST("damage hurts players and mobs like the official servers") { both("damage"); }
 CIRCUIT_TEST("damage gives every damage type its official message") {
@@ -152,5 +211,58 @@ CIRCUIT_TEST("a walking player's commands reach entities, in the order typed") {
                 "each command answers in its turn: " + (lines.empty() ? std::string("nothing") : lines[0]));
     }
 }
+
+void remember(Server& server, std::string_view list, std::size_t count) {
+    (void)server.command("data modify storage t:t s set value \"" + std::string(30000, 'x') + "\"");
+    (void)server.command(std::format("data modify storage t:t {} set value []", list));
+    for (std::size_t i = 0; i < count; ++i) (void)server.command(std::format("data modify storage t:t {} append from storage t:t s", list));
+}
+
+CIRCUIT_TEST("strict placement creates the block entity of every block that has one") {
+    constexpr std::array names{
+        "chest", "trapped_chest", "hopper", "oak_sign", "oak_wall_sign", "oak_hanging_sign", "campfire", "soul_campfire", "jukebox", "furnace",
+        "barrel", "shulker_box", "brewing_stand", "dispenser", "dropper", "lectern", "beehive", "spawner", "command_block", "beacon",
+        "ender_chest", "bell", "decorated_pot", "comparator", "crafter", "conduit", "suspicious_sand", "creaking_heart", "sculk_catalyst",
+        "sculk_sensor", "sculk_shrieker", "trial_spawner", "vault", "end_gateway", "moving_piston"};
+    const auto data = content(true);
+    if (!data) return;
+    Server server("java-1.21.8", data);
+    const auto boxes = [&](int z) {
+        std::map<int, BlockEntity> out;
+        for (auto [pos, box] : server.engine->dump().overworld().block_entities)
+            if (pos.z == z) {
+                box.order = {};
+                out.emplace(pos.x, std::move(box));
+            }
+        return out;
+    };
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        (void)server.command(std::format("setblock {} -60 2 {}", 2 * i - 32, names[i]));
+        (void)server.command(std::format("setblock {} -60 5 {} strict", 2 * i - 32, names[i]));
+    }
+    (void)server.command("clone -32 -60 2 37 -60 2 -32 -60 8 strict");
+    const auto usual = boxes(2);
+    for (const int z : {5, 8}) {
+        const auto own = boxes(z);
+        std::string differs;
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            const auto x = static_cast<int>(2 * i) - 32;
+            if (own.contains(x) != usual.contains(x)) differs += std::string(" ") + names[i];
+        }
+        require(differs.empty(), std::format("row {}:{}", z, differs));
+    }
+    reopen(server);
+    server.tick(40);
+    reopen(server);
+    // One block after another over the same places.
+    for (const auto* name : {"barrel", "campfire", "oak_sign", "jukebox", "stone"}) {
+        (void)server.command(std::format("fill -32 -60 5 37 -60 5 {} strict", name));
+        const auto count = boxes(5).size();
+        require(count == (std::string_view(name) == "stone" ? 0u : 70u), std::format("{} block entities of {}", count, name));
+        reopen(server);
+        server.tick(3);
+    }
+}
+
 } // namespace
 } // namespace circuit::test::exchange
