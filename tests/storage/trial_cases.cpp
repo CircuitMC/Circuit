@@ -193,8 +193,9 @@ CIRCUIT_TEST("a siege keeps its spot and the attempts to come under marker 299")
         const auto plain = storage::encode_checkpoint(c);
         const auto before = c;
         using circuit::gameplay::SiegeState;
-        for (const SiegeState& s : {SiegeState{{-30, 64, 12}, 20, 0, true}, SiegeState{{5, 70, -31}, 1, 2, true},
-                                    SiegeState{.begun = true}}) {
+        using enum SiegeState::Stage;
+        for (const SiegeState& s : {SiegeState{{-30, 64, 12}, 20, 0, begun}, SiegeState{{5, 70, -31}, 1, 2, begun},
+                                    SiegeState{.stage = decided}, SiegeState{.stage = begun}}) {
             c.state.siege = s;
             require(!first_difference(before.state, c.state).empty(), "world comparison sees a siege");
             const auto bytes = storage::encode_checkpoint(c);
@@ -207,9 +208,9 @@ CIRCUIT_TEST("a siege keeps its spot and the attempts to come under marker 299")
             catch (const std::invalid_argument&) { return true; }
             return false;
         };
-        require(refused({{0, 64, 0}, 21, 0, true}, true) && refused({{0, 64, 0}, 3, 3, true}, true) &&
-                refused({{0, 64, 0}, 3, 0, false}, true) && refused({{0, 64, 0}, 0, 0, true}, true) &&
-                refused({.begun = true}, false), "out of range or without monsters");
+        require(refused({{0, 64, 0}, 21, 0, begun}, true) && refused({{0, 64, 0}, 3, 3, begun}, true) &&
+                refused({{0, 64, 0}, 3, 0, decided}, true) && refused({{0, 64, 0}, 0, 0, begun}, true) &&
+                refused({.stage = begun}, false), "out of range or without monsters");
         c.state.siege = {};
         c.state.spawn_monsters = true;
         require(storage::encode_checkpoint(c) == plain, "a day without a siege keeps the earlier bytes");

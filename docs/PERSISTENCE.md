@@ -980,7 +980,7 @@ Marker 297 selects the candidates of spawners. After the seven clock and range f
 
 Marker 298 selects the kind of the portal a body touched last: one byte after the cell of its contact, 1 for a Nether portal, 2 for an End portal and 3 for a gateway. A contact from an older checkpoint has no kind and is judged by the block that is there.
 
-Marker 299 selects the zombie siege of the night: the spot, the attempts to come (at most 20) and the ticks before the next one (at most 2). A siege that is over keeps the marker until daylight.
+Marker 299 selects the zombie siege of the night: the spot, the attempts to come (at most 20), the ticks before the next one (at most 2) and a stage, 1 for a siege decided at midnight that no village has met yet and 2 for one that began. A siege that is over keeps the marker until daylight.
 
 All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 299, 298, 297, 295, 294.
 

@@ -947,6 +947,8 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         const auto* monster_terrain = header.spawn_monsters && id != DimensionId::overworld && spatial
             ? spatial->select(id) : nullptr;
         const bool monster_level = id == DimensionId::overworld || (monster_terrain && monster_terrain->has_population());
+        if (header.spawn_monsters && id == DimensionId::overworld)
+            gameplay::spawning::decide_siege(*this, header.siege, seed);
         if (header.spawn_monsters && monster_level && header.difficulty &&
             !lv.players.empty() && game_rule("doMobSpawning")) {
             std::vector<ChunkPos> ticking;

@@ -1629,7 +1629,7 @@ std::uint64_t digest(const WorldDump& d) {
     }
     if (d.insomnia_delay) { h.add(0x696e736f6d6e6961ULL); h.add(d.insomnia_delay); }
     if (const auto& s = d.siege; s != SiegeState{}) {
-        h.add(0x7369656765ULL); h.add(s.spot); h.add(s.left); h.add(s.delay); h.add(s.begun);
+        h.add(0x7369656765ULL); h.add(s.spot); h.add(s.left); h.add(s.delay); h.add(std::to_underlying(s.stage));
     }
     if (!d.raids.empty()) {
         h.add(0x7261696473ULL);

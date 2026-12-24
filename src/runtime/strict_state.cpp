@@ -250,7 +250,7 @@ void StrictWorld::restore(const WorldDump& state) {
     if (state.traders != gameplay::TraderSchedule{} && (!state.traders.valid() || !extended_players))
         invalid("invalid wandering trader schedule");
     if (!state.schedule.empty() && !extended_players) invalid("scheduled functions require v15");
-    if (!state.siege.valid() || (state.siege.begun && !state.spawn_monsters)) invalid("invalid zombie siege");
+    if (!state.siege.valid() || (state.siege != gameplay::SiegeState{} && !state.spawn_monsters)) invalid("invalid zombie siege");
     if (state.insomnia_delay && (!state.spawn_monsters || state.insomnia_delay > 2380)) invalid("invalid insomnia countdown");
     if (state.patrol_delay && (!state.spawn_monsters || state.patrol_delay > 13199)) invalid("invalid patrol countdown");
     if (!state.raids.empty() && (!extended_players || !state.raids.valid())) invalid("invalid raid state");
@@ -408,7 +408,7 @@ void StrictWorld::restore(const WorldDump& state) {
                 invalid("sealed inventory requires its loot table");
             if (be.bound_inventory() && (bundle().rules->id != contracts::portal_rules || !be.bound_protocol(bundle().protocol)))
                 invalid("inactive or incompatible bound inventory");
-            if (be.spawner && bundle().rules->id != contracts::portal_rules) invalid("inactive spawner");
+            if (be.spawner && (bundle().rules->id != contracts::portal_rules || !be.bound_protocol(bundle().protocol))) invalid("inactive spawner");
             if (!be.valid_cooldown(contracts::has_player_rules(bundle().rules->id))) invalid("block entity cooldown");
         }
         for (const auto& entry : l.turn_offs)

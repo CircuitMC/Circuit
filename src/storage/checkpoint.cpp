@@ -1787,7 +1787,7 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
             if (be.cooldown >= 0 && !be.spawner && !be.bound_inventory() && !be.loot) continue;
             if (be.loot && !be.components.empty() && be.components.protocol() != (*bundle)->protocol)
                 return std::unexpected("incompatible loot chest component release");
-            if (be.bound_inventory() && !be.bound_protocol((*bundle)->protocol))
+            if ((be.bound_inventory() || be.spawner) && !be.bound_protocol((*bundle)->protocol))
                 return std::unexpected("incompatible bound inventory component release");
             if (!shape.contains_y(pos.y) || !contracts::within_border(pos))
                 return std::unexpected(be.loot ? "invalid loot chest position" : be.spawner ? "invalid spawner position" : be.bound_inventory() ? "invalid bound inventory position" : "invalid pending hopper position");
@@ -3769,7 +3769,7 @@ void encode_body(Writer& w, const Checkpoint& c, detail::CheckpointFormat format
     if (format.insomnia_timer) w.u16(s.insomnia_delay);
     if (format.sieges) {
         pos(w, s.siege.spot);
-        w.u8(s.siege.left).u8(s.siege.delay);
+        w.u8(s.siege.left).u8(s.siege.delay).u8(std::to_underlying(s.siege.stage));
     }
     if (format.trader_timer) {
         const auto& t = s.traders;
@@ -6779,9 +6779,10 @@ bool decode_body(BodyReader& b, Checkpoint& c) {
         if (b.insomnia_timer && (!b.spawn_monsters || !b.get(b.r.u16(), s.insomnia_delay) ||
                                !s.insomnia_delay || s.insomnia_delay > 2380)) return false;
         if (b.sieges) {
+            std::uint8_t stage{};
             if (!b.spawn_monsters || !b.pos(s.siege.spot) || !b.get(b.r.u8(), s.siege.left) ||
-                !b.get(b.r.u8(), s.siege.delay)) return false;
-            s.siege.begun = true;
+                !b.get(b.r.u8(), s.siege.delay) || !b.get(b.r.u8(), stage) || !stage) return false;
+            s.siege.stage = static_cast<gameplay::SiegeState::Stage>(stage);
             if (!s.siege.valid()) return false;
         }
         if (b.trader_timer) {

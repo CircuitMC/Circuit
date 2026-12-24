@@ -202,33 +202,40 @@ std::optional<BlockPos> surface(RuleContext& ctx, std::span<const ChunkPos> tick
     return p;
 }
 
-// Recorded on both official servers in 120 nights each (siegeB): when the clock
-// passed 18000 with a player in a village, 7 and 11 sieges began, which fits
-// the published chance of 1 in 10. Another one needs daylight first (siegeA).
-// Twenty attempts follow, one every third tick, up to 8 blocks from one spot
-// 32 blocks away from the player. An attempt outside the village or on a
-// place without monsters is lost.
+// A place on the surface up to 8 blocks from the spot, inside the village and
+// fit for a zombie. Other bodies and the distance to players do not matter.
+std::optional<BlockPos> siege_site(RuleContext& ctx, LevelRandom& random, std::span<const ChunkPos> ticking, BlockPos spot, int darken) {
+    for (int i = 0; i < 10; ++i) {
+        const int x = spot.x + random.next_int(16) - 8, z = spot.z + random.next_int(16) - 8;
+        const auto site = surface(ctx, ticking, {x, spot.y, z});
+        if (site && detail::village::nearby(ctx, *site) && monster_site(ctx, EntityKind::zombie, *site, {}) &&
+            light_permits(ctx, *site, darken)) return site;
+    }
+    return {};
+}
+
+// minecraft.wiki "Zombie siege", which agrees with both official servers in
+// 120 nights each (siegeB: 7 and 11 sieges of 14 to 20 zombies, but for one
+// of 11 at the edge): decided at tick 18000 with a chance of 1 in 10, begun
+// by a player in a village 32 blocks from them, then 20 attempts, one every
+// third tick. After a siege there is no other before daylight (siegeA).
 void besiege(RuleContext& ctx, SiegeState& s, std::span<const Presence> players, std::span<const ChunkPos> ticking,
              std::uint64_t seed, int darken) {
-    if (ctx.dimension() != contracts::DimensionId::overworld) return;
-    const auto sky = ctx.sky();
-    if (sky.darken < 4) {
-        if (s.begun) s = {};
-        return;
-    }
+    using enum SiegeState::Stage;
+    if (s.stage == none) return;
     LevelRandom random(static_cast<std::int64_t>(seed ^ 0x7369656765ULL ^ (ctx.now() * 0x9fb21c651e98df25ULL)));
-    if (!s.begun) {
-        if (sky.day_time % 24000 != 18000 || random.next_int(10)) return;
+    if (s.stage == decided) {
         for (const auto& player : players) {
             const auto start = contracts::block_of(player.position);
-            if (player.spectator || !detail::village::nearby(ctx, start)) continue;
-            for (int i = 0; i < 10 && !s.begun; ++i) {
+            if (player.spectator || !detail::village::nearby(ctx, start) || ctx.biome_at(start) == "minecraft:mushroom_fields") continue;
+            for (int i = 0; i < 10 && s.stage == decided; ++i) {
                 const auto angle = random.next_float() * 2 * std::numbers::pi;
-                const auto spot = surface(ctx, ticking, {start.x + static_cast<int>(std::floor(std::cos(angle) * 32)), start.y,
-                                                         start.z + static_cast<int>(std::floor(std::sin(angle) * 32))});
-                if (spot && detail::village::nearby(ctx, *spot)) s = {*spot, SiegeState::attempts, 0, true};
+                const BlockPos spot{start.x + static_cast<int>(std::floor(std::cos(angle) * 32)), start.y,
+                                    start.z + static_cast<int>(std::floor(std::sin(angle) * 32))};
+                if (contracts::within_border(spot) && ctx.world().contains_y(spot.y) &&
+                    siege_site(ctx, random, ticking, spot, darken)) s = {spot, SiegeState::attempts, 0, begun};
             }
-            if (s.begun) break;
+            if (s.stage == begun) break;
         }
     }
     if (!s.left) return;
@@ -236,14 +243,11 @@ void besiege(RuleContext& ctx, SiegeState& s, std::span<const Presence> players,
         --s.delay;
         return;
     }
-    auto p = s.spot;
+    const auto spot = s.spot;
     s.delay = SiegeState::spacing;
-    if (!--s.left) s = {.begun = true};
-    p.x += random.next_int(16) - 8;
-    p.z += random.next_int(16) - 8;
-    const auto site = surface(ctx, ticking, p);
-    if (!site || !detail::village::nearby(ctx, *site) || !monster_site(ctx, EntityKind::zombie, *site, {}) ||
-        !light_permits(ctx, *site, darken) || !ctx.can_spawn_linked(1)) return;
+    if (!--s.left) s = {.stage = begun};
+    const auto site = siege_site(ctx, random, ticking, spot, darken);
+    if (!site || !ctx.can_spawn_linked(1)) return;
     const Vec3 feet{site->x + .5, static_cast<double>(site->y), site->z + .5};
     Census census(players, per_player);
     place_group(ctx, census, EntityKind::zombie, std::span(&feet, 1));
@@ -317,6 +321,18 @@ bool try_pack(RuleContext& ctx, BlockPos source, BlockPos spawn, std::span<const
 }
 
 } // namespace
+
+void decide_siege(RuleContext& ctx, SiegeState& s, std::uint64_t seed) {
+    if (ctx.bundle().rules->id != contracts::portal_rules || !ctx.now() || !ctx.game_rule("doMobSpawning")) return;
+    const auto sky = ctx.sky();
+    if (!ctx.difficulty() || sky.darken < 4) {
+        s = {};
+        return;
+    }
+    if (s.stage != SiegeState::Stage::none || sky.day_time % 24000 != 18000) return;
+    LevelRandom random(static_cast<std::int64_t>(seed ^ 0x6d69646e69676874ULL ^ (ctx.now() * 0x9fb21c651e98df25ULL)));
+    if (!random.next_int(10)) s.stage = SiegeState::Stage::decided;
+}
 
 void spawn_monsters(RuleContext& ctx, BlockPos spawn, std::int32_t sea_level, const Weather& weather,
                     std::vector<ChunkPos> ticking, std::uint64_t seed, std::uint16_t* patrol_delay,

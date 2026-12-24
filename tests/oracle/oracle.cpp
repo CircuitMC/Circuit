@@ -746,7 +746,7 @@ void Oracle::restore(const WorldDump& state) {
     if (state.traders != gameplay::TraderSchedule{} && (!state.traders.valid() || !extended_players))
         bad("invalid wandering trader schedule");
     if (!state.schedule.empty() && !extended_players) bad("scheduled functions require v15");
-    if (!state.siege.valid() || (state.siege.begun && !state.spawn_monsters)) bad("invalid zombie siege");
+    if (!state.siege.valid() || (state.siege != gameplay::SiegeState{} && !state.spawn_monsters)) bad("invalid zombie siege");
     if (state.insomnia_delay && (!state.spawn_monsters || state.insomnia_delay > 2380)) bad("invalid insomnia countdown");
     if (state.patrol_delay && (!state.spawn_monsters || state.patrol_delay > 13199)) bad("invalid patrol countdown");
     if (!state.raids.empty() && (!extended_players || !state.raids.valid())) bad("invalid raid state");
@@ -879,7 +879,7 @@ void Oracle::restore(const WorldDump& state) {
                 bad("sealed inventory requires its loot table");
             if (be.bound_inventory() && (bundle_.rules->id != contracts::portal_rules || !be.bound_protocol(bundle_.protocol)))
                 bad("inactive or incompatible bound inventory");
-            if (be.spawner && bundle_.rules->id != contracts::portal_rules) bad("inactive spawner");
+            if (be.spawner && (bundle_.rules->id != contracts::portal_rules || !be.bound_protocol(bundle_.protocol))) bad("inactive spawner");
             if (!be.valid_cooldown(contracts::has_player_rules(bundle_.rules->id))) bad("block entity cooldown");
             if (!lv.block_entities.emplace(pos, be).second) bad("duplicate block entity");
         }
@@ -1487,6 +1487,8 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         const auto* monster_terrain = spawn_monsters_ && level != DimensionId::overworld && spatial_
             ? spatial_->select(level) : nullptr;
         const bool monster_level = level == DimensionId::overworld || (monster_terrain && monster_terrain->has_population());
+        if (spawn_monsters_ && level == DimensionId::overworld)
+            gameplay::spawning::decide_siege(*ctx_, siege_, seed_);
         if (spawn_monsters_ && monster_level && difficulty_ &&
             !at(level).presences.empty() && game_rule_value(bundle_, game_rules_, "doMobSpawning")) {
             std::vector<ChunkPos> ticking;

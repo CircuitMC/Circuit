@@ -183,7 +183,7 @@ struct BlockEntity {
     [[nodiscard]] bool valid_hive() const;
     contracts::Brushable treasure{};
     [[nodiscard]] bool valid_treasure() const;
-    [[nodiscard]] bool bound_inventory() const noexcept { return plan || heart || hive || treasure || trial || conduit || jukebox_ticks || pot_sherds || campfire || sign || sensor || shrieker || catalyst || gateway || program; }
+    [[nodiscard]] bool bound_inventory() const noexcept { return heart || hive || treasure || trial || conduit || jukebox_ticks || pot_sherds || campfire || sign || sensor || shrieker || catalyst || gateway || program; }
     [[nodiscard]] bool bound_protocol(std::int32_t protocol) const {
         if (plan && !plan->fits(protocol)) return false;
         if (heart && !heart->valid()) return false;
@@ -2682,17 +2682,18 @@ struct TraderSchedule {
     bool operator==(const TraderSchedule&) const = default;
 };
 
-// A zombie siege of the overworld. One that began keeps the night closed to
-// another until daylight.
+// The zombie siege of an overworld night. Decided at midnight, it begins as
+// soon as a player is in a village. One that began keeps the night closed
+// to another until daylight.
 struct SiegeState {
     static constexpr std::uint8_t attempts = 20, spacing = 2;
     BlockPos spot{};      // around which its zombies appear
     std::uint8_t left{};  // attempts to come
     std::uint8_t delay{}; // ticks before the next one
-    bool begun{};
+    enum class Stage : std::uint8_t { none, decided, begun } stage{};
     [[nodiscard]] bool valid() const noexcept {
-        if (left > attempts || delay > spacing || !contracts::within_border(spot) || spot.y < -4096 || spot.y >= 4096) return false;
-        return left ? begun : !delay && spot == BlockPos{};
+        if (stage > Stage::begun || left > attempts || delay > spacing || !contracts::within_border(spot) || spot.y < -4096 || spot.y >= 4096) return false;
+        return left ? stage == Stage::begun : !delay && spot == BlockPos{};
     }
     bool operator==(const SiegeState&) const = default;
 };

@@ -24,6 +24,10 @@ template <class Previous, class Current>
 bool trader_due(TraderSchedule&);
 void trade_caravan(RuleContext&, TraderSchedule&, std::span<const ChunkPos> ticking, std::uint64_t seed);
 
+// Once per tick of the overworld: whether this night has a zombie siege. It
+// does not need a player there; peaceful difficulty and daylight cancel it.
+void decide_siege(RuleContext&, SiegeState&, std::uint64_t seed);
+
 // The world decision is checked before collecting any candidates.
 // The caller passes only player-near, fully resumed ticking chunks.
 void spawn_monsters(RuleContext&, BlockPos spawn, std::int32_t sea_level, const Weather&,
