@@ -158,7 +158,7 @@ public:
     // Replaces a block with the fluid it holds.
     void vacate(BlockPos p) {
         const auto s = ctx_.block(p);
-        if (s.is(BlockType::water) || is_lava(s)) return;
+        if (s.is_unloaded() || !ctx_.world().contains_y(p.y) || s.is(BlockType::water) || is_lava(s)) return;
         const auto left = waterlogged(s) ? blocks::water_source() : blocks::air();
         // What a block holds spills as if it was broken (bedrock_swap_more).
         if (ctx_.peek_block_entity(p)) {
@@ -624,9 +624,9 @@ bool stays(RuleContext& ctx, BlockPos pos, BlockState s) {
     case BlockType::piston_head: return head_has_base(ctx, pos, s);
     case BlockType::coral_fan: case BlockType::coral_wall_fan: {
         const auto side = s.is(BlockType::coral_fan) ? Direction::down : contracts::opposite(s.facing());
-        return face_sturdy(as_settled(ctx, pos.relative(side)), contracts::opposite(side));
+        return face_sturdy(ctx, as_settled(ctx, pos.relative(side)), contracts::opposite(side));
     }
-    case BlockType::rail: return supports_dust(as_settled(ctx, pos.relative(Direction::down)));
+    case BlockType::rail: return supports_dust(ctx, as_settled(ctx, pos.relative(Direction::down)));
     case BlockType::other:
         // Sugar cane and cacti stay until their tick (updates.cpp).
         return !needs_support(s) || checks_later(s)

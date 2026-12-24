@@ -32,7 +32,7 @@ Support check(RuleContext& ctx, const Entity& actor) {
             const auto state = physics::registry_state_of(back);
             if (!(state && registry::solid(*state)) &&
                 !(normal.dy == 0 && (back.is(BlockType::repeater) || back.is(BlockType::comparator))) &&
-                !(normal.dy != 0 && face_sturdy(back,d.face))) return Support::missing;
+                !(normal.dy != 0 && face_sturdy(ctx, back,d.face))) return Support::missing;
             for (const auto& q : physics::collision_boxes(front,ctx.bundle().schema.content_release))
                 if (box.intersects(physics::Aabb{pos.x+q.min_x,pos.y+q.min_y,pos.z+q.min_z,
                                                 pos.x+q.max_x,pos.y+q.max_y,pos.z+q.max_z})) return Support::missing;

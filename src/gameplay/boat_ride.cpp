@@ -51,11 +51,12 @@ bool sits_ahead(EntityKind kind) {
 
 // Where a boat holds a creature: a chest leaves room only further ahead, and
 // two sit one behind the other, animals a little ahead of others (boat_seats).
-contracts::Vec3 boat_passenger(const Entity& boat, contracts::EntityId passenger, EntityKind kind) {
-    const auto& seats = boat.vehicle_ride().read().seats;
+enum class Bench { alone, front, rear };
+
+contracts::Vec3 boat_seat(const Entity& boat, EntityKind kind, Bench bench) {
     float ahead = boat.boat().chest() ? .15f : 0.f;
-    if (seats[1].occupied()) {
-        ahead = seats[0].creature == passenger ? .2f : -.6f;
+    if (bench != Bench::alone) {
+        ahead = bench == Bench::front ? .2f : -.6f;
         if (sits_ahead(kind)) ahead += .2f;
     }
     auto feet = boat.position;
@@ -65,6 +66,11 @@ contracts::Vec3 boat_passenger(const Entity& boat, contracts::EntityId passenger
     feet.x += ahead * static_cast<double>(table_sin(angle));
     feet.z += ahead * static_cast<double>(table_cos(angle));
     return feet;
+}
+
+contracts::Vec3 boat_passenger(const Entity& boat, contracts::EntityId passenger, EntityKind kind) {
+    const auto& seats = boat.vehicle_ride().read().seats;
+    return boat_seat(boat, kind, !seats[1].occupied() ? Bench::alone : seats[0].creature == passenger ? Bench::front : Bench::rear);
 }
 
 Vec3 rider_feet(const Entity& boat) {
@@ -400,6 +406,17 @@ Vec3 seat_of(const Entity& hull, const Entity& rider) {
     if (hull.jockey() == rider.id) return mounts::jockey_seat(hull);
     if (hull.kind == EntityKind::minecart) return rail_passenger(hull, rider.kind);
     return boat_passenger(hull, rider.id, rider.kind);
+}
+
+bool seated(const Entity& hull, const Entity& rider) {
+    const auto sits = [&](Vec3 feet) {
+        return rider.position == feet || rider.position == Vec3{hull.position.x, feet.y, hull.position.z};
+    };
+    if (sits(seat_of(hull, rider))) return true;
+    if (hull.kind != EntityKind::boat) return false;
+    for (const auto bench : {Bench::alone, Bench::front, Bench::rear})
+        if (sits(boat_seat(hull, rider.kind, bench))) return true;
+    return false;
 }
 
 void follow(RuleContext& ctx, EntityId passenger) {

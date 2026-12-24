@@ -275,6 +275,8 @@ void roll(RuleContext& ctx, Entity& e, Vec3& p, Vec3& v, contracts::FurnaceCart*
         // steps into another cell to the last bit).
         const Vec3 toward{d.x / distance, d.y / distance, d.z / distance};
         v = scale(toward, current / speed(toward));
+        // Straight down onto the low end of a slope nearly all of it is height.
+        v.y = std::clamp(v.y, -max_entity_speed, max_entity_speed);
         const double factor = incline ? diagonal : 1.;
         const auto move = distance <= left * factor ? d : scale(toward, left * factor);
         Vec3 moved{};

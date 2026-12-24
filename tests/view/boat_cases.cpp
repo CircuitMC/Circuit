@@ -346,6 +346,84 @@ CIRCUIT_TEST("frozen boarding and steering bind player and vehicle snapshots and
     }
 }
 
+// A stopped server still takes what players do to a boat. A creature in it sits
+// off the middle, before or behind it, and so in a column of its own.
+CIRCUIT_TEST("a player boards, turns and leaves a boat with a cow in it while the server is frozen") {
+    using Ride = PlayerBoat::Action;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool first : {false, true}) {
+        Host h(game, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick();
+        h.selected({});
+        // With the cow alone the boat waits beside the edge of a column.
+        SummonEntity shell{"minecraft:oak_boat", {.5, 1., first ? -.2 : 2.5}, {}};
+        shell.boat.emplace().no_gravity = true;
+        h.tick({shell, SpawnAnimal{.species = AnimalSpecies::cow, .position = {8.5, 1., 8.5}}});
+        const auto shown = h.selected({h.packet("add_entity")});
+        require(shown.size() == 2, "the boat and the cow appear");
+        const auto number = protocol::open_packet(shown.front())->fields.varint().value();
+        const auto world = h.engine->dump();
+        const auto& bodies = world.level(level).entities;
+        const auto actor = [&](gameplay::EntityKind kind) {
+            const auto it = std::ranges::find(bodies, kind, &gameplay::Entity::kind);
+            require(it != bodies.end(), "in the level");
+            return BoundActor{it->id, it->uuid.high, it->uuid.low, level};
+        };
+        const auto hull = actor(gameplay::EntityKind::boat), rider = actor(gameplay::EntityKind::cow);
+        const auto seat = [&] {
+            StoredPlacement body{{1, 1, 1}, {1, 1, 1}, 0, false, {}, {}};
+            body.return_only = true;
+            body.operation = WorldOperation{RideAction{rider, hull}};
+            h.tick({body});
+            require(h.engine->entity(level, hull.id)->boat().ride.read().seats[first ? 0 : 1].creature == rider.id, "the cow sits");
+        };
+        if (!first) {
+            board(h, number);
+            h.tick();
+            h.confirm(2);
+        }
+        seat();
+        h.tick();
+        const auto initial = h.engine->dump();
+        runtime::EngineOptions options;
+        options.overworld_floor_y = -1;
+        const auto baseline = engine_under_test()(h.bundle, 7, options, &initial);
+        h.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::none, h.out);
+        const auto commit = [&](Ride kind) {
+            h.sessions.process(h.network, h.out, *baseline);
+            auto commands = h.queue.drain();
+            std::erase_if(commands, [](const Command& c) {
+                return contracts::holds_alternative<AddTicket>(c.body) || contracts::holds_alternative<RemoveTicket>(c.body);
+            });
+            require(commands.size() == 1 && contracts::get<PlayerBoat>(commands.front().body).action == kind, "single boat command");
+            const auto receipt = h.engine->apply_command_prefix(commands);
+            require(receipt.events.front().kind == TraceKind::command_applied, "accepted");
+            const auto crossed = std::ranges::count(receipt.events, TraceKind::entity_changed_chunk, &TraceRecord::kind);
+            require(crossed == (kind == Ride::leave ? 0 : 1), "only the cow comes over another column");
+            h.sessions.commit_prefix(commands, receipt);
+            h.sessions.publish(*baseline, h.out);
+            h.out.flush();
+        };
+        const auto cow = [&] { return h.engine->entity(level, rider.id)->position.z; };
+        if (first) {
+            board(h, number);
+            commit(Ride::board);
+            require(cow() > 0. && cow() < .3, "the cow makes room to the front");
+            h.confirm(2);
+        } else {
+            h.input(h.play("move_vehicle").f64(.5).f64(1.).f64(.2).f32(0.f).f32(0.f).boolean(false).take());
+            commit(Ride::move);
+            require(cow() < 0. && cow() > -.3, "the cow hangs over the edge behind the driver");
+        }
+        leave_boat(h);
+        commit(Ride::leave);
+        h.engine->advance({});
+        h.sessions.publish(*h.engine, h.out);
+        require(h.engine->entity(level, rider.id)->position.z == h.engine->entity(level, hull.id)->position.z,
+                "alone it sits in the middle again");
+    }
+}
+
 CIRCUIT_TEST("a rider sees the other level, the boat and the seat after a portal") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Host h(game, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());

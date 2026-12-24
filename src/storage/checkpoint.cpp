@@ -1963,6 +1963,8 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
                 return std::unexpected("a colored sheep requires v15");
             if (e.kind == gameplay::EntityKind::sheep && e.animal().sheared && c.rules_id != contracts::portal_rules)
                 return std::unexpected("a sheared sheep requires v15");
+            if (e.pushed_animal() && c.rules_id != contracts::portal_rules)
+                return std::unexpected("a pushed animal requires v15");
             if ((e.has_breeding_activity() || e.kind == gameplay::EntityKind::pig) &&
                 (c.rules_id != contracts::portal_rules ||
                  !gameplay::breeding_host(e.kind, e.animal().activity.origin, level.dimension)))

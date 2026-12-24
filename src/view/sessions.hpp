@@ -1131,6 +1131,7 @@ private:
         std::optional<std::uint8_t> paddles;
         std::optional<std::uint8_t> rail_input;
         std::optional<contracts::PlayerBoat> motion;
+        std::map<std::uint64_t, std::uint64_t> crossed; // creatures of a boat, and the column each came over
         std::optional<contracts::PlayerMount> ride;
         std::optional<std::uint16_t> rod_boost;
         std::optional<unsigned> pack_width;

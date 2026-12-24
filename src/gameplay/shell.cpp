@@ -43,7 +43,7 @@ bool vacant(RuleContext& ctx, physics::Aabb box) {
 
 bool supported(RuleContext& ctx, BlockPos p, Direction face) {
     const auto wall = p.relative(face);
-    return loaded(ctx, wall) && face_sturdy(ctx.block(wall), opposite(face)) &&
+    return loaded(ctx, wall) && face_sturdy(ctx, ctx.block(wall), opposite(face)) &&
            vacant(ctx, extended(snap(p), face, 1.f).deflate(1.e-6));
 }
 

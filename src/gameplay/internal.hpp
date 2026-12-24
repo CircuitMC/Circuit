@@ -53,12 +53,13 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from);
 // dust and components next to them; powered by dust only, components only.
 bool is_conductor(BlockState s) noexcept;
 // Whether the face of `s` toward `face` is whole: dust rests on it and levers hang on it.
-bool face_sturdy(BlockState s, Direction face) noexcept;
+bool face_sturdy(BlockState s, Direction face) noexcept; // by the rules before v15 for honey
+bool face_sturdy(const RuleContext& ctx, BlockState s, Direction face) noexcept;
 // Whether water can stand in the block: air, water and the blocks flowing
 // water washes away.
 bool holds_water(BlockState s);
-bool supports_dust(BlockState below) noexcept;
-bool supports_diode(BlockState below) noexcept;
+bool supports_dust(const RuleContext& ctx, BlockState below) noexcept;
+bool supports_diode(const RuleContext& ctx, BlockState below) noexcept;
 // Direction from a lever to the block it hangs on.
 Direction lever_attachment(BlockState lever) noexcept;
 // Direction from a lever, button or redstone torch to the block it stands or hangs on.

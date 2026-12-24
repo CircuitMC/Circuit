@@ -204,7 +204,7 @@ std::optional<BlockState> place(RuleContext& ctx, BlockPos p, BlockState s, Dire
         for (auto d : contracts::horizontal_directions) flags |= connected(ctx.block(p.relative(d)), d);
         return lines().state(flags);
     }
-    if (!contracts::is_horizontal(face) || !face_sturdy(ctx.block(p.relative(opposite(face))), face)) return {};
+    if (!contracts::is_horizontal(face) || !face_sturdy(ctx, ctx.block(p.relative(opposite(face))), face)) return {};
     return anchors().state(connection(face));
 }
 
@@ -230,7 +230,7 @@ void shape(RuleContext& ctx, BlockPos p, BlockState s, Direction d) {
     if (strand(s)) {
         const auto flags = (lines().read(s) & ~connection(d)) | connected(n, d);
         set_block_quiet(ctx, p, lines().state(flags));
-    } else if (hook(s) && facing(anchors().read(s)) == opposite(d) && !face_sturdy(n, opposite(d))) {
+    } else if (hook(s) && facing(anchors().read(s)) == opposite(d) && !face_sturdy(ctx, n, opposite(d))) {
         destroy_block(ctx, p);
     }
 }

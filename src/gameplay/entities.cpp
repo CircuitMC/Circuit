@@ -162,9 +162,11 @@ BlockState water_in(const RuleContext& ctx, BlockState s) {
 bool inside_boat(RuleContext& ctx, const physics::Aabb& box) {
     if (!live(ctx)) return false;
     const auto inner = box.deflate(1.0e-7);
-    for (const auto id : detail::entities_intersecting(ctx, inner))
-        if (ctx.peek_entity(id)->kind == EntityKind::boat) return true;
-    return false;
+    const auto cell = [](double v) { return static_cast<std::int32_t>(std::floor(v)); };
+    const BlockPos low{cell(inner.min_x) - 1, cell(inner.min_y) - 1, cell(inner.min_z) - 1};
+    const BlockPos high{cell(inner.max_x) + 1, cell(inner.max_y), cell(inner.max_z) + 1};
+    return std::ranges::any_of(ctx.boats_in_cells(low, high),
+                               [&](EntityId id) { return detail::entity_box(*ctx.peek_entity(id)).intersects(inner); });
 }
 
 // ---- inside blocks ---------------------------------------------------------
@@ -312,7 +314,7 @@ Vec3 current(RuleContext& ctx, BlockPos p, BlockState water) {
         for (const auto dir : {Direction::north, Direction::south, Direction::west, Direction::east}) {
             const auto n = p.relative(dir);
             const auto side = contracts::opposite(dir);
-            if (detail::face_sturdy(ctx.block(n), side) || detail::face_sturdy(ctx.block(n.relative(Direction::up)), side)) {
+            if (detail::face_sturdy(ctx, ctx.block(n), side) || detail::face_sturdy(ctx, ctx.block(n.relative(Direction::up)), side)) {
                 const auto across = normalized(flow);
                 flow = {across.x, -6.0, across.z};
                 break;

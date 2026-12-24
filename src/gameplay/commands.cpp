@@ -1876,7 +1876,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     if (auto ok = check_loaded(ctx, target); !ok) return std::unexpected(ok.error());
     if (!replaced(ctx.block(target))) return std::unexpected(ErrorCode::occupied);
     // The placed block must be able to stand where it goes.
-    if ((state->is(BlockType::lever) || state->is(BlockType::button)) && (replace || !detail::face_sturdy(clicked, c.face)))
+    if ((state->is(BlockType::lever) || state->is(BlockType::button)) && (replace || !detail::face_sturdy(ctx, clicked, c.face)))
         return std::unexpected(ErrorCode::unsupported);
     if (!detail::can_survive(ctx, target, *state)) return std::unexpected(ErrorCode::unsupported);
     // A door needs room for its upper half.

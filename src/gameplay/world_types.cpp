@@ -3720,7 +3720,8 @@ bool valid_animal_record(EntityHeader e, EntityKind kind, const AnimalPayload& p
     // it, and the depth a piston has lowered it by (push_slime, lift_kinds).
     const bool motion = valid_velocity(e.velocity);
     if (traits.held_motion) {
-        if (payload.no_gravity && e.velocity == Vec3{} && !e.fall_distance) return false;
+        // A piston, a wall or a seat can take its motion after its turn; the
+        // next one ends the state.
         if (!std::isfinite(e.fall_distance) || e.fall_distance < 0) return false;
     } else if (!payload.no_gravity || !std::isfinite(e.fall_distance) || e.fall_distance < 0) return false;
     return e.seeded && motion && contracts::finite(e.piston_push) &&

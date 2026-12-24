@@ -14,7 +14,7 @@ using contracts::Vec3;
 // box, visiting the cells it passes through in order.
 template<class Read, class Boxes>
 static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, RayPurpose purpose,
-                                                         const Read& read, const Boxes& boxes_of) {
+                                                         const Read& read, const Boxes& boxes_of, bool flying = false) {
     const std::array<double, 3> start{from.x, from.y, from.z}, delta{to.x - from.x, to.y - from.y, to.z - from.z};
     std::array<std::int32_t, 3> cell{static_cast<std::int32_t>(std::floor(from.x)), static_cast<std::int32_t>(std::floor(from.y)),
                                      static_cast<std::int32_t>(std::floor(from.z))};
@@ -33,7 +33,7 @@ static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, Ra
         t_delta[i] = static_cast<double>(step[i]) / delta[i];
     }
     // What does not move meets no block, not even one it is inside (push_head_b).
-    const bool still = delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2] < 1.0e-7;
+    const bool still = flying && delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2] < 1.0e-7;
     double entered_cell = 0;
     for (int guard = 0; guard < 4096; ++guard) {
         const BlockPos p{cell[0], cell[1], cell[2]};
@@ -52,23 +52,25 @@ static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, Ra
                 const std::array<double, 3> high{p.x + b.max_x, p.y + b.max_y, p.z + b.max_z};
                 double t0 = 0.0, t1 = 1.0;
                 int entered = -1;
-                bool missed = false;
+                bool inside = true, missed = false;
                 for (int i = 0; i < 3 && !missed; ++i) {
                     if (delta[i] == 0.0) {
                         if (start[i] < low[i] || start[i] > high[i]) missed = true;
+                        inside = inside && start[i] > low[i] && start[i] < high[i];
                         continue;
                     }
                     double ta = (low[i] - start[i]) / delta[i], tb = (high[i] - start[i]) / delta[i];
                     if (ta > tb) std::swap(ta, tb);
+                    inside = inside && ta < 0.0;
                     if (ta > t0) t0 = ta, entered = i;
                     t1 = std::min(t1, tb);
                     if (t0 > t1) missed = true;
                 }
                 if (missed) continue;
-                // A segment that starts inside a box hits it at once: where a
-                // thousandth of it is inside already, so also from the face
-                // itself (lift_kinds_b, push_slime_b: arrows set down on a block).
-                const bool inside = t0 < 0.001 && t1 > 0.001;
+                // A segment that starts inside a box hits it at once. What flies does
+                // so where a thousandth of its way is inside already, so also from the
+                // face itself (lift_kinds_b, push_slime_b: arrows set down on a block).
+                if (flying) inside = t0 < 0.001 && t1 > 0.001;
                 if (inside) entered = -1;
                 const double t = inside ? 0.001 : t0;
                 if (!best || t < *best) {
@@ -100,7 +102,7 @@ std::optional<BlockIntersection> first_block(RuleContext& ctx, Vec3 from, Vec3 t
         // Only for flying bodies is it observed that moving blocks stop them.
         return purpose == RayPurpose::projectile ? boxes_struck(ctx, p, s, room)
                                                  : physics::collision_boxes(s, ctx.bundle().schema.content_release);
-    });
+    }, purpose == RayPurpose::projectile && ctx.bundle().rules->id == contracts::portal_rules);
 }
 
 std::optional<contracts::BlockHit> brush_hit(Vec3 eye, float yaw, float pitch, double reach,

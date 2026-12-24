@@ -2060,6 +2060,11 @@ struct Entity : EntityHeader {
     [[nodiscard]] bool may_spawn_ground(std::string_view rules) const noexcept {
         return rules == contracts::portal_rules && has_ground_body() && matches_kind();
     }
+    // An animal that boats, slime blocks or pistons moved, since v15.
+    [[nodiscard]] bool pushed_animal() const noexcept {
+        return matches_kind() && animal_species(kind) &&
+               (velocity != contracts::Vec3{} || fall_distance || piston_push != contracts::Vec3{});
+    }
     // Unversioned consumers, including Anvil export, only handle the original kinds.
     [[nodiscard]] bool has_active_kind(std::string_view rules = {}) const noexcept {
         if (in_transit() && (rules != contracts::portal_rules || !valid_transit())) return false;
@@ -2105,10 +2110,7 @@ struct Entity : EntityHeader {
             return false;
         if (matches_kind() && animal_species(kind) && animal().fixed_wound() && rules != contracts::portal_rules)
             return false;
-        // What boats, slime blocks and pistons do to an animal that stands still.
-        if (matches_kind() && animal_species(kind) && rules != contracts::portal_rules &&
-            (velocity != contracts::Vec3{} || fall_distance || piston_push != contracts::Vec3{}))
-            return false;
+        if (rules != contracts::portal_rules && pushed_animal()) return false;
         if (kind == EntityKind::pig && rules != contracts::portal_rules) return false;
         if (kind == EntityKind::sheep && matches_kind() && (animal().sheared || animal().wool_color) &&
             rules != contracts::portal_rules)

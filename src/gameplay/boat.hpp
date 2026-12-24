@@ -51,6 +51,10 @@ void follow(RuleContext&, EntityId passenger);
 bool pick_up(RuleContext&, EntityId boat, EntityId creature, bool underwater);
 // Where a creature sits on its boat, minecart or mount.
 [[nodiscard]] contracts::Vec3 seat_of(const Entity& hull, const Entity& rider);
+// Whether a creature sits on its vehicle: on its seat, over the middle where
+// the column of the seat is not there, or in a boat still on the seat it had
+// before the other rider came or left. It moves over in the boat's next turn.
+[[nodiscard]] bool seated(const Entity& hull, const Entity& rider);
 [[nodiscard]] contracts::Vec3 player_seat(const Entity& hull);
 // Reseats everyone after something other than its own turn moved an actor.
 void moved(RuleContext&, EntityId);

@@ -186,6 +186,14 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
             check.vehicle = Kind::boat;
         } else if (check.vehicle && *check.vehicle != Kind::boat && *check.vehicle != Kind::minecart)
             invalid_cart();
+        // The boat, or a creature that sits before or behind its middle, comes
+        // over another column.
+        const auto crosses = [&](const TraceRecord& e, BlockPos hull) {
+            if (e.kind != entity_changed_chunk || !e.a || e.b == e.c || e.c != pack_chunk(chunk_of(e.pos)) ||
+                std::abs(e.pos.x - hull.x) > 1 || std::abs(e.pos.z - hull.z) > 1 ||
+                (e.a == boat->target.value && e.pos != hull)) invalid_cart();
+            if (e.a != boat->target.value) check.crossed[e.a] = e.c;
+        };
         const auto paddles = [&](const TraceRecord& e, unsigned bits) {
             if (e.kind != boat_paddles || e.a != boat->target.value || e.b > 3 || e.b == e.c ||
                 e.c != bits || (check.paddles && *check.paddles != e.b) ||
@@ -205,10 +213,8 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
             check.aboard[boat->player] = true;
             std::set<std::uint64_t> crossing;
             for (const auto& event : events) {
-                if (!event.a || event.kind != entity_changed_chunk || event.b == event.c ||
-                    event.c != pack_chunk(chunk_of(*check.pos)) || event.c != pack_chunk(chunk_of(event.pos)) ||
-                    !crossing.insert(event.a).second || crossing.size() > 2 ||
-                    (event.a == boat->target.value && event.pos != *check.pos)) invalid_cart();
+                if (!crossing.insert(event.a).second || crossing.size() > 2) invalid_cart();
+                crosses(event, *check.pos);
             }
         } else if (boat->action == Ride::open) {
             if (!events.empty()) invalid_cart();
@@ -224,8 +230,10 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
             if (e.kind != (board ? boat_board : boat_leave) || e.a != boat->target.value ||
                 PlayerKey{e.b, e.c} != boat->player || (check.pos && *check.pos != e.pos) ||
                 (check.aboard.contains(boat->player) && check.aboard.at(boat->player) == board)) invalid_cart();
-            if (events.size() > 1 && (!board || events.size() != 2 || events[0].kind != entity_changed_chunk ||
-                !events[0].a || events[0].a == e.a || events[0].c != pack_chunk(chunk_of(e.pos)))) invalid_cart();
+            if (events.size() > 1) {
+                if (!board || events.size() != 2 || events[0].a == e.a) invalid_cart();
+                crosses(events[0], e.pos);
+            }
             check.pos = e.pos;
             check.aboard[boat->player] = board;
         }
@@ -490,10 +498,9 @@ void Sessions::check_carts(const runtime::CommandPrefix& receipt, const CartUpda
                     dropped.erase(key);
                     const auto it = receipt.passengers.find(key);
                     if (it == receipt.passengers.end()) invalid_cart();
-                    // Over the middle where the column of its seat is not there.
-                    const auto feet = gameplay::detail::boats::seat_of(body, it->second);
-                    if (it->second.position != feet &&
-                        it->second.position != Vec3{body.position.x, feet.y, body.position.z}) invalid_cart();
+                    if (!gameplay::detail::boats::seated(body, it->second)) invalid_cart();
+                    if (const auto over = check.crossed.find(seat.creature.value); over != check.crossed.end() &&
+                        over->second != pack_chunk(chunk_of(block_of(it->second.position)))) invalid_cart();
                 }
             }
             for (const auto& [key, aboard] : check.aboard)

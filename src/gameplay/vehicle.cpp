@@ -160,6 +160,12 @@ void submerged_columns(RuleContext& ctx, Vec3 from, Vec3 to, double& speed) {
     cells_reached(ctx, from, to, boat_width, boat_height, touch);
 }
 
+// Nothing slows a creature without a mind that is pushed for a long time (long_push).
+// It keeps the greatest speed that a world can hold.
+void set_speed(Entity& e, Vec3 v) {
+    if (valid_velocity(v)) e.velocity = v;
+}
+
 // What pushing apart does to two bodies: see push_apart.
 void push_other(RuleContext& ctx, EntityId id, EntityId other_id) {
     const auto* self = ctx.peek_entity(id);
@@ -178,9 +184,9 @@ void push_other(RuleContext& ctx, EntityId id, EntityId other_id) {
         return ctx.bundle().rules->id == contracts::portal_rules && e.is_vehicle() && e.vehicle_ride().read().seats[0].occupied();
     };
     auto* me = ctx.entity(id);
-    if (!carries(*me)) me->velocity = {me->velocity.x - dx, me->velocity.y, me->velocity.z - dz};
+    if (!carries(*me)) set_speed(*me, {me->velocity.x - dx, me->velocity.y, me->velocity.z - dz});
     auto* them = ctx.entity(other_id);
-    if (!carries(*them)) them->velocity = {them->velocity.x + dx, them->velocity.y, them->velocity.z + dz};
+    if (!carries(*them)) set_speed(*them, {them->velocity.x + dx, them->velocity.y, them->velocity.z + dz});
 }
 
 // A boat pushes the boats and minecarts its box (0.2 wider on each side,
@@ -353,7 +359,8 @@ void along_rail(RuleContext& ctx, Entity& e, Vec3& v, Vec3& p, BlockPos pos, Blo
         const auto drag = occupied ? .997 : .96;
         v = {v.x * drag, v.y * 0.0, v.z * drag};
         // In single precision (cart_courses).
-        if (in_water) v = {v.x * .95f, v.y * .95f, v.z * .95f};
+        const double wet = ctx.bundle().rules->id == contracts::portal_rules ? static_cast<double>(.95f) : .95;
+        if (in_water) v = {v.x * wet, v.y * wet, v.z * wet};
     }
     if (const auto end = on_track(ctx, p); end && start) {
         const double gain = (start->y - end->y) * 0.05;
@@ -440,8 +447,8 @@ void push_minecart(RuleContext& ctx, EntityId pushed, EntityId pusher) {
     const auto* a = ctx.peek_entity(pusher);
     if (!a || !b) return;
     if (const auto after = meeting(*a, a->position, a->velocity, *b)) {
-        ctx.entity(pushed)->velocity = after->pushed;
-        ctx.entity(pusher)->velocity = after->pusher;
+        set_speed(*ctx.entity(pushed), after->pushed);
+        set_speed(*ctx.entity(pusher), after->pusher);
     }
 }
 
@@ -494,8 +501,8 @@ contracts::Vec3 cart::touch(RuleContext& ctx, const Entity& e, Vec3 at, Vec3 v) 
         const auto* o = other == id ? nullptr : ctx.peek_entity(other);
         if (!o || o->kind != EntityKind::minecart) continue;
         if (const auto after = meeting(*ctx.peek_entity(id), at, v, *o)) {
-            ctx.entity(other)->velocity = after->pushed;
-            v = after->pusher;
+            set_speed(*ctx.entity(other), after->pushed);
+            if (valid_velocity(after->pusher)) v = after->pusher;
         }
     }
     return v;
@@ -530,10 +537,10 @@ void boats::stand_among_carts(RuleContext& ctx, EntityId stand) {
         const double scale = std::min(1.0 / d, 1.0);
         dx = dx * scale * static_cast<double>(0.1f) * 0.5;
         dz = dz * scale * static_cast<double>(0.1f) * 0.5;
-        auto& pushed = ctx.entity(id)->velocity;
-        pushed = {pushed.x - dx, pushed.y, pushed.z - dz};
-        auto& back = ctx.entity(stand)->velocity;
-        back = {back.x + dx / 4.0, back.y, back.z + dz / 4.0};
+        auto& pushed = *ctx.entity(id);
+        set_speed(pushed, {pushed.velocity.x - dx, pushed.velocity.y, pushed.velocity.z - dz});
+        auto& back = *ctx.entity(stand);
+        set_speed(back, {back.velocity.x + dx / 4.0, back.velocity.y, back.velocity.z + dz / 4.0});
     }
 }
 

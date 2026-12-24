@@ -44,17 +44,15 @@ bool is_conductor(BlockState s) noexcept {
 bool face_sturdy(BlockState s, Direction face) noexcept {
     switch (s.type()) {
     case BlockType::other: return registry::sturdy_face(s.registry_state(), face);
-    // Doors, trapdoors, fence gates, lecterns, composters, ender chests and beacons by the shape of the state they stand for,
-    // and honey blocks, which bear nothing at their sides or top (duper_variants: a rail on one drops).
+    // Doors, trapdoors, fence gates, lecterns, composters, ender chests and beacons by the shape of the state they stand for.
     case BlockType::door: case BlockType::trapdoor: case BlockType::fence_gate: case BlockType::lectern: case BlockType::composter:
-    case BlockType::ender_chest: case BlockType::shulker_box: case BlockType::chiseled_bookshelf: case BlockType::beacon:
-    case BlockType::honey_block: {
+    case BlockType::ender_chest: case BlockType::shulker_box: case BlockType::chiseled_bookshelf: case BlockType::beacon: {
         const auto state = physics::registry_state_of(s);
         return state && registry::face_covered(*state, face);
     }
     case BlockType::stone: case BlockType::glass: case BlockType::obsidian: case BlockType::redstone_block:
     case BlockType::slime_block: case BlockType::redstone_lamp: case BlockType::observer: case BlockType::target:
-    case BlockType::note_block: case BlockType::dispenser: case BlockType::furnace: case BlockType::crafter:
+    case BlockType::honey_block: case BlockType::note_block: case BlockType::dispenser: case BlockType::furnace: case BlockType::crafter:
     case BlockType::barrel:
         return true;
     case BlockType::piston: case BlockType::sticky_piston:
@@ -65,7 +63,14 @@ bool face_sturdy(BlockState s, Direction face) noexcept {
     }
 }
 
-bool supports_dust(BlockState below) noexcept { return face_sturdy(below, Direction::up) || below.is(BlockType::hopper); }
+// A honey block bears nothing at any side (duper_variants: a rail on one drops).
+bool face_sturdy(const RuleContext& ctx, BlockState s, Direction face) noexcept {
+    return face_sturdy(s, face) && !(s.is(BlockType::honey_block) && ctx.bundle().rules->id == contracts::portal_rules);
+}
+
+bool supports_dust(const RuleContext& ctx, BlockState below) noexcept {
+    return face_sturdy(ctx, below, Direction::up) || below.is(BlockType::hopper);
+}
 
 // A floor torch stands on a block whose top's middle bears it (as torches and
 // lanterns do; registry::supports_middle, checked against both official
@@ -74,7 +79,7 @@ bool supports_torch(RuleContext& ctx, BlockState below) {
     const auto state = physics::registry_state_of(below);
     return state && registry::supports_middle(*state, Direction::up, ctx.bundle().schema.content_release);
 }
-bool supports_diode(BlockState below) noexcept { return face_sturdy(below, Direction::up); }
+bool supports_diode(const RuleContext& ctx, BlockState below) noexcept { return face_sturdy(ctx, below, Direction::up); }
 
 Direction lever_attachment(BlockState lever) noexcept {
     switch (static_cast<blocks::LeverFace>(lever.level())) {
@@ -94,8 +99,8 @@ Direction attachment(BlockState s) noexcept {
 
 bool can_survive(RuleContext& ctx, BlockPos pos, BlockState s) {
     switch (s.type()) {
-    case BlockType::redstone_wire: return supports_dust(ctx.block(pos.relative(Direction::down)));
-    case BlockType::repeater: case BlockType::comparator: return supports_diode(ctx.block(pos.relative(Direction::down)));
+    case BlockType::redstone_wire: return supports_dust(ctx, ctx.block(pos.relative(Direction::down)));
+    case BlockType::repeater: case BlockType::comparator: return supports_diode(ctx, ctx.block(pos.relative(Direction::down)));
     case BlockType::lever: case BlockType::button: case BlockType::redstone_wall_torch: {
         const auto d = attachment(s);
         return face_sturdy(ctx.block(pos.relative(d)), contracts::opposite(d));
@@ -105,7 +110,7 @@ bool can_survive(RuleContext& ctx, BlockPos pos, BlockState s) {
     case BlockType::redstone_torch: case BlockType::pressure_plate: case BlockType::weighted_plate:
         return supports_torch(ctx, ctx.block(pos.relative(Direction::down)));
     // A door's lower half needs a sturdy top below it; the upper one its lower half.
-    case BlockType::door: return upper_half(s) || face_sturdy(ctx.block(pos.relative(Direction::down)), Direction::up);
+    case BlockType::door: return upper_half(s) || face_sturdy(ctx, ctx.block(pos.relative(Direction::down)), Direction::up);
     case BlockType::rail: return rail_supported(ctx, pos);
     case BlockType::coral_fan: case BlockType::coral_wall_fan: return coral_supported(ctx, pos, s);
     // Wheat is planted on farmland (both official servers; tests/fixtures/placement).
