@@ -293,6 +293,35 @@ CIRCUIT_TEST("server world rejects unrelated directories and overlapping Anvil p
     require(fails([&] { World w(c, data, World::Open::play); }) && fs::file_size(lock) == 11, "no linked lock");
 }
 
+CIRCUIT_TEST("a hardcore world stays hardcore through saves, exports and imports") {
+    Temp temp;
+    require(app::parse_config("player-rules=v15\nhardcore=true").hardcore == true && !app::parse_config("").hardcore, "a property for new worlds");
+    require(fails([] { (void)app::parse_config("hardcore=true"); }), "v15 only");
+    app::Config c;
+    c.player_rules = c.use_v15 = true;
+    c.world = temp.path / "world";
+    c.difficulty = 1;
+    c.hardcore = true;
+    const auto data = server::load_server_data(c.bundle(), {}).value();
+    {
+        World w(c, data, World::Open::play);
+        require(w.hardcore() && w.difficulty() == 3, "made so");
+        w.advance();
+        w.save(w.next_ticket(), World::SavePoint::shutdown);
+    }
+    c.hardcore.reset();
+    {
+        World w(c, data, World::Open::play);
+        w.advance();
+        require(w.hardcore() && w.difficulty() == 3 && w.engine().dump().difficulty == 3, "reopened without the property");
+        w.export_to(temp.path / "copy");
+        w.save(w.next_ticket(), World::SavePoint::shutdown);
+    }
+    c.world = temp.path / "again";
+    (void)app::import_from(c, data, temp.path / "copy", false);
+    require(World(c, data, World::Open::play).hardcore(), "taken from level.dat");
+}
+
 CIRCUIT_TEST("server world never removes a preexisting Anvil staging directory") {
     Temp temp;
     const auto target = temp.path / "export";

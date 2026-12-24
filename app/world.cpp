@@ -33,6 +33,7 @@ namespace circuit::app {
 using namespace contracts;
 namespace {
 constexpr auto metadata = "circuit:server";
+constexpr auto hardcore_mark = "circuit:hardcore"; // present in a hardcore world
 constexpr auto overworld = DimensionId::overworld;
 constexpr std::uint32_t spawn_ticket = 1;
 
@@ -758,6 +759,12 @@ World::World(const Config& config, Open mode, const server::ServerData* data)
         restore(**recovered, mode != Open::existing);
     } else {
         creating_ = directory_ != nullptr;
+        if (config_.hardcore.value_or(false)) {
+            if (bundle_.rules->id != portal_rules) throw std::invalid_argument("hardcore requires --player-rules=v15");
+            hardcore_ = true;
+            config_.difficulty = max_difficulty;
+            extras_[hardcore_mark] = {std::byte{1}};
+        }
         density_preset_.swap(config_.density_preset);
         if (bundle_.rules->id == portal_rules) revision_ = config_.newest_generator;
         select_data(gameplay::ClimateTies::column, config_.generate_structures.value_or(false));
@@ -818,6 +825,13 @@ void World::restore(storage::Recovery& recovery, bool play) {
     for (const auto& note : recovery.notes) std::cerr << "world recovery: " << note << '\n';
     config_.seed = recovery.checkpoint.seed;
     extras_ = std::move(recovery.checkpoint.extras);
+    if (extras_.contains(hardcore_mark)) {
+        if (bundle_.rules->id != portal_rules) throw std::runtime_error("a hardcore world requires v15");
+        hardcore_ = true;
+        config_.difficulty = max_difficulty;
+    }
+    if (play && config_.hardcore && *config_.hardcore != hardcore_)
+        std::cerr << "This world stays " << (hardcore_ ? "hardcore" : "without hardcore") << ", as it was made.\n";
     std::uint64_t admission = 1;
     std::string fingerprint = "none";
     std::string experiment;
@@ -1566,6 +1580,7 @@ server::anvil::ExportReport World::export_to(const std::filesystem::path& target
     out.spawn = spawn_;
     out.spawn_angle = spawn_angle_;
     out.bonus_chest = bonus_chest_;
+    out.hardcore = hardcore_;
     out.structures = structures_;
     if (config_.builtin_pack.empty()) out.components = data_->components;
     out.expected_entity_namespace = config_.entity_namespace;
@@ -1786,8 +1801,10 @@ server::anvil::ImportReport import_from(const Config& config, const server::Serv
     storage::WorldDirectory directory(files, config.world, std::string(bundle.id), std::string(bundle.rules->id), config.entity_namespace);
     require(directory.acquire());
     if (files.exists(config.world / "manifest")) throw std::invalid_argument("destination already holds a world");
+    std::map<std::string, std::vector<std::byte>> extras{{metadata, std::move(extra)}};
+    if (imported->report.hardcore && bundle.rules->id == portal_rules) extras[hardcore_mark] = {std::byte{1}};
     require(directory.checkpoint_columns({std::string(bundle.id), std::string(bundle.rules->id), imported->report.seed,
-                                          std::move(imported->state), {{metadata, std::move(extra)}}},
+                                          std::move(imported->state), std::move(extras)},
                                          nullptr, std::move(profile)));
     return std::move(imported->report);
 }

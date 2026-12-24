@@ -73,7 +73,7 @@ void serve(const Config& config, bool read_console) {
     world.start();
     auto& engine = world.engine();
     const auto menu_for = [&](std::uint8_t level) {
-        return view::operator_menu(bundle, config.difficulty, config.player_rules, true,
+        return view::operator_menu(bundle, world.difficulty(), config.player_rules, true,
             {.effects = true, .spawnpoint = true,
              .recipes = listener.data && listener.data->game && listener.data->recipe_book, .spectate = true, .attributes = true, .items = true,
              .clear = true, .default_mode = true, .give = true, .block_source = true, .block_target = true, .data = true,
@@ -99,7 +99,7 @@ void serve(const Config& config, bool read_console) {
         .allow_local_commands = config.allow_local_commands,
         .use_spawn_radius = config.player_rules,
         .local_command_tree = out->share(menu.packet),
-        .difficulty = config.difficulty,
+        .difficulty = world.difficulty(),
         .hide_online_players = config.hide_online_players,
         .query_enabled = config.enable_query,
         .chunk_feedback = true,
@@ -109,6 +109,7 @@ void serve(const Config& config, bool read_console) {
         .stored_biomes = world.stored_biomes(),
         .hashed_seed = world.hashed_seed(),
         .allow_flight = config.allow_flight,
+        .hardcore = world.hardcore(),
         .command_blocks = config.command_blocks,
         .local_seed = world.seed(),
         .motd = config.motd,

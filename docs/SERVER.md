@@ -697,6 +697,7 @@ game-rule.spawnChunkRadius=1
 | `allow-local-commands` | `false` | Give every connected player access to the local testing commands. Requires offline login and a literal `127.0.0.1` or `::1` bind address |
 | `enable-command-block` | `false` | Run command blocks in v15. Saved commands can change the world. Enable only on trusted maps. |
 | `difficulty` | `easy` | `peaceful`, `easy`, `normal` or `hard` |
+| `hardcore` | `false` | Make a new v15 world hardcore: it stays hard, and players who die return as spectators. An existing or imported world keeps the choice it was made with. |
 | `level-seed` | Unset | A signed integer or text for the new world. See the seed rules below. |
 | `seed`, `floor-y` | 1, −61 | New worlds retain these values across restarts. The seed is a signed 64-bit decimal integer. |
 | `level-type`, `generator-settings` | Unset | Set both for a [layered flat overworld](#layered-flat-overworld) or use only a [preset ID](#custom-terrain-profiles) |

@@ -11,7 +11,6 @@
   ],
   "note": "A hardcore world names itself in the login, stays hard and returns its dead as spectators; level.dat keeps the flag.",
   "deviations": [
-    "the server has no configuration key for hardcore worlds yet",
     "adventure mode was not compared here",
     "after /difficulty from a command block the other difficulty lasts for one tick"
   ]
