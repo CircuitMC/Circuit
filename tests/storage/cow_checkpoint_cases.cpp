@@ -115,13 +115,21 @@ CIRCUIT_TEST("a falling offspring still needs an owned column and a valid birth 
             change(invalid.state.level(ow));
             require(!saving_format(invalid), "out of profile");
         };
-        reject([](auto& l) { l.entities.at(1).position.y = -65; });
-        reject([](auto& l) { l.entities.front().position.y = -65; });
+        // A command may move any of them below the floor, as on both official
+        // servers. The bound is that of every other creature.
+        for (std::size_t i : {0, 1}) {
+            auto moved = c;
+            moved.state.level(ow).entities.at(i).position.y = -65;
+            require(storage::decode_checkpoint(storage::encode_checkpoint(moved)) == moved, "moved below the floor by a command");
+            reject([i](auto& l) { l.entities.at(i).position.y = -131136.5; });
+        }
+        auto standing = c; // as the same command leaves it
+        standing.state.level(ow).entities.back().on_ground = true;
+        require(storage::decode_checkpoint(storage::encode_checkpoint(standing)) == standing, "left standing below the floor");
         // Both official servers let a calf fly over the build limit. The
         // height of any other creature is the bound.
         reject([](auto& l) { l.entities.back().position.y = 4416; });
         reject([](auto& l) { l.entities.back().position.y = -131137; });
-        reject([](auto& l) { l.entities.back().on_ground = true; });
         reject([](auto& l) { l.entities.back().position.x = 16; });
         e.position.y = -64;
         require(saving_format(c).has_value(), "exact floor is still in the world");

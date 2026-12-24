@@ -225,6 +225,46 @@ CIRCUIT_TEST("zombie and drowned swings cover shield response and the real kille
     }
 }
 
+CIRCUIT_TEST("a drowned that was a zombie on a lead is announced with the link to its fence") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto scene = arena(version, false, {2.5, 0, 3.5});
+        constexpr BlockPos post{4, 0, 3};
+        auto& prior = scene.level(level).entities.front();
+        prior.zombie().in_water_time = 600;
+        prior.zombie().conversion_time = 2;
+        require(prior.set_leash(Leash{.fence = post}), "a zombie on a lead");
+        Host h(version, portal_rules, &scene, 1, false, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick({place(post, registry_block("oak_fence"))});
+        const auto types = std::vector{h.packet("set_entity_link")};
+        require(!h.selected(types).empty(), "the zombie is tied");
+        int number{};
+        for (int i = 0; i < 4 && !number; ++i) {
+            h.tick();
+            for (const auto& bytes : h.selected({h.packet("add_entity"), h.packet("set_entity_link")})) {
+                auto row = protocol::open_packet(bytes).value();
+                if (row.id == h.packet("set_entity_link")) {
+                    if (row.fields.i32() == number) number = -1;
+                } else {
+                    const int id = row.fields.varint().value();
+                    (void)row.fields.uuid();
+                    if (row.fields.varint() == 36) number = id;
+                }
+            }
+            if (number > 0) {
+                // The link can follow on the next turn.
+                h.tick();
+                const auto links = h.selected(types);
+                require(std::ranges::any_of(links, [&](const auto& bytes) {
+                    return protocol::open_packet(bytes).value().fields.i32() == number;
+                }), "the new body is tied");
+                number = -1;
+            }
+        }
+        require(number == -1, "a drowned on the same lead");
+    }
+}
+
 CIRCUIT_TEST("drowned conversion publishes one new identity before removal and never replays 1040 after reload") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool burning : {false, true}) {
         auto scene = arena(version, false, {2.5, 0, 3.5});

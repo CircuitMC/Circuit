@@ -26,6 +26,7 @@
 #include "../server/entity_target.hpp"
 #include "../server/item_predicate.hpp"
 #include "../server/command_geometry.hpp"
+#include <circuit/gameplay/rules.hpp>
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -47,7 +48,7 @@ std::expected<SummonEntity, std::string_view> summon_bolt(const VersionBundle& b
     if (!literal.empty() && literal != "{}") return std::unexpected("command.unknown.argument");
     const auto point = summon_arguments::position(coordinates, origin);
     if (!point) return std::unexpected("command.unknown.argument");
-    if (!within_border(*point) || !bundle.shape(world).contains_position_y(point->y))
+    if (!within_border(*point) || !gameplay::entity_level(bundle, bundle.shape(world), point->y))
         return std::unexpected("commands.summon.invalidPosition");
     return SummonEntity{"minecraft:lightning_bolt", *point, {}};
 }
@@ -390,6 +391,17 @@ void Sessions::track_summon(std::uint64_t admission, net::ConnId sender) {
     actions_.emplace(admission, Action{.id = sender, .summon = feedback ? Action::Summon::all : Action::Summon::errors});
 }
 
+namespace {
+// A call of a function without arguments, alone or behind "execute ... run".
+bool splits_call(const server::Functions& functions, std::span<const std::string_view> args) {
+    if (args.size() < 2 || args[args.size() - 2] != "function" || (args.size() > 2 && args[args.size() - 3] != "run")) return false;
+    const auto id = args.back();
+    const bool tag = id.starts_with('#');
+    const auto name = id.substr(tag);
+    return functions.lines((tag ? "#" : "") + (name.contains(':') ? std::string(name) : "minecraft:" + std::string(name))) != nullptr;
+}
+} // namespace
+
 void Sessions::local_command(Player& sender, std::string_view text, net::Outbox& out, const runtime::Engine& engine,
                              std::optional<std::size_t> reward) {
     std::string function;
@@ -561,7 +573,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             const auto point = std::span{args}.subspan(2, std::min<std::size_t>(3, args.size() - 2));
             const auto admit = [&](auto actor) {
                 if (!actor) return reject(actor.error());
-                if (!engine.block(execution_world, block_of(actor->position))) return reject("commands.summon.failed");
+                if (!engine.block(execution_world, summon_arguments::column(bundle_.shape(execution_world), actor->position))) return reject("commands.summon.failed");
                 const auto admission = commands_.admit(std::move(*actor), execution_world);
                 if (!admission) return reject("commands.summon.failed");
                 track_summon(*admission, sender.id);
@@ -828,7 +840,13 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     return root;
                 };
         }
-        auto result = functions.execute(text, source, commands_);
+        auto result = suspended_ && !reward ? functions.resume(*suspended_->rest, suspended_->born, source, commands_)
+                                            : functions.execute(text, source, commands_);
+        if (result && result->suspended) {
+            if (!reward && waiting_commands_.size() < max_waiting_commands)
+                waiting_commands_.push_back({sender.id, std::string(text), 0, std::move(result->suspended), std::move(result->summons)});
+            return;
+        }
         // Preserve the previous read boundary even when a destination
         // overwrites the same score or storage value.
         if (!reward && result && result->query && result->last_score) read_hud(sender.id, *result->query, out);
@@ -875,8 +893,28 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         }
         if (!result && item_error.pending && !reward && waiting_commands_.size() < max_waiting_commands &&
             resuming_.value_or(0) < max_waiting_turns) {
-            waiting_commands_.push_back({sender.id, std::string(text), resuming_.value_or(0) + 1});
+            WaitingCommand again{sender.id, std::string(text), resuming_.value_or(0) + 1};
+            if (suspended_) {
+                again.rest = suspended_->rest;
+                again.births = suspended_->births;
+                again.born = suspended_->born;
+            }
+            waiting_commands_.push_back(std::move(again));
             return;
+        }
+        // A line that needs what an earlier one changes: the world runs the
+        // call line by line, like that of a command block.
+        if (!result && item_error.planning && !item_error.failure && item_error.key.empty() && source.allow_operations &&
+            source.spoken && !suspended_ && splits_call(functions, args)) {
+            StoredPlacement body;
+            body.from = body.to = block_of(sender.position);
+            body.return_only = true;
+            body.operation = RunCommand{std::string(text), sender.key()};
+            if (body.valid(sender.dimension) && commands_.can_admit(1)) {
+                const auto admission = commands_.admit(body, sender.dimension).value();
+                placement_requests_.push_back({admission, sender.id, std::move(body), false});
+                return;
+            }
         }
         if (reward && !result) return;
         if (item_error.failure && !reward && !item_error.silent) {

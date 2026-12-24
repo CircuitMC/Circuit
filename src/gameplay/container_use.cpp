@@ -63,7 +63,7 @@ ContainerPlan plan_collection(RuleContext& ctx, Collection use, BlockPos source,
     const Vec3 origin{use.eye.x, use.eye.y - .3f, use.eye.z};
     if (use.survival && inv->slots[use.slot].count > 1 && !player_has_room(*inv, output, selected)) {
         if (!ctx.final_ids() || !ctx.can_spawn_linked(1)) return std::unexpected(ErrorCode::not_usable);
-        if (!ctx.world().contains_position_y(origin.y)) return std::unexpected(ErrorCode::out_of_bounds);
+        if (!entity_level(ctx, origin.y)) return std::unexpected(ErrorCode::out_of_bounds);
         if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(origin))))
             return std::unexpected(ErrorCode::unloaded_chunk);
     }

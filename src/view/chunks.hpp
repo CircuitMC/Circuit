@@ -51,6 +51,7 @@ public:
     // The biomes of a column whose generator no longer describes them.
     [[nodiscard]] std::optional<protocol::Bytes> biome_update(const runtime::Engine& engine, contracts::ChunkKey key) const;
     void forget(contracts::ChunkKey key) { sent_.erase(key); }
+    void tolerate(const server::Tolerance& tolerance) { wire_.tolerate(tolerance); }
 
 private:
     struct SentLight {
@@ -71,6 +72,7 @@ private:
     };
     struct Biomes;
     void biomes(const runtime::ColumnSnapshot& column, Biomes& found) const;
+    [[nodiscard]] bool read_biomes(const runtime::ColumnSnapshot& column, Biomes& found) const;
     [[nodiscard]] bool implicit_light(const runtime::Engine& engine, const runtime::ColumnSnapshot& column);
     [[nodiscard]] protocol::Bytes encode(const runtime::ColumnSnapshot& column, const Encoding& encoding,
                                           bool omit_light) const;

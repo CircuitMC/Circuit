@@ -7,6 +7,7 @@
 #include "operation_labels.hpp"
 #include "../server/function_reply.hpp"
 #include "limits.hpp"
+#include "recovery.hpp"
 #include "../server/score_command.hpp"
 #include "../server/score_projection.hpp"
 #include <circuit/gameplay/attributes.hpp>
@@ -107,6 +108,11 @@ public:
         std::array<net::Frame, 5> permission_trees{};
         std::array<std::shared_ptr<const CommandHelp>, 5> permission_help{};
         std::function<bool(net::ConnId, std::string_view)> control_request{};
+        // Set by a server that has to keep running. A mismatch between the
+        // records of a turn and what their presentation expects is reported
+        // here, once per kind, and the affected clients get the current
+        // state. Without it the mismatch is thrown, as tests need it.
+        std::function<void(std::string_view)> presentation_fault{};
     };
 
     struct Ticking {
@@ -218,6 +224,7 @@ private:
                (config_.verified_only ? player.verified : !player.verified && player.profile.properties.empty());
     }
     bool rider_camera(Player&, const gameplay::PlayerAvatar&, bool switched, net::Outbox&, const runtime::Engine&);
+    void expel(std::span<const net::ConnId> lost, net::Outbox& out);
     void update_avatars(const runtime::Engine& engine, net::Outbox& out);
     void teleport_level(Player&, contracts::DimensionId, contracts::Vec3,
                         std::optional<std::pair<float, float>>, const runtime::Engine&);
@@ -271,11 +278,17 @@ private:
         net::ConnId sender{};
         std::string text{};
         int turns{};
+        // Behind "execute summon": what remains, and the births it waits for.
+        std::shared_ptr<const server::Suspension> rest{};
+        std::vector<std::uint64_t> births{};
+        std::vector<std::optional<server::EntityTarget>> born{};
     };
     static constexpr std::size_t max_waiting_commands = 256;
     static constexpr int max_waiting_turns = 20;
     std::vector<WaitingCommand> waiting_commands_{};
     std::optional<int> resuming_{}; // the turns of the one that runs now
+    const WaitingCommand* suspended_{}; // likewise, if it has begun already
+    void settle_births(const runtime::Engine&);
     void resume_commands(const runtime::Engine&, net::Outbox&);
     std::vector<std::pair<contracts::PlayerKey, std::size_t>> pending_reward_functions_{};
     // A suggestion request whose answer waits for pending changes.
@@ -492,6 +505,9 @@ private:
         Clock::time_point sent;
         Clock::time_point active{};
         contracts::Statistics sent_statistics{};
+        // Columns to send again, once a mismatch made this view unreliable.
+        std::optional<std::set<contracts::ChunkKey>> stale{};
+        std::uint64_t refreshed{};
         bool portal_effect{}, transfer_slot{}, dismount{};
         std::optional<protocol::Uuid> dragon_bar{};
         float dragon_progress{};
@@ -546,6 +562,7 @@ private:
         // client shows the bare item until a later turn sends them.
         std::set<int> postponed{};
         struct Turn { std::size_t work{}, shown{}; } turn{};
+        std::uint32_t chatter{}; // what recent chat and commands add up to
         std::map<int, contracts::ItemStack> hidden_slots{};
         std::size_t grid_resends{};
         std::int32_t next_window{1};
@@ -660,6 +677,8 @@ private:
     // Bounds on one connection's share of a turn, see limits.cpp.
     [[nodiscard]] std::size_t work_allowance(const Client&) const;
     void spend_work(Client&, std::size_t work, std::size_t bytes);
+    void count_chat(net::ConnId id);
+    [[nodiscard]] bool chats_too_much(const Player& player) const;
     // Room for component or text payloads in the next tick's log record.
     [[nodiscard]] bool reserve_payload(std::size_t bytes, std::size_t copies = 1);
     [[nodiscard]] bool may_show(Client&, std::size_t bytes);
@@ -714,6 +733,7 @@ private:
     const net::Bytes& recipe_data();
     std::int32_t item_number(std::uint16_t) const;
     bool has_book() const;
+    void send_recipes(net::ConnId, std::span<const std::pair<std::size_t, std::uint8_t>> shown, bool replace, net::Outbox&);
     void book_start(const Player&, Client&, const gameplay::PlayerInventory&, net::Outbox&);
     [[nodiscard]] protocol::nbt::Tag advancement_name(const server::BookAdvancement&) const;
     void announce_advancement(const Player&, const server::BookAdvancement&, net::Outbox&);
@@ -759,6 +779,13 @@ private:
     std::array<std::vector<std::optional<std::size_t>>, 4> displays_;
     std::map<std::size_t, std::pair<std::uint8_t, std::uint32_t>> rules_;
     std::map<protocol::Uuid, server::PlayerBook> books_;
+    // Books of players who left, as the simulation will hold them once every
+    // admitted change is committed. The entry of `books_` goes then, and is
+    // read back from there on a return. After `looks` ticks it stays instead.
+    struct ParkedBook { contracts::Knowledge saved; std::uint8_t looks{200}; };
+    std::map<protocol::Uuid, ParkedBook> parked_books_;
+    void park_book(const protocol::Uuid&);
+    void drop_saved_books(const runtime::Engine&);
     void broadcast(const net::Bytes& packet, net::Outbox& out) const;
     std::map<std::string, std::int32_t> game_rules_;
     std::array<bool, contracts::dimension_count> save_forced_chunks_{true, true, true};
@@ -780,7 +807,7 @@ private:
     struct ChartMarks {
         std::vector<std::pair<MapKey, gameplay::MapMarker>> entries;
         std::set<std::string> pins;
-        contracts::ComponentPatch last;
+        std::vector<contracts::ComponentPatch> read; // of the items that are there now
     };
     std::map<int, ChartMarks> chart_marks_;
     void maps(const runtime::Engine&, net::Outbox&);
@@ -831,6 +858,24 @@ private:
     using CageUpdates = std::map<std::pair<contracts::DimensionId, contracts::BlockPos>, CageUpdate>;
     static void short_pulses(const runtime::Engine&, std::span<PistonAction>);
     void hand_window(net::ConnId, Client&, net::Outbox&);
+    void present(const runtime::Engine& engine, net::Outbox& out, const Observe& observe);
+    // True if the error is a mismatch that this host recovers from. Reports
+    // the first of its kind and closes the bundles that were left open.
+    bool recover(const std::exception& e, std::string_view stage,
+                 std::span<const contracts::TraceRecord> events = {}, std::size_t at = 0);
+    void report_fault(std::string_view what, std::string_view stage, std::span<const contracts::TraceRecord> events = {},
+                      std::size_t at = 0);
+    // The same for one part of a packet, which then goes out without its data.
+    bool tolerate(const std::exception& e, std::string_view part, std::string_view effect = "It is shown without its data.");
+    bool first_fault(std::string kind);
+    void stale(std::span<const contracts::TraceRecord> events);
+    void stale_blocks(const runtime::Engine& engine);
+    void stale(net::ConnId id);
+    void settle(const contracts::TraceRecord& verdict);
+    void refresh_stale(net::Outbox& out);
+    recovery::Bundles* bundles_{}; // during a recoverable publish()
+    std::set<std::string> faults_;
+    std::uint64_t publications_{};
     void ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots,
                  std::span<const PistonAction> pistons, const CageUpdates& cages,
                  const EntityView::Shooter& shooter, std::vector<EntityView::ShotUpdate>& volley,
@@ -1186,6 +1231,20 @@ private:
         std::size_t storage_bytes{};
     };
     std::optional<CommittedPrefix> prefix_;
+    // What the checks of a receipt derive from its records.
+    struct PrefixImages {
+        std::vector<FrozenNotice> notices{};
+        std::map<EntityView::Target, gameplay::Entity> spawned{};
+        std::set<EntityView::Target> captured{};
+        std::set<std::uint64_t> spin_roots{}, fish_roots{}, fishing_roots{}, block_use_roots{}, avatar_roots{};
+        std::map<CommittedPrefix::Cell, runtime::ChangeFeed::Block> blocks{};
+        std::map<CommittedPrefix::Cell, contracts::PassiveSpawner> cages{};
+        std::map<EntityView::Target, EntityView::FrozenContact> contacts{};
+        CoatChanges dyes{};
+    };
+    [[nodiscard]] PrefixImages check_prefix(std::span<const contracts::Command>, const runtime::CommandPrefix&) const;
+    [[nodiscard]] PrefixImages bare_prefix(const runtime::CommandPrefix&) const;
+    void store_prefix(std::span<const contracts::Command>, const runtime::CommandPrefix&, PrefixImages);
     [[nodiscard]] std::optional<gameplay::PlayerInventory> inventory_at(const runtime::Engine& engine,
                                                                        contracts::PlayerKey key) const;
     [[nodiscard]] bool published_slot(const Client&, std::size_t index, const contracts::TraceRecord&) const;
@@ -1193,8 +1252,11 @@ private:
     Clock::time_point now_{};
     // What the last command_wound record says about the hurt that follows.
     struct CommandWound {
+        contracts::Phase phase{};
         std::uint64_t root{};
         gameplay::Harm type{};
+        // The records of one command follow each other.
+        [[nodiscard]] bool covers(const contracts::TraceRecord& e) const { return e.key.phase == phase && e.key.root == root; }
         std::optional<protocol::nbt::Tag> attacker{};
     };
     std::optional<CommandWound> command_wound_{};

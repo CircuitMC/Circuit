@@ -1,10 +1,53 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "boat.hpp"
+#include "wall_mount.hpp"
 #include "world_operation.hpp"
 #include <circuit/gameplay/sequence_hash.hpp>
+#include <cmath>
 #include <limits>
 
 namespace circuit::gameplay::operation {
 using namespace contracts;
+
+namespace {
+WallObject hung_at(const Entity& body, Vec3 to) {
+    auto object = body.wall().object;
+    object.cell = block_of(to);
+    return object;
+}
+} // namespace
+
+Vec3 rest_point(const Entity& body, Vec3 to) {
+    return body.hanging() ? hung_at(body, to).center(body.kind == EntityKind::painting) : to;
+}
+
+void relocate(RuleContext& ctx, EntityId id, Vec3 to) {
+    if (const auto* hung = ctx.peek_entity(id); hung && hung->hanging()) {
+        // It hangs in the block that holds the point, facing as before.
+        detail::walls::removed(ctx, id); // off the map it shows
+        const auto object = hung_at(*hung, to);
+        to = rest_point(*hung, to);
+        ctx.entity(id)->wall().object = object;
+    }
+    if (ctx.vehicle_of(id).value) detail::boats::leave_seat(ctx, id);
+    // Seats lie up to four blocks from the vehicle and must stay in range.
+    if (std::abs(to.y) > 4092.) detail::boats::removed(ctx, id);
+    auto* body = ctx.entity(id);
+    if (!body) return;
+    const auto from = chunk_of(block_of(body->position)), next = chunk_of(block_of(to));
+    if (from != next)
+        ctx.record(TraceKind::entity_changed_chunk, block_of(to), id.value, pack_chunk(from), pack_chunk(next));
+    ctx.relocate_entity(id, to);
+    body = ctx.entity(id);
+    body->fall_distance = 0;
+    body->gateway_cell.reset();
+    if (body->kind == EntityKind::item) {
+        auto& portal = body->item().portal;
+        portal.pending = portal.returning = false;
+        portal.nether_entry.reset();
+    }
+    detail::boats::moved(ctx, id);
+}
 
 const Entity* find_body(RuleContext& ctx, const BoundActor& target) {
     if (!target.id.value) return nullptr;
@@ -29,6 +72,7 @@ struct Dispatch {
     Planned operator()(const RandomAction& a) const { return random(ctx, a); }
     Planned operator()(const ScheduleFunction& a) const { return schedule(ctx, a, source); }
     Planned operator()(const ClearSchedule& a) const { return clear_schedule(ctx, a); }
+    Planned operator()(const RunCommand& a) const { return run_command(ctx, a); }
     Planned operator()(const RideAction& a) const { return ride(ctx, a); }
     Planned operator()(const EnchantAction& a) const { return enchant(ctx, a); }
     Planned operator()(const CloneAction& a) const { return clone(ctx, a, budget); }
@@ -80,8 +124,7 @@ Planned edit_tags(RuleContext& ctx, const EditTags& op) {
         for (auto& change : *changes) {
             const CommandActorLevel scope(ctx, change.target.level);
             if (change.target.id.value) {
-                if (!ctx.entity(change.target.id)->set_tags(std::move(change.tags)))
-                    throw std::logic_error("tag target changed after planning");
+                (void)ctx.entity(change.target.id)->set_tags(std::move(change.tags));
             } else ctx.player({change.target.high, change.target.low}).avatar->labels = std::move(change.tags);
         }
     };
@@ -138,6 +181,15 @@ Planned schedule(RuleContext& ctx, const ScheduleFunction& op, const Source& sou
     Plan plan{true, static_cast<std::int32_t>(entry.due % std::numeric_limits<std::int32_t>::max())};
     plan.reply.numbers = {static_cast<double>(entry.due)};
     plan.apply = [pending, entry, append = op.append] { (void)pending->add(entry, append); };
+    return plan;
+}
+
+Planned run_command(RuleContext& ctx, const RunCommand& op) {
+    auto* list = ctx.running_commands();
+    if (!list) return std::unexpected(PlacementStatus::unavailable);
+    if (list->size() >= max_running_commands) return refused(OperationFault::full);
+    Plan plan{true, 1};
+    plan.apply = [list, op] { list->push_back(op); };
     return plan;
 }
 

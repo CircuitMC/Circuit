@@ -127,6 +127,10 @@ The tiers built on this are in `tools/gate/` and described in [its guide](../too
 
 A sanitizer run that stops before its tests is a failed step. Client scenarios compare a probe's output with exactly one pinned official reference per scenario and version; `tools/gate/scenarios.py` reads the pins from a manifest and takes the probe and reference directories as arguments, because both stay outside this repository.
 
+`Sessions` throws when the records of a turn do not fit what the presentation expects. Tests rely on that, so a mismatch fails the case that meets it. Only a host that sets `Sessions::Config::presentation_fault`, as the server does, recovers and reports instead. `tests/view/recovery_cases.cpp` covers the recovery with changed records.
+
+The command matrix (`tests/view/command_matrix_cases.cpp`) takes a part of its combinations of entity kinds, damage types and vehicles in a normal run. Set `CIRCUIT_MATRIX=full` to run all of them after a change to commands or to the presentation of wounds, riders and births.
+
 ## Worktrees
 
 Parallel lanes work in up to twelve linked worktrees next to the main checkout; the main checkout integrates. `tools/worktree.sh` manages them:

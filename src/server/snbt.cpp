@@ -308,6 +308,10 @@ private:
     }
 
     std::optional<Tag> operation(const std::string& name, int depth) {
+        if (depth >= max_depth) {
+            fault_ = {"arguments.nbtpath.too_deep", {}, std::nullopt};
+            return std::nullopt;
+        }
         ++at_;
         std::vector<Tag> arguments;
         if (!sequence(')', arguments, [&] { return value(depth + 1); })) return std::nullopt;

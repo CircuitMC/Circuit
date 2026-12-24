@@ -1821,7 +1821,7 @@ CIRCUIT_TEST("quoted spaces survive tokenization and item filters reject extra c
 CIRCUIT_TEST("ordinary clients see unknown operator roots without resolving a target or executing a function") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         ItemCommandSession test(version, false);
-        const auto first = test.h.queue.next_admission();
+        auto first = test.h.queue.next_admission();
         Bytes transcript;
         for (auto text : {
             "seed",
@@ -1869,6 +1869,9 @@ CIRCUIT_TEST("ordinary clients see unknown operator roots without resolving a ta
             require(packets.size() == 2 && test.collect() == ItemCommandSession::Results{} &&
                     h.queue.next_admission() == first, text);
             for (const auto& bytes : packets) transcript.insert(transcript.end(), bytes.begin(), bytes.end());
+            for (int i = 0; i < 20; ++i) test.advance(); // chat limit
+            test.collect();
+            first = h.queue.next_admission();
         }
         require(storage::sha256_hex(transcript) == (test.h.bundle.protocol == 772
                     ? "dc04ae555bcb817e813395d6e35b63b97eef8cd0ef2703c35ed7b4b84e2d11ae"

@@ -55,7 +55,7 @@ CIRCUIT_TEST("natural animal summons resolve missing and relative coordinates be
                     {first + 2, intent(AnimalSpecies::chicken, {-3.5, 0, 7.25}), level}},
                 "relative positions do not receive the absolute half-block offset");
         const auto next = h.queue.next_admission();
-        for (auto text : {"summon cow 0 0", "summon pig ~oops ~ ~", "summon chicken 1 321 1",
+        for (auto text : {"summon cow 0 0", "summon pig ~oops ~ ~", "summon chicken 1 5000 1",
                           "summon pig 0 0 0 {}", "summon cow 0 0 0 not_data", "summon sheep 0 0 0"}) {
             h.command(text);
             h.sessions.process(h.network, h.out, *h.engine);

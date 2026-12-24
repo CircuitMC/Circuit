@@ -80,7 +80,7 @@ std::optional<contracts::Result<std::function<void()>>> detail::flower_pot_use(
         const auto pose = poses->get(use.player).pose.id();
         origin.y += pose == 3 || pose == 1 || pose == 4 ? .4f : pose == 5 ? 1.27f : 1.62f;
         origin.y -= .3f;
-        if (!ctx.world().contains_position_y(origin.y) || !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(origin))))
+        if (!entity_level(ctx, origin.y) || !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(origin))))
             return std::unexpected(ErrorCode::out_of_bounds);
     }
     return [&ctx, use, selected, recovered, origin, admission, pot = *empty, yaw = avatar.yaw, pitch = avatar.pitch] {

@@ -53,7 +53,7 @@ std::string spatial_digest(const gameplay::Terrain& terrain, const gameplay::Ter
             w.i32(p.x).i32(p.y).i32(p.z).i64(std::bit_cast<std::int64_t>(be.order))
              .u8(static_cast<std::uint8_t>(be.kind));
             if (be.spawner) {
-                if (!be.valid_spawner()) throw std::invalid_argument("invalid generated spawner");
+                if (!be.valid_spawner() || be.plan) throw std::invalid_argument("invalid generated spawner");
                 const auto& cage = *be.spawner;
                 w.u8(1).u8(cage.code()).i16(cage.delay).i16(cage.min_delay).i16(cage.max_delay)
                  .i16(cage.count).i16(cage.nearby).i16(cage.activation_range).i16(cage.spawn_range);

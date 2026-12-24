@@ -37,4 +37,7 @@ struct Wire::Ids {
         sb_recipe_book_seen_recipe, sb_recipe_book_change_settings, sb_place_recipe, sb_edit_book, sb_sign_update, sb_command_block, sb_command_minecart, open_sign_editor;
 };
 
+// A text that commands made. One that no packet can hold becomes a notice.
+void write_shown(protocol::Writer&, const protocol::nbt::Tag&);
+
 } // namespace circuit::server

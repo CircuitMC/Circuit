@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "equipped_life.hpp"
 #include "internal.hpp"
+#include "leash.hpp"
 #include "boat.hpp"
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/living.hpp>
@@ -58,7 +59,7 @@ Entity transformed(const Entity& old, bool legacy, LevelRandom& random) {
         for (std::size_t i = 0; i < gear.equipment.size(); ++i) {
             if (p.gear[i].empty()) continue;
             gear.equipment[i] = p.gear[i];
-            gear.drop_chances[i] = p.drop[i];
+            gear.drop_chances[i] = p.drop[i] + 0.f; // a stored -0 becomes 0
         }
         if (!z.loadout.set(std::move(gear)) || !next.set_projectile_tags(src.tags))
             throw std::logic_error("invalid converted piglin gear or tags");
@@ -83,8 +84,10 @@ void replace(RuleContext& ctx, const Entity& old) {
     }
     auto next = transformed(old, ctx.bundle().protocol == 769, random);
     next.last_tick = ctx.now();
+    leads::carry(old, next);
     if (!ctx.final_ids() || !ctx.can_spawn_linked(1U + static_cast<unsigned>(a.profile.inventory.size())) ||
         entity_payload_fault(next)) throw std::overflow_error("cannot reserve nether conversion");
+    leads::let_go(ctx, old);
     const auto fresh = ctx.spawn_entity(next);
     record_spawn(ctx, fresh, next);
     if (boat.value) {

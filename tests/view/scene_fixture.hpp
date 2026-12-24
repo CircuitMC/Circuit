@@ -26,8 +26,10 @@ inline std::unique_ptr<runtime::Engine> programmed(const VersionBundle& bundle, 
 }
 
 struct Scene : Host {
-    explicit Scene(const char* version, std::uint8_t mode = 1)
-        : Host(version, portal_rules, nullptr, mode, true, {}, false, 2, false, programmed) {
+    // With a sink for faults the sessions recover like those of a server.
+    explicit Scene(const char* version, std::uint8_t mode = 1, std::function<void(std::string_view)> fault = {})
+        : Host(version, portal_rules, nullptr, mode, true, {}, false, 2, false, programmed,
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, {}, std::move(fault)) {
         join();
         tick({SetGameRule{"doMobSpawning", 0}, SetGameRule{"randomTickSpeed", 0}, SetGameRule{"doDaylightCycle", 0},
               SetCommandBlocks{true}, SetDifficulty{2}});
@@ -56,7 +58,11 @@ struct Scene : Host {
         tick(std::move(with));
         tick();
         const auto box = engine->block_entity(level, p);
-        require(box && *box && (**box).program && (**box).program->success > 0, "the block ran " + std::string(text));
+        std::string answer;
+        if (box && *box && (**box).program)
+            for (const auto b : (**box).program->output.bytes())
+                if (const auto c = std::to_integer<char>(b); c >= ' ' && c <= '~') answer += c;
+        require(box && *box && (**box).program && (**box).program->success > 0, std::format("the block ran {}: {}", text, answer));
     }
     // Replaces the world between two turns. The sessions keep their state.
     template <class Edit> void rewrite(Edit edit) {
@@ -129,7 +135,7 @@ struct Scene : Host {
         confirm(++moves + 1);
         tick();
     }
-    int moves{};
+    int moves{}, sequence{};
 };
 
 // The turns of a frozen server: only the players act. The engine that the

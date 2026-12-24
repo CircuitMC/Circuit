@@ -757,6 +757,56 @@ CIRCUIT_TEST("animal effect profile loads complete mobile records through Anvil 
     }
 }
 
+// Observed on both releases: 44 kinds of entity, creatures among them,
+// come back from a save at y 330 and at y -70.
+CIRCUIT_TEST("Anvil keeps creatures above the ceiling and below the floor of a world") {
+    using enum EntityKind;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        for (auto kind : {cow, pig, sheep, chicken, endermite, horse, wolf, enderman, witch, breeze,
+                          cod, salmon, zombie, husk, drowned, skeleton, stray, villager, zombie_villager}) {
+            for (const double y : {64., 331.25, 4300., -90.5}) {
+                const auto place = std::format("{} at {} on {}", static_cast<int>(kind), y, version);
+                WorldDump state;
+                state.entity_namespace = realm;
+                state.next_entity_id = 1;
+                state.time = 711;
+                auto& level = state.level(DimensionId::overworld);
+                level.chunks.push_back({.pos = {0, 0}});
+                auto& e = level.entities.emplace_back(kind);
+                e.assign_spawn_id({state.next_entity_id++});
+                e.uuid = {51, 67};
+                e.last_tick = state.time;
+                e.position = {4.5, y, 3.5};
+                e.velocity = {0, .25, 0};
+                e.seeded = true;
+                e.own_random = animal::birth_random(e.id);
+                if (animal_species(kind)) {
+                    auto& p = e.animal();
+                    if (kind == chicken) p.timers.egg_lay_time = 1234;
+                    p.timers.no_ai = p.no_gravity = false;
+                    p.activity.origin = animal::BreedOrigin::born;
+                    require(e.set_animal_traits({true}), "a walking animal");
+                }
+                const storage::Checkpoint c{version, std::string(portal_rules), 0, state, {}};
+                require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c, place + ": a state the server itself saves");
+                fixture::Directory dir;
+                const auto path = dir.root / "world";
+                const auto written = anvil::export_world(state, bundle, path, output);
+                require(written && written->entities == 1, place + ": " + (written ? "one record" : written.error()));
+                const auto read = anvil::import_world(path, bundle, {.entity_namespace = realm});
+                require(read.has_value(), place + ": " + (read ? "" : read.error()));
+                const auto& back = read->state.overworld().entities;
+                require(read->report.unsupported.empty() && back.size() == 1 && back.front().kind == kind &&
+                        back.front().uuid == e.uuid && back.front().position == e.position &&
+                        back.front().velocity == e.velocity, place + ": the creature returns to its place");
+                const storage::Checkpoint again{version, std::string(portal_rules), 0, read->state, {}};
+                require(storage::decode_checkpoint(storage::encode_checkpoint(again)) == again, place + ": and can be saved");
+            }
+        }
+    }
+}
+
 CIRCUIT_TEST("animal effect profile requires a complete follow range modifier before allocating an identity") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);

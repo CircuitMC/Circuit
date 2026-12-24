@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "boat.hpp"
 #include "mount.hpp"
+#include "player_spawn.hpp"
 #include "world_operation.hpp"
 
 namespace circuit::gameplay::operation {
@@ -34,6 +35,10 @@ Planned ride(RuleContext& ctx, const RideAction& op) {
     if (!vehicle) return refused(OperationFault::missing);
     for (auto at = target.id; at.value; at = ctx.vehicle_of(at))
         if (at == op.rider.id) return refused(OperationFault::ride_loop);
+    // No saved world has a spectator, a dead player or one who watches the
+    // credits in a seat.
+    if (user && (user->avatar->game_mode == 3 || user->avatar->living.dead || user->avatar->awaiting_credits))
+        return refused(OperationFault::unsupported);
     auto board = [&]() -> detail::boats::Plan {
         if (vehicle->is_vehicle())
             return user ? detail::boats::seat_user(ctx, target.id, key) : detail::boats::seat_creature(ctx, target.id, op.rider.id);
@@ -42,8 +47,10 @@ Planned ride(RuleContext& ctx, const RideAction& op) {
     }();
     if (!board) return refused(OperationFault::unsupported);
     Plan plan{true, 1};
-    plan.apply = [&ctx, level = op.rider.level, commit = std::move(*board)] {
+    plan.apply = [&ctx, level = op.rider.level, key, player = user != nullptr, commit = std::move(*board)] {
         const CommandActorLevel inside(ctx, level);
+        if (player && ctx.peek_player(key)->avatar->sleeping_at)
+            detail::leave_bed(ctx, key, *ctx.player(key).avatar, detail::WakeReason::interrupted);
         commit();
     };
     return plan;

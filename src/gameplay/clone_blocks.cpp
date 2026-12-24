@@ -31,7 +31,7 @@ std::optional<BlockState> exchange(RuleContext& ctx, BlockPos pos, BlockState st
         fresh = *contents;
         fresh.order = order;
         fresh.viewers.clear();
-    }
+    } else if (!ctx.peek_block_entity(pos)) detail::create_contents(ctx, pos, state);
     return before == state ? std::nullopt : std::optional{before};
 }
 namespace {

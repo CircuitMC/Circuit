@@ -30,6 +30,7 @@ enum class WorldOperationId : std::uint8_t {
     clear_schedule = 10,
     move_actors = 11,
     fill_blocks = 12,
+    run_command = 13,
 };
 
 // The limits apply when the command is admitted. The log and the checkpoint
@@ -38,6 +39,8 @@ inline constexpr std::size_t max_operation_actors = 4096;
 inline constexpr std::size_t max_operation_name = 256;
 inline constexpr std::size_t max_operation_tag = 65535;
 inline constexpr std::size_t max_scheduled_functions = 4096;
+inline constexpr std::size_t max_operation_command = 65535;
+inline constexpr std::size_t max_running_commands = 256; // in one tick
 inline constexpr std::size_t max_biome_filters = 256;
 inline constexpr std::size_t max_state_filter_bytes = 4096;
 
@@ -171,14 +174,23 @@ struct FillBlocks {
     bool operator==(const FillBlocks&) const = default;
 };
 
+// A player's command whose later parts depend on what the earlier ones
+// change. The command interpreter runs it line by line, after the other
+// commands of the tick, with the player as its source.
+struct RunCommand {
+    std::string text;
+    PlayerKey player{};
+    bool operator==(const RunCommand&) const = default;
+};
+
 // The alternatives follow the ids, which start at one.
 using WorldOperation = std::variant<EditTags, RideAction, DamageAction, EnchantAction, CloneAction, FillBiome,
-                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks>;
+                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand>;
 
 [[nodiscard]] constexpr WorldOperationId operation_id(const WorldOperation& op) noexcept {
     return static_cast<WorldOperationId>(op.index() + 1);
 }
-static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::fill_blocks));
+static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::run_command));
 
 [[nodiscard]] bool valid_operation(const WorldOperation&) noexcept;
 // Actors named by the operation, at least one. They share the tick's budget.
