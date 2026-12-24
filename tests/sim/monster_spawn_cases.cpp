@@ -262,7 +262,8 @@ CIRCUIT_TEST("land animals appear in packs every 400 ticks up to the recorded ca
             const auto births = of_kind(scene.strict->trace(), TraceKind::entity_spawned).size();
             require(!births || (time % 400 == 0 && births <= 13 && total < 10), "a due tick with room below the cap");
             if (!births) return;
-            for (const auto& e : scene.strict->dump().overworld().entities) {
+            const auto world = scene.strict->dump();
+            for (const auto& e : world.overworld().entities) {
                 if (e.id.value <= total) continue;
                 const auto dx = e.position.x - .5, dz = e.position.z - .5;
                 const auto away = std::sqrt(dx * dx + dz * dz);

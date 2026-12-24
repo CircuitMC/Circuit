@@ -442,7 +442,7 @@ CIRCUIT_TEST("a rider sees the other level, the boat and the seat after a portal
                                     h.packet("set_passengers")});
             frames.insert(frames.end(), sent.begin(), sent.end());
         }
-        const auto& rider = *h.engine->player(player)->avatar;
+        const auto rider = *h.engine->player(player)->avatar;
         require(rider.dimension == DimensionId::the_end && rider.vehicle == id, "through the portal in the boat");
         const auto hull = h.engine->entity(DimensionId::the_end, id);
         require(hull && hull->position.x == 100.5 && rider.position.y == hull->position.y - .4125, "on the platform");
