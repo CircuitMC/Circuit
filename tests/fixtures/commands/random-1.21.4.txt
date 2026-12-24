@@ -1,0 +1,261 @@
+# random, Java 1.21.4, official server, 2026-12-23
+# "*" lines draw from the shared stream of the level: only the form is compared.
+> random value 5..5
+= 0 0
+< {color:"red",extra:[{translate:"commands.random.error.range_too_small"}],text:""}
+> random roll 5..5
+= 0 0
+< {color:"red",extra:[{translate:"commands.random.error.range_too_small"}],text:""}
+* random value 1..2147483647
+= 1 77574400
+< {translate:"commands.random.sample.success",with:[I;77574400]}
+* random value 1..2147483646
+= 1 867099980
+< {translate:"commands.random.sample.success",with:[I;867099980]}
+> random value 5
+= 0 0
+< {color:"red",extra:[{translate:"commands.random.error.range_too_small"}],text:""}
+* random value 5..
+= 1 52930987
+< {translate:"commands.random.sample.success",with:[I;52930987]}
+> random value ..5
+= 0 0
+< {color:"red",extra:[{translate:"commands.random.error.range_too_large"}],text:""}
+> random value 0..1 circuit:a
+= 1 0
+< {translate:"commands.random.sample.success",with:[I;0]}
+* random value 10..5
+< {color:"red",extra:[{translate:"argument.range.swapped"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/random value 10..5"},color:"gray",extra:[{"":"..."},{"":"dom value "},{color:"red",text:"10..5",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+* random value -2147483648..2147483647
+< {color:"red",extra:[{translate:"commands.random.error.range_too_large"}],text:""}
+> random value 1..100 circuit:a
+= 1 88
+< {translate:"commands.random.sample.success",with:[I;88]}
+> random value 1..100 circuit:a
+= 1 31
+< {translate:"commands.random.sample.success",with:[I;31]}
+> random value 1..100 circuit:a
+= 1 79
+< {translate:"commands.random.sample.success",with:[I;79]}
+> random value 1..100 circuit:a
+= 1 32
+< {translate:"commands.random.sample.success",with:[I;32]}
+> random value 1..100 circuit:a
+= 1 51
+< {translate:"commands.random.sample.success",with:[I;51]}
+> random value 1..100 circuit:a
+= 1 2
+< {translate:"commands.random.sample.success",with:[I;2]}
+> random value 1..100 circuit:a
+= 1 30
+< {translate:"commands.random.sample.success",with:[I;30]}
+> random value 1..100 circuit:b
+= 1 17
+< {translate:"commands.random.sample.success",with:[I;17]}
+> random value 1..100 circuit:b
+= 1 6
+< {translate:"commands.random.sample.success",with:[I;6]}
+> random value 1..100 circuit:b
+= 1 21
+< {translate:"commands.random.sample.success",with:[I;21]}
+> random value 1..100 circuit:b
+= 1 8
+< {translate:"commands.random.sample.success",with:[I;8]}
+> random roll 1..100 circuit:b
+= 1 38
+< {translate:"commands.random.roll",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":38},{"":1},{"":100}]}
+> random value 1..1000000 minecraft:entities/zombie
+= 1 408270
+< {translate:"commands.random.sample.success",with:[I;408270]}
+> random reset circuit:a
+= 1 1
+< {translate:"commands.random.reset.success",with:["circuit:a"]}
+> random value 1..100 circuit:a
+= 1 45
+< {translate:"commands.random.sample.success",with:[I;45]}
+> random value 1..100 circuit:a
+= 1 88
+< {translate:"commands.random.sample.success",with:[I;88]}
+> random value 1..100 circuit:a
+= 1 31
+< {translate:"commands.random.sample.success",with:[I;31]}
+> random value 1..100 circuit:a
+= 1 79
+< {translate:"commands.random.sample.success",with:[I;79]}
+> random reset circuit:a 0
+= 1 1
+< {translate:"commands.random.reset.success",with:["circuit:a"]}
+> random value 1..100 circuit:a
+= 1 45
+< {translate:"commands.random.sample.success",with:[I;45]}
+> random value 1..100 circuit:a
+= 1 88
+< {translate:"commands.random.sample.success",with:[I;88]}
+> random value 1..100 circuit:a
+= 1 31
+< {translate:"commands.random.sample.success",with:[I;31]}
+> random value 1..100 circuit:a
+= 1 79
+< {translate:"commands.random.sample.success",with:[I;79]}
+> random reset circuit:a 7 false
+= 1 1
+< {translate:"commands.random.reset.success",with:["circuit:a"]}
+> random value 1..100 circuit:a
+= 1 39
+< {translate:"commands.random.sample.success",with:[I;39]}
+> random value 1..100 circuit:a
+= 1 73
+< {translate:"commands.random.sample.success",with:[I;73]}
+> random value 1..100 circuit:a
+= 1 78
+< {translate:"commands.random.sample.success",with:[I;78]}
+> random reset circuit:a 7 true false
+= 1 1
+< {translate:"commands.random.reset.success",with:["circuit:a"]}
+> random value 1..100 circuit:a
+= 1 11
+< {translate:"commands.random.sample.success",with:[I;11]}
+> random value 1..100 circuit:a
+= 1 20
+< {translate:"commands.random.sample.success",with:[I;20]}
+> random value 1..100 circuit:a
+= 1 78
+< {translate:"commands.random.sample.success",with:[I;78]}
+> random reset circuit:a 7 false false
+= 1 1
+< {translate:"commands.random.reset.success",with:["circuit:a"]}
+> random value 1..100 circuit:a
+= 1 71
+< {translate:"commands.random.sample.success",with:[I;71]}
+> random value 1..100 circuit:a
+= 1 33
+< {translate:"commands.random.sample.success",with:[I;33]}
+> random value 1..100 circuit:a
+= 1 74
+< {translate:"commands.random.sample.success",with:[I;74]}
+> random reset * 3
+= 1 3
+< {translate:"commands.random.reset.all.success",with:[I;3]}
+> random value 1..100 circuit:a
+= 1 20
+< {translate:"commands.random.sample.success",with:[I;20]}
+> random value 1..100 circuit:a
+= 1 23
+< {translate:"commands.random.sample.success",with:[I;23]}
+> random value 1..100 circuit:a
+= 1 67
+< {translate:"commands.random.sample.success",with:[I;67]}
+> random value 1..100 circuit:new
+= 1 5
+< {translate:"commands.random.sample.success",with:[I;5]}
+> random value 1..100 circuit:new
+= 1 82
+< {translate:"commands.random.sample.success",with:[I;82]}
+> random value 1..100 circuit:new
+= 1 98
+< {translate:"commands.random.sample.success",with:[I;98]}
+> random reset * 3 false false
+= 1 2
+< {translate:"commands.random.reset.all.success",with:[I;2]}
+> random value 1..100 circuit:a
+= 1 93
+< {translate:"commands.random.sample.success",with:[I;93]}
+> random value 1..100 circuit:a
+= 1 96
+< {translate:"commands.random.sample.success",with:[I;96]}
+> random value 1..100 circuit:a
+= 1 35
+< {translate:"commands.random.sample.success",with:[I;35]}
+> random value 1..100 circuit:new2
+= 1 93
+< {translate:"commands.random.sample.success",with:[I;93]}
+> random value 1..100 circuit:new2
+= 1 96
+< {translate:"commands.random.sample.success",with:[I;96]}
+> random value 1..100 circuit:new2
+= 1 35
+< {translate:"commands.random.sample.success",with:[I;35]}
+> random reset *
+= 1 2
+< {translate:"commands.random.reset.all.success",with:[I;2]}
+> random value 1..100 circuit:a
+= 1 93
+< {translate:"commands.random.sample.success",with:[I;93]}
+> random value 1..100 circuit:a
+= 1 96
+< {translate:"commands.random.sample.success",with:[I;96]}
+> random value 1..100 circuit:a
+= 1 35
+< {translate:"commands.random.sample.success",with:[I;35]}
+> random reset *
+= 1 1
+< {translate:"commands.random.reset.all.success",with:[I;1]}
+> random reset circuit:never
+= 1 1
+< {translate:"commands.random.reset.success",with:["circuit:never"]}
+> random value -5..5 circuit:c
+= 1 5
+< {translate:"commands.random.sample.success",with:[I;5]}
+> random value -5..5 circuit:c
+= 1 5
+< {translate:"commands.random.sample.success",with:[I;5]}
+> random value -5..5 circuit:c
+= 1 -2
+< {translate:"commands.random.sample.success",with:[I;-2]}
+> random value -5..5 circuit:c
+= 1 1
+< {translate:"commands.random.sample.success",with:[I;1]}
+> random value 1..64 circuit:p
+= 1 60
+< {translate:"commands.random.sample.success",with:[I;60]}
+> random value 1..64 circuit:p
+= 1 61
+< {translate:"commands.random.sample.success",with:[I;61]}
+> random value 1..64 circuit:p
+= 1 22
+< {translate:"commands.random.sample.success",with:[I;22]}
+> random value 1..64 circuit:p
+= 1 38
+< {translate:"commands.random.sample.success",with:[I;38]}
+> random value 1..2147483646 circuit:big
+= 1 1992863334
+< {translate:"commands.random.sample.success",with:[I;1992863334]}
+> random value 1..2147483646 circuit:big
+= 1 2041610247
+< {translate:"commands.random.sample.success",with:[I;2041610247]}
+> random value 1..2147483646 circuit:big
+= 1 732150632
+< {translate:"commands.random.sample.success",with:[I;732150632]}
+> random
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/random"},color:"gray",extra:[{"":"random"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> random value
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/random value"},color:"gray",extra:[{"":"..."},{"":"ndom value"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> random roll
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/random roll"},color:"gray",extra:[{"":"..."},{"":"andom roll"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> random reset
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/random reset"},color:"gray",extra:[{"":"..."},{"":"ndom reset"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> random value x
+< {color:"red",extra:[{translate:"argument.range.empty"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/random value x"},color:"gray",extra:[{"":"..."},{"":"dom value "},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> random value 1..2 a b
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/random value 1..2 a b"},color:"gray",extra:[{"":"..."},{"":"ue 1..2 a "},{color:"red",text:"b",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> random reset circuit:a x
+< {color:"red",extra:[{translate:"parsing.int.expected"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/random reset circuit:a x"},color:"gray",extra:[{"":"..."},{"":"circuit:a "},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> random reset circuit:a 1 maybe
+< {color:"red",extra:[{translate:"parsing.bool.invalid",with:["maybe"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/random reset circuit:a 1 maybe"},color:"gray",extra:[{"":"..."},{"":"rcuit:a 1 "},{color:"red",text:"maybe",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+% op1 random value 1..1
+% bob random value 1..1
+% bob random value 1..1 circuit:a
+% bob random roll 1..1
+% bob random reset *
+% op1 random value 1..1 circuit:a
+% op2 random value 1..1 circuit:a
+% op2 random roll 1..1

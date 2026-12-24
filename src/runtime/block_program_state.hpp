@@ -31,6 +31,8 @@ struct BlockProgramState {
     gameplay::AttackHands& hands;
     [[nodiscard]] gameplay::command_cell::Reply run(contracts::BlockPos pos, const contracts::CommandMemory& memory,
                                                     contracts::EntityId vehicle);
+    // One entry of the function schedule, due now.
+    void run_function(contracts::BlockPos spawn, const gameplay::FunctionSchedule::Entry&);
 private:
     [[nodiscard]] BlockSource::Result apply(const contracts::Command&);
 };

@@ -2,6 +2,7 @@
 #include "sessions.hpp"
 #include "command_error.hpp"
 #include "command_feedback.hpp"
+#include "operation_feedback.hpp"
 #include "team_text.hpp"
 #include "../server/command_target.hpp"
 #include <circuit/protocol/framing.hpp>
@@ -110,59 +111,30 @@ void Sessions::message_command(Player& sender, std::string_view text, net::Outbo
             return fail("argument.entity.notfound.player");
     }
 
-    // Only player selectors can be resolved here. Keep literal spans, including
-    // spaces, and reject invalid selections before sending to any participant.
-    std::vector<Tag> pieces;
-    std::string_view prefix;
-    std::size_t cursor{}, bytes{};
     const auto too_large = [&] {
         out.send(sender.id, wire_.system_chat(protocol::nbt::colored_text("Message too large.", "red")));
     };
-    for (auto at = permission(sender) >= 2 ? argument.find('@') : argument.npos; at != argument.npos; at = argument.find('@', at)) {
-        if (at + 1 == argument.size() || !std::string_view("apnres").contains(argument[at + 1])) {
-            ++at;
-            continue;
+    // Literal spans keep their spaces. A selector that fails rejects the
+    // message before any participant hears of it.
+    std::optional<Tag> decorated;
+    if (permission(sender) >= 2) {
+        auto named = named_message(sender, text, end + 1);
+        if (!named) {
+            const auto& failure = named.error();
+            if (failure.key == "Message too large.") return too_large();
+            const auto error = diagnostic(text, command_failure(failure, modern), modern);
+            out.send(sender.id, wire_.system_chat(error.message));
+            if (error.context) out.send(sender.id, wire_.system_chat(*error.context));
+            return;
         }
-        auto after = at + 2;
-        if (after < argument.size() && argument[after] == '[') {
-            const auto size = server::player_target_size(argument.substr(at));
-            if (size == argument.npos) return fail("command.unknown.argument", end + 1 + at);
-            after = at + size;
-        }
-        const auto group = select(argument.substr(at, after - at));
-        if (!group) return fail("command.unknown.argument", end + 1 + at);
-        if (!cursor) prefix = argument.substr(0, at);
-        else if (at > cursor) pieces.push_back(Tag::string(std::string(argument.substr(cursor, at - cursor))));
-        std::vector<Tag> names;
-        for (const auto* entry : *group) {
-            const auto& p = player(entry->key);
-            if (!current_roster(p)) return fail("argument.entity.notfound.player");
-            if (!names.empty()) {
-                auto separator = Tag::compound();
-                separator.set("color", Tag::string("gray"));
-                separator.set("text", Tag::string(", "));
-                names.push_back(std::move(separator));
-            }
-            auto component = name(p);
-            protocol::Writer encoded;
-            protocol::nbt::write_network(encoded, component);
-            bytes += encoded.size();
-            if (bytes > protocol::FrameLimits{}.max_frame / 2) return too_large();
-            names.push_back(std::move(component));
-        }
-        if (names.empty()) pieces.push_back(Tag::string(""));
-        else if (names.size() == 1) pieces.push_back(std::move(names.front()));
-        else pieces.push_back(expanded("", std::move(names)));
-        cursor = at = after;
+        decorated = std::move(*named);
     }
-    if (cursor && cursor < argument.size()) pieces.push_back(Tag::string(std::string(argument.substr(cursor))));
-    const auto body = cursor ? expanded(prefix, std::move(pieces)) : Tag::string(std::string(argument));
+    const auto body = decorated.value_or(Tag::string(std::string(argument)));
     const auto source = name(sender);
     if (verified) {
-        const auto* decorated = cursor ? &body : nullptr;
         const auto send = [&](net::ConnId recipient, Kind kind, const Tag* target = nullptr) {
             auto& player = players_.at(recipient);
-            send_signed(player, sender, *verified, source, out, kind, target, decorated);
+            send_signed(player, sender, *verified, source, out, kind, target, decorated ? &body : nullptr);
         };
         if (team_chat) {
             const auto* group = scores_ ? scores_->board().team_for(sender.profile.name) : nullptr;

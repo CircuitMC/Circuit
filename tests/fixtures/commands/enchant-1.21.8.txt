@@ -1,0 +1,148 @@
+# enchant, Java 1.21.8, official server, 2026-12-23
+# "-" lines are known to answer differently here (docs/SERVER.md).
+> tp @s 0.5 -60 0.5
+< {translate:"commands.teleport.success.location.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{"":"0.500000"},{"":"-60.000000"},{"":"0.500000"}]}
+> clear @s
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> enchant @s sharpness
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed.itemless",with:["alice"]}],text:""}
+> give @s diamond_sword
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hover_event:{action:"show_item",count:1,id:"minecraft:diamond_sword"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond_sword"}],text:""}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> give @s stone
+< {translate:"commands.give.success.single",with:[{"":1},{color:"white",hover_event:{action:"show_item",count:1,id:"minecraft:stone"},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.stone"}],text:""}]},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+. 3
+> enchant @s sharpness
+= 1 1
+< {translate:"commands.enchant.success.single",with:[{color:"gray",extra:[{"":" "},{translate:"enchantment.level.1"}],translate:"enchantment.minecraft.sharpness"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s SelectedItem
+= 1 3
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:enchantments"},{"":"\""}],text:"\""},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:sharpness"},{"":"\""}],text:"\""},{"":": "},{color:"gold",text:"1"},{"":"}"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond_sword"},{"":"\""},{"":"}"}],text:""}]}
+> enchant @s sharpness 2
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed.incompatible",with:["Diamond Sword"]}],text:""}
+> enchant @s smite
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed.incompatible",with:["Diamond Sword"]}],text:""}
+> enchant @s sharpness 6
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed.level",with:[6,5]}],text:""}
+> enchant @s sharpness 5
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed.incompatible",with:["Diamond Sword"]}],text:""}
+> enchant @s minecraft:efficiency 1
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed.incompatible",with:["Diamond Sword"]}],text:""}
+> enchant @s unbreaking 0
+= 1 1
+< {translate:"commands.enchant.success.single",with:[{color:"gray",extra:[{"":" "},{translate:"enchantment.level.0"}],translate:"enchantment.minecraft.unbreaking"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> enchant @s unbreaking 3
+= 1 1
+< {translate:"commands.enchant.success.single",with:[{color:"gray",extra:[{"":" "},{translate:"enchantment.level.3"}],translate:"enchantment.minecraft.unbreaking"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> enchant @s mending
+= 1 1
+< {translate:"commands.enchant.success.single",with:[{color:"gray",translate:"enchantment.minecraft.mending"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> data get entity @s SelectedItem.components
+= 1 1
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:enchantments"},{"":"\""}],text:"\""},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:sharpness"},{"":"\""}],text:"\""},{"":": "},{color:"gold",text:"1"},{"":", "},{extra:[{color:"aqua",text:"minecraft:mending"},{"":"\""}],text:"\""},{"":": "},{color:"gold",text:"1"},{"":", "},{extra:[{color:"aqua",text:"minecraft:unbreaking"},{"":"\""}],text:"\""},{"":": "},{color:"gold",text:"3"},{"":"}"},{"":"}"}],text:""}]}
+> summon zombie 3.5 -60 3.5 {NoAI:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie,x=3.5,y=-60,z=3.5] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon zombie 5.5 -60 3.5 {NoAI:1b}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie,x=5.5,y=-60,z=3.5] add z
+< {translate:"commands.tag.add.success.single",with:[{"":"z"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> tag @n[type=zombie,x=5.5,y=-60,z=3.5] add e
+< {translate:"commands.tag.add.success.single",with:[{"":"e"},{hover_event:{action:"show_entity",id:"minecraft:zombie",name:{translate:"entity.minecraft.zombie"},uuid:U},insertion:U,translate:"entity.minecraft.zombie"}]}
+> summon item 7.5 -60 3.5 {Item:{id:"stone",count:1},Age:-32768,PickupDelay:32767}
+< {translate:"commands.summon.success",with:[{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
+> tag @n[type=item,x=7.5,y=-60,z=3.5] add i
+< {translate:"commands.tag.add.success.single",with:[{"":"i"},{hover_event:{action:"show_entity",id:"minecraft:item",name:{translate:"block.minecraft.stone"},uuid:U},insertion:U,translate:"block.minecraft.stone"}]}
+> enchant @e[tag=z] knockback 2
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed"}],text:""}
+> data get entity @e[tag=z,limit=1,tag=!e] equipment.mainhand
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["equipment"]}],text:""}
+> data get entity @e[tag=z,limit=1,tag=!e] HandItems[0]
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["HandItems"]}],text:""}
+> enchant @e[tag=e] knockback
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed.itemless",with:["Zombie"]}],text:""}
+> enchant @e[tag=e,limit=1] knockback
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed.itemless",with:["Zombie"]}],text:""}
+> enchant @e[tag=i,limit=1] knockback
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed.entity",with:["Stone"]}],text:""}
+> enchant @e[tag=i] knockback
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed.entity",with:["Stone"]}],text:""}
+> enchant @e[tag=nope] knockback
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> enchant nobody knockback
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> enchant @e[type=!player] looting
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed"}],text:""}
+> enchant @e looting
+= 1 1
+< {translate:"commands.enchant.success.multiple",with:[{color:"gray",extra:[{"":" "},{translate:"enchantment.level.1"}],translate:"enchantment.minecraft.looting"},{"":4}]}
+> item replace entity @s weapon with bow
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",count:1,id:"minecraft:bow"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.bow"}],text:""}]}]}
+> enchant @s power 5
+= 1 1
+< {translate:"commands.enchant.success.single",with:[{color:"gray",extra:[{"":" "},{translate:"enchantment.level.5"}],translate:"enchantment.minecraft.power"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> enchant @s infinity
+= 1 1
+< {translate:"commands.enchant.success.single",with:[{color:"gray",translate:"enchantment.minecraft.infinity"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> enchant @s mending
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed.incompatible",with:["Bow"]}],text:""}
+> item replace entity @s weapon with book
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",count:1,id:"minecraft:book"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.book"}],text:""}]}]}
+> enchant @s sharpness
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed.incompatible",with:["Book"]}],text:""}
+- item replace entity @s weapon with enchanted_book
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"yellow",hover_event:{action:"show_item",count:1,id:"minecraft:enchanted_book"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.enchanted_book"}],text:""}]}]}
+> enchant @s sharpness
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed.incompatible",with:["Enchanted Book"]}],text:""}
+> item replace entity @s weapon with stone
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",count:1,id:"minecraft:stone"},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.stone"}],text:""}]}]}
+> enchant @s sharpness
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed.incompatible",with:["Stone"]}],text:""}
+> item replace entity @s weapon with carved_pumpkin
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",count:1,id:"minecraft:carved_pumpkin"},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.carved_pumpkin"}],text:""}]}]}
+> enchant @s binding_curse
+= 1 1
+< {translate:"commands.enchant.success.single",with:[{color:"red",translate:"enchantment.minecraft.binding_curse"},{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"}]}
+> enchant @s protection
+= 0 0
+< {color:"red",extra:[{translate:"commands.enchant.failed.incompatible",with:["Carved Pumpkin"]}],text:""}
+> enchant
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/enchant"},color:"gray",extra:[{"":"enchant"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> enchant @s
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/enchant @s"},color:"gray",extra:[{"":"enchant @s"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> enchant @s nope
+< {color:"red",extra:[{translate:"argument.resource.not_found",with:["minecraft:nope","minecraft:enchantment"]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/enchant @s nope"},color:"gray",extra:[{"":"..."},{"":"nt @s nope"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> enchant @s sharpness -1
+< {color:"red",extra:[{translate:"argument.integer.low",with:[0,-1]}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/enchant @s sharpness -1"},color:"gray",extra:[{"":"..."},{"":"sharpness "},{color:"red",text:"-1",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> enchant @s sharpness x
+< {color:"red",extra:[{translate:"parsing.int.expected"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/enchant @s sharpness x"},color:"gray",extra:[{"":"..."},{"":"sharpness "},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> enchant @s sharpness 1 2
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{click_event:{action:"suggest_command",command:"/enchant @s sharpness 1 2"},color:"gray",extra:[{"":"..."},{"":"arpness 1 "},{color:"red",text:"2",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> enchant @s sharpness 256
+< {color:"red",extra:[{translate:"commands.enchant.failed.level",with:[256,5]}],text:""}

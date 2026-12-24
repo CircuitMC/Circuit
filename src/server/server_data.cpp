@@ -1907,4 +1907,9 @@ std::expected<std::string, std::string> data_report(const contracts::VersionBund
     return std::format("experimental feature minecraft:{} (data inspection only)\n", experiment) + describe(*data);
 }
 
+std::span<const std::string_view> point_of_interest_names(std::int32_t protocol) noexcept {
+    if (protocol == 769) return points_769;
+    return points_772;
+}
+
 } // namespace circuit::server

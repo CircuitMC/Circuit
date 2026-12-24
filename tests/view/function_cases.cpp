@@ -623,8 +623,11 @@ CIRCUIT_TEST("player conditions cannot invert invalid syntax, uncertain location
                           "execute at @a[sort=random] run setblock 1 2 3 stone", "execute at @s run", "execute at",
                           "execute unless entity @e", "execute unless entity @a[limit=0]",
                           "execute positioned 1 2 3 unless entity @s[distance=bad]",
-                          "execute if entity @s[name=offline] at @e run setblock 1 2 3 stone"})
+                          "execute if entity @s[name=offline] at @e[bad=1] run setblock 1 2 3 stone"})
             require(!invoke(line), line);
+        // Official servers read the rest and run it for nobody (tests/fixtures/commands/empt-*.txt).
+        require(invoke("execute if entity @s[name=offline] at @e run setblock 1 2 3 stone").value().reply == Reply::skipped &&
+                h.queue.next_admission() == next, "no source is left to ask for entities");
         require(invoke("execute positioned 1 2 3 unless entity @s[distance=1]").value().reply == Reply::passed,
                 "an explicit origin is now precise enough for distance tests");
         source.moving = true;
@@ -1574,7 +1577,7 @@ CIRCUIT_TEST("function score selectors observe earlier writes without exposing t
     pack.add("second", "execute if score @s[scores={S=3}] S matches 3 run scoreboard players add @s S 1\n"
                        "execute if entity @a[scores={S=4}] run scoreboard players add @a[scores={S=4}] S 2\n"
                        "scoreboard players get @p[scores={S=6}] S\n");
-    pack.add("bad", "scoreboard players set bob S 2\nscoreboard players add @a[scores={S=1,S=2}] S 1\n");
+    pack.add("bad", "scoreboard players set bob S 2\nscoreboard players add @a[scores={S=1,S}] S 1\n");
     pack.add("late", "setblock 1 2 3 stone\nscoreboard players reset @a[scores={S=10}]\n");
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto data = pack.load(version, portal_rules);

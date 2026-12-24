@@ -117,8 +117,8 @@ std::expected<Request, Tag> parse_request(std::string_view input, std::size_t& c
 }
 } // namespace
 
-void Sessions::forceload_command(const Player& sender, std::string_view input, net::Outbox& out) {
-    const auto level = sender.dimension;
+void Sessions::forceload_command(const Player& sender, contracts::DimensionId level, contracts::Vec3 origin,
+                                 std::string_view input, net::Outbox& out) {
     const auto world = dimension_name(level);
     auto& forced = forced_.at(std::to_underlying(level));
     auto& save = save_forced_chunks_.at(std::to_underlying(level));
@@ -126,7 +126,7 @@ void Sessions::forceload_command(const Player& sender, std::string_view input, n
     const auto fail = [&](Tag error) { send(red_line(std::move(error))); };
     const auto unavailable = [](std::string reason) { return protocol::nbt::colored_text(std::move(reason), "red"); };
     auto cursor = std::string_view("forceload").size();
-    auto request = parse_request(input, cursor, sender.position);
+    auto request = parse_request(input, cursor, origin);
     if (!request) {
         fail(std::move(request.error()));
         return send(context(input, cursor, bundle_.protocol >= 770, ""));

@@ -25,6 +25,7 @@
 #include "warden_brain.hpp"
 #include "trident_damage.hpp"
 #include "animal_environment.hpp"
+#include "creature_defense.hpp"
 #include "cauldron_contact.hpp"
 #include "entity_turn.hpp"
 #include "animal_attacker.hpp"
@@ -2077,6 +2078,71 @@ void conduit_hit(RuleContext& ctx, EntityId id) {
 
 void lava_hurt(RuleContext& ctx, EntityId id) {
     expose(ctx, id, TraceKind::animal_lava_hurt, 4.f, true);
+}
+
+std::optional<NamedWound> named_wound(std::string_view type) noexcept {
+    using contracts::animal_arrow_event::Environment;
+    if (type == "minecraft:on_fire") return NamedWound{TraceKind::animal_arrow_burn, 0, true};
+    if (type == "minecraft:lava") return NamedWound{TraceKind::animal_lava_hurt, 0, true};
+    if (type == "minecraft:magic") return NamedWound{TraceKind::animal_magic_hurt};
+    if (type == "minecraft:wither") return NamedWound{TraceKind::animal_magic_hurt, contracts::animal_arrow_event::wither};
+    constexpr std::pair<std::string_view, Environment> causes[]{
+        {"minecraft:generic", Environment::generic}, {"minecraft:drown", Environment::drown},
+        {"minecraft:in_wall", Environment::in_wall}, {"minecraft:cactus", Environment::cactus},
+        {"minecraft:hot_floor", Environment::hot_floor}, {"minecraft:in_fire", Environment::in_fire},
+        {"minecraft:campfire", Environment::campfire}, {"minecraft:freeze", Environment::freeze},
+        {"minecraft:sweet_berry_bush", Environment::sweet_berry_bush},
+        {"minecraft:lightning_bolt", Environment::lightning_bolt}};
+    for (const auto& [name, cause] : causes)
+        if (name == type)
+            return NamedWound{TraceKind::animal_environment_hurt, contracts::animal_arrow_event::environment_flags(cause),
+                              cause == Environment::in_fire || cause == Environment::campfire || cause == Environment::hot_floor};
+    // The type itself travels above the flags until the wound is recorded.
+    if (const auto harm = player::harm_of(type))
+        return NamedWound{TraceKind::animal_environment_hurt, contracts::animal_arrow_event::environment_flags(Environment::named) |
+                              static_cast<std::uint32_t>(*harm) << 24, living::fiery(*harm)};
+    return {};
+}
+
+bool woundable(const Entity& e) noexcept {
+    if (e.kind == EntityKind::armor_stand) return false;
+    return e.kind == EntityKind::endermite || e.has_ground_body() || e.undead_family() || e.fish_family() || animal_species(e.kind);
+}
+
+bool vulnerable(RuleContext& ctx, const Entity& e, const NamedWound& wound, float amount) {
+    if (amount <= 0) return false;
+    if (wound.heat) {
+        if (immune_to_fire(e.kind)) return false;
+        static const auto immune = effects::id("fire_resistance").value();
+        const auto& list = e.animal_effects();
+        if (std::ranges::find(list, immune, &effects::Effect::id) != list.end()) return false;
+    }
+    if (e.fish_family()) {
+        const auto& f = e.fish();
+        return f.health && !f.invulnerable && !(f.hurt_time && amount <= f.last_hit);
+    }
+    if (e.undead_family() || e.has_ground_body())
+        if (detail::contact_defense(ctx.data(), e, wound.kind, wound.source).immune) return false;
+    if (e.has_ground_body()) {
+        const auto& c = e.hostile_mob();
+        return c.health && !c.invulnerable && !(e.kind == EntityKind::warden && e.mob().warden.read().buried()) &&
+               !(c.protected_hit() && amount <= c.activity.last_hit);
+    }
+    if (e.undead_family()) {
+        const auto& u = e.undead();
+        return u.health && !(u.protected_hit() && amount <= u.activity.last_hit);
+    }
+    const bool mite = e.kind == EntityKind::endermite;
+    if (!(mite ? e.endermite().health : e.animal_health())) return false;
+    if (!mite && e.animal().snow_contact) return true;
+    const auto window = mite ? e.endermite().hurt_time : e.animal().injury.hurt_time;
+    const auto prior = window ? detail::prior_impact(e) : 0.f;
+    return !window || (prior && prior < amount);
+}
+
+void wound(RuleContext& ctx, EntityId id, const NamedWound& wound, float amount) {
+    if (ctx.peek_entity(id)->fish_family()) detail::expose_fish(ctx, id, wound.kind, amount, wound.source);
+    else expose(ctx, id, wound.kind, amount, wound.heat, wound.source);
 }
 
 namespace {
