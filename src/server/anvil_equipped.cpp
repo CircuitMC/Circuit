@@ -2,7 +2,7 @@
 #include "anvil_equipped.hpp"
 #include "anvil_actor_body.hpp"
 #include "anvil_tags.hpp"
-#include <circuit/gameplay/rules.hpp>
+#include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
 
 namespace circuit::server::anvil::equipped {

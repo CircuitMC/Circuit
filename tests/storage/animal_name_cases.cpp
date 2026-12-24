@@ -2328,6 +2328,42 @@ CIRCUIT_TEST("native raiders retain combat clocks separately from imported raid 
     }
 }
 
+CIRCUIT_TEST("a raider keeps the pause between its shots under marker 301, and records without it still open") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (auto kind : {EntityKind::pillager, EntityKind::illusioner}) {
+        auto cp = snapshot(version, EntityKind::endermite);
+        auto& level = cp.state.level(ow);
+        auto& e = level.entities.front();
+        e.set_kind(kind);
+        auto& a = e.mob().edit_equipped();
+        const auto inner = static_cast<std::byte>(239 + std::to_underlying(kind) - std::to_underlying(EntityKind::pillager));
+        // Worlds saved before the marker hold no pause.
+        const auto plain = storage::encode_checkpoint(cp), column = encode_column(level, 55);
+        require(plain.at(10) == std::byte{0} && plain.at(11) == inner && column.at(11) == inner &&
+                storage::decode_checkpoint(plain) == cp && decode_column(column, home, 55) == level, "the earlier layout");
+        const auto before = digest(cp.state);
+        for (const std::uint8_t pause : {1, 20, 40}) {
+            a.shot_delay = pause;
+            const auto full = storage::encode_checkpoint(cp);
+            auto row = encode_column(level, 55);
+            require(full.at(10) == std::byte{1} && full.at(11) == std::byte{45} && full.at(15) == inner &&
+                    row.size() == column.size() + 5 && row.at(11) == std::byte{45},
+                    "a marker and one byte");
+            require(storage::decode_checkpoint(full) == cp && decode_column(row, home, 55) == level && digest(cp.state) != before,
+                    "the pause outlives a restart");
+            row.erase(row.begin() + 8, row.begin() + 12);
+            require(!decode_column(row, home, 55), "a pause needs its marker");
+        }
+        auto empty = column;
+        empty.insert(empty.begin() + 8, {std::byte{0}, std::byte{0}, std::byte{1}, std::byte{45}});
+        require(!decode_column(empty, home, 55), "the marker needs a pause");
+        cp.rules_id = player_rules;
+        require(!saving_format(cp), "raiders belong to v15");
+        cp.rules_id = portal_rules;
+        a.shot_delay = 0;
+        require(storage::encode_checkpoint(cp) == plain, "without a pause the bytes stay as they were");
+    }
+}
+
 CIRCUIT_TEST("native happy ghasts keep four ordered seats, flight state and a release boundary") {
     namespace riding = circuit::gameplay::detail::mounts;
     namespace boats = circuit::gameplay::detail::boats;

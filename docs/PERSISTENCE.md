@@ -982,7 +982,9 @@ Marker 298 selects the kind of the portal a body touched last: one byte after th
 
 Marker 299 selects the zombie siege of the night: the spot, the attempts to come (at most 20), the ticks before the next one (at most 2) and a stage, 1 for a siege decided at midnight that no village has met yet and 2 for one that began. A siege that is over keeps the marker until daylight.
 
-All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 299, 298, 297, 295, 294.
+Marker 301 selects the pause between the shots of pillagers and illusioners: one byte of ticks (up to 40) for each of them, at the place where a piglin always has it. A world saved before the marker opens without a pause.
+
+All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 301, 299, 298, 297, 295, 294.
 
 Replay tag 303 records one world operation: an id byte from the list in `include/circuit/contracts/world_operation.hpp`, its arguments and the destinations of `execute store`. It holds inputs only. A clone or a biome fill records its corners and filters, never the copied blocks, and random draws come from the engine's sequences. Readers refuse an unknown id and any rule set before v15.
 
@@ -1159,6 +1161,7 @@ Anvil export rejects a separate head angle, a live damage protection window and 
 | Projectiles | Under v15, supported firework rockets, arrows, tridents and ownerless thrown items as described under [Saved projectiles](#saved-projectiles) |
 | Farm animals | Stationary and imported mobile cows, chickens, sheep and unsaddled pigs in the v15 Overworld profile above |
 | Endermites | Complete Overworld records under v15 with the fields and restrictions described above |
+| Creatures outside the build limits | Kept at their height, from 131,072 blocks below the floor to 4,096 above the ceiling, the range that a checkpoint restores. The official servers of both versions keep 44 kinds of entity 10 blocks above the ceiling and 6 below the floor through a save and a restart |
 | Scheduled ticks | Block and fluid ticks of blocks with rules of their own, lava's fluid ticks among them, and the block ticks of falling blocks, sugar cane, cacti, vines, dripleaves, farmland, fire, frosted ice and leaves, with their delay and priority |
 | Level data | Time, day time, difficulty (`Difficulty`, normal when absent; the server sets its configured difficulty at every start, as the official dedicated server does), weather (flags and timers; the levels follow the flags, as when the official servers load a world), game rules (rules the version lacks, or has only with experiments, are ignored with a note; invalid values are refused), seed, spawn point and level name. An exported world holds every rule of the version; the official 1.21.8 server read the day time and rules of one |
 | Random ticks | The official servers do not save the state used to select random-tick positions. Imports with terrain start it at zero |
