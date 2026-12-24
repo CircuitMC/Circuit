@@ -1010,7 +1010,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 } else if (const auto* op = std::get_if<SetDifficulty>(&update.value)) {
                     if (update.admission && config_.hardcore) {
                         // In effect before the tick reads it.
-                        if (op->difficulty != max_difficulty) commands_.admit(SetDifficulty{max_difficulty}).value();
+                        if (op->difficulty != max_difficulty) harden();
                     } else if (update.admission) {
                         difficulty_ = op->difficulty;
                         broadcast(difficulty_packet(), out);

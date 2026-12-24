@@ -389,6 +389,8 @@ private:
     mutable std::uint64_t selections_{};
     bool request_respawn(Player&, const runtime::Engine&);
     void raise_guards(const runtime::Engine&);
+    void harden();
+    bool softened_{};
     std::optional<contracts::Tick> guards_raised_{};
     bool avatar_action(Player&, const server::Intent&, net::Outbox&, const runtime::Engine&);
     void spyglass_sound(const Player&, bool opening, net::Outbox&);

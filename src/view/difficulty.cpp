@@ -12,6 +12,12 @@ net::Bytes Sessions::difficulty_packet() const {
     return out.u8(difficulty_.value()).boolean(false).take();
 }
 
+// Takes back what a function or a command block did to a hardcore world. With
+// a full queue the next tick tries again.
+void Sessions::harden() {
+    softened_ = !commands_.admit(contracts::SetDifficulty{contracts::max_difficulty});
+}
+
 void Sessions::difficulty_command(const Player& sender, std::string_view input, net::Outbox& out) {
     using namespace command_feedback;
     auto cursor = std::string_view("difficulty").size();

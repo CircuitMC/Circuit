@@ -1196,8 +1196,7 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
             spawn_radius_ = gameplay::game_rule_value(bundle_, game_rules_, "spawnRadius");
         if (config_.hardcore) {
             // Functions and command blocks set the world itself.
-            if (commands.difficulty && commands.difficulty != max_difficulty && commands_.can_admit(1))
-                commands_.admit(SetDifficulty{max_difficulty}).value();
+            if (commands.difficulty && commands.difficulty != max_difficulty) harden();
         } else if (commands.difficulty && difficulty_ != commands.difficulty) {
             difficulty_ = commands.difficulty;
             broadcast(difficulty_packet(), out);

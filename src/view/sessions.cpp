@@ -179,6 +179,7 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
         group.push_back(CloseContainer{p.key(), position, velocity, true, w ? w->location() : std::nullopt});
         if (bundle_.rules->id == portal_rules) group.push_back(PlayerStatistic{p.key(), StatisticAction::leave});
     }
+    if (const auto& avatar = clients_.at(id).avatar; avatar && avatar->retiring) group.push_back(PlayerMode{p.key(), 3});
     group.push_back(RemoveTicket{p.ticket});
     group.push_back(RemoveTicket{p.ticket + 1});
     group.push_back(PlayerPresence{key(p), {}, false, false});
@@ -342,7 +343,6 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         }
         latest_[slot] = id.generation;
     }
-    latest_[slot] = id.generation;
     const auto& identity = request.identity;
     if (config_.verified_only && !identity.verified) {
         out.kick(id, "Unverified player profile");
@@ -367,7 +367,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     // the session it replaces, and every departure that still waits for room.
     const bool named = avatars() && config_.command_blocks && bundle_.rules->id == portal_rules;
     const auto arrival = (avatars() ? 4u : 2u) + named;
-    const auto departure = duplicate == online_.end() ? 0u : bundle_.rules->id == portal_rules ? 5u : 4u;
+    const auto departure = duplicate == online_.end() ? 0u : bundle_.rules->id == portal_rules ? 5u + config_.hardcore : 4u;
     if (!releases_.empty() || !commands_.can_admit(arrival + departure)) {
         out.kick(id, "The server is busy");
         return;
@@ -1209,20 +1209,9 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             send_settings(p, c.live_settings, out);
             // Respawn can discard the client chunk cache even at the same center.
             view_.resend_chunks(id);
-            // A hardcore world takes players back as spectators, right after
-            // the return in their own mode.
-            if (fallen && config_.hardcore && commands_.can_admit(2)) {
-                if (avatar.game_mode != 3) {
-                    commands_.admit(PlayerMode{p.key(), 3}, p.dimension).value();
-                    publish_mode(p, 3, out);
-                }
-                if (rule_set("spectatorsGenerateChunks")) {
-                    const SetGameRule rule{"spectatorsGenerateChunks", 0};
-                    commands_.admit(rule).value();
-                    gameplay::set_game_rule(bundle_, game_rules_, rule);
-                }
-            }
+            c.avatar->retiring |= fallen && config_.hardcore;
         }
+        if (c.avatar->retiring && !avatar.living.dead) retire(p, avatar.game_mode, out);
         if (const auto from = std::exchange(c.avatar->fruit_origin, {})) {
             const auto particle = wire_.entity_event(p.number, 46);
             out.send(id, particle);

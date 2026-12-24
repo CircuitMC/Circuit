@@ -1036,6 +1036,7 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
         }
     }
     prepare_border();
+    if (softened_) harden();
     prepare_tick();
 }
 

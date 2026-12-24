@@ -125,6 +125,23 @@ CIRCUIT_TEST("a player who died in a hardcore world returns as a spectator") {
         }
 }
 
+CIRCUIT_TEST("a full queue only delays the end of a hardcore life") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        Hard h(version, true);
+        h.tick({PlayerHurt{player, 100, static_cast<std::uint8_t>(Harm::kill)}});
+        h.send(h.play("client_command").varint(0));
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.sessions.prepare_tick(*h.engine);
+        h.engine->advance(h.queue.drain());
+        while (h.queue.can_admit(1)) h.queue.admit(SetDayTime{1000}).value();
+        h.sessions.publish(*h.engine, h.out);
+        require(!h.engine->player(player)->avatar->living.dead && h.engine->player(player)->avatar->game_mode == 0, "back, without room for more");
+        h.tick();
+        h.tick();
+        require(h.engine->player(player)->avatar->game_mode == 3, "a spectator as soon as there is room");
+    }
+}
+
 CIRCUIT_TEST("a hardcore world needs the hard setting") {
     const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);
     CommandQueue queue;
