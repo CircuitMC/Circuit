@@ -77,6 +77,18 @@ inline evidence::Fixture read_fixture(const std::filesystem::path& path) {
     return *f;
 }
 
+// The biome a scenario sets for its whole area with one `fillbiome` at the
+// start, taken out of its actions; the harness's world is the void otherwise.
+inline std::string take_biome(evidence::Fixture& f) {
+    std::string biome = "minecraft:the_void";
+    std::erase_if(f.actions, [&](const evidence::Action& a) {
+        if (!a.command.starts_with("fillbiome ")) return false;
+        biome = a.command.substr(a.command.rfind(' ') + 1);
+        return true;
+    });
+    return biome;
+}
+
 inline bool rolls_loot(const evidence::Fixture& f) { return std::ranges::find(f.mechanisms, "loot") != f.mechanisms.end(); }
 
 } // namespace circuit::test

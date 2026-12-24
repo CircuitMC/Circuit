@@ -1,0 +1,569 @@
+circuit-trace 2
+title Bone meal on azalea
+game-version 1.21.4
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.4
+mechanisms bone_meal plants
+area 0 0 0 31 40 31
+ticks 16
+changes ordered
+entities observed
+rng observed
+
+at 0 set 10 0 10 minecraft:dirt
+at 0 set 10 0 11 minecraft:dirt
+at 0 set 10 0 12 minecraft:dirt
+at 0 set 10 0 13 minecraft:dirt
+at 0 set 10 0 14 minecraft:dirt
+at 0 set 10 0 15 minecraft:dirt
+at 0 set 10 0 16 minecraft:dirt
+at 0 set 10 0 17 minecraft:dirt
+at 0 set 10 0 18 minecraft:dirt
+at 0 set 10 0 19 minecraft:dirt
+at 0 set 10 0 20 minecraft:dirt
+at 0 set 10 0 21 minecraft:dirt
+at 0 set 11 0 10 minecraft:dirt
+at 0 set 11 0 11 minecraft:dirt
+at 0 set 11 0 12 minecraft:dirt
+at 0 set 11 0 13 minecraft:dirt
+at 0 set 11 0 14 minecraft:dirt
+at 0 set 11 0 15 minecraft:dirt
+at 0 set 11 0 16 minecraft:dirt
+at 0 set 11 0 17 minecraft:dirt
+at 0 set 11 0 18 minecraft:dirt
+at 0 set 11 0 19 minecraft:dirt
+at 0 set 11 0 20 minecraft:dirt
+at 0 set 11 0 21 minecraft:dirt
+at 0 set 12 0 10 minecraft:dirt
+at 0 set 12 0 11 minecraft:dirt
+at 0 set 12 0 12 minecraft:dirt
+at 0 set 12 0 13 minecraft:dirt
+at 0 set 12 0 14 minecraft:dirt
+at 0 set 12 0 15 minecraft:dirt
+at 0 set 12 0 16 minecraft:dirt
+at 0 set 12 0 17 minecraft:dirt
+at 0 set 12 0 18 minecraft:dirt
+at 0 set 12 0 19 minecraft:dirt
+at 0 set 12 0 20 minecraft:dirt
+at 0 set 12 0 21 minecraft:dirt
+at 0 set 13 0 10 minecraft:dirt
+at 0 set 13 0 11 minecraft:dirt
+at 0 set 13 0 12 minecraft:dirt
+at 0 set 13 0 13 minecraft:dirt
+at 0 set 13 0 14 minecraft:dirt
+at 0 set 13 0 15 minecraft:dirt
+at 0 set 13 0 16 minecraft:dirt
+at 0 set 13 0 17 minecraft:dirt
+at 0 set 13 0 18 minecraft:dirt
+at 0 set 13 0 19 minecraft:dirt
+at 0 set 13 0 20 minecraft:dirt
+at 0 set 13 0 21 minecraft:dirt
+at 0 set 14 0 10 minecraft:dirt
+at 0 set 14 0 11 minecraft:dirt
+at 0 set 14 0 12 minecraft:dirt
+at 0 set 14 0 13 minecraft:dirt
+at 0 set 14 0 14 minecraft:dirt
+at 0 set 14 0 15 minecraft:dirt
+at 0 set 14 0 16 minecraft:dirt
+at 0 set 14 0 17 minecraft:dirt
+at 0 set 14 0 18 minecraft:dirt
+at 0 set 14 0 19 minecraft:dirt
+at 0 set 14 0 20 minecraft:dirt
+at 0 set 14 0 21 minecraft:dirt
+at 0 set 15 0 10 minecraft:dirt
+at 0 set 15 0 11 minecraft:dirt
+at 0 set 15 0 12 minecraft:dirt
+at 0 set 15 0 13 minecraft:dirt
+at 0 set 15 0 14 minecraft:dirt
+at 0 set 15 0 15 minecraft:dirt
+at 0 set 15 0 16 minecraft:dirt
+at 0 set 15 0 17 minecraft:dirt
+at 0 set 15 0 18 minecraft:dirt
+at 0 set 15 0 19 minecraft:dirt
+at 0 set 15 0 20 minecraft:dirt
+at 0 set 15 0 21 minecraft:dirt
+at 0 set 16 0 10 minecraft:dirt
+at 0 set 16 0 11 minecraft:dirt
+at 0 set 16 0 12 minecraft:dirt
+at 0 set 16 0 13 minecraft:dirt
+at 0 set 16 0 14 minecraft:dirt
+at 0 set 16 0 15 minecraft:dirt
+at 0 set 16 0 16 minecraft:dirt
+at 0 set 16 0 17 minecraft:dirt
+at 0 set 16 0 18 minecraft:dirt
+at 0 set 16 0 19 minecraft:dirt
+at 0 set 16 0 20 minecraft:dirt
+at 0 set 16 0 21 minecraft:dirt
+at 0 set 17 0 10 minecraft:dirt
+at 0 set 17 0 11 minecraft:dirt
+at 0 set 17 0 12 minecraft:dirt
+at 0 set 17 0 13 minecraft:dirt
+at 0 set 17 0 14 minecraft:dirt
+at 0 set 17 0 15 minecraft:dirt
+at 0 set 17 0 16 minecraft:dirt
+at 0 set 17 0 17 minecraft:dirt
+at 0 set 17 0 18 minecraft:dirt
+at 0 set 17 0 19 minecraft:dirt
+at 0 set 17 0 20 minecraft:dirt
+at 0 set 17 0 21 minecraft:dirt
+at 0 set 18 0 10 minecraft:dirt
+at 0 set 18 0 11 minecraft:dirt
+at 0 set 18 0 12 minecraft:dirt
+at 0 set 18 0 13 minecraft:dirt
+at 0 set 18 0 14 minecraft:dirt
+at 0 set 18 0 15 minecraft:dirt
+at 0 set 18 0 16 minecraft:dirt
+at 0 set 18 0 17 minecraft:dirt
+at 0 set 18 0 18 minecraft:dirt
+at 0 set 18 0 19 minecraft:dirt
+at 0 set 18 0 20 minecraft:dirt
+at 0 set 18 0 21 minecraft:dirt
+at 0 set 19 0 10 minecraft:dirt
+at 0 set 19 0 11 minecraft:dirt
+at 0 set 19 0 12 minecraft:dirt
+at 0 set 19 0 13 minecraft:dirt
+at 0 set 19 0 14 minecraft:dirt
+at 0 set 19 0 15 minecraft:dirt
+at 0 set 19 0 16 minecraft:dirt
+at 0 set 19 0 17 minecraft:dirt
+at 0 set 19 0 18 minecraft:dirt
+at 0 set 19 0 19 minecraft:dirt
+at 0 set 19 0 20 minecraft:dirt
+at 0 set 19 0 21 minecraft:dirt
+at 0 set 20 0 10 minecraft:dirt
+at 0 set 20 0 11 minecraft:dirt
+at 0 set 20 0 12 minecraft:dirt
+at 0 set 20 0 13 minecraft:dirt
+at 0 set 20 0 14 minecraft:dirt
+at 0 set 20 0 15 minecraft:dirt
+at 0 set 20 0 16 minecraft:dirt
+at 0 set 20 0 17 minecraft:dirt
+at 0 set 20 0 18 minecraft:dirt
+at 0 set 20 0 19 minecraft:dirt
+at 0 set 20 0 20 minecraft:dirt
+at 0 set 20 0 21 minecraft:dirt
+at 0 set 21 0 10 minecraft:dirt
+at 0 set 21 0 11 minecraft:dirt
+at 0 set 21 0 12 minecraft:dirt
+at 0 set 21 0 13 minecraft:dirt
+at 0 set 21 0 14 minecraft:dirt
+at 0 set 21 0 15 minecraft:dirt
+at 0 set 21 0 16 minecraft:dirt
+at 0 set 21 0 17 minecraft:dirt
+at 0 set 21 0 18 minecraft:dirt
+at 0 set 21 0 19 minecraft:dirt
+at 0 set 21 0 20 minecraft:dirt
+at 0 set 21 0 21 minecraft:dirt
+at 0 set 16 1 16 minecraft:azalea
+
+at 1 use-with 16 1 16 minecraft:bone_meal
+draws 1 commands level 1
+
+at 2 use-with 16 1 16 minecraft:bone_meal
+draws 2 commands level 1
+
+at 3 use-with 16 1 16 minecraft:bone_meal
+change 3 commands 16 1 16 minecraft:azalea minecraft:air
+change 3 commands 16 0 16 minecraft:dirt minecraft:rooted_dirt
+change 3 commands 16 1 16 minecraft:air minecraft:oak_log[axis=y]
+change 3 commands 16 2 16 minecraft:air minecraft:oak_log[axis=y]
+change 3 commands 16 3 16 minecraft:air minecraft:oak_log[axis=y]
+change 3 commands 16 4 16 minecraft:air minecraft:oak_log[axis=y]
+change 3 commands 16 5 17 minecraft:air minecraft:oak_log[axis=y]
+change 3 commands 16 6 18 minecraft:air minecraft:oak_log[axis=y]
+change 3 commands 16 7 18 minecraft:air minecraft:oak_log[axis=y]
+change 3 commands 16 7 19 minecraft:air minecraft:oak_log[axis=y]
+change 3 commands 16 7 20 minecraft:air minecraft:oak_log[axis=y]
+change 3 commands 16 5 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 4 17 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 4 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 3 14 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 5 18 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 5 15 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 5 15 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 5 16 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 4 17 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 4 17 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 4 17 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 5 14 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 3 15 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 4 17 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 3 15 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 4 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 4 15 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 3 15 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 5 17 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 3 17 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 3 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 4 18 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 3 15 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 4 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 5 15 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 5 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 4 15 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 4 14 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 5 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 4 14 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 3 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 4 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 4 15 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 4 17 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 5 15 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 5 18 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 4 18 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 5 17 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 6 17 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 4 19 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 5 18 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 5 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 5 17 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 6 19 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 4 18 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 5 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 5 15 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 5 15 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 6 17 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 5 19 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 4 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 6 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 4 17 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 6 17 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 4 15 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 4 17 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 6 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 6 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 6 19 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 5 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 5 18 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 5 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 4 19 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 7 18 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 6 18 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 6 18 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 6 17 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 5 20 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 6 19 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 5 17 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 6 20 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 7 17 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 6 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 7 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 5 18 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 6 17 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 5 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 5 19 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 7 17 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 6 18 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 7 17 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 6 20 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 7 19 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 7 20 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 6 16 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 6 19 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 7 18 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 5 19 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 7 18 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 5 17 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 5 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 5 18 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 7 19 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 6 20 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 8 18 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 7 20 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 8 18 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 8 16 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 8 19 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 8 18 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 7 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 6 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 8 19 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 8 17 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 7 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 7 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 6 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 8 19 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 7 18 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 7 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 6 19 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 7 17 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 6 20 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 7 19 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 7 18 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 8 19 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 7 17 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 8 16 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 6 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 7 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 7 17 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 8 20 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 7 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 8 20 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 8 21 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 7 21 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 8 17 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 6 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 8 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 7 18 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 8 17 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 8 17 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 7 19 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 8 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 6 21 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 6 20 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 8 20 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 6 18 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 6 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 7 20 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 6 21 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 8 20 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 7 19 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 7 19 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 7 20 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 8 19 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 7 19 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 8 21 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 7 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 7 18 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 6 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 8 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 6 20 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 7 21 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 6 19 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 7 21 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 6 19 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 7 22 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 8 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 7 20 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 7 21 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 15 7 21 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 8 22 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 6 22 minecraft:air minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 14 7 21 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 8 19 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 18 8 21 minecraft:air minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 17 7 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false]
+change 3 commands 16 8 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 16 4 15 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 15 4 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 16 6 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 15 6 18 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 16 8 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 16 8 20 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 16 4 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 17 4 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 16 6 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 17 6 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 16 6 20 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 16 7 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 15 7 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 16 5 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 15 5 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 15 7 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 17 7 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 15 3 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 15 7 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 16 5 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 17 5 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 17 7 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 16 7 21 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 17 7 20 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 commands 16 4 14 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 14 4 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 15 6 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 17 8 18 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 15 8 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 17 6 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 15 6 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 16 8 20 minecraft:flowering_azalea_leaves[distance=1,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 17 8 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 16 4 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 18 4 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 17 6 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 16 6 21 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 15 7 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 15 5 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 16 7 17 minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 14 7 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 17 7 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 15 7 19 minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 15 3 15 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 17 5 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 17 7 19 minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 15 7 21 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 17 5 18 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 16 5 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 17 7 21 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 16 8 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 15 4 15 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 16 6 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 15 8 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 16 8 19 minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 17 4 15 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 15 4 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 17 8 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 15 6 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 17 4 17 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 16 6 20 minecraft:flowering_azalea_leaves[distance=1,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 18 6 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 17 6 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 16 7 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 14 7 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 16 5 15 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 15 7 18 minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 14 3 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 14 7 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 15 3 16 minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 17 7 18 minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 15 7 20 minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 18 7 18 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 16 5 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 18 5 17 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 17 7 20 minecraft:flowering_azalea_leaves[distance=1,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 16 7 22 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 18 7 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 commands 14 8 18 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 15 4 14 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 14 8 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 14 6 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 18 6 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 17 8 20 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 15 4 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 17 4 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 18 6 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 17 6 21 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 14 7 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 16 5 14 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 14 5 16 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 15 7 17 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 14 3 15 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 17 7 17 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 18 7 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 14 7 21 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 17 3 15 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 18 5 18 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 17 3 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 15 8 17 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 14 4 15 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 15 6 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 16 8 17 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 17 8 17 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 15 8 19 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 15 4 15 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 14 4 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 17 8 19 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 15 8 21 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 14 6 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 15 6 20 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 18 8 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 16 4 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 18 4 17 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 17 6 20 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 18 6 20 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 15 7 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 15 5 15 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 16 7 16 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 14 7 18 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 17 7 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 14 3 16 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 14 7 20 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 17 5 15 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 15 5 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 18 7 18 minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 16 5 19 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 17 5 19 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 18 7 20 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 commands 17 4 19 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 18 6 20 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 15 8 16 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 14 6 16 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 15 8 17 minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 15 7 16 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 14 4 15 minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 15 5 15 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 17 8 17 minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 17 7 16 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 18 8 17 minecraft:flowering_azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 14 6 20 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 18 7 17 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 18 6 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 18 5 15 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 18 8 19 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 18 3 15 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 17 5 19 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 commands 18 8 16 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=5,persistent=false,waterlogged=false]
+change 3 commands 18 8 17 minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=5,persistent=false,waterlogged=false]
+change 3 commands 18 3 14 minecraft:azalea_leaves[distance=7,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=5,persistent=false,waterlogged=false]
+change 3 block_ticks 14 4 15 minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 block_ticks 14 7 17 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 block_ticks 14 8 18 minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 block_ticks 15 3 15 minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 block_ticks 15 3 16 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 block_ticks 15 5 15 minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 block_ticks 15 8 16 minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=5,persistent=false,waterlogged=false]
+change 3 block_ticks 16 5 20 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 block_ticks 16 8 17 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 block_ticks 16 8 20 minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 block_ticks 17 5 19 minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 block_ticks 17 8 17 minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 block_ticks 17 8 20 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 block_ticks 18 8 16 minecraft:azalea_leaves[distance=5,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=6,persistent=false,waterlogged=false]
+change 3 block_ticks 18 8 17 minecraft:flowering_azalea_leaves[distance=5,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 3 block_ticks 15 7 18 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 block_ticks 14 7 19 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 3 block_ticks 16 8 19 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 3 block_ticks 17 8 19 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 3 block_ticks 17 7 19 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+draws 3 commands level 2081
+
+at 4 use-with 16 1 16 minecraft:bone_meal
+change 4 block_ticks 15 4 15 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 4 block_ticks 14 3 15 minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 4 block_ticks 15 7 17 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 4 block_ticks 14 7 18 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 4 block_ticks 14 3 16 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 4 block_ticks 15 3 15 minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 4 block_ticks 15 8 17 minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 4 block_ticks 15 7 16 minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 4 block_ticks 16 5 19 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 4 block_ticks 16 6 20 minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 4 block_ticks 16 7 17 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 4 block_ticks 17 7 17 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 4 block_ticks 17 7 20 minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 4 block_ticks 18 8 16 minecraft:azalea_leaves[distance=6,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=5,persistent=false,waterlogged=false]
+change 4 block_ticks 18 7 17 minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 4 block_ticks 15 7 19 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+change 4 block_ticks 15 8 19 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 4 block_ticks 18 8 19 minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 4 block_ticks 17 7 18 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+
+at 5 use-with 16 1 16 minecraft:bone_meal
+change 5 block_ticks 14 7 17 minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 5 block_ticks 14 7 19 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 5 block_ticks 14 8 18 minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 5 block_ticks 14 3 15 minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 5 block_ticks 15 8 16 minecraft:flowering_azalea_leaves[distance=5,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=4,persistent=false,waterlogged=false]
+change 5 block_ticks 16 7 16 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 5 block_ticks 16 5 20 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 5 block_ticks 15 6 20 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 5 block_ticks 17 6 20 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 5 block_ticks 17 7 16 minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 5 block_ticks 18 7 20 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 5 block_ticks 18 7 18 minecraft:flowering_azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:flowering_azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 5 block_ticks 15 7 20 minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=1,persistent=false,waterlogged=false]
+
+at 6 use-with 16 1 16 minecraft:bone_meal
+change 6 block_ticks 14 7 20 minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=2,persistent=false,waterlogged=false]
+change 6 block_ticks 14 6 20 minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+change 6 block_ticks 18 6 20 minecraft:azalea_leaves[distance=4,persistent=false,waterlogged=false] minecraft:azalea_leaves[distance=3,persistent=false,waterlogged=false]
+
+at 7 use-with 16 1 16 minecraft:bone_meal
+
+at 8 use-with 16 1 16 minecraft:bone_meal
+
+at 9 use-with 16 1 16 minecraft:bone_meal
+
+at 10 use-with 16 1 16 minecraft:bone_meal
+
+at 11 use-with 16 1 16 minecraft:bone_meal
+
+at 12 use-with 16 1 16 minecraft:bone_meal
