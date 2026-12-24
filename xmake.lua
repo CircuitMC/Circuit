@@ -9,6 +9,12 @@ if is_mode("ubsan") then
     add_cxflags("-fno-sanitize-recover=all")
     add_ldflags("-fno-sanitize-recover=all")
 end
+-- Light optimization: the tests run several times faster than without any,
+-- and compiling takes no longer. Assertions stay on. A debugger that needs
+-- every variable wants `xmake f --full_symbols=y`, which turns it off.
+if is_mode("debug") and not has_config("full_symbols") then
+    set_optimize("fast")
+end
 set_warnings("allextra")
 set_policy("build.fence", true)
 

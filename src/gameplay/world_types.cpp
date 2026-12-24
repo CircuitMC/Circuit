@@ -5456,12 +5456,6 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
             return "entity stack";
         if (!it.rotation.finite()) return "item rotation";
         if (!it.portal.valid() || (it.portal.active() && !valid_velocity(e.velocity))) return "item portal state";
-        if (const auto source = it.portal.nether_entry) {
-            constexpr double reach = max_entity_speed + 2.;
-            if (!contracts::finite(e.position) || std::abs(e.position.x - source->x) > reach ||
-                std::abs(e.position.y - source->y) > reach || std::abs(e.position.z - source->z) > reach)
-                return "distant item portal contact";
-        }
         if (!valid_item_age(it.age)) return "entity age";
         // Both releases keep live drops with nonpositive Health. Damage, not
         // loading, performs the removal check. Both NBT counters are signed.

@@ -1269,6 +1269,7 @@ private:
         // The records of one command follow each other.
         [[nodiscard]] bool covers(const contracts::TraceRecord& e) const { return e.key.phase == phase && e.key.root == root; }
         std::optional<protocol::nbt::Tag> attacker{};
+        std::optional<contracts::Vec3> origin{}; // of a block's blast
     };
     std::optional<CommandWound> command_wound_{};
     // The same by victim, until its death is announced after the events.

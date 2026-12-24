@@ -232,6 +232,20 @@ int EntityView::crystal_number(ConnId id) const {
     return found != crystal_->viewers.end() ? found->second : -1;
 }
 
+void EntityView::spend(Target target) {
+    spent_ = {target, {}};
+    const auto found = subscribers_.find(target);
+    if (found == subscribers_.end()) return;
+    for (auto id : found->second)
+        if (auto n = network_id(id, target)) spent_.second.emplace(id, *n);
+}
+
+std::int32_t EntityView::blast_number(ConnId id, Target target) const {
+    if (spent_.first != target) return network_id(id, target).value_or(-1);
+    const auto known = spent_.second.find(id);
+    return known != spent_.second.end() ? known->second : -1;
+}
+
 std::optional<EntityView::Removal> EntityView::retire(Target target, net::Outbox& out, std::optional<ConnId> deferred) {
     forget_projectile(target);
     if (const auto hit = embedded_.find(target); hit != embedded_.end()) {
@@ -2125,6 +2139,8 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if ((impact || e.b == static_cast<std::uint64_t>(gameplay::RemovalReason::fell_out_of_world)) &&
                 bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current)
                 view_.animal_event({level, {e.a}}, out, animal_frames, 60);
+            if (e.b == static_cast<std::uint64_t>(gameplay::RemovalReason::exploded) && e.key.phase == Phase::entities &&
+                e.key.root == e.a) view_.spend({level, {e.a}});
             // Hoppers and orbs use the same removal reason. Only a full
             // item pickup with an owner slot change delays a packet.
             std::optional<ConnId> deferred;

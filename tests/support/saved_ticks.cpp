@@ -179,10 +179,12 @@ private:
     }
     void disturb() const {
         const char* only = std::getenv("CIRCUIT_DISTURBANCE");
-        const auto start = engine_->dump();
-        if (bundle_.rules->id != portal_rules || !start.entity_namespace || !unseen(start)) return;
+        const auto opening = engine_->dump();
+        if (bundle_.rules->id != portal_rules || !opening.entity_namespace || !unseen(opening)) return;
         for (const auto& event : test::disturbances()) {
             if (only && event.name.find(only) == std::string_view::npos) continue;
+            auto start = opening;
+            if (event.prepare) event.prepare(start);
             const auto place = std::format("from tick {} of {}", start.time, bundle_.id);
             std::string_view who = "the runtime";
             try {

@@ -101,6 +101,15 @@ CIRCUIT_TEST("mob armor and damage-tag protection match the two releases for the
         value.kind = enchantments::LevelValue::Kind::linear;
         value.a = value.b = 1.f;
         rule.protection.push_back({value, std::nullopt});
+        // Recorded: four pieces with Blast Protection I leave 0.4 of the push
+        // of a blast, four with IV nothing.
+        enchantments::LevelValue steady;
+        steady.kind = enchantments::LevelValue::Kind::linear;
+        steady.a = steady.b = .15f;
+        auto& footing = rule.attributes.emplace_back();
+        footing.attribute = attributes::Attribute::explosion_knockback_resistance;
+        footing.ids[static_cast<std::size_t>(equipment::Slot::head)] = "enchantment.blast_protection/head";
+        footing.amount = steady;
         enchantments::DamageRequirement flame;
         flame.tags.push_back({{"minecraft:in_fire"}, true});
         rule.protection.push_back({value, flame});
@@ -117,6 +126,8 @@ CIRCUIT_TEST("mob armor and damage-tag protection match the two releases for the
                 actor.mob().health = 16.f;
                 actor.mob().edit_equipped().profile.at(GearSlot::head) = helmet;
             }
+            require(std::abs(blast_footing(&data, actor) - .6) < 1e-6 && !blast_footing(nullptr, actor),
+                    "one piece with level IV takes 0.6 of the push");
             const auto check = [&](CreatureDefense defense, float expected) {
                 auto copy = actor;
                 const bool hit = copy.undead_family() ?

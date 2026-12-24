@@ -690,7 +690,8 @@ EntityId spawn_lightning(RuleContext& ctx, contracts::Vec3 position, bool summon
 void run_primed_tnt(RuleContext& ctx, EntityId id, Entity& e);
 
 // Explosions (explosion.cpp): one of `power` centered at `center`.
-void explode(RuleContext& ctx, contracts::Vec3 center, float power);
+// Primed TNT, already removed. `bomb` stands at the center of its blast.
+void explode(RuleContext& ctx, const Entity& bomb, float power);
 void explode_respawn_block(RuleContext& ctx, BlockPos source, bool flooded = false);
 void ignite_blast_cell(RuleContext& ctx, BlockPos pos);
 void crystal_fire(RuleContext&, BlockPos);
@@ -699,7 +700,7 @@ void run_ender_dragon(RuleContext&, EntityId, Entity&);
 contracts::Result<std::function<void()>> plan_end_crystal(RuleContext&, const contracts::PlayerUse&, BlockState);
 // Only for forces, in chunk section order and then by entry order.
 // Excludes stationary animals. Use entities_intersecting for read-only queries.
-std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids);
+std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids, bool animals = false);
 
 // What the water an entity's box touches does to it: whether it is in water,
 // how deep its bottom is, and the push of the currents (0.014 a time).
