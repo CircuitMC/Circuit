@@ -8,8 +8,8 @@
   "impl": "partial",
   "evidence": "compared",
   "deviations": [
-    "moving blocks push items differently (trace/item_piston_push)",
-    "entities of a reloaded chunk come back in coordinate order, not the official chunk-map order"
+    "entities of a reloaded chunk come back in coordinate order, not the official chunk-map order",
+    "an item that passes powder snow or a web between two of its places is not slowed after it"
   ],
   "cases": [
     "trace/item_chest_scatter",
@@ -30,7 +30,14 @@
     "trace/item_inside_block",
     "trace/item_inside_ways",
     "trace/item_inside_piston",
-    "trace/item_inside_thrown"
+    "trace/item_inside_thrown",
+    "machine/items_on_shapes",
+    "machine/items_into_shapes",
+    "machine/items_against_shapes",
+    "machine/offset_shapes",
+    "machine/low_floors",
+    "machine/boats_over_items",
+    "machine/arms_draw_back"
   ],
   "note": "Double-precision gravity, drag, collision with every state's collision boxes, bouncing, the resting rule, currents and buoyancy in water (water surfaces in single precision), damage from cacti, burning in fire, soul fire and lava and floating in lava (netherite), moving out of blocks (through the nearest face free of a full cube, at a speed from the item's own random, through blocks), identical with both official servers in the passing traces"
 }

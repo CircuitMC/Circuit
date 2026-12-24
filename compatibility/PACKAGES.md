@@ -154,7 +154,7 @@ Explosion damage and knockback on players, blast protection, shields against exp
 | `V13.farmland` Farmland, hydration and trampling | C5 | partial | partial | BL3 |
 | `V14.buttons_and_plates` Buttons, pressure plates, tripwire and targets | C4 | partial | partial | EF9, BL1 |
 | `V17.explosions` Explosions: affected blocks, resistance, fluids, drops, chain reactions, damage and knockback | C3 | partial | partial | — |
-| `V18.bedrock_breaking` Bedrock breaking | C6 | missing | missing | — |
+| `V18.bedrock_breaking` Bedrock breaking | C6 | partial | partial | — |
 
 ### EF6 Passengers and vehicles
 

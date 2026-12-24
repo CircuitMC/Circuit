@@ -4,7 +4,15 @@
   "packages": [
     "EF5"
   ],
-  "impl": "missing",
-  "evidence": "none",
-  "note": "The method documented in text for 1.21 (minecraft.wiki \"Tutorial:Breaking bedrock\", exploding piston) has a player place a piston while TNT explodes beside them, which needs player-timed placement and explosions that hurt players (C6); the headless-piston method is documented only in videos"
+  "impl": "partial",
+  "evidence": "compared",
+  "note": "A piston that has lost its head, and one replaced after its retraction was queued, clear the block before them as on both official servers, bedrock among them. The method documented in text for 1.21 (minecraft.wiki \"Tutorial:Breaking bedrock\", exploding piston) has a player place a piston while TNT explodes beside them",
+  "cases": [
+    "machine/headless_pistons",
+    "machine/bedrock_swap",
+    "machine/front_draws"
+  ],
+  "deviations": [
+    "the documented method with TNT and a player's placement in one tick has not been compared"
+  ]
 }

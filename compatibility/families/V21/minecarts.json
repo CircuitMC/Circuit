@@ -14,13 +14,23 @@
     "trace/minecart_rails",
     "trace/minecart_tracks",
     "trace/minecart_meeting",
-    "trace/minecart_meeting_more"
+    "trace/minecart_meeting_more",
+    "machine/cart_courses",
+    "machine/carts_meet",
+    "machine/carts_at_work",
+    "machine/carts_and_stands",
+    "machine/full_carts_meet",
+    "machine/c_minecart_ground@minecart_improvements",
+    "machine/c_minecart_meeting@minecart_improvements",
+    "machine/c_minecart_meeting_more@minecart_improvements",
+    "machine/c_minecart_water@minecart_improvements"
   ],
-  "note": "Empty minecarts (summoned) off rails — falling, the 0.4 (0.2 in water) speed limit, halving on the ground, 5% drag in the air, water as their last tick ended — and on rails: following the rail's line at up to 0.4 a tick, 4% drag, speeding up down slopes and slowing up them, turning through curves, stopped by blocks, braked by unpowered and boosted by powered powered rails; minecarts collide with each other's and boats' boxes and push each other by their yaw",
+  "note": "Minecarts of every kind off rails and on them: falling, the 0.4 (0.2 in water) speed limit, halving on the ground, 5% drag in the air, following the rail's line, slopes, curves, powered, detector and activator rails, blocks and line ends; carts with containers, a furnace, TNT and a hopper at work; carts push each other by their yaw, take creatures along and push those they do not take. With the minecart improvements they push on contact, step by step",
   "deviations": [
-    "a moving minecart picks up the boats it touches (riding is not modeled; it neither picks them up nor pushes them)",
+    "a moving minecart does not pick up boats",
     "yaw from an exact arctangent (the official servers use an approximation; only the push test reads it)",
-    "chest, hopper, furnace, TNT, spawner and command block minecarts",
-    "riders"
+    "a cart or armor stand in fire keeps no count of its burning between ticks",
+    "of three or more carts that touch at once, the order of the pushes can differ",
+    "with the minecart improvements the last bit of a position can differ after a curve"
   ]
 }

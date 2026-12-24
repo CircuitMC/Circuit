@@ -9,10 +9,12 @@
   "cases": [
     "trace/flying_engine",
     "trace/flying_engine_more",
-    "trace/honey_more"
+    "trace/honey_more",
+    "machine/push_over_edges"
   ],
   "deviations": [
-    "only two-way engine A and the vertical two-way slim engine are established; docks and larger machines are untested"
+    "only two-way engine A and the vertical two-way slim engine are established; docks and larger machines are untested",
+    "where an engine stops at the edge of the ticking columns can differ by a tick after a reload"
   ],
   "note": "Two documented engines fly in all six directions with cargo, across chunk edges and into obstacles, as both official servers do"
 }

@@ -10,10 +10,13 @@
   "cases": [
     "trace/daylight_basics",
     "trace/daylight_cycle",
-    "trace/daylight_more"
+    "trace/daylight_more",
+    "machine/sensor_breaks",
+    "machine/sensor_hears"
   ],
   "deviations": [
-    "sculk sensors, lightning rods and the other sensors are not modeled"
+    "steps, landings and swimming of living creatures are not offered to sculk sensors; armor stands are the only living bodies compared",
+    "calibrated sensors and lightning rods have not been compared as machines"
   ],
-  "note": "Daylight detectors, normal and inverted, set their output every 20 game ticks from the sky light in their cell, the time of day, rain and thunder; using one inverts it at once"
+  "note": "Daylight detectors, normal and inverted, set their output every 20 game ticks from the sky light in their cell, the time of day, rain and thunder; using one inverts it at once. Sculk sensors hear what blocks, machines, items, vehicles and falling bodies do, with the frequencies, delays and silences of both official servers"
 }

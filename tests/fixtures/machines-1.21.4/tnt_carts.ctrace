@@ -1,0 +1,2080 @@
+circuit-trace 2
+title TNT minecarts crash, fall, burn and are set off by activator rails
+game-version 1.21.4
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.4
+mechanisms vehicle tnt
+area 0 0 0 60 20 20
+ticks 120
+changes ordered
+entities observed
+rng observed
+
+at 0 set 0 0 0 minecraft:obsidian
+at 0 set 0 0 1 minecraft:obsidian
+at 0 set 0 0 2 minecraft:obsidian
+at 0 set 0 0 3 minecraft:obsidian
+at 0 set 0 0 4 minecraft:obsidian
+at 0 set 0 0 5 minecraft:obsidian
+at 0 set 0 0 6 minecraft:obsidian
+at 0 set 0 0 7 minecraft:obsidian
+at 0 set 0 0 8 minecraft:obsidian
+at 0 set 0 0 9 minecraft:obsidian
+at 0 set 0 0 10 minecraft:obsidian
+at 0 set 0 0 11 minecraft:obsidian
+at 0 set 0 0 12 minecraft:obsidian
+at 0 set 0 0 13 minecraft:obsidian
+at 0 set 0 0 14 minecraft:obsidian
+at 0 set 0 0 15 minecraft:obsidian
+at 0 set 0 0 16 minecraft:obsidian
+at 0 set 0 0 17 minecraft:obsidian
+at 0 set 0 0 18 minecraft:obsidian
+at 0 set 0 0 19 minecraft:obsidian
+at 0 set 0 0 20 minecraft:obsidian
+at 0 set 1 0 0 minecraft:obsidian
+at 0 set 1 0 1 minecraft:obsidian
+at 0 set 1 0 2 minecraft:obsidian
+at 0 set 1 0 3 minecraft:obsidian
+at 0 set 1 0 4 minecraft:obsidian
+at 0 set 1 0 5 minecraft:obsidian
+at 0 set 1 0 6 minecraft:obsidian
+at 0 set 1 0 7 minecraft:obsidian
+at 0 set 1 0 8 minecraft:obsidian
+at 0 set 1 0 9 minecraft:obsidian
+at 0 set 1 0 10 minecraft:obsidian
+at 0 set 1 0 11 minecraft:obsidian
+at 0 set 1 0 12 minecraft:obsidian
+at 0 set 1 0 13 minecraft:obsidian
+at 0 set 1 0 14 minecraft:obsidian
+at 0 set 1 0 15 minecraft:obsidian
+at 0 set 1 0 16 minecraft:obsidian
+at 0 set 1 0 17 minecraft:obsidian
+at 0 set 1 0 18 minecraft:obsidian
+at 0 set 1 0 19 minecraft:obsidian
+at 0 set 1 0 20 minecraft:obsidian
+at 0 set 2 0 0 minecraft:obsidian
+at 0 set 2 0 1 minecraft:obsidian
+at 0 set 2 0 2 minecraft:obsidian
+at 0 set 2 0 3 minecraft:obsidian
+at 0 set 2 0 4 minecraft:obsidian
+at 0 set 2 0 5 minecraft:obsidian
+at 0 set 2 0 6 minecraft:obsidian
+at 0 set 2 0 7 minecraft:obsidian
+at 0 set 2 0 8 minecraft:obsidian
+at 0 set 2 0 9 minecraft:obsidian
+at 0 set 2 0 10 minecraft:obsidian
+at 0 set 2 0 11 minecraft:obsidian
+at 0 set 2 0 12 minecraft:obsidian
+at 0 set 2 0 13 minecraft:obsidian
+at 0 set 2 0 14 minecraft:obsidian
+at 0 set 2 0 15 minecraft:obsidian
+at 0 set 2 0 16 minecraft:obsidian
+at 0 set 2 0 17 minecraft:obsidian
+at 0 set 2 0 18 minecraft:obsidian
+at 0 set 2 0 19 minecraft:obsidian
+at 0 set 2 0 20 minecraft:obsidian
+at 0 set 3 0 0 minecraft:obsidian
+at 0 set 3 0 1 minecraft:obsidian
+at 0 set 3 0 2 minecraft:obsidian
+at 0 set 3 0 3 minecraft:obsidian
+at 0 set 3 0 4 minecraft:obsidian
+at 0 set 3 0 5 minecraft:obsidian
+at 0 set 3 0 6 minecraft:obsidian
+at 0 set 3 0 7 minecraft:obsidian
+at 0 set 3 0 8 minecraft:obsidian
+at 0 set 3 0 9 minecraft:obsidian
+at 0 set 3 0 10 minecraft:obsidian
+at 0 set 3 0 11 minecraft:obsidian
+at 0 set 3 0 12 minecraft:obsidian
+at 0 set 3 0 13 minecraft:obsidian
+at 0 set 3 0 14 minecraft:obsidian
+at 0 set 3 0 15 minecraft:obsidian
+at 0 set 3 0 16 minecraft:obsidian
+at 0 set 3 0 17 minecraft:obsidian
+at 0 set 3 0 18 minecraft:obsidian
+at 0 set 3 0 19 minecraft:obsidian
+at 0 set 3 0 20 minecraft:obsidian
+at 0 set 4 0 0 minecraft:obsidian
+at 0 set 4 0 1 minecraft:obsidian
+at 0 set 4 0 2 minecraft:obsidian
+at 0 set 4 0 3 minecraft:obsidian
+at 0 set 4 0 4 minecraft:obsidian
+at 0 set 4 0 5 minecraft:obsidian
+at 0 set 4 0 6 minecraft:obsidian
+at 0 set 4 0 7 minecraft:obsidian
+at 0 set 4 0 8 minecraft:obsidian
+at 0 set 4 0 9 minecraft:obsidian
+at 0 set 4 0 10 minecraft:obsidian
+at 0 set 4 0 11 minecraft:obsidian
+at 0 set 4 0 12 minecraft:obsidian
+at 0 set 4 0 13 minecraft:obsidian
+at 0 set 4 0 14 minecraft:obsidian
+at 0 set 4 0 15 minecraft:obsidian
+at 0 set 4 0 16 minecraft:obsidian
+at 0 set 4 0 17 minecraft:obsidian
+at 0 set 4 0 18 minecraft:obsidian
+at 0 set 4 0 19 minecraft:obsidian
+at 0 set 4 0 20 minecraft:obsidian
+at 0 set 5 0 0 minecraft:obsidian
+at 0 set 5 0 1 minecraft:obsidian
+at 0 set 5 0 2 minecraft:obsidian
+at 0 set 5 0 3 minecraft:obsidian
+at 0 set 5 0 4 minecraft:obsidian
+at 0 set 5 0 5 minecraft:obsidian
+at 0 set 5 0 6 minecraft:obsidian
+at 0 set 5 0 7 minecraft:obsidian
+at 0 set 5 0 8 minecraft:obsidian
+at 0 set 5 0 9 minecraft:obsidian
+at 0 set 5 0 10 minecraft:obsidian
+at 0 set 5 0 11 minecraft:obsidian
+at 0 set 5 0 12 minecraft:obsidian
+at 0 set 5 0 13 minecraft:obsidian
+at 0 set 5 0 14 minecraft:obsidian
+at 0 set 5 0 15 minecraft:obsidian
+at 0 set 5 0 16 minecraft:obsidian
+at 0 set 5 0 17 minecraft:obsidian
+at 0 set 5 0 18 minecraft:obsidian
+at 0 set 5 0 19 minecraft:obsidian
+at 0 set 5 0 20 minecraft:obsidian
+at 0 set 6 0 0 minecraft:obsidian
+at 0 set 6 0 1 minecraft:obsidian
+at 0 set 6 0 2 minecraft:obsidian
+at 0 set 6 0 3 minecraft:obsidian
+at 0 set 6 0 4 minecraft:obsidian
+at 0 set 6 0 5 minecraft:obsidian
+at 0 set 6 0 6 minecraft:obsidian
+at 0 set 6 0 7 minecraft:obsidian
+at 0 set 6 0 8 minecraft:obsidian
+at 0 set 6 0 9 minecraft:obsidian
+at 0 set 6 0 10 minecraft:obsidian
+at 0 set 6 0 11 minecraft:obsidian
+at 0 set 6 0 12 minecraft:obsidian
+at 0 set 6 0 13 minecraft:obsidian
+at 0 set 6 0 14 minecraft:obsidian
+at 0 set 6 0 15 minecraft:obsidian
+at 0 set 6 0 16 minecraft:obsidian
+at 0 set 6 0 17 minecraft:obsidian
+at 0 set 6 0 18 minecraft:obsidian
+at 0 set 6 0 19 minecraft:obsidian
+at 0 set 6 0 20 minecraft:obsidian
+at 0 set 7 0 0 minecraft:obsidian
+at 0 set 7 0 1 minecraft:obsidian
+at 0 set 7 0 2 minecraft:obsidian
+at 0 set 7 0 3 minecraft:obsidian
+at 0 set 7 0 4 minecraft:obsidian
+at 0 set 7 0 5 minecraft:obsidian
+at 0 set 7 0 6 minecraft:obsidian
+at 0 set 7 0 7 minecraft:obsidian
+at 0 set 7 0 8 minecraft:obsidian
+at 0 set 7 0 9 minecraft:obsidian
+at 0 set 7 0 10 minecraft:obsidian
+at 0 set 7 0 11 minecraft:obsidian
+at 0 set 7 0 12 minecraft:obsidian
+at 0 set 7 0 13 minecraft:obsidian
+at 0 set 7 0 14 minecraft:obsidian
+at 0 set 7 0 15 minecraft:obsidian
+at 0 set 7 0 16 minecraft:obsidian
+at 0 set 7 0 17 minecraft:obsidian
+at 0 set 7 0 18 minecraft:obsidian
+at 0 set 7 0 19 minecraft:obsidian
+at 0 set 7 0 20 minecraft:obsidian
+at 0 set 8 0 0 minecraft:obsidian
+at 0 set 8 0 1 minecraft:obsidian
+at 0 set 8 0 2 minecraft:obsidian
+at 0 set 8 0 3 minecraft:obsidian
+at 0 set 8 0 4 minecraft:obsidian
+at 0 set 8 0 5 minecraft:obsidian
+at 0 set 8 0 6 minecraft:obsidian
+at 0 set 8 0 7 minecraft:obsidian
+at 0 set 8 0 8 minecraft:obsidian
+at 0 set 8 0 9 minecraft:obsidian
+at 0 set 8 0 10 minecraft:obsidian
+at 0 set 8 0 11 minecraft:obsidian
+at 0 set 8 0 12 minecraft:obsidian
+at 0 set 8 0 13 minecraft:obsidian
+at 0 set 8 0 14 minecraft:obsidian
+at 0 set 8 0 15 minecraft:obsidian
+at 0 set 8 0 16 minecraft:obsidian
+at 0 set 8 0 17 minecraft:obsidian
+at 0 set 8 0 18 minecraft:obsidian
+at 0 set 8 0 19 minecraft:obsidian
+at 0 set 8 0 20 minecraft:obsidian
+at 0 set 9 0 0 minecraft:obsidian
+at 0 set 9 0 1 minecraft:obsidian
+at 0 set 9 0 2 minecraft:obsidian
+at 0 set 9 0 3 minecraft:obsidian
+at 0 set 9 0 4 minecraft:obsidian
+at 0 set 9 0 5 minecraft:obsidian
+at 0 set 9 0 6 minecraft:obsidian
+at 0 set 9 0 7 minecraft:obsidian
+at 0 set 9 0 8 minecraft:obsidian
+at 0 set 9 0 9 minecraft:obsidian
+at 0 set 9 0 10 minecraft:obsidian
+at 0 set 9 0 11 minecraft:obsidian
+at 0 set 9 0 12 minecraft:obsidian
+at 0 set 9 0 13 minecraft:obsidian
+at 0 set 9 0 14 minecraft:obsidian
+at 0 set 9 0 15 minecraft:obsidian
+at 0 set 9 0 16 minecraft:obsidian
+at 0 set 9 0 17 minecraft:obsidian
+at 0 set 9 0 18 minecraft:obsidian
+at 0 set 9 0 19 minecraft:obsidian
+at 0 set 9 0 20 minecraft:obsidian
+at 0 set 10 0 0 minecraft:obsidian
+at 0 set 10 0 1 minecraft:obsidian
+at 0 set 10 0 2 minecraft:obsidian
+at 0 set 10 0 3 minecraft:obsidian
+at 0 set 10 0 4 minecraft:obsidian
+at 0 set 10 0 5 minecraft:obsidian
+at 0 set 10 0 6 minecraft:obsidian
+at 0 set 10 0 7 minecraft:obsidian
+at 0 set 10 0 8 minecraft:obsidian
+at 0 set 10 0 9 minecraft:obsidian
+at 0 set 10 0 10 minecraft:obsidian
+at 0 set 10 0 11 minecraft:obsidian
+at 0 set 10 0 12 minecraft:obsidian
+at 0 set 10 0 13 minecraft:obsidian
+at 0 set 10 0 14 minecraft:obsidian
+at 0 set 10 0 15 minecraft:obsidian
+at 0 set 10 0 16 minecraft:obsidian
+at 0 set 10 0 17 minecraft:obsidian
+at 0 set 10 0 18 minecraft:obsidian
+at 0 set 10 0 19 minecraft:obsidian
+at 0 set 10 0 20 minecraft:obsidian
+at 0 set 11 0 0 minecraft:obsidian
+at 0 set 11 0 1 minecraft:obsidian
+at 0 set 11 0 2 minecraft:obsidian
+at 0 set 11 0 3 minecraft:obsidian
+at 0 set 11 0 4 minecraft:obsidian
+at 0 set 11 0 5 minecraft:obsidian
+at 0 set 11 0 6 minecraft:obsidian
+at 0 set 11 0 7 minecraft:obsidian
+at 0 set 11 0 8 minecraft:obsidian
+at 0 set 11 0 9 minecraft:obsidian
+at 0 set 11 0 10 minecraft:obsidian
+at 0 set 11 0 11 minecraft:obsidian
+at 0 set 11 0 12 minecraft:obsidian
+at 0 set 11 0 13 minecraft:obsidian
+at 0 set 11 0 14 minecraft:obsidian
+at 0 set 11 0 15 minecraft:obsidian
+at 0 set 11 0 16 minecraft:obsidian
+at 0 set 11 0 17 minecraft:obsidian
+at 0 set 11 0 18 minecraft:obsidian
+at 0 set 11 0 19 minecraft:obsidian
+at 0 set 11 0 20 minecraft:obsidian
+at 0 set 12 0 0 minecraft:obsidian
+at 0 set 12 0 1 minecraft:obsidian
+at 0 set 12 0 2 minecraft:obsidian
+at 0 set 12 0 3 minecraft:obsidian
+at 0 set 12 0 4 minecraft:obsidian
+at 0 set 12 0 5 minecraft:obsidian
+at 0 set 12 0 6 minecraft:obsidian
+at 0 set 12 0 7 minecraft:obsidian
+at 0 set 12 0 8 minecraft:obsidian
+at 0 set 12 0 9 minecraft:obsidian
+at 0 set 12 0 10 minecraft:obsidian
+at 0 set 12 0 11 minecraft:obsidian
+at 0 set 12 0 12 minecraft:obsidian
+at 0 set 12 0 13 minecraft:obsidian
+at 0 set 12 0 14 minecraft:obsidian
+at 0 set 12 0 15 minecraft:obsidian
+at 0 set 12 0 16 minecraft:obsidian
+at 0 set 12 0 17 minecraft:obsidian
+at 0 set 12 0 18 minecraft:obsidian
+at 0 set 12 0 19 minecraft:obsidian
+at 0 set 12 0 20 minecraft:obsidian
+at 0 set 13 0 0 minecraft:obsidian
+at 0 set 13 0 1 minecraft:obsidian
+at 0 set 13 0 2 minecraft:obsidian
+at 0 set 13 0 3 minecraft:obsidian
+at 0 set 13 0 4 minecraft:obsidian
+at 0 set 13 0 5 minecraft:obsidian
+at 0 set 13 0 6 minecraft:obsidian
+at 0 set 13 0 7 minecraft:obsidian
+at 0 set 13 0 8 minecraft:obsidian
+at 0 set 13 0 9 minecraft:obsidian
+at 0 set 13 0 10 minecraft:obsidian
+at 0 set 13 0 11 minecraft:obsidian
+at 0 set 13 0 12 minecraft:obsidian
+at 0 set 13 0 13 minecraft:obsidian
+at 0 set 13 0 14 minecraft:obsidian
+at 0 set 13 0 15 minecraft:obsidian
+at 0 set 13 0 16 minecraft:obsidian
+at 0 set 13 0 17 minecraft:obsidian
+at 0 set 13 0 18 minecraft:obsidian
+at 0 set 13 0 19 minecraft:obsidian
+at 0 set 13 0 20 minecraft:obsidian
+at 0 set 14 0 0 minecraft:obsidian
+at 0 set 14 0 1 minecraft:obsidian
+at 0 set 14 0 2 minecraft:obsidian
+at 0 set 14 0 3 minecraft:obsidian
+at 0 set 14 0 4 minecraft:obsidian
+at 0 set 14 0 5 minecraft:obsidian
+at 0 set 14 0 6 minecraft:obsidian
+at 0 set 14 0 7 minecraft:obsidian
+at 0 set 14 0 8 minecraft:obsidian
+at 0 set 14 0 9 minecraft:obsidian
+at 0 set 14 0 10 minecraft:obsidian
+at 0 set 14 0 11 minecraft:obsidian
+at 0 set 14 0 12 minecraft:obsidian
+at 0 set 14 0 13 minecraft:obsidian
+at 0 set 14 0 14 minecraft:obsidian
+at 0 set 14 0 15 minecraft:obsidian
+at 0 set 14 0 16 minecraft:obsidian
+at 0 set 14 0 17 minecraft:obsidian
+at 0 set 14 0 18 minecraft:obsidian
+at 0 set 14 0 19 minecraft:obsidian
+at 0 set 14 0 20 minecraft:obsidian
+at 0 set 15 0 0 minecraft:obsidian
+at 0 set 15 0 1 minecraft:obsidian
+at 0 set 15 0 2 minecraft:obsidian
+at 0 set 15 0 3 minecraft:obsidian
+at 0 set 15 0 4 minecraft:obsidian
+at 0 set 15 0 5 minecraft:obsidian
+at 0 set 15 0 6 minecraft:obsidian
+at 0 set 15 0 7 minecraft:obsidian
+at 0 set 15 0 8 minecraft:obsidian
+at 0 set 15 0 9 minecraft:obsidian
+at 0 set 15 0 10 minecraft:obsidian
+at 0 set 15 0 11 minecraft:obsidian
+at 0 set 15 0 12 minecraft:obsidian
+at 0 set 15 0 13 minecraft:obsidian
+at 0 set 15 0 14 minecraft:obsidian
+at 0 set 15 0 15 minecraft:obsidian
+at 0 set 15 0 16 minecraft:obsidian
+at 0 set 15 0 17 minecraft:obsidian
+at 0 set 15 0 18 minecraft:obsidian
+at 0 set 15 0 19 minecraft:obsidian
+at 0 set 15 0 20 minecraft:obsidian
+at 0 set 16 0 0 minecraft:obsidian
+at 0 set 16 0 1 minecraft:obsidian
+at 0 set 16 0 2 minecraft:obsidian
+at 0 set 16 0 3 minecraft:obsidian
+at 0 set 16 0 4 minecraft:obsidian
+at 0 set 16 0 5 minecraft:obsidian
+at 0 set 16 0 6 minecraft:obsidian
+at 0 set 16 0 7 minecraft:obsidian
+at 0 set 16 0 8 minecraft:obsidian
+at 0 set 16 0 9 minecraft:obsidian
+at 0 set 16 0 10 minecraft:obsidian
+at 0 set 16 0 11 minecraft:obsidian
+at 0 set 16 0 12 minecraft:obsidian
+at 0 set 16 0 13 minecraft:obsidian
+at 0 set 16 0 14 minecraft:obsidian
+at 0 set 16 0 15 minecraft:obsidian
+at 0 set 16 0 16 minecraft:obsidian
+at 0 set 16 0 17 minecraft:obsidian
+at 0 set 16 0 18 minecraft:obsidian
+at 0 set 16 0 19 minecraft:obsidian
+at 0 set 16 0 20 minecraft:obsidian
+at 0 set 17 0 0 minecraft:obsidian
+at 0 set 17 0 1 minecraft:obsidian
+at 0 set 17 0 2 minecraft:obsidian
+at 0 set 17 0 3 minecraft:obsidian
+at 0 set 17 0 4 minecraft:obsidian
+at 0 set 17 0 5 minecraft:obsidian
+at 0 set 17 0 6 minecraft:obsidian
+at 0 set 17 0 7 minecraft:obsidian
+at 0 set 17 0 8 minecraft:obsidian
+at 0 set 17 0 9 minecraft:obsidian
+at 0 set 17 0 10 minecraft:obsidian
+at 0 set 17 0 11 minecraft:obsidian
+at 0 set 17 0 12 minecraft:obsidian
+at 0 set 17 0 13 minecraft:obsidian
+at 0 set 17 0 14 minecraft:obsidian
+at 0 set 17 0 15 minecraft:obsidian
+at 0 set 17 0 16 minecraft:obsidian
+at 0 set 17 0 17 minecraft:obsidian
+at 0 set 17 0 18 minecraft:obsidian
+at 0 set 17 0 19 minecraft:obsidian
+at 0 set 17 0 20 minecraft:obsidian
+at 0 set 18 0 0 minecraft:obsidian
+at 0 set 18 0 1 minecraft:obsidian
+at 0 set 18 0 2 minecraft:obsidian
+at 0 set 18 0 3 minecraft:obsidian
+at 0 set 18 0 4 minecraft:obsidian
+at 0 set 18 0 5 minecraft:obsidian
+at 0 set 18 0 6 minecraft:obsidian
+at 0 set 18 0 7 minecraft:obsidian
+at 0 set 18 0 8 minecraft:obsidian
+at 0 set 18 0 9 minecraft:obsidian
+at 0 set 18 0 10 minecraft:obsidian
+at 0 set 18 0 11 minecraft:obsidian
+at 0 set 18 0 12 minecraft:obsidian
+at 0 set 18 0 13 minecraft:obsidian
+at 0 set 18 0 14 minecraft:obsidian
+at 0 set 18 0 15 minecraft:obsidian
+at 0 set 18 0 16 minecraft:obsidian
+at 0 set 18 0 17 minecraft:obsidian
+at 0 set 18 0 18 minecraft:obsidian
+at 0 set 18 0 19 minecraft:obsidian
+at 0 set 18 0 20 minecraft:obsidian
+at 0 set 19 0 0 minecraft:obsidian
+at 0 set 19 0 1 minecraft:obsidian
+at 0 set 19 0 2 minecraft:obsidian
+at 0 set 19 0 3 minecraft:obsidian
+at 0 set 19 0 4 minecraft:obsidian
+at 0 set 19 0 5 minecraft:obsidian
+at 0 set 19 0 6 minecraft:obsidian
+at 0 set 19 0 7 minecraft:obsidian
+at 0 set 19 0 8 minecraft:obsidian
+at 0 set 19 0 9 minecraft:obsidian
+at 0 set 19 0 10 minecraft:obsidian
+at 0 set 19 0 11 minecraft:obsidian
+at 0 set 19 0 12 minecraft:obsidian
+at 0 set 19 0 13 minecraft:obsidian
+at 0 set 19 0 14 minecraft:obsidian
+at 0 set 19 0 15 minecraft:obsidian
+at 0 set 19 0 16 minecraft:obsidian
+at 0 set 19 0 17 minecraft:obsidian
+at 0 set 19 0 18 minecraft:obsidian
+at 0 set 19 0 19 minecraft:obsidian
+at 0 set 19 0 20 minecraft:obsidian
+at 0 set 20 0 0 minecraft:obsidian
+at 0 set 20 0 1 minecraft:obsidian
+at 0 set 20 0 2 minecraft:obsidian
+at 0 set 20 0 3 minecraft:obsidian
+at 0 set 20 0 4 minecraft:obsidian
+at 0 set 20 0 5 minecraft:obsidian
+at 0 set 20 0 6 minecraft:obsidian
+at 0 set 20 0 7 minecraft:obsidian
+at 0 set 20 0 8 minecraft:obsidian
+at 0 set 20 0 9 minecraft:obsidian
+at 0 set 20 0 10 minecraft:obsidian
+at 0 set 20 0 11 minecraft:obsidian
+at 0 set 20 0 12 minecraft:obsidian
+at 0 set 20 0 13 minecraft:obsidian
+at 0 set 20 0 14 minecraft:obsidian
+at 0 set 20 0 15 minecraft:obsidian
+at 0 set 20 0 16 minecraft:obsidian
+at 0 set 20 0 17 minecraft:obsidian
+at 0 set 20 0 18 minecraft:obsidian
+at 0 set 20 0 19 minecraft:obsidian
+at 0 set 20 0 20 minecraft:obsidian
+at 0 set 21 0 0 minecraft:obsidian
+at 0 set 21 0 1 minecraft:obsidian
+at 0 set 21 0 2 minecraft:obsidian
+at 0 set 21 0 3 minecraft:obsidian
+at 0 set 21 0 4 minecraft:obsidian
+at 0 set 21 0 5 minecraft:obsidian
+at 0 set 21 0 6 minecraft:obsidian
+at 0 set 21 0 7 minecraft:obsidian
+at 0 set 21 0 8 minecraft:obsidian
+at 0 set 21 0 9 minecraft:obsidian
+at 0 set 21 0 10 minecraft:obsidian
+at 0 set 21 0 11 minecraft:obsidian
+at 0 set 21 0 12 minecraft:obsidian
+at 0 set 21 0 13 minecraft:obsidian
+at 0 set 21 0 14 minecraft:obsidian
+at 0 set 21 0 15 minecraft:obsidian
+at 0 set 21 0 16 minecraft:obsidian
+at 0 set 21 0 17 minecraft:obsidian
+at 0 set 21 0 18 minecraft:obsidian
+at 0 set 21 0 19 minecraft:obsidian
+at 0 set 21 0 20 minecraft:obsidian
+at 0 set 22 0 0 minecraft:obsidian
+at 0 set 22 0 1 minecraft:obsidian
+at 0 set 22 0 2 minecraft:obsidian
+at 0 set 22 0 3 minecraft:obsidian
+at 0 set 22 0 4 minecraft:obsidian
+at 0 set 22 0 5 minecraft:obsidian
+at 0 set 22 0 6 minecraft:obsidian
+at 0 set 22 0 7 minecraft:obsidian
+at 0 set 22 0 8 minecraft:obsidian
+at 0 set 22 0 9 minecraft:obsidian
+at 0 set 22 0 10 minecraft:obsidian
+at 0 set 22 0 11 minecraft:obsidian
+at 0 set 22 0 12 minecraft:obsidian
+at 0 set 22 0 13 minecraft:obsidian
+at 0 set 22 0 14 minecraft:obsidian
+at 0 set 22 0 15 minecraft:obsidian
+at 0 set 22 0 16 minecraft:obsidian
+at 0 set 22 0 17 minecraft:obsidian
+at 0 set 22 0 18 minecraft:obsidian
+at 0 set 22 0 19 minecraft:obsidian
+at 0 set 22 0 20 minecraft:obsidian
+at 0 set 23 0 0 minecraft:obsidian
+at 0 set 23 0 1 minecraft:obsidian
+at 0 set 23 0 2 minecraft:obsidian
+at 0 set 23 0 3 minecraft:obsidian
+at 0 set 23 0 4 minecraft:obsidian
+at 0 set 23 0 5 minecraft:obsidian
+at 0 set 23 0 6 minecraft:obsidian
+at 0 set 23 0 7 minecraft:obsidian
+at 0 set 23 0 8 minecraft:obsidian
+at 0 set 23 0 9 minecraft:obsidian
+at 0 set 23 0 10 minecraft:obsidian
+at 0 set 23 0 11 minecraft:obsidian
+at 0 set 23 0 12 minecraft:obsidian
+at 0 set 23 0 13 minecraft:obsidian
+at 0 set 23 0 14 minecraft:obsidian
+at 0 set 23 0 15 minecraft:obsidian
+at 0 set 23 0 16 minecraft:obsidian
+at 0 set 23 0 17 minecraft:obsidian
+at 0 set 23 0 18 minecraft:obsidian
+at 0 set 23 0 19 minecraft:obsidian
+at 0 set 23 0 20 minecraft:obsidian
+at 0 set 24 0 0 minecraft:obsidian
+at 0 set 24 0 1 minecraft:obsidian
+at 0 set 24 0 2 minecraft:obsidian
+at 0 set 24 0 3 minecraft:obsidian
+at 0 set 24 0 4 minecraft:obsidian
+at 0 set 24 0 5 minecraft:obsidian
+at 0 set 24 0 6 minecraft:obsidian
+at 0 set 24 0 7 minecraft:obsidian
+at 0 set 24 0 8 minecraft:obsidian
+at 0 set 24 0 9 minecraft:obsidian
+at 0 set 24 0 10 minecraft:obsidian
+at 0 set 24 0 11 minecraft:obsidian
+at 0 set 24 0 12 minecraft:obsidian
+at 0 set 24 0 13 minecraft:obsidian
+at 0 set 24 0 14 minecraft:obsidian
+at 0 set 24 0 15 minecraft:obsidian
+at 0 set 24 0 16 minecraft:obsidian
+at 0 set 24 0 17 minecraft:obsidian
+at 0 set 24 0 18 minecraft:obsidian
+at 0 set 24 0 19 minecraft:obsidian
+at 0 set 24 0 20 minecraft:obsidian
+at 0 set 25 0 0 minecraft:obsidian
+at 0 set 25 0 1 minecraft:obsidian
+at 0 set 25 0 2 minecraft:obsidian
+at 0 set 25 0 3 minecraft:obsidian
+at 0 set 25 0 4 minecraft:obsidian
+at 0 set 25 0 5 minecraft:obsidian
+at 0 set 25 0 6 minecraft:obsidian
+at 0 set 25 0 7 minecraft:obsidian
+at 0 set 25 0 8 minecraft:obsidian
+at 0 set 25 0 9 minecraft:obsidian
+at 0 set 25 0 10 minecraft:obsidian
+at 0 set 25 0 11 minecraft:obsidian
+at 0 set 25 0 12 minecraft:obsidian
+at 0 set 25 0 13 minecraft:obsidian
+at 0 set 25 0 14 minecraft:obsidian
+at 0 set 25 0 15 minecraft:obsidian
+at 0 set 25 0 16 minecraft:obsidian
+at 0 set 25 0 17 minecraft:obsidian
+at 0 set 25 0 18 minecraft:obsidian
+at 0 set 25 0 19 minecraft:obsidian
+at 0 set 25 0 20 minecraft:obsidian
+at 0 set 26 0 0 minecraft:obsidian
+at 0 set 26 0 1 minecraft:obsidian
+at 0 set 26 0 2 minecraft:obsidian
+at 0 set 26 0 3 minecraft:obsidian
+at 0 set 26 0 4 minecraft:obsidian
+at 0 set 26 0 5 minecraft:obsidian
+at 0 set 26 0 6 minecraft:obsidian
+at 0 set 26 0 7 minecraft:obsidian
+at 0 set 26 0 8 minecraft:obsidian
+at 0 set 26 0 9 minecraft:obsidian
+at 0 set 26 0 10 minecraft:obsidian
+at 0 set 26 0 11 minecraft:obsidian
+at 0 set 26 0 12 minecraft:obsidian
+at 0 set 26 0 13 minecraft:obsidian
+at 0 set 26 0 14 minecraft:obsidian
+at 0 set 26 0 15 minecraft:obsidian
+at 0 set 26 0 16 minecraft:obsidian
+at 0 set 26 0 17 minecraft:obsidian
+at 0 set 26 0 18 minecraft:obsidian
+at 0 set 26 0 19 minecraft:obsidian
+at 0 set 26 0 20 minecraft:obsidian
+at 0 set 27 0 0 minecraft:obsidian
+at 0 set 27 0 1 minecraft:obsidian
+at 0 set 27 0 2 minecraft:obsidian
+at 0 set 27 0 3 minecraft:obsidian
+at 0 set 27 0 4 minecraft:obsidian
+at 0 set 27 0 5 minecraft:obsidian
+at 0 set 27 0 6 minecraft:obsidian
+at 0 set 27 0 7 minecraft:obsidian
+at 0 set 27 0 8 minecraft:obsidian
+at 0 set 27 0 9 minecraft:obsidian
+at 0 set 27 0 10 minecraft:obsidian
+at 0 set 27 0 11 minecraft:obsidian
+at 0 set 27 0 12 minecraft:obsidian
+at 0 set 27 0 13 minecraft:obsidian
+at 0 set 27 0 14 minecraft:obsidian
+at 0 set 27 0 15 minecraft:obsidian
+at 0 set 27 0 16 minecraft:obsidian
+at 0 set 27 0 17 minecraft:obsidian
+at 0 set 27 0 18 minecraft:obsidian
+at 0 set 27 0 19 minecraft:obsidian
+at 0 set 27 0 20 minecraft:obsidian
+at 0 set 28 0 0 minecraft:obsidian
+at 0 set 28 0 1 minecraft:obsidian
+at 0 set 28 0 2 minecraft:obsidian
+at 0 set 28 0 3 minecraft:obsidian
+at 0 set 28 0 4 minecraft:obsidian
+at 0 set 28 0 5 minecraft:obsidian
+at 0 set 28 0 6 minecraft:obsidian
+at 0 set 28 0 7 minecraft:obsidian
+at 0 set 28 0 8 minecraft:obsidian
+at 0 set 28 0 9 minecraft:obsidian
+at 0 set 28 0 10 minecraft:obsidian
+at 0 set 28 0 11 minecraft:obsidian
+at 0 set 28 0 12 minecraft:obsidian
+at 0 set 28 0 13 minecraft:obsidian
+at 0 set 28 0 14 minecraft:obsidian
+at 0 set 28 0 15 minecraft:obsidian
+at 0 set 28 0 16 minecraft:obsidian
+at 0 set 28 0 17 minecraft:obsidian
+at 0 set 28 0 18 minecraft:obsidian
+at 0 set 28 0 19 minecraft:obsidian
+at 0 set 28 0 20 minecraft:obsidian
+at 0 set 29 0 0 minecraft:obsidian
+at 0 set 29 0 1 minecraft:obsidian
+at 0 set 29 0 2 minecraft:obsidian
+at 0 set 29 0 3 minecraft:obsidian
+at 0 set 29 0 4 minecraft:obsidian
+at 0 set 29 0 5 minecraft:obsidian
+at 0 set 29 0 6 minecraft:obsidian
+at 0 set 29 0 7 minecraft:obsidian
+at 0 set 29 0 8 minecraft:obsidian
+at 0 set 29 0 9 minecraft:obsidian
+at 0 set 29 0 10 minecraft:obsidian
+at 0 set 29 0 11 minecraft:obsidian
+at 0 set 29 0 12 minecraft:obsidian
+at 0 set 29 0 13 minecraft:obsidian
+at 0 set 29 0 14 minecraft:obsidian
+at 0 set 29 0 15 minecraft:obsidian
+at 0 set 29 0 16 minecraft:obsidian
+at 0 set 29 0 17 minecraft:obsidian
+at 0 set 29 0 18 minecraft:obsidian
+at 0 set 29 0 19 minecraft:obsidian
+at 0 set 29 0 20 minecraft:obsidian
+at 0 set 30 0 0 minecraft:obsidian
+at 0 set 30 0 1 minecraft:obsidian
+at 0 set 30 0 2 minecraft:obsidian
+at 0 set 30 0 3 minecraft:obsidian
+at 0 set 30 0 4 minecraft:obsidian
+at 0 set 30 0 5 minecraft:obsidian
+at 0 set 30 0 6 minecraft:obsidian
+at 0 set 30 0 7 minecraft:obsidian
+at 0 set 30 0 8 minecraft:obsidian
+at 0 set 30 0 9 minecraft:obsidian
+at 0 set 30 0 10 minecraft:obsidian
+at 0 set 30 0 11 minecraft:obsidian
+at 0 set 30 0 12 minecraft:obsidian
+at 0 set 30 0 13 minecraft:obsidian
+at 0 set 30 0 14 minecraft:obsidian
+at 0 set 30 0 15 minecraft:obsidian
+at 0 set 30 0 16 minecraft:obsidian
+at 0 set 30 0 17 minecraft:obsidian
+at 0 set 30 0 18 minecraft:obsidian
+at 0 set 30 0 19 minecraft:obsidian
+at 0 set 30 0 20 minecraft:obsidian
+at 0 set 31 0 0 minecraft:obsidian
+at 0 set 31 0 1 minecraft:obsidian
+at 0 set 31 0 2 minecraft:obsidian
+at 0 set 31 0 3 minecraft:obsidian
+at 0 set 31 0 4 minecraft:obsidian
+at 0 set 31 0 5 minecraft:obsidian
+at 0 set 31 0 6 minecraft:obsidian
+at 0 set 31 0 7 minecraft:obsidian
+at 0 set 31 0 8 minecraft:obsidian
+at 0 set 31 0 9 minecraft:obsidian
+at 0 set 31 0 10 minecraft:obsidian
+at 0 set 31 0 11 minecraft:obsidian
+at 0 set 31 0 12 minecraft:obsidian
+at 0 set 31 0 13 minecraft:obsidian
+at 0 set 31 0 14 minecraft:obsidian
+at 0 set 31 0 15 minecraft:obsidian
+at 0 set 31 0 16 minecraft:obsidian
+at 0 set 31 0 17 minecraft:obsidian
+at 0 set 31 0 18 minecraft:obsidian
+at 0 set 31 0 19 minecraft:obsidian
+at 0 set 31 0 20 minecraft:obsidian
+at 0 set 32 0 0 minecraft:obsidian
+at 0 set 32 0 1 minecraft:obsidian
+at 0 set 32 0 2 minecraft:obsidian
+at 0 set 32 0 3 minecraft:obsidian
+at 0 set 32 0 4 minecraft:obsidian
+at 0 set 32 0 5 minecraft:obsidian
+at 0 set 32 0 6 minecraft:obsidian
+at 0 set 32 0 7 minecraft:obsidian
+at 0 set 32 0 8 minecraft:obsidian
+at 0 set 32 0 9 minecraft:obsidian
+at 0 set 32 0 10 minecraft:obsidian
+at 0 set 32 0 11 minecraft:obsidian
+at 0 set 32 0 12 minecraft:obsidian
+at 0 set 32 0 13 minecraft:obsidian
+at 0 set 32 0 14 minecraft:obsidian
+at 0 set 32 0 15 minecraft:obsidian
+at 0 set 32 0 16 minecraft:obsidian
+at 0 set 32 0 17 minecraft:obsidian
+at 0 set 32 0 18 minecraft:obsidian
+at 0 set 32 0 19 minecraft:obsidian
+at 0 set 32 0 20 minecraft:obsidian
+at 0 set 33 0 0 minecraft:obsidian
+at 0 set 33 0 1 minecraft:obsidian
+at 0 set 33 0 2 minecraft:obsidian
+at 0 set 33 0 3 minecraft:obsidian
+at 0 set 33 0 4 minecraft:obsidian
+at 0 set 33 0 5 minecraft:obsidian
+at 0 set 33 0 6 minecraft:obsidian
+at 0 set 33 0 7 minecraft:obsidian
+at 0 set 33 0 8 minecraft:obsidian
+at 0 set 33 0 9 minecraft:obsidian
+at 0 set 33 0 10 minecraft:obsidian
+at 0 set 33 0 11 minecraft:obsidian
+at 0 set 33 0 12 minecraft:obsidian
+at 0 set 33 0 13 minecraft:obsidian
+at 0 set 33 0 14 minecraft:obsidian
+at 0 set 33 0 15 minecraft:obsidian
+at 0 set 33 0 16 minecraft:obsidian
+at 0 set 33 0 17 minecraft:obsidian
+at 0 set 33 0 18 minecraft:obsidian
+at 0 set 33 0 19 minecraft:obsidian
+at 0 set 33 0 20 minecraft:obsidian
+at 0 set 34 0 0 minecraft:obsidian
+at 0 set 34 0 1 minecraft:obsidian
+at 0 set 34 0 2 minecraft:obsidian
+at 0 set 34 0 3 minecraft:obsidian
+at 0 set 34 0 4 minecraft:obsidian
+at 0 set 34 0 5 minecraft:obsidian
+at 0 set 34 0 6 minecraft:obsidian
+at 0 set 34 0 7 minecraft:obsidian
+at 0 set 34 0 8 minecraft:obsidian
+at 0 set 34 0 9 minecraft:obsidian
+at 0 set 34 0 10 minecraft:obsidian
+at 0 set 34 0 11 minecraft:obsidian
+at 0 set 34 0 12 minecraft:obsidian
+at 0 set 34 0 13 minecraft:obsidian
+at 0 set 34 0 14 minecraft:obsidian
+at 0 set 34 0 15 minecraft:obsidian
+at 0 set 34 0 16 minecraft:obsidian
+at 0 set 34 0 17 minecraft:obsidian
+at 0 set 34 0 18 minecraft:obsidian
+at 0 set 34 0 19 minecraft:obsidian
+at 0 set 34 0 20 minecraft:obsidian
+at 0 set 35 0 0 minecraft:obsidian
+at 0 set 35 0 1 minecraft:obsidian
+at 0 set 35 0 2 minecraft:obsidian
+at 0 set 35 0 3 minecraft:obsidian
+at 0 set 35 0 4 minecraft:obsidian
+at 0 set 35 0 5 minecraft:obsidian
+at 0 set 35 0 6 minecraft:obsidian
+at 0 set 35 0 7 minecraft:obsidian
+at 0 set 35 0 8 minecraft:obsidian
+at 0 set 35 0 9 minecraft:obsidian
+at 0 set 35 0 10 minecraft:obsidian
+at 0 set 35 0 11 minecraft:obsidian
+at 0 set 35 0 12 minecraft:obsidian
+at 0 set 35 0 13 minecraft:obsidian
+at 0 set 35 0 14 minecraft:obsidian
+at 0 set 35 0 15 minecraft:obsidian
+at 0 set 35 0 16 minecraft:obsidian
+at 0 set 35 0 17 minecraft:obsidian
+at 0 set 35 0 18 minecraft:obsidian
+at 0 set 35 0 19 minecraft:obsidian
+at 0 set 35 0 20 minecraft:obsidian
+at 0 set 36 0 0 minecraft:obsidian
+at 0 set 36 0 1 minecraft:obsidian
+at 0 set 36 0 2 minecraft:obsidian
+at 0 set 36 0 3 minecraft:obsidian
+at 0 set 36 0 4 minecraft:obsidian
+at 0 set 36 0 5 minecraft:obsidian
+at 0 set 36 0 6 minecraft:obsidian
+at 0 set 36 0 7 minecraft:obsidian
+at 0 set 36 0 8 minecraft:obsidian
+at 0 set 36 0 9 minecraft:obsidian
+at 0 set 36 0 10 minecraft:obsidian
+at 0 set 36 0 11 minecraft:obsidian
+at 0 set 36 0 12 minecraft:obsidian
+at 0 set 36 0 13 minecraft:obsidian
+at 0 set 36 0 14 minecraft:obsidian
+at 0 set 36 0 15 minecraft:obsidian
+at 0 set 36 0 16 minecraft:obsidian
+at 0 set 36 0 17 minecraft:obsidian
+at 0 set 36 0 18 minecraft:obsidian
+at 0 set 36 0 19 minecraft:obsidian
+at 0 set 36 0 20 minecraft:obsidian
+at 0 set 37 0 0 minecraft:obsidian
+at 0 set 37 0 1 minecraft:obsidian
+at 0 set 37 0 2 minecraft:obsidian
+at 0 set 37 0 3 minecraft:obsidian
+at 0 set 37 0 4 minecraft:obsidian
+at 0 set 37 0 5 minecraft:obsidian
+at 0 set 37 0 6 minecraft:obsidian
+at 0 set 37 0 7 minecraft:obsidian
+at 0 set 37 0 8 minecraft:obsidian
+at 0 set 37 0 9 minecraft:obsidian
+at 0 set 37 0 10 minecraft:obsidian
+at 0 set 37 0 11 minecraft:obsidian
+at 0 set 37 0 12 minecraft:obsidian
+at 0 set 37 0 13 minecraft:obsidian
+at 0 set 37 0 14 minecraft:obsidian
+at 0 set 37 0 15 minecraft:obsidian
+at 0 set 37 0 16 minecraft:obsidian
+at 0 set 37 0 17 minecraft:obsidian
+at 0 set 37 0 18 minecraft:obsidian
+at 0 set 37 0 19 minecraft:obsidian
+at 0 set 37 0 20 minecraft:obsidian
+at 0 set 38 0 0 minecraft:obsidian
+at 0 set 38 0 1 minecraft:obsidian
+at 0 set 38 0 2 minecraft:obsidian
+at 0 set 38 0 3 minecraft:obsidian
+at 0 set 38 0 4 minecraft:obsidian
+at 0 set 38 0 5 minecraft:obsidian
+at 0 set 38 0 6 minecraft:obsidian
+at 0 set 38 0 7 minecraft:obsidian
+at 0 set 38 0 8 minecraft:obsidian
+at 0 set 38 0 9 minecraft:obsidian
+at 0 set 38 0 10 minecraft:obsidian
+at 0 set 38 0 11 minecraft:obsidian
+at 0 set 38 0 12 minecraft:obsidian
+at 0 set 38 0 13 minecraft:obsidian
+at 0 set 38 0 14 minecraft:obsidian
+at 0 set 38 0 15 minecraft:obsidian
+at 0 set 38 0 16 minecraft:obsidian
+at 0 set 38 0 17 minecraft:obsidian
+at 0 set 38 0 18 minecraft:obsidian
+at 0 set 38 0 19 minecraft:obsidian
+at 0 set 38 0 20 minecraft:obsidian
+at 0 set 39 0 0 minecraft:obsidian
+at 0 set 39 0 1 minecraft:obsidian
+at 0 set 39 0 2 minecraft:obsidian
+at 0 set 39 0 3 minecraft:obsidian
+at 0 set 39 0 4 minecraft:obsidian
+at 0 set 39 0 5 minecraft:obsidian
+at 0 set 39 0 6 minecraft:obsidian
+at 0 set 39 0 7 minecraft:obsidian
+at 0 set 39 0 8 minecraft:obsidian
+at 0 set 39 0 9 minecraft:obsidian
+at 0 set 39 0 10 minecraft:obsidian
+at 0 set 39 0 11 minecraft:obsidian
+at 0 set 39 0 12 minecraft:obsidian
+at 0 set 39 0 13 minecraft:obsidian
+at 0 set 39 0 14 minecraft:obsidian
+at 0 set 39 0 15 minecraft:obsidian
+at 0 set 39 0 16 minecraft:obsidian
+at 0 set 39 0 17 minecraft:obsidian
+at 0 set 39 0 18 minecraft:obsidian
+at 0 set 39 0 19 minecraft:obsidian
+at 0 set 39 0 20 minecraft:obsidian
+at 0 set 40 0 0 minecraft:obsidian
+at 0 set 40 0 1 minecraft:obsidian
+at 0 set 40 0 2 minecraft:obsidian
+at 0 set 40 0 3 minecraft:obsidian
+at 0 set 40 0 4 minecraft:obsidian
+at 0 set 40 0 5 minecraft:obsidian
+at 0 set 40 0 6 minecraft:obsidian
+at 0 set 40 0 7 minecraft:obsidian
+at 0 set 40 0 8 minecraft:obsidian
+at 0 set 40 0 9 minecraft:obsidian
+at 0 set 40 0 10 minecraft:obsidian
+at 0 set 40 0 11 minecraft:obsidian
+at 0 set 40 0 12 minecraft:obsidian
+at 0 set 40 0 13 minecraft:obsidian
+at 0 set 40 0 14 minecraft:obsidian
+at 0 set 40 0 15 minecraft:obsidian
+at 0 set 40 0 16 minecraft:obsidian
+at 0 set 40 0 17 minecraft:obsidian
+at 0 set 40 0 18 minecraft:obsidian
+at 0 set 40 0 19 minecraft:obsidian
+at 0 set 40 0 20 minecraft:obsidian
+at 0 set 41 0 0 minecraft:obsidian
+at 0 set 41 0 1 minecraft:obsidian
+at 0 set 41 0 2 minecraft:obsidian
+at 0 set 41 0 3 minecraft:obsidian
+at 0 set 41 0 4 minecraft:obsidian
+at 0 set 41 0 5 minecraft:obsidian
+at 0 set 41 0 6 minecraft:obsidian
+at 0 set 41 0 7 minecraft:obsidian
+at 0 set 41 0 8 minecraft:obsidian
+at 0 set 41 0 9 minecraft:obsidian
+at 0 set 41 0 10 minecraft:obsidian
+at 0 set 41 0 11 minecraft:obsidian
+at 0 set 41 0 12 minecraft:obsidian
+at 0 set 41 0 13 minecraft:obsidian
+at 0 set 41 0 14 minecraft:obsidian
+at 0 set 41 0 15 minecraft:obsidian
+at 0 set 41 0 16 minecraft:obsidian
+at 0 set 41 0 17 minecraft:obsidian
+at 0 set 41 0 18 minecraft:obsidian
+at 0 set 41 0 19 minecraft:obsidian
+at 0 set 41 0 20 minecraft:obsidian
+at 0 set 42 0 0 minecraft:obsidian
+at 0 set 42 0 1 minecraft:obsidian
+at 0 set 42 0 2 minecraft:obsidian
+at 0 set 42 0 3 minecraft:obsidian
+at 0 set 42 0 4 minecraft:obsidian
+at 0 set 42 0 5 minecraft:obsidian
+at 0 set 42 0 6 minecraft:obsidian
+at 0 set 42 0 7 minecraft:obsidian
+at 0 set 42 0 8 minecraft:obsidian
+at 0 set 42 0 9 minecraft:obsidian
+at 0 set 42 0 10 minecraft:obsidian
+at 0 set 42 0 11 minecraft:obsidian
+at 0 set 42 0 12 minecraft:obsidian
+at 0 set 42 0 13 minecraft:obsidian
+at 0 set 42 0 14 minecraft:obsidian
+at 0 set 42 0 15 minecraft:obsidian
+at 0 set 42 0 16 minecraft:obsidian
+at 0 set 42 0 17 minecraft:obsidian
+at 0 set 42 0 18 minecraft:obsidian
+at 0 set 42 0 19 minecraft:obsidian
+at 0 set 42 0 20 minecraft:obsidian
+at 0 set 43 0 0 minecraft:obsidian
+at 0 set 43 0 1 minecraft:obsidian
+at 0 set 43 0 2 minecraft:obsidian
+at 0 set 43 0 3 minecraft:obsidian
+at 0 set 43 0 4 minecraft:obsidian
+at 0 set 43 0 5 minecraft:obsidian
+at 0 set 43 0 6 minecraft:obsidian
+at 0 set 43 0 7 minecraft:obsidian
+at 0 set 43 0 8 minecraft:obsidian
+at 0 set 43 0 9 minecraft:obsidian
+at 0 set 43 0 10 minecraft:obsidian
+at 0 set 43 0 11 minecraft:obsidian
+at 0 set 43 0 12 minecraft:obsidian
+at 0 set 43 0 13 minecraft:obsidian
+at 0 set 43 0 14 minecraft:obsidian
+at 0 set 43 0 15 minecraft:obsidian
+at 0 set 43 0 16 minecraft:obsidian
+at 0 set 43 0 17 minecraft:obsidian
+at 0 set 43 0 18 minecraft:obsidian
+at 0 set 43 0 19 minecraft:obsidian
+at 0 set 43 0 20 minecraft:obsidian
+at 0 set 44 0 0 minecraft:obsidian
+at 0 set 44 0 1 minecraft:obsidian
+at 0 set 44 0 2 minecraft:obsidian
+at 0 set 44 0 3 minecraft:obsidian
+at 0 set 44 0 4 minecraft:obsidian
+at 0 set 44 0 5 minecraft:obsidian
+at 0 set 44 0 6 minecraft:obsidian
+at 0 set 44 0 7 minecraft:obsidian
+at 0 set 44 0 8 minecraft:obsidian
+at 0 set 44 0 9 minecraft:obsidian
+at 0 set 44 0 10 minecraft:obsidian
+at 0 set 44 0 11 minecraft:obsidian
+at 0 set 44 0 12 minecraft:obsidian
+at 0 set 44 0 13 minecraft:obsidian
+at 0 set 44 0 14 minecraft:obsidian
+at 0 set 44 0 15 minecraft:obsidian
+at 0 set 44 0 16 minecraft:obsidian
+at 0 set 44 0 17 minecraft:obsidian
+at 0 set 44 0 18 minecraft:obsidian
+at 0 set 44 0 19 minecraft:obsidian
+at 0 set 44 0 20 minecraft:obsidian
+at 0 set 45 0 0 minecraft:obsidian
+at 0 set 45 0 1 minecraft:obsidian
+at 0 set 45 0 2 minecraft:obsidian
+at 0 set 45 0 3 minecraft:obsidian
+at 0 set 45 0 4 minecraft:obsidian
+at 0 set 45 0 5 minecraft:obsidian
+at 0 set 45 0 6 minecraft:obsidian
+at 0 set 45 0 7 minecraft:obsidian
+at 0 set 45 0 8 minecraft:obsidian
+at 0 set 45 0 9 minecraft:obsidian
+at 0 set 45 0 10 minecraft:obsidian
+at 0 set 45 0 11 minecraft:obsidian
+at 0 set 45 0 12 minecraft:obsidian
+at 0 set 45 0 13 minecraft:obsidian
+at 0 set 45 0 14 minecraft:obsidian
+at 0 set 45 0 15 minecraft:obsidian
+at 0 set 45 0 16 minecraft:obsidian
+at 0 set 45 0 17 minecraft:obsidian
+at 0 set 45 0 18 minecraft:obsidian
+at 0 set 45 0 19 minecraft:obsidian
+at 0 set 45 0 20 minecraft:obsidian
+at 0 set 46 0 0 minecraft:obsidian
+at 0 set 46 0 1 minecraft:obsidian
+at 0 set 46 0 2 minecraft:obsidian
+at 0 set 46 0 3 minecraft:obsidian
+at 0 set 46 0 4 minecraft:obsidian
+at 0 set 46 0 5 minecraft:obsidian
+at 0 set 46 0 6 minecraft:obsidian
+at 0 set 46 0 7 minecraft:obsidian
+at 0 set 46 0 8 minecraft:obsidian
+at 0 set 46 0 9 minecraft:obsidian
+at 0 set 46 0 10 minecraft:obsidian
+at 0 set 46 0 11 minecraft:obsidian
+at 0 set 46 0 12 minecraft:obsidian
+at 0 set 46 0 13 minecraft:obsidian
+at 0 set 46 0 14 minecraft:obsidian
+at 0 set 46 0 15 minecraft:obsidian
+at 0 set 46 0 16 minecraft:obsidian
+at 0 set 46 0 17 minecraft:obsidian
+at 0 set 46 0 18 minecraft:obsidian
+at 0 set 46 0 19 minecraft:obsidian
+at 0 set 46 0 20 minecraft:obsidian
+at 0 set 47 0 0 minecraft:obsidian
+at 0 set 47 0 1 minecraft:obsidian
+at 0 set 47 0 2 minecraft:obsidian
+at 0 set 47 0 3 minecraft:obsidian
+at 0 set 47 0 4 minecraft:obsidian
+at 0 set 47 0 5 minecraft:obsidian
+at 0 set 47 0 6 minecraft:obsidian
+at 0 set 47 0 7 minecraft:obsidian
+at 0 set 47 0 8 minecraft:obsidian
+at 0 set 47 0 9 minecraft:obsidian
+at 0 set 47 0 10 minecraft:obsidian
+at 0 set 47 0 11 minecraft:obsidian
+at 0 set 47 0 12 minecraft:obsidian
+at 0 set 47 0 13 minecraft:obsidian
+at 0 set 47 0 14 minecraft:obsidian
+at 0 set 47 0 15 minecraft:obsidian
+at 0 set 47 0 16 minecraft:obsidian
+at 0 set 47 0 17 minecraft:obsidian
+at 0 set 47 0 18 minecraft:obsidian
+at 0 set 47 0 19 minecraft:obsidian
+at 0 set 47 0 20 minecraft:obsidian
+at 0 set 48 0 0 minecraft:obsidian
+at 0 set 48 0 1 minecraft:obsidian
+at 0 set 48 0 2 minecraft:obsidian
+at 0 set 48 0 3 minecraft:obsidian
+at 0 set 48 0 4 minecraft:obsidian
+at 0 set 48 0 5 minecraft:obsidian
+at 0 set 48 0 6 minecraft:obsidian
+at 0 set 48 0 7 minecraft:obsidian
+at 0 set 48 0 8 minecraft:obsidian
+at 0 set 48 0 9 minecraft:obsidian
+at 0 set 48 0 10 minecraft:obsidian
+at 0 set 48 0 11 minecraft:obsidian
+at 0 set 48 0 12 minecraft:obsidian
+at 0 set 48 0 13 minecraft:obsidian
+at 0 set 48 0 14 minecraft:obsidian
+at 0 set 48 0 15 minecraft:obsidian
+at 0 set 48 0 16 minecraft:obsidian
+at 0 set 48 0 17 minecraft:obsidian
+at 0 set 48 0 18 minecraft:obsidian
+at 0 set 48 0 19 minecraft:obsidian
+at 0 set 48 0 20 minecraft:obsidian
+at 0 set 49 0 0 minecraft:obsidian
+at 0 set 49 0 1 minecraft:obsidian
+at 0 set 49 0 2 minecraft:obsidian
+at 0 set 49 0 3 minecraft:obsidian
+at 0 set 49 0 4 minecraft:obsidian
+at 0 set 49 0 5 minecraft:obsidian
+at 0 set 49 0 6 minecraft:obsidian
+at 0 set 49 0 7 minecraft:obsidian
+at 0 set 49 0 8 minecraft:obsidian
+at 0 set 49 0 9 minecraft:obsidian
+at 0 set 49 0 10 minecraft:obsidian
+at 0 set 49 0 11 minecraft:obsidian
+at 0 set 49 0 12 minecraft:obsidian
+at 0 set 49 0 13 minecraft:obsidian
+at 0 set 49 0 14 minecraft:obsidian
+at 0 set 49 0 15 minecraft:obsidian
+at 0 set 49 0 16 minecraft:obsidian
+at 0 set 49 0 17 minecraft:obsidian
+at 0 set 49 0 18 minecraft:obsidian
+at 0 set 49 0 19 minecraft:obsidian
+at 0 set 49 0 20 minecraft:obsidian
+at 0 set 50 0 0 minecraft:obsidian
+at 0 set 50 0 1 minecraft:obsidian
+at 0 set 50 0 2 minecraft:obsidian
+at 0 set 50 0 3 minecraft:obsidian
+at 0 set 50 0 4 minecraft:obsidian
+at 0 set 50 0 5 minecraft:obsidian
+at 0 set 50 0 6 minecraft:obsidian
+at 0 set 50 0 7 minecraft:obsidian
+at 0 set 50 0 8 minecraft:obsidian
+at 0 set 50 0 9 minecraft:obsidian
+at 0 set 50 0 10 minecraft:obsidian
+at 0 set 50 0 11 minecraft:obsidian
+at 0 set 50 0 12 minecraft:obsidian
+at 0 set 50 0 13 minecraft:obsidian
+at 0 set 50 0 14 minecraft:obsidian
+at 0 set 50 0 15 minecraft:obsidian
+at 0 set 50 0 16 minecraft:obsidian
+at 0 set 50 0 17 minecraft:obsidian
+at 0 set 50 0 18 minecraft:obsidian
+at 0 set 50 0 19 minecraft:obsidian
+at 0 set 50 0 20 minecraft:obsidian
+at 0 set 51 0 0 minecraft:obsidian
+at 0 set 51 0 1 minecraft:obsidian
+at 0 set 51 0 2 minecraft:obsidian
+at 0 set 51 0 3 minecraft:obsidian
+at 0 set 51 0 4 minecraft:obsidian
+at 0 set 51 0 5 minecraft:obsidian
+at 0 set 51 0 6 minecraft:obsidian
+at 0 set 51 0 7 minecraft:obsidian
+at 0 set 51 0 8 minecraft:obsidian
+at 0 set 51 0 9 minecraft:obsidian
+at 0 set 51 0 10 minecraft:obsidian
+at 0 set 51 0 11 minecraft:obsidian
+at 0 set 51 0 12 minecraft:obsidian
+at 0 set 51 0 13 minecraft:obsidian
+at 0 set 51 0 14 minecraft:obsidian
+at 0 set 51 0 15 minecraft:obsidian
+at 0 set 51 0 16 minecraft:obsidian
+at 0 set 51 0 17 minecraft:obsidian
+at 0 set 51 0 18 minecraft:obsidian
+at 0 set 51 0 19 minecraft:obsidian
+at 0 set 51 0 20 minecraft:obsidian
+at 0 set 52 0 0 minecraft:obsidian
+at 0 set 52 0 1 minecraft:obsidian
+at 0 set 52 0 2 minecraft:obsidian
+at 0 set 52 0 3 minecraft:obsidian
+at 0 set 52 0 4 minecraft:obsidian
+at 0 set 52 0 5 minecraft:obsidian
+at 0 set 52 0 6 minecraft:obsidian
+at 0 set 52 0 7 minecraft:obsidian
+at 0 set 52 0 8 minecraft:obsidian
+at 0 set 52 0 9 minecraft:obsidian
+at 0 set 52 0 10 minecraft:obsidian
+at 0 set 52 0 11 minecraft:obsidian
+at 0 set 52 0 12 minecraft:obsidian
+at 0 set 52 0 13 minecraft:obsidian
+at 0 set 52 0 14 minecraft:obsidian
+at 0 set 52 0 15 minecraft:obsidian
+at 0 set 52 0 16 minecraft:obsidian
+at 0 set 52 0 17 minecraft:obsidian
+at 0 set 52 0 18 minecraft:obsidian
+at 0 set 52 0 19 minecraft:obsidian
+at 0 set 52 0 20 minecraft:obsidian
+at 0 set 53 0 0 minecraft:obsidian
+at 0 set 53 0 1 minecraft:obsidian
+at 0 set 53 0 2 minecraft:obsidian
+at 0 set 53 0 3 minecraft:obsidian
+at 0 set 53 0 4 minecraft:obsidian
+at 0 set 53 0 5 minecraft:obsidian
+at 0 set 53 0 6 minecraft:obsidian
+at 0 set 53 0 7 minecraft:obsidian
+at 0 set 53 0 8 minecraft:obsidian
+at 0 set 53 0 9 minecraft:obsidian
+at 0 set 53 0 10 minecraft:obsidian
+at 0 set 53 0 11 minecraft:obsidian
+at 0 set 53 0 12 minecraft:obsidian
+at 0 set 53 0 13 minecraft:obsidian
+at 0 set 53 0 14 minecraft:obsidian
+at 0 set 53 0 15 minecraft:obsidian
+at 0 set 53 0 16 minecraft:obsidian
+at 0 set 53 0 17 minecraft:obsidian
+at 0 set 53 0 18 minecraft:obsidian
+at 0 set 53 0 19 minecraft:obsidian
+at 0 set 53 0 20 minecraft:obsidian
+at 0 set 54 0 0 minecraft:obsidian
+at 0 set 54 0 1 minecraft:obsidian
+at 0 set 54 0 2 minecraft:obsidian
+at 0 set 54 0 3 minecraft:obsidian
+at 0 set 54 0 4 minecraft:obsidian
+at 0 set 54 0 5 minecraft:obsidian
+at 0 set 54 0 6 minecraft:obsidian
+at 0 set 54 0 7 minecraft:obsidian
+at 0 set 54 0 8 minecraft:obsidian
+at 0 set 54 0 9 minecraft:obsidian
+at 0 set 54 0 10 minecraft:obsidian
+at 0 set 54 0 11 minecraft:obsidian
+at 0 set 54 0 12 minecraft:obsidian
+at 0 set 54 0 13 minecraft:obsidian
+at 0 set 54 0 14 minecraft:obsidian
+at 0 set 54 0 15 minecraft:obsidian
+at 0 set 54 0 16 minecraft:obsidian
+at 0 set 54 0 17 minecraft:obsidian
+at 0 set 54 0 18 minecraft:obsidian
+at 0 set 54 0 19 minecraft:obsidian
+at 0 set 54 0 20 minecraft:obsidian
+at 0 set 55 0 0 minecraft:obsidian
+at 0 set 55 0 1 minecraft:obsidian
+at 0 set 55 0 2 minecraft:obsidian
+at 0 set 55 0 3 minecraft:obsidian
+at 0 set 55 0 4 minecraft:obsidian
+at 0 set 55 0 5 minecraft:obsidian
+at 0 set 55 0 6 minecraft:obsidian
+at 0 set 55 0 7 minecraft:obsidian
+at 0 set 55 0 8 minecraft:obsidian
+at 0 set 55 0 9 minecraft:obsidian
+at 0 set 55 0 10 minecraft:obsidian
+at 0 set 55 0 11 minecraft:obsidian
+at 0 set 55 0 12 minecraft:obsidian
+at 0 set 55 0 13 minecraft:obsidian
+at 0 set 55 0 14 minecraft:obsidian
+at 0 set 55 0 15 minecraft:obsidian
+at 0 set 55 0 16 minecraft:obsidian
+at 0 set 55 0 17 minecraft:obsidian
+at 0 set 55 0 18 minecraft:obsidian
+at 0 set 55 0 19 minecraft:obsidian
+at 0 set 55 0 20 minecraft:obsidian
+at 0 set 56 0 0 minecraft:obsidian
+at 0 set 56 0 1 minecraft:obsidian
+at 0 set 56 0 2 minecraft:obsidian
+at 0 set 56 0 3 minecraft:obsidian
+at 0 set 56 0 4 minecraft:obsidian
+at 0 set 56 0 5 minecraft:obsidian
+at 0 set 56 0 6 minecraft:obsidian
+at 0 set 56 0 7 minecraft:obsidian
+at 0 set 56 0 8 minecraft:obsidian
+at 0 set 56 0 9 minecraft:obsidian
+at 0 set 56 0 10 minecraft:obsidian
+at 0 set 56 0 11 minecraft:obsidian
+at 0 set 56 0 12 minecraft:obsidian
+at 0 set 56 0 13 minecraft:obsidian
+at 0 set 56 0 14 minecraft:obsidian
+at 0 set 56 0 15 minecraft:obsidian
+at 0 set 56 0 16 minecraft:obsidian
+at 0 set 56 0 17 minecraft:obsidian
+at 0 set 56 0 18 minecraft:obsidian
+at 0 set 56 0 19 minecraft:obsidian
+at 0 set 56 0 20 minecraft:obsidian
+at 0 set 57 0 0 minecraft:obsidian
+at 0 set 57 0 1 minecraft:obsidian
+at 0 set 57 0 2 minecraft:obsidian
+at 0 set 57 0 3 minecraft:obsidian
+at 0 set 57 0 4 minecraft:obsidian
+at 0 set 57 0 5 minecraft:obsidian
+at 0 set 57 0 6 minecraft:obsidian
+at 0 set 57 0 7 minecraft:obsidian
+at 0 set 57 0 8 minecraft:obsidian
+at 0 set 57 0 9 minecraft:obsidian
+at 0 set 57 0 10 minecraft:obsidian
+at 0 set 57 0 11 minecraft:obsidian
+at 0 set 57 0 12 minecraft:obsidian
+at 0 set 57 0 13 minecraft:obsidian
+at 0 set 57 0 14 minecraft:obsidian
+at 0 set 57 0 15 minecraft:obsidian
+at 0 set 57 0 16 minecraft:obsidian
+at 0 set 57 0 17 minecraft:obsidian
+at 0 set 57 0 18 minecraft:obsidian
+at 0 set 57 0 19 minecraft:obsidian
+at 0 set 57 0 20 minecraft:obsidian
+at 0 set 58 0 0 minecraft:obsidian
+at 0 set 58 0 1 minecraft:obsidian
+at 0 set 58 0 2 minecraft:obsidian
+at 0 set 58 0 3 minecraft:obsidian
+at 0 set 58 0 4 minecraft:obsidian
+at 0 set 58 0 5 minecraft:obsidian
+at 0 set 58 0 6 minecraft:obsidian
+at 0 set 58 0 7 minecraft:obsidian
+at 0 set 58 0 8 minecraft:obsidian
+at 0 set 58 0 9 minecraft:obsidian
+at 0 set 58 0 10 minecraft:obsidian
+at 0 set 58 0 11 minecraft:obsidian
+at 0 set 58 0 12 minecraft:obsidian
+at 0 set 58 0 13 minecraft:obsidian
+at 0 set 58 0 14 minecraft:obsidian
+at 0 set 58 0 15 minecraft:obsidian
+at 0 set 58 0 16 minecraft:obsidian
+at 0 set 58 0 17 minecraft:obsidian
+at 0 set 58 0 18 minecraft:obsidian
+at 0 set 58 0 19 minecraft:obsidian
+at 0 set 58 0 20 minecraft:obsidian
+at 0 set 59 0 0 minecraft:obsidian
+at 0 set 59 0 1 minecraft:obsidian
+at 0 set 59 0 2 minecraft:obsidian
+at 0 set 59 0 3 minecraft:obsidian
+at 0 set 59 0 4 minecraft:obsidian
+at 0 set 59 0 5 minecraft:obsidian
+at 0 set 59 0 6 minecraft:obsidian
+at 0 set 59 0 7 minecraft:obsidian
+at 0 set 59 0 8 minecraft:obsidian
+at 0 set 59 0 9 minecraft:obsidian
+at 0 set 59 0 10 minecraft:obsidian
+at 0 set 59 0 11 minecraft:obsidian
+at 0 set 59 0 12 minecraft:obsidian
+at 0 set 59 0 13 minecraft:obsidian
+at 0 set 59 0 14 minecraft:obsidian
+at 0 set 59 0 15 minecraft:obsidian
+at 0 set 59 0 16 minecraft:obsidian
+at 0 set 59 0 17 minecraft:obsidian
+at 0 set 59 0 18 minecraft:obsidian
+at 0 set 59 0 19 minecraft:obsidian
+at 0 set 59 0 20 minecraft:obsidian
+at 0 set 60 0 0 minecraft:obsidian
+at 0 set 60 0 1 minecraft:obsidian
+at 0 set 60 0 2 minecraft:obsidian
+at 0 set 60 0 3 minecraft:obsidian
+at 0 set 60 0 4 minecraft:obsidian
+at 0 set 60 0 5 minecraft:obsidian
+at 0 set 60 0 6 minecraft:obsidian
+at 0 set 60 0 7 minecraft:obsidian
+at 0 set 60 0 8 minecraft:obsidian
+at 0 set 60 0 9 minecraft:obsidian
+at 0 set 60 0 10 minecraft:obsidian
+at 0 set 60 0 11 minecraft:obsidian
+at 0 set 60 0 12 minecraft:obsidian
+at 0 set 60 0 13 minecraft:obsidian
+at 0 set 60 0 14 minecraft:obsidian
+at 0 set 60 0 15 minecraft:obsidian
+at 0 set 60 0 16 minecraft:obsidian
+at 0 set 60 0 17 minecraft:obsidian
+at 0 set 60 0 18 minecraft:obsidian
+at 0 set 60 0 19 minecraft:obsidian
+at 0 set 60 0 20 minecraft:obsidian
+at 0 set 4 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 5 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 6 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 7 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 8 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 9 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 10 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 11 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 12 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 13 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 14 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 15 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 5 0 14 minecraft:redstone_block
+at 0 set 5 1 14 minecraft:powered_rail[powered=true,shape=east_west,waterlogged=false]
+at 0 set 16 1 14 minecraft:obsidian
+at 0 set 24 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 25 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 26 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 27 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 28 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 29 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 30 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 31 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 32 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 33 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 34 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 35 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+at 0 set 25 0 14 minecraft:redstone_block
+at 0 set 25 1 14 minecraft:powered_rail[powered=true,shape=east_west,waterlogged=false]
+at 0 set 32 0 14 minecraft:redstone_block
+at 0 set 32 1 14 minecraft:activator_rail[powered=true,shape=east_west,waterlogged=false]
+at 0 set 50 1 14 minecraft:rail[shape=east_west,waterlogged=false]
+
+at 2 command summon minecraft:tnt_minecart 4.5 3.0 4.5 {Motion:[0d,0d,0d]}
+entity-added 2 commands e1 minecraft:tnt_minecart 4.5 3.0 4.5 0 0 0
+at 2 command summon minecraft:tnt_minecart 16.5 5.0 4.5 {Motion:[0d,0d,0d]}
+entity-added 2 commands e2 minecraft:tnt_minecart 16.5 5.0 4.5 0 0 0
+at 2 command summon minecraft:tnt_minecart 28.5 12.0 4.5 {Motion:[0d,0d,0d]}
+entity-added 2 commands e3 minecraft:tnt_minecart 28.5 12.0 4.5 0 0 0
+at 2 command summon minecraft:tnt_minecart 40.5 2.0 4.5 {Motion:[0.39d,0d,0d]}
+entity-added 2 commands e4 minecraft:tnt_minecart 40.5 2.0 4.5 0.39 0 0
+at 2 command summon minecraft:tnt_minecart 4.5 1.0625 14.5 {Motion:[0.1d,0d,0d]}
+entity-added 2 commands e5 minecraft:tnt_minecart 4.5 1.0625 14.5 0.1 0 0
+at 2 command summon minecraft:tnt_minecart 24.5 1.0625 14.5 {Motion:[0.1d,0d,0d]}
+entity-added 2 commands e6 minecraft:tnt_minecart 24.5 1.0625 14.5 0.1 0 0
+at 2 command summon minecraft:tnt_minecart 50.5 1.0625 14.5 {fuse:40}
+entity-added 2 commands e7 minecraft:tnt_minecart 50.5 1.0625 14.5 0 0 0
+entity-order 2 entities e1 e2 e3 e4 e5 e6 e7
+entity 2 e1 4.5 2.96 4.5 0 -0.038 0 on-ground=false
+entity 2 e2 16.5 4.96 4.5 0 -0.038 0 on-ground=false
+entity 2 e3 28.5 11.96 4.5 0 -0.038 0 on-ground=false
+entity 2 e4 40.89 1.96 4.5 0.3705 -0.038 0 on-ground=false
+entity 2 e5 4.6 1.0625 14.5 0.096 0 0 on-ground=false
+entity 2 e6 24.6 1.0625 14.5 0.096 0 0 on-ground=false
+entity 2 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 3 entities e1 e2 e3 e4 e5 e6 e7
+entity 3 e1 4.5 2.882 4.5 0 -0.0741 0 on-ground=false
+entity 3 e2 16.5 4.882 4.5 0 -0.0741 0 on-ground=false
+entity 3 e3 28.5 11.882000000000001 4.5 0 -0.0741 0 on-ground=false
+entity 3 e4 41.2605 1.882 4.5 0.351975 -0.0741 0 on-ground=false
+entity 3 e5 4.696 1.0625 14.5 0.09215999999999999 0 0 on-ground=false
+entity 3 e6 24.696 1.0625 14.5 0.09215999999999999 0 0 on-ground=false
+entity 3 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 4 entities e1 e2 e3 e4 e5 e6 e7
+entity 4 e1 4.5 2.7679 4.5 0 -0.108395 0 on-ground=false
+entity 4 e2 16.5 4.7679 4.5 0 -0.108395 0 on-ground=false
+entity 4 e3 28.5 11.767900000000001 4.5 0 -0.108395 0 on-ground=false
+entity 4 e4 41.612475 1.7678999999999998 4.5 0.33437625 -0.108395 0 on-ground=false
+entity 4 e5 4.7881599999999995 1.0625 14.5 0.08847359999999999 0 0 on-ground=false
+entity 4 e6 24.78816 1.0625 14.5 0.08847359999999999 0 0 on-ground=false
+entity 4 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 5 entities e1 e2 e3 e4 e5 e6 e7
+entity 5 e1 4.5 2.619505 4.5 0 -0.14097525 0 on-ground=false
+entity 5 e2 16.5 4.619505 4.5 0 -0.14097525 0 on-ground=false
+entity 5 e3 28.5 11.619505 4.5 0 -0.14097525 0 on-ground=false
+entity 5 e4 41.94685125 1.6195049999999998 4.5 0.3176574375 -0.14097525 0 on-ground=false
+entity 5 e5 4.8766336 1.0625 14.5 0.08493465599999998 0 0 on-ground=false
+entity 5 e6 24.8766336 1.0625 14.5 0.08493465599999998 0 0 on-ground=false
+entity 5 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 6 entities e1 e2 e3 e4 e5 e6 e7
+entity 6 e1 4.5 2.4385297500000003 4.5 0 -0.1719264875 0 on-ground=false
+entity 6 e2 16.5 4.43852975 4.5 0 -0.1719264875 0 on-ground=false
+entity 6 e3 28.5 11.43852975 4.5 0 -0.1719264875 0 on-ground=false
+entity 6 e4 42.264508687500005 1.4385297499999998 4.5 0.30177456562499994 -0.1719264875 0 on-ground=false
+entity 6 e5 4.961568256 1.0625 14.5 0.08153726975999998 0 0 on-ground=false
+entity 6 e6 24.961568256000003 1.0625 14.5 0.08153726975999998 0 0 on-ground=false
+entity 6 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 7 entities e1 e2 e3 e4 e5 e6 e7
+entity 7 e1 4.5 2.2266032625000003 4.5 0 -0.201330163125 0 on-ground=false
+entity 7 e2 16.5 4.226603262499999 4.5 0 -0.201330163125 0 on-ground=false
+entity 7 e3 28.5 11.226603262500001 4.5 0 -0.201330163125 0 on-ground=false
+entity 7 e4 42.56628325312501 1.2266032624999998 4.5 0.2866858373437499 -0.201330163125 0 on-ground=false
+entity 7 e5 5.04310552576 1.0625 14.5 0.07827577896959997 0 0 on-ground=false
+entity 7 e6 25.04310552576 1.0625 14.5 0.07827577896959997 0 0 on-ground=false
+entity 7 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 8 entities e1 e2 e3 e4 e5 e6 e7
+entity 8 e1 4.5 1.9852730993750003 4.5 0 -0.22926365496874998 0 on-ground=false
+entity 8 e2 16.5 3.985273099374999 4.5 0 -0.22926365496874998 0 on-ground=false
+entity 8 e3 28.5 10.985273099375002 4.5 0 -0.22926365496874998 0 on-ground=false
+entity 8 e4 42.852969090468754 1.0 4.5 0.2866858373437499 0 0 on-ground=true
+entity 8 e5 5.121381304729599 1.0625 14.5 0.13514474781081598 0 0 on-ground=false
+entity 8 e6 25.121381304729603 1.0625 14.5 0.13514474781081598 0 0 on-ground=false
+entity 8 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 9 entities e1 e2 e3 e4 e5 e6 e7
+entity 9 e1 4.5 1.7160094444062504 4.5 0 -0.2558004722203125 0 on-ground=false
+entity 9 e2 16.5 3.7160094444062493 4.5 0 -0.2558004722203125 0 on-ground=false
+entity 9 e3 28.5 10.716009444406252 4.5 0 -0.2558004722203125 0 on-ground=false
+entity 9 e4 42.99631200914063 1.0 4.5 0.14334291867187496 0 0 on-ground=true
+entity 9 e5 5.256526052540416 1.0625 14.5 0.18973895789838333 0 0 on-ground=false
+entity 9 e6 25.25652605254042 1.0625 14.5 0.18973895789838333 0 0 on-ground=false
+entity 9 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 10 entities e1 e2 e3 e4 e5 e6 e7
+entity 10 e1 4.5 1.420208972185938 4.5 0 -0.28101044860929686 0 on-ground=false
+entity 10 e2 16.5 3.420208972185937 4.5 0 -0.28101044860929686 0 on-ground=false
+entity 10 e3 28.5 10.42020897218594 4.5 0 -0.28101044860929686 0 on-ground=false
+entity 10 e4 43.06798346847657 1.0 4.5 0.07167145933593748 0 0 on-ground=true
+entity 10 e5 5.446265010438799 1.0625 14.5 0.242149399582448 0 0 on-ground=false
+entity 10 e6 25.446265010438804 1.0625 14.5 0.242149399582448 0 0 on-ground=false
+entity 10 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 11 entities e1 e2 e3 e4 e5 e6 e7
+entity 11 e1 4.5 1.099198523576641 4.5 0 -0.304959926178832 0 on-ground=false
+entity 11 e2 16.5 3.09919852357664 4.5 0 -0.304959926178832 0 on-ground=false
+entity 11 e3 28.5 10.099198523576643 4.5 0 -0.304959926178832 0 on-ground=false
+entity 11 e4 43.103819198144535 1.0 4.5 0.03583572966796874 0 0 on-ground=true
+entity 11 e5 5.688414410021247 1.0625 14.5 0.29246342359915006 0 0 on-ground=false
+entity 11 e6 25.688414410021252 1.0625 14.5 0.29246342359915006 0 0 on-ground=false
+entity 11 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 12 entities e1 e2 e3 e4 e5 e6 e7
+entity 12 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 12 e2 16.5 2.754238597397808 4.5 0 -0.32771192986989034 0 on-ground=false
+entity 12 e3 28.5 9.75423859739781 4.5 0 -0.32771192986989034 0 on-ground=false
+entity 12 e4 43.12173706297852 1.0 4.5 0.01791786483398437 0 0 on-ground=true
+entity 12 e5 5.980877833620397 1.0625 14.5 0.34076488665518406 0 0 on-ground=false
+entity 12 e6 25.9808778336204 1.0625 14.5 0.34076488665518406 0 0 on-ground=false
+entity 12 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 13 entities e1 e2 e3 e4 e5 e6 e7
+entity 13 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 13 e2 16.5 2.3865266675279178 4.5 0 -0.3493263333763958 0 on-ground=false
+entity 13 e3 28.5 9.38652666752792 4.5 0 -0.3493263333763958 0 on-ground=false
+entity 13 e4 43.13069599539551 1.0 4.5 0.008958932416992185 0 0 on-ground=true
+entity 13 e5 6.321642720275581 1.0625 14.5 0.3871342911889767 0 0 on-ground=false
+entity 13 e6 26.321642720275584 1.0625 14.5 0.3871342911889767 0 0 on-ground=false
+entity 13 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 14 entities e1 e2 e3 e4 e5 e6 e7
+entity 14 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 14 e2 16.5 1.9972003341515219 4.5 0 -0.36986001670757596 0 on-ground=false
+entity 14 e3 28.5 8.997200334151525 4.5 0 -0.36986001670757596 0 on-ground=false
+entity 14 e4 43.13517546160401 1.0 4.5 0.0044794662084960924 0 0 on-ground=true
+entity 14 e5 6.708777011464558 1.0625 14.5 0.3716489195414176 0 0 on-ground=false
+entity 14 e6 26.708777011464562 1.0625 14.5 0.3716489195414176 0 0 on-ground=false
+entity 14 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 15 entities e1 e2 e3 e4 e5 e6 e7
+entity 15 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 15 e2 16.5 1.587340317443946 4.5 0 -0.38936701587219713 0 on-ground=false
+entity 15 e3 28.5 8.58734031744395 4.5 0 -0.38936701587219713 0 on-ground=false
+entity 15 e4 43.137415194708254 1.0 4.5 0.0022397331042480462 0 0 on-ground=true
+entity 15 e5 7.080425931005975 1.0625 14.5 0.3567829627597609 0 0 on-ground=false
+entity 15 e6 27.08042593100598 1.0625 14.5 0.3567829627597609 0 0 on-ground=false
+entity 15 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 16 entities e1 e2 e3 e4 e5 e6 e7
+entity 16 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 16 e2 16.5 1.1579733015717488 4.5 0 -0.40789866507858724 0 on-ground=false
+entity 16 e3 28.5 8.157973301571753 4.5 0 -0.40789866507858724 0 on-ground=false
+entity 16 e4 43.13853506126038 1.0 4.5 0.0011198665521240231 0 0 on-ground=true
+entity 16 e5 7.437208893765736 1.0625 14.5 0.3425116442493705 0 0 on-ground=false
+entity 16 e6 27.437208893765742 1.0625 14.5 0.3425116442493705 0 0 on-ground=false
+entity 16 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-removed 17 entities e2 discarded
+draws 17 entities level 2062
+entity-order 17 entities e1 e2 e3 e4 e5 e6 e7
+entity 17 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 17 e3 28.5 7.710074636493165 4.5 0 -0.42550373182465784 0 on-ground=false
+entity 17 e4 43.13909499453644 1.0 4.5 5.599332760620116E-4 0 0 on-ground=true
+entity 17 e5 7.779720538015106 1.0625 14.5 0.3288111784793956 0 0 on-ground=false
+entity 17 e6 27.779720538015113 1.0625 14.5 0.3288111784793956 0 0 on-ground=false
+entity 17 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 18 entities e1 e3 e4 e5 e6 e7
+entity 18 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 18 e3 28.5 7.244570904668508 4.5 0 -0.4422285452334249 0 on-ground=false
+entity 18 e4 43.13909499453644 1.0 4.5 2.799666380310058E-4 0 0 on-ground=true
+entity 18 e5 8.108531716494502 1.0625 14.5 0.31565873134021977 0 0 on-ground=false
+entity 18 e6 28.108531716494507 1.0625 14.5 0.31565873134021977 0 0 on-ground=false
+entity 18 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 19 entities e1 e3 e4 e5 e6 e7
+entity 19 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 19 e3 28.5 6.762342359435083 4.5 0 -0.45811711797175364 0 on-ground=false
+entity 19 e4 43.13909499453644 1.0 4.5 1.399833190155029E-4 0 0 on-ground=true
+entity 19 e5 8.424190447834722 1.0625 14.5 0.303032382086611 0 0 on-ground=false
+entity 19 e6 28.42419044783473 1.0625 14.5 0.303032382086611 0 0 on-ground=false
+entity 19 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 20 entities e1 e3 e4 e5 e6 e7
+entity 20 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 20 e3 28.5 6.264225241463329 4.5 0 -0.47321126207316594 0 on-ground=false
+entity 20 e4 43.13909499453644 1.0 4.5 6.999165950775144E-5 0 0 on-ground=true
+entity 20 e5 8.727222829921333 1.0625 14.5 0.29091108680314653 0 0 on-ground=false
+entity 20 e6 28.727222829921338 1.0625 14.5 0.29091108680314653 0 0 on-ground=false
+entity 20 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 21 entities e1 e3 e4 e5 e6 e7
+entity 21 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 21 e3 28.5 5.751013979390163 4.5 0 -0.4875506989695076 0 on-ground=false
+entity 21 e4 43.13909499453644 1.0 4.5 3.499582975387572E-5 0 0 on-ground=true
+entity 21 e5 9.01813391672448 1.0625 14.5 0.27927464333102064 0 0 on-ground=false
+entity 21 e6 29.018133916724484 1.0625 14.5 0.27927464333102064 0 0 on-ground=false
+entity 21 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 22 entities e1 e3 e4 e5 e6 e7
+entity 22 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 22 e3 28.5 5.223463280420655 4.5 0 -0.5011731640210322 0 on-ground=false
+entity 22 e4 43.13909499453644 1.0 4.5 1.749791487693786E-5 0 0 on-ground=true
+entity 22 e5 9.297408560055501 1.0625 14.5 0.2681036575977798 0 0 on-ground=false
+entity 22 e6 29.297408560055505 1.0625 14.5 0.2681036575977798 0 0 on-ground=false
+entity 22 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 23 entities e1 e3 e4 e5 e6 e7
+entity 23 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 23 e3 28.5 4.682290116399623 4.5 0 -0.5141145058199805 0 on-ground=false
+entity 23 e4 43.13909499453644 1.0 4.5 8.74895743846893E-6 0 0 on-ground=true
+entity 23 e5 9.565512217653282 1.0625 14.5 0.2573795112938686 0 0 on-ground=false
+entity 23 e6 29.565512217653286 1.0625 14.5 0.2573795112938686 0 0 on-ground=false
+entity 23 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 24 entities e1 e3 e4 e5 e6 e7
+entity 24 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 24 e3 28.5 4.1281756105796426 4.5 0 -0.5264087805289815 0 on-ground=false
+entity 24 e4 43.13909499453644 1.0 4.5 4.374478719234465E-6 0 0 on-ground=true
+entity 24 e5 9.82289172894715 1.0625 14.5 0.24708433084211384 0 0 on-ground=false
+entity 24 e6 29.822891728947155 1.0625 14.5 0.24708433084211384 0 0 on-ground=false
+entity 24 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 25 entities e1 e3 e4 e5 e6 e7
+entity 25 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 25 e3 28.5 3.561766830050661 4.5 0 -0.5380883415025325 0 on-ground=false
+entity 25 e4 43.13909499453644 1.0 4.5 2.1872393596172326E-6 0 0 on-ground=true
+entity 25 e5 10.069976059789264 1.0625 14.5 0.23720095760842927 0 0 on-ground=false
+entity 25 e6 30.06997605978927 1.0625 14.5 0.23720095760842927 0 0 on-ground=false
+entity 25 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 26 entities e1 e3 e4 e5 e6 e7
+entity 26 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 26 e3 28.5 2.9836784885481284 4.5 0 -0.5491839244274058 0 on-ground=false
+entity 26 e4 43.13909499453644 1.0 4.5 1.0936196798086163E-6 0 0 on-ground=true
+entity 26 e5 10.307177017397693 1.0625 14.5 0.2277129193040921 0 0 on-ground=false
+entity 26 e6 30.3071770173977 1.0625 14.5 0.2277129193040921 0 0 on-ground=false
+entity 26 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 27 entities e1 e3 e4 e5 e6 e7
+entity 27 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 27 e3 28.5 2.3944945641207225 4.5 0 -0.5597247282060356 0 on-ground=false
+entity 27 e4 43.13909499453644 1.0 4.5 5.468098399043082E-7 0 0 on-ground=true
+entity 27 e5 10.534889936701786 1.0625 14.5 0.2186044025319284 0 0 on-ground=false
+entity 27 e6 30.53488993670179 1.0625 14.5 0.2186044025319284 0 0 on-ground=false
+entity 27 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 28 entities e1 e3 e4 e5 e6 e7
+entity 28 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 28 e3 28.5 1.7947698359146869 4.5 0 -0.5697384917957338 0 on-ground=false
+entity 28 e4 43.13909499453644 1.0 4.5 2.734049199521541E-7 0 0 on-ground=true
+entity 28 e5 10.753494339233715 1.0625 14.5 0.20986022643065125 0 0 on-ground=false
+entity 28 e6 30.75349433923372 1.0625 14.5 0.20986022643065125 0 0 on-ground=false
+entity 28 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 29 entities e1 e3 e4 e5 e6 e7
+entity 29 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 29 e3 28.5 1.185031344118953 4.5 0 -0.5792515672059471 0 on-ground=false
+entity 29 e4 43.13909499453644 1.0 4.5 1.3670245997607704E-7 0 0 on-ground=true
+entity 29 e5 10.963354565664366 1.0625 14.5 0.2014658173734252 0 0 on-ground=false
+entity 29 e6 30.96335456566437 1.0625 14.5 0.2014658173734252 0 0 on-ground=false
+entity 29 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-removed 30 entities e3 discarded
+draws 30 entities level 2430
+entity-order 30 entities e1 e3 e4 e5 e6 e7
+entity 30 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 30 e4 43.13909499453644 1.0 4.5 6.835122998803852E-8 0 0 on-ground=true
+entity 30 e5 11.16482038303779 1.0625 14.5 0.1934071846784882 0 0 on-ground=false
+entity 30 e6 31.166609157773514 1.0625 14.5 0.19512440842477768 0 0 on-ground=false
+entity 30 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 31 entities e1 e4 e5 e6 e7
+entity 31 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 31 e4 43.13909499453644 1.0 4.5 3.417561499401926E-8 0 0 on-ground=true
+entity 31 e5 11.358227567716279 1.0625 14.5 0.18567089729134867 0 0 on-ground=false
+entity 31 e6 31.361733566198293 1.0625 14.5 0.18731943208778656 0 0 on-ground=false
+entity 31 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 32 entities e1 e4 e5 e6 e7
+entity 32 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 32 e4 43.13909499453644 1.0 4.5 1.708780749700963E-8 0 0 on-ground=true
+entity 32 e5 11.543898465007628 1.0625 14.5 0.1782440613996947 0 0 on-ground=false
+entity 32 e6 31.54905299828608 1.0625 14.5 0.1798266548042751 0 0 on-ground=false
+entity 32 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 33 entities e1 e4 e5 e6 e7
+entity 33 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 33 e4 43.13909499453644 1.0 4.5 8.543903748504815E-9 0 0 on-ground=true
+entity 33 e5 11.722142526407323 1.0625 14.5 0.17111429894370692 0 0 on-ground=false
+entity 33 e6 31.728879653090356 1.0625 14.5 0.1726335886121041 0 0 on-ground=false
+entity 33 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 34 entities e1 e4 e5 e6 e7
+entity 34 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 34 e4 43.13909499453644 1.0 4.5 4.2719518742524075E-9 0 0 on-ground=true
+entity 34 e5 11.89325682535103 1.0625 14.5 0.16426972698595863 0 0 on-ground=false
+entity 34 e6 31.90151324170246 1.0625 14.5 0.16572824506761993 0 0 on-ground=false
+entity 34 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 35 entities e1 e4 e5 e6 e7
+entity 35 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 35 e4 43.13909499453644 1.0 4.5 2.1359759371262037E-9 0 0 on-ground=true
+entity 35 e5 12.057526552336988 1.0625 14.5 0.1576989379065203 0 0 on-ground=false
+entity 35 e6 32.06724148677008 1.0625 14.5 0.15909911526491513 0 0 on-ground=false
+entity 35 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 36 entities e1 e4 e5 e6 e7
+entity 36 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 36 e4 43.13909499453644 1.0 4.5 1.0679879685631019E-9 0 0 on-ground=true
+entity 36 e5 12.215225490243508 1.0625 14.5 0.15139098039025947 0 0 on-ground=false
+entity 36 e6 32.226340602034995 1.0625 14.5 0.15273515065431853 0 0 on-ground=false
+entity 36 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 37 entities e1 e4 e5 e6 e7
+entity 37 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 37 e4 43.13909499453644 1.0 4.5 5.339939842815509E-10 0 0 on-ground=true
+entity 37 e5 12.366616470633767 1.0625 14.5 0.14533534117464908 0 0 on-ground=false
+entity 37 e6 32.37907575268931 1.0625 14.5 0.1466257446281458 0 0 on-ground=false
+entity 37 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 38 entities e1 e4 e5 e6 e7
+entity 38 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 38 e4 43.13909499453644 1.0 4.5 2.6699699214077547E-10 0 0 on-ground=true
+entity 38 e5 12.511951811808416 1.0625 14.5 0.1395219275276631 0 0 on-ground=false
+entity 38 e6 32.525701497317456 1.0625 14.5 0.14076071484301994 0 0 on-ground=false
+entity 38 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 39 entities e1 e4 e5 e6 e7
+entity 39 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 39 e4 43.13909499453644 1.0 4.5 1.3349849607038773E-10 0 0 on-ground=true
+entity 39 e5 12.65147373933608 1.0625 14.5 0.13394105042655657 0 0 on-ground=false
+entity 39 e6 32.666462212160475 1.0625 14.5 0.13513028624929913 0 0 on-ground=false
+entity 39 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 40 entities e1 e4 e5 e6 e7
+entity 40 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 40 e4 43.13909499453644 1.0 4.5 6.674924803519387E-11 0 0 on-ground=true
+entity 40 e5 12.785414789762637 1.0625 14.5 0.1285834084094943 0 0 on-ground=false
+entity 40 e6 32.801592498409775 1.0625 14.5 0.12972507479932716 0 0 on-ground=false
+entity 40 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 41 entities e1 e4 e5 e6 e7
+entity 41 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 41 e4 43.13909499453644 1.0 4.5 3.3374624017596934E-11 0 0 on-ground=true
+entity 41 e5 12.91399819817213 1.0625 14.5 0.12344007207311453 0 0 on-ground=false
+entity 41 e6 32.9313175732091 1.0625 14.5 0.12453607180735407 0 0 on-ground=false
+entity 41 e7 50.5 1.0625 14.5 0 0 0 on-ground=false
+
+entity-removed 42 entities e7 discarded
+draws 42 entities level 1937
+entity-order 42 entities e1 e4 e5 e6 e7
+entity 42 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 42 e4 43.13909499453644 1.0 4.5 1.6687312008798467E-11 0 0 on-ground=true
+entity 42 e5 13.037438270245245 1.0625 14.5 0.11850246919018995 0 0 on-ground=false
+entity 42 e6 33.055853645016455 1.0625 14.5 0.1195546289350599 0 0 on-ground=false
+
+entity-order 43 entities e1 e4 e5 e6
+entity 43 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 43 e4 43.13909499453644 1.0 4.5 8.343656004399233E-12 0 0 on-ground=true
+entity 43 e5 13.155940739435435 1.0625 14.5 0.11376237042258235 0 0 on-ground=false
+entity 43 e6 33.17540827395152 1.0625 14.5 0.1147724437776575 0 0 on-ground=false
+
+entity-order 44 entities e1 e4 e5 e6
+entity 44 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 44 e4 43.13909499453644 1.0 4.5 4.171828002199617E-12 0 0 on-ground=true
+entity 44 e5 13.269703109858018 1.0625 14.5 0.10921187560567905 0 0 on-ground=false
+entity 44 e6 33.29018071772918 1.0625 14.5 0.1101815460265512 0 0 on-ground=false
+
+entity-order 45 entities e1 e4 e5 e6
+entity 45 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 45 e4 43.13909499453644 1.0 4.5 2.0859140010998083E-12 0 0 on-ground=true
+entity 45 e5 13.378914985463696 1.0625 14.5 0.10484340058145188 0 0 on-ground=false
+entity 45 e6 33.40036226375573 1.0625 14.5 0.10577428418548915 0 0 on-ground=false
+
+entity-order 46 entities e1 e4 e5 e6
+entity 46 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 46 e4 43.13909499453644 1.0 4.5 1.0429570005499042E-12 0 0 on-ground=true
+entity 46 e5 13.483758386045148 1.0625 14.5 0.1006496645581938 0 0 on-ground=false
+entity 46 e6 33.50613654794122 1.0625 14.5 0.10154331281806958 0 0 on-ground=false
+
+entity-order 47 entities e1 e4 e5 e6
+entity 47 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 47 e4 43.13909499453644 1.0 4.5 5.214785002749521E-13 0 0 on-ground=true
+entity 47 e5 13.584408050603342 1.0625 14.5 0.09662367797586605 0 0 on-ground=false
+entity 47 e6 33.60767986075928 1.0625 14.5 0.09748158030534679 0 0 on-ground=false
+
+entity-order 48 entities e1 e4 e5 e6
+entity 48 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 48 e4 43.13909499453644 1.0 4.5 2.6073925013747604E-13 0 0 on-ground=true
+entity 48 e5 13.681031728579208 1.0625 14.5 0.0927587308568314 0 0 on-ground=false
+entity 48 e6 33.70516144106463 1.0625 14.5 0.09358231709313292 0 0 on-ground=false
+
+entity-order 49 entities e1 e4 e5 e6
+entity 49 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 49 e4 43.13909499453644 1.0 4.5 1.3036962506873802E-13 0 0 on-ground=true
+entity 49 e5 13.77379045943604 1.0625 14.5 0.08904838162255814 0 0 on-ground=false
+entity 49 e6 33.79874375815776 1.0625 14.5 0.0898390244094076 0 0 on-ground=false
+
+entity-order 50 entities e1 e4 e5 e6
+entity 50 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 50 e4 43.13909499453644 1.0 4.5 6.518481253436901E-14 0 0 on-ground=true
+entity 50 e5 13.862838841058597 1.0625 14.5 0.08548644635765582 0 0 on-ground=false
+entity 50 e6 33.88858278256717 1.0625 14.5 0.08624546343303129 0 0 on-ground=false
+
+entity-order 51 entities e1 e4 e5 e6
+entity 51 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 51 e4 43.13909499453644 1.0 4.5 3.2592406267184505E-14 0 0 on-ground=true
+entity 51 e5 13.948325287416253 1.0625 14.5 0.08206698850334958 0 0 on-ground=false
+entity 51 e6 33.9748282460002 1.0625 14.5 0.08279564489571004 0 0 on-ground=false
+
+entity-order 52 entities e1 e4 e5 e6
+entity 52 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 52 e4 43.13909499453644 1.0 4.5 1.6296203133592253E-14 0 0 on-ground=true
+entity 52 e5 14.030392275919603 1.0625 14.5 0.07878430896321559 0 0 on-ground=false
+entity 52 e6 34.05762389089591 1.0625 14.5 0.07948381909988163 0 0 on-ground=false
+
+entity-order 53 entities e1 e4 e5 e6
+entity 53 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 53 e4 43.13909499453644 1.0 4.5 8.148101566796126E-15 0 0 on-ground=true
+entity 53 e5 14.109176584882817 1.0625 14.5 0.07563293660468696 0 0 on-ground=false
+entity 53 e6 34.137107709995796 1.0625 14.5 0.07630446633588636 0 0 on-ground=false
+
+entity-order 54 entities e1 e4 e5 e6
+entity 54 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 54 e4 43.13909499453644 1.0 4.5 4.074050783398063E-15 0 0 on-ground=true
+entity 54 e5 14.184809521487505 1.0625 14.5 0.07260761914049949 0 0 on-ground=false
+entity 54 e6 34.21341217633168 1.0625 14.5 0.0732522876824509 0 0 on-ground=false
+
+entity-order 55 entities e1 e4 e5 e6
+entity 55 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 55 e4 43.13909499453644 1.0 4.5 2.0370253916990316E-15 0 0 on-ground=true
+entity 55 e5 14.257417140628005 1.0625 14.5 0.0697033143748795 0 0 on-ground=false
+entity 55 e6 34.28666446401413 1.0625 14.5 0.07032219617515287 0 0 on-ground=false
+
+entity-order 56 entities e1 e4 e5 e6
+entity 56 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 56 e4 43.13909499453644 1.0 4.5 1.0185126958495158E-15 0 0 on-ground=true
+entity 56 e5 14.327120455002884 1.0625 14.5 0.06691518179988432 0 0 on-ground=false
+entity 56 e6 34.356986660189285 1.0625 14.5 0.06750930832814675 0 0 on-ground=false
+
+entity-removed 57 entities e6 discarded
+draws 57 entities level 1983
+entity-order 57 entities e1 e4 e5 e6
+entity 57 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 57 e4 43.13909499453644 1.0 4.5 5.092563479247579E-16 0 0 on-ground=true
+entity 57 e5 14.39403563680277 1.0625 14.5 0.06423857452788895 0 0 on-ground=false
+
+entity-order 58 entities e1 e4 e5
+entity 58 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 58 e4 43.13909499453644 1.0 4.5 2.5462817396237895E-16 0 0 on-ground=true
+entity 58 e5 14.458274211330659 1.0625 14.5 0.06166903154677339 0 0 on-ground=false
+
+entity-order 59 entities e1 e4 e5
+entity 59 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 59 e4 43.13909499453644 1.0 4.5 1.2731408698118947E-16 0 0 on-ground=true
+entity 59 e5 14.519943242877432 1.0625 14.5 0.05920227028490245 0 0 on-ground=false
+
+entity-order 60 entities e1 e4 e5
+entity 60 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 60 e4 43.13909499453644 1.0 4.5 6.365704349059474E-17 0 0 on-ground=true
+entity 60 e5 14.579145513162334 1.0625 14.5 0.05683417947350635 0 0 on-ground=false
+
+entity-order 61 entities e1 e4 e5
+entity 61 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 61 e4 43.13909499453644 1.0 4.5 3.182852174529737E-17 0 0 on-ground=true
+entity 61 e5 14.635979692635841 1.0625 14.5 0.054560812294566094 0 0 on-ground=false
+
+entity-order 62 entities e1 e4 e5
+entity 62 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 62 e4 43.13909499453644 1.0 4.5 1.5914260872648684E-17 0 0 on-ground=true
+entity 62 e5 14.690540504930407 1.0625 14.5 0.05237837980278345 0 0 on-ground=false
+
+entity-order 63 entities e1 e4 e5
+entity 63 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 63 e4 43.13909499453644 1.0 4.5 7.957130436324342E-18 0 0 on-ground=true
+entity 63 e5 14.742918884733191 1.0625 14.5 0.05028324461067211 0 0 on-ground=false
+
+entity-order 64 entities e1 e4 e5
+entity 64 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 64 e4 43.13909499453644 1.0 4.5 3.978565218162171E-18 0 0 on-ground=true
+entity 64 e5 14.793202129343863 1.0625 14.5 0.048271914826245224 0 0 on-ground=false
+
+entity-order 65 entities e1 e4 e5
+entity 65 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 65 e4 43.13909499453644 1.0 4.5 1.9892826090810855E-18 0 0 on-ground=true
+entity 65 e5 14.841474044170107 1.0625 14.5 0.046341038233195415 0 0 on-ground=false
+
+entity-order 66 entities e1 e4 e5
+entity 66 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 66 e4 43.13909499453644 1.0 4.5 9.946413045405428E-19 0 0 on-ground=true
+entity 66 e5 14.887815082403304 1.0625 14.5 0.044487396703867595 0 0 on-ground=false
+
+entity-order 67 entities e1 e4 e5
+entity 67 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 67 e4 43.13909499453644 1.0 4.5 4.973206522702714E-19 0 0 on-ground=true
+entity 67 e5 14.932302479107172 1.0625 14.5 0.04270790083571289 0 0 on-ground=false
+
+entity-order 68 entities e1 e4 e5
+entity 68 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 68 e4 43.13909499453644 1.0 4.5 2.486603261351357E-19 0 0 on-ground=true
+entity 68 e5 14.975010379942885 1.0625 14.5 0.04099958480228437 0 0 on-ground=false
+
+entity-order 69 entities e1 e4 e5
+entity 69 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 69 e4 43.13909499453644 1.0 4.5 1.2433016306756785E-19 0 0 on-ground=true
+entity 69 e5 15.01600996474517 1.0625 14.5 0.03935960141019299 0 0 on-ground=false
+
+entity-order 70 entities e1 e4 e5
+entity 70 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 70 e4 43.13909499453644 1.0 4.5 6.216508153378392E-20 0 0 on-ground=true
+entity 70 e5 15.055369566155363 1.0625 14.5 0.03778521735378527 0 0 on-ground=false
+
+entity-order 71 entities e1 e4 e5
+entity 71 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 71 e4 43.13909499453644 1.0 4.5 3.108254076689196E-20 0 0 on-ground=true
+entity 71 e5 15.09315478350915 1.0625 14.5 0.03627380865963386 0 0 on-ground=false
+
+entity-order 72 entities e1 e4 e5
+entity 72 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 72 e4 43.13909499453644 1.0 4.5 1.554127038344598E-20 0 0 on-ground=true
+entity 72 e5 15.129428592168782 1.0625 14.5 0.0348228563132485 0 0 on-ground=false
+
+entity-order 73 entities e1 e4 e5
+entity 73 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 73 e4 43.13909499453644 1.0 4.5 7.77063519172299E-21 0 0 on-ground=true
+entity 73 e5 15.16425144848203 1.0625 14.5 0.03342994206071856 0 0 on-ground=false
+
+entity-order 74 entities e1 e4 e5
+entity 74 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 74 e4 43.13909499453644 1.0 4.5 3.885317595861495E-21 0 0 on-ground=true
+entity 74 e5 15.19768139054275 1.0625 14.5 0.032092744378289816 0 0 on-ground=false
+
+entity-order 75 entities e1 e4 e5
+entity 75 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 75 e4 43.13909499453644 1.0 4.5 1.9426587979307476E-21 0 0 on-ground=true
+entity 75 e5 15.229774134921039 1.0625 14.5 0.03080903460315822 0 0 on-ground=false
+
+entity-order 76 entities e1 e4 e5
+entity 76 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 76 e4 43.13909499453644 1.0 4.5 9.713293989653738E-22 0 0 on-ground=true
+entity 76 e5 15.260583169524198 1.0625 14.5 0.02957667321903189 0 0 on-ground=false
+
+entity-order 77 entities e1 e4 e5
+entity 77 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 77 e4 43.13909499453644 1.0 4.5 4.856646994826869E-22 0 0 on-ground=true
+entity 77 e5 15.290159842743229 1.0625 14.5 0.028393606290270615 0 0 on-ground=false
+
+entity-order 78 entities e1 e4 e5
+entity 78 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 78 e4 43.13909499453644 1.0 4.5 2.4283234974134345E-22 0 0 on-ground=true
+entity 78 e5 15.3185534490335 1.0625 14.5 0.027257862038659788 0 0 on-ground=false
+
+entity-order 79 entities e1 e4 e5
+entity 79 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 79 e4 43.13909499453644 1.0 4.5 1.2141617487067172E-22 0 0 on-ground=true
+entity 79 e5 15.34581131107216 1.0625 14.5 0.026167547557113396 0 0 on-ground=false
+
+entity-order 80 entities e1 e4 e5
+entity 80 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 80 e4 43.13909499453644 1.0 4.5 6.070808743533586E-23 0 0 on-ground=true
+entity 80 e5 15.371978858629273 1.0625 14.5 0.02512084565482886 0 0 on-ground=false
+
+entity-order 81 entities e1 e4 e5
+entity 81 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 81 e4 43.13909499453644 1.0 4.5 3.035404371766793E-23 0 0 on-ground=true
+entity 81 e5 15.397099704284102 1.0625 14.5 0.024116011828635705 0 0 on-ground=false
+
+entity-order 82 entities e1 e4 e5
+entity 82 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 82 e4 43.13909499453644 1.0 4.5 1.5177021858833966E-23 0 0 on-ground=true
+entity 82 e5 15.421215716112737 1.0625 14.5 0.023151371355490277 0 0 on-ground=false
+
+entity-order 83 entities e1 e4 e5
+entity 83 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 83 e4 43.13909499453644 1.0 4.5 7.588510929416983E-24 0 0 on-ground=true
+entity 83 e5 15.444367087468228 1.0625 14.5 0.022225316501270666 0 0 on-ground=false
+
+entity-order 84 entities e1 e4 e5
+entity 84 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 84 e4 43.13909499453644 1.0 4.5 3.7942554647084914E-24 0 0 on-ground=true
+entity 84 e5 15.466592403969498 1.0625 14.5 0.021336303841219838 0 0 on-ground=false
+
+entity-order 85 entities e1 e4 e5
+entity 85 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 85 e4 43.13909499453644 1.0 4.5 1.8971277323542457E-24 0 0 on-ground=true
+entity 85 e5 15.487928707810719 1.0625 14.5 0.020482851687571045 0 0 on-ground=false
+
+entity-order 86 entities e1 e4 e5
+entity 86 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 86 e4 43.13909499453644 1.0 4.5 9.485638661771228E-25 0 0 on-ground=true
+entity 86 e5 15.50841155949829 1.0625 14.5 0.019663537620068203 0 0 on-ground=false
+
+entity-order 87 entities e1 e4 e5
+entity 87 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 87 e4 43.13909499453644 1.0 4.5 4.742819330885614E-25 0 0 on-ground=true
+entity 87 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 88 entities e1 e4 e5
+entity 88 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 88 e4 43.13909499453644 1.0 4.5 2.371409665442807E-25 0 0 on-ground=true
+entity 88 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 89 entities e1 e4 e5
+entity 89 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 89 e4 43.13909499453644 1.0 4.5 1.1857048327214036E-25 0 0 on-ground=true
+entity 89 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 90 entities e1 e4 e5
+entity 90 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 90 e4 43.13909499453644 1.0 4.5 5.928524163607018E-26 0 0 on-ground=true
+entity 90 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 91 entities e1 e4 e5
+entity 91 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 91 e4 43.13909499453644 1.0 4.5 2.964262081803509E-26 0 0 on-ground=true
+entity 91 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 92 entities e1 e4 e5
+entity 92 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 92 e4 43.13909499453644 1.0 4.5 1.4821310409017545E-26 0 0 on-ground=true
+entity 92 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 93 entities e1 e4 e5
+entity 93 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 93 e4 43.13909499453644 1.0 4.5 7.410655204508772E-27 0 0 on-ground=true
+entity 93 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 94 entities e1 e4 e5
+entity 94 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 94 e4 43.13909499453644 1.0 4.5 3.705327602254386E-27 0 0 on-ground=true
+entity 94 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 95 entities e1 e4 e5
+entity 95 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 95 e4 43.13909499453644 1.0 4.5 1.852663801127193E-27 0 0 on-ground=true
+entity 95 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 96 entities e1 e4 e5
+entity 96 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 96 e4 43.13909499453644 1.0 4.5 9.263319005635965E-28 0 0 on-ground=true
+entity 96 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 97 entities e1 e4 e5
+entity 97 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 97 e4 43.13909499453644 1.0 4.5 4.631659502817983E-28 0 0 on-ground=true
+entity 97 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 98 entities e1 e4 e5
+entity 98 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 98 e4 43.13909499453644 1.0 4.5 2.3158297514089913E-28 0 0 on-ground=true
+entity 98 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 99 entities e1 e4 e5
+entity 99 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 99 e4 43.13909499453644 1.0 4.5 1.1579148757044957E-28 0 0 on-ground=true
+entity 99 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 100 entities e1 e4 e5
+entity 100 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 100 e4 43.13909499453644 1.0 4.5 5.789574378522478E-29 0 0 on-ground=true
+entity 100 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 101 entities e1 e4 e5
+entity 101 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 101 e4 43.13909499453644 1.0 4.5 2.894787189261239E-29 0 0 on-ground=true
+entity 101 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 102 entities e1 e4 e5
+entity 102 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 102 e4 43.13909499453644 1.0 4.5 1.4473935946306196E-29 0 0 on-ground=true
+entity 102 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 103 entities e1 e4 e5
+entity 103 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 103 e4 43.13909499453644 1.0 4.5 7.236967973153098E-30 0 0 on-ground=true
+entity 103 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 104 entities e1 e4 e5
+entity 104 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 104 e4 43.13909499453644 1.0 4.5 3.618483986576549E-30 0 0 on-ground=true
+entity 104 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 105 entities e1 e4 e5
+entity 105 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 105 e4 43.13909499453644 1.0 4.5 1.8092419932882745E-30 0 0 on-ground=true
+entity 105 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 106 entities e1 e4 e5
+entity 106 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 106 e4 43.13909499453644 1.0 4.5 9.046209966441372E-31 0 0 on-ground=true
+entity 106 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 107 entities e1 e4 e5
+entity 107 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 107 e4 43.13909499453644 1.0 4.5 4.523104983220686E-31 0 0 on-ground=true
+entity 107 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 108 entities e1 e4 e5
+entity 108 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 108 e4 43.13909499453644 1.0 4.5 2.261552491610343E-31 0 0 on-ground=true
+entity 108 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 109 entities e1 e4 e5
+entity 109 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 109 e4 43.13909499453644 1.0 4.5 1.1307762458051715E-31 0 0 on-ground=true
+entity 109 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 110 entities e1 e4 e5
+entity 110 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 110 e4 43.13909499453644 1.0 4.5 5.653881229025858E-32 0 0 on-ground=true
+entity 110 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 111 entities e1 e4 e5
+entity 111 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 111 e4 43.13909499453644 1.0 4.5 2.826940614512929E-32 0 0 on-ground=true
+entity 111 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 112 entities e1 e4 e5
+entity 112 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 112 e4 43.13909499453644 1.0 4.5 1.4134703072564644E-32 0 0 on-ground=true
+entity 112 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 113 entities e1 e4 e5
+entity 113 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 113 e4 43.13909499453644 1.0 4.5 7.067351536282322E-33 0 0 on-ground=true
+entity 113 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 114 entities e1 e4 e5
+entity 114 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 114 e4 43.13909499453644 1.0 4.5 3.533675768141161E-33 0 0 on-ground=true
+entity 114 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 115 entities e1 e4 e5
+entity 115 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 115 e4 43.13909499453644 1.0 4.5 1.7668378840705805E-33 0 0 on-ground=true
+entity 115 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 116 entities e1 e4 e5
+entity 116 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 116 e4 43.13909499453644 1.0 4.5 8.834189420352903E-34 0 0 on-ground=true
+entity 116 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 117 entities e1 e4 e5
+entity 117 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 117 e4 43.13909499453644 1.0 4.5 4.417094710176451E-34 0 0 on-ground=true
+entity 117 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 118 entities e1 e4 e5
+entity 118 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 118 e4 43.13909499453644 1.0 4.5 2.2085473550882257E-34 0 0 on-ground=true
+entity 118 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 119 entities e1 e4 e5
+entity 119 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 119 e4 43.13909499453644 1.0 4.5 1.1042736775441128E-34 0 0 on-ground=true
+entity 119 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false
+
+entity-order 120 entities e1 e4 e5
+entity 120 e1 4.5 1.0 4.5 0 0 0 on-ground=true
+entity 120 e4 43.13909499453644 1.0 4.5 5.521368387720564E-35 0 0 on-ground=true
+entity 120 e5 15.509999990463257 1.0625 14.5 0 0 0 on-ground=false

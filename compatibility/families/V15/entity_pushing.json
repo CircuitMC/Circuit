@@ -7,14 +7,34 @@
   "impl": "partial",
   "evidence": "compared",
   "deviations": [
-    "stuck-entity and piston-base corrections are not modeled"
+    "living creatures do not push each other, boats or minecarts",
+    "a body pushed without an end keeps a speed of at most 64 blocks a tick; the official 1.21.8 server lets it grow (150 after 1500 ticks beside a full boat)",
+    "players are pushed as the other kinds but have not been compared",
+    "a body that a retracting base touches can end 2e-8 of a block away"
   ],
   "cases": [
     "trace/item_piston_push",
     "trace/item_drop_piston",
     "trace/piston_entities",
     "trace/honey_more",
-    "trace/slime_entities"
+    "trace/slime_entities",
+    "machine/push_head_a",
+    "machine/push_head_b",
+    "machine/push_slime_a",
+    "machine/push_slime_b",
+    "machine/lift_kinds_a",
+    "machine/lift_kinds_b",
+    "machine/bodies_between",
+    "machine/hollow_blocks_move",
+    "machine/hanging_moves",
+    "machine/arms_draw_back",
+    "machine/push_over_edges",
+    "machine/carry_honey_a",
+    "machine/carry_honey_b",
+    "machine/boats_meet",
+    "machine/full_carts_meet",
+    "machine/carts_meet",
+    "machine/carts_and_stands"
   ],
-  "note": "Entities pushed out of the space a moving block sweeps through each step (0.01 beyond it, at most 0.51 a tick on each axis); moving blocks collide where they stand; moving slime blocks set the speed along their motion to one block a tick; slime blocks bounce what lands on them at 80%"
+  "note": "Entities pushed out of the space a moving block sweeps through each step (0.01 beyond it, at most 0.51 a tick on each axis); moving blocks collide where they stand, and what moves along with a structure lets its passengers through; moving slime blocks set the speed along their motion to one block a tick; slime blocks bounce what lands on them at 80%; compared for one entity of each kind that both servers push, and between boats, minecarts and armor stands"
 }

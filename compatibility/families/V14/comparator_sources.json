@@ -7,7 +7,13 @@
   "impl": "partial",
   "evidence": "compared",
   "cases": [
-    "trace/double_chest"
+    "trace/double_chest",
+    "machine/comparator_blocks",
+    "machine/comparator_containers",
+    "machine/c_detector_rails"
   ],
-  "note": "Chests and hoppers"
+  "note": "Every block state with an output, directly and through a block, every container as items arrive, and minecarts on detector rails",
+  "deviations": [
+    "what a comparator reads of an item frame a player turns has not been compared"
+  ]
 }
