@@ -1,0 +1,3076 @@
+circuit-trace 2
+title Glow lichen spreading under bone meal in random surroundings
+game-version 1.21.4
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.4
+mechanisms bone_meal plants
+area 0 0 0 63 7 63
+ticks 330
+changes ordered
+entities observed
+rng observed
+
+at 0 set 2 2 2 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 2 2 3 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 2 4 2 minecraft:stone
+at 0 set 2 4 3 minecraft:glass
+at 0 set 2 4 4 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 3 2 2 minecraft:glass
+at 0 set 3 2 3 minecraft:stone
+at 0 set 3 3 2 minecraft:stone
+at 0 set 3 3 4 minecraft:glass
+at 0 set 3 4 2 minecraft:stone
+at 0 set 3 4 3 minecraft:water[level=0]
+at 0 set 4 2 2 minecraft:stone
+at 0 set 4 3 3 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 3 3 3 minecraft:glow_lichen[down=false,east=false,north=true,south=true,up=false,waterlogged=false,west=false]
+at 0 set 2 2 11 minecraft:stone
+at 0 set 2 3 9 minecraft:stone
+at 0 set 2 3 11 minecraft:stone
+at 0 set 2 4 9 minecraft:stone
+at 0 set 2 4 10 minecraft:stone
+at 0 set 2 4 11 minecraft:stone
+at 0 set 3 2 11 minecraft:stone
+at 0 set 3 3 11 minecraft:stone
+at 0 set 3 4 10 minecraft:stone
+at 0 set 3 4 11 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 4 2 10 minecraft:stone
+at 0 set 4 2 11 minecraft:stone
+at 0 set 4 3 10 minecraft:stone
+at 0 set 4 3 11 minecraft:stone
+at 0 set 3 3 10 minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=true,waterlogged=false,west=false]
+at 0 set 2 3 17 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 2 4 16 minecraft:glass
+at 0 set 2 4 18 minecraft:stone
+at 0 set 3 2 16 minecraft:glass
+at 0 set 3 2 17 minecraft:stone
+at 0 set 3 2 18 minecraft:stone
+at 0 set 3 4 16 minecraft:glass
+at 0 set 3 4 18 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 4 2 18 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 3 3 17 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 2 2 23 minecraft:water[level=0]
+at 0 set 2 3 23 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 2 3 24 minecraft:stone
+at 0 set 2 3 25 minecraft:stone
+at 0 set 2 4 23 minecraft:water[level=0]
+at 0 set 2 4 24 minecraft:stone
+at 0 set 2 4 25 minecraft:stone
+at 0 set 3 2 25 minecraft:stone
+at 0 set 3 4 23 minecraft:stone
+at 0 set 4 2 23 minecraft:glass
+at 0 set 4 2 24 minecraft:water[level=0]
+at 0 set 4 2 25 minecraft:water[level=0]
+at 0 set 4 3 23 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 4 3 24 minecraft:stone
+at 0 set 4 3 25 minecraft:glass
+at 0 set 4 4 23 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 4 4 24 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 4 4 25 minecraft:stone
+at 0 set 3 3 24 minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=true]
+at 0 set 2 2 32 minecraft:glass
+at 0 set 2 3 32 minecraft:stone
+at 0 set 2 4 31 minecraft:glass
+at 0 set 3 2 30 minecraft:glass
+at 0 set 3 2 31 minecraft:glass
+at 0 set 3 2 32 minecraft:glass
+at 0 set 3 4 31 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 3 4 32 minecraft:stone
+at 0 set 4 2 31 minecraft:stone
+at 0 set 4 3 32 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 4 4 30 minecraft:stone
+at 0 set 4 4 31 minecraft:stone
+at 0 set 4 4 32 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 3 3 31 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 2 2 37 minecraft:glass
+at 0 set 2 2 39 minecraft:stone
+at 0 set 2 4 37 minecraft:glass
+at 0 set 3 2 37 minecraft:glass
+at 0 set 3 2 38 minecraft:stone
+at 0 set 3 2 39 minecraft:stone
+at 0 set 3 4 37 minecraft:stone
+at 0 set 3 4 38 minecraft:glass
+at 0 set 4 2 38 minecraft:glass
+at 0 set 4 3 37 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 4 4 38 minecraft:glass
+at 0 set 4 4 39 minecraft:stone
+at 0 set 3 3 38 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+at 0 set 2 2 45 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 2 3 44 minecraft:stone
+at 0 set 2 4 44 minecraft:stone
+at 0 set 2 4 46 minecraft:stone
+at 0 set 3 2 45 minecraft:glass
+at 0 set 3 2 46 minecraft:stone
+at 0 set 3 3 44 minecraft:water[level=0]
+at 0 set 3 3 46 minecraft:stone
+at 0 set 3 4 45 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 4 2 45 minecraft:glass
+at 0 set 4 2 46 minecraft:glass
+at 0 set 4 3 44 minecraft:stone
+at 0 set 4 3 45 minecraft:water[level=0]
+at 0 set 4 4 44 minecraft:glass
+at 0 set 3 3 45 minecraft:glow_lichen[down=true,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+at 0 set 2 2 52 minecraft:stone
+at 0 set 2 3 51 minecraft:stone
+at 0 set 2 3 53 minecraft:stone
+at 0 set 2 4 51 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 2 4 53 minecraft:glass
+at 0 set 3 2 52 minecraft:glass
+at 0 set 3 2 53 minecraft:stone
+at 0 set 3 4 52 minecraft:glass
+at 0 set 4 2 51 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 4 3 51 minecraft:stone
+at 0 set 3 3 52 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+at 0 set 2 2 58 minecraft:stone
+at 0 set 2 2 59 minecraft:glass
+at 0 set 2 3 58 minecraft:glass
+at 0 set 2 4 58 minecraft:stone
+at 0 set 2 4 59 minecraft:stone
+at 0 set 3 2 59 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 3 2 60 minecraft:glass
+at 0 set 3 3 58 minecraft:stone
+at 0 set 4 2 59 minecraft:glass
+at 0 set 4 3 60 minecraft:stone
+at 0 set 4 4 58 minecraft:stone
+at 0 set 4 4 59 minecraft:stone
+at 0 set 4 4 60 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 3 3 59 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+at 0 set 9 2 2 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 9 2 4 minecraft:glass
+at 0 set 9 3 3 minecraft:stone
+at 0 set 9 4 4 minecraft:glass
+at 0 set 10 2 2 minecraft:stone
+at 0 set 10 4 4 minecraft:stone
+at 0 set 11 3 4 minecraft:stone
+at 0 set 11 4 2 minecraft:glass
+at 0 set 10 3 3 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+at 0 set 9 2 10 minecraft:stone
+at 0 set 9 2 11 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 9 3 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 9 3 10 minecraft:glass
+at 0 set 9 4 9 minecraft:stone
+at 0 set 9 4 11 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 10 2 11 minecraft:stone
+at 0 set 10 3 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 10 3 11 minecraft:glass
+at 0 set 10 4 10 minecraft:stone
+at 0 set 10 3 10 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+at 0 set 9 3 16 minecraft:glass
+at 0 set 9 3 17 minecraft:stone
+at 0 set 9 3 18 minecraft:water[level=0]
+at 0 set 9 4 16 minecraft:water[level=0]
+at 0 set 9 4 17 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 9 4 18 minecraft:water[level=0]
+at 0 set 10 2 16 minecraft:stone
+at 0 set 10 3 16 minecraft:stone
+at 0 set 10 3 18 minecraft:stone
+at 0 set 10 4 16 minecraft:water[level=0]
+at 0 set 10 4 17 minecraft:stone
+at 0 set 10 4 18 minecraft:stone
+at 0 set 11 2 18 minecraft:stone
+at 0 set 11 3 17 minecraft:glass
+at 0 set 11 3 18 minecraft:glass
+at 0 set 11 4 16 minecraft:glass
+at 0 set 10 3 17 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=true,waterlogged=false,west=true]
+at 0 set 9 2 24 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 9 3 23 minecraft:glass
+at 0 set 9 3 24 minecraft:stone
+at 0 set 9 4 25 minecraft:glass
+at 0 set 10 2 25 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 10 3 25 minecraft:glass
+at 0 set 10 4 24 minecraft:glass
+at 0 set 11 2 23 minecraft:glass
+at 0 set 11 2 24 minecraft:stone
+at 0 set 11 3 24 minecraft:stone
+at 0 set 11 4 23 minecraft:stone
+at 0 set 10 3 24 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=true,waterlogged=false,west=true]
+at 0 set 9 2 30 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 9 3 31 minecraft:glass
+at 0 set 9 4 32 minecraft:glass
+at 0 set 10 2 30 minecraft:glass
+at 0 set 10 2 31 minecraft:stone
+at 0 set 10 2 32 minecraft:stone
+at 0 set 10 3 30 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 11 2 30 minecraft:stone
+at 0 set 11 2 32 minecraft:stone
+at 0 set 11 3 30 minecraft:stone
+at 0 set 11 3 31 minecraft:stone
+at 0 set 11 3 32 minecraft:stone
+at 0 set 11 4 31 minecraft:glass
+at 0 set 11 4 32 minecraft:glass
+at 0 set 10 3 31 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 9 2 39 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 9 3 37 minecraft:glass
+at 0 set 9 3 38 minecraft:glass
+at 0 set 9 3 39 minecraft:stone
+at 0 set 9 4 37 minecraft:stone
+at 0 set 10 3 37 minecraft:stone
+at 0 set 10 4 37 minecraft:stone
+at 0 set 10 4 38 minecraft:glass
+at 0 set 10 4 39 minecraft:water[level=0]
+at 0 set 11 2 37 minecraft:water[level=0]
+at 0 set 11 2 38 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 11 2 39 minecraft:stone
+at 0 set 11 3 37 minecraft:stone
+at 0 set 11 3 38 minecraft:stone
+at 0 set 11 3 39 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 11 4 38 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 11 4 39 minecraft:stone
+at 0 set 10 3 38 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=true,waterlogged=false,west=false]
+at 0 set 9 2 45 minecraft:stone
+at 0 set 9 2 46 minecraft:glass
+at 0 set 9 3 44 minecraft:glass
+at 0 set 9 3 46 minecraft:glass
+at 0 set 9 4 44 minecraft:glass
+at 0 set 9 4 45 minecraft:glass
+at 0 set 9 4 46 minecraft:stone
+at 0 set 10 2 44 minecraft:glass
+at 0 set 10 2 45 minecraft:stone
+at 0 set 10 2 46 minecraft:glass
+at 0 set 10 4 46 minecraft:stone
+at 0 set 11 2 44 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 11 2 45 minecraft:stone
+at 0 set 11 2 46 minecraft:stone
+at 0 set 11 3 44 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 11 3 46 minecraft:stone
+at 0 set 10 3 45 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 9 2 51 minecraft:glass
+at 0 set 9 2 53 minecraft:stone
+at 0 set 9 4 53 minecraft:stone
+at 0 set 10 3 51 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 10 3 53 minecraft:stone
+at 0 set 10 4 51 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 10 4 52 minecraft:stone
+at 0 set 11 2 52 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 11 2 53 minecraft:stone
+at 0 set 11 4 53 minecraft:stone
+at 0 set 10 3 52 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+at 0 set 9 2 58 minecraft:stone
+at 0 set 9 2 60 minecraft:water[level=0]
+at 0 set 9 3 58 minecraft:stone
+at 0 set 9 3 59 minecraft:stone
+at 0 set 9 3 60 minecraft:stone
+at 0 set 9 4 58 minecraft:water[level=0]
+at 0 set 10 2 59 minecraft:water[level=0]
+at 0 set 10 3 58 minecraft:glass
+at 0 set 10 4 58 minecraft:glass
+at 0 set 11 2 59 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 11 3 58 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 11 4 58 minecraft:stone
+at 0 set 11 4 59 minecraft:glass
+at 0 set 11 4 60 minecraft:glass
+at 0 set 10 3 59 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+at 0 set 16 2 3 minecraft:stone
+at 0 set 16 2 4 minecraft:glass
+at 0 set 16 3 4 minecraft:glass
+at 0 set 17 2 2 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 17 2 3 minecraft:glass
+at 0 set 17 4 2 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 17 4 3 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 17 4 4 minecraft:stone
+at 0 set 18 2 3 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 18 3 2 minecraft:glass
+at 0 set 18 4 4 minecraft:glass
+at 0 set 17 3 3 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 16 2 11 minecraft:water[level=0]
+at 0 set 16 3 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 16 3 10 minecraft:stone
+at 0 set 16 3 11 minecraft:glass
+at 0 set 16 4 9 minecraft:glass
+at 0 set 16 4 11 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 17 2 10 minecraft:glass
+at 0 set 17 2 11 minecraft:glass
+at 0 set 17 3 11 minecraft:glass
+at 0 set 17 4 9 minecraft:stone
+at 0 set 17 4 10 minecraft:water[level=0]
+at 0 set 17 4 11 minecraft:water[level=0]
+at 0 set 18 2 11 minecraft:stone
+at 0 set 18 3 10 minecraft:stone
+at 0 set 18 3 11 minecraft:stone
+at 0 set 18 4 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 18 4 11 minecraft:glass
+at 0 set 17 3 10 minecraft:glow_lichen[down=true,east=true,north=false,south=true,up=false,waterlogged=false,west=true]
+at 0 set 16 2 16 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 16 2 17 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 16 3 17 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 16 3 18 minecraft:stone
+at 0 set 16 4 16 minecraft:stone
+at 0 set 16 4 17 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 16 4 18 minecraft:stone
+at 0 set 17 2 16 minecraft:glass
+at 0 set 17 2 17 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 17 2 18 minecraft:glass
+at 0 set 17 3 16 minecraft:stone
+at 0 set 17 3 18 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 17 4 18 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 18 3 17 minecraft:stone
+at 0 set 18 3 18 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 18 4 17 minecraft:stone
+at 0 set 17 3 17 minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 16 2 24 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 16 3 25 minecraft:stone
+at 0 set 16 4 24 minecraft:stone
+at 0 set 16 4 25 minecraft:glass
+at 0 set 17 2 24 minecraft:stone
+at 0 set 17 3 23 minecraft:glass
+at 0 set 18 2 25 minecraft:stone
+at 0 set 18 3 23 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 18 3 25 minecraft:stone
+at 0 set 18 4 23 minecraft:stone
+at 0 set 17 3 24 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 16 2 30 minecraft:stone
+at 0 set 16 2 31 minecraft:water[level=0]
+at 0 set 16 2 32 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 16 3 30 minecraft:stone
+at 0 set 16 3 31 minecraft:stone
+at 0 set 16 3 32 minecraft:stone
+at 0 set 16 4 32 minecraft:water[level=0]
+at 0 set 17 2 31 minecraft:stone
+at 0 set 17 3 30 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 17 3 32 minecraft:stone
+at 0 set 17 4 30 minecraft:stone
+at 0 set 17 4 32 minecraft:water[level=0]
+at 0 set 18 2 30 minecraft:stone
+at 0 set 18 2 31 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 18 3 30 minecraft:water[level=0]
+at 0 set 18 3 32 minecraft:water[level=0]
+at 0 set 18 4 30 minecraft:glass
+at 0 set 18 4 31 minecraft:water[level=0]
+at 0 set 18 4 32 minecraft:glass
+at 0 set 17 3 31 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=true]
+at 0 set 16 2 38 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 16 2 39 minecraft:glass
+at 0 set 16 3 37 minecraft:stone
+at 0 set 16 3 39 minecraft:stone
+at 0 set 16 4 37 minecraft:stone
+at 0 set 16 4 38 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 17 2 38 minecraft:stone
+at 0 set 17 2 39 minecraft:glass
+at 0 set 17 3 37 minecraft:stone
+at 0 set 18 2 37 minecraft:stone
+at 0 set 18 2 38 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 18 2 39 minecraft:stone
+at 0 set 18 3 38 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 18 3 39 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 18 4 37 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 18 4 38 minecraft:glass
+at 0 set 17 3 38 minecraft:glow_lichen[down=true,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+at 0 set 16 3 44 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 16 3 45 minecraft:glass
+at 0 set 16 4 45 minecraft:glass
+at 0 set 17 4 44 minecraft:glass
+at 0 set 17 4 46 minecraft:stone
+at 0 set 18 2 44 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 18 2 45 minecraft:stone
+at 0 set 18 3 45 minecraft:stone
+at 0 set 18 4 45 minecraft:stone
+at 0 set 17 3 45 minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=true]
+at 0 set 16 2 52 minecraft:glass
+at 0 set 16 3 51 minecraft:glass
+at 0 set 16 3 52 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 16 3 53 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 16 4 51 minecraft:stone
+at 0 set 16 4 52 minecraft:stone
+at 0 set 16 4 53 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 17 2 51 minecraft:water[level=0]
+at 0 set 17 2 53 minecraft:stone
+at 0 set 17 3 51 minecraft:stone
+at 0 set 17 3 53 minecraft:water[level=0]
+at 0 set 17 4 53 minecraft:water[level=0]
+at 0 set 18 2 53 minecraft:water[level=0]
+at 0 set 18 3 53 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 18 4 51 minecraft:water[level=0]
+at 0 set 18 4 52 minecraft:stone
+at 0 set 18 4 53 minecraft:water[level=0]
+at 0 set 17 3 52 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+at 0 set 16 2 58 minecraft:stone
+at 0 set 16 2 59 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 16 2 60 minecraft:stone
+at 0 set 16 3 59 minecraft:stone
+at 0 set 16 4 58 minecraft:glass
+at 0 set 17 3 60 minecraft:stone
+at 0 set 17 4 60 minecraft:stone
+at 0 set 18 2 58 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 18 2 60 minecraft:stone
+at 0 set 18 3 60 minecraft:stone
+at 0 set 18 4 58 minecraft:stone
+at 0 set 18 4 59 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 18 4 60 minecraft:stone
+at 0 set 17 3 59 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=true]
+at 0 set 23 2 3 minecraft:stone
+at 0 set 23 2 4 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 23 3 2 minecraft:stone
+at 0 set 23 3 4 minecraft:glass
+at 0 set 23 4 2 minecraft:glass
+at 0 set 23 4 3 minecraft:glass
+at 0 set 24 2 3 minecraft:stone
+at 0 set 24 2 4 minecraft:glass
+at 0 set 24 3 4 minecraft:glass
+at 0 set 25 2 2 minecraft:stone
+at 0 set 25 2 4 minecraft:glass
+at 0 set 25 3 2 minecraft:stone
+at 0 set 25 4 4 minecraft:glass
+at 0 set 24 3 3 minecraft:glow_lichen[down=true,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+at 0 set 23 3 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 23 3 11 minecraft:glass
+at 0 set 23 4 9 minecraft:stone
+at 0 set 23 4 10 minecraft:stone
+at 0 set 23 4 11 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 24 2 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 24 3 9 minecraft:stone
+at 0 set 24 3 11 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 24 4 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 24 4 10 minecraft:stone
+at 0 set 24 4 11 minecraft:glass
+at 0 set 25 2 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 3 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 3 10 minecraft:stone
+at 0 set 25 3 11 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 4 9 minecraft:stone
+at 0 set 25 4 10 minecraft:stone
+at 0 set 25 4 11 minecraft:stone
+at 0 set 24 3 10 minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=true,waterlogged=false,west=false]
+at 0 set 23 2 16 minecraft:stone
+at 0 set 23 3 16 minecraft:glass
+at 0 set 23 3 17 minecraft:glass
+at 0 set 23 3 18 minecraft:stone
+at 0 set 24 3 16 minecraft:stone
+at 0 set 24 4 18 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 2 16 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 2 17 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 3 18 minecraft:stone
+at 0 set 25 4 16 minecraft:stone
+at 0 set 25 4 18 minecraft:glass
+at 0 set 24 3 17 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=true]
+at 0 set 23 2 24 minecraft:stone
+at 0 set 23 2 25 minecraft:stone
+at 0 set 24 2 23 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 24 2 25 minecraft:stone
+at 0 set 24 3 25 minecraft:glass
+at 0 set 24 4 23 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 24 4 24 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 24 4 25 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 2 23 minecraft:stone
+at 0 set 25 2 24 minecraft:stone
+at 0 set 25 2 25 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 3 23 minecraft:glass
+at 0 set 25 3 24 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 3 25 minecraft:stone
+at 0 set 25 4 25 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 24 3 24 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+at 0 set 23 2 31 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 23 3 31 minecraft:glass
+at 0 set 23 3 32 minecraft:stone
+at 0 set 24 3 30 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 24 3 32 minecraft:glass
+at 0 set 24 4 31 minecraft:stone
+at 0 set 25 2 32 minecraft:stone
+at 0 set 25 3 32 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 4 30 minecraft:glass
+at 0 set 25 4 32 minecraft:stone
+at 0 set 24 3 31 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=true]
+at 0 set 23 2 38 minecraft:stone
+at 0 set 23 3 37 minecraft:stone
+at 0 set 23 3 39 minecraft:glass
+at 0 set 24 2 37 minecraft:stone
+at 0 set 24 2 39 minecraft:glass
+at 0 set 24 3 39 minecraft:glass
+at 0 set 24 4 39 minecraft:stone
+at 0 set 25 2 38 minecraft:glass
+at 0 set 25 3 39 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 4 37 minecraft:stone
+at 0 set 25 4 39 minecraft:glass
+at 0 set 24 3 38 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+at 0 set 23 2 45 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 23 2 46 minecraft:water[level=0]
+at 0 set 23 3 44 minecraft:glass
+at 0 set 23 3 45 minecraft:water[level=0]
+at 0 set 23 3 46 minecraft:stone
+at 0 set 23 4 45 minecraft:stone
+at 0 set 24 2 44 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 24 2 45 minecraft:stone
+at 0 set 24 2 46 minecraft:water[level=0]
+at 0 set 24 3 46 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 24 4 44 minecraft:stone
+at 0 set 25 2 44 minecraft:water[level=0]
+at 0 set 25 2 45 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 3 46 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 4 44 minecraft:stone
+at 0 set 25 4 45 minecraft:water[level=0]
+at 0 set 25 4 46 minecraft:water[level=0]
+at 0 set 24 3 45 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 23 2 51 minecraft:glass
+at 0 set 23 2 52 minecraft:stone
+at 0 set 23 3 52 minecraft:stone
+at 0 set 23 3 53 minecraft:stone
+at 0 set 23 4 53 minecraft:stone
+at 0 set 24 2 51 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 24 2 53 minecraft:stone
+at 0 set 24 3 53 minecraft:stone
+at 0 set 24 4 52 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 24 4 53 minecraft:glass
+at 0 set 25 2 52 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 2 53 minecraft:stone
+at 0 set 25 4 53 minecraft:glass
+at 0 set 24 3 52 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=true]
+at 0 set 23 2 60 minecraft:stone
+at 0 set 23 3 58 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 23 3 59 minecraft:stone
+at 0 set 23 4 60 minecraft:stone
+at 0 set 24 2 60 minecraft:glass
+at 0 set 24 3 58 minecraft:stone
+at 0 set 24 4 59 minecraft:glass
+at 0 set 25 2 58 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 2 59 minecraft:glass
+at 0 set 25 2 60 minecraft:stone
+at 0 set 25 3 58 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 3 59 minecraft:stone
+at 0 set 25 3 60 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 25 4 58 minecraft:stone
+at 0 set 25 4 59 minecraft:glass
+at 0 set 24 3 59 minecraft:glow_lichen[down=false,east=true,north=true,south=false,up=true,waterlogged=false,west=false]
+at 0 set 30 2 2 minecraft:stone
+at 0 set 30 2 4 minecraft:stone
+at 0 set 30 4 2 minecraft:stone
+at 0 set 30 4 3 minecraft:stone
+at 0 set 30 4 4 minecraft:stone
+at 0 set 31 2 2 minecraft:glass
+at 0 set 31 2 3 minecraft:glass
+at 0 set 31 3 4 minecraft:glass
+at 0 set 31 4 2 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 31 4 4 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 32 3 2 minecraft:glass
+at 0 set 32 3 4 minecraft:stone
+at 0 set 31 3 3 minecraft:glow_lichen[down=true,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+at 0 set 30 2 11 minecraft:glass
+at 0 set 30 3 9 minecraft:stone
+at 0 set 30 3 11 minecraft:stone
+at 0 set 30 4 9 minecraft:glass
+at 0 set 30 4 10 minecraft:stone
+at 0 set 31 2 9 minecraft:glass
+at 0 set 31 2 10 minecraft:stone
+at 0 set 31 3 11 minecraft:stone
+at 0 set 31 4 10 minecraft:stone
+at 0 set 32 2 9 minecraft:stone
+at 0 set 32 2 11 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 32 3 11 minecraft:glass
+at 0 set 32 4 9 minecraft:stone
+at 0 set 32 4 11 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 31 3 10 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+at 0 set 30 2 16 minecraft:stone
+at 0 set 30 2 17 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 30 2 18 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 30 3 17 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 30 3 18 minecraft:glass
+at 0 set 30 4 17 minecraft:stone
+at 0 set 31 2 16 minecraft:stone
+at 0 set 31 2 17 minecraft:stone
+at 0 set 31 3 16 minecraft:stone
+at 0 set 31 4 16 minecraft:stone
+at 0 set 31 4 17 minecraft:stone
+at 0 set 32 2 16 minecraft:stone
+at 0 set 32 2 17 minecraft:glass
+at 0 set 32 3 16 minecraft:water[level=0]
+at 0 set 32 4 16 minecraft:glass
+at 0 set 32 4 18 minecraft:stone
+at 0 set 31 3 17 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+at 0 set 30 2 23 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 30 3 23 minecraft:glass
+at 0 set 30 3 24 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 30 3 25 minecraft:stone
+at 0 set 30 4 23 minecraft:stone
+at 0 set 31 2 23 minecraft:stone
+at 0 set 31 2 24 minecraft:stone
+at 0 set 31 3 23 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 31 4 25 minecraft:stone
+at 0 set 32 2 23 minecraft:stone
+at 0 set 32 2 24 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 32 3 23 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 32 3 25 minecraft:stone
+at 0 set 32 4 23 minecraft:stone
+at 0 set 31 3 24 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 30 2 30 minecraft:stone
+at 0 set 30 2 31 minecraft:stone
+at 0 set 30 3 30 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 30 3 31 minecraft:stone
+at 0 set 30 3 32 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 30 4 31 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 31 2 32 minecraft:stone
+at 0 set 31 3 30 minecraft:glass
+at 0 set 31 4 31 minecraft:stone
+at 0 set 31 4 32 minecraft:stone
+at 0 set 32 2 30 minecraft:stone
+at 0 set 32 2 31 minecraft:stone
+at 0 set 32 2 32 minecraft:stone
+at 0 set 32 3 31 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 32 3 32 minecraft:stone
+at 0 set 31 3 31 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+at 0 set 30 2 38 minecraft:water[level=0]
+at 0 set 30 2 39 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 30 4 38 minecraft:water[level=0]
+at 0 set 30 4 39 minecraft:water[level=0]
+at 0 set 31 2 38 minecraft:stone
+at 0 set 31 2 39 minecraft:stone
+at 0 set 32 2 38 minecraft:glass
+at 0 set 32 3 37 minecraft:glass
+at 0 set 32 3 38 minecraft:water[level=0]
+at 0 set 32 4 39 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 31 3 38 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 30 3 45 minecraft:stone
+at 0 set 30 3 46 minecraft:stone
+at 0 set 30 4 44 minecraft:stone
+at 0 set 30 4 46 minecraft:stone
+at 0 set 31 2 44 minecraft:stone
+at 0 set 31 2 45 minecraft:stone
+at 0 set 31 2 46 minecraft:stone
+at 0 set 31 3 44 minecraft:stone
+at 0 set 31 3 46 minecraft:stone
+at 0 set 31 4 44 minecraft:stone
+at 0 set 31 4 46 minecraft:stone
+at 0 set 32 2 44 minecraft:stone
+at 0 set 32 3 44 minecraft:stone
+at 0 set 32 3 46 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 31 3 45 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 30 2 51 minecraft:stone
+at 0 set 30 2 53 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 30 3 52 minecraft:stone
+at 0 set 30 3 53 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 31 2 51 minecraft:stone
+at 0 set 31 2 53 minecraft:glass
+at 0 set 31 3 51 minecraft:stone
+at 0 set 31 3 53 minecraft:stone
+at 0 set 31 4 51 minecraft:stone
+at 0 set 31 4 53 minecraft:stone
+at 0 set 32 2 52 minecraft:glass
+at 0 set 32 3 53 minecraft:stone
+at 0 set 32 4 51 minecraft:glass
+at 0 set 32 4 53 minecraft:stone
+at 0 set 31 3 52 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=true]
+at 0 set 30 2 60 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 30 3 58 minecraft:stone
+at 0 set 30 3 59 minecraft:stone
+at 0 set 31 2 59 minecraft:stone
+at 0 set 31 2 60 minecraft:stone
+at 0 set 31 4 59 minecraft:water[level=0]
+at 0 set 31 4 60 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 32 2 58 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 32 2 59 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 32 2 60 minecraft:water[level=0]
+at 0 set 32 3 58 minecraft:glass
+at 0 set 32 3 59 minecraft:stone
+at 0 set 32 3 60 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 32 4 58 minecraft:glass
+at 0 set 32 4 59 minecraft:glass
+at 0 set 32 4 60 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 31 3 59 minecraft:glow_lichen[down=true,east=true,north=false,south=false,up=false,waterlogged=false,west=true]
+at 0 set 37 2 2 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 37 3 2 minecraft:stone
+at 0 set 37 4 4 minecraft:glass
+at 0 set 38 2 3 minecraft:stone
+at 0 set 38 4 4 minecraft:stone
+at 0 set 39 2 2 minecraft:stone
+at 0 set 39 2 3 minecraft:stone
+at 0 set 39 3 2 minecraft:stone
+at 0 set 39 3 3 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 39 3 4 minecraft:stone
+at 0 set 39 4 2 minecraft:glass
+at 0 set 39 4 3 minecraft:stone
+at 0 set 39 4 4 minecraft:stone
+at 0 set 38 3 3 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 37 2 11 minecraft:stone
+at 0 set 37 3 9 minecraft:glass
+at 0 set 37 3 11 minecraft:glass
+at 0 set 37 4 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 37 4 10 minecraft:glass
+at 0 set 37 4 11 minecraft:stone
+at 0 set 38 2 9 minecraft:glass
+at 0 set 38 2 10 minecraft:water[level=0]
+at 0 set 38 2 11 minecraft:glass
+at 0 set 38 3 11 minecraft:glass
+at 0 set 38 4 9 minecraft:water[level=0]
+at 0 set 38 4 11 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 39 2 9 minecraft:stone
+at 0 set 39 2 10 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 39 2 11 minecraft:water[level=0]
+at 0 set 39 3 9 minecraft:glass
+at 0 set 39 3 10 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 39 3 11 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 39 4 9 minecraft:stone
+at 0 set 39 4 11 minecraft:stone
+at 0 set 38 3 10 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+at 0 set 37 2 16 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 37 2 17 minecraft:stone
+at 0 set 37 2 18 minecraft:glass
+at 0 set 37 3 16 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 37 3 17 minecraft:stone
+at 0 set 37 3 18 minecraft:stone
+at 0 set 38 2 16 minecraft:stone
+at 0 set 38 2 18 minecraft:stone
+at 0 set 38 4 16 minecraft:stone
+at 0 set 38 4 17 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 39 2 16 minecraft:glass
+at 0 set 39 3 17 minecraft:glass
+at 0 set 39 3 18 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 39 4 16 minecraft:glass
+at 0 set 39 4 18 minecraft:stone
+at 0 set 38 3 17 minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 37 2 23 minecraft:stone
+at 0 set 37 2 25 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 37 3 25 minecraft:stone
+at 0 set 37 4 24 minecraft:stone
+at 0 set 38 2 23 minecraft:stone
+at 0 set 38 2 25 minecraft:stone
+at 0 set 38 3 23 minecraft:stone
+at 0 set 38 3 25 minecraft:stone
+at 0 set 38 4 24 minecraft:stone
+at 0 set 39 2 24 minecraft:glass
+at 0 set 39 3 24 minecraft:stone
+at 0 set 39 3 25 minecraft:stone
+at 0 set 39 4 23 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 39 4 24 minecraft:stone
+at 0 set 39 4 25 minecraft:stone
+at 0 set 38 3 24 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+at 0 set 37 2 31 minecraft:water[level=0]
+at 0 set 37 3 30 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 37 3 31 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 37 3 32 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 37 4 31 minecraft:water[level=0]
+at 0 set 38 2 30 minecraft:stone
+at 0 set 38 2 31 minecraft:glass
+at 0 set 38 2 32 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 38 3 30 minecraft:stone
+at 0 set 38 3 32 minecraft:stone
+at 0 set 38 4 30 minecraft:water[level=0]
+at 0 set 38 4 31 minecraft:glass
+at 0 set 38 4 32 minecraft:stone
+at 0 set 39 2 30 minecraft:stone
+at 0 set 39 3 30 minecraft:stone
+at 0 set 39 3 31 minecraft:glass
+at 0 set 39 3 32 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 39 4 30 minecraft:glass
+at 0 set 38 3 31 minecraft:glow_lichen[down=true,east=true,north=true,south=true,up=true,waterlogged=false,west=false]
+at 0 set 37 2 37 minecraft:stone
+at 0 set 37 3 37 minecraft:glass
+at 0 set 37 3 38 minecraft:stone
+at 0 set 37 3 39 minecraft:stone
+at 0 set 37 4 38 minecraft:stone
+at 0 set 38 2 37 minecraft:stone
+at 0 set 38 2 38 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 38 2 39 minecraft:stone
+at 0 set 38 3 39 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 38 4 37 minecraft:stone
+at 0 set 38 4 39 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 39 2 39 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 39 4 37 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 38 3 38 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+at 0 set 37 2 44 minecraft:glass
+at 0 set 37 2 45 minecraft:stone
+at 0 set 37 2 46 minecraft:stone
+at 0 set 37 3 44 minecraft:glass
+at 0 set 37 3 45 minecraft:stone
+at 0 set 37 3 46 minecraft:glass
+at 0 set 37 4 44 minecraft:glass
+at 0 set 38 2 45 minecraft:stone
+at 0 set 38 2 46 minecraft:stone
+at 0 set 38 3 44 minecraft:glass
+at 0 set 38 4 44 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 38 4 45 minecraft:glass
+at 0 set 38 4 46 minecraft:stone
+at 0 set 39 2 45 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 39 3 45 minecraft:stone
+at 0 set 39 3 46 minecraft:stone
+at 0 set 39 4 46 minecraft:glass
+at 0 set 38 3 45 minecraft:glow_lichen[down=true,east=false,north=true,south=false,up=true,waterlogged=false,west=true]
+at 0 set 37 2 51 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 37 3 51 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 37 3 52 minecraft:stone
+at 0 set 37 4 51 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 37 4 53 minecraft:stone
+at 0 set 38 2 52 minecraft:water[level=0]
+at 0 set 38 3 51 minecraft:glass
+at 0 set 38 3 53 minecraft:stone
+at 0 set 38 4 53 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 39 2 52 minecraft:water[level=0]
+at 0 set 39 3 52 minecraft:water[level=0]
+at 0 set 39 3 53 minecraft:glass
+at 0 set 39 4 51 minecraft:stone
+at 0 set 39 4 52 minecraft:stone
+at 0 set 39 4 53 minecraft:water[level=0]
+at 0 set 38 3 52 minecraft:glow_lichen[down=false,east=false,north=true,south=true,up=false,waterlogged=false,west=true]
+at 0 set 37 2 58 minecraft:stone
+at 0 set 37 2 59 minecraft:stone
+at 0 set 37 2 60 minecraft:stone
+at 0 set 37 4 58 minecraft:stone
+at 0 set 37 4 59 minecraft:glass
+at 0 set 37 4 60 minecraft:stone
+at 0 set 38 2 58 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 38 2 59 minecraft:stone
+at 0 set 38 4 60 minecraft:glass
+at 0 set 39 2 58 minecraft:glass
+at 0 set 39 2 60 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 39 3 58 minecraft:stone
+at 0 set 39 3 59 minecraft:glass
+at 0 set 39 4 58 minecraft:stone
+at 0 set 39 4 60 minecraft:stone
+at 0 set 38 3 59 minecraft:glow_lichen[down=true,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 44 2 2 minecraft:water[level=0]
+at 0 set 44 2 3 minecraft:stone
+at 0 set 44 3 2 minecraft:stone
+at 0 set 44 3 3 minecraft:stone
+at 0 set 44 3 4 minecraft:stone
+at 0 set 44 4 2 minecraft:glass
+at 0 set 44 4 3 minecraft:stone
+at 0 set 44 4 4 minecraft:stone
+at 0 set 45 2 2 minecraft:stone
+at 0 set 45 2 3 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 45 3 4 minecraft:water[level=0]
+at 0 set 45 4 2 minecraft:stone
+at 0 set 45 4 3 minecraft:glass
+at 0 set 45 4 4 minecraft:glass
+at 0 set 46 2 2 minecraft:glass
+at 0 set 46 2 3 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 46 3 2 minecraft:stone
+at 0 set 46 3 3 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 46 4 3 minecraft:stone
+at 0 set 45 3 3 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+at 0 set 44 2 9 minecraft:glass
+at 0 set 44 2 11 minecraft:stone
+at 0 set 44 3 10 minecraft:stone
+at 0 set 44 3 11 minecraft:glass
+at 0 set 45 2 11 minecraft:stone
+at 0 set 45 3 9 minecraft:stone
+at 0 set 45 4 11 minecraft:stone
+at 0 set 46 2 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 46 2 11 minecraft:stone
+at 0 set 46 3 9 minecraft:glass
+at 0 set 46 3 11 minecraft:glass
+at 0 set 46 4 9 minecraft:stone
+at 0 set 45 3 10 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=true]
+at 0 set 44 2 16 minecraft:stone
+at 0 set 44 2 17 minecraft:glass
+at 0 set 44 2 18 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 44 3 18 minecraft:stone
+at 0 set 44 4 16 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 45 2 18 minecraft:stone
+at 0 set 45 4 17 minecraft:stone
+at 0 set 45 4 18 minecraft:stone
+at 0 set 46 2 16 minecraft:stone
+at 0 set 46 2 17 minecraft:stone
+at 0 set 46 2 18 minecraft:stone
+at 0 set 46 3 17 minecraft:glass
+at 0 set 45 3 17 minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=true,waterlogged=false,west=false]
+at 0 set 44 2 24 minecraft:water[level=0]
+at 0 set 44 3 24 minecraft:water[level=0]
+at 0 set 44 4 24 minecraft:glass
+at 0 set 45 2 25 minecraft:stone
+at 0 set 45 3 23 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 45 4 25 minecraft:water[level=0]
+at 0 set 46 2 24 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 46 2 25 minecraft:water[level=0]
+at 0 set 46 3 23 minecraft:water[level=0]
+at 0 set 46 3 24 minecraft:stone
+at 0 set 46 4 23 minecraft:water[level=0]
+at 0 set 46 4 24 minecraft:glass
+at 0 set 45 3 24 minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 44 3 31 minecraft:stone
+at 0 set 44 4 30 minecraft:glass
+at 0 set 44 4 31 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 45 4 32 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 46 2 30 minecraft:glass
+at 0 set 46 2 32 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 46 3 32 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 46 4 31 minecraft:stone
+at 0 set 45 3 31 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+at 0 set 44 2 37 minecraft:stone
+at 0 set 44 2 39 minecraft:glass
+at 0 set 44 4 38 minecraft:glass
+at 0 set 45 2 37 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 45 2 38 minecraft:stone
+at 0 set 45 2 39 minecraft:glass
+at 0 set 45 3 39 minecraft:stone
+at 0 set 45 4 39 minecraft:stone
+at 0 set 46 2 37 minecraft:stone
+at 0 set 46 2 39 minecraft:glass
+at 0 set 46 4 37 minecraft:stone
+at 0 set 46 4 39 minecraft:stone
+at 0 set 45 3 38 minecraft:glow_lichen[down=true,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+at 0 set 44 2 45 minecraft:glass
+at 0 set 44 2 46 minecraft:glass
+at 0 set 44 3 44 minecraft:glass
+at 0 set 44 3 45 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 44 3 46 minecraft:stone
+at 0 set 44 4 44 minecraft:stone
+at 0 set 44 4 45 minecraft:stone
+at 0 set 45 2 44 minecraft:water[level=0]
+at 0 set 45 3 44 minecraft:glass
+at 0 set 45 3 46 minecraft:stone
+at 0 set 45 4 46 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 46 2 44 minecraft:water[level=0]
+at 0 set 46 2 45 minecraft:glass
+at 0 set 46 3 44 minecraft:water[level=0]
+at 0 set 46 3 45 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 46 4 45 minecraft:water[level=0]
+at 0 set 46 4 46 minecraft:water[level=0]
+at 0 set 45 3 45 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+at 0 set 44 2 51 minecraft:glass
+at 0 set 44 2 52 minecraft:glass
+at 0 set 44 3 51 minecraft:stone
+at 0 set 44 3 52 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 44 3 53 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 44 4 53 minecraft:glass
+at 0 set 45 2 51 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 45 3 53 minecraft:stone
+at 0 set 45 4 51 minecraft:stone
+at 0 set 45 4 53 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 46 2 52 minecraft:stone
+at 0 set 46 3 51 minecraft:stone
+at 0 set 46 3 52 minecraft:stone
+at 0 set 46 4 51 minecraft:glass
+at 0 set 46 4 52 minecraft:stone
+at 0 set 46 4 53 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 45 3 52 minecraft:glow_lichen[down=false,east=true,north=false,south=true,up=false,waterlogged=false,west=false]
+at 0 set 44 2 58 minecraft:stone
+at 0 set 44 2 59 minecraft:glass
+at 0 set 44 2 60 minecraft:stone
+at 0 set 44 3 60 minecraft:stone
+at 0 set 45 2 58 minecraft:stone
+at 0 set 45 2 59 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 45 3 58 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 45 3 60 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 45 4 59 minecraft:stone
+at 0 set 46 3 60 minecraft:stone
+at 0 set 46 4 58 minecraft:glass
+at 0 set 46 4 60 minecraft:glass
+at 0 set 45 3 59 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+at 0 set 51 2 2 minecraft:glass
+at 0 set 52 2 2 minecraft:stone
+at 0 set 52 2 4 minecraft:stone
+at 0 set 52 4 2 minecraft:stone
+at 0 set 52 4 3 minecraft:stone
+at 0 set 52 4 4 minecraft:stone
+at 0 set 53 3 2 minecraft:stone
+at 0 set 52 3 3 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+at 0 set 51 2 9 minecraft:stone
+at 0 set 51 2 10 minecraft:stone
+at 0 set 51 3 10 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 51 3 11 minecraft:glass
+at 0 set 51 4 9 minecraft:stone
+at 0 set 51 4 10 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 51 4 11 minecraft:glass
+at 0 set 52 2 9 minecraft:stone
+at 0 set 52 2 11 minecraft:stone
+at 0 set 52 3 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 52 3 11 minecraft:glass
+at 0 set 52 4 9 minecraft:glass
+at 0 set 52 4 11 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 53 2 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 53 4 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 53 4 11 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 52 3 10 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+at 0 set 51 2 18 minecraft:glass
+at 0 set 51 3 16 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 51 3 17 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 51 3 18 minecraft:stone
+at 0 set 52 2 16 minecraft:stone
+at 0 set 52 2 17 minecraft:stone
+at 0 set 52 2 18 minecraft:water[level=0]
+at 0 set 52 3 18 minecraft:water[level=0]
+at 0 set 52 4 16 minecraft:glass
+at 0 set 52 4 18 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 53 2 16 minecraft:stone
+at 0 set 53 3 16 minecraft:water[level=0]
+at 0 set 53 3 17 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 53 3 18 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 53 4 16 minecraft:water[level=0]
+at 0 set 53 4 17 minecraft:stone
+at 0 set 53 4 18 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 52 3 17 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 51 2 23 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 51 4 23 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 51 4 25 minecraft:glass
+at 0 set 52 2 23 minecraft:stone
+at 0 set 52 2 24 minecraft:stone
+at 0 set 52 2 25 minecraft:stone
+at 0 set 52 3 23 minecraft:stone
+at 0 set 53 2 23 minecraft:glass
+at 0 set 53 2 24 minecraft:glass
+at 0 set 53 3 24 minecraft:glass
+at 0 set 53 3 25 minecraft:stone
+at 0 set 53 4 25 minecraft:stone
+at 0 set 52 3 24 minecraft:glow_lichen[down=true,east=true,north=true,south=false,up=false,waterlogged=false,west=false]
+at 0 set 51 2 30 minecraft:stone
+at 0 set 51 3 31 minecraft:stone
+at 0 set 51 4 31 minecraft:glass
+at 0 set 51 4 32 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 52 2 31 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 52 2 32 minecraft:glass
+at 0 set 52 3 30 minecraft:glass
+at 0 set 52 3 32 minecraft:stone
+at 0 set 52 4 30 minecraft:stone
+at 0 set 52 4 31 minecraft:stone
+at 0 set 52 4 32 minecraft:glass
+at 0 set 53 2 32 minecraft:stone
+at 0 set 53 3 31 minecraft:stone
+at 0 set 53 3 32 minecraft:glass
+at 0 set 53 4 30 minecraft:glass
+at 0 set 52 3 31 minecraft:glow_lichen[down=false,east=true,north=true,south=true,up=true,waterlogged=false,west=true]
+at 0 set 51 2 37 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 51 2 38 minecraft:glass
+at 0 set 51 2 39 minecraft:glass
+at 0 set 51 3 37 minecraft:glass
+at 0 set 51 3 38 minecraft:glass
+at 0 set 51 4 38 minecraft:water[level=0]
+at 0 set 52 2 37 minecraft:stone
+at 0 set 52 3 39 minecraft:glass
+at 0 set 52 4 37 minecraft:stone
+at 0 set 52 4 39 minecraft:stone
+at 0 set 53 2 37 minecraft:stone
+at 0 set 53 2 38 minecraft:water[level=0]
+at 0 set 53 3 39 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 53 4 37 minecraft:stone
+at 0 set 53 4 38 minecraft:stone
+at 0 set 53 4 39 minecraft:stone
+at 0 set 52 3 38 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=true]
+at 0 set 51 3 44 minecraft:glass
+at 0 set 51 4 44 minecraft:stone
+at 0 set 51 4 46 minecraft:stone
+at 0 set 52 2 45 minecraft:stone
+at 0 set 52 3 44 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 52 3 46 minecraft:stone
+at 0 set 52 4 46 minecraft:glass
+at 0 set 53 2 44 minecraft:stone
+at 0 set 53 2 45 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 53 2 46 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 53 3 45 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 53 3 46 minecraft:stone
+at 0 set 53 4 45 minecraft:stone
+at 0 set 52 3 45 minecraft:glow_lichen[down=true,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+at 0 set 51 2 51 minecraft:glass
+at 0 set 51 2 52 minecraft:stone
+at 0 set 51 3 52 minecraft:glass
+at 0 set 52 3 51 minecraft:stone
+at 0 set 52 3 53 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 52 4 51 minecraft:stone
+at 0 set 52 4 53 minecraft:stone
+at 0 set 53 2 52 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 53 4 51 minecraft:glass
+at 0 set 52 3 52 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=true]
+at 0 set 51 2 58 minecraft:glass
+at 0 set 51 2 59 minecraft:glass
+at 0 set 51 3 59 minecraft:glass
+at 0 set 51 3 60 minecraft:glass
+at 0 set 51 4 59 minecraft:stone
+at 0 set 52 2 59 minecraft:stone
+at 0 set 52 3 58 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 52 4 59 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 52 4 60 minecraft:stone
+at 0 set 53 2 58 minecraft:glass
+at 0 set 53 2 60 minecraft:stone
+at 0 set 53 3 58 minecraft:glass
+at 0 set 53 3 59 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 53 3 60 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 53 4 59 minecraft:stone
+at 0 set 52 3 59 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+at 0 set 58 2 3 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 58 2 4 minecraft:glass
+at 0 set 58 3 4 minecraft:stone
+at 0 set 58 4 2 minecraft:stone
+at 0 set 58 4 3 minecraft:stone
+at 0 set 59 2 3 minecraft:stone
+at 0 set 59 3 2 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 4 2 minecraft:glass
+at 0 set 59 4 4 minecraft:glass
+at 0 set 60 2 2 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 60 2 4 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 60 3 2 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 60 3 4 minecraft:stone
+at 0 set 60 4 4 minecraft:glass
+at 0 set 59 3 3 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 58 2 9 minecraft:stone
+at 0 set 58 2 11 minecraft:stone
+at 0 set 58 4 9 minecraft:stone
+at 0 set 58 4 10 minecraft:glass
+at 0 set 58 4 11 minecraft:stone
+at 0 set 59 2 10 minecraft:stone
+at 0 set 59 2 11 minecraft:stone
+at 0 set 59 3 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 4 10 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 60 3 10 minecraft:water[level=0]
+at 0 set 60 3 11 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 60 4 9 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 60 4 10 minecraft:stone
+at 0 set 59 3 10 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 58 2 16 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 58 2 18 minecraft:stone
+at 0 set 58 3 16 minecraft:stone
+at 0 set 58 3 17 minecraft:glass
+at 0 set 58 4 16 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 2 16 minecraft:glass
+at 0 set 59 2 17 minecraft:stone
+at 0 set 59 2 18 minecraft:glass
+at 0 set 59 4 16 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 4 17 minecraft:stone
+at 0 set 60 2 16 minecraft:stone
+at 0 set 60 3 17 minecraft:stone
+at 0 set 60 3 18 minecraft:stone
+at 0 set 60 4 16 minecraft:stone
+at 0 set 60 4 17 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 60 4 18 minecraft:glass
+at 0 set 59 3 17 minecraft:glow_lichen[down=true,east=true,north=false,south=false,up=true,waterlogged=false,west=true]
+at 0 set 58 2 24 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 58 4 23 minecraft:stone
+at 0 set 58 4 24 minecraft:stone
+at 0 set 59 2 23 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 2 25 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 3 23 minecraft:glass
+at 0 set 59 4 23 minecraft:stone
+at 0 set 59 4 24 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 4 25 minecraft:stone
+at 0 set 60 3 24 minecraft:stone
+at 0 set 60 3 25 minecraft:glass
+at 0 set 60 4 24 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 60 4 25 minecraft:glass
+at 0 set 59 3 24 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+at 0 set 58 2 32 minecraft:stone
+at 0 set 58 3 30 minecraft:stone
+at 0 set 58 4 30 minecraft:stone
+at 0 set 58 4 32 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 2 30 minecraft:glass
+at 0 set 59 2 32 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 3 32 minecraft:stone
+at 0 set 59 4 32 minecraft:stone
+at 0 set 60 2 32 minecraft:glass
+at 0 set 60 3 30 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 60 3 31 minecraft:glass
+at 0 set 60 4 30 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 60 4 31 minecraft:water[level=0]
+at 0 set 60 4 32 minecraft:glass
+at 0 set 59 3 31 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+at 0 set 58 2 37 minecraft:glass
+at 0 set 58 2 38 minecraft:stone
+at 0 set 58 3 38 minecraft:stone
+at 0 set 58 3 39 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 58 4 38 minecraft:stone
+at 0 set 58 4 39 minecraft:stone
+at 0 set 59 2 38 minecraft:stone
+at 0 set 59 4 37 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 4 39 minecraft:glass
+at 0 set 60 2 37 minecraft:stone
+at 0 set 60 2 38 minecraft:stone
+at 0 set 60 3 38 minecraft:glass
+at 0 set 60 4 38 minecraft:stone
+at 0 set 59 3 38 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+at 0 set 58 2 45 minecraft:stone
+at 0 set 58 3 44 minecraft:stone
+at 0 set 58 3 45 minecraft:glass
+at 0 set 58 4 44 minecraft:stone
+at 0 set 58 4 45 minecraft:glass
+at 0 set 59 2 44 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 2 46 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 3 44 minecraft:stone
+at 0 set 59 3 46 minecraft:stone
+at 0 set 59 4 44 minecraft:stone
+at 0 set 59 4 45 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 60 2 44 minecraft:stone
+at 0 set 60 3 45 minecraft:stone
+at 0 set 60 3 46 minecraft:stone
+at 0 set 60 4 44 minecraft:glass
+at 0 set 59 3 45 minecraft:glow_lichen[down=false,east=true,north=false,south=true,up=false,waterlogged=false,west=true]
+at 0 set 58 2 52 minecraft:stone
+at 0 set 58 2 53 minecraft:stone
+at 0 set 58 4 51 minecraft:stone
+at 0 set 58 4 52 minecraft:stone
+at 0 set 58 4 53 minecraft:stone
+at 0 set 59 2 51 minecraft:glass
+at 0 set 59 2 52 minecraft:glass
+at 0 set 59 3 51 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 3 53 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 4 51 minecraft:glass
+at 0 set 59 4 52 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 4 53 minecraft:stone
+at 0 set 60 2 52 minecraft:stone
+at 0 set 60 3 51 minecraft:water[level=0]
+at 0 set 60 3 52 minecraft:water[level=0]
+at 0 set 60 3 53 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 60 4 51 minecraft:glass
+at 0 set 60 4 52 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 3 52 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 0 set 58 2 58 minecraft:glass
+at 0 set 58 2 59 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 58 3 59 minecraft:stone
+at 0 set 58 3 60 minecraft:stone
+at 0 set 58 4 58 minecraft:stone
+at 0 set 58 4 59 minecraft:stone
+at 0 set 59 2 58 minecraft:stone
+at 0 set 59 2 59 minecraft:glass
+at 0 set 59 3 58 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 59 4 58 minecraft:stone
+at 0 set 59 4 59 minecraft:glass
+at 0 set 60 2 58 minecraft:glass
+at 0 set 60 2 59 minecraft:glass
+at 0 set 60 3 60 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 60 4 59 minecraft:oak_fence[east=false,north=false,south=false,waterlogged=false,west=false]
+at 0 set 60 4 60 minecraft:glass
+at 0 set 59 3 59 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+
+at 1 use-with 3 3 3 minecraft:bone_meal
+change 1 commands 2 3 2 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 1 commands level 10
+
+at 2 use-with 3 3 3 minecraft:bone_meal
+change 2 commands 3 4 4 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 2 commands level 10
+
+at 3 use-with 3 3 3 minecraft:bone_meal
+change 3 commands 3 4 3 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=true,west=false]
+draws 3 commands level 10
+
+at 4 use-with 3 3 3 minecraft:bone_meal
+change 4 commands 4 3 4 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+change 4 fluid_ticks 4 4 3 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 2 1 23 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 2 4 22 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 1 4 23 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 4 1 24 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 4 1 25 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 3 2 44 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 5 3 45 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 9 2 18 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 9 4 15 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 8 4 16 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 9 4 19 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 8 4 18 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 10 4 15 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 10 3 39 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 11 1 37 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 9 1 60 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 9 4 57 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 8 4 58 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 10 1 59 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 16 1 11 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 16 4 10 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 18 4 10 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 17 4 12 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 16 1 31 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 16 4 33 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 15 4 32 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 17 4 33 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 18 3 29 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 19 3 30 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 18 2 32 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 18 3 31 minecraft:air minecraft:water[level=0]
+change 4 fluid_ticks 17 1 51 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 17 3 54 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 17 4 54 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 18 1 53 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 18 3 51 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 18 4 54 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 19 4 53 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 23 1 46 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 22 3 45 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 24 1 46 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 25 1 44 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 25 3 45 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 25 4 47 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 26 4 46 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 32 3 15 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 33 3 16 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 30 1 38 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 30 3 38 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 30 3 39 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 32 3 39 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 33 3 38 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 31 4 58 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 32 1 60 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 38 1 10 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 38 3 9 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 39 1 11 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 37 1 31 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 36 4 31 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 38 4 29 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 38 1 52 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 39 1 52 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 39 3 51 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 40 3 52 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 39 4 54 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 40 4 53 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 44 1 2 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 45 2 4 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 44 1 24 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 44 3 23 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 44 3 25 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 43 3 24 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 45 3 25 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 46 1 25 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 46 2 23 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 46 4 22 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 47 4 23 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 45 1 44 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 46 1 44 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 46 3 43 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 47 3 44 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 46 4 44 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 47 4 45 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 46 3 46 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 52 1 18 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 52 3 19 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 53 3 15 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 54 3 16 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 53 4 15 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 54 4 16 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 51 4 39 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 50 4 38 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 53 1 38 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 60 2 10 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 61 4 31 minecraft:air minecraft:water[level=1]
+change 4 fluid_ticks 60 2 51 minecraft:air minecraft:water[level=8]
+change 4 fluid_ticks 61 3 52 minecraft:air minecraft:water[level=1]
+draws 4 commands level 10
+
+at 5 use-with 3 3 10 minecraft:bone_meal
+change 5 commands 3 2 10 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 5 commands level 10
+
+at 6 use-with 3 3 10 minecraft:bone_meal
+change 6 commands 4 3 9 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 6 commands level 10
+
+at 7 use-with 3 3 10 minecraft:bone_meal
+change 7 commands 3 4 9 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 7 commands level 10
+
+at 8 use-with 3 3 10 minecraft:bone_meal
+change 8 commands 3 3 10 minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=true,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=true,north=false,south=true,up=true,waterlogged=false,west=false]
+draws 8 commands level 10
+
+at 9 use-with 3 3 17 minecraft:bone_meal
+change 9 commands 3 3 18 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+change 9 fluid_ticks 4 4 2 minecraft:air minecraft:water[level=2]
+change 9 fluid_ticks 5 4 3 minecraft:air minecraft:water[level=2]
+change 9 fluid_ticks 2 0 23 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 2 2 22 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 2 2 24 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 1 2 23 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 3 2 23 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 2 3 22 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 1 3 23 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 4 0 24 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 3 2 24 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 5 2 24 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 4 0 25 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 4 2 26 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 5 2 25 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 3 1 44 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 3 3 43 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 5 2 45 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 9 1 18 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 9 3 19 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 8 3 18 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 9 3 15 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 8 3 16 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 10 3 15 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 10 2 39 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 10 4 40 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 11 0 37 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 11 2 36 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 10 2 37 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 12 2 37 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 9 0 60 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 9 2 59 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 9 2 61 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 8 2 60 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 10 2 60 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 9 3 57 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 8 3 58 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 10 0 59 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 10 2 58 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 16 0 11 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 16 2 10 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 16 2 12 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 15 2 11 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 15 4 10 minecraft:air minecraft:water[level=2]
+change 9 fluid_ticks 19 4 10 minecraft:air minecraft:water[level=2]
+change 9 fluid_ticks 17 3 12 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 16 0 31 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 15 2 31 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 16 3 33 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 15 3 32 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 17 3 33 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 18 2 29 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 19 2 30 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 18 1 32 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 18 3 33 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 19 3 32 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 19 3 31 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 19 4 31 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 17 0 51 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 17 2 50 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 17 2 52 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 16 2 51 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 18 2 51 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 17 3 54 minecraft:water[level=1] minecraft:water[level=8]
+change 9 fluid_ticks 17 2 54 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 18 0 53 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 18 2 52 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 18 2 54 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 19 2 53 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 18 4 50 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 19 4 51 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 18 3 54 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 19 3 53 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 23 0 46 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 23 2 47 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 22 2 46 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 22 2 45 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 24 0 46 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 24 2 47 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 25 2 46 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 25 0 44 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 25 2 43 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 26 2 44 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 25 3 44 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 26 3 45 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 26 4 45 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 25 3 47 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 26 3 46 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 32 2 15 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 33 2 16 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 30 0 38 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 30 2 37 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 29 2 38 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 30 4 37 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 29 4 38 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 30 3 40 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 29 3 39 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 30 4 40 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 29 4 39 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 31 4 39 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 32 2 39 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 33 2 38 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 31 3 58 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 32 0 60 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 32 2 61 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 33 2 60 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 38 0 10 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 37 2 10 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 38 3 8 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 38 4 8 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 39 0 11 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 39 2 12 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 40 2 11 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 37 0 31 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 37 2 30 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 37 2 32 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 36 2 31 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 36 3 31 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 38 3 29 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 38 0 52 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 38 2 51 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 38 2 53 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 37 2 52 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 39 0 52 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 39 2 51 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 39 2 53 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 40 2 52 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 39 3 54 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 40 3 53 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 44 0 2 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 44 2 1 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 43 2 2 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 45 1 4 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 45 3 5 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 46 3 4 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 44 0 24 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 44 2 23 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 44 2 25 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 43 2 24 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 45 2 24 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 45 3 26 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 46 3 25 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 45 4 26 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 44 4 25 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 46 4 25 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 46 0 25 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 46 2 26 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 47 2 25 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 46 1 23 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 46 3 22 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 47 3 23 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 45 0 44 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 45 2 43 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 45 2 45 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 44 2 44 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 46 0 44 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 46 2 43 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 47 2 44 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 47 3 45 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 46 2 46 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 46 4 47 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 47 4 46 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 52 0 18 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 52 2 19 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 53 2 18 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 53 3 15 minecraft:water[level=1] minecraft:water[level=8]
+change 9 fluid_ticks 53 2 15 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 54 3 16 minecraft:water[level=1] minecraft:water[level=8]
+change 9 fluid_ticks 54 2 16 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 51 3 39 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 50 3 38 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 53 0 38 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 53 2 39 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 52 2 38 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 54 2 38 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 60 1 10 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 60 3 9 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 61 3 10 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 61 3 31 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 60 1 51 minecraft:air minecraft:water[level=8]
+change 9 fluid_ticks 60 3 50 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 61 3 51 minecraft:air minecraft:water[level=1]
+change 9 fluid_ticks 61 2 52 minecraft:air minecraft:water[level=8]
+draws 9 commands level 10
+
+at 10 use-with 3 3 17 minecraft:bone_meal
+change 10 commands 2 2 17 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 10 commands level 10
+
+at 11 use-with 3 3 17 minecraft:bone_meal
+change 11 commands 3 3 16 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 11 commands level 10
+
+at 12 use-with 3 3 17 minecraft:bone_meal
+change 12 commands 4 2 17 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 12 commands level 10
+
+at 13 use-with 3 3 24 minecraft:bone_meal
+change 13 commands 3 3 25 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 13 commands level 10
+
+at 14 use-with 3 3 24 minecraft:bone_meal
+change 14 commands 4 2 24 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=true,west=false]
+change 14 fluid_ticks 4 3 2 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 5 3 3 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 2 2 22 minecraft:water[level=1] minecraft:water[level=8]
+change 14 fluid_ticks 2 1 22 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 2 1 24 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 1 2 23 minecraft:water[level=1] minecraft:water[level=8]
+change 14 fluid_ticks 1 1 23 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 3 1 23 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 3 1 24 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 5 1 24 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 4 1 26 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 5 1 25 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 3 0 44 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 3 2 43 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 5 1 45 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 9 0 18 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 9 2 19 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 8 2 18 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 9 2 15 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 8 2 16 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 10 2 15 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 10 1 39 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 10 3 40 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 11 1 36 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 10 1 37 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 12 1 37 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 9 1 59 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 9 1 61 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 8 1 60 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 10 1 60 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 9 2 57 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 8 2 58 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 10 1 58 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 16 1 10 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 16 1 12 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 15 1 11 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 15 3 10 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 19 3 10 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 17 2 12 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 15 1 31 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 16 2 33 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 15 2 32 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 17 2 33 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 18 1 29 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 19 1 30 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 18 0 32 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 18 2 33 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 19 2 32 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 19 3 31 minecraft:water[level=1] minecraft:water[level=8]
+change 14 fluid_ticks 19 2 31 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 17 1 50 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 17 1 52 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 16 1 51 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 18 1 51 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 17 1 54 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 18 1 52 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 18 2 54 minecraft:water[level=1] minecraft:water[level=8]
+change 14 fluid_ticks 18 1 54 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 19 2 53 minecraft:water[level=1] minecraft:water[level=8]
+change 14 fluid_ticks 19 1 53 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 18 3 50 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 19 3 51 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 23 1 47 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 22 1 46 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 22 1 45 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 24 1 47 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 25 1 46 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 25 1 43 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 26 1 44 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 26 3 45 minecraft:water[level=1] minecraft:water[level=8]
+change 14 fluid_ticks 26 2 45 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 25 2 47 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 26 2 46 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 32 1 15 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 33 1 16 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 30 1 37 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 29 1 38 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 30 3 37 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 29 3 38 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 30 3 40 minecraft:water[level=1] minecraft:water[level=8]
+change 14 fluid_ticks 30 2 40 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 29 3 39 minecraft:water[level=1] minecraft:water[level=8]
+change 14 fluid_ticks 29 2 39 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 31 3 39 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 32 1 39 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 33 1 38 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 31 2 58 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 32 1 61 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 33 1 60 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 37 1 10 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 38 3 8 minecraft:water[level=1] minecraft:water[level=8]
+change 14 fluid_ticks 38 2 8 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 39 1 12 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 40 1 11 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 37 1 30 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 37 1 32 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 36 2 31 minecraft:water[level=1] minecraft:water[level=8]
+change 14 fluid_ticks 36 1 31 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 38 2 29 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 38 1 51 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 38 1 53 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 37 1 52 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 39 1 51 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 39 1 53 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 40 1 52 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 39 2 54 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 40 2 53 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 44 1 1 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 43 1 2 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 45 0 4 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 45 2 5 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 46 2 4 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 44 1 23 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 44 1 25 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 44 3 25 minecraft:water[level=1] minecraft:water[level=8]
+change 14 fluid_ticks 43 1 24 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 45 1 24 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 45 3 26 minecraft:water[level=1] minecraft:water[level=8]
+change 14 fluid_ticks 45 2 26 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 46 3 25 minecraft:water[level=1] minecraft:water[level=8]
+change 14 fluid_ticks 46 1 26 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 47 1 25 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 46 0 23 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 46 2 22 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 47 2 23 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 45 1 43 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 45 1 45 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 44 1 44 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 46 1 43 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 47 1 44 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 47 2 45 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 46 1 46 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 46 3 47 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 47 3 46 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 52 1 19 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 53 1 18 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 53 1 15 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 54 1 16 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 51 3 40 minecraft:air minecraft:water[level=1]
+change 14 fluid_ticks 50 3 39 minecraft:air minecraft:water[level=1]
+change 14 fluid_ticks 50 2 38 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 53 1 39 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 52 1 38 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 54 1 38 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 60 0 10 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 60 2 9 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 61 2 10 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 61 2 31 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 60 0 51 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 60 2 50 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 61 2 51 minecraft:air minecraft:water[level=8]
+change 14 fluid_ticks 61 1 52 minecraft:air minecraft:water[level=8]
+draws 14 commands level 10
+
+at 15 use-with 3 3 24 minecraft:bone_meal
+change 15 commands 3 3 25 minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 15 commands level 10
+
+at 16 use-with 3 3 24 minecraft:bone_meal
+change 16 commands 3 4 24 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 16 commands level 15
+
+at 17 use-with 3 3 31 minecraft:bone_meal
+change 17 commands 2 2 31 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 17 commands level 10
+
+at 18 use-with 3 3 31 minecraft:bone_meal
+change 18 commands 3 3 32 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 18 commands level 10
+
+at 19 use-with 3 3 31 minecraft:bone_meal
+change 19 commands 3 3 30 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+change 19 fluid_ticks 4 3 1 minecraft:air minecraft:water[level=1]
+change 19 fluid_ticks 5 3 2 minecraft:air minecraft:water[level=1]
+change 19 fluid_ticks 5 2 3 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 2 0 22 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 2 0 24 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 1 0 23 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 3 0 23 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 3 0 24 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 5 0 24 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 4 0 26 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 5 0 25 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 3 1 43 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 5 0 45 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 9 1 19 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 8 1 18 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 9 1 15 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 8 1 16 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 10 1 15 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 10 0 39 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 10 2 40 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 11 0 36 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 10 0 37 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 12 0 37 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 9 0 59 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 9 0 61 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 8 0 60 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 10 0 60 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 9 1 57 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 8 1 58 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 10 0 58 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 16 0 10 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 16 0 12 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 15 0 11 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 15 2 10 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 19 2 10 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 17 1 12 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 15 0 31 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 16 1 33 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 15 1 32 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 17 1 33 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 18 0 29 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 19 0 30 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 18 1 33 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 19 1 32 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 19 1 31 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 17 0 50 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 17 0 52 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 16 0 51 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 18 0 51 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 17 0 54 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 18 0 52 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 18 0 54 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 19 0 53 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 18 2 50 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 19 2 51 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 23 0 47 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 22 0 46 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 22 0 45 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 24 0 47 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 25 0 46 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 25 0 43 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 26 0 44 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 26 1 45 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 25 1 47 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 26 1 46 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 32 0 15 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 33 0 16 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 30 0 37 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 30 2 37 minecraft:water[level=1] minecraft:water[level=8]
+change 19 fluid_ticks 29 0 38 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 29 2 38 minecraft:water[level=1] minecraft:water[level=8]
+change 19 fluid_ticks 30 1 40 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 29 1 39 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 31 3 40 minecraft:air minecraft:water[level=1]
+change 19 fluid_ticks 32 0 39 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 33 0 38 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 31 1 58 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 32 0 61 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 33 0 60 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 37 0 10 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 38 1 8 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 39 0 12 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 40 0 11 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 37 0 30 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 37 0 32 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 36 0 31 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 38 1 29 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 38 0 51 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 38 0 53 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 37 0 52 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 39 0 51 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 39 0 53 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 40 0 52 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 39 1 54 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 40 1 53 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 44 0 1 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 43 0 2 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 45 1 5 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 46 1 4 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 44 0 23 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 44 0 25 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 43 0 24 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 45 0 24 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 45 1 26 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 46 0 26 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 47 0 25 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 46 1 22 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 47 1 23 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 45 0 43 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 45 0 45 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 44 0 44 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 46 0 43 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 47 0 44 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 47 1 45 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 46 0 46 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 46 2 47 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 47 2 46 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 52 0 19 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 53 0 18 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 53 0 15 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 54 0 16 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 51 2 40 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 50 2 39 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 50 1 38 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 53 0 39 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 52 0 38 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 54 0 38 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 60 1 9 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 61 1 10 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 61 1 31 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 60 1 50 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 61 1 51 minecraft:air minecraft:water[level=8]
+change 19 fluid_ticks 61 0 52 minecraft:air minecraft:water[level=8]
+draws 19 commands level 10
+
+at 20 use-with 3 3 31 minecraft:bone_meal
+change 20 commands 4 3 31 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 20 commands level 10
+
+at 21 use-with 3 3 38 minecraft:bone_meal
+change 21 commands 3 4 39 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 21 commands level 10
+
+at 22 use-with 3 3 38 minecraft:bone_meal
+change 22 commands 3 3 37 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 22 commands level 10
+
+at 23 use-with 3 3 38 minecraft:bone_meal
+change 23 commands 4 3 38 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 23 commands level 10
+
+at 24 use-with 3 3 38 minecraft:bone_meal
+change 24 commands 2 4 38 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+change 24 fluid_ticks 4 2 1 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 5 2 2 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 5 1 3 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 3 0 43 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 9 0 19 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 8 0 18 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 9 0 15 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 8 0 16 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 10 0 15 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 10 1 40 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 9 0 57 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 8 0 58 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 15 1 10 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 19 1 10 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 17 0 12 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 16 0 33 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 15 0 32 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 17 0 33 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 18 0 33 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 19 0 32 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 19 0 31 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 18 1 50 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 19 1 51 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 26 0 45 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 25 0 47 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 26 0 46 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 30 0 40 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 29 0 39 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 31 2 40 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 31 0 58 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 38 0 8 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 38 0 29 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 39 0 54 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 40 0 53 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 45 0 5 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 46 0 4 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 45 0 26 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 46 0 22 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 47 0 23 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 47 0 45 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 46 1 47 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 47 1 46 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 51 1 40 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 50 1 39 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 50 0 38 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 60 0 9 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 61 0 10 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 61 0 31 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 60 0 50 minecraft:air minecraft:water[level=8]
+change 24 fluid_ticks 61 0 51 minecraft:air minecraft:water[level=8]
+draws 24 commands level 10
+
+at 25 use-with 3 3 45 minecraft:bone_meal
+change 25 commands 4 3 45 minecraft:water[level=0] minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]
+draws 25 commands level 10
+
+at 26 use-with 3 3 45 minecraft:bone_meal
+change 26 commands 2 3 46 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 26 commands level 15
+
+at 27 use-with 3 3 45 minecraft:bone_meal
+change 27 commands 4 3 46 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 27 commands level 15
+
+at 28 use-with 3 3 45 minecraft:bone_meal
+change 28 commands 3 4 46 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 28 commands level 15
+
+at 29 use-with 3 3 52 minecraft:bone_meal
+change 29 commands 3 3 53 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+change 29 fluid_ticks 4 1 1 minecraft:air minecraft:water[level=8]
+change 29 fluid_ticks 5 1 2 minecraft:air minecraft:water[level=8]
+change 29 fluid_ticks 5 0 3 minecraft:air minecraft:water[level=8]
+change 29 fluid_ticks 10 0 40 minecraft:air minecraft:water[level=8]
+change 29 fluid_ticks 15 0 10 minecraft:air minecraft:water[level=8]
+change 29 fluid_ticks 19 0 10 minecraft:air minecraft:water[level=8]
+change 29 fluid_ticks 18 0 50 minecraft:air minecraft:water[level=8]
+change 29 fluid_ticks 19 0 51 minecraft:air minecraft:water[level=8]
+change 29 fluid_ticks 31 1 40 minecraft:air minecraft:water[level=8]
+change 29 fluid_ticks 46 0 47 minecraft:air minecraft:water[level=8]
+change 29 fluid_ticks 47 0 46 minecraft:air minecraft:water[level=8]
+change 29 fluid_ticks 51 0 40 minecraft:air minecraft:water[level=8]
+change 29 fluid_ticks 50 0 39 minecraft:air minecraft:water[level=8]
+draws 29 commands level 10
+
+at 30 use-with 3 3 52 minecraft:bone_meal
+change 30 commands 3 4 51 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 30 commands level 10
+
+at 31 use-with 3 3 52 minecraft:bone_meal
+change 31 commands 2 3 52 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 31 commands level 10
+
+at 32 use-with 3 3 52 minecraft:bone_meal
+change 32 commands 2 4 52 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 32 commands level 10
+
+at 33 use-with 3 3 59 minecraft:bone_meal
+change 33 commands 4 3 58 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 33 commands level 10
+
+at 34 use-with 3 3 59 minecraft:bone_meal
+change 34 commands 3 4 58 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+change 34 fluid_ticks 4 0 1 minecraft:air minecraft:water[level=8]
+change 34 fluid_ticks 5 0 2 minecraft:air minecraft:water[level=8]
+change 34 fluid_ticks 31 0 40 minecraft:air minecraft:water[level=8]
+draws 34 commands level 10
+
+at 35 use-with 3 3 59 minecraft:bone_meal
+change 35 commands 3 2 58 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 35 commands level 10
+
+at 36 use-with 3 3 59 minecraft:bone_meal
+change 36 commands 2 3 59 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 36 commands level 10
+
+at 37 use-with 10 3 3 minecraft:bone_meal
+change 37 commands 9 3 4 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 37 commands level 10
+
+at 38 use-with 10 3 3 minecraft:bone_meal
+change 38 commands 9 2 3 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 38 commands level 10
+
+at 39 use-with 10 3 3 minecraft:bone_meal
+change 39 commands 9 4 3 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 39 commands level 10
+
+at 40 use-with 10 3 3 minecraft:bone_meal
+change 40 commands 9 3 2 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 40 commands level 10
+
+at 41 use-with 10 3 10 minecraft:bone_meal
+change 41 commands 10 3 10 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=true,waterlogged=false,west=false]
+draws 41 commands level 10
+
+at 42 use-with 10 3 10 minecraft:bone_meal
+change 42 commands 11 3 11 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 42 commands level 10
+
+at 43 use-with 10 3 10 minecraft:bone_meal
+change 43 commands 10 2 10 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 43 commands level 10
+
+at 44 use-with 10 3 10 minecraft:bone_meal
+change 44 commands 10 3 10 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=true,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=true,waterlogged=false,west=true]
+draws 44 commands level 10
+
+at 45 use-with 10 3 17 minecraft:bone_meal
+change 45 commands 10 3 17 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=true,waterlogged=false,west=true] minecraft:glow_lichen[down=false,east=false,north=true,south=true,up=true,waterlogged=false,west=true]
+draws 45 commands level 10
+
+at 46 use-with 10 3 17 minecraft:bone_meal
+change 46 commands 10 3 17 minecraft:glow_lichen[down=false,east=false,north=true,south=true,up=true,waterlogged=false,west=true] minecraft:glow_lichen[down=false,east=true,north=true,south=true,up=true,waterlogged=false,west=true]
+draws 46 commands level 10
+
+at 47 use-with 10 3 17 minecraft:bone_meal
+change 47 commands 9 2 17 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 47 commands level 10
+
+at 48 use-with 10 3 17 minecraft:bone_meal
+change 48 commands 10 2 17 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 48 commands level 10
+
+at 49 use-with 10 3 24 minecraft:bone_meal
+change 49 commands 10 3 24 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=true,waterlogged=false,west=true] minecraft:glow_lichen[down=false,east=true,north=false,south=true,up=true,waterlogged=false,west=true]
+draws 49 commands level 10
+
+at 50 use-with 10 3 24 minecraft:bone_meal
+change 50 commands 10 3 23 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 50 commands level 15
+
+at 51 use-with 10 3 24 minecraft:bone_meal
+change 51 commands 11 3 23 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 51 commands level 20
+
+at 52 use-with 10 3 24 minecraft:bone_meal
+change 52 commands 10 4 23 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 52 commands level 20
+
+at 53 use-with 10 3 31 minecraft:bone_meal
+change 53 commands 10 3 32 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 53 commands level 10
+
+at 54 use-with 10 3 31 minecraft:bone_meal
+change 54 commands 10 3 31 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 54 commands level 10
+
+at 55 use-with 10 3 31 minecraft:bone_meal
+change 55 commands 10 3 31 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=true] minecraft:glow_lichen[down=true,east=true,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 55 commands level 10
+
+at 56 use-with 10 3 31 minecraft:bone_meal
+change 56 commands 9 3 30 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 56 commands level 15
+
+at 57 use-with 10 3 38 minecraft:bone_meal
+change 57 commands 10 3 38 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=true,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=true,waterlogged=false,west=true]
+draws 57 commands level 10
+
+at 58 use-with 10 3 38 minecraft:bone_meal
+change 58 commands 10 3 38 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=true,waterlogged=false,west=true] minecraft:glow_lichen[down=false,east=true,north=true,south=false,up=true,waterlogged=false,west=true]
+draws 58 commands level 10
+
+at 59 use-with 10 3 38 minecraft:bone_meal
+change 59 commands 9 2 38 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 59 commands level 10
+
+at 60 use-with 10 3 38 minecraft:bone_meal
+change 60 commands 10 4 39 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=true,west=false]
+draws 60 commands level 25
+
+at 61 use-with 10 3 45 minecraft:bone_meal
+change 61 commands 11 3 45 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 61 commands level 10
+
+at 62 use-with 10 3 45 minecraft:bone_meal
+change 62 commands 10 3 44 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 62 commands level 10
+
+at 63 use-with 10 3 45 minecraft:bone_meal
+change 63 commands 10 3 46 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 63 commands level 10
+
+at 64 use-with 10 3 45 minecraft:bone_meal
+change 64 commands 9 3 45 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 64 commands level 10
+
+at 65 use-with 10 3 52 minecraft:bone_meal
+change 65 commands 11 4 52 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 65 commands level 10
+
+at 66 use-with 10 3 52 minecraft:bone_meal
+change 66 commands 9 4 52 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 66 commands level 10
+
+at 67 use-with 10 3 52 minecraft:bone_meal
+change 67 commands 10 3 52 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=true,waterlogged=false,west=false]
+draws 67 commands level 10
+
+at 68 use-with 10 3 52 minecraft:bone_meal
+change 68 commands 11 3 53 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 68 commands level 15
+
+at 69 use-with 10 3 59 minecraft:bone_meal
+change 69 commands 10 4 59 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 69 commands level 10
+
+at 70 use-with 10 3 59 minecraft:bone_meal
+change 70 commands 10 3 59 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=true]
+draws 70 commands level 10
+
+at 71 use-with 10 3 59 minecraft:bone_meal
+change 71 commands 10 3 60 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 71 commands level 15
+
+at 72 use-with 10 3 59 minecraft:bone_meal
+change 72 commands 9 4 59 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 72 commands level 10
+
+at 73 use-with 17 3 3 minecraft:bone_meal
+change 73 commands 17 2 4 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 73 commands level 10
+
+at 74 use-with 17 3 3 minecraft:bone_meal
+change 74 commands 16 3 3 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 74 commands level 10
+
+at 75 use-with 17 3 3 minecraft:bone_meal
+
+at 76 use-with 17 3 3 minecraft:bone_meal
+
+at 77 use-with 17 3 10 minecraft:bone_meal
+change 77 commands 17 2 9 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 77 commands level 10
+
+at 78 use-with 17 3 10 minecraft:bone_meal
+change 78 commands 18 3 9 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 78 commands level 10
+
+at 79 use-with 17 3 10 minecraft:bone_meal
+change 79 commands 17 4 11 minecraft:water[level=0] minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]
+draws 79 commands level 20
+
+at 80 use-with 17 3 10 minecraft:bone_meal
+
+at 81 use-with 17 3 17 minecraft:bone_meal
+change 81 commands 18 2 17 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 81 commands level 10
+
+at 82 use-with 17 3 17 minecraft:bone_meal
+change 82 commands 17 4 17 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 82 commands level 10
+
+at 83 use-with 17 3 17 minecraft:bone_meal
+change 83 commands 17 3 17 minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=true,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 83 commands level 10
+
+at 84 use-with 17 3 17 minecraft:bone_meal
+change 84 commands 16 3 16 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 84 commands level 15
+
+at 85 use-with 17 3 24 minecraft:bone_meal
+change 85 commands 18 2 24 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 85 commands level 10
+
+at 86 use-with 17 3 24 minecraft:bone_meal
+change 86 commands 17 2 25 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 86 commands level 10
+
+at 87 use-with 17 3 24 minecraft:bone_meal
+change 87 commands 17 3 24 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=true,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 87 commands level 10
+
+at 88 use-with 17 3 24 minecraft:bone_meal
+change 88 commands 17 4 23 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 88 commands level 15
+
+at 89 use-with 17 3 31 minecraft:bone_meal
+change 89 commands 16 4 31 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 89 commands level 10
+
+at 90 use-with 17 3 31 minecraft:bone_meal
+change 90 commands 17 3 31 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=true] minecraft:glow_lichen[down=true,east=false,north=false,south=true,up=false,waterlogged=false,west=true]
+draws 90 commands level 10
+
+at 91 use-with 17 3 31 minecraft:bone_meal
+change 91 commands 17 2 30 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 91 commands level 15
+
+at 92 use-with 17 3 31 minecraft:bone_meal
+change 92 commands 18 3 32 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=true,west=true]
+draws 92 commands level 15
+
+at 93 use-with 17 3 38 minecraft:bone_meal
+change 93 commands 17 3 39 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 93 commands level 10
+
+at 94 use-with 17 3 38 minecraft:bone_meal
+change 94 commands 18 3 37 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 94 commands level 15
+
+at 95 use-with 17 3 38 minecraft:bone_meal
+change 95 commands 16 3 38 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 95 commands level 15
+
+at 96 use-with 17 3 38 minecraft:bone_meal
+change 96 commands 17 4 37 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 96 commands level 10
+
+at 97 use-with 17 3 45 minecraft:bone_meal
+change 97 commands 17 4 45 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 97 commands level 10
+
+at 98 use-with 17 3 45 minecraft:bone_meal
+change 98 commands 16 3 46 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 98 commands level 10
+
+at 99 use-with 17 3 45 minecraft:bone_meal
+change 99 commands 18 3 46 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 99 commands level 10
+
+at 100 use-with 17 3 45 minecraft:bone_meal
+change 100 commands 17 4 45 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true] minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 100 commands level 10
+
+at 101 use-with 17 3 52 minecraft:bone_meal
+change 101 commands 17 4 51 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 101 commands level 10
+
+at 102 use-with 17 3 52 minecraft:bone_meal
+change 102 commands 17 2 51 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=true,west=false]
+draws 102 commands level 10
+
+at 103 use-with 17 3 52 minecraft:bone_meal
+
+at 104 use-with 17 3 52 minecraft:bone_meal
+
+at 105 use-with 17 3 59 minecraft:bone_meal
+change 105 commands 16 3 58 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 105 commands level 10
+
+at 106 use-with 17 3 59 minecraft:bone_meal
+change 106 commands 17 4 59 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 106 commands level 10
+
+at 107 use-with 17 3 59 minecraft:bone_meal
+change 107 commands 17 2 60 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 107 commands level 10
+
+at 108 use-with 17 3 59 minecraft:bone_meal
+change 108 commands 18 3 59 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 108 commands level 10
+
+at 109 use-with 24 3 3 minecraft:bone_meal
+change 109 commands 23 3 3 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 109 commands level 10
+
+at 110 use-with 24 3 3 minecraft:bone_meal
+change 110 commands 25 2 3 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 110 commands level 10
+
+at 111 use-with 24 3 3 minecraft:bone_meal
+change 111 commands 23 3 3 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=true,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 111 commands level 10
+
+at 112 use-with 24 3 3 minecraft:bone_meal
+change 112 commands 24 2 2 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 112 commands level 10
+
+at 113 use-with 24 3 10 minecraft:bone_meal
+change 113 commands 24 3 10 minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=true,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=true,north=true,south=false,up=true,waterlogged=false,west=false]
+draws 113 commands level 10
+
+at 114 use-with 24 3 10 minecraft:bone_meal
+change 114 commands 23 3 10 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 114 commands level 15
+
+at 115 use-with 24 3 10 minecraft:bone_meal
+change 115 commands 25 2 10 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 115 commands level 10
+
+at 116 use-with 24 3 10 minecraft:bone_meal
+
+at 117 use-with 24 3 17 minecraft:bone_meal
+change 117 commands 23 4 17 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 117 commands level 10
+
+at 118 use-with 24 3 17 minecraft:bone_meal
+change 118 commands 24 2 16 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 118 commands level 10
+
+at 119 use-with 24 3 17 minecraft:bone_meal
+change 119 commands 24 4 16 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 119 commands level 10
+
+at 120 use-with 24 3 17 minecraft:bone_meal
+change 120 commands 25 3 16 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 120 commands level 10
+
+at 121 use-with 24 3 24 minecraft:bone_meal
+change 121 commands 24 2 24 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 121 commands level 10
+
+at 122 use-with 24 3 24 minecraft:bone_meal
+change 122 commands 23 3 25 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 122 commands level 10
+
+at 123 use-with 24 3 24 minecraft:bone_meal
+
+at 124 use-with 24 3 24 minecraft:bone_meal
+
+at 125 use-with 24 3 31 minecraft:bone_meal
+change 125 commands 25 4 31 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 125 commands level 10
+
+at 126 use-with 24 3 31 minecraft:bone_meal
+change 126 commands 24 3 31 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=true] minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=true,waterlogged=false,west=true]
+draws 126 commands level 10
+
+at 127 use-with 24 3 31 minecraft:bone_meal
+change 127 commands 23 3 30 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 127 commands level 10
+
+at 128 use-with 24 3 31 minecraft:bone_meal
+change 128 commands 24 2 32 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 128 commands level 15
+
+at 129 use-with 24 3 38 minecraft:bone_meal
+change 129 commands 24 4 38 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 129 commands level 10
+
+at 130 use-with 24 3 38 minecraft:bone_meal
+change 130 commands 24 2 38 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 130 commands level 10
+
+at 131 use-with 24 3 38 minecraft:bone_meal
+change 131 commands 23 3 38 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 131 commands level 10
+
+at 132 use-with 24 3 38 minecraft:bone_meal
+
+at 133 use-with 24 3 45 minecraft:bone_meal
+change 133 commands 24 2 46 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=true,west=false]
+draws 133 commands level 10
+
+at 134 use-with 24 3 45 minecraft:bone_meal
+
+at 135 use-with 24 3 45 minecraft:bone_meal
+
+at 136 use-with 24 3 45 minecraft:bone_meal
+
+at 137 use-with 24 3 52 minecraft:bone_meal
+change 137 commands 25 3 53 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 137 commands level 10
+
+at 138 use-with 24 3 52 minecraft:bone_meal
+change 138 commands 24 2 52 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 138 commands level 10
+
+at 139 use-with 24 3 52 minecraft:bone_meal
+change 139 commands 24 2 52 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=true]
+draws 139 commands level 15
+
+at 140 use-with 24 3 52 minecraft:bone_meal
+change 140 commands 23 3 51 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 140 commands level 10
+
+at 141 use-with 24 3 59 minecraft:bone_meal
+change 141 commands 24 3 59 minecraft:glow_lichen[down=false,east=true,north=true,south=false,up=true,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=true,north=true,south=false,up=true,waterlogged=false,west=true]
+draws 141 commands level 10
+
+at 142 use-with 24 3 59 minecraft:bone_meal
+change 142 commands 24 2 58 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 142 commands level 10
+
+at 143 use-with 24 3 59 minecraft:bone_meal
+change 143 commands 24 4 60 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 143 commands level 15
+
+at 144 use-with 24 3 59 minecraft:bone_meal
+change 144 commands 24 2 59 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 144 commands level 10
+
+at 145 use-with 31 3 3 minecraft:bone_meal
+change 145 commands 31 3 2 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 145 commands level 10
+
+at 146 use-with 31 3 3 minecraft:bone_meal
+change 146 commands 32 3 3 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 146 commands level 10
+
+at 147 use-with 31 3 3 minecraft:bone_meal
+change 147 commands 30 3 4 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 147 commands level 10
+
+at 148 use-with 31 3 3 minecraft:bone_meal
+change 148 commands 32 2 3 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 148 commands level 15
+
+at 149 use-with 31 3 10 minecraft:bone_meal
+change 149 commands 31 3 10 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=true,waterlogged=false,west=false]
+draws 149 commands level 10
+
+at 150 use-with 31 3 10 minecraft:bone_meal
+change 150 commands 30 3 10 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 150 commands level 10
+
+at 151 use-with 31 3 10 minecraft:bone_meal
+change 151 commands 32 4 10 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 151 commands level 10
+
+at 152 use-with 31 3 10 minecraft:bone_meal
+change 152 commands 30 3 10 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=true,waterlogged=false,west=false]
+draws 152 commands level 10
+
+at 153 use-with 31 3 17 minecraft:bone_meal
+change 153 commands 31 3 17 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=true,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 153 commands level 10
+
+at 154 use-with 31 3 17 minecraft:bone_meal
+change 154 commands 31 2 18 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 154 commands level 10
+
+at 155 use-with 31 3 17 minecraft:bone_meal
+change 155 commands 30 3 16 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 155 commands level 10
+
+at 156 use-with 31 3 17 minecraft:bone_meal
+change 156 commands 32 3 17 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 156 commands level 10
+
+at 157 use-with 31 3 24 minecraft:bone_meal
+change 157 commands 30 2 24 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 157 commands level 10
+
+at 158 use-with 31 3 24 minecraft:bone_meal
+change 158 commands 31 2 25 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 158 commands level 10
+
+at 159 use-with 31 3 24 minecraft:bone_meal
+
+at 160 use-with 31 3 24 minecraft:bone_meal
+
+at 161 use-with 31 3 31 minecraft:bone_meal
+change 161 commands 31 2 31 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 161 commands level 10
+
+at 162 use-with 31 3 31 minecraft:bone_meal
+change 162 commands 31 3 31 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true] minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=true]
+draws 162 commands level 10
+
+at 163 use-with 31 3 31 minecraft:bone_meal
+change 163 commands 31 3 31 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=true] minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=true,waterlogged=false,west=true]
+draws 163 commands level 10
+
+at 164 use-with 31 3 31 minecraft:bone_meal
+change 164 commands 31 2 30 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 164 commands level 15
+
+at 165 use-with 31 3 38 minecraft:bone_meal
+change 165 commands 32 3 38 minecraft:water[level=0] minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]
+draws 165 commands level 10
+
+at 166 use-with 31 3 38 minecraft:bone_meal
+change 166 commands 31 2 37 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 166 commands level 10
+
+at 167 use-with 31 3 38 minecraft:bone_meal
+change 167 commands 30 2 38 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=true,west=false]
+draws 167 commands level 10
+
+at 168 use-with 31 3 38 minecraft:bone_meal
+
+at 169 use-with 31 3 45 minecraft:bone_meal
+change 169 commands 32 2 45 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 169 commands level 10
+
+at 170 use-with 31 3 45 minecraft:bone_meal
+change 170 commands 31 3 45 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=true,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 170 commands level 10
+
+at 171 use-with 31 3 45 minecraft:bone_meal
+change 171 commands 31 3 45 minecraft:glow_lichen[down=true,east=false,north=false,south=true,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=true,east=false,north=false,south=true,up=false,waterlogged=false,west=true]
+draws 171 commands level 10
+
+at 172 use-with 31 3 45 minecraft:bone_meal
+change 172 commands 31 3 45 minecraft:glow_lichen[down=true,east=false,north=false,south=true,up=false,waterlogged=false,west=true] minecraft:glow_lichen[down=true,east=false,north=true,south=true,up=false,waterlogged=false,west=true]
+draws 172 commands level 10
+
+at 173 use-with 31 3 52 minecraft:bone_meal
+change 173 commands 31 4 52 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 173 commands level 10
+
+at 174 use-with 31 3 52 minecraft:bone_meal
+change 174 commands 32 3 52 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 174 commands level 10
+
+at 175 use-with 31 3 52 minecraft:bone_meal
+change 175 commands 31 2 52 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 175 commands level 10
+
+at 176 use-with 31 3 52 minecraft:bone_meal
+change 176 commands 30 4 52 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 176 commands level 15
+
+at 177 use-with 31 3 59 minecraft:bone_meal
+change 177 commands 31 4 59 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=true,west=false]
+draws 177 commands level 10
+
+at 178 use-with 31 3 59 minecraft:bone_meal
+change 178 commands 31 3 60 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 178 commands level 10
+
+at 179 use-with 31 3 59 minecraft:bone_meal
+change 179 commands 30 3 60 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 179 commands level 15
+
+at 180 use-with 31 3 59 minecraft:bone_meal
+change 180 commands 30 4 59 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 180 commands level 10
+
+at 181 use-with 38 3 3 minecraft:bone_meal
+change 181 commands 38 2 2 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 181 commands level 10
+
+at 182 use-with 38 3 3 minecraft:bone_meal
+change 182 commands 38 2 4 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 182 commands level 10
+
+at 183 use-with 38 3 3 minecraft:bone_meal
+change 183 commands 37 2 3 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 183 commands level 10
+
+at 184 use-with 38 3 3 minecraft:bone_meal
+
+at 185 use-with 38 3 10 minecraft:bone_meal
+change 185 commands 38 2 10 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=true,west=false]
+draws 185 commands level 10
+
+at 186 use-with 38 3 10 minecraft:bone_meal
+change 186 commands 37 3 10 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 186 commands level 10
+
+at 187 use-with 38 3 10 minecraft:bone_meal
+
+at 188 use-with 38 3 10 minecraft:bone_meal
+
+at 189 use-with 38 3 17 minecraft:bone_meal
+change 189 commands 39 2 17 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 189 commands level 10
+
+at 190 use-with 38 3 17 minecraft:bone_meal
+change 190 commands 39 3 16 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 190 commands level 10
+
+at 191 use-with 38 3 17 minecraft:bone_meal
+change 191 commands 39 4 17 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 191 commands level 10
+
+at 192 use-with 38 3 17 minecraft:bone_meal
+
+at 193 use-with 38 3 24 minecraft:bone_meal
+change 193 commands 38 3 24 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=true,waterlogged=false,west=false]
+draws 193 commands level 10
+
+at 194 use-with 38 3 24 minecraft:bone_meal
+change 194 commands 38 3 24 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=true,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=false,north=true,south=true,up=true,waterlogged=false,west=false]
+draws 194 commands level 10
+
+at 195 use-with 38 3 24 minecraft:bone_meal
+change 195 commands 38 3 24 minecraft:glow_lichen[down=false,east=false,north=true,south=true,up=true,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=true,north=true,south=true,up=true,waterlogged=false,west=false]
+draws 195 commands level 10
+
+at 196 use-with 38 3 24 minecraft:bone_meal
+change 196 commands 37 3 23 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 196 commands level 10
+
+at 197 use-with 38 3 31 minecraft:bone_meal
+change 197 commands 37 2 31 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=true,west=false]
+draws 197 commands level 15
+
+at 198 use-with 38 3 31 minecraft:bone_meal
+change 198 commands 37 4 31 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=true,west=false]
+draws 198 commands level 30
+
+at 199 use-with 38 3 31 minecraft:bone_meal
+
+at 200 use-with 38 3 31 minecraft:bone_meal
+
+at 201 use-with 38 3 38 minecraft:bone_meal
+change 201 commands 37 2 38 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 201 commands level 10
+
+at 202 use-with 38 3 38 minecraft:bone_meal
+change 202 commands 38 3 37 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 202 commands level 10
+
+at 203 use-with 38 3 38 minecraft:bone_meal
+change 203 commands 38 4 38 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 203 commands level 10
+
+at 204 use-with 38 3 38 minecraft:bone_meal
+
+at 205 use-with 38 3 45 minecraft:bone_meal
+change 205 commands 38 3 46 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 205 commands level 10
+
+at 206 use-with 38 3 45 minecraft:bone_meal
+change 206 commands 38 3 45 minecraft:glow_lichen[down=true,east=false,north=true,south=false,up=true,waterlogged=false,west=true] minecraft:glow_lichen[down=true,east=true,north=true,south=false,up=true,waterlogged=false,west=true]
+draws 206 commands level 10
+
+at 207 use-with 38 3 45 minecraft:bone_meal
+change 207 commands 38 3 46 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true] minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 207 commands level 10
+
+at 208 use-with 38 3 45 minecraft:bone_meal
+change 208 commands 38 3 46 minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=true] minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=true,waterlogged=false,west=true]
+draws 208 commands level 15
+
+at 209 use-with 38 3 52 minecraft:bone_meal
+change 209 commands 38 4 51 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 209 commands level 10
+
+at 210 use-with 38 3 52 minecraft:bone_meal
+change 210 commands 37 4 52 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 210 commands level 10
+
+at 211 use-with 38 3 52 minecraft:bone_meal
+change 211 commands 39 3 52 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=true,west=false]
+draws 211 commands level 15
+
+at 212 use-with 38 3 52 minecraft:bone_meal
+
+at 213 use-with 38 3 59 minecraft:bone_meal
+change 213 commands 37 3 59 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 213 commands level 10
+
+at 214 use-with 38 3 59 minecraft:bone_meal
+change 214 commands 38 2 60 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 214 commands level 10
+
+at 215 use-with 38 3 59 minecraft:bone_meal
+change 215 commands 38 3 58 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 215 commands level 15
+
+at 216 use-with 38 3 59 minecraft:bone_meal
+change 216 commands 39 3 60 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 216 commands level 15
+
+at 217 use-with 45 3 3 minecraft:bone_meal
+change 217 commands 45 3 4 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=true,west=true]
+draws 217 commands level 10
+
+at 218 use-with 45 3 3 minecraft:bone_meal
+change 218 commands 45 3 3 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true] minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=true]
+draws 218 commands level 10
+
+at 219 use-with 45 3 3 minecraft:bone_meal
+change 219 commands 45 3 4 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=true,west=true] minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=true,west=true]
+draws 219 commands level 10
+
+at 220 use-with 45 3 3 minecraft:bone_meal
+change 220 commands 45 3 2 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 220 commands level 10
+
+at 221 use-with 45 3 10 minecraft:bone_meal
+change 221 commands 44 2 10 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 221 commands level 10
+
+at 222 use-with 45 3 10 minecraft:bone_meal
+change 222 commands 45 2 9 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 222 commands level 10
+
+at 223 use-with 45 3 10 minecraft:bone_meal
+change 223 commands 44 4 10 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 223 commands level 10
+
+at 224 use-with 45 3 10 minecraft:bone_meal
+change 224 commands 46 3 10 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 224 commands level 10
+
+at 225 use-with 45 3 17 minecraft:bone_meal
+change 225 commands 45 4 16 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 225 commands level 10
+
+at 226 use-with 45 3 17 minecraft:bone_meal
+change 226 commands 45 3 18 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 226 commands level 10
+
+at 227 use-with 45 3 17 minecraft:bone_meal
+change 227 commands 46 3 18 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 227 commands level 10
+
+at 228 use-with 45 3 17 minecraft:bone_meal
+change 228 commands 44 4 17 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 228 commands level 10
+
+at 229 use-with 45 3 24 minecraft:bone_meal
+change 229 commands 46 3 23 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=true,west=false]
+draws 229 commands level 10
+
+at 230 use-with 45 3 24 minecraft:bone_meal
+change 230 commands 45 4 24 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 230 commands level 10
+
+at 231 use-with 45 3 24 minecraft:bone_meal
+
+at 232 use-with 45 3 24 minecraft:bone_meal
+
+at 233 use-with 45 3 31 minecraft:bone_meal
+change 233 commands 44 2 31 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 233 commands level 10
+
+at 234 use-with 45 3 31 minecraft:bone_meal
+change 234 commands 44 3 30 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 234 commands level 10
+
+at 235 use-with 45 3 31 minecraft:bone_meal
+change 235 commands 44 3 32 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 235 commands level 10
+
+at 236 use-with 45 3 31 minecraft:bone_meal
+
+at 237 use-with 45 3 38 minecraft:bone_meal
+change 237 commands 44 2 38 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 237 commands level 10
+
+at 238 use-with 45 3 38 minecraft:bone_meal
+change 238 commands 46 2 38 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 238 commands level 10
+
+at 239 use-with 45 3 38 minecraft:bone_meal
+change 239 commands 44 3 39 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 239 commands level 10
+
+at 240 use-with 45 3 38 minecraft:bone_meal
+change 240 commands 46 3 39 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 240 commands level 15
+
+at 241 use-with 45 3 45 minecraft:bone_meal
+change 241 commands 46 3 44 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=true,west=true]
+draws 241 commands level 10
+
+at 242 use-with 45 3 45 minecraft:bone_meal
+change 242 commands 45 4 44 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 242 commands level 10
+
+at 243 use-with 45 3 45 minecraft:bone_meal
+change 243 commands 45 2 44 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=true,west=false]
+draws 243 commands level 10
+
+at 244 use-with 45 3 45 minecraft:bone_meal
+
+at 245 use-with 45 3 52 minecraft:bone_meal
+change 245 commands 45 2 53 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 245 commands level 10
+
+at 246 use-with 45 3 52 minecraft:bone_meal
+change 246 commands 45 3 51 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 246 commands level 15
+
+at 247 use-with 45 3 52 minecraft:bone_meal
+change 247 commands 45 4 52 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 247 commands level 15
+
+at 248 use-with 45 3 52 minecraft:bone_meal
+change 248 commands 45 2 52 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 248 commands level 10
+
+at 249 use-with 45 3 59 minecraft:bone_meal
+change 249 commands 44 4 59 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 249 commands level 10
+
+at 250 use-with 45 3 59 minecraft:bone_meal
+change 250 commands 45 4 58 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 250 commands level 10
+
+at 251 use-with 45 3 59 minecraft:bone_meal
+change 251 commands 45 4 60 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 251 commands level 10
+
+at 252 use-with 45 3 59 minecraft:bone_meal
+change 252 commands 46 4 59 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 252 commands level 10
+
+at 253 use-with 52 3 3 minecraft:bone_meal
+change 253 commands 53 4 3 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 253 commands level 10
+
+at 254 use-with 52 3 3 minecraft:bone_meal
+change 254 commands 52 3 4 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 254 commands level 10
+
+at 255 use-with 52 3 3 minecraft:bone_meal
+change 255 commands 52 3 2 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 255 commands level 10
+
+at 256 use-with 52 3 3 minecraft:bone_meal
+change 256 commands 51 4 3 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 256 commands level 10
+
+at 257 use-with 52 3 10 minecraft:bone_meal
+change 257 commands 52 2 10 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 257 commands level 10
+
+at 258 use-with 52 3 10 minecraft:bone_meal
+change 258 commands 53 3 11 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 258 commands level 10
+
+at 259 use-with 52 3 10 minecraft:bone_meal
+
+at 260 use-with 52 3 10 minecraft:bone_meal
+
+at 261 use-with 52 3 17 minecraft:bone_meal
+change 261 commands 53 2 17 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 261 commands level 10
+
+at 262 use-with 52 3 17 minecraft:bone_meal
+change 262 commands 52 3 16 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 262 commands level 10
+
+at 263 use-with 52 3 17 minecraft:bone_meal
+change 263 commands 52 2 18 minecraft:water[level=0] minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=true,west=false]
+draws 263 commands level 10
+
+at 264 use-with 52 3 17 minecraft:bone_meal
+change 264 commands 51 2 17 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 264 commands level 10
+
+at 265 use-with 52 3 24 minecraft:bone_meal
+change 265 commands 51 2 24 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 265 commands level 10
+
+at 266 use-with 52 3 24 minecraft:bone_meal
+change 266 commands 51 3 23 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 266 commands level 10
+
+at 267 use-with 52 3 24 minecraft:bone_meal
+change 267 commands 52 4 23 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 267 commands level 10
+
+at 268 use-with 52 3 24 minecraft:bone_meal
+change 268 commands 52 3 25 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 268 commands level 10
+
+at 269 use-with 52 3 31 minecraft:bone_meal
+change 269 commands 51 2 31 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 269 commands level 10
+
+at 270 use-with 52 3 31 minecraft:bone_meal
+change 270 commands 52 2 30 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 270 commands level 15
+
+at 271 use-with 52 3 31 minecraft:bone_meal
+change 271 commands 53 2 31 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 271 commands level 20
+
+at 272 use-with 52 3 31 minecraft:bone_meal
+
+at 273 use-with 52 3 38 minecraft:bone_meal
+change 273 commands 52 3 37 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 273 commands level 10
+
+at 274 use-with 52 3 38 minecraft:bone_meal
+change 274 commands 52 4 38 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 274 commands level 10
+
+at 275 use-with 52 3 38 minecraft:bone_meal
+change 275 commands 52 2 39 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 275 commands level 10
+
+at 276 use-with 52 3 38 minecraft:bone_meal
+change 276 commands 51 4 38 minecraft:water[level=0] minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]
+draws 276 commands level 15
+
+at 277 use-with 52 3 45 minecraft:bone_meal
+change 277 commands 51 3 46 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 277 commands level 10
+
+at 278 use-with 52 3 45 minecraft:bone_meal
+change 278 commands 51 2 45 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 278 commands level 10
+
+at 279 use-with 52 3 45 minecraft:bone_meal
+change 279 commands 52 2 44 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 279 commands level 10
+
+at 280 use-with 52 3 45 minecraft:bone_meal
+change 280 commands 52 4 45 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 280 commands level 10
+
+at 281 use-with 52 3 52 minecraft:bone_meal
+change 281 commands 52 2 52 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 281 commands level 10
+
+at 282 use-with 52 3 52 minecraft:bone_meal
+change 282 commands 51 4 52 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 282 commands level 10
+
+at 283 use-with 52 3 52 minecraft:bone_meal
+change 283 commands 51 3 53 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 283 commands level 10
+
+at 284 use-with 52 3 52 minecraft:bone_meal
+change 284 commands 53 3 51 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 284 commands level 15
+
+at 285 use-with 52 3 59 minecraft:bone_meal
+change 285 commands 51 3 58 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 285 commands level 10
+
+at 286 use-with 52 3 59 minecraft:bone_meal
+change 286 commands 52 3 59 minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true] minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 286 commands level 10
+
+at 287 use-with 52 3 59 minecraft:bone_meal
+change 287 commands 53 2 59 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 287 commands level 10
+
+at 288 use-with 52 3 59 minecraft:bone_meal
+change 288 commands 52 2 58 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 288 commands level 10
+
+at 289 use-with 59 3 3 minecraft:bone_meal
+change 289 commands 59 2 4 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 289 commands level 10
+
+at 290 use-with 59 3 3 minecraft:bone_meal
+change 290 commands 60 2 3 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 290 commands level 10
+
+at 291 use-with 59 3 3 minecraft:bone_meal
+change 291 commands 59 2 2 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 291 commands level 10
+
+at 292 use-with 59 3 3 minecraft:bone_meal
+
+at 293 use-with 59 3 10 minecraft:bone_meal
+change 293 commands 58 2 10 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 293 commands level 10
+
+at 294 use-with 59 3 10 minecraft:bone_meal
+change 294 commands 59 2 9 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 294 commands level 10
+
+at 295 use-with 59 3 10 minecraft:bone_meal
+change 295 commands 59 3 11 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 295 commands level 10
+
+at 296 use-with 59 3 10 minecraft:bone_meal
+
+at 297 use-with 59 3 17 minecraft:bone_meal
+change 297 commands 59 3 16 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 297 commands level 10
+
+at 298 use-with 59 3 17 minecraft:bone_meal
+change 298 commands 59 3 18 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 298 commands level 10
+
+at 299 use-with 59 3 17 minecraft:bone_meal
+change 299 commands 60 3 16 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 299 commands level 10
+
+at 300 use-with 59 3 17 minecraft:bone_meal
+change 300 commands 58 3 18 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 300 commands level 10
+
+at 301 use-with 59 3 24 minecraft:bone_meal
+change 301 commands 59 3 24 minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=true,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 301 commands level 10
+
+at 302 use-with 59 3 24 minecraft:bone_meal
+change 302 commands 60 2 24 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 302 commands level 10
+
+at 303 use-with 59 3 24 minecraft:bone_meal
+change 303 commands 58 3 23 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 303 commands level 10
+
+at 304 use-with 59 3 24 minecraft:bone_meal
+change 304 commands 59 3 25 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 304 commands level 15
+
+at 305 use-with 59 3 31 minecraft:bone_meal
+change 305 commands 59 4 31 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 305 commands level 10
+
+at 306 use-with 59 3 31 minecraft:bone_meal
+change 306 commands 59 3 31 minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=false,east=true,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 306 commands level 10
+
+at 307 use-with 59 3 31 minecraft:bone_meal
+change 307 commands 60 2 31 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 307 commands level 10
+
+at 308 use-with 59 3 31 minecraft:bone_meal
+change 308 commands 60 4 31 minecraft:water[level=0] minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]
+draws 308 commands level 10
+
+at 309 use-with 59 3 38 minecraft:bone_meal
+change 309 commands 59 3 38 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=true] minecraft:glow_lichen[down=true,east=true,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 309 commands level 10
+
+at 310 use-with 59 3 38 minecraft:bone_meal
+change 310 commands 60 3 39 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 310 commands level 10
+
+at 311 use-with 59 3 38 minecraft:bone_meal
+change 311 commands 59 4 38 minecraft:air minecraft:glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 311 commands level 10
+
+at 312 use-with 59 3 38 minecraft:bone_meal
+change 312 commands 59 2 37 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 312 commands level 10
+
+at 313 use-with 59 3 45 minecraft:bone_meal
+change 313 commands 60 2 45 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]
+draws 313 commands level 10
+
+at 314 use-with 59 3 45 minecraft:bone_meal
+change 314 commands 59 3 45 minecraft:glow_lichen[down=false,east=true,north=false,south=true,up=false,waterlogged=false,west=true] minecraft:glow_lichen[down=false,east=true,north=true,south=true,up=false,waterlogged=false,west=true]
+draws 314 commands level 10
+
+at 315 use-with 59 3 45 minecraft:bone_meal
+change 315 commands 59 4 46 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 315 commands level 10
+
+at 316 use-with 59 3 45 minecraft:bone_meal
+change 316 commands 60 4 45 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 316 commands level 10
+
+at 317 use-with 59 3 52 minecraft:bone_meal
+change 317 commands 58 3 52 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 317 commands level 10
+
+at 318 use-with 59 3 52 minecraft:bone_meal
+change 318 commands 59 2 53 minecraft:air minecraft:glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]
+draws 318 commands level 10
+
+at 319 use-with 59 3 52 minecraft:bone_meal
+change 319 commands 60 3 52 minecraft:water[level=0] minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]
+draws 319 commands level 10
+
+at 320 use-with 59 3 52 minecraft:bone_meal
+
+at 321 use-with 59 3 59 minecraft:bone_meal
+change 321 commands 58 3 58 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]
+draws 321 commands level 10
+
+at 322 use-with 59 3 59 minecraft:bone_meal
+change 322 commands 59 3 60 minecraft:air minecraft:glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+draws 322 commands level 10
+
+at 323 use-with 59 3 59 minecraft:bone_meal
+change 323 commands 59 3 59 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=true] minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=true,waterlogged=false,west=true]
+draws 323 commands level 10
+
+at 324 use-with 59 3 59 minecraft:bone_meal
+change 324 commands 60 3 59 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+draws 324 commands level 10

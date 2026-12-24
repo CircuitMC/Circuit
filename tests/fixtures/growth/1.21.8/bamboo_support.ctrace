@@ -1,0 +1,2150 @@
+circuit-trace 2
+title Bamboo and kelp losing their ground
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms support loot
+area 0 0 0 47 8 23
+ticks 40
+changes ordered
+entities observed
+rng observed
+
+at 0 set 0 0 0 minecraft:stone
+at 0 set 0 0 1 minecraft:stone
+at 0 set 0 0 2 minecraft:stone
+at 0 set 0 0 3 minecraft:stone
+at 0 set 0 0 4 minecraft:stone
+at 0 set 0 0 5 minecraft:stone
+at 0 set 0 0 6 minecraft:stone
+at 0 set 0 0 7 minecraft:stone
+at 0 set 0 0 8 minecraft:stone
+at 0 set 0 0 9 minecraft:stone
+at 0 set 0 0 10 minecraft:stone
+at 0 set 0 0 11 minecraft:stone
+at 0 set 0 0 12 minecraft:stone
+at 0 set 0 0 13 minecraft:stone
+at 0 set 0 0 14 minecraft:stone
+at 0 set 0 0 15 minecraft:stone
+at 0 set 0 0 16 minecraft:stone
+at 0 set 0 0 17 minecraft:stone
+at 0 set 0 0 18 minecraft:stone
+at 0 set 0 0 19 minecraft:stone
+at 0 set 0 0 20 minecraft:stone
+at 0 set 0 0 21 minecraft:stone
+at 0 set 0 0 22 minecraft:stone
+at 0 set 0 0 23 minecraft:stone
+at 0 set 1 0 0 minecraft:stone
+at 0 set 1 0 1 minecraft:stone
+at 0 set 1 0 2 minecraft:stone
+at 0 set 1 0 3 minecraft:stone
+at 0 set 1 0 4 minecraft:stone
+at 0 set 1 0 5 minecraft:stone
+at 0 set 1 0 6 minecraft:stone
+at 0 set 1 0 7 minecraft:stone
+at 0 set 1 0 8 minecraft:stone
+at 0 set 1 0 9 minecraft:stone
+at 0 set 1 0 10 minecraft:stone
+at 0 set 1 0 11 minecraft:stone
+at 0 set 1 0 12 minecraft:stone
+at 0 set 1 0 13 minecraft:stone
+at 0 set 1 0 14 minecraft:stone
+at 0 set 1 0 15 minecraft:stone
+at 0 set 1 0 16 minecraft:stone
+at 0 set 1 0 17 minecraft:stone
+at 0 set 1 0 18 minecraft:stone
+at 0 set 1 0 19 minecraft:stone
+at 0 set 1 0 20 minecraft:stone
+at 0 set 1 0 21 minecraft:stone
+at 0 set 1 0 22 minecraft:stone
+at 0 set 1 0 23 minecraft:stone
+at 0 set 2 0 0 minecraft:stone
+at 0 set 2 0 1 minecraft:stone
+at 0 set 2 0 2 minecraft:stone
+at 0 set 2 0 3 minecraft:stone
+at 0 set 2 0 4 minecraft:stone
+at 0 set 2 0 5 minecraft:stone
+at 0 set 2 0 6 minecraft:stone
+at 0 set 2 0 7 minecraft:stone
+at 0 set 2 0 8 minecraft:stone
+at 0 set 2 0 9 minecraft:stone
+at 0 set 2 0 10 minecraft:stone
+at 0 set 2 0 11 minecraft:stone
+at 0 set 2 0 12 minecraft:stone
+at 0 set 2 0 13 minecraft:stone
+at 0 set 2 0 14 minecraft:stone
+at 0 set 2 0 15 minecraft:stone
+at 0 set 2 0 16 minecraft:stone
+at 0 set 2 0 17 minecraft:stone
+at 0 set 2 0 18 minecraft:stone
+at 0 set 2 0 19 minecraft:stone
+at 0 set 2 0 20 minecraft:stone
+at 0 set 2 0 21 minecraft:stone
+at 0 set 2 0 22 minecraft:stone
+at 0 set 2 0 23 minecraft:stone
+at 0 set 3 0 0 minecraft:stone
+at 0 set 3 0 1 minecraft:stone
+at 0 set 3 0 2 minecraft:stone
+at 0 set 3 0 3 minecraft:stone
+at 0 set 3 0 4 minecraft:stone
+at 0 set 3 0 5 minecraft:stone
+at 0 set 3 0 6 minecraft:stone
+at 0 set 3 0 7 minecraft:stone
+at 0 set 3 0 8 minecraft:stone
+at 0 set 3 0 9 minecraft:stone
+at 0 set 3 0 10 minecraft:stone
+at 0 set 3 0 11 minecraft:stone
+at 0 set 3 0 12 minecraft:stone
+at 0 set 3 0 13 minecraft:stone
+at 0 set 3 0 14 minecraft:stone
+at 0 set 3 0 15 minecraft:stone
+at 0 set 3 0 16 minecraft:stone
+at 0 set 3 0 17 minecraft:stone
+at 0 set 3 0 18 minecraft:stone
+at 0 set 3 0 19 minecraft:stone
+at 0 set 3 0 20 minecraft:stone
+at 0 set 3 0 21 minecraft:stone
+at 0 set 3 0 22 minecraft:stone
+at 0 set 3 0 23 minecraft:stone
+at 0 set 4 0 0 minecraft:stone
+at 0 set 4 0 1 minecraft:stone
+at 0 set 4 0 2 minecraft:stone
+at 0 set 4 0 3 minecraft:stone
+at 0 set 4 0 4 minecraft:stone
+at 0 set 4 0 5 minecraft:stone
+at 0 set 4 0 6 minecraft:stone
+at 0 set 4 0 7 minecraft:stone
+at 0 set 4 0 8 minecraft:stone
+at 0 set 4 0 9 minecraft:stone
+at 0 set 4 0 10 minecraft:stone
+at 0 set 4 0 11 minecraft:stone
+at 0 set 4 0 12 minecraft:stone
+at 0 set 4 0 13 minecraft:stone
+at 0 set 4 0 14 minecraft:stone
+at 0 set 4 0 15 minecraft:stone
+at 0 set 4 0 16 minecraft:stone
+at 0 set 4 0 17 minecraft:stone
+at 0 set 4 0 18 minecraft:stone
+at 0 set 4 0 19 minecraft:stone
+at 0 set 4 0 20 minecraft:stone
+at 0 set 4 0 21 minecraft:stone
+at 0 set 4 0 22 minecraft:stone
+at 0 set 4 0 23 minecraft:stone
+at 0 set 5 0 0 minecraft:stone
+at 0 set 5 0 1 minecraft:stone
+at 0 set 5 0 2 minecraft:stone
+at 0 set 5 0 3 minecraft:stone
+at 0 set 5 0 4 minecraft:stone
+at 0 set 5 0 5 minecraft:stone
+at 0 set 5 0 6 minecraft:stone
+at 0 set 5 0 7 minecraft:stone
+at 0 set 5 0 8 minecraft:stone
+at 0 set 5 0 9 minecraft:stone
+at 0 set 5 0 10 minecraft:stone
+at 0 set 5 0 11 minecraft:stone
+at 0 set 5 0 12 minecraft:stone
+at 0 set 5 0 13 minecraft:stone
+at 0 set 5 0 14 minecraft:stone
+at 0 set 5 0 15 minecraft:stone
+at 0 set 5 0 16 minecraft:stone
+at 0 set 5 0 17 minecraft:stone
+at 0 set 5 0 18 minecraft:stone
+at 0 set 5 0 19 minecraft:stone
+at 0 set 5 0 20 minecraft:stone
+at 0 set 5 0 21 minecraft:stone
+at 0 set 5 0 22 minecraft:stone
+at 0 set 5 0 23 minecraft:stone
+at 0 set 6 0 0 minecraft:stone
+at 0 set 6 0 1 minecraft:stone
+at 0 set 6 0 2 minecraft:stone
+at 0 set 6 0 3 minecraft:stone
+at 0 set 6 0 4 minecraft:stone
+at 0 set 6 0 5 minecraft:stone
+at 0 set 6 0 6 minecraft:stone
+at 0 set 6 0 7 minecraft:stone
+at 0 set 6 0 8 minecraft:stone
+at 0 set 6 0 9 minecraft:stone
+at 0 set 6 0 10 minecraft:stone
+at 0 set 6 0 11 minecraft:stone
+at 0 set 6 0 12 minecraft:stone
+at 0 set 6 0 13 minecraft:stone
+at 0 set 6 0 14 minecraft:stone
+at 0 set 6 0 15 minecraft:stone
+at 0 set 6 0 16 minecraft:stone
+at 0 set 6 0 17 minecraft:stone
+at 0 set 6 0 18 minecraft:stone
+at 0 set 6 0 19 minecraft:stone
+at 0 set 6 0 20 minecraft:stone
+at 0 set 6 0 21 minecraft:stone
+at 0 set 6 0 22 minecraft:stone
+at 0 set 6 0 23 minecraft:stone
+at 0 set 7 0 0 minecraft:stone
+at 0 set 7 0 1 minecraft:stone
+at 0 set 7 0 2 minecraft:stone
+at 0 set 7 0 3 minecraft:stone
+at 0 set 7 0 4 minecraft:stone
+at 0 set 7 0 5 minecraft:stone
+at 0 set 7 0 6 minecraft:stone
+at 0 set 7 0 7 minecraft:stone
+at 0 set 7 0 8 minecraft:stone
+at 0 set 7 0 9 minecraft:stone
+at 0 set 7 0 10 minecraft:stone
+at 0 set 7 0 11 minecraft:stone
+at 0 set 7 0 12 minecraft:stone
+at 0 set 7 0 13 minecraft:stone
+at 0 set 7 0 14 minecraft:stone
+at 0 set 7 0 15 minecraft:stone
+at 0 set 7 0 16 minecraft:stone
+at 0 set 7 0 17 minecraft:stone
+at 0 set 7 0 18 minecraft:stone
+at 0 set 7 0 19 minecraft:stone
+at 0 set 7 0 20 minecraft:stone
+at 0 set 7 0 21 minecraft:stone
+at 0 set 7 0 22 minecraft:stone
+at 0 set 7 0 23 minecraft:stone
+at 0 set 8 0 0 minecraft:stone
+at 0 set 8 0 1 minecraft:stone
+at 0 set 8 0 2 minecraft:stone
+at 0 set 8 0 3 minecraft:stone
+at 0 set 8 0 4 minecraft:stone
+at 0 set 8 0 5 minecraft:stone
+at 0 set 8 0 6 minecraft:stone
+at 0 set 8 0 7 minecraft:stone
+at 0 set 8 0 8 minecraft:stone
+at 0 set 8 0 9 minecraft:stone
+at 0 set 8 0 10 minecraft:stone
+at 0 set 8 0 11 minecraft:stone
+at 0 set 8 0 12 minecraft:stone
+at 0 set 8 0 13 minecraft:stone
+at 0 set 8 0 14 minecraft:stone
+at 0 set 8 0 15 minecraft:stone
+at 0 set 8 0 16 minecraft:stone
+at 0 set 8 0 17 minecraft:stone
+at 0 set 8 0 18 minecraft:stone
+at 0 set 8 0 19 minecraft:stone
+at 0 set 8 0 20 minecraft:stone
+at 0 set 8 0 21 minecraft:stone
+at 0 set 8 0 22 minecraft:stone
+at 0 set 8 0 23 minecraft:stone
+at 0 set 9 0 0 minecraft:stone
+at 0 set 9 0 1 minecraft:stone
+at 0 set 9 0 2 minecraft:stone
+at 0 set 9 0 3 minecraft:stone
+at 0 set 9 0 4 minecraft:stone
+at 0 set 9 0 5 minecraft:stone
+at 0 set 9 0 6 minecraft:stone
+at 0 set 9 0 7 minecraft:stone
+at 0 set 9 0 8 minecraft:stone
+at 0 set 9 0 9 minecraft:stone
+at 0 set 9 0 10 minecraft:stone
+at 0 set 9 0 11 minecraft:stone
+at 0 set 9 0 12 minecraft:stone
+at 0 set 9 0 13 minecraft:stone
+at 0 set 9 0 14 minecraft:stone
+at 0 set 9 0 15 minecraft:stone
+at 0 set 9 0 16 minecraft:stone
+at 0 set 9 0 17 minecraft:stone
+at 0 set 9 0 18 minecraft:stone
+at 0 set 9 0 19 minecraft:stone
+at 0 set 9 0 20 minecraft:stone
+at 0 set 9 0 21 minecraft:stone
+at 0 set 9 0 22 minecraft:stone
+at 0 set 9 0 23 minecraft:stone
+at 0 set 10 0 0 minecraft:stone
+at 0 set 10 0 1 minecraft:stone
+at 0 set 10 0 2 minecraft:stone
+at 0 set 10 0 3 minecraft:stone
+at 0 set 10 0 4 minecraft:stone
+at 0 set 10 0 5 minecraft:stone
+at 0 set 10 0 6 minecraft:stone
+at 0 set 10 0 7 minecraft:stone
+at 0 set 10 0 8 minecraft:stone
+at 0 set 10 0 9 minecraft:stone
+at 0 set 10 0 10 minecraft:stone
+at 0 set 10 0 11 minecraft:stone
+at 0 set 10 0 12 minecraft:stone
+at 0 set 10 0 13 minecraft:stone
+at 0 set 10 0 14 minecraft:stone
+at 0 set 10 0 15 minecraft:stone
+at 0 set 10 0 16 minecraft:stone
+at 0 set 10 0 17 minecraft:stone
+at 0 set 10 0 18 minecraft:stone
+at 0 set 10 0 19 minecraft:stone
+at 0 set 10 0 20 minecraft:stone
+at 0 set 10 0 21 minecraft:stone
+at 0 set 10 0 22 minecraft:stone
+at 0 set 10 0 23 minecraft:stone
+at 0 set 11 0 0 minecraft:stone
+at 0 set 11 0 1 minecraft:stone
+at 0 set 11 0 2 minecraft:stone
+at 0 set 11 0 3 minecraft:stone
+at 0 set 11 0 4 minecraft:stone
+at 0 set 11 0 5 minecraft:stone
+at 0 set 11 0 6 minecraft:stone
+at 0 set 11 0 7 minecraft:stone
+at 0 set 11 0 8 minecraft:stone
+at 0 set 11 0 9 minecraft:stone
+at 0 set 11 0 10 minecraft:stone
+at 0 set 11 0 11 minecraft:stone
+at 0 set 11 0 12 minecraft:stone
+at 0 set 11 0 13 minecraft:stone
+at 0 set 11 0 14 minecraft:stone
+at 0 set 11 0 15 minecraft:stone
+at 0 set 11 0 16 minecraft:stone
+at 0 set 11 0 17 minecraft:stone
+at 0 set 11 0 18 minecraft:stone
+at 0 set 11 0 19 minecraft:stone
+at 0 set 11 0 20 minecraft:stone
+at 0 set 11 0 21 minecraft:stone
+at 0 set 11 0 22 minecraft:stone
+at 0 set 11 0 23 minecraft:stone
+at 0 set 12 0 0 minecraft:stone
+at 0 set 12 0 1 minecraft:stone
+at 0 set 12 0 2 minecraft:stone
+at 0 set 12 0 3 minecraft:stone
+at 0 set 12 0 4 minecraft:stone
+at 0 set 12 0 5 minecraft:stone
+at 0 set 12 0 6 minecraft:stone
+at 0 set 12 0 7 minecraft:stone
+at 0 set 12 0 8 minecraft:stone
+at 0 set 12 0 9 minecraft:stone
+at 0 set 12 0 10 minecraft:stone
+at 0 set 12 0 11 minecraft:stone
+at 0 set 12 0 12 minecraft:stone
+at 0 set 12 0 13 minecraft:stone
+at 0 set 12 0 14 minecraft:stone
+at 0 set 12 0 15 minecraft:stone
+at 0 set 12 0 16 minecraft:stone
+at 0 set 12 0 17 minecraft:stone
+at 0 set 12 0 18 minecraft:stone
+at 0 set 12 0 19 minecraft:stone
+at 0 set 12 0 20 minecraft:stone
+at 0 set 12 0 21 minecraft:stone
+at 0 set 12 0 22 minecraft:stone
+at 0 set 12 0 23 minecraft:stone
+at 0 set 13 0 0 minecraft:stone
+at 0 set 13 0 1 minecraft:stone
+at 0 set 13 0 2 minecraft:stone
+at 0 set 13 0 3 minecraft:stone
+at 0 set 13 0 4 minecraft:stone
+at 0 set 13 0 5 minecraft:stone
+at 0 set 13 0 6 minecraft:stone
+at 0 set 13 0 7 minecraft:stone
+at 0 set 13 0 8 minecraft:stone
+at 0 set 13 0 9 minecraft:stone
+at 0 set 13 0 10 minecraft:stone
+at 0 set 13 0 11 minecraft:stone
+at 0 set 13 0 12 minecraft:stone
+at 0 set 13 0 13 minecraft:stone
+at 0 set 13 0 14 minecraft:stone
+at 0 set 13 0 15 minecraft:stone
+at 0 set 13 0 16 minecraft:stone
+at 0 set 13 0 17 minecraft:stone
+at 0 set 13 0 18 minecraft:stone
+at 0 set 13 0 19 minecraft:stone
+at 0 set 13 0 20 minecraft:stone
+at 0 set 13 0 21 minecraft:stone
+at 0 set 13 0 22 minecraft:stone
+at 0 set 13 0 23 minecraft:stone
+at 0 set 14 0 0 minecraft:stone
+at 0 set 14 0 1 minecraft:stone
+at 0 set 14 0 2 minecraft:stone
+at 0 set 14 0 3 minecraft:stone
+at 0 set 14 0 4 minecraft:stone
+at 0 set 14 0 5 minecraft:stone
+at 0 set 14 0 6 minecraft:stone
+at 0 set 14 0 7 minecraft:stone
+at 0 set 14 0 8 minecraft:stone
+at 0 set 14 0 9 minecraft:stone
+at 0 set 14 0 10 minecraft:stone
+at 0 set 14 0 11 minecraft:stone
+at 0 set 14 0 12 minecraft:stone
+at 0 set 14 0 13 minecraft:stone
+at 0 set 14 0 14 minecraft:stone
+at 0 set 14 0 15 minecraft:stone
+at 0 set 14 0 16 minecraft:stone
+at 0 set 14 0 17 minecraft:stone
+at 0 set 14 0 18 minecraft:stone
+at 0 set 14 0 19 minecraft:stone
+at 0 set 14 0 20 minecraft:stone
+at 0 set 14 0 21 minecraft:stone
+at 0 set 14 0 22 minecraft:stone
+at 0 set 14 0 23 minecraft:stone
+at 0 set 15 0 0 minecraft:stone
+at 0 set 15 0 1 minecraft:stone
+at 0 set 15 0 2 minecraft:stone
+at 0 set 15 0 3 minecraft:stone
+at 0 set 15 0 4 minecraft:stone
+at 0 set 15 0 5 minecraft:stone
+at 0 set 15 0 6 minecraft:stone
+at 0 set 15 0 7 minecraft:stone
+at 0 set 15 0 8 minecraft:stone
+at 0 set 15 0 9 minecraft:stone
+at 0 set 15 0 10 minecraft:stone
+at 0 set 15 0 11 minecraft:stone
+at 0 set 15 0 12 minecraft:stone
+at 0 set 15 0 13 minecraft:stone
+at 0 set 15 0 14 minecraft:stone
+at 0 set 15 0 15 minecraft:stone
+at 0 set 15 0 16 minecraft:stone
+at 0 set 15 0 17 minecraft:stone
+at 0 set 15 0 18 minecraft:stone
+at 0 set 15 0 19 minecraft:stone
+at 0 set 15 0 20 minecraft:stone
+at 0 set 15 0 21 minecraft:stone
+at 0 set 15 0 22 minecraft:stone
+at 0 set 15 0 23 minecraft:stone
+at 0 set 16 0 0 minecraft:stone
+at 0 set 16 0 1 minecraft:stone
+at 0 set 16 0 2 minecraft:stone
+at 0 set 16 0 3 minecraft:stone
+at 0 set 16 0 4 minecraft:stone
+at 0 set 16 0 5 minecraft:stone
+at 0 set 16 0 6 minecraft:stone
+at 0 set 16 0 7 minecraft:stone
+at 0 set 16 0 8 minecraft:stone
+at 0 set 16 0 9 minecraft:stone
+at 0 set 16 0 10 minecraft:stone
+at 0 set 16 0 11 minecraft:stone
+at 0 set 16 0 12 minecraft:stone
+at 0 set 16 0 13 minecraft:stone
+at 0 set 16 0 14 minecraft:stone
+at 0 set 16 0 15 minecraft:stone
+at 0 set 16 0 16 minecraft:stone
+at 0 set 16 0 17 minecraft:stone
+at 0 set 16 0 18 minecraft:stone
+at 0 set 16 0 19 minecraft:stone
+at 0 set 16 0 20 minecraft:stone
+at 0 set 16 0 21 minecraft:stone
+at 0 set 16 0 22 minecraft:stone
+at 0 set 16 0 23 minecraft:stone
+at 0 set 17 0 0 minecraft:stone
+at 0 set 17 0 1 minecraft:stone
+at 0 set 17 0 2 minecraft:stone
+at 0 set 17 0 3 minecraft:stone
+at 0 set 17 0 4 minecraft:stone
+at 0 set 17 0 5 minecraft:stone
+at 0 set 17 0 6 minecraft:stone
+at 0 set 17 0 7 minecraft:stone
+at 0 set 17 0 8 minecraft:stone
+at 0 set 17 0 9 minecraft:stone
+at 0 set 17 0 10 minecraft:stone
+at 0 set 17 0 11 minecraft:stone
+at 0 set 17 0 12 minecraft:stone
+at 0 set 17 0 13 minecraft:stone
+at 0 set 17 0 14 minecraft:stone
+at 0 set 17 0 15 minecraft:stone
+at 0 set 17 0 16 minecraft:stone
+at 0 set 17 0 17 minecraft:stone
+at 0 set 17 0 18 minecraft:stone
+at 0 set 17 0 19 minecraft:stone
+at 0 set 17 0 20 minecraft:stone
+at 0 set 17 0 21 minecraft:stone
+at 0 set 17 0 22 minecraft:stone
+at 0 set 17 0 23 minecraft:stone
+at 0 set 18 0 0 minecraft:stone
+at 0 set 18 0 1 minecraft:stone
+at 0 set 18 0 2 minecraft:stone
+at 0 set 18 0 3 minecraft:stone
+at 0 set 18 0 4 minecraft:stone
+at 0 set 18 0 5 minecraft:stone
+at 0 set 18 0 6 minecraft:stone
+at 0 set 18 0 7 minecraft:stone
+at 0 set 18 0 8 minecraft:stone
+at 0 set 18 0 9 minecraft:stone
+at 0 set 18 0 10 minecraft:stone
+at 0 set 18 0 11 minecraft:stone
+at 0 set 18 0 12 minecraft:stone
+at 0 set 18 0 13 minecraft:stone
+at 0 set 18 0 14 minecraft:stone
+at 0 set 18 0 15 minecraft:stone
+at 0 set 18 0 16 minecraft:stone
+at 0 set 18 0 17 minecraft:stone
+at 0 set 18 0 18 minecraft:stone
+at 0 set 18 0 19 minecraft:stone
+at 0 set 18 0 20 minecraft:stone
+at 0 set 18 0 21 minecraft:stone
+at 0 set 18 0 22 minecraft:stone
+at 0 set 18 0 23 minecraft:stone
+at 0 set 19 0 0 minecraft:stone
+at 0 set 19 0 1 minecraft:stone
+at 0 set 19 0 2 minecraft:stone
+at 0 set 19 0 3 minecraft:stone
+at 0 set 19 0 4 minecraft:stone
+at 0 set 19 0 5 minecraft:stone
+at 0 set 19 0 6 minecraft:stone
+at 0 set 19 0 7 minecraft:stone
+at 0 set 19 0 8 minecraft:stone
+at 0 set 19 0 9 minecraft:stone
+at 0 set 19 0 10 minecraft:stone
+at 0 set 19 0 11 minecraft:stone
+at 0 set 19 0 12 minecraft:stone
+at 0 set 19 0 13 minecraft:stone
+at 0 set 19 0 14 minecraft:stone
+at 0 set 19 0 15 minecraft:stone
+at 0 set 19 0 16 minecraft:stone
+at 0 set 19 0 17 minecraft:stone
+at 0 set 19 0 18 minecraft:stone
+at 0 set 19 0 19 minecraft:stone
+at 0 set 19 0 20 minecraft:stone
+at 0 set 19 0 21 minecraft:stone
+at 0 set 19 0 22 minecraft:stone
+at 0 set 19 0 23 minecraft:stone
+at 0 set 20 0 0 minecraft:stone
+at 0 set 20 0 1 minecraft:stone
+at 0 set 20 0 2 minecraft:stone
+at 0 set 20 0 3 minecraft:stone
+at 0 set 20 0 4 minecraft:stone
+at 0 set 20 0 5 minecraft:stone
+at 0 set 20 0 6 minecraft:stone
+at 0 set 20 0 7 minecraft:stone
+at 0 set 20 0 8 minecraft:stone
+at 0 set 20 0 9 minecraft:stone
+at 0 set 20 0 10 minecraft:stone
+at 0 set 20 0 11 minecraft:stone
+at 0 set 20 0 12 minecraft:stone
+at 0 set 20 0 13 minecraft:stone
+at 0 set 20 0 14 minecraft:stone
+at 0 set 20 0 15 minecraft:stone
+at 0 set 20 0 16 minecraft:stone
+at 0 set 20 0 17 minecraft:stone
+at 0 set 20 0 18 minecraft:stone
+at 0 set 20 0 19 minecraft:stone
+at 0 set 20 0 20 minecraft:stone
+at 0 set 20 0 21 minecraft:stone
+at 0 set 20 0 22 minecraft:stone
+at 0 set 20 0 23 minecraft:stone
+at 0 set 21 0 0 minecraft:stone
+at 0 set 21 0 1 minecraft:stone
+at 0 set 21 0 2 minecraft:stone
+at 0 set 21 0 3 minecraft:stone
+at 0 set 21 0 4 minecraft:stone
+at 0 set 21 0 5 minecraft:stone
+at 0 set 21 0 6 minecraft:stone
+at 0 set 21 0 7 minecraft:stone
+at 0 set 21 0 8 minecraft:stone
+at 0 set 21 0 9 minecraft:stone
+at 0 set 21 0 10 minecraft:stone
+at 0 set 21 0 11 minecraft:stone
+at 0 set 21 0 12 minecraft:stone
+at 0 set 21 0 13 minecraft:stone
+at 0 set 21 0 14 minecraft:stone
+at 0 set 21 0 15 minecraft:stone
+at 0 set 21 0 16 minecraft:stone
+at 0 set 21 0 17 minecraft:stone
+at 0 set 21 0 18 minecraft:stone
+at 0 set 21 0 19 minecraft:stone
+at 0 set 21 0 20 minecraft:stone
+at 0 set 21 0 21 minecraft:stone
+at 0 set 21 0 22 minecraft:stone
+at 0 set 21 0 23 minecraft:stone
+at 0 set 22 0 0 minecraft:stone
+at 0 set 22 0 1 minecraft:stone
+at 0 set 22 0 2 minecraft:stone
+at 0 set 22 0 3 minecraft:stone
+at 0 set 22 0 4 minecraft:stone
+at 0 set 22 0 5 minecraft:stone
+at 0 set 22 0 6 minecraft:stone
+at 0 set 22 0 7 minecraft:stone
+at 0 set 22 0 8 minecraft:stone
+at 0 set 22 0 9 minecraft:stone
+at 0 set 22 0 10 minecraft:stone
+at 0 set 22 0 11 minecraft:stone
+at 0 set 22 0 12 minecraft:stone
+at 0 set 22 0 13 minecraft:stone
+at 0 set 22 0 14 minecraft:stone
+at 0 set 22 0 15 minecraft:stone
+at 0 set 22 0 16 minecraft:stone
+at 0 set 22 0 17 minecraft:stone
+at 0 set 22 0 18 minecraft:stone
+at 0 set 22 0 19 minecraft:stone
+at 0 set 22 0 20 minecraft:stone
+at 0 set 22 0 21 minecraft:stone
+at 0 set 22 0 22 minecraft:stone
+at 0 set 22 0 23 minecraft:stone
+at 0 set 23 0 0 minecraft:stone
+at 0 set 23 0 1 minecraft:stone
+at 0 set 23 0 2 minecraft:stone
+at 0 set 23 0 3 minecraft:stone
+at 0 set 23 0 4 minecraft:stone
+at 0 set 23 0 5 minecraft:stone
+at 0 set 23 0 6 minecraft:stone
+at 0 set 23 0 7 minecraft:stone
+at 0 set 23 0 8 minecraft:stone
+at 0 set 23 0 9 minecraft:stone
+at 0 set 23 0 10 minecraft:stone
+at 0 set 23 0 11 minecraft:stone
+at 0 set 23 0 12 minecraft:stone
+at 0 set 23 0 13 minecraft:stone
+at 0 set 23 0 14 minecraft:stone
+at 0 set 23 0 15 minecraft:stone
+at 0 set 23 0 16 minecraft:stone
+at 0 set 23 0 17 minecraft:stone
+at 0 set 23 0 18 minecraft:stone
+at 0 set 23 0 19 minecraft:stone
+at 0 set 23 0 20 minecraft:stone
+at 0 set 23 0 21 minecraft:stone
+at 0 set 23 0 22 minecraft:stone
+at 0 set 23 0 23 minecraft:stone
+at 0 set 24 0 0 minecraft:stone
+at 0 set 24 0 1 minecraft:stone
+at 0 set 24 0 2 minecraft:stone
+at 0 set 24 0 3 minecraft:stone
+at 0 set 24 0 4 minecraft:stone
+at 0 set 24 0 5 minecraft:stone
+at 0 set 24 0 6 minecraft:stone
+at 0 set 24 0 7 minecraft:stone
+at 0 set 24 0 8 minecraft:stone
+at 0 set 24 0 9 minecraft:stone
+at 0 set 24 0 10 minecraft:stone
+at 0 set 24 0 11 minecraft:stone
+at 0 set 24 0 12 minecraft:stone
+at 0 set 24 0 13 minecraft:stone
+at 0 set 24 0 14 minecraft:stone
+at 0 set 24 0 15 minecraft:stone
+at 0 set 24 0 16 minecraft:stone
+at 0 set 24 0 17 minecraft:stone
+at 0 set 24 0 18 minecraft:stone
+at 0 set 24 0 19 minecraft:stone
+at 0 set 24 0 20 minecraft:stone
+at 0 set 24 0 21 minecraft:stone
+at 0 set 24 0 22 minecraft:stone
+at 0 set 24 0 23 minecraft:stone
+at 0 set 25 0 0 minecraft:stone
+at 0 set 25 0 1 minecraft:stone
+at 0 set 25 0 2 minecraft:stone
+at 0 set 25 0 3 minecraft:stone
+at 0 set 25 0 4 minecraft:stone
+at 0 set 25 0 5 minecraft:stone
+at 0 set 25 0 6 minecraft:stone
+at 0 set 25 0 7 minecraft:stone
+at 0 set 25 0 8 minecraft:stone
+at 0 set 25 0 9 minecraft:stone
+at 0 set 25 0 10 minecraft:stone
+at 0 set 25 0 11 minecraft:stone
+at 0 set 25 0 12 minecraft:stone
+at 0 set 25 0 13 minecraft:stone
+at 0 set 25 0 14 minecraft:stone
+at 0 set 25 0 15 minecraft:stone
+at 0 set 25 0 16 minecraft:stone
+at 0 set 25 0 17 minecraft:stone
+at 0 set 25 0 18 minecraft:stone
+at 0 set 25 0 19 minecraft:stone
+at 0 set 25 0 20 minecraft:stone
+at 0 set 25 0 21 minecraft:stone
+at 0 set 25 0 22 minecraft:stone
+at 0 set 25 0 23 minecraft:stone
+at 0 set 26 0 0 minecraft:stone
+at 0 set 26 0 1 minecraft:stone
+at 0 set 26 0 2 minecraft:stone
+at 0 set 26 0 3 minecraft:stone
+at 0 set 26 0 4 minecraft:stone
+at 0 set 26 0 5 minecraft:stone
+at 0 set 26 0 6 minecraft:stone
+at 0 set 26 0 7 minecraft:stone
+at 0 set 26 0 8 minecraft:stone
+at 0 set 26 0 9 minecraft:stone
+at 0 set 26 0 10 minecraft:stone
+at 0 set 26 0 11 minecraft:stone
+at 0 set 26 0 12 minecraft:stone
+at 0 set 26 0 13 minecraft:stone
+at 0 set 26 0 14 minecraft:stone
+at 0 set 26 0 15 minecraft:stone
+at 0 set 26 0 16 minecraft:stone
+at 0 set 26 0 17 minecraft:stone
+at 0 set 26 0 18 minecraft:stone
+at 0 set 26 0 19 minecraft:stone
+at 0 set 26 0 20 minecraft:stone
+at 0 set 26 0 21 minecraft:stone
+at 0 set 26 0 22 minecraft:stone
+at 0 set 26 0 23 minecraft:stone
+at 0 set 27 0 0 minecraft:stone
+at 0 set 27 0 1 minecraft:stone
+at 0 set 27 0 2 minecraft:stone
+at 0 set 27 0 3 minecraft:stone
+at 0 set 27 0 4 minecraft:stone
+at 0 set 27 0 5 minecraft:stone
+at 0 set 27 0 6 minecraft:stone
+at 0 set 27 0 7 minecraft:stone
+at 0 set 27 0 8 minecraft:stone
+at 0 set 27 0 9 minecraft:stone
+at 0 set 27 0 10 minecraft:stone
+at 0 set 27 0 11 minecraft:stone
+at 0 set 27 0 12 minecraft:stone
+at 0 set 27 0 13 minecraft:stone
+at 0 set 27 0 14 minecraft:stone
+at 0 set 27 0 15 minecraft:stone
+at 0 set 27 0 16 minecraft:stone
+at 0 set 27 0 17 minecraft:stone
+at 0 set 27 0 18 minecraft:stone
+at 0 set 27 0 19 minecraft:stone
+at 0 set 27 0 20 minecraft:stone
+at 0 set 27 0 21 minecraft:stone
+at 0 set 27 0 22 minecraft:stone
+at 0 set 27 0 23 minecraft:stone
+at 0 set 28 0 0 minecraft:stone
+at 0 set 28 0 1 minecraft:stone
+at 0 set 28 0 2 minecraft:stone
+at 0 set 28 0 3 minecraft:stone
+at 0 set 28 0 4 minecraft:stone
+at 0 set 28 0 5 minecraft:stone
+at 0 set 28 0 6 minecraft:stone
+at 0 set 28 0 7 minecraft:stone
+at 0 set 28 0 8 minecraft:stone
+at 0 set 28 0 9 minecraft:stone
+at 0 set 28 0 10 minecraft:stone
+at 0 set 28 0 11 minecraft:stone
+at 0 set 28 0 12 minecraft:stone
+at 0 set 28 0 13 minecraft:stone
+at 0 set 28 0 14 minecraft:stone
+at 0 set 28 0 15 minecraft:stone
+at 0 set 28 0 16 minecraft:stone
+at 0 set 28 0 17 minecraft:stone
+at 0 set 28 0 18 minecraft:stone
+at 0 set 28 0 19 minecraft:stone
+at 0 set 28 0 20 minecraft:stone
+at 0 set 28 0 21 minecraft:stone
+at 0 set 28 0 22 minecraft:stone
+at 0 set 28 0 23 minecraft:stone
+at 0 set 29 0 0 minecraft:stone
+at 0 set 29 0 1 minecraft:stone
+at 0 set 29 0 2 minecraft:stone
+at 0 set 29 0 3 minecraft:stone
+at 0 set 29 0 4 minecraft:stone
+at 0 set 29 0 5 minecraft:stone
+at 0 set 29 0 6 minecraft:stone
+at 0 set 29 0 7 minecraft:stone
+at 0 set 29 0 8 minecraft:stone
+at 0 set 29 0 9 minecraft:stone
+at 0 set 29 0 10 minecraft:stone
+at 0 set 29 0 11 minecraft:stone
+at 0 set 29 0 12 minecraft:stone
+at 0 set 29 0 13 minecraft:stone
+at 0 set 29 0 14 minecraft:stone
+at 0 set 29 0 15 minecraft:stone
+at 0 set 29 0 16 minecraft:stone
+at 0 set 29 0 17 minecraft:stone
+at 0 set 29 0 18 minecraft:stone
+at 0 set 29 0 19 minecraft:stone
+at 0 set 29 0 20 minecraft:stone
+at 0 set 29 0 21 minecraft:stone
+at 0 set 29 0 22 minecraft:stone
+at 0 set 29 0 23 minecraft:stone
+at 0 set 30 0 0 minecraft:stone
+at 0 set 30 0 1 minecraft:stone
+at 0 set 30 0 2 minecraft:stone
+at 0 set 30 0 3 minecraft:stone
+at 0 set 30 0 4 minecraft:stone
+at 0 set 30 0 5 minecraft:stone
+at 0 set 30 0 6 minecraft:stone
+at 0 set 30 0 7 minecraft:stone
+at 0 set 30 0 8 minecraft:stone
+at 0 set 30 0 9 minecraft:stone
+at 0 set 30 0 10 minecraft:stone
+at 0 set 30 0 11 minecraft:stone
+at 0 set 30 0 12 minecraft:stone
+at 0 set 30 0 13 minecraft:stone
+at 0 set 30 0 14 minecraft:stone
+at 0 set 30 0 15 minecraft:stone
+at 0 set 30 0 16 minecraft:stone
+at 0 set 30 0 17 minecraft:stone
+at 0 set 30 0 18 minecraft:stone
+at 0 set 30 0 19 minecraft:stone
+at 0 set 30 0 20 minecraft:stone
+at 0 set 30 0 21 minecraft:stone
+at 0 set 30 0 22 minecraft:stone
+at 0 set 30 0 23 minecraft:stone
+at 0 set 31 0 0 minecraft:stone
+at 0 set 31 0 1 minecraft:stone
+at 0 set 31 0 2 minecraft:stone
+at 0 set 31 0 3 minecraft:stone
+at 0 set 31 0 4 minecraft:stone
+at 0 set 31 0 5 minecraft:stone
+at 0 set 31 0 6 minecraft:stone
+at 0 set 31 0 7 minecraft:stone
+at 0 set 31 0 8 minecraft:stone
+at 0 set 31 0 9 minecraft:stone
+at 0 set 31 0 10 minecraft:stone
+at 0 set 31 0 11 minecraft:stone
+at 0 set 31 0 12 minecraft:stone
+at 0 set 31 0 13 minecraft:stone
+at 0 set 31 0 14 minecraft:stone
+at 0 set 31 0 15 minecraft:stone
+at 0 set 31 0 16 minecraft:stone
+at 0 set 31 0 17 minecraft:stone
+at 0 set 31 0 18 minecraft:stone
+at 0 set 31 0 19 minecraft:stone
+at 0 set 31 0 20 minecraft:stone
+at 0 set 31 0 21 minecraft:stone
+at 0 set 31 0 22 minecraft:stone
+at 0 set 31 0 23 minecraft:stone
+at 0 set 32 0 0 minecraft:stone
+at 0 set 32 0 1 minecraft:stone
+at 0 set 32 0 2 minecraft:stone
+at 0 set 32 0 3 minecraft:stone
+at 0 set 32 0 4 minecraft:stone
+at 0 set 32 0 5 minecraft:stone
+at 0 set 32 0 6 minecraft:stone
+at 0 set 32 0 7 minecraft:stone
+at 0 set 32 0 8 minecraft:stone
+at 0 set 32 0 9 minecraft:stone
+at 0 set 32 0 10 minecraft:stone
+at 0 set 32 0 11 minecraft:stone
+at 0 set 32 0 12 minecraft:stone
+at 0 set 32 0 13 minecraft:stone
+at 0 set 32 0 14 minecraft:stone
+at 0 set 32 0 15 minecraft:stone
+at 0 set 32 0 16 minecraft:stone
+at 0 set 32 0 17 minecraft:stone
+at 0 set 32 0 18 minecraft:stone
+at 0 set 32 0 19 minecraft:stone
+at 0 set 32 0 20 minecraft:stone
+at 0 set 32 0 21 minecraft:stone
+at 0 set 32 0 22 minecraft:stone
+at 0 set 32 0 23 minecraft:stone
+at 0 set 33 0 0 minecraft:stone
+at 0 set 33 0 1 minecraft:stone
+at 0 set 33 0 2 minecraft:stone
+at 0 set 33 0 3 minecraft:stone
+at 0 set 33 0 4 minecraft:stone
+at 0 set 33 0 5 minecraft:stone
+at 0 set 33 0 6 minecraft:stone
+at 0 set 33 0 7 minecraft:stone
+at 0 set 33 0 8 minecraft:stone
+at 0 set 33 0 9 minecraft:stone
+at 0 set 33 0 10 minecraft:stone
+at 0 set 33 0 11 minecraft:stone
+at 0 set 33 0 12 minecraft:stone
+at 0 set 33 0 13 minecraft:stone
+at 0 set 33 0 14 minecraft:stone
+at 0 set 33 0 15 minecraft:stone
+at 0 set 33 0 16 minecraft:stone
+at 0 set 33 0 17 minecraft:stone
+at 0 set 33 0 18 minecraft:stone
+at 0 set 33 0 19 minecraft:stone
+at 0 set 33 0 20 minecraft:stone
+at 0 set 33 0 21 minecraft:stone
+at 0 set 33 0 22 minecraft:stone
+at 0 set 33 0 23 minecraft:stone
+at 0 set 34 0 0 minecraft:stone
+at 0 set 34 0 1 minecraft:stone
+at 0 set 34 0 2 minecraft:stone
+at 0 set 34 0 3 minecraft:stone
+at 0 set 34 0 4 minecraft:stone
+at 0 set 34 0 5 minecraft:stone
+at 0 set 34 0 6 minecraft:stone
+at 0 set 34 0 7 minecraft:stone
+at 0 set 34 0 8 minecraft:stone
+at 0 set 34 0 9 minecraft:stone
+at 0 set 34 0 10 minecraft:stone
+at 0 set 34 0 11 minecraft:stone
+at 0 set 34 0 12 minecraft:stone
+at 0 set 34 0 13 minecraft:stone
+at 0 set 34 0 14 minecraft:stone
+at 0 set 34 0 15 minecraft:stone
+at 0 set 34 0 16 minecraft:stone
+at 0 set 34 0 17 minecraft:stone
+at 0 set 34 0 18 minecraft:stone
+at 0 set 34 0 19 minecraft:stone
+at 0 set 34 0 20 minecraft:stone
+at 0 set 34 0 21 minecraft:stone
+at 0 set 34 0 22 minecraft:stone
+at 0 set 34 0 23 minecraft:stone
+at 0 set 35 0 0 minecraft:stone
+at 0 set 35 0 1 minecraft:stone
+at 0 set 35 0 2 minecraft:stone
+at 0 set 35 0 3 minecraft:stone
+at 0 set 35 0 4 minecraft:stone
+at 0 set 35 0 5 minecraft:stone
+at 0 set 35 0 6 minecraft:stone
+at 0 set 35 0 7 minecraft:stone
+at 0 set 35 0 8 minecraft:stone
+at 0 set 35 0 9 minecraft:stone
+at 0 set 35 0 10 minecraft:stone
+at 0 set 35 0 11 minecraft:stone
+at 0 set 35 0 12 minecraft:stone
+at 0 set 35 0 13 minecraft:stone
+at 0 set 35 0 14 minecraft:stone
+at 0 set 35 0 15 minecraft:stone
+at 0 set 35 0 16 minecraft:stone
+at 0 set 35 0 17 minecraft:stone
+at 0 set 35 0 18 minecraft:stone
+at 0 set 35 0 19 minecraft:stone
+at 0 set 35 0 20 minecraft:stone
+at 0 set 35 0 21 minecraft:stone
+at 0 set 35 0 22 minecraft:stone
+at 0 set 35 0 23 minecraft:stone
+at 0 set 36 0 0 minecraft:stone
+at 0 set 36 0 1 minecraft:stone
+at 0 set 36 0 2 minecraft:stone
+at 0 set 36 0 3 minecraft:stone
+at 0 set 36 0 4 minecraft:stone
+at 0 set 36 0 5 minecraft:stone
+at 0 set 36 0 6 minecraft:stone
+at 0 set 36 0 7 minecraft:stone
+at 0 set 36 0 8 minecraft:stone
+at 0 set 36 0 9 minecraft:stone
+at 0 set 36 0 10 minecraft:stone
+at 0 set 36 0 11 minecraft:stone
+at 0 set 36 0 12 minecraft:stone
+at 0 set 36 0 13 minecraft:stone
+at 0 set 36 0 14 minecraft:stone
+at 0 set 36 0 15 minecraft:stone
+at 0 set 36 0 16 minecraft:stone
+at 0 set 36 0 17 minecraft:stone
+at 0 set 36 0 18 minecraft:stone
+at 0 set 36 0 19 minecraft:stone
+at 0 set 36 0 20 minecraft:stone
+at 0 set 36 0 21 minecraft:stone
+at 0 set 36 0 22 minecraft:stone
+at 0 set 36 0 23 minecraft:stone
+at 0 set 37 0 0 minecraft:stone
+at 0 set 37 0 1 minecraft:stone
+at 0 set 37 0 2 minecraft:stone
+at 0 set 37 0 3 minecraft:stone
+at 0 set 37 0 4 minecraft:stone
+at 0 set 37 0 5 minecraft:stone
+at 0 set 37 0 6 minecraft:stone
+at 0 set 37 0 7 minecraft:stone
+at 0 set 37 0 8 minecraft:stone
+at 0 set 37 0 9 minecraft:stone
+at 0 set 37 0 10 minecraft:stone
+at 0 set 37 0 11 minecraft:stone
+at 0 set 37 0 12 minecraft:stone
+at 0 set 37 0 13 minecraft:stone
+at 0 set 37 0 14 minecraft:stone
+at 0 set 37 0 15 minecraft:stone
+at 0 set 37 0 16 minecraft:stone
+at 0 set 37 0 17 minecraft:stone
+at 0 set 37 0 18 minecraft:stone
+at 0 set 37 0 19 minecraft:stone
+at 0 set 37 0 20 minecraft:stone
+at 0 set 37 0 21 minecraft:stone
+at 0 set 37 0 22 minecraft:stone
+at 0 set 37 0 23 minecraft:stone
+at 0 set 38 0 0 minecraft:stone
+at 0 set 38 0 1 minecraft:stone
+at 0 set 38 0 2 minecraft:stone
+at 0 set 38 0 3 minecraft:stone
+at 0 set 38 0 4 minecraft:stone
+at 0 set 38 0 5 minecraft:stone
+at 0 set 38 0 6 minecraft:stone
+at 0 set 38 0 7 minecraft:stone
+at 0 set 38 0 8 minecraft:stone
+at 0 set 38 0 9 minecraft:stone
+at 0 set 38 0 10 minecraft:stone
+at 0 set 38 0 11 minecraft:stone
+at 0 set 38 0 12 minecraft:stone
+at 0 set 38 0 13 minecraft:stone
+at 0 set 38 0 14 minecraft:stone
+at 0 set 38 0 15 minecraft:stone
+at 0 set 38 0 16 minecraft:stone
+at 0 set 38 0 17 minecraft:stone
+at 0 set 38 0 18 minecraft:stone
+at 0 set 38 0 19 minecraft:stone
+at 0 set 38 0 20 minecraft:stone
+at 0 set 38 0 21 minecraft:stone
+at 0 set 38 0 22 minecraft:stone
+at 0 set 38 0 23 minecraft:stone
+at 0 set 39 0 0 minecraft:stone
+at 0 set 39 0 1 minecraft:stone
+at 0 set 39 0 2 minecraft:stone
+at 0 set 39 0 3 minecraft:stone
+at 0 set 39 0 4 minecraft:stone
+at 0 set 39 0 5 minecraft:stone
+at 0 set 39 0 6 minecraft:stone
+at 0 set 39 0 7 minecraft:stone
+at 0 set 39 0 8 minecraft:stone
+at 0 set 39 0 9 minecraft:stone
+at 0 set 39 0 10 minecraft:stone
+at 0 set 39 0 11 minecraft:stone
+at 0 set 39 0 12 minecraft:stone
+at 0 set 39 0 13 minecraft:stone
+at 0 set 39 0 14 minecraft:stone
+at 0 set 39 0 15 minecraft:stone
+at 0 set 39 0 16 minecraft:stone
+at 0 set 39 0 17 minecraft:stone
+at 0 set 39 0 18 minecraft:stone
+at 0 set 39 0 19 minecraft:stone
+at 0 set 39 0 20 minecraft:stone
+at 0 set 39 0 21 minecraft:stone
+at 0 set 39 0 22 minecraft:stone
+at 0 set 39 0 23 minecraft:stone
+at 0 set 40 0 0 minecraft:stone
+at 0 set 40 0 1 minecraft:stone
+at 0 set 40 0 2 minecraft:stone
+at 0 set 40 0 3 minecraft:stone
+at 0 set 40 0 4 minecraft:stone
+at 0 set 40 0 5 minecraft:stone
+at 0 set 40 0 6 minecraft:stone
+at 0 set 40 0 7 minecraft:stone
+at 0 set 40 0 8 minecraft:stone
+at 0 set 40 0 9 minecraft:stone
+at 0 set 40 0 10 minecraft:stone
+at 0 set 40 0 11 minecraft:stone
+at 0 set 40 0 12 minecraft:stone
+at 0 set 40 0 13 minecraft:stone
+at 0 set 40 0 14 minecraft:stone
+at 0 set 40 0 15 minecraft:stone
+at 0 set 40 0 16 minecraft:stone
+at 0 set 40 0 17 minecraft:stone
+at 0 set 40 0 18 minecraft:stone
+at 0 set 40 0 19 minecraft:stone
+at 0 set 40 0 20 minecraft:stone
+at 0 set 40 0 21 minecraft:stone
+at 0 set 40 0 22 minecraft:stone
+at 0 set 40 0 23 minecraft:stone
+at 0 set 41 0 0 minecraft:stone
+at 0 set 41 0 1 minecraft:stone
+at 0 set 41 0 2 minecraft:stone
+at 0 set 41 0 3 minecraft:stone
+at 0 set 41 0 4 minecraft:stone
+at 0 set 41 0 5 minecraft:stone
+at 0 set 41 0 6 minecraft:stone
+at 0 set 41 0 7 minecraft:stone
+at 0 set 41 0 8 minecraft:stone
+at 0 set 41 0 9 minecraft:stone
+at 0 set 41 0 10 minecraft:stone
+at 0 set 41 0 11 minecraft:stone
+at 0 set 41 0 12 minecraft:stone
+at 0 set 41 0 13 minecraft:stone
+at 0 set 41 0 14 minecraft:stone
+at 0 set 41 0 15 minecraft:stone
+at 0 set 41 0 16 minecraft:stone
+at 0 set 41 0 17 minecraft:stone
+at 0 set 41 0 18 minecraft:stone
+at 0 set 41 0 19 minecraft:stone
+at 0 set 41 0 20 minecraft:stone
+at 0 set 41 0 21 minecraft:stone
+at 0 set 41 0 22 minecraft:stone
+at 0 set 41 0 23 minecraft:stone
+at 0 set 42 0 0 minecraft:stone
+at 0 set 42 0 1 minecraft:stone
+at 0 set 42 0 2 minecraft:stone
+at 0 set 42 0 3 minecraft:stone
+at 0 set 42 0 4 minecraft:stone
+at 0 set 42 0 5 minecraft:stone
+at 0 set 42 0 6 minecraft:stone
+at 0 set 42 0 7 minecraft:stone
+at 0 set 42 0 8 minecraft:stone
+at 0 set 42 0 9 minecraft:stone
+at 0 set 42 0 10 minecraft:stone
+at 0 set 42 0 11 minecraft:stone
+at 0 set 42 0 12 minecraft:stone
+at 0 set 42 0 13 minecraft:stone
+at 0 set 42 0 14 minecraft:stone
+at 0 set 42 0 15 minecraft:stone
+at 0 set 42 0 16 minecraft:stone
+at 0 set 42 0 17 minecraft:stone
+at 0 set 42 0 18 minecraft:stone
+at 0 set 42 0 19 minecraft:stone
+at 0 set 42 0 20 minecraft:stone
+at 0 set 42 0 21 minecraft:stone
+at 0 set 42 0 22 minecraft:stone
+at 0 set 42 0 23 minecraft:stone
+at 0 set 43 0 0 minecraft:stone
+at 0 set 43 0 1 minecraft:stone
+at 0 set 43 0 2 minecraft:stone
+at 0 set 43 0 3 minecraft:stone
+at 0 set 43 0 4 minecraft:stone
+at 0 set 43 0 5 minecraft:stone
+at 0 set 43 0 6 minecraft:stone
+at 0 set 43 0 7 minecraft:stone
+at 0 set 43 0 8 minecraft:stone
+at 0 set 43 0 9 minecraft:stone
+at 0 set 43 0 10 minecraft:stone
+at 0 set 43 0 11 minecraft:stone
+at 0 set 43 0 12 minecraft:stone
+at 0 set 43 0 13 minecraft:stone
+at 0 set 43 0 14 minecraft:stone
+at 0 set 43 0 15 minecraft:stone
+at 0 set 43 0 16 minecraft:stone
+at 0 set 43 0 17 minecraft:stone
+at 0 set 43 0 18 minecraft:stone
+at 0 set 43 0 19 minecraft:stone
+at 0 set 43 0 20 minecraft:stone
+at 0 set 43 0 21 minecraft:stone
+at 0 set 43 0 22 minecraft:stone
+at 0 set 43 0 23 minecraft:stone
+at 0 set 44 0 0 minecraft:stone
+at 0 set 44 0 1 minecraft:stone
+at 0 set 44 0 2 minecraft:stone
+at 0 set 44 0 3 minecraft:stone
+at 0 set 44 0 4 minecraft:stone
+at 0 set 44 0 5 minecraft:stone
+at 0 set 44 0 6 minecraft:stone
+at 0 set 44 0 7 minecraft:stone
+at 0 set 44 0 8 minecraft:stone
+at 0 set 44 0 9 minecraft:stone
+at 0 set 44 0 10 minecraft:stone
+at 0 set 44 0 11 minecraft:stone
+at 0 set 44 0 12 minecraft:stone
+at 0 set 44 0 13 minecraft:stone
+at 0 set 44 0 14 minecraft:stone
+at 0 set 44 0 15 minecraft:stone
+at 0 set 44 0 16 minecraft:stone
+at 0 set 44 0 17 minecraft:stone
+at 0 set 44 0 18 minecraft:stone
+at 0 set 44 0 19 minecraft:stone
+at 0 set 44 0 20 minecraft:stone
+at 0 set 44 0 21 minecraft:stone
+at 0 set 44 0 22 minecraft:stone
+at 0 set 44 0 23 minecraft:stone
+at 0 set 45 0 0 minecraft:stone
+at 0 set 45 0 1 minecraft:stone
+at 0 set 45 0 2 minecraft:stone
+at 0 set 45 0 3 minecraft:stone
+at 0 set 45 0 4 minecraft:stone
+at 0 set 45 0 5 minecraft:stone
+at 0 set 45 0 6 minecraft:stone
+at 0 set 45 0 7 minecraft:stone
+at 0 set 45 0 8 minecraft:stone
+at 0 set 45 0 9 minecraft:stone
+at 0 set 45 0 10 minecraft:stone
+at 0 set 45 0 11 minecraft:stone
+at 0 set 45 0 12 minecraft:stone
+at 0 set 45 0 13 minecraft:stone
+at 0 set 45 0 14 minecraft:stone
+at 0 set 45 0 15 minecraft:stone
+at 0 set 45 0 16 minecraft:stone
+at 0 set 45 0 17 minecraft:stone
+at 0 set 45 0 18 minecraft:stone
+at 0 set 45 0 19 minecraft:stone
+at 0 set 45 0 20 minecraft:stone
+at 0 set 45 0 21 minecraft:stone
+at 0 set 45 0 22 minecraft:stone
+at 0 set 45 0 23 minecraft:stone
+at 0 set 46 0 0 minecraft:stone
+at 0 set 46 0 1 minecraft:stone
+at 0 set 46 0 2 minecraft:stone
+at 0 set 46 0 3 minecraft:stone
+at 0 set 46 0 4 minecraft:stone
+at 0 set 46 0 5 minecraft:stone
+at 0 set 46 0 6 minecraft:stone
+at 0 set 46 0 7 minecraft:stone
+at 0 set 46 0 8 minecraft:stone
+at 0 set 46 0 9 minecraft:stone
+at 0 set 46 0 10 minecraft:stone
+at 0 set 46 0 11 minecraft:stone
+at 0 set 46 0 12 minecraft:stone
+at 0 set 46 0 13 minecraft:stone
+at 0 set 46 0 14 minecraft:stone
+at 0 set 46 0 15 minecraft:stone
+at 0 set 46 0 16 minecraft:stone
+at 0 set 46 0 17 minecraft:stone
+at 0 set 46 0 18 minecraft:stone
+at 0 set 46 0 19 minecraft:stone
+at 0 set 46 0 20 minecraft:stone
+at 0 set 46 0 21 minecraft:stone
+at 0 set 46 0 22 minecraft:stone
+at 0 set 46 0 23 minecraft:stone
+at 0 set 47 0 0 minecraft:stone
+at 0 set 47 0 1 minecraft:stone
+at 0 set 47 0 2 minecraft:stone
+at 0 set 47 0 3 minecraft:stone
+at 0 set 47 0 4 minecraft:stone
+at 0 set 47 0 5 minecraft:stone
+at 0 set 47 0 6 minecraft:stone
+at 0 set 47 0 7 minecraft:stone
+at 0 set 47 0 8 minecraft:stone
+at 0 set 47 0 9 minecraft:stone
+at 0 set 47 0 10 minecraft:stone
+at 0 set 47 0 11 minecraft:stone
+at 0 set 47 0 12 minecraft:stone
+at 0 set 47 0 13 minecraft:stone
+at 0 set 47 0 14 minecraft:stone
+at 0 set 47 0 15 minecraft:stone
+at 0 set 47 0 16 minecraft:stone
+at 0 set 47 0 17 minecraft:stone
+at 0 set 47 0 18 minecraft:stone
+at 0 set 47 0 19 minecraft:stone
+at 0 set 47 0 20 minecraft:stone
+at 0 set 47 0 21 minecraft:stone
+at 0 set 47 0 22 minecraft:stone
+at 0 set 47 0 23 minecraft:stone
+at 0 set 2 1 3 minecraft:dirt
+at 0 set 2 2 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 2 3 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 2 4 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 7 1 3 minecraft:dirt
+at 0 set 7 2 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 7 3 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 7 4 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 12 1 3 minecraft:dirt
+at 0 set 12 2 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 12 3 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 12 4 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 17 1 3 minecraft:dirt
+at 0 set 17 2 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 17 3 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 17 4 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 22 1 3 minecraft:dirt
+at 0 set 22 2 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 22 3 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 22 4 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 27 1 3 minecraft:dirt
+at 0 set 27 2 3 minecraft:bamboo_sapling
+at 0 set 32 1 3 minecraft:dirt
+at 0 set 32 2 3 minecraft:bamboo_sapling
+at 0 set 37 1 3 minecraft:dirt
+at 0 set 37 2 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 37 3 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 37 4 3 minecraft:bamboo[age=1,leaves=none,stage=0]
+at 0 set 2 1 16 minecraft:glass
+at 0 set 4 1 16 minecraft:glass
+at 0 set 3 1 15 minecraft:glass
+at 0 set 3 1 17 minecraft:glass
+at 0 set 2 2 16 minecraft:glass
+at 0 set 4 2 16 minecraft:glass
+at 0 set 3 2 15 minecraft:glass
+at 0 set 3 2 17 minecraft:glass
+at 0 set 2 3 16 minecraft:glass
+at 0 set 4 3 16 minecraft:glass
+at 0 set 3 3 15 minecraft:glass
+at 0 set 3 3 17 minecraft:glass
+at 0 set 2 4 16 minecraft:glass
+at 0 set 4 4 16 minecraft:glass
+at 0 set 3 4 15 minecraft:glass
+at 0 set 3 4 17 minecraft:glass
+at 0 set 2 5 16 minecraft:glass
+at 0 set 4 5 16 minecraft:glass
+at 0 set 3 5 15 minecraft:glass
+at 0 set 3 5 17 minecraft:glass
+at 0 set 3 1 16 minecraft:dirt
+at 0 set 3 2 16 minecraft:kelp_plant
+at 0 set 3 3 16 minecraft:kelp_plant
+at 0 set 3 4 16 minecraft:kelp[age=3]
+at 0 set 3 5 16 minecraft:water[level=0]
+at 0 set 7 1 16 minecraft:glass
+at 0 set 9 1 16 minecraft:glass
+at 0 set 8 1 15 minecraft:glass
+at 0 set 8 1 17 minecraft:glass
+at 0 set 7 2 16 minecraft:glass
+at 0 set 9 2 16 minecraft:glass
+at 0 set 8 2 15 minecraft:glass
+at 0 set 8 2 17 minecraft:glass
+at 0 set 7 3 16 minecraft:glass
+at 0 set 9 3 16 minecraft:glass
+at 0 set 8 3 15 minecraft:glass
+at 0 set 8 3 17 minecraft:glass
+at 0 set 7 4 16 minecraft:glass
+at 0 set 9 4 16 minecraft:glass
+at 0 set 8 4 15 minecraft:glass
+at 0 set 8 4 17 minecraft:glass
+at 0 set 7 5 16 minecraft:glass
+at 0 set 9 5 16 minecraft:glass
+at 0 set 8 5 15 minecraft:glass
+at 0 set 8 5 17 minecraft:glass
+at 0 set 8 1 16 minecraft:dirt
+at 0 set 8 2 16 minecraft:kelp_plant
+at 0 set 8 3 16 minecraft:kelp_plant
+at 0 set 8 4 16 minecraft:kelp[age=3]
+at 0 set 8 5 16 minecraft:water[level=0]
+at 0 set 12 1 16 minecraft:glass
+at 0 set 14 1 16 minecraft:glass
+at 0 set 13 1 15 minecraft:glass
+at 0 set 13 1 17 minecraft:glass
+at 0 set 12 2 16 minecraft:glass
+at 0 set 14 2 16 minecraft:glass
+at 0 set 13 2 15 minecraft:glass
+at 0 set 13 2 17 minecraft:glass
+at 0 set 12 3 16 minecraft:glass
+at 0 set 14 3 16 minecraft:glass
+at 0 set 13 3 15 minecraft:glass
+at 0 set 13 3 17 minecraft:glass
+at 0 set 12 4 16 minecraft:glass
+at 0 set 14 4 16 minecraft:glass
+at 0 set 13 4 15 minecraft:glass
+at 0 set 13 4 17 minecraft:glass
+at 0 set 12 5 16 minecraft:glass
+at 0 set 14 5 16 minecraft:glass
+at 0 set 13 5 15 minecraft:glass
+at 0 set 13 5 17 minecraft:glass
+at 0 set 13 1 16 minecraft:dirt
+at 0 set 13 2 16 minecraft:kelp_plant
+at 0 set 13 3 16 minecraft:kelp_plant
+at 0 set 13 4 16 minecraft:kelp[age=3]
+at 0 set 13 5 16 minecraft:water[level=0]
+at 0 set 17 1 16 minecraft:glass
+at 0 set 19 1 16 minecraft:glass
+at 0 set 18 1 15 minecraft:glass
+at 0 set 18 1 17 minecraft:glass
+at 0 set 17 2 16 minecraft:glass
+at 0 set 19 2 16 minecraft:glass
+at 0 set 18 2 15 minecraft:glass
+at 0 set 18 2 17 minecraft:glass
+at 0 set 17 3 16 minecraft:glass
+at 0 set 19 3 16 minecraft:glass
+at 0 set 18 3 15 minecraft:glass
+at 0 set 18 3 17 minecraft:glass
+at 0 set 17 4 16 minecraft:glass
+at 0 set 19 4 16 minecraft:glass
+at 0 set 18 4 15 minecraft:glass
+at 0 set 18 4 17 minecraft:glass
+at 0 set 17 5 16 minecraft:glass
+at 0 set 19 5 16 minecraft:glass
+at 0 set 18 5 15 minecraft:glass
+at 0 set 18 5 17 minecraft:glass
+at 0 set 18 1 16 minecraft:dirt
+at 0 set 18 2 16 minecraft:kelp_plant
+at 0 set 18 3 16 minecraft:kelp_plant
+at 0 set 18 4 16 minecraft:kelp[age=3]
+at 0 set 18 5 16 minecraft:water[level=0]
+
+at 1 set 2 2 9 minecraft:bamboo[age=1,leaves=none,stage=0]
+change 1 commands 2 2 9 minecraft:air minecraft:bamboo[age=1,leaves=none,stage=0]
+at 1 set 7 2 9 minecraft:bamboo[age=1,leaves=none,stage=0]
+change 1 commands 7 2 9 minecraft:air minecraft:bamboo[age=1,leaves=none,stage=0]
+at 1 set 12 2 9 minecraft:bamboo[age=1,leaves=none,stage=0]
+change 1 commands 12 2 9 minecraft:air minecraft:bamboo[age=1,leaves=none,stage=0]
+at 1 set 17 2 9 minecraft:bamboo[age=1,leaves=none,stage=0]
+change 1 commands 17 2 9 minecraft:air minecraft:bamboo[age=1,leaves=none,stage=0]
+at 1 set 22 2 9 minecraft:bamboo_sapling
+change 1 commands 22 2 9 minecraft:air minecraft:bamboo_sapling
+
+at 2 set 2 1 3 minecraft:air
+change 2 commands 2 1 3 minecraft:dirt minecraft:air
+entity-added 2 block_ticks e1 minecraft:item 2.6154838936883285 2.245268207835743 3.568708712675054 0.010087401023526787 0.2 0.019509055559440353 item=minecraft:bamboo count=1
+change 2 block_ticks 2 2 3 minecraft:bamboo[age=1,leaves=none,stage=0] minecraft:air
+draws 2 block_ticks level 10
+entity-order 2 entities e1
+entity 2 e1 2.6255712947118552 2.4052682078357432 3.5882177682344945 0.009885653195458158 0.1568 0.01911887482035725 item=minecraft:bamboo count=1 age=1 pickup-delay=9 on-ground=false
+
+at 3 set 7 1 3 minecraft:stone
+change 3 commands 7 1 3 minecraft:dirt minecraft:stone
+at 3 set 3 1 16 minecraft:magma_block
+change 3 commands 3 1 16 minecraft:dirt minecraft:magma_block
+entity-added 3 block_ticks e2 minecraft:item 2.4166091997383248 3.317594592370359 3.7424207700999044 0.07583650357449603 0.2 0.08824983589642288 item=minecraft:bamboo count=1
+change 3 block_ticks 2 3 3 minecraft:bamboo[age=1,leaves=none,stage=0] minecraft:air
+entity-added 3 block_ticks e3 minecraft:item 7.387476983017742 2.1894485754368884 3.323300828823259 -0.09535237550322212 0.2 0.009347951439693108 item=minecraft:bamboo count=1
+change 3 block_ticks 7 2 3 minecraft:bamboo[age=1,leaves=none,stage=0] minecraft:air
+entity-added 3 block_ticks e4 minecraft:item 3.732243430338425 2.177245343125486 16.56257318173278 -0.017840760901787656 0.2 0.05526245825498652 item=minecraft:kelp count=1
+change 3 block_ticks 3 2 16 minecraft:kelp_plant minecraft:water[level=0]
+draws 3 block_ticks level 30
+entity-order 3 entities e1 e2 e3 e4
+entity 3 e1 2.6354569479073136 2.5220682078357433 3.6073366430548517 0.009687940320102865 0.11446399999999998 0.018736497688613702 item=minecraft:bamboo count=1 age=2 pickup-delay=8 on-ground=false
+entity 3 e2 2.492445703312821 3.4775945923703593 3.8306706059963274 0.07431977494947263 0.1568 0.08648484086172646 item=minecraft:bamboo count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e3 7.29212460751452 2.3494485754368886 3.3326487802629523 -0.0934453298118599 0.1568 0.00916099258919727 item=minecraft:bamboo count=1 age=1 pickup-delay=9 on-ground=false
+entity 3 e4 3.7145810768755125 2.377245343125486 16.61728301593224 -0.01730910673053694 0.196 0.053615638558978586 item=minecraft:kelp count=1 age=1 pickup-delay=9 on-ground=false
+
+at 4 set 12 3 3 minecraft:air
+change 4 commands 12 3 3 minecraft:bamboo[age=1,leaves=none,stage=0] minecraft:air
+at 4 set 8 2 16 minecraft:stone
+change 4 commands 8 2 16 minecraft:kelp_plant minecraft:stone
+entity-added 4 block_ticks e5 minecraft:item 2.7453613928573914 4.368616423515071 3.6231207026611654 0.04663041403899876 0.2 0.06345941428186488 item=minecraft:bamboo count=1
+change 4 block_ticks 2 4 3 minecraft:bamboo[age=1,leaves=none,stage=0] minecraft:air
+entity-added 4 block_ticks e6 minecraft:item 7.669445175023509 3.3883497173024333 3.699667505805747 -0.07321203188262156 0.2 -0.08338752035501702 item=minecraft:bamboo count=1
+change 4 block_ticks 7 3 3 minecraft:bamboo[age=1,leaves=none,stage=0] minecraft:air
+entity-added 4 block_ticks e7 minecraft:item 3.7392871700739203 3.4861785595944244 16.60751550692524 -0.07135592293988065 0.2 -0.007408436315515424 item=minecraft:kelp count=1
+change 4 block_ticks 3 3 16 minecraft:kelp_plant minecraft:water[level=0]
+entity-added 4 block_ticks e8 minecraft:item 12.252242801091443 4.160749157439947 3.4242101148958324 -0.032246069292849275 0.2 0.0718713102709296 item=minecraft:bamboo count=1
+change 4 block_ticks 12 4 3 minecraft:bamboo[age=1,leaves=none,stage=0] minecraft:air
+draws 4 block_ticks level 40
+entity-order 4 entities e1 e2 e3 e4 e5 e6 e7 e8
+entity 4 e1 2.6451448882274162 2.596532207835743 3.626073140743465 0.009494181698483605 0.07297471999999998 0.01836176809221176 item=minecraft:bamboo count=1 age=3 pickup-delay=7 on-ground=false
+entity 4 e2 2.5667654782622935 3.5943945923703593 3.917155446858054 0.0728333808680204 0.11446399999999998 0.08475514569405936 item=minecraft:bamboo count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e3 7.19867927770266 2.4662485754368886 3.3418097728521494 -0.09157642499795093 0.11446399999999998 0.008977772912145392 item=minecraft:bamboo count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e4 3.6974450610472083 2.5732453431254863 16.67036249861695 -0.016793295838581558 0.19208 0.05201789404342401 item=minecraft:kelp count=1 age=2 pickup-delay=8 on-ground=false
+entity 4 e5 2.79199180689639 4.528616423515071 3.68658011694303 0.045697806647623344 0.1568 0.062190227206619854 item=minecraft:bamboo count=1 age=1 pickup-delay=9 on-ground=false
+entity 4 e6 7.596233143140887 3.5483497173024334 3.61627998545073 -0.07174779264137782 0.1568 -0.08171977153840741 item=minecraft:bamboo count=1 age=1 pickup-delay=9 on-ground=false
+entity 4 e7 3.6686448056829355 3.6861785595944245 16.600181154902227 -0.06922951845056143 0.196 -0.007187665122444034 item=minecraft:kelp count=1 age=1 pickup-delay=9 on-ground=false
+entity 4 e8 12.219996731798593 4.3207491574399475 3.496081425166762 -0.03160114852203725 0.1568 0.07043388543634747 item=minecraft:bamboo count=1 age=1 pickup-delay=9 on-ground=false
+
+at 5 set 17 4 3 minecraft:air
+change 5 commands 17 4 3 minecraft:bamboo[age=1,leaves=none,stage=0] minecraft:air
+at 5 set 13 3 16 minecraft:water[level=0]
+change 5 commands 13 3 16 minecraft:kelp_plant minecraft:water[level=0]
+change 5 commands 13 2 16 minecraft:kelp_plant minecraft:kelp[age=17]
+entity-added 5 block_ticks e9 minecraft:item 7.622229560209408 4.391922098491945 3.2724721519573627 -0.037724300570576165 0.2 -0.05931924624893914 item=minecraft:bamboo count=1
+change 5 block_ticks 7 4 3 minecraft:bamboo[age=1,leaves=none,stage=0] minecraft:air
+entity-added 5 block_ticks e10 minecraft:item 3.291393183243822 4.332387728186645 16.37587772884453 0.08963694784846135 0.2 0.03798776629935319 item=minecraft:kelp count=1
+change 5 block_ticks 3 4 16 minecraft:kelp[age=3] minecraft:water[level=0]
+entity-added 5 block_ticks e11 minecraft:item 13.274079708629046 4.322603523323933 16.63401062052128 0.023701552731405354 0.2 0.022330149572464153 item=minecraft:kelp count=1
+change 5 block_ticks 13 4 16 minecraft:kelp[age=3] minecraft:water[level=0]
+draws 5 commands level 1
+draws 5 block_ticks level 30
+entity-order 5 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11
+entity 5 e1 2.6546390699258997 2.629506927835743 3.644434908835677 0.009304298245601078 0.032315225599999976 0.017994533080590458 item=minecraft:bamboo count=1 age=4 pickup-delay=6 on-ground=false
+entity 5 e2 2.639598859130314 3.668858592370359 4.001910592552113 0.07137671463984648 0.07297471999999998 0.08306004439675428 item=minecraft:bamboo count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e3 7.10710285270471 2.5407125754368884 3.3507875457642946 -0.0897448982446736 0.07297471999999998 0.008798217625139913 item=minecraft:bamboo count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e4 3.680819698006859 2.765325343125486 16.721860214216022 -0.016292856096645745 0.1882384 0.05046776226933062 item=minecraft:kelp count=1 age=3 pickup-delay=7 on-ground=false
+entity 5 e5 2.8376896135440135 4.645416423515071 3.74877034414965 0.04478385138628737 0.11446399999999998 0.0609464238486719 item=minecraft:bamboo count=1 age=2 pickup-delay=8 on-ground=false
+entity 5 e6 7.52448535049951 3.6651497173024334 3.5345602139123224 -0.07031283815703081 0.11446399999999998 -0.0800853776663202 item=minecraft:bamboo count=1 age=2 pickup-delay=8 on-ground=false
+entity 5 e7 3.6001075817566557 3.8821785595944247 16.59306536636246 -0.06716648075499815 0.19208 -0.006973472904694075 item=minecraft:kelp count=1 age=2 pickup-delay=8 on-ground=false
+entity 5 e8 12.188395583276556 4.437549157439947 3.5665153106031093 -0.030969126154340578 0.11446399999999998 0.06902520907104027 item=minecraft:bamboo count=1 age=2 pickup-delay=8 on-ground=false
+entity 5 e9 7.584505259638831 4.5519220984919455 3.213152905708424 -0.036969815278698574 0.1568 -0.05813286245538519 item=minecraft:bamboo count=1 age=1 pickup-delay=9 on-ground=false
+entity 5 e10 3.3801337624686436 4.532387728186645 16.41348561784317 0.08696576933291708 0.196 0.03685573193598 item=minecraft:kelp count=1 age=1 pickup-delay=9 on-ground=false
+entity 5 e11 13.297544246059173 4.522603523323933 16.656117468810976 0.022995247129074917 0.196 0.02166471174555715 item=minecraft:kelp count=1 age=1 pickup-delay=9 on-ground=false
+
+at 6 set 22 3 3 minecraft:stone
+change 6 commands 22 3 3 minecraft:bamboo[age=1,leaves=none,stage=0] minecraft:stone
+at 6 set 18 4 16 minecraft:water[level=0]
+change 6 commands 18 4 16 minecraft:kelp[age=3] minecraft:water[level=0]
+change 6 commands 18 3 16 minecraft:kelp_plant minecraft:kelp[age=0]
+entity-added 6 block_ticks e12 minecraft:item 22.643021225407278 4.621735977502907 3.6915522029907395 -0.06594169395045921 0.2 0.09241378364150774 item=minecraft:bamboo count=1
+change 6 block_ticks 22 4 3 minecraft:bamboo[age=1,leaves=none,stage=0] minecraft:air
+draws 6 commands level 1
+draws 6 block_ticks level 10
+entity-order 6 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12
+entity 6 e1 2.6639433681715006 2.621822153435743 3.6624294419162675 0.009118212458154463 -0.007531078912000024 0.01763464276219713 item=minecraft:bamboo count=1 age=5 pickup-delay=5 on-ground=false
+entity 6 e2 2.71097557377016 3.701833312370359 4.084970636948867 0.06994918170845234 0.032315225599999976 0.08139884509306382 item=minecraft:bamboo count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e3 7.017357954460036 2.5736872954368883 3.3595857633894344 -0.08795000199152822 0.032315225599999976 0.008622253440449798 item=minecraft:bamboo count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e4 3.664689770315799 2.953563743125486 16.771823299343957 -0.015807329444892826 0.184473632 0.04896382437834691 item=minecraft:kelp count=1 age=4 pickup-delay=6 on-ground=false
+entity 6 e5 2.882473464930301 4.719880423515071 3.809716767998322 0.0438881752127458 0.07297471999999998 0.05972749653415925 item=minecraft:bamboo count=1 age=3 pickup-delay=7 on-ground=false
+entity 6 e6 7.454172512342479 3.7396137173024333 3.454474836246002 -0.06890658273500115 0.07297471999999998 -0.07848367164050116 item=minecraft:bamboo count=1 age=3 pickup-delay=7 on-ground=false
+entity 6 e7 3.533612765168658 4.0742585595944245 16.58616162812031 -0.06516492152452567 0.1882384 -0.006765663608986685 item=minecraft:kelp count=1 age=3 pickup-delay=7 on-ground=false
+entity 6 e8 12.157426457122215 4.512013157439947 3.6355405196741497 -0.030349744221942972 0.07297471999999998 0.06764470620617086 item=minecraft:bamboo count=1 age=3 pickup-delay=7 on-ground=false
+entity 6 e9 7.547535444360133 4.668722098491945 3.1550200432530384 -0.03623041967826787 0.11446399999999998 -0.056970206315073844 item=minecraft:bamboo count=1 age=2 pickup-delay=8 on-ground=false
+entity 6 e10 3.4662298749376017 4.728387728186645 16.449972792811273 0.08437419186173198 0.19208 0.0357574321646794 item=minecraft:kelp count=1 age=2 pickup-delay=8 on-ground=false
+entity 6 e11 13.320309540936258 4.7186035233239325 16.677565533645687 0.022309989413755796 0.19208 0.021019103947107494 item=minecraft:kelp count=1 age=2 pickup-delay=8 on-ground=false
+entity 6 e12 22.577079531456818 4.781735977502907 3.7839659866322473 -0.06462286132918803 0.1568 0.09056550973133062 item=minecraft:bamboo count=1 age=1 pickup-delay=9 on-ground=false
+
+at 7 set 27 1 3 minecraft:air
+change 7 commands 27 1 3 minecraft:dirt minecraft:air
+entity-added 7 commands e13 minecraft:item 27.612147516789435 2.463677080624937 3.652197708612318 -0.011714645264841644 0.2 -0.007582401942801104 item=minecraft:bamboo count=1
+change 7 commands 27 2 3 minecraft:bamboo_sapling minecraft:air
+draws 7 commands level 10
+entity-order 7 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13
+entity 7 e1 2.673061580629655 2.5742910745237433 3.6800640846784645 0.008935848382907475 -0.04658045733376002 0.017281950243307306 item=minecraft:bamboo count=1 age=6 pickup-delay=4 on-ground=false
+entity 7 e2 2.7809247554786127 3.694148537970359 4.166369482041931 0.06855019940845805 -0.007531078912000024 0.0797708697437623 item=minecraft:bamboo count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e3 6.929407952468508 2.5660025210368884 3.3682080168298842 -0.08619100362921081 -0.007531078912000024 0.008449808536097236 item=minecraft:bamboo count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e4 3.6490405140146045 3.138037375125486 16.820297485945478 -0.015336271473656326 0.18078415936 0.047504703794060216 item=minecraft:kelp count=1 age=5 pickup-delay=5 on-ground=false
+entity 7 e5 2.926361640143047 4.752855143515071 3.8694442645324814 0.043010412545591396 0.032315225599999976 0.058532947742687656 item=minecraft:bamboo count=1 age=4 pickup-delay=6 on-ground=false
+entity 7 e6 7.3852659296074785 3.772588437302433 3.3759911646055007 -0.06752845239458989 0.032315225599999976 -0.07691399970464838 item=minecraft:bamboo count=1 age=4 pickup-delay=6 on-ground=false
+entity 7 e7 3.4690994922379166 4.262496959594425 16.57946362108289 -0.06322300870261974 0.184473632 -0.006564047024425175 item=minecraft:kelp count=1 age=4 pickup-delay=6 on-ground=false
+entity 7 e8 12.127076712900271 4.544987877439947 3.7031852258803206 -0.029742749916379544 0.032315225599999976 0.06629181337226782 item=minecraft:bamboo count=1 age=4 pickup-delay=6 on-ground=false
+entity 7 e9 7.511305024681865 4.743186098491945 3.0980498369379648 -0.03550581197574293 0.07297471999999998 -0.05583080327539282 item=minecraft:bamboo count=1 age=3 pickup-delay=7 on-ground=false
+entity 7 e10 3.549760325685371 4.920467728186645 16.485372650995316 0.08185984332603118 0.1882384 0.03469186169555992 item=minecraft:kelp count=1 age=3 pickup-delay=7 on-ground=false
+entity 7 e11 13.342396430668641 4.910683523323932 16.69837444675378 0.02164515235900921 0.1882384 0.02039273524282693 item=minecraft:kelp count=1 age=3 pickup-delay=7 on-ground=false
+entity 7 e12 22.51245667012763 4.898535977502907 3.874531496363578 -0.06333040533518752 0.11446399999999998 0.08875420126410402 item=minecraft:bamboo count=1 age=2 pickup-delay=8 on-ground=false
+entity 7 e13 27.600432871524593 2.623677080624937 3.644615306669517 -0.011480352582983938 0.1568 -0.007430754048567921 item=minecraft:bamboo count=1 age=1 pickup-delay=9 on-ground=false
+
+at 8 set 32 1 3 minecraft:stone
+change 8 commands 32 1 3 minecraft:dirt minecraft:stone
+entity-added 8 commands e14 minecraft:item 32.67641373329973 2.3759174251028674 3.7459714902051084 0.09385398198808323 0.2 -0.029378785564176377 item=minecraft:bamboo count=1
+change 8 commands 32 2 3 minecraft:bamboo_sapling minecraft:air
+draws 8 commands level 10
+entity-order 8 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14
+entity 8 e1 2.6819974290125628 2.4877106171899834 3.6973460349217717 0.008757131585687108 -0.08484884818708481 0.016936311568068203 item=minecraft:bamboo count=1 age=7 pickup-delay=3 on-ground=false
+entity 8 e2 2.8494749548870706 3.6466174590583593 4.2461403517856935 0.06717919672778018 -0.04658045733376002 0.07817545387039565 item=minecraft:bamboo count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e3 6.843216948839297 2.5184714421248886 3.3766578253659816 -0.08446718520058952 -0.04658045733376002 0.008280812526542598 item=minecraft:bamboo count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e4 3.6338576051094265 3.318821534485486 16.867327143154636 -0.014879251016665292 0.1771684761728 0.04608906496199611 item=minecraft:kelp count=1 age=6 pickup-delay=4 on-ground=false
+entity 8 e5 2.9693720526886382 4.745170369115071 3.927977212275169 0.042150205115038086 -0.007531078912000024 0.05736228990426128 item=minecraft:bamboo count=1 age=5 pickup-delay=5 on-ground=false
+entity 8 e6 7.317737477212889 3.7649036629024333 3.2990771649008526 -0.0661778846347011 -0.007531078912000024 -0.07537572117757353 item=minecraft:bamboo count=1 age=5 pickup-delay=5 on-ground=false
+entity 8 e7 3.4065087130193814 4.446970591594425 16.57296521446611 -0.061338964827988805 0.18078415936 -0.006368438608392213 item=minecraft:kelp count=1 age=5 pickup-delay=5 on-ground=false
+entity 8 e8 12.09733396298389 4.537303103039947 3.7694770392525885 -0.029147895485349885 -0.007531078912000024 0.06496597836923845 item=minecraft:bamboo count=1 age=5 pickup-delay=5 on-ground=false
+entity 8 e9 7.4757992127061215 4.776160818491945 3.042219033662572 -0.03479569641344769 0.032315225599999976 -0.05471418827477303 item=minecraft:bamboo count=1 age=4 pickup-delay=6 on-ground=false
+entity 8 e10 3.6308015713588184 5.108706128186645 16.519717594404767 0.07942042230571732 0.184473632 0.03365804519634047 item=minecraft:kelp count=1 age=4 pickup-delay=6 on-ground=false
+entity 8 e11 13.363825131710485 5.098921923323933 16.718563254838656 0.021000127429726543 0.184473632 0.019785032308252317 item=minecraft:kelp count=1 age=4 pickup-delay=6 on-ground=false
+entity 8 e12 22.449126264792444 4.972999977502907 3.963285697627682 -0.06206379843641539 0.07297471999999998 0.08697911893167398 item=minecraft:bamboo count=1 age=3 pickup-delay=7 on-ground=false
+entity 8 e13 27.588952518941607 2.7404770806249372 3.637184552620949 -0.011250745750294607 0.11446399999999998 -0.0072821391093269485 item=minecraft:bamboo count=1 age=2 pickup-delay=8 on-ground=false
+entity 8 e14 32.770267715287815 2.5359174251028676 3.716592704640932 0.09197690413844421 0.1568 -0.028791210413248714 item=minecraft:bamboo count=1 age=1 pickup-delay=9 on-ground=false
+
+entity-order 9 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14
+entity 9 e1 2.6907545605982497 2.362861769002899 3.71428234648984 0.008581989121002396 -0.12235187122334311 0.016597585659741346 item=minecraft:bamboo count=1 age=8 pickup-delay=2 on-ground=false
+entity 9 e2 2.9166541516148508 3.5600370017245995 4.324315805656089 0.06583561407456606 -0.08484884818708481 0.07661194628406619 item=minecraft:bamboo count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e3 6.758749763638708 2.4318909847911288 3.384938637892524 -0.08277784310766143 -0.08484884818708481 0.00811519643395571 item=minecraft:bamboo count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e4 3.6191271464610284 3.4959900106582857 16.875 -0.014435849756391471 0.173625106649344 0 item=minecraft:kelp count=1 age=7 pickup-delay=3 on-ground=false
+entity 9 e5 3.0115222578036764 4.697639290203071 3.9853395021794302 0.041307201816688684 -0.04658045733376002 0.056215045200274906 item=minecraft:bamboo count=1 age=6 pickup-delay=4 on-ground=false
+entity 9 e6 7.251559592578188 3.7173725839904335 3.223701443723279 -0.06485432820425006 -0.04658045733376002 -0.07386820819169986 item=minecraft:bamboo count=1 age=6 pickup-delay=4 on-ground=false
+entity 9 e7 3.3457831372546987 4.627754750954425 16.566660460183066 -0.059511065407637655 0.1771684761728 -0.00617865931763525 item=minecraft:kelp count=1 age=6 pickup-delay=4 on-ground=false
+entity 9 e8 12.06818606749854 4.489772024127947 3.834443017621827 -0.028564938131594872 -0.04658045733376002 0.06366666004098138 item=minecraft:bamboo count=1 age=6 pickup-delay=4 on-ground=false
+entity 9 e9 7.441003516292674 4.768476044091945 2.9875048453877993 -0.03409978314885397 -0.007531078912000024 -0.053619905552867886 item=minecraft:bamboo count=1 age=5 pickup-delay=5 on-ground=false
+entity 9 e10 3.7094277901988906 5.293179760186645 16.553039059470134 0.07705369596294698 0.18078415936 0.032655036399614396 item=minecraft:kelp count=1 age=5 pickup-delay=5 on-ground=false
+entity 9 e11 13.384615258066187 5.283395555323933 16.73815043701251 0.02037432422512825 0.18078415936 0.019195438903973325 item=minecraft:kelp count=1 age=5 pickup-delay=5 on-ground=false
+entity 9 e12 22.387062466356028 5.005974697502907 4.0502648165593556 -0.0608225236514601 0.032315225599999976 0.08523953821203553 item=minecraft:bamboo count=1 age=4 pickup-delay=6 on-ground=false
+entity 9 e13 27.57770177319131 2.814941080624937 3.6299024135116222 -0.01102573104987966 0.07297471999999998 -0.0071364964660361905 item=minecraft:bamboo count=1 age=3 pickup-delay=7 on-ground=false
+entity 9 e14 32.86224461942626 2.6527174251028676 3.6878014942276836 0.09013736780999555 0.11446399999999998 -0.028215386754132498 item=minecraft:bamboo count=1 age=2 pickup-delay=8 on-ground=false
+
+at 10 set 3 2 9 minecraft:glass
+change 10 commands 3 2 9 minecraft:air minecraft:glass
+entity-added 10 block_ticks e15 minecraft:item 2.273632934598065 2.1608118117089004 9.264553756360819 -0.0032659619789799643 0.2 0.09439002419074904 item=minecraft:bamboo count=1
+change 10 block_ticks 2 2 9 minecraft:bamboo[age=1,leaves=none,stage=0] minecraft:air
+draws 10 block_ticks level 10
+entity-order 10 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15
+entity 10 e1 2.699336549719252 2.200509897779556 3.7308799321495814 0.0084103495022708 -0.15910483379887624 0.016265634263120343 item=minecraft:bamboo count=1 age=9 pickup-delay=1 on-ground=false
+entity 10 e2 2.982489765689417 3.435188153537515 4.400927751940155 0.06451890304878942 -0.12235187122334311 0.07507970881964178 item=minecraft:bamboo count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e3 6.675971920531047 2.307042136604044 3.39305383432648 -0.08112228782437025 -0.12235187122334311 0.007952892660061684 item=minecraft:bamboo count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e4 3.6048356550645297 3.6696151173076297 16.875 -0.014005661841157143 0.1701526045163571 0 item=minecraft:kelp count=1 age=8 pickup-delay=2 on-ground=false
+entity 10 e5 3.0528294596203653 4.611058832869311 4.041554547379705 0.04048105856822726 -0.08484884818708481 0.0550907453684863 item=minecraft:bamboo count=1 age=7 pickup-delay=3 on-ground=false
+entity 10 e6 7.186705264373938 3.6307921266566736 3.1498332355315792 -0.0635572428771632 -0.08484884818708481 -0.07239084543679011 item=minecraft:bamboo count=1 age=7 pickup-delay=3 on-ground=false
+entity 10 e7 3.2868671819335957 4.804923227127225 16.560543587399682 -0.05773763733841363 0.173625106649344 -0.00599453544438561 item=minecraft:kelp count=1 age=7 pickup-delay=3 on-ground=false
+entity 10 e8 12.039621129366946 4.403191566794187 3.8981096776628084 -0.027993639913795932 -0.08484884818708481 0.062393328054506925 item=minecraft:bamboo count=1 age=7 pickup-delay=3 on-ground=false
+entity 10 e9 7.40690373314382 4.720944965179945 2.9338849398349316 -0.03341778813627864 -0.04658045733376002 -0.05254750846452906 item=minecraft:bamboo count=1 age=6 pickup-delay=4 on-ground=false
+entity 10 e10 3.7857109499370494 5.4739639195466445 16.585367545817174 0.07475749799838144 0.1771684761728 0.03168191723671707 item=minecraft:kelp count=1 age=6 pickup-delay=4 on-ground=false
+entity 10 e11 13.404785839243369 5.464179714683933 16.757153921710508 0.019767169938361338 0.1771684761728 0.018623415366498357 item=minecraft:kelp count=1 age=6 pickup-delay=4 on-ground=false
+entity 10 e12 22.326239942704568 4.998289923102907 4.135504354771391 -0.05960607433852847 -0.007531078912000024 0.08353474907360998 item=minecraft:bamboo count=1 age=5 pickup-delay=5 on-ground=false
+entity 10 e13 27.56667604214143 2.847915800624937 3.622765917045586 -0.010805216639181197 0.032315225599999976 -0.006993766672833334 item=minecraft:bamboo count=1 age=4 pickup-delay=6 on-ground=false
+entity 10 e14 32.95238198723625 2.7271814251028674 3.659586107473551 0.0883346221730295 0.07297471999999998 -0.02765107955721564 item=minecraft:bamboo count=1 age=3 pickup-delay=7 on-ground=false
+entity 10 e15 2.270366972619085 2.3208118117089005 9.358943780551568 -0.003200642801693646 0.1568 0.0925022255072809 item=minecraft:bamboo count=1 age=1 pickup-delay=9 on-ground=false
+
+at 11 set 7 3 9 minecraft:glass
+change 11 commands 7 3 9 minecraft:air minecraft:glass
+entity-added 11 block_ticks e16 minecraft:item 7.744558575375703 2.508721051507745 9.500698675506115 -0.048894937820711304 0.2 -0.03816836255036247 item=minecraft:bamboo count=1
+change 11 block_ticks 7 2 9 minecraft:bamboo[age=1,leaves=none,stage=0] minecraft:air
+draws 11 block_ticks level 10
+entity-order 11 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16
+entity 11 e1 2.707746899221523 2.0014050639806795 3.747145566412702 0.008242142672640071 -0.1951227371228987 0.015940321888100288 item=minecraft:bamboo count=1 age=10 pickup-delay=0 on-ground=false
+entity 11 e2 3.0470086687382065 3.272836282314172 4.476007460759797 0.06322852621841404 -0.15910483379887624 0.07357811607528074 item=minecraft:bamboo count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e3 6.594849632706676 2.144690265380701 3.401006726986542 -0.0794998436151677 -0.15910483379887624 0.00779383495854984 item=minecraft:bamboo count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e4 3.5909700497082158 3.839767721823987 16.875 -0.013588293513653127 0.16674955242602996 0 item=minecraft:kelp count=1 age=9 pickup-delay=1 on-ground=false
+entity 11 e5 3.0933105181885927 4.486209984682226 4.096645292748191 0.03967143816897763 -0.12235187122334311 0.05398893151188915 item=minecraft:bamboo count=1 age=8 pickup-delay=2 on-ground=false
+entity 11 e6 7.123148021496775 3.505943278469589 3.077442390094789 -0.06228609923187814 -0.12235187122334311 -0.07094302990880011 item=minecraft:bamboo count=1 age=8 pickup-delay=2 on-ground=false
+entity 11 e7 3.229706920417937 4.978548333776569 16.554608997252572 -0.05601705737559081 0.1701526045163571 -0.005815898457361222 item=minecraft:kelp count=1 age=8 pickup-delay=2 on-ground=false
+entity 11 e8 12.01162748945315 4.278342718607102 3.960503005717315 -0.02743376764945632 -0.12235187122334311 0.06114546268347507 item=minecraft:bamboo count=1 age=8 pickup-delay=2 on-ground=false
+entity 11 e9 7.373485945007541 4.634364507846185 2.8813374313704023 -0.032749433010946793 -0.08484884818708481 -0.051496559297502666 item=minecraft:bamboo count=1 age=7 pickup-delay=3 on-ground=false
+entity 11 e10 3.85972087366839 5.651132395719444 16.616732644183667 0.07252972666834115 0.173625106649344 0.030737796997404143 item=minecraft:kelp count=1 age=7 pickup-delay=3 on-ground=false
+entity 11 e11 13.42435533767086 5.641348190856733 16.775591103100947 0.019178108832200863 0.173625106649344 0.018068438114292627 item=minecraft:kelp count=1 age=7 pickup-delay=3 on-ground=false
+entity 11 e12 22.26663386836604 4.950758844190907 4.219039103845001 -0.058413953988653546 -0.04658045733376002 0.08186405568543668 item=minecraft:bamboo count=1 age=6 pickup-delay=4 on-ground=false
+entity 11 e13 27.55587082550225 2.840231026224937 3.6157721503727527 -0.010589112512490725 -0.007531078912000024 -0.006853891472772181 item=minecraft:bamboo count=1 age=5 pickup-delay=5 on-ground=false
+entity 11 e14 33.04071660940928 2.7601561451028673 3.6319350279163354 0.08656793141441811 0.032315225599999976 -0.027098058493473815 item=minecraft:bamboo count=1 age=4 pickup-delay=6 on-ground=false
+entity 11 e15 2.267166329817391 2.4376118117089005 9.451446006058848 -0.00313663000670719 0.11446399999999998 0.09065218276147521 item=minecraft:bamboo count=1 age=2 pickup-delay=8 on-ground=false
+entity 11 e16 7.695663637554992 2.6687210515077453 9.462530312955753 -0.047917039996894006 0.1568 -0.03740499602735896 item=minecraft:bamboo count=1 age=1 pickup-delay=9 on-ground=false
+
+at 12 set 12 1 9 minecraft:glass
+change 12 commands 12 1 9 minecraft:air minecraft:glass
+entity-added 12 block_ticks e17 minecraft:item 12.67414025013617 2.1510422690869917 9.255087727268114 -0.02922940605825762 0.2 -0.0826524289668545 item=minecraft:bamboo count=1
+change 12 block_ticks 12 2 9 minecraft:bamboo[age=1,leaves=none,stage=0] minecraft:air
+draws 12 block_ticks level 10
+entity-order 12 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17
+entity 12 e1 2.715989041894163 1.7662823268577807 3.763085888300802 0.008077299976393665 -0.23042028238044074 0.015621515754375793 item=minecraft:bamboo count=1 age=11 pickup-delay=0 on-ground=false
+entity 12 e2 3.1102371949566208 3.0737314485152956 4.549585576835077 0.061963956900034194 -0.1951227371228987 0.07210655515716631 item=minecraft:bamboo count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e3 6.515349789091509 1.9455854315818248 3.4088005619450916 -0.07790984825920352 -0.1951227371228987 0.007637958408034448 item=minecraft:bamboo count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e4 3.577517639000111 4.006517274250017 16.875 -0.013183362750526938 0.16341456137750934 0 item=minecraft:kelp count=1 age=10 pickup-delay=0 on-ground=false
+entity 12 e5 3.1329819563575705 4.323858113458883 4.15063422426008 0.03887801016227071 -0.15910483379887624 0.05290915391140852 item=minecraft:bamboo count=1 age=9 pickup-delay=1 on-ground=false
+entity 12 e6 7.0608619222648965 3.343591407246246 3.006499360185989 -0.06104037843525364 -0.15910483379887624 -0.06952417066375502 item=minecraft:bamboo count=1 age=9 pickup-delay=1 on-ground=false
+entity 12 e7 3.174250033081882 5.148700938292926 16.54885125772432 -0.05434775064709027 0.16674955242602996 -0.005642584847507458 item=minecraft:kelp count=1 age=9 pickup-delay=1 on-ground=false
+entity 12 e8 11.984193721803694 4.115990847383759 4.02164846840079 -0.026885092819724787 -0.15910483379887624 0.059922554596062716 item=minecraft:bamboo count=1 age=9 pickup-delay=1 on-ground=false
+entity 12 e9 7.340736511996594 4.5095156596591 2.8298408720728996 -0.03209444497537372 -0.12235187122334311 -0.05046662909377153 item=minecraft:bamboo count=1 age=8 pickup-delay=2 on-ground=false
+entity 12 e10 3.875 5.824757502368788 16.647163063504237 0 0.1701526045163571 0.029821811514571393 item=minecraft:kelp count=1 age=8 pickup-delay=2 on-ground=false
+entity 12 e11 13.443341665597636 5.814973297506077 16.79347885700641 0.018606601730375507 0.1701526045163571 0.01752999916853631 item=minecraft:kelp count=1 age=8 pickup-delay=2 on-ground=false
+entity 12 e12 22.208219914377384 4.864178386857147 4.300903159530438 -0.057245676023038226 -0.08484884818708481 0.0802267761331609 item=minecraft:bamboo count=1 age=7 pickup-delay=3 on-ground=false
+entity 12 e13 27.54528171298976 2.7926999473129372 3.6089182588999806 -0.010377330464212202 -0.04658045733376002 -0.006716813774044343 item=minecraft:bamboo count=1 age=6 pickup-delay=4 on-ground=false
+entity 12 e14 33.1272845408237 2.7524713707028674 3.6048369694228617 0.084836574437282 -0.007531078912000024 -0.026556097840458787 item=minecraft:bamboo count=1 age=5 pickup-delay=5 on-ground=false
+entity 12 e15 2.264029699810684 2.5120758117089004 9.542098188820324 -0.0030738974663995157 0.07297471999999998 0.08883914083529888 item=minecraft:bamboo count=1 age=3 pickup-delay=7 on-ground=false
+entity 12 e16 7.647746597558098 2.75 9.425125316928394 -0.046958700110901135 0 -0.03665689682025546 item=minecraft:bamboo count=1 age=2 pickup-delay=8 on-ground=false
+entity 12 e17 12.644910844077913 2.311042269086992 9.17243529830126 -0.028644818494599145 0.1568 -0.08099938196398739 item=minecraft:bamboo count=1 age=1 pickup-delay=9 on-ground=false
+
+at 13 set 17 2 8 minecraft:glass
+change 13 commands 17 2 8 minecraft:air minecraft:glass
+entity-added 13 block_ticks e18 minecraft:item 17.675155757632155 2.12683845117785 9.403946583817236 0.006321711249759526 0.2 0.08376284036771464 item=minecraft:bamboo count=1
+change 13 block_ticks 17 2 9 minecraft:bamboo[age=1,leaves=none,stage=0] minecraft:air
+draws 13 block_ticks level 10
+entity-order 13 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18
+entity 13 e1 2.7240663418705564 1.49586204447734 3.778707404055178 0.007915754130928062 -0.26501187673283194 0.015309085737245045 item=minecraft:bamboo count=1 age=12 pickup-delay=0 on-ground=false
+entity 13 e2 3.172201151856655 2.838608711392397 4.621692131992243 0.0607246789439022 -0.23042028238044074 0.07066442542934638 item=minecraft:bamboo count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e3 6.437439940832306 1.710462694458926 3.4164385203531262 -0.07635165278003188 -0.23042028238044074 0.007485199385556254 item=minecraft:bamboo count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e4 3.564466109751363 4.169931835627526 16.875 -0.012790498912711216 0.16014627014995916 0 item=minecraft:kelp count=1 age=11 pickup-delay=0 on-ground=false
+entity 13 e5 3.171859966519841 4.124753279660006 4.203543378171489 0.03810045070056449 -0.1951227371228987 0.05185097184234237 item=minecraft:bamboo count=1 age=10 pickup-delay=0 on-ground=false
+entity 13 e6 6.9998215438296425 3.1444865734473697 2.936975189522234 -0.05981957203080139 -0.1951227371228987 -0.06813368857654824 item=minecraft:bamboo count=1 age=10 pickup-delay=0 on-ground=false
+entity 13 e7 3.125 5.3154504907189555 16.543265098671476 0 0.16341456137750934 -0.005474435978334909 item=minecraft:kelp count=1 age=10 pickup-delay=0 on-ground=false
+entity 13 e8 11.957308628983968 3.9168860135848824 4.081571022996853 -0.026347391476122743 -0.1951227371228987 0.058724104647073484 item=minecraft:bamboo count=1 age=10 pickup-delay=0 on-ground=false
+entity 13 e9 7.30864206702122 4.347163788435757 2.779374242979128 -0.031452556688019204 -0.15910483379887624 -0.04945729747447066 item=minecraft:bamboo count=1 age=9 pickup-delay=1 on-ground=false
+entity 13 e10 3.875 5.954910106885145 16.67698487501881 0 0.12754955242602994 0.029225375853085878 item=minecraft:kelp count=1 age=9 pickup-delay=1 on-ground=false
+entity 13 e11 13.461948267328012 5.945125902022434 16.811008856174947 0.01823447005066076 0.12754955242602994 0.017179399519523783 item=minecraft:kelp count=1 age=9 pickup-delay=1 on-ground=false
+entity 13 e12 22.150974238354348 4.739329538670062 4.381129935663599 -0.05610076359445208 -0.12235187122334311 0.078622242140702 item=minecraft:bamboo count=1 age=8 pickup-delay=2 on-ground=false
+entity 13 e13 27.534904382525546 2.7061194899791774 3.602201445125936 -0.010169784052859829 -0.08484884818708481 -0.006582477626676512 item=minecraft:bamboo count=1 age=7 pickup-delay=3 on-ground=false
+entity 13 e14 33.212121115260985 2.7049402917908676 3.578280871582403 0.08313984456666561 -0.04658045733376002 -0.02602497639016698 item=minecraft:bamboo count=1 age=6 pickup-delay=4 on-ground=false
+entity 13 e15 2.2609558023442844 2.5450505317089003 9.630937329655623 -0.0030124195757014667 0.032315225599999976 0.08706235971306504 item=minecraft:bamboo count=1 age=4 pickup-delay=6 on-ground=false
+entity 13 e16 7.600787897447197 2.71 9.388468420108138 -0.046019527004349234 -0.0392 -0.035923759583025176 item=minecraft:bamboo count=1 age=3 pickup-delay=7 on-ground=false
+entity 13 e17 12.616266025583313 2.427842269086992 9.091435916337272 -0.028071922671063718 0.11446399999999998 -0.07937939586964825 item=minecraft:bamboo count=1 age=2 pickup-delay=8 on-ground=false
+entity 13 e18 17.681477468881916 2.28683845117785 9.487709424184951 0.006195277145341409 0.1568 0.08208758515800973 item=minecraft:bamboo count=1 age=1 pickup-delay=9 on-ground=false
+
+at 14 set 23 2 9 minecraft:glass
+change 14 commands 23 2 9 minecraft:air minecraft:glass
+entity-added 14 commands e19 minecraft:item 22.388605013034354 2.562131105141597 9.554940756756382 0.08172784193934718 0.2 -0.091101875968641 item=minecraft:bamboo count=1
+change 14 commands 22 2 9 minecraft:bamboo_sapling minecraft:air
+draws 14 commands level 10
+entity-order 14 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 14 e1 2.7319820960014845 1.1908501677445082 3.794016489792423 0.007757439199290529 -0.29891163919817526 0.015002904314497781 item=minecraft:bamboo count=1 age=13 pickup-delay=0 on-ground=false
+entity 14 e2 3.232925830800557 2.568188429011956 4.69235655742159 0.05951018652325549 -0.26501187673283194 0.0692511382685764 item=minecraft:bamboo count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e3 6.361088288052274 1.4400424120784854 3.4239237197386827 -0.07482462118072344 -0.26501187673283194 0.007335495540613977 item=minecraft:bamboo count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e4 3.551803515705799 4.330078105777486 16.875 -0.012409342406172346 0.15694334474695998 0 item=minecraft:kelp count=1 age=12 pickup-delay=0 on-ground=false
+entity 14 e5 3.2099604172204055 3.8896305425371076 4.255394350013831 0.037338442413261626 -0.23042028238044074 0.05081395339447433 item=minecraft:bamboo count=1 age=11 pickup-delay=0 on-ground=false
+entity 14 e6 6.940001971798841 2.909363836324471 2.8688415009456856 -0.058623181731153155 -0.23042028238044074 -0.06677101610456425 item=minecraft:bamboo count=1 age=11 pickup-delay=0 on-ground=false
+entity 14 e7 3.125 5.478865052096465 16.537845407000717 0 0.16014627014995916 -0.005311297940717068 item=minecraft:kelp count=1 age=11 pickup-delay=0 on-ground=false
+entity 14 e8 11.930961237507846 3.6817632764619836 4.140295127643927 -0.0258204441491369 -0.23042028238044074 0.05754962367420542 item=minecraft:bamboo count=1 age=11 pickup-delay=0 on-ground=false
+entity 14 e9 7.277189510333201 4.1480589546368805 2.7299169455046575 -0.03082350615416873 -0.1951227371228987 -0.04846815246830433 item=minecraft:bamboo count=1 age=10 pickup-delay=0 on-ground=false
+entity 14 e10 3.875 6.0424596593111755 16.706210250871898 0 0.08579856137750934 0.028640868893453967 item=minecraft:kelp count=1 age=10 pickup-delay=0 on-ground=false
+entity 14 e11 13.480182737378673 6.032675454448464 16.82818825569447 0.01786978099744246 0.08579856137750934 0.01683581185680435 item=minecraft:kelp count=1 age=10 pickup-delay=0 on-ground=false
+entity 14 e12 22.094873474759897 4.576977667446719 4.459752177804301 -0.05497874939260019 -0.15910483379887624 0.07704979879748822 item=minecraft:bamboo count=1 age=9 pickup-delay=1 on-ground=false
+entity 14 e13 27.524734598472687 2.5812706417920928 3.59561896749926 -0.009966388565775868 -0.12235187122334311 -0.0064508281996937785 item=minecraft:bamboo count=1 age=8 pickup-delay=2 on-ground=false
+entity 14 e14 33.29526095982765 2.6183598344571077 3.552255895192236 0.08147704926109899 -0.08484884818708481 -0.025504477358750673 item=minecraft:bamboo count=1 age=7 pickup-delay=3 on-ground=false
+entity 14 e15 2.257943382768583 2.5373657573089003 9.717999689368687 -0.002952171241644781 -0.007531078912000024 0.08532111417938647 item=minecraft:bamboo count=1 age=5 pickup-delay=5 on-ground=false
+entity 14 e16 7.554768370442848 2.6308 9.352544660525114 -0.045099137342015067 -0.07761599999999999 -0.03520528507655601 item=minecraft:bamboo count=1 age=4 pickup-delay=6 on-ground=false
+entity 14 e17 12.588194102912249 2.5023062690869917 9.012056520467624 -0.027510484753071877 0.07297471999999998 -0.0777918094662971 item=minecraft:bamboo count=1 age=3 pickup-delay=7 on-ground=false
+entity 14 e18 17.687672746027257 2.40363845117785 9.569797009342961 0.006071371720600115 0.11446399999999998 0.08044583502054597 item=minecraft:bamboo count=1 age=2 pickup-delay=8 on-ground=false
+entity 14 e19 22.4703328549737 2.7221311051415973 9.46383888078774 0.08009328665939511 0.1568 -0.08927984018689857 item=minecraft:bamboo count=1 age=1 pickup-delay=9 on-ground=false
+
+entity-order 15 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 15 e1 2.739739535200775 1.0 3.809019394106921 0.004561374707863204 0 0.008821708624013535 item=minecraft:bamboo count=1 age=14 pickup-delay=0 on-ground=true
+entity 15 e2 3.2924360173238125 2.263176552279124 4.7616076956901665 0.05831998392785711 -0.29891163919817526 0.06786611682406551 item=minecraft:bamboo count=1 age=13 pickup-delay=0 on-ground=false
+entity 15 e3 6.286263666871551 1.1350305353456536 3.431259215279297 -0.07332813018427536 -0.29891163919817526 0.007188785769715171 item=minecraft:bamboo count=1 age=13 pickup-delay=0 on-ground=false
+entity 15 e4 3.5395182666053437 4.487021450524446 16.875 -0.012039544352768758 0.15380447785202078 0 item=minecraft:kelp count=1 age=13 pickup-delay=0 on-ground=false
+entity 15 e5 3.247298859633667 3.6192102601566667 4.306208303408305 0.036591674277170666 -0.26501187673283194 0.04979767529578409 item=minecraft:bamboo count=1 age=12 pickup-delay=0 on-ground=false
+entity 15 e6 6.8813787900676875 2.63894355394403 2.8020704848411215 -0.05745071921467855 -0.26501187673283194 -0.06543559705602903 item=minecraft:bamboo count=1 age=12 pickup-delay=0 on-ground=false
+entity 15 e7 3.125 5.639011322246424 16.532587221988756 0 0.15694334474695998 -0.005153021412015054 item=minecraft:kelp count=1 age=12 pickup-delay=0 on-ground=false
+entity 15 e8 11.90514079335871 3.4113429940815427 4.197844751318132 -0.02530403575864005 -0.26501187673283194 0.05639863229839327 item=minecraft:bamboo count=1 age=12 pickup-delay=0 on-ground=false
+entity 15 e9 7.246366004179032 3.9129362175139817 2.681448793036353 -0.03020703661899708 -0.23042028238044074 -0.04749879034339489 item=minecraft:bamboo count=1 age=11 pickup-delay=0 on-ground=false
+entity 15 e10 3.875 6.088258220688685 16.734851119765352 0 0.04488259014995915 0.02806805206186611 item=minecraft:kelp count=1 age=11 pickup-delay=0 on-ground=false
+entity 15 e11 13.498052518376115 6.078474015825973 16.845024067551275 0.017512385718332635 0.04488259014995915 0.01649909594078589 item=minecraft:kelp count=1 age=11 pickup-delay=0 on-ground=false
+entity 15 e12 22.039894725367297 4.377872833647842 4.536801976601789 -0.05387917545338461 -0.1951227371228987 0.07550880429114673 item=minecraft:bamboo count=1 age=10 pickup-delay=0 on-ground=false
+entity 15 e13 27.51476820990691 2.41891877056875 3.589168139299566 -0.009767060984554127 -0.15910483379887624 -0.006321811758739687 item=minecraft:bamboo count=1 age=9 pickup-delay=1 on-ground=false
+entity 15 e14 33.37673800908875 2.493510986270023 3.5267514178334856 0.07984750982992839 -0.12235187122334311 -0.02499438829803496 item=minecraft:bamboo count=1 age=8 pickup-delay=2 on-ground=false
+entity 15 e15 2.254991211526938 2.4898346783969005 9.803320803548074 -0.0028931278731200833 -0.04658045733376002 0.08361469352316984 item=minecraft:bamboo count=1 age=6 pickup-delay=4 on-ground=false
+entity 15 e16 7.5096692331008335 2.513184 9.317339375448558 -0.04419715545537255 -0.11526368 -0.03450118004651241 item=minecraft:bamboo count=1 age=5 pickup-delay=5 on-ground=false
+entity 15 e17 12.560683618159176 2.5352809890869916 8.934264711001326 -0.026960275582731296 0.032315225599999976 -0.07623597476073217 item=minecraft:bamboo count=1 age=4 pickup-delay=6 on-ground=false
+entity 15 e18 17.69374411774786 2.47810245117785 9.650242844363508 0.005949944401990338 0.07297471999999998 0.07883691985451759 item=minecraft:bamboo count=1 age=3 pickup-delay=7 on-ground=false
+entity 15 e19 22.550426141633096 2.8389311051415973 9.374559040600841 0.07849142245386541 0.11446399999999998 -0.08749424508603841 item=minecraft:bamboo count=1 age=2 pickup-delay=8 on-ground=false
+
+entity-order 16 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 16 e1 2.744300909908638 1.0 3.8178411027309345 0.00268208859792765 0 0.005187165192528249 item=minecraft:bamboo count=1 age=15 pickup-delay=0 on-ground=true
+entity 16 e2 3.3507560012516695 1.9242649130809486 4.829473812514232 0.057153585361665385 -0.33213340641421174 0.06650879578202766 item=minecraft:bamboo count=1 age=14 pickup-delay=0 on-ground=false
+entity 16 e3 6.212935536687276 1.0 3.438448001049012 -0.04311694488408549 0 0.004227006457649663 item=minecraft:bamboo count=1 age=14 pickup-delay=0 on-ground=true
+entity 16 e4 3.5275991175812846 4.640825928376467 16.875 -0.011680766270917657 0.15072838829498036 0 item=minecraft:kelp count=1 age=14 pickup-delay=0 on-ground=false
+entity 16 e5 3.2838905339108377 3.3141983834238347 4.35600597870409 0.03585984148955805 -0.29891163919817526 0.04880172273968369 item=minecraft:bamboo count=1 age=13 pickup-delay=0 on-ground=false
+entity 16 e6 6.823928070853009 2.333931677211198 2.7366348877850926 -0.05630170592617049 -0.29891163919817526 -0.06412688636299341 item=minecraft:bamboo count=1 age=13 pickup-delay=0 on-ground=false
+entity 16 e7 3.125 5.795954666993384 16.527485730741716 0 0.15380447785202078 -0.00499946151940041 item=minecraft:kelp count=1 age=13 pickup-delay=0 on-ground=false
+entity 16 e8 11.879836757600069 3.1063311173487107 4.254243383616525 -0.024797955526103428 -0.29891163919817526 0.05527066072814395 item=minecraft:bamboo count=1 age=13 pickup-delay=0 on-ground=false
+entity 16 e9 7.216158967560035 3.6425159351335408 2.6339500026929583 -0.029602896462770638 -0.26501187673283194 -0.04654881544249452 item=minecraft:bamboo count=1 age=12 pickup-delay=0 on-ground=false
+entity 16 e10 3.875 6.093140810838644 16.762919171827217 0 0.004784938346959965 0.027506691555984394 item=minecraft:kelp count=1 age=12 pickup-delay=0 on-ground=false
+entity 16 e11 13.515564904094447 6.083356605975933 16.861523163492063 0.01716213833798823 0.004784938346959965 0.01616911433666545 item=minecraft:kelp count=1 age=12 pickup-delay=0 on-ground=false
+entity 16 e12 21.986015549913912 4.142750096524944 4.612310780892936 -0.052801592971980636 -0.23042028238044074 0.07399862964553994 item=minecraft:bamboo count=1 age=11 pickup-delay=0 on-ground=false
+entity 16 e13 27.505001148922357 2.2198139367698735 3.5828463275408264 -0.009571719951154948 -0.1951227371228987 -0.006195375644143883 item=minecraft:bamboo count=1 age=10 pickup-delay=0 on-ground=false
+entity 16 e14 33.45658551891867 2.33115911504668 3.5017570295354505 0.0782505611563002 -0.15910483379887624 -0.024494501008804386 item=minecraft:bamboo count=1 age=9 pickup-delay=1 on-ground=false
+entity 16 e15 2.2520980836538183 2.4032542210631407 9.886935497071244 -0.0028352653708397166 -0.08484884818708481 0.08194240124753016 item=minecraft:bamboo count=1 age=7 pickup-delay=3 on-ground=false
+entity 16 e16 7.465472077645461 2.35792032 9.282838195402046 -0.04331321318925894 -0.15215840639999997 -0.03381115710363995 item=minecraft:bamboo count=1 age=6 pickup-delay=4 on-ground=false
+entity 16 e17 12.533723342576446 2.5275962146869917 8.858028736240595 -0.026421070585303116 -0.007531078912000024 -0.07471125671960335 item=minecraft:bamboo count=1 age=5 pickup-delay=5 on-ground=false
+entity 16 e18 17.69969406214985 2.51107717117785 9.729079764218024 0.005830945627436714 0.032315225599999976 0.07726018296112215 item=minecraft:bamboo count=1 age=4 pickup-delay=6 on-ground=false
+entity 16 e19 22.62891756408696 2.913395105141597 9.287064795514803 0.07692159550189318 0.07297471999999998 -0.08574436185313793 item=minecraft:bamboo count=1 age=3 pickup-delay=7 on-ground=false
+
+entity-order 17 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 17 e1 2.746982998506566 1.0 3.823028267923463 0.0015770682541674768 0 0.003050053439912316 item=minecraft:bamboo count=1 age=16 pickup-delay=0 on-ground=true
+entity 17 e2 3.407909586613335 1.552131506666737 4.89598260829626 0.056010514744550204 -0.36469073828592746 0.06517862113494172 item=minecraft:bamboo count=1 age=15 pickup-delay=0 on-ground=false
+entity 17 e3 6.169818591803191 1.0 3.442675007506662 -0.02535276614125269 0 0.0024854800470316264 item=minecraft:bamboo count=1 age=15 pickup-delay=0 on-ground=true
+entity 17 e4 3.51603515886168 4.791554316671447 16.875 -0.011332679765777858 0.14771382052908075 0 item=minecraft:kelp count=1 age=15 pickup-delay=0 on-ground=false
+entity 17 e5 3.3197503754003956 2.9752867442256594 4.404807701443773 0.035142645343739086 -0.33213340641421174 0.047825689215709004 item=minecraft:bamboo count=1 age=14 pickup-delay=0 on-ground=false
+entity 17 e6 6.767626364926839 1.9950200380130227 2.672508001422099 -0.055175672881516896 -0.33213340641421174 -0.06284434985885683 item=minecraft:bamboo count=1 age=14 pickup-delay=0 on-ground=false
+entity 17 e7 3.125 5.909759144845405 16.522486269222316 0 0.11152838829498035 -0.004899472384369562 item=minecraft:kelp count=1 age=14 pickup-delay=0 on-ground=false
+entity 17 e8 11.855038802073965 2.7674194781505355 4.309514044344669 -0.024301996888564825 -0.33213340641421174 0.05416524856778526 item=minecraft:bamboo count=1 age=14 pickup-delay=0 on-ground=false
+entity 17 e9 7.1865560710972645 3.3375040584007087 2.587401187250464 -0.029010839098145665 -0.29891163919817526 -0.04561784002149283 item=minecraft:bamboo count=1 age=13 pickup-delay=0 on-ground=false
+entity 17 e10 3.875 6.057925749185604 16.790425863383202 0 -0.03451076041997923 0.02695655824951321 item=minecraft:kelp count=1 age=13 pickup-delay=0 on-ground=false
+entity 17 e11 13.532727042432436 6.048141544322893 16.87769227782873 0.016818895898570278 -0.03451076041997923 0.015845732358333524 item=minecraft:kelp count=1 age=13 pickup-delay=0 on-ground=false
+entity 17 e12 21.93321395694193 3.872329814144503 4.686309410538476 -0.051745562119651485 -0.26501187673283194 0.07251865846404099 item=minecraft:bamboo count=1 age=12 pickup-delay=0 on-ground=false
+entity 17 e13 27.495429428971203 1.9846911996469747 3.5766509518966827 -0.009380285734697917 -0.23042028238044074 -0.006071468249428418 item=minecraft:bamboo count=1 age=11 pickup-delay=0 on-ground=false
+entity 17 e14 33.534836080074975 2.132054281247804 3.477262528526646 0.07668555142568521 -0.1951227371228987 -0.02400461145582383 item=minecraft:bamboo count=1 age=10 pickup-delay=0 on-ground=false
+entity 17 e15 2.2492628182829786 2.278405372876056 9.968877898318775 -0.0027785601175013175 -0.12235187122334311 0.08030355478550683 item=minecraft:bamboo count=1 age=8 pickup-delay=2 on-ground=false
+entity 17 e16 7.422158864456202 2.1657619136 9.249027038298406 -0.04244694975160774 -0.18831523827199997 -0.033134934606463794 item=minecraft:bamboo count=1 age=7 pickup-delay=3 on-ground=false
+entity 17 e17 12.507302271991142 2.480065135774992 8.783317479520992 -0.025892649677538983 -0.04658045733376002 -0.07321703301021541 item=minecraft:bamboo count=1 age=6 pickup-delay=4 on-ground=false
+entity 17 e18 17.705525007777286 2.50339239677785 9.806339947179147 0.005714326826104441 -0.007531078912000024 0.07571498077552075 item=minecraft:bamboo count=1 age=5 pickup-delay=5 on-ground=false
+entity 17 e19 22.705839159588855 2.946369825141597 9.201320433661666 0.0753831650590183 0.032315225599999976 -0.08402947625151908 item=minecraft:bamboo count=1 age=4 pickup-delay=6 on-ground=false
+
+entity-order 18 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 18 e1 2.7485600667607333 1.0 3.8260783213633753 9.273162266990647E-4 0 0.0017934316030114147 item=minecraft:bamboo count=1 age=17 pickup-delay=0 on-ground=true
+entity 18 e2 3.463920101357885 1.1474407683808094 4.961161229431202 0.05489030551797499 -0.39659692352020887 0.06387504995542642 item=minecraft:bamboo count=1 age=16 pickup-delay=0 on-ground=false
+entity 18 e3 6.144465825661938 1.0 3.4451604875536934 -0.01490742799011006 0 0.0014614624146155823 item=minecraft:bamboo count=1 age=16 pickup-delay=0 on-ground=true
+entity 18 e4 3.504815805785483 4.939268137200528 16.875 -0.010994966228665174 0.14475954411849912 0 item=minecraft:kelp count=1 age=16 pickup-delay=0 on-ground=false
+entity 18 e5 3.3548930207441345 2.6031533378114475 4.452633390659482 0.03443979310715707 -0.36469073828592746 0.046869176343597455 item=minecraft:bamboo count=1 age=15 pickup-delay=0 on-ground=false
+entity 18 e6 6.712450692045322 1.622886631598811 2.6096636515632423 -0.054072160476279 -0.36469073828592746 -0.06158746406034054 item=minecraft:bamboo count=1 age=15 pickup-delay=0 on-ground=false
+entity 18 e7 3.125 5.981287533140385 16.517586796837946 0 0.07009782052908074 -0.004801483030132191 item=minecraft:kelp count=1 age=15 pickup-delay=0 on-ground=false
+entity 18 e8 11.830736805185401 2.3952860717363236 4.363679292912455 -0.023815957414317333 -0.36469073828592746 0.05308194462954968 item=minecraft:bamboo count=1 age=15 pickup-delay=0 on-ground=false
+entity 18 e9 7.157545231999118 2.9985924192025335 2.541783347228971 -0.028430622869520594 -0.33213340641421174 -0.04470548409115422 item=minecraft:bamboo count=1 age=14 pickup-delay=0 on-ground=false
+entity 18 e10 3.875 5.983414988765625 16.817382421632715 0 -0.07302054521157963 0.026417427598678492 item=minecraft:kelp count=1 age=14 pickup-delay=0 on-ground=false
+entity 18 e11 13.549545938331006 6.0 16.89353801018706 0.009889511782823764 0 0.009317291563623526 item=minecraft:kelp count=1 age=14 pickup-delay=0 on-ground=true
+entity 18 e12 21.881468394822278 3.567317937411671 4.758828069002517 -0.05071065186422673 -0.29891163919817526 0.0710682866779438 item=minecraft:bamboo count=1 age=13 pickup-delay=0 on-ground=false
+entity 18 e13 27.486049143236507 1.714270917266534 3.570579483647254 -0.009192680198918711 -0.26501187673283194 -0.005950039000243917 item=minecraft:bamboo count=1 age=12 pickup-delay=0 on-ground=false
+entity 18 e14 33.61152163150066 1.896931544124905 3.453257917070822 0.07515184185983233 -0.23042028238044074 -0.02352451968455898 item=minecraft:bamboo count=1 age=11 pickup-delay=0 on-ground=false
+entity 18 e15 2.246484258165477 2.116053501652713 10.049181453104282 -0.0027229889681481194 -0.15910483379887624 0.07869748522146544 item=minecraft:bamboo count=1 age=9 pickup-delay=1 on-ground=false
+entity 18 e16 7.379711914704594 1.937446675328 9.215892103691942 -0.0415980115661869 -0.22374893350655997 -0.03247223654633324 item=minecraft:bamboo count=1 age=8 pickup-delay=2 on-ground=false
+entity 18 e17 12.481409622313603 2.393484678441232 8.710100446510777 -0.025374797177851304 -0.08484884818708481 -0.07175269374651519 item=minecraft:bamboo count=1 age=7 pickup-delay=3 on-ground=false
+entity 18 e18 17.71123933460339 2.45586131786585 9.882054927954668 0.005600040398574487 -0.04658045733376002 0.07420068260415898 item=minecraft:bamboo count=1 age=6 pickup-delay=4 on-ground=false
+entity 18 e19 22.781222324647874 2.938685050741597 9.117290957410146 0.07387550319565771 -0.007531078912000024 -0.08234888832922375 item=minecraft:bamboo count=1 age=5 pickup-delay=5 on-ground=false
+
+entity-order 19 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 19 e1 2.7485600667607333 1.0 3.8260783213633753 9.273162266990647E-4 -0.04 0.0017934316030114147 item=minecraft:bamboo count=1 age=18 pickup-delay=0 on-ground=true
+entity 19 e2 3.51881040687586 1.0 5.025036279386629 0.03227550289011272 0 0.0375585331505824 item=minecraft:bamboo count=1 age=17 pickup-delay=0 on-ground=true
+entity 19 e3 6.129558397671828 1.0 3.446621949968309 -0.00876556853962825 0 8.593399862070308E-4 item=minecraft:bamboo count=1 age=17 pickup-delay=0 on-ground=true
+entity 19 e4 3.4939307891142484 5.084027681319027 16.875 -0.010667316545425213 0.14186435323612914 0 item=minecraft:kelp count=1 age=17 pickup-delay=0 on-ground=false
+entity 19 e5 3.3893328138512917 2.19846259952552 4.49950256700308 0.03375099790190085 -0.39659692352020887 0.0459317937106841 item=minecraft:bamboo count=1 age=16 pickup-delay=0 on-ground=false
+entity 19 e6 6.658378531569043 1.2181958933128836 2.5480761875029017 -0.05299071829809804 -0.39659692352020887 -0.06035571595382138 item=minecraft:bamboo count=1 age=16 pickup-delay=0 on-ground=false
+entity 19 e7 3.125 6.011385353669466 16.512785313807814 0 0.029495864118499127 -0.004705453461110567 item=minecraft:kelp count=1 age=16 pickup-delay=0 on-ground=false
+entity 19 e8 11.806920847771083 1.990595333450396 4.416761237542004 -0.023339638720284325 -0.39659692352020887 0.052020306749416434 item=minecraft:bamboo count=1 age=16 pickup-delay=0 on-ground=false
+entity 19 e9 7.129114609129598 2.6264590127883216 2.4970778631378168 -0.02786201095440128 -0.36469073828592746 -0.04381137526202057 item=minecraft:bamboo count=1 age=15 pickup-delay=0 on-ground=false
+entity 19 e10 3.875 5.870394443554045 16.84379984923139 0 -0.11076013430734805 0.025889079550577367 item=minecraft:kelp count=1 age=15 pickup-delay=0 on-ground=false
+entity 19 e11 13.55943545011383 6.0 16.902855301750684 0.005815033513045523 0 0.0054785679903216564 item=minecraft:kelp count=1 age=15 pickup-delay=0 on-ground=true
+entity 19 e12 21.830757742958053 3.228406298213496 4.829896355680461 -0.04969643979417112 -0.33213340641421174 0.06964692229990492 item=minecraft:bamboo count=1 age=14 pickup-delay=0 on-ground=false
+entity 19 e13 27.47685646303759 1.4092590405337022 3.5646294446470104 -0.009008826770276797 -0.29891163919817526 -0.005831038333727026 item=minecraft:bamboo count=1 age=13 pickup-delay=0 on-ground=false
+entity 19 e14 33.68667347336049 1.6265112617444644 3.429733397386263 0.07364880645604331 -0.26501187673283194 -0.023054029739562405 item=minecraft:bamboo count=1 age=12 pickup-delay=0 on-ground=false
+entity 19 e15 2.243761269197329 1.9169486678538368 10.127878938325747 -0.0026685292407220497 -0.1951227371228987 0.07712353701807154 item=minecraft:bamboo count=1 age=10 pickup-delay=0 on-ground=false
+entity 19 e16 7.3381139031384075 1.67369774182144 9.18341986714561 -0.040766052128282264 -0.25847395483642877 -0.03182279243476533 item=minecraft:bamboo count=1 age=9 pickup-delay=1 on-ground=false
+entity 19 e17 12.45603482513575 2.2686358302541474 8.638347752764263 -0.024867301718280124 -0.12235187122334311 -0.0703176412401589 item=minecraft:bamboo count=1 age=8 pickup-delay=2 on-ground=false
+entity 19 e18 17.716839375001964 2.3692808605320903 9.956255610558827 0.005488039697415291 -0.08484884818708481 0.0727166703673415 item=minecraft:bamboo count=1 age=7 pickup-delay=3 on-ground=false
+entity 19 e19 22.855097827843533 2.8911539718295973 9.034942069080923 0.07239799454080795 -0.04658045733376002 -0.08070191213331968 item=minecraft:bamboo count=1 age=6 pickup-delay=4 on-ground=false
+
+at 20 set 3 3 3 minecraft:glass
+change 20 commands 3 3 3 minecraft:air minecraft:glass
+entity-order 20 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 20 e1 2.7494873829874322 1.0 3.8278717529663866 5.452619961292254E-4 0 0.0010545378886123906 item=minecraft:bamboo count=1 age=19 pickup-delay=0 on-ground=true
+entity 20 e2 3.5510859097659724 1.0 5.062594812537211 0.018977997607766004 0 0.022084419713296173 item=minecraft:bamboo count=1 age=18 pickup-delay=0 on-ground=true
+entity 20 e3 6.1207928291322 1.0 3.4474812899545157 -0.005154154819590261 0 5.052919627006235E-4 item=minecraft:bamboo count=1 age=18 pickup-delay=0 on-ground=true
+entity 20 e4 3.483370145632546 5.225892034555156 16.875 -0.01034943081349666 0.13902706617140656 0 item=minecraft:kelp count=1 age=18 pickup-delay=0 on-ground=false
+entity 20 e5 3.4230838117531928 1.761865676005311 4.545434360713764 0.03307597858761203 -0.42786498504980464 0.04501315871254986 item=minecraft:bamboo count=1 age=17 pickup-delay=0 on-ground=false
+entity 20 e6 6.605387813270945 1.0 2.48772047154908 -0.031158545492506642 0 -0.03548916454954813 item=minecraft:bamboo count=1 age=17 pickup-delay=0 on-ground=true
+entity 20 e7 3.125 6.000881217787965 16.508079860346704 0 -0.010294053163870855 -0.004611344481637758 item=minecraft:kelp count=1 age=17 pickup-delay=0 on-ground=false
+entity 20 e8 11.7835812090508 1.5539984099301871 4.468781544291421 -0.02287284639104692 -0.42786498504980464 0.050979901606636714 item=minecraft:bamboo count=1 age=17 pickup-delay=0 on-ground=false
+entity 20 e9 7.101252598175196 2.221768274502394 2.4532664878757964 -0.02730477126673894 -0.39659692352020887 -0.042935148592415824 item=minecraft:bamboo count=1 age=16 pickup-delay=0 on-ground=false
+entity 20 e10 3.875 5.719634309246697 16.86968892878197 0 -0.1477449316212011 0.025371298453360825 item=minecraft:kelp count=1 age=16 pickup-delay=0 on-ground=false
+entity 20 e11 13.565250483626874 6.0 16.908333869741007 0.0034192400495009507 0 0.003221398302244848 item=minecraft:kelp count=1 age=16 pickup-delay=0 on-ground=true
+entity 20 e12 21.78106130316388 2.856272891799284 4.899543277980365 -0.04870251194617206 -0.36469073828592746 0.06825398518231644 item=minecraft:bamboo count=1 age=15 pickup-delay=0 on-ground=false
+entity 20 e13 27.46784763626731 1.070347401335527 3.5587984063132834 -0.008828650406700994 -0.33213340641421174 -0.005714417678270716 item=minecraft:bamboo count=1 age=14 pickup-delay=0 on-ground=false
+entity 20 e14 33.760322279816535 1.3214993850116326 3.4066793676467007 0.07217583173166195 -0.29891163919817526 -0.022592949584491876 item=minecraft:bamboo count=1 age=13 pickup-delay=0 on-ground=false
+entity 20 e15 2.2410927399566067 1.681825930730938 10.205002475343818 -0.0026151587068057648 -0.23042028238044074 0.07558106774872483 item=minecraft:bamboo count=1 age=11 pickup-delay=0 on-ground=false
+entity 20 e16 7.297347851010125 1.3752237869850112 9.151597074710844 -0.03995073186326736 -0.2925044757397002 -0.03118633719304162 item=minecraft:bamboo count=1 age=10 pickup-delay=0 on-ground=false
+entity 20 e17 12.43116752341747 2.1062839590308045 8.568030111524104 -0.02436995615822066 -0.15910483379887624 -0.0689112897565583 item=minecraft:bamboo count=1 age=9 pickup-delay=1 on-ground=false
+entity 20 e18 17.72232741469938 2.2444320123450057 10.028972280926169 0.005378279008143035 -0.12235187122334311 0.07126233834695508 item=minecraft:bamboo count=1 age=8 pickup-delay=2 on-ground=false
+entity 20 e19 22.875 2.8045735144958375 8.954240156947604 0 -0.08484884818708481 -0.0790878754299201 item=minecraft:bamboo count=1 age=7 pickup-delay=3 on-ground=false
+
+at 21 set 8 3 3 minecraft:glass
+change 21 commands 8 3 3 minecraft:air minecraft:glass
+entity-order 21 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 21 e1 2.7494873829874322 1.0 3.8278717529663866 5.452619961292254E-4 -0.04 0.0010545378886123906 item=minecraft:bamboo count=1 age=20 pickup-delay=0 on-ground=true
+entity 21 e2 3.5700639073737386 1.0 5.084679232250507 0.011159063715493802 0 0.01298564009722147 item=minecraft:bamboo count=1 age=19 pickup-delay=0 on-ground=true
+entity 21 e3 6.11563867431261 1.0 3.4479865819172164 -0.003030643338672948 0 2.9711170394477256E-4 item=minecraft:bamboo count=1 age=19 pickup-delay=0 on-ground=true
+entity 21 e4 3.473124209028484 5.364919100726563 16.875 -0.010041018067406057 0.13624652484797842 0 item=minecraft:kelp count=1 age=19 pickup-delay=0 on-ground=false
+entity 21 e5 3.456159790340805 1.2940006909555064 4.590447519426314 0.03241445964673401 -0.45850768534880854 0.04411289639685673 item=minecraft:bamboo count=1 age=18 pickup-delay=0 on-ground=false
+entity 21 e6 6.574229267778438 1.0 2.452231306999532 -0.01832122659193039 0 -0.020867630853530796 item=minecraft:bamboo count=1 age=18 pickup-delay=0 on-ground=true
+entity 21 e7 3.125 5.950587164624094 16.503468515865066 0 -0.049288172100593435 -0.004519117679959419 item=minecraft:kelp count=1 age=18 pickup-delay=0 on-ground=false
+entity 21 e8 11.760708362659752 1.0861334248803824 4.519761445898057 -0.022415389899490903 -0.45850768534880854 0.049960304546868436 item=minecraft:bamboo count=1 age=18 pickup-delay=0 on-ground=false
+entity 21 e9 7.073947826908457 1.7851713509821852 2.4103313392833807 -0.02675867636220134 -0.42786498504980464 -0.042076446439490475 item=minecraft:bamboo count=1 age=17 pickup-delay=0 on-ground=false
+entity 21 e10 3.875 5.572389377649245 16.875 0 -0.1443000329655033 0 item=minecraft:kelp count=1 age=17 pickup-delay=0 on-ground=false
+entity 21 e11 13.568669723676376 6.0 16.91155526804325 0.002010513351278727 0 0.0018941823921941896 item=minecraft:kelp count=1 age=17 pickup-delay=0 on-ground=true
+entity 21 e12 21.73235879121771 2.4515821535133564 4.967797263162682 -0.04772846263617531 -0.39659692352020887 0.06688890678051157 item=minecraft:bamboo count=1 age=16 pickup-delay=0 on-ground=false
+entity 21 e13 27.45901898586061 1.0 3.5530839886350125 -0.005191246961158928 0 -0.00336007793270417 item=minecraft:bamboo count=1 age=15 pickup-delay=0 on-ground=true
+entity 21 e14 33.8324981115482 1.0 3.384086418062209 0.04243939332581592 0 -0.0132846556915528 item=minecraft:bamboo count=1 age=14 pickup-delay=0 on-ground=true
+entity 21 e15 2.238477581249801 1.4114056483504973 10.280583543092543 -0.002562855582549843 -0.26501187673283194 0.0740694478353448 item=minecraft:bamboo count=1 age=12 pickup-delay=0 on-ground=false
+entity 21 e16 7.257397119146858 1.042719311245311 9.120410737517803 -0.039151717988001745 -0.32585438622490615 -0.030562611044012963 item=minecraft:bamboo count=1 age=11 pickup-delay=0 on-ground=false
+entity 21 e17 12.406797567259249 1.9071791252319281 8.499118821767546 -0.023882557499876274 -0.1951227371228987 -0.06753306527580567 item=minecraft:bamboo count=1 age=10 pickup-delay=0 on-ground=false
+entity 21 e18 17.72770569370752 2.0820801411216627 10.100234619273124 0.0052707135305627055 -0.15910483379887624 0.06983709293923722 item=minecraft:bamboo count=1 age=9 pickup-delay=1 on-ground=false
+entity 21 e19 22.875 2.679724666308753 8.875152281517684 0 -0.12235187122334311 -0.0775061194298032 item=minecraft:bamboo count=1 age=8 pickup-delay=2 on-ground=false
+
+at 22 set 13 3 3 minecraft:glass
+change 22 commands 13 3 3 minecraft:air minecraft:glass
+change 22 block_ticks 3 2 16 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 22 block_ticks 3 3 16 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 22 block_ticks 3 4 16 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+change 22 block_ticks 3 5 16 minecraft:water[level=0] minecraft:bubble_column[drag=true]
+draws 22 entities level 48
+entity-order 22 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 22 e1 2.7494873829874322 1.0 3.8278717529663866 5.452619961292254E-4 -0.08 0.0010545378886123906 item=minecraft:bamboo count=1 age=21 pickup-delay=0 on-ground=true
+entity 22 e2 3.5812229710892325 1.0 5.097664872347728 0.006561530124521328 0 0.0076355571449786535 item=minecraft:bamboo count=1 age=20 pickup-delay=0 on-ground=true
+entity 22 e3 6.11563867431261 1.0 3.4479865819172164 -0.003030643338672948 -0.04 2.9711170394477256E-4 item=minecraft:bamboo count=1 age=20 pickup-delay=0 on-ground=true
+entity 22 e4 3.4631836010459938 5.501165625574541 16.875 -0.009741796012442846 0.10412159435101885 0 item=minecraft:kelp count=1 age=20 pickup-delay=0 on-ground=false
+entity 22 e5 3.488574249987539 1.0 4.63456041582317 0.019059704188875533 0 0.025938385689650605 item=minecraft:bamboo count=1 age=19 pickup-delay=0 on-ground=true
+entity 22 e6 6.555908041186508 1.0 2.431363676146001 -0.01077288231934903 0 -0.01227016817573337 item=minecraft:bamboo count=1 age=19 pickup-delay=0 on-ground=true
+entity 22 e7 3.125 5.861298992523501 16.498949398185108 0 -0.11690240865858156 -0.00442873541255556 item=minecraft:kelp count=1 age=19 pickup-delay=0 on-ground=false
+entity 22 e8 11.738292972760261 1.0 4.569721750444925 -0.013180250586273512 0 0.029376662027601915 item=minecraft:bamboo count=1 age=19 pickup-delay=0 on-ground=true
+entity 22 e9 7.047189150546256 1.3173063659323805 2.3682548928438902 -0.026223503345338562 -0.45850768534880854 -0.04123491831324519 item=minecraft:bamboo count=1 age=18 pickup-delay=0 on-ground=false
+entity 22 e10 3.875 5.42858934470749 16.875 0 -0.17032403228291948 0 item=minecraft:kelp count=1 age=18 pickup-delay=0 on-ground=false
+entity 22 e11 13.568669723676376 6.0 16.91155526804325 0.002010513351278727 -0.04 0.0018941823921941896 item=minecraft:kelp count=1 age=18 pickup-delay=0 on-ground=true
+entity 22 e12 21.684630328581534 2.0149852299931474 5.0346861699431935 -0.04677389429379999 -0.42786498504980464 0.06555112992070598 item=minecraft:bamboo count=1 age=17 pickup-delay=0 on-ground=false
+entity 22 e13 27.453827738899452 1.0 3.5497239107023084 -0.003052453520108501 0 -0.0019757260231040934 item=minecraft:bamboo count=1 age=16 pickup-delay=0 on-ground=true
+entity 22 e14 33.87493750487401 1.0 3.370801762370656 0.024954365784928045 0 -0.0078113783321256125 item=minecraft:bamboo count=1 age=15 pickup-delay=0 on-ground=true
+entity 22 e15 2.235914725667251 1.1063937716176655 10.354652990927889 -0.0025115985197814374 -0.29891163919817526 0.07258806029140051 item=minecraft:bamboo count=1 age=13 pickup-delay=0 on-ground=false
+entity 22 e16 7.218245401158856 1.0 9.08984812647379 -0.023021212491900277 0 -0.017970817100979808 item=minecraft:bamboo count=1 age=12 pickup-delay=0 on-ground=true
+entity 22 e17 12.382915009759373 1.6720563881090293 8.43158575649174 -0.023404906805402383 -0.23042028238044074 -0.06618240525838055 item=minecraft:bamboo count=1 age=11 pickup-delay=0 on-ground=false
+entity 22 e18 17.732976407238084 1.8829753073227864 10.17007171221236 0.005165299360482334 -0.1951227371228987 0.06844035241248932 item=minecraft:bamboo count=1 age=10 pickup-delay=0 on-ground=false
+entity 22 e19 22.875 2.51737279508541 8.797646162087881 0 -0.15910483379887624 -0.07595599851951905 item=minecraft:bamboo count=1 age=9 pickup-delay=1 on-ground=false
+
+at 23 set 18 3 3 minecraft:glass
+change 23 commands 18 3 3 minecraft:air minecraft:glass
+draws 23 entities level 48
+entity-order 23 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 23 e1 2.7494873829874322 1.0 3.8278717529663866 5.452619961292254E-4 -0.12 0.0010545378886123906 item=minecraft:bamboo count=1 age=22 pickup-delay=0 on-ground=true
+entity 23 e2 3.5877845012137537 1.0 5.105300429492707 0.0038581801011874314 0 0.004489708052721202 item=minecraft:bamboo count=1 age=21 pickup-delay=0 on-ground=true
+entity 23 e3 6.112608030973937 1.0 3.4482836936211614 -0.0017820184623349898 0 1.7470169948708995E-4 item=minecraft:bamboo count=1 age=21 pickup-delay=0 on-ground=true
+entity 23 e4 3.4535392229007704 5.60528721992556 16.875 -0.00945149076627087 0.07263916246399847 0 item=minecraft:kelp count=1 age=21 pickup-delay=0 on-ground=false
+entity 23 e5 3.5076339541764145 1.0 4.660498801512821 0.011207107190017336 0 0.015251772319194435 item=minecraft:bamboo count=1 age=20 pickup-delay=0 on-ground=true
+entity 23 e6 6.545135158867159 1.0 2.419093507970268 -0.006334455440754143 0 -0.007214859612839365 item=minecraft:bamboo count=1 age=20 pickup-delay=0 on-ground=true
+entity 23 e7 3.125 5.70439658386492 16.49452066277255 0 -0.18316436048540993 -0.004340160788775873 item=minecraft:kelp count=1 age=20 pickup-delay=0 on-ground=false
+entity 23 e8 11.725112722173987 1.0 4.599098412472527 -0.007749988124048146 0 0.017273479009207546 item=minecraft:bamboo count=1 age=20 pickup-delay=0 on-ground=true
+entity 23 e9 7.020965647200917 1.0 2.327019974530645 -0.015419421517597336 0 -0.02424613440631849 item=minecraft:bamboo count=1 age=19 pickup-delay=0 on-ground=true
+entity 23 e10 3.875 5.258765312448319 16.875 0 -0.19582755161398732 0 item=minecraft:kelp count=1 age=19 pickup-delay=0 on-ground=false
+entity 23 e11 13.568669723676376 6.0 16.91155526804325 0.002010513351278727 -0.08 0.0018941823921941896 item=minecraft:kelp count=1 age=19 pickup-delay=0 on-ground=true
+entity 23 e12 21.637856434287734 1.5471202449433428 5.1002372998639 -0.04583841730006522 -0.45850768534880854 0.06424010857258045 item=minecraft:bamboo count=1 age=18 pickup-delay=0 on-ground=false
+entity 23 e13 27.450775285379343 1.0 3.5477481846792043 -0.0017948428503086831 0 -0.001161727018405555 item=minecraft:bamboo count=1 age=17 pickup-delay=0 on-ground=true
+entity 23 e14 33.89989187065894 1.0 3.3629903840385307 0.01467316855703463 0 -0.004593090921159535 item=minecraft:bamboo count=1 age=16 pickup-delay=0 on-ground=true
+entity 23 e15 2.2334031271474695 1.0 10.427241051219289 -0.0014768200781367993 0 0.04268178374331637 item=minecraft:bamboo count=1 age=14 pickup-delay=0 on-ground=true
+entity 23 e16 7.1952241886669555 1.0 9.071877309372809 -0.013536474306431186 0 -0.010566841517951142 item=minecraft:bamboo count=1 age=13 pickup-delay=0 on-ground=true
+entity 23 e17 12.359510102953971 1.4016361057285887 8.36540335123336 -0.022936809115707505 -0.26501187673283194 -0.06485875841554214 item=minecraft:bamboo count=1 age=12 pickup-delay=0 on-ground=false
+entity 23 e18 17.738141706598565 1.6478525701998876 10.23851206462485 0.005061993471792954 -0.23042028238044074 0.06707154666963566 item=minecraft:bamboo count=1 age=11 pickup-delay=0 on-ground=false
+entity 23 e19 22.875 2.3182679612865336 8.721690163568363 0 -0.1951227371228987 -0.07443687999787436 item=minecraft:bamboo count=1 age=10 pickup-delay=0 on-ground=false
+
+at 24 set 23 3 3 minecraft:glass
+change 24 commands 23 3 3 minecraft:air minecraft:glass
+draws 24 entities level 48
+entity-order 24 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 24 e1 2.7500326449835613 1.0 3.828926290854999 3.20614085964131E-4 0 6.200683408565991E-4 item=minecraft:bamboo count=1 age=23 pickup-delay=0 on-ground=true
+entity 24 e2 3.591642681314941 1.0 5.109790137545428 0.0022686101276239404 0 0.002639948600466661 item=minecraft:bamboo count=1 age=22 pickup-delay=0 on-ground=true
+entity 24 e3 6.112608030973937 1.0 3.4482836936211614 -0.0017820184623349898 -0.04 1.7470169948708995E-4 item=minecraft:bamboo count=1 age=22 pickup-delay=0 on-ground=true
+entity 24 e4 3.444182246952026 5.6779263823895585 16.875 -0.009169836608239862 0.041786379214718505 0 item=minecraft:kelp count=1 age=22 pickup-delay=0 on-ground=false
+entity 24 e5 3.518841061366432 1.0 4.6757505738320155 0.006589779690381871 0 0.008968043025490187 item=minecraft:bamboo count=1 age=21 pickup-delay=0 on-ground=true
+entity 24 e6 6.538800703426404 1.0 2.4118786483574284 -0.003724660173705899 0 -0.004242337878948377 item=minecraft:bamboo count=1 age=21 pickup-delay=0 on-ground=true
+entity 24 e7 3.125 5.521732223403259 16.490223903550273 0 -0.20841107325242797 -0.0042108241197877086 item=minecraft:kelp count=1 age=21 pickup-delay=0 on-ground=false
+entity 24 e8 11.717362734049939 1.0 4.616371891481735 -0.004556993475180117 0 0.01015680667875698 item=minecraft:bamboo count=1 age=21 pickup-delay=0 on-ground=true
+entity 24 e9 7.00554622568332 1.0 2.3027738401243267 -0.009066620764063822 0 -0.014256728464536041 item=minecraft:bamboo count=1 age=20 pickup-delay=0 on-ground=true
+entity 24 e10 3.875 5.063437760858081 16.875 0 -0.22082100055843382 0 item=minecraft:kelp count=1 age=20 pickup-delay=0 on-ground=false
+entity 24 e11 13.568669723676376 6.0 16.91155526804325 0.002010513351278727 -0.12 0.0018941823921941896 item=minecraft:kelp count=1 age=20 pickup-delay=0 on-ground=true
+entity 24 e12 21.59201801698767 1.0486125595945341 5.16447740843648 -0.044921649828362345 -0.48853753164183233 0.06295530762641167 item=minecraft:bamboo count=1 age=19 pickup-delay=0 on-ground=false
+entity 24 e13 27.450775285379343 1.0 3.5477481846792043 -0.0017948428503086831 -0.04 -0.001161727018405555 item=minecraft:bamboo count=1 age=18 pickup-delay=0 on-ground=true
+entity 24 e14 33.91456503921597 1.0 3.3583972931173713 0.008627823979128651 0 -0.002700737733221203 item=minecraft:bamboo count=1 age=17 pickup-delay=0 on-ground=true
+entity 24 e15 2.2319263070693327 1.0 10.469922834962604 -8.683702932655715E-4 0 0.025096891364750323 item=minecraft:bamboo count=1 age=15 pickup-delay=0 on-ground=true
+entity 24 e16 7.181687714360525 1.0 9.061310467854858 -0.007959447692563586 0 -0.006213303437349444 item=minecraft:bamboo count=1 age=14 pickup-delay=0 on-ground=true
+entity 24 e17 12.336573293838264 1.0966242289957568 8.300544592817817 -0.02247807337087827 -0.29891163919817526 -0.06356158448431394 item=minecraft:bamboo count=1 age=13 pickup-delay=0 on-ground=false
+entity 24 e18 17.743203700070357 1.377432287819447 10.305583611294486 0.004960753698906958 -0.26501187673283194 0.06573011701553118 item=minecraft:bamboo count=1 age=12 pickup-delay=0 on-ground=false
+entity 24 e19 22.875 2.083145224163635 8.647253283570489 0 -0.23042028238044074 -0.07294814381768769 item=minecraft:bamboo count=1 age=11 pickup-delay=0 on-ground=false
+
+draws 25 entities level 48
+entity-order 25 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 25 e1 2.7500326449835613 1.0 3.828926290854999 3.20614085964131E-4 -0.04 6.200683408565991E-4 item=minecraft:bamboo count=1 age=24 pickup-delay=0 on-ground=true
+entity 25 e2 3.593911291442565 1.0 5.112430086145895 0.0013339428891808202 0 0.0015522899331687696 item=minecraft:bamboo count=1 age=23 pickup-delay=0 on-ground=true
+entity 25 e3 6.112608030973937 1.0 3.4482836936211614 -0.0017820184623349898 -0.08 1.7470169948708995E-4 item=minecraft:bamboo count=1 age=23 pickup-delay=0 on-ground=true
+entity 25 e4 3.435104108622418 5.720212761628026 16.875 -0.008896575736167431 0.012040651653697887 0 item=minecraft:kelp count=1 age=23 pickup-delay=0 on-ground=false
+entity 25 e5 3.525430841056814 1.0 4.684718616857506 0.003874790847583766 0 0.0052732098292489525 item=minecraft:bamboo count=1 age=22 pickup-delay=0 on-ground=true
+entity 25 e6 6.535076043252698 1.0 2.40763631047848 -0.0021901004023700587 0 -0.0024944949236617837 item=minecraft:bamboo count=1 age=22 pickup-delay=0 on-ground=true
+entity 25 e7 3.125 5.313821150174579 16.486055187631525 0 -0.23315285176410566 -0.004085341679884378 item=minecraft:kelp count=1 age=22 pickup-delay=0 on-ground=false
+entity 25 e8 11.712805740574758 1.0 4.626528698160492 -0.0026795124328509424 0 0.0059722029276588155 item=minecraft:bamboo count=1 age=22 pickup-delay=0 on-ground=true
+entity 25 e9 6.996479604919256 1.0 2.288517111659791 -0.005331173545358936 0 -0.00838295718011629 item=minecraft:bamboo count=1 age=21 pickup-delay=0 on-ground=true
+entity 25 e10 3.875 4.8431167603233956 16.875 0 -0.2747145805239914 0 item=minecraft:kelp count=1 age=21 pickup-delay=0 on-ground=false
+entity 25 e11 13.570680237027654 6.0 16.913449450435447 0.0011821819694291381 0 0.0011137793586090356 item=minecraft:kelp count=1 age=21 pickup-delay=0 on-ground=true
+entity 25 e12 21.547096367159305 1.0 5.227432716062892 -0.026413932755195726 0 0.03701772460673938 item=minecraft:bamboo count=1 age=20 pickup-delay=0 on-ground=true
+entity 25 e13 27.448980442529034 1.0 3.5465864576607986 -0.0010553677021066285 0 -6.83095555512838E-4 item=minecraft:bamboo count=1 age=19 pickup-delay=0 on-ground=true
+entity 25 e14 33.9231928631951 1.0 3.3556965553841502 0.005073161009871963 0 -0.0015880339468227684 item=minecraft:bamboo count=1 age=18 pickup-delay=0 on-ground=true
+entity 25 e15 2.2310579367760672 1.0 10.495019726327355 -5.106017837849877E-4 0 0.014756973606397354 item=minecraft:bamboo count=1 age=16 pickup-delay=0 on-ground=true
+entity 25 e16 7.173728266667961 1.0 9.055097164417509 -0.004680155713852081 0 -0.0036534227885404833 item=minecraft:bamboo count=1 age=15 pickup-delay=0 on-ground=true
+entity 25 e17 12.314095220467385 1.0 8.236983008333503 -0.013217108471155621 0 -0.037374215435033734 item=minecraft:bamboo count=1 age=14 pickup-delay=0 on-ground=true
+entity 25 e18 17.748164453769263 1.0724204110866151 10.371313728310017 0.004861538719547687 -0.29891163919817526 0.06441551592892304 item=minecraft:bamboo count=1 age=13 pickup-delay=0 on-ground=false
+entity 25 e19 22.875 1.812724941783194 8.574305139752802 0 -0.26501187673283194 -0.07148918233270936 item=minecraft:bamboo count=1 age=12 pickup-delay=0 on-ground=false
+
+draws 26 entities level 32
+entity-order 26 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 26 e1 2.7500326449835613 1.0 3.828926290854999 3.20614085964131E-4 -0.08 6.200683408565991E-4 item=minecraft:bamboo count=1 age=25 pickup-delay=0 on-ground=true
+entity 26 e2 3.593911291442565 1.0 5.112430086145895 0.0013339428891808202 -0.04 0.0015522899331687696 item=minecraft:bamboo count=1 age=24 pickup-delay=0 on-ground=true
+entity 26 e3 6.112608030973937 1.0 3.4482836936211614 -0.0017820184623349898 -0.12 1.7470169948708995E-4 item=minecraft:bamboo count=1 age=24 pickup-delay=0 on-ground=true
+entity 26 e4 3.426296498558768 5.732753413305472 16.875 -0.008631458030368943 -0.01711016135610232 0 item=minecraft:kelp count=1 age=24 pickup-delay=0 on-ground=false
+entity 26 e5 3.5293056319043976 1.0 4.689991826686755 0.002278377247487142 0 0.0031006476913917206 item=minecraft:bamboo count=1 age=23 pickup-delay=0 on-ground=true
+entity 26 e6 6.532885942850329 1.0 2.4051418155548183 -0.0012877791660894297 0 -0.0014667631626071448 item=minecraft:bamboo count=1 age=23 pickup-delay=0 on-ground=true
+entity 26 e7 3.125 5.081168298434222 16.48201069932948 0 -0.25739979470554974 -0.003963598613147953 item=minecraft:kelp count=1 age=23 pickup-delay=0 on-ground=false
+entity 26 e8 11.710126228141908 1.0 4.63250090108815 -0.0015755534689500497 0 0.0035116556745866494 item=minecraft:bamboo count=1 age=23 pickup-delay=0 on-ground=true
+entity 26 e9 6.991148431373897 1.0 2.2801341544796747 -0.003134730359891658 0 -0.004929179317574258 item=minecraft:bamboo count=1 age=22 pickup-delay=0 on-ground=true
+entity 26 e10 3.875 4.568902179823153 16.875 0 -0.294 0 item=minecraft:kelp count=1 age=22 pickup-delay=0 on-ground=false
+entity 26 e11 13.570680237027654 6.0 16.913449450435447 0.0011821819694291381 -0.04 0.0011137793586090356 item=minecraft:kelp count=1 age=22 pickup-delay=0 on-ground=true
+entity 26 e12 21.520682434404108 1.0 5.2644504406696315 -0.015531394021853022 0 0.021766424257539656 item=minecraft:bamboo count=1 age=21 pickup-delay=0 on-ground=true
+entity 26 e13 27.448980442529034 1.0 3.5465864576607986 -0.0010553677021066285 -0.04 -6.83095555512838E-4 item=minecraft:bamboo count=1 age=20 pickup-delay=0 on-ground=true
+entity 26 e14 33.92826602420497 1.0 3.3541085214373276 0.0029830189737696023 0 -9.337640546287535E-4 item=minecraft:bamboo count=1 age=19 pickup-delay=0 on-ground=true
+entity 26 e15 2.2305473349922824 1.0 10.509776699933752 -3.002338790563368E-4 0 0.00867710135310914 item=minecraft:bamboo count=1 age=17 pickup-delay=0 on-ground=true
+entity 26 e16 7.169048110954109 1.0 9.051443741628969 -0.00275193183647237 0 -0.002148212815680684 item=minecraft:bamboo count=1 age=16 pickup-delay=0 on-ground=true
+entity 26 e17 12.30087811199623 1.0 8.19960879289847 -0.007771660562538152 0 -0.021976040885655256 item=minecraft:bamboo count=1 age=15 pickup-delay=0 on-ground=true
+entity 26 e18 17.753025992488812 1.0 10.43572924423894 0.0028585850545461665 0 0.03787632717495498 item=minecraft:bamboo count=1 age=14 pickup-delay=0 on-ground=true
+entity 26 e19 22.875 1.5077130650503623 8.502815957420093 0 -0.29891163919817526 -0.07005940004960311 item=minecraft:bamboo count=1 age=13 pickup-delay=0 on-ground=false
+
+draws 27 entities level 32
+entity-order 27 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 27 e1 2.7500326449835613 1.0 3.828926290854999 3.20614085964131E-4 -0.12 6.200683408565991E-4 item=minecraft:bamboo count=1 age=26 pickup-delay=0 on-ground=true
+entity 27 e2 3.593911291442565 1.0 5.112430086145895 0.0013339428891808202 -0.08 0.0015522899331687696 item=minecraft:bamboo count=1 age=25 pickup-delay=0 on-ground=true
+entity 27 e3 6.110826012511602 1.0 3.4484583953206487 -0.0010478269612198188 0 1.0272460962813736E-4 item=minecraft:bamboo count=1 age=25 pickup-delay=0 on-ground=true
+entity 27 e4 3.4177513550263865 5.716143251973119 16.875 -0.008374240824719305 -0.04567795810570652 0 item=minecraft:kelp count=1 age=25 pickup-delay=0 on-ground=false
+entity 27 e5 3.5315840091518846 1.0 4.693092474378147 0.0013396859562378911 0 0.001823181025872832 item=minecraft:bamboo count=1 age=24 pickup-delay=0 on-ground=true
+entity 27 e6 6.532885942850329 1.0 2.4051418155548183 -0.0012877791660894297 -0.04 -0.0014667631626071448 item=minecraft:bamboo count=1 age=24 pickup-delay=0 on-ground=true
+entity 27 e7 3.125 4.824268503752421 16.47808673666466 0 -0.31056179878816503 -0.0038454834863636176 item=minecraft:kelp count=1 age=24 pickup-delay=0 on-ground=false
+entity 27 e8 11.708550674672958 1.0 4.636012556762736 -9.264255329016517E-4 0 0.002064853744293451 item=minecraft:bamboo count=1 age=24 pickup-delay=0 on-ground=true
+entity 27 e9 6.9880137010140055 1.0 2.2752049751621004 -0.0018432216369660287 0 -0.0028983577301852303 item=minecraft:bamboo count=1 age=23 pickup-delay=0 on-ground=true
+entity 27 e10 3.875 4.275402179846902 16.875 0 -0.294 0 item=minecraft:kelp count=1 age=23 pickup-delay=0 on-ground=false
+entity 27 e11 13.570680237027654 6.0 16.913449450435447 0.0011821819694291381 -0.08 0.0011137793586090356 item=minecraft:kelp count=1 age=23 pickup-delay=0 on-ground=true
+entity 27 e12 21.505151040382255 1.0 5.286216864927171 -0.009132460603186855 0 0.012798658750434264 item=minecraft:bamboo count=1 age=22 pickup-delay=0 on-ground=true
+entity 27 e13 27.448980442529034 1.0 3.5465864576607986 -0.0010553677021066285 -0.08 -6.83095555512838E-4 item=minecraft:bamboo count=1 age=21 pickup-delay=0 on-ground=true
+entity 27 e14 33.92826602420497 1.0 3.3541085214373276 0.0029830189737696023 -0.04 -9.337640546287535E-4 item=minecraft:bamboo count=1 age=20 pickup-delay=0 on-ground=true
+entity 27 e15 2.230247101113226 1.0 10.518453801286862 -1.7653753863729709E-4 0 0.005102136108686154 item=minecraft:bamboo count=1 age=18 pickup-delay=0 on-ground=true
+entity 27 e16 7.166296179117637 1.0 9.049295528813287 -0.00161813608256145 0 -0.0012631492626393563 item=minecraft:bamboo count=1 age=17 pickup-delay=0 on-ground=true
+entity 27 e17 12.293106451433692 1.0 8.177632752012816 -0.004569736870293684 0 -0.012921913340160409 item=minecraft:bamboo count=1 age=16 pickup-delay=0 on-ground=true
+entity 27 e18 17.75588457754336 1.0 10.473605571413895 0.001680848181095013 0 0.022271282618417716 item=minecraft:bamboo count=1 age=15 pickup-delay=0 on-ground=true
+entity 27 e19 22.875 1.168801425852187 8.43275655737049 0 -0.33213340641421174 -0.06865821338488805 item=minecraft:bamboo count=1 age=14 pickup-delay=0 on-ground=false
+
+draws 28 entities level 16
+entity-order 28 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 28 e1 2.7503532590695254 1.0 3.8295463591958554 1.8852110150411702E-4 0 3.6460022108696186E-4 item=minecraft:bamboo count=1 age=27 pickup-delay=0 on-ground=true
+entity 28 e2 3.595245234331746 1.0 5.113982376079063 7.843584977114408E-4 0 9.12746572486737E-4 item=minecraft:bamboo count=1 age=26 pickup-delay=0 on-ground=true
+entity 28 e3 6.110826012511602 1.0 3.4484583953206487 -0.0010478269612198188 -0.04 1.0272460962813736E-4 item=minecraft:bamboo count=1 age=26 pickup-delay=0 on-ground=true
+entity 28 e4 3.4094608565300515 5.670965293891161 16.875 -0.008124688684537102 -0.07367439892031863 0 item=minecraft:kelp count=1 age=26 pickup-delay=0 on-ground=false
+entity 28 e5 3.5315840091518846 1.0 4.693092474378147 0.0013396859562378911 -0.04 0.001823181025872832 item=minecraft:bamboo count=1 age=25 pickup-delay=0 on-ground=true
+entity 28 e6 6.532885942850329 1.0 2.4051418155548183 -0.0012877791660894297 -0.08 -0.0014667631626071448 item=minecraft:bamboo count=1 age=25 pickup-delay=0 on-ground=true
+entity 28 e7 3.125 4.514206704988005 16.47427970797649 0 -0.294 -0.003730888187023212 item=minecraft:kelp count=1 age=25 pickup-delay=0 on-ground=false
+entity 28 e8 11.708550674672958 1.0 4.636012556762736 -9.264255329016517E-4 -0.04 0.002064853744293451 item=minecraft:bamboo count=1 age=25 pickup-delay=0 on-ground=true
+entity 28 e9 6.98617047937704 1.0 2.2723066174319153 -0.0010838144315216793 0 -0.0017042345167224537 item=minecraft:bamboo count=1 age=24 pickup-delay=0 on-ground=true
+entity 28 e10 3.875 3.981902179870651 16.875 0 -0.294 0 item=minecraft:kelp count=1 age=24 pickup-delay=0 on-ground=false
+entity 28 e11 13.570680237027654 6.0 16.913449450435447 0.0011821819694291381 -0.12 0.0011137793586090356 item=minecraft:kelp count=1 age=24 pickup-delay=0 on-ground=true
+entity 28 e12 21.49601857977907 1.0 5.299015523677605 -0.005369887374656245 0 0.00752561210201198 item=minecraft:bamboo count=1 age=23 pickup-delay=0 on-ground=true
+entity 28 e13 27.448980442529034 1.0 3.5465864576607986 -0.0010553677021066285 -0.12 -6.83095555512838E-4 item=minecraft:bamboo count=1 age=22 pickup-delay=0 on-ground=true
+entity 28 e14 33.92826602420497 1.0 3.3541085214373276 0.0029830189737696023 -0.08 -9.337640546287535E-4 item=minecraft:bamboo count=1 age=21 pickup-delay=0 on-ground=true
+entity 28 e15 2.2300705635745888 1.0 10.523555937395548 -1.0380408315700831E-4 0 0.0030000563335855807 item=minecraft:bamboo count=1 age=19 pickup-delay=0 on-ground=true
+entity 28 e16 7.166296179117637 1.0 9.049295528813287 -0.00161813608256145 -0.04 -0.0012631492626393563 item=minecraft:bamboo count=1 age=18 pickup-delay=0 on-ground=true
+entity 28 e17 12.2885367145634 1.0 8.164710838672654 -0.0026870055499312088 0 -0.007598085808058726 item=minecraft:bamboo count=1 age=17 pickup-delay=0 on-ground=true
+entity 28 e18 17.757565425724454 1.0 10.495876854032312 9.883388298687356E-4 0 0.013095515496481731 item=minecraft:bamboo count=1 age=16 pickup-delay=0 on-ground=true
+entity 28 e19 22.875 1.0 8.364098343985603 0 0 -0.04037103352992381 item=minecraft:bamboo count=1 age=15 pickup-delay=0 on-ground=true
+
+draws 29 entities level 16
+entity-order 29 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 29 e1 2.7503532590695254 1.0 3.8295463591958554 1.8852110150411702E-4 -0.04 3.6460022108696186E-4 item=minecraft:bamboo count=1 age=28 pickup-delay=0 on-ground=true
+entity 29 e2 3.595245234331746 1.0 5.113982376079063 7.843584977114408E-4 -0.04 9.12746572486737E-4 item=minecraft:bamboo count=1 age=27 pickup-delay=0 on-ground=true
+entity 29 e3 6.110826012511602 1.0 3.4484583953206487 -0.0010478269612198188 -0.08 1.0272460962813736E-4 item=minecraft:bamboo count=1 age=27 pickup-delay=0 on-ground=true
+entity 29 e4 3.4014174146548766 5.597790894994591 16.875 -0.007882573191087783 -0.1011109109186385 0 item=minecraft:kelp count=1 age=27 pickup-delay=0 on-ground=false
+entity 29 e5 3.5315840091518846 1.0 4.693092474378147 0.0013396859562378911 -0.08 0.001823181025872832 item=minecraft:bamboo count=1 age=26 pickup-delay=0 on-ground=true
+entity 29 e6 6.531598163684239 1.0 2.4036750523922112 -7.572142258041435E-4 0 -8.624568263394912E-4 item=minecraft:bamboo count=1 age=26 pickup-delay=0 on-ground=true
+entity 29 e7 3.125 4.220706705011754 16.470586128635755 0 -0.294 -0.0036197078243682674 item=minecraft:kelp count=1 age=26 pickup-delay=0 on-ground=false
+entity 29 e8 11.708550674672958 1.0 4.636012556762736 -9.264255329016517E-4 -0.08 0.002064853744293451 item=minecraft:bamboo count=1 age=26 pickup-delay=0 on-ground=true
+entity 29 e9 6.98617047937704 1.0 2.2723066174319153 -0.0010838144315216793 -0.04 -0.0017042345167224537 item=minecraft:bamboo count=1 age=25 pickup-delay=0 on-ground=true
+entity 29 e10 3.875 3.6884021798944 16.875 0 -0.294 0 item=minecraft:kelp count=1 age=25 pickup-delay=0 on-ground=false
+entity 29 e11 13.571862418997084 6.0 16.914563229794055 6.951230679241613E-4 0 6.549023287174445E-4 item=minecraft:kelp count=1 age=25 pickup-delay=0 on-ground=true
+entity 29 e12 21.490648692404413 1.0 5.306541135779617 -0.0031574940938075393 0 0.004425060360955989 item=minecraft:bamboo count=1 age=24 pickup-delay=0 on-ground=true
+entity 29 e13 27.447925074826927 1.0 3.545903362105286 -6.20556271240276E-4 0 -4.0166022703149134E-4 item=minecraft:bamboo count=1 age=23 pickup-delay=0 on-ground=true
+entity 29 e14 33.931249043178745 1.0 3.353174757382699 0.0017540153329558981 0 -5.490533193331284E-4 item=minecraft:bamboo count=1 age=22 pickup-delay=0 on-ground=true
+entity 29 e15 2.2300705635745888 1.0 10.523555937395548 -1.0380408315700831E-4 -0.04 0.0030000563335855807 item=minecraft:bamboo count=1 age=20 pickup-delay=0 on-ground=true
+entity 29 e16 7.166296179117637 1.0 9.049295528813287 -0.00161813608256145 -0.08 -0.0012631492626393563 item=minecraft:bamboo count=1 age=19 pickup-delay=0 on-ground=true
+entity 29 e17 12.285849709013467 1.0 8.157112752864595 -0.001579959422236298 0 -0.0044676749043966865 item=minecraft:bamboo count=1 age=18 pickup-delay=0 on-ground=true
+entity 29 e18 17.758553764554325 1.0 10.508972369528793 5.811432904011247E-4 0 0.007700163886240379 item=minecraft:bamboo count=1 age=17 pickup-delay=0 on-ground=true
+entity 29 e19 22.875 1.0 8.323727310455679 0 0 -0.0237381701026459 item=minecraft:bamboo count=1 age=16 pickup-delay=0 on-ground=true
+
+draws 30 entities level 16
+entity-order 30 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 30 e1 2.7503532590695254 1.0 3.8295463591958554 1.8852110150411702E-4 -0.08 3.6460022108696186E-4 item=minecraft:bamboo count=1 age=29 pickup-delay=0 on-ground=true
+entity 30 e2 3.595245234331746 1.0 5.113982376079063 7.843584977114408E-4 -0.08 9.12746572486737E-4 item=minecraft:bamboo count=1 age=28 pickup-delay=0 on-ground=true
+entity 30 e3 6.110826012511602 1.0 3.4484583953206487 -0.0010478269612198188 -0.12 1.0272460962813736E-4 item=minecraft:bamboo count=1 age=28 pickup-delay=0 on-ground=true
+entity 30 e4 3.3936136671205257 5.497179984099701 16.875 -0.007647672732508634 -0.12799869267699196 0 item=minecraft:kelp count=1 age=28 pickup-delay=0 on-ground=false
+entity 30 e5 3.5329236951081224 1.0 4.694915655404019 7.877354214805734E-4 0 0.001072030551013922 item=minecraft:bamboo count=1 age=27 pickup-delay=0 on-ground=true
+entity 30 e6 6.531598163684239 1.0 2.4036750523922112 -7.572142258041435E-4 -0.04 -8.624568263394912E-4 item=minecraft:bamboo count=1 age=27 pickup-delay=0 on-ground=true
+entity 30 e7 3.125 3.9272067050355024 16.467002617855112 0 -0.294 -0.0035118406333819563 item=minecraft:kelp count=1 age=27 pickup-delay=0 on-ground=false
+entity 30 e8 11.708550674672958 1.0 4.636012556762736 -9.264255329016517E-4 -0.12 0.002064853744293451 item=minecraft:bamboo count=1 age=27 pickup-delay=0 on-ground=true
+entity 30 e9 6.98617047937704 1.0 2.2723066174319153 -0.0010838144315216793 -0.08 -0.0017042345167224537 item=minecraft:bamboo count=1 age=26 pickup-delay=0 on-ground=true
+entity 30 e10 3.875 3.3949021799181485 16.875 0 -0.294 0 item=minecraft:kelp count=1 age=26 pickup-delay=0 on-ground=false
+entity 30 e11 13.571862418997084 6.0 16.914563229794055 6.951230679241613E-4 -0.04 6.549023287174445E-4 item=minecraft:kelp count=1 age=26 pickup-delay=0 on-ground=true
+entity 30 e12 21.487491198310604 1.0 5.310966196140573 -0.0018566067138545365 0 0.002601935753886239 item=minecraft:bamboo count=1 age=25 pickup-delay=0 on-ground=true
+entity 30 e13 27.447925074826927 1.0 3.545903362105286 -6.20556271240276E-4 -0.04 -4.0166022703149134E-4 item=minecraft:bamboo count=1 age=24 pickup-delay=0 on-ground=true
+entity 30 e14 33.931249043178745 1.0 3.353174757382699 0.0017540153329558981 -0.04 -5.490533193331284E-4 item=minecraft:bamboo count=1 age=23 pickup-delay=0 on-ground=true
+entity 30 e15 2.2299667594914316 1.0 10.526555993729133 -6.103680703402875E-5 0 0.0017640333015350753 item=minecraft:bamboo count=1 age=21 pickup-delay=0 on-ground=true
+entity 30 e16 7.164678043035075 1.0 9.048032379550648 -9.514641122229715E-4 0 -7.427318411191881E-4 item=minecraft:bamboo count=1 age=20 pickup-delay=0 on-ground=true
+entity 30 e17 12.284269749591232 1.0 8.152645077960198 -9.2901623369448E-4 0 -0.002626993107949074 item=minecraft:bamboo count=1 age=19 pickup-delay=0 on-ground=true
+entity 30 e18 17.759134907844725 1.0 10.516672533415033 3.4171228911759E-4 0 0.004527696820403152 item=minecraft:bamboo count=1 age=18 pickup-delay=0 on-ground=true
+entity 30 e19 22.875 1.0 8.299989140353032 0 0 -0.013958045423941745 item=minecraft:bamboo count=1 age=17 pickup-delay=0 on-ground=true
+
+draws 31 entities level 16
+entity-order 31 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 31 e1 2.7503532590695254 1.0 3.8295463591958554 1.8852110150411702E-4 -0.12 3.6460022108696186E-4 item=minecraft:bamboo count=1 age=30 pickup-delay=0 on-ground=true
+entity 31 e2 3.595245234331746 1.0 5.113982376079063 7.843584977114408E-4 -0.12 9.12746572486737E-4 item=minecraft:bamboo count=1 age=29 pickup-delay=0 on-ground=true
+entity 31 e3 6.109778185550382 1.0 3.448561119930277 -6.161223151529644E-4 0 6.040207653522572E-5 item=minecraft:bamboo count=1 age=29 pickup-delay=0 on-ground=true
+entity 31 e4 3.3860424710424084 5.369681291446458 16.875 -0.007419772300964194 -0.15434871880017836 0 item=minecraft:kelp count=1 age=29 pickup-delay=0 on-ground=false
+entity 31 e5 3.5329236951081224 1.0 4.694915655404019 7.877354214805734E-4 -0.04 0.001072030551013922 item=minecraft:bamboo count=1 age=28 pickup-delay=0 on-ground=true
+entity 31 e6 6.531598163684239 1.0 2.4036750523922112 -7.572142258041435E-4 -0.08 -8.624568263394912E-4 item=minecraft:bamboo count=1 age=28 pickup-delay=0 on-ground=true
+entity 31 e7 3.125 3.633706705059251 16.46352589559457 0 -0.294 -0.00340718788164208 item=minecraft:kelp count=1 age=28 pickup-delay=0 on-ground=false
+entity 31 e8 11.707624249140057 1.0 4.63807741050703 -5.447382681236819E-4 0 0.001214134123734824 item=minecraft:bamboo count=1 age=28 pickup-delay=0 on-ground=true
+entity 31 e9 6.985086664945518 1.0 2.2706023829151927 -6.372829498183186E-4 0 -0.0010020899966004535 item=minecraft:bamboo count=1 age=27 pickup-delay=0 on-ground=true
+entity 31 e10 3.875 3.101402179941897 16.875 0 -0.294 0 item=minecraft:kelp count=1 age=27 pickup-delay=0 on-ground=false
+entity 31 e11 13.571862418997084 6.0 16.914563229794055 6.951230679241613E-4 -0.08 6.549023287174445E-4 item=minecraft:kelp count=1 age=27 pickup-delay=0 on-ground=true
+entity 31 e12 21.48563459159675 1.0 5.313568131894459 -0.001091684857523552 0 0.0015299383771318652 item=minecraft:bamboo count=1 age=26 pickup-delay=0 on-ground=true
+entity 31 e13 27.447925074826927 1.0 3.545903362105286 -6.20556271240276E-4 -0.08 -4.0166022703149134E-4 item=minecraft:bamboo count=1 age=25 pickup-delay=0 on-ground=true
+entity 31 e14 33.931249043178745 1.0 3.353174757382699 0.0017540153329558981 -0.08 -5.490533193331284E-4 item=minecraft:bamboo count=1 age=24 pickup-delay=0 on-ground=true
+entity 31 e15 2.2299667594914316 1.0 10.526555993729133 -6.103680703402875E-5 -0.04 0.0017640333015350753 item=minecraft:bamboo count=1 age=22 pickup-delay=0 on-ground=true
+entity 31 e16 7.164678043035075 1.0 9.048032379550648 -9.514641122229715E-4 -0.04 -7.427318411191881E-4 item=minecraft:bamboo count=1 age=21 pickup-delay=0 on-ground=true
+entity 31 e17 12.284269749591232 1.0 8.152645077960198 -9.2901623369448E-4 -0.04 -0.002626993107949074 item=minecraft:bamboo count=1 age=20 pickup-delay=0 on-ground=true
+entity 31 e18 17.759476620133842 1.0 10.521200230235436 2.009268462058414E-4 0 0.00266228599810984 item=minecraft:bamboo count=1 age=19 pickup-delay=0 on-ground=true
+entity 31 e19 22.875 1.0 8.28603109492909 0 0 -0.00820733153458637 item=minecraft:bamboo count=1 age=18 pickup-delay=0 on-ground=true
+
+draws 32 entities level 16
+entity-order 32 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 32 e1 2.7505417801710297 1.0 3.8299109594169423 1.1085041883126023E-4 0 2.143849515571453E-4 item=minecraft:bamboo count=1 age=31 pickup-delay=0 on-ground=true
+entity 32 e2 3.5960295928294572 1.0 5.11489512265155 4.6120284303172556E-4 0 5.366950385909051E-4 item=minecraft:bamboo count=1 age=30 pickup-delay=0 on-ground=true
+entity 32 e3 6.109778185550382 1.0 3.448561119930277 -6.161223151529644E-4 -0.04 6.040207653522572E-5 item=minecraft:bamboo count=1 age=30 pickup-delay=0 on-ground=true
+entity 32 e4 3.378696896393693 5.2158325726700285 16.875 -0.0071986632958464325 -0.18017174440090103 0 item=minecraft:kelp count=1 age=30 pickup-delay=0 on-ground=false
+entity 32 e5 3.5329236951081224 1.0 4.694915655404019 7.877354214805734E-4 -0.08 0.001072030551013922 item=minecraft:bamboo count=1 age=29 pickup-delay=0 on-ground=true
+entity 32 e6 6.531598163684239 1.0 2.4036750523922112 -7.572142258041435E-4 -0.12 -8.624568263394912E-4 item=minecraft:bamboo count=1 age=29 pickup-delay=0 on-ground=true
+entity 32 e7 3.125 3.3402067050829998 16.46015277955925 0 -0.294 -0.0033056537789498347 item=minecraft:kelp count=1 age=29 pickup-delay=0 on-ground=false
+entity 32 e8 11.707624249140057 1.0 4.63807741050703 -5.447382681236819E-4 -0.04 0.001214134123734824 item=minecraft:bamboo count=1 age=29 pickup-delay=0 on-ground=true
+entity 32 e9 6.985086664945518 1.0 2.2706023829151927 -6.372829498183186E-4 -0.04 -0.0010020899966004535 item=minecraft:bamboo count=1 age=28 pickup-delay=0 on-ground=true
+entity 32 e10 3.875 2.807902179965646 16.875 0 -0.294 0 item=minecraft:kelp count=1 age=28 pickup-delay=0 on-ground=false
+entity 32 e11 13.571862418997084 6.0 16.914563229794055 6.951230679241613E-4 -0.12 6.549023287174445E-4 item=minecraft:kelp count=1 age=28 pickup-delay=0 on-ground=true
+entity 32 e12 21.48563459159675 1.0 5.313568131894459 -0.001091684857523552 -0.04 0.0015299383771318652 item=minecraft:bamboo count=1 age=27 pickup-delay=0 on-ground=true
+entity 32 e13 27.447925074826927 1.0 3.545903362105286 -6.20556271240276E-4 -0.12 -4.0166022703149134E-4 item=minecraft:bamboo count=1 age=26 pickup-delay=0 on-ground=true
+entity 32 e14 33.931249043178745 1.0 3.353174757382699 0.0017540153329558981 -0.12 -5.490533193331284E-4 item=minecraft:bamboo count=1 age=25 pickup-delay=0 on-ground=true
+entity 32 e15 2.2299667594914316 1.0 10.526555993729133 -6.103680703402875E-5 -0.08 0.0017640333015350753 item=minecraft:bamboo count=1 age=23 pickup-delay=0 on-ground=true
+entity 32 e16 7.164678043035075 1.0 9.048032379550648 -9.514641122229715E-4 -0.08 -7.427318411191881E-4 item=minecraft:bamboo count=1 age=22 pickup-delay=0 on-ground=true
+entity 32 e17 12.284269749591232 1.0 8.152645077960198 -9.2901623369448E-4 -0.08 -0.002626993107949074 item=minecraft:bamboo count=1 age=21 pickup-delay=0 on-ground=true
+entity 32 e18 17.759476620133842 1.0 10.521200230235436 2.009268462058414E-4 -0.04 0.00266228599810984 item=minecraft:bamboo count=1 age=20 pickup-delay=0 on-ground=true
+entity 32 e19 22.875 1.0 8.277823763394503 0 0 -0.004825911427618306 item=minecraft:bamboo count=1 age=19 pickup-delay=0 on-ground=true
+
+draws 33 entities level 16
+entity-order 33 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 33 e1 2.7505417801710297 1.0 3.8299109594169423 1.1085041883126023E-4 -0.04 2.143849515571453E-4 item=minecraft:bamboo count=1 age=32 pickup-delay=0 on-ground=true
+entity 33 e2 3.5960295928294572 1.0 5.11489512265155 4.6120284303172556E-4 -0.04 5.366950385909051E-4 item=minecraft:bamboo count=1 age=31 pickup-delay=0 on-ground=true
+entity 33 e3 6.109778185550382 1.0 3.448561119930277 -6.161223151529644E-4 -0.08 6.040207653522572E-5 item=minecraft:bamboo count=1 age=31 pickup-delay=0 on-ground=true
+entity 33 e4 3.3715702196621535 5.036160828292876 16.875 -0.006984143332839547 -0.20547830948960924 0 item=minecraft:kelp count=1 age=31 pickup-delay=0 on-ground=false
+entity 33 e5 3.5329236951081224 1.0 4.694915655404019 7.877354214805734E-4 -0.12 0.001072030551013922 item=minecraft:bamboo count=1 age=30 pickup-delay=0 on-ground=true
+entity 33 e6 6.530840949458435 1.0 2.4028125955658717 -4.452420095452534E-4 0 -5.071246648828022E-4 item=minecraft:bamboo count=1 age=30 pickup-delay=0 on-ground=true
+entity 33 e7 3.125 3.0467067051067485 16.456880182286564 0 -0.294 -0.0032071453896516367 item=minecraft:kelp count=1 age=30 pickup-delay=0 on-ground=false
+entity 33 e8 11.707624249140057 1.0 4.63807741050703 -5.447382681236819E-4 -0.08 0.001214134123734824 item=minecraft:bamboo count=1 age=30 pickup-delay=0 on-ground=true
+entity 33 e9 6.985086664945518 1.0 2.2706023829151927 -6.372829498183186E-4 -0.08 -0.0010020899966004535 item=minecraft:bamboo count=1 age=29 pickup-delay=0 on-ground=true
+entity 33 e10 3.875 2.5144021799893945 16.875 0 -0.294 0 item=minecraft:kelp count=1 age=29 pickup-delay=0 on-ground=false
+entity 33 e11 13.572557542065008 6.0 16.91521813212277 4.0873240504050984E-4 0 3.850826080087963E-4 item=minecraft:kelp count=1 age=29 pickup-delay=0 on-ground=true
+entity 33 e12 21.484542906739225 1.0 5.315098070271591 -6.419107607727808E-4 0 8.996038562154388E-4 item=minecraft:bamboo count=1 age=28 pickup-delay=0 on-ground=true
+entity 33 e13 27.447304518555686 1.0 3.5455017018782544 -3.648871241814141E-4 0 -2.3617623724380554E-4 item=minecraft:bamboo count=1 age=27 pickup-delay=0 on-ground=true
+entity 33 e14 33.9330030585117 1.0 3.3526257040633656 0.0010313611194891492 0 -3.2284338423219853E-4 item=minecraft:bamboo count=1 age=26 pickup-delay=0 on-ground=true
+entity 33 e15 2.2299667594914316 1.0 10.526555993729133 -6.103680703402875E-5 -0.12 0.0017640333015350753 item=minecraft:bamboo count=1 age=24 pickup-delay=0 on-ground=true
+entity 33 e16 7.164678043035075 1.0 9.048032379550648 -9.514641122229715E-4 -0.12 -7.427318411191881E-4 item=minecraft:bamboo count=1 age=23 pickup-delay=0 on-ground=true
+entity 33 e17 12.284269749591232 1.0 8.152645077960198 -9.2901623369448E-4 -0.12 -0.002626993107949074 item=minecraft:bamboo count=1 age=22 pickup-delay=0 on-ground=true
+entity 33 e18 17.759476620133842 1.0 10.521200230235436 2.009268462058414E-4 -0.08 0.00266228599810984 item=minecraft:bamboo count=1 age=21 pickup-delay=0 on-ground=true
+entity 33 e19 22.875 1.0 8.272997851966885 0 0 -0.002837636204785126 item=minecraft:bamboo count=1 age=20 pickup-delay=0 on-ground=true
+
+draws 34 entities level 16
+entity-order 34 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 34 e1 2.7505417801710297 1.0 3.8299109594169423 1.1085041883126023E-4 -0.08 2.143849515571453E-4 item=minecraft:bamboo count=1 age=33 pickup-delay=0 on-ground=true
+entity 34 e2 3.5960295928294572 1.0 5.11489512265155 4.6120284303172556E-4 -0.08 5.366950385909051E-4 item=minecraft:bamboo count=1 age=32 pickup-delay=0 on-ground=true
+entity 34 e3 6.109778185550382 1.0 3.448561119930277 -6.161223151529644E-4 -0.12 6.040207653522572E-5 item=minecraft:bamboo count=1 age=32 pickup-delay=0 on-ground=true
+entity 34 e4 3.3646559176960364 4.831182518827015 16.875 -0.006776016058674634 -0.25967874327654333 0 item=minecraft:kelp count=1 age=32 pickup-delay=0 on-ground=false
+entity 34 e5 3.533711430529603 1.0 4.695987685955033 4.6318847440764567E-4 0 6.303540273830024E-4 item=minecraft:bamboo count=1 age=31 pickup-delay=0 on-ground=true
+entity 34 e6 6.530840949458435 1.0 2.4028125955658717 -4.452420095452534E-4 -0.04 -5.071246648828022E-4 item=minecraft:bamboo count=1 age=31 pickup-delay=0 on-ground=true
+entity 34 e7 3.125 2.753206705130497 16.453705108320225 0 -0.294 -0.003111572547573755 item=minecraft:kelp count=1 age=31 pickup-delay=0 on-ground=false
+entity 34 e8 11.707624249140057 1.0 4.63807741050703 -5.447382681236819E-4 -0.12 0.001214134123734824 item=minecraft:bamboo count=1 age=31 pickup-delay=0 on-ground=true
+entity 34 e9 6.985086664945518 1.0 2.2706023829151927 -6.372829498183186E-4 -0.12 -0.0010020899966004535 item=minecraft:bamboo count=1 age=30 pickup-delay=0 on-ground=true
+entity 34 e10 3.875 2.220902180013143 16.875 0 -0.294 0 item=minecraft:kelp count=1 age=30 pickup-delay=0 on-ground=false
+entity 34 e11 13.572557542065008 6.0 16.91521813212277 4.0873240504050984E-4 -0.04 3.850826080087963E-4 item=minecraft:kelp count=1 age=30 pickup-delay=0 on-ground=true
+entity 34 e12 21.484542906739225 1.0 5.315098070271591 -6.419107607727808E-4 -0.04 8.996038562154388E-4 item=minecraft:bamboo count=1 age=29 pickup-delay=0 on-ground=true
+entity 34 e13 27.447304518555686 1.0 3.5455017018782544 -3.648871241814141E-4 -0.04 -2.3617623724380554E-4 item=minecraft:bamboo count=1 age=28 pickup-delay=0 on-ground=true
+entity 34 e14 33.9330030585117 1.0 3.3526257040633656 0.0010313611194891492 -0.04 -3.2284338423219853E-4 item=minecraft:bamboo count=1 age=27 pickup-delay=0 on-ground=true
+entity 34 e15 2.2299057226843977 1.0 10.528320027030668 -3.588964614498149E-5 0 0.001037251685606046 item=minecraft:bamboo count=1 age=25 pickup-delay=0 on-ground=true
+entity 34 e16 7.163726578922852 1.0 9.047289647709528 -5.594609542450942E-4 0 -4.3672636649418804E-4 item=minecraft:bamboo count=1 age=24 pickup-delay=0 on-ground=true
+entity 34 e17 12.283340733357537 1.0 8.150018084852249 -5.462616003430473E-4 0 -0.0015446721028023985 item=minecraft:bamboo count=1 age=23 pickup-delay=0 on-ground=true
+entity 34 e18 17.759677546980047 1.0 10.523862516233546 1.1814499744939866E-4 0 0.00156542432430372 item=minecraft:bamboo count=1 age=22 pickup-delay=0 on-ground=true
+entity 34 e19 22.875 1.0 8.2701602157621 0 0 -0.0016685302561968618 item=minecraft:bamboo count=1 age=21 pickup-delay=0 on-ground=true
+
+entity-order 35 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 35 e1 2.7505417801710297 1.0 3.8299109594169423 1.1085041883126023E-4 -0.12 2.143849515571453E-4 item=minecraft:bamboo count=1 age=34 pickup-delay=0 on-ground=true
+entity 35 e2 3.5960295928294572 1.0 5.11489512265155 4.6120284303172556E-4 -0.12 5.366950385909051E-4 item=minecraft:bamboo count=1 age=33 pickup-delay=0 on-ground=true
+entity 35 e3 6.109162063235229 1.0 3.448621522006812 -3.6227995773990476E-4 0 3.5516424574155086E-5 item=minecraft:bamboo count=1 age=33 pickup-delay=0 on-ground=true
+entity 35 e4 3.3579476617333275 4.57200377557422 16.875 -0.00657409097140466 -0.2833951683877387 0 item=minecraft:kelp count=1 age=33 pickup-delay=0 on-ground=false
+entity 35 e5 3.533711430529603 1.0 4.695987685955033 4.6318847440764567E-4 -0.04 6.303540273830024E-4 item=minecraft:bamboo count=1 age=32 pickup-delay=0 on-ground=true
+entity 35 e6 6.530840949458435 1.0 2.4028125955658717 -4.452420095452534E-4 -0.08 -5.071246648828022E-4 item=minecraft:bamboo count=1 age=32 pickup-delay=0 on-ground=true
+entity 35 e7 3.125 2.459706705154246 16.450624651468452 0 -0.294 -0.0030188477734918915 item=minecraft:kelp count=1 age=32 pickup-delay=0 on-ground=false
+entity 35 e8 11.707079510871933 1.0 4.6392915446307645 -3.203061338659045E-4 0 7.139109365451654E-4 item=minecraft:bamboo count=1 age=32 pickup-delay=0 on-ground=true
+entity 35 e9 6.9844493819957 1.0 2.269600292918592 -3.74722412174315E-4 0 -5.892289772524512E-4 item=minecraft:bamboo count=1 age=31 pickup-delay=0 on-ground=true
+entity 35 e10 3.875 2.0 16.875 0 0.0147 0 item=minecraft:kelp count=1 age=31 pickup-delay=0 on-ground=true
+entity 35 e11 13.572557542065008 6.0 16.91521813212277 4.0873240504050984E-4 -0.08 3.850826080087963E-4 item=minecraft:kelp count=1 age=31 pickup-delay=0 on-ground=true
+entity 35 e12 21.484542906739225 1.0 5.315098070271591 -6.419107607727808E-4 -0.08 8.996038562154388E-4 item=minecraft:bamboo count=1 age=30 pickup-delay=0 on-ground=true
+entity 35 e13 27.447304518555686 1.0 3.5455017018782544 -3.648871241814141E-4 -0.08 -2.3617623724380554E-4 item=minecraft:bamboo count=1 age=29 pickup-delay=0 on-ground=true
+entity 35 e14 33.9330030585117 1.0 3.3526257040633656 0.0010313611194891492 -0.08 -3.2284338423219853E-4 item=minecraft:bamboo count=1 age=28 pickup-delay=0 on-ground=true
+entity 35 e15 2.2299057226843977 1.0 10.528320027030668 -3.588964614498149E-5 -0.04 0.001037251685606046 item=minecraft:bamboo count=1 age=26 pickup-delay=0 on-ground=true
+entity 35 e16 7.163726578922852 1.0 9.047289647709528 -5.594609542450942E-4 -0.04 -4.3672636649418804E-4 item=minecraft:bamboo count=1 age=25 pickup-delay=0 on-ground=true
+entity 35 e17 12.283340733357537 1.0 8.150018084852249 -5.462616003430473E-4 -0.04 -0.0015446721028023985 item=minecraft:bamboo count=1 age=24 pickup-delay=0 on-ground=true
+entity 35 e18 17.759677546980047 1.0 10.523862516233546 1.1814499744939866E-4 -0.04 0.00156542432430372 item=minecraft:bamboo count=1 age=23 pickup-delay=0 on-ground=true
+entity 35 e19 22.875 1.0 8.2701602157621 0 -0.04 -0.0016685302561968618 item=minecraft:bamboo count=1 age=22 pickup-delay=0 on-ground=true
+
+entity-order 36 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 36 e1 2.7505417801710297 1.0 3.8299109594169423 6.518005282712325E-5 0 1.2605836419171362E-4 item=minecraft:bamboo count=1 age=35 pickup-delay=0 on-ground=true
+entity 36 e2 3.596490795672489 1.0 5.1154318176901405 2.711872989725676E-4 0 3.155767144250532E-4 item=minecraft:bamboo count=1 age=34 pickup-delay=0 on-ground=true
+entity 36 e3 6.109162063235229 1.0 3.448621522006812 -3.6227995773990476E-4 -0.04 3.5516424574155086E-5 item=minecraft:bamboo count=1 age=34 pickup-delay=0 on-ground=true
+entity 36 e4 3.3514393116089414 4.28910860721023 16.875 -0.006378183246035237 -0.294 0 item=minecraft:kelp count=1 age=34 pickup-delay=0 on-ground=false
+entity 36 e5 3.533711430529603 1.0 4.695987685955033 4.6318847440764567E-4 -0.08 6.303540273830024E-4 item=minecraft:bamboo count=1 age=33 pickup-delay=0 on-ground=true
+entity 36 e6 6.530840949458435 1.0 2.4028125955658717 -4.452420095452534E-4 -0.12 -5.071246648828022E-4 item=minecraft:bamboo count=1 age=33 pickup-delay=0 on-ground=true
+entity 36 e7 3.125 2.1662067051779945 16.447635992143905 0 -0.294 -0.0029288861950601624 item=minecraft:kelp count=1 age=33 pickup-delay=0 on-ground=false
+entity 36 e8 11.707079510871933 1.0 4.6392915446307645 -3.203061338659045E-4 -0.04 7.139109365451654E-4 item=minecraft:bamboo count=1 age=33 pickup-delay=0 on-ground=true
+entity 36 e9 6.9844493819957 1.0 2.269600292918592 -3.74722412174315E-4 -0.04 -5.892289772524512E-4 item=minecraft:bamboo count=1 age=32 pickup-delay=0 on-ground=true
+entity 36 e10 3.875 2.0 16.875 0 0.015200000023748725 0 item=minecraft:kelp count=1 age=32 pickup-delay=0 on-ground=true
+entity 36 e11 13.572557542065008 6.0 16.91521813212277 4.0873240504050984E-4 -0.12 3.850826080087963E-4 item=minecraft:kelp count=1 age=32 pickup-delay=0 on-ground=true
+entity 36 e12 21.484542906739225 1.0 5.315098070271591 -6.419107607727808E-4 -0.12 8.996038562154388E-4 item=minecraft:bamboo count=1 age=31 pickup-delay=0 on-ground=true
+entity 36 e13 27.447304518555686 1.0 3.5455017018782544 -3.648871241814141E-4 -0.12 -2.3617623724380554E-4 item=minecraft:bamboo count=1 age=30 pickup-delay=0 on-ground=true
+entity 36 e14 33.9330030585117 1.0 3.3526257040633656 0.0010313611194891492 -0.12 -3.2284338423219853E-4 item=minecraft:bamboo count=1 age=29 pickup-delay=0 on-ground=true
+entity 36 e15 2.2299057226843977 1.0 10.528320027030668 -3.588964614498149E-5 -0.08 0.001037251685606046 item=minecraft:bamboo count=1 age=27 pickup-delay=0 on-ground=true
+entity 36 e16 7.163726578922852 1.0 9.047289647709528 -5.594609542450942E-4 -0.08 -4.3672636649418804E-4 item=minecraft:bamboo count=1 age=26 pickup-delay=0 on-ground=true
+entity 36 e17 12.283340733357537 1.0 8.150018084852249 -5.462616003430473E-4 -0.08 -0.0015446721028023985 item=minecraft:bamboo count=1 age=25 pickup-delay=0 on-ground=true
+entity 36 e18 17.759677546980047 1.0 10.523862516233546 1.1814499744939866E-4 -0.08 0.00156542432430372 item=minecraft:bamboo count=1 age=24 pickup-delay=0 on-ground=true
+entity 36 e19 22.875 1.0 8.2701602157621 0 -0.08 -0.0016685302561968618 item=minecraft:bamboo count=1 age=23 pickup-delay=0 on-ground=true
+
+entity-order 37 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 37 e1 2.7505417801710297 1.0 3.8299109594169423 6.518005282712325E-5 -0.04 1.2605836419171362E-4 item=minecraft:bamboo count=1 age=36 pickup-delay=0 on-ground=true
+entity 37 e2 3.596490795672489 1.0 5.1154318176901405 2.711872989725676E-4 -0.04 3.155767144250532E-4 item=minecraft:bamboo count=1 age=35 pickup-delay=0 on-ground=true
+entity 37 e3 6.109162063235229 1.0 3.448621522006812 -3.6227995773990476E-4 -0.08 3.5516424574155086E-5 item=minecraft:bamboo count=1 age=35 pickup-delay=0 on-ground=true
+entity 37 e4 3.3451249101345395 3.995608607233979 16.875 -0.0061881135653515905 -0.294 0 item=minecraft:kelp count=1 age=35 pickup-delay=0 on-ground=false
+entity 37 e5 3.533711430529603 1.0 4.695987685955033 4.6318847440764567E-4 -0.12 6.303540273830024E-4 item=minecraft:bamboo count=1 age=34 pickup-delay=0 on-ground=true
+entity 37 e6 6.53039570744889 1.0 2.402305470900989 -2.618023279387929E-4 0 -2.981893329362573E-4 item=minecraft:bamboo count=1 age=34 pickup-delay=0 on-ground=true
+entity 37 e7 3.125 2.0 16.444736394782865 0 0.0147 -0.0017049634197392935 item=minecraft:kelp count=1 age=34 pickup-delay=0 on-ground=true
+entity 37 e8 11.707079510871933 1.0 4.6392915446307645 -3.203061338659045E-4 -0.08 7.139109365451654E-4 item=minecraft:bamboo count=1 age=34 pickup-delay=0 on-ground=true
+entity 37 e9 6.9844493819957 1.0 2.269600292918592 -3.74722412174315E-4 -0.08 -5.892289772524512E-4 item=minecraft:bamboo count=1 age=33 pickup-delay=0 on-ground=true
+entity 37 e10 3.875 2.0 16.875 0 0.01570000004749745 0 item=minecraft:kelp count=1 age=33 pickup-delay=0 on-ground=true
+entity 37 e11 13.572966274470048 6.0 16.91560321473078 2.403346783312708E-4 0 2.2642859627826256E-4 item=minecraft:kelp count=1 age=33 pickup-delay=0 on-ground=true
+entity 37 e12 21.483900995978452 1.0 5.315997674127806 -3.774435652891711E-4 0 5.289671206462818E-4 item=minecraft:bamboo count=1 age=32 pickup-delay=0 on-ground=true
+entity 37 e13 27.446939631431505 1.0 3.545265525641011 -2.1455365059364718E-4 0 -1.3887164146394077E-4 item=minecraft:bamboo count=1 age=31 pickup-delay=0 on-ground=true
+entity 37 e14 33.93403441963119 1.0 3.352302860679133 6.064403992417416E-4 0 -1.8983192901755424E-4 item=minecraft:bamboo count=1 age=30 pickup-delay=0 on-ground=true
+entity 37 e15 2.2299057226843977 1.0 10.528320027030668 -3.588964614498149E-5 -0.12 0.001037251685606046 item=minecraft:bamboo count=1 age=28 pickup-delay=0 on-ground=true
+entity 37 e16 7.163726578922852 1.0 9.047289647709528 -5.594609542450942E-4 -0.12 -4.3672636649418804E-4 item=minecraft:bamboo count=1 age=27 pickup-delay=0 on-ground=true
+entity 37 e17 12.283340733357537 1.0 8.150018084852249 -5.462616003430473E-4 -0.12 -0.0015446721028023985 item=minecraft:bamboo count=1 age=26 pickup-delay=0 on-ground=true
+entity 37 e18 17.759677546980047 1.0 10.523862516233546 1.1814499744939866E-4 -0.12 0.00156542432430372 item=minecraft:bamboo count=1 age=25 pickup-delay=0 on-ground=true
+entity 37 e19 22.875 1.0 8.2701602157621 0 -0.12 -0.0016685302561968618 item=minecraft:bamboo count=1 age=24 pickup-delay=0 on-ground=true
+
+entity-order 38 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 38 e1 2.7505417801710297 1.0 3.8299109594169423 6.518005282712325E-5 -0.08 1.2605836419171362E-4 item=minecraft:bamboo count=1 age=37 pickup-delay=0 on-ground=true
+entity 38 e2 3.596490795672489 1.0 5.1154318176901405 2.711872989725676E-4 -0.08 3.155767144250532E-4 item=minecraft:bamboo count=1 age=36 pickup-delay=0 on-ground=true
+entity 38 e3 6.109162063235229 1.0 3.448621522006812 -3.6227995773990476E-4 -0.12 3.5516424574155086E-5 item=minecraft:bamboo count=1 age=36 pickup-delay=0 on-ground=true
+entity 38 e4 3.338998677645827 3.7021086072577276 16.875 -0.006003707955786885 -0.294 0 item=minecraft:kelp count=1 age=36 pickup-delay=0 on-ground=false
+entity 38 e5 3.5341746190040104 1.0 4.696618039982416 2.7235485033901463E-4 0 3.706482053726571E-4 item=minecraft:bamboo count=1 age=35 pickup-delay=0 on-ground=true
+entity 38 e6 6.53039570744889 1.0 2.402305470900989 -2.618023279387929E-4 -0.04 -2.981893329362573E-4 item=minecraft:bamboo count=1 age=35 pickup-delay=0 on-ground=true
+entity 38 e7 3.125 2.0 16.444736394782865 0 0.015200000023748725 -0.001687913801801699 item=minecraft:kelp count=1 age=35 pickup-delay=0 on-ground=true
+entity 38 e8 11.707079510871933 1.0 4.6392915446307645 -3.203061338659045E-4 -0.12 7.139109365451654E-4 item=minecraft:bamboo count=1 age=35 pickup-delay=0 on-ground=true
+entity 38 e9 6.9844493819957 1.0 2.269600292918592 -3.74722412174315E-4 -0.12 -5.892289772524512E-4 item=minecraft:bamboo count=1 age=34 pickup-delay=0 on-ground=true
+entity 38 e10 3.875 2.016200000071246 16.875 0 -0.013523999930178747 0 item=minecraft:kelp count=1 age=34 pickup-delay=0 on-ground=false
+entity 38 e11 13.572966274470048 6.0 16.91560321473078 2.403346783312708E-4 -0.04 2.2642859627826256E-4 item=minecraft:kelp count=1 age=34 pickup-delay=0 on-ground=true
+entity 38 e12 21.483900995978452 1.0 5.315997674127806 -3.774435652891711E-4 -0.04 5.289671206462818E-4 item=minecraft:bamboo count=1 age=33 pickup-delay=0 on-ground=true
+entity 38 e13 27.446939631431505 1.0 3.545265525641011 -2.1455365059364718E-4 -0.04 -1.3887164146394077E-4 item=minecraft:bamboo count=1 age=32 pickup-delay=0 on-ground=true
+entity 38 e14 33.93403441963119 1.0 3.352302860679133 6.064403992417416E-4 -0.04 -1.8983192901755424E-4 item=minecraft:bamboo count=1 age=31 pickup-delay=0 on-ground=true
+entity 38 e15 2.229869833038253 1.0 10.529357278716274 -2.1103114055325207E-5 0 6.099040524667732E-4 item=minecraft:bamboo count=1 age=29 pickup-delay=0 on-ground=true
+entity 38 e16 7.163167117968607 1.0 9.046852921343033 -3.2896307417581505E-4 0 -2.5679512932125513E-4 item=minecraft:bamboo count=1 age=28 pickup-delay=0 on-ground=true
+entity 38 e17 12.282794471757194 1.0 8.148473412749446 -3.212018533009626E-4 0 -9.082672877808852E-4 item=minecraft:bamboo count=1 age=27 pickup-delay=0 on-ground=true
+entity 38 e18 17.759795691977498 1.0 10.525427940557849 6.94692654859011E-5 0 9.204695952506957E-4 item=minecraft:bamboo count=1 age=26 pickup-delay=0 on-ground=true
+entity 38 e19 22.875 1.0 8.268491685505904 0 0 -9.810958893002907E-4 item=minecraft:bamboo count=1 age=25 pickup-delay=0 on-ground=true
+
+entity-order 39 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 39 e1 2.7505417801710297 1.0 3.8299109594169423 6.518005282712325E-5 -0.12 1.2605836419171362E-4 item=minecraft:bamboo count=1 age=38 pickup-delay=0 on-ground=true
+entity 39 e2 3.596490795672489 1.0 5.1154318176901405 2.711872989725676E-4 -0.12 3.155767144250532E-4 item=minecraft:bamboo count=1 age=37 pickup-delay=0 on-ground=true
+entity 39 e3 6.108799783277489 1.0 3.4486570384313864 -2.1302063657188366E-4 0 2.088365974961151E-5 item=minecraft:bamboo count=1 age=37 pickup-delay=0 on-ground=true
+entity 39 e4 3.333055006712342 3.4086086072814763 16.875 -0.005824797628181667 -0.294 0 item=minecraft:kelp count=1 age=37 pickup-delay=0 on-ground=false
+entity 39 e5 3.5341746190040104 1.0 4.696618039982416 2.7235485033901463E-4 -0.04 3.706482053726571E-4 item=minecraft:bamboo count=1 age=36 pickup-delay=0 on-ground=true
+entity 39 e6 6.53039570744889 1.0 2.402305470900989 -2.618023279387929E-4 -0.08 -2.981893329362573E-4 item=minecraft:bamboo count=1 age=36 pickup-delay=0 on-ground=true
+entity 39 e7 3.125 2.0 16.444736394782865 0 0.01570000004749745 -0.0016710346798808823 item=minecraft:kelp count=1 age=36 pickup-delay=0 on-ground=true
+entity 39 e8 11.706759204738068 1.0 4.64000545556731 -1.883400256521513E-4 0 4.197796729005458E-4 item=minecraft:bamboo count=1 age=36 pickup-delay=0 on-ground=true
+entity 39 e9 6.984074659583525 1.0 2.2690110639413397 -2.203368005150119E-4 0 -3.464666734642589E-4 item=minecraft:bamboo count=1 age=35 pickup-delay=0 on-ground=true
+entity 39 e10 3.875 2.003176000164816 16.875 0 -0.042163519908301424 0 item=minecraft:kelp count=1 age=35 pickup-delay=0 on-ground=false
+entity 39 e11 13.572966274470048 6.0 16.91560321473078 2.403346783312708E-4 -0.08 2.2642859627826256E-4 item=minecraft:kelp count=1 age=35 pickup-delay=0 on-ground=true
+entity 39 e12 21.483900995978452 1.0 5.315997674127806 -3.774435652891711E-4 -0.08 5.289671206462818E-4 item=minecraft:bamboo count=1 age=34 pickup-delay=0 on-ground=true
+entity 39 e13 27.446939631431505 1.0 3.545265525641011 -2.1455365059364718E-4 -0.08 -1.3887164146394077E-4 item=minecraft:bamboo count=1 age=33 pickup-delay=0 on-ground=true
+entity 39 e14 33.93403441963119 1.0 3.352302860679133 6.064403992417416E-4 -0.08 -1.8983192901755424E-4 item=minecraft:bamboo count=1 age=32 pickup-delay=0 on-ground=true
+entity 39 e15 2.229869833038253 1.0 10.529357278716274 -2.1103114055325207E-5 -0.04 6.099040524667732E-4 item=minecraft:bamboo count=1 age=30 pickup-delay=0 on-ground=true
+entity 39 e16 7.163167117968607 1.0 9.046852921343033 -3.2896307417581505E-4 -0.04 -2.5679512932125513E-4 item=minecraft:bamboo count=1 age=29 pickup-delay=0 on-ground=true
+entity 39 e17 12.282794471757194 1.0 8.148473412749446 -3.212018533009626E-4 -0.04 -9.082672877808852E-4 item=minecraft:bamboo count=1 age=28 pickup-delay=0 on-ground=true
+entity 39 e18 17.759795691977498 1.0 10.525427940557849 6.94692654859011E-5 -0.04 9.204695952506957E-4 item=minecraft:bamboo count=1 age=27 pickup-delay=0 on-ground=true
+entity 39 e19 22.875 1.0 8.268491685505904 0 -0.04 -9.810958893002907E-4 item=minecraft:bamboo count=1 age=26 pickup-delay=0 on-ground=true
+
+entity-order 40 entities e1 e2 e3 e4 e5 e6 e7 e8 e9 e10 e11 e12 e13 e14 e15 e16 e17 e18 e19
+entity 40 e1 2.7505417801710297 1.0 3.8299109594169423 3.8325874916302096E-5 0 7.412232559828231E-5 item=minecraft:bamboo count=1 age=39 pickup-delay=0 on-ground=true
+entity 40 e2 3.5967619829714614 1.0 5.115747394404566 1.594581478305802E-4 0 1.8555912674129055E-4 item=minecraft:bamboo count=1 age=38 pickup-delay=0 on-ground=true
+entity 40 e3 6.108799783277489 1.0 3.4486570384313864 -2.1302063657188366E-4 -0.04 2.088365974961151E-5 item=minecraft:bamboo count=1 age=38 pickup-delay=0 on-ground=true
+entity 40 e4 3.327288457004893 3.115108607305225 16.875 -0.005651218823288667 -0.294 0 item=minecraft:kelp count=1 age=38 pickup-delay=0 on-ground=false
+entity 40 e5 3.5341746190040104 1.0 4.696618039982416 2.7235485033901463E-4 -0.08 3.706482053726571E-4 item=minecraft:bamboo count=1 age=37 pickup-delay=0 on-ground=true
+entity 40 e6 6.53039570744889 1.0 2.402305470900989 -2.618023279387929E-4 -0.12 -2.981893329362573E-4 item=minecraft:bamboo count=1 age=37 pickup-delay=0 on-ground=true
+entity 40 e7 3.125 2.016200000071246 16.443082070433846 0 -0.013523999930178747 -0.001621237893591669 item=minecraft:kelp count=1 age=37 pickup-delay=0 on-ground=false
+entity 40 e8 11.706759204738068 1.0 4.64000545556731 -1.883400256521513E-4 -0.04 4.197796729005458E-4 item=minecraft:bamboo count=1 age=37 pickup-delay=0 on-ground=true
+entity 40 e9 6.984074659583525 1.0 2.2690110639413397 -2.203368005150119E-4 -0.04 -3.464666734642589E-4 item=minecraft:bamboo count=1 age=36 pickup-delay=0 on-ground=true
+entity 40 e10 3.875 2.0 16.875 0 0.0147 0 item=minecraft:kelp count=1 age=36 pickup-delay=0 on-ground=true
+entity 40 e11 13.572966274470048 6.0 16.91560321473078 2.403346783312708E-4 -0.12 2.2642859627826256E-4 item=minecraft:kelp count=1 age=36 pickup-delay=0 on-ground=true
+entity 40 e12 21.483900995978452 1.0 5.315997674127806 -3.774435652891711E-4 -0.12 5.289671206462818E-4 item=minecraft:bamboo count=1 age=35 pickup-delay=0 on-ground=true
+entity 40 e13 27.446939631431505 1.0 3.545265525641011 -2.1455365059364718E-4 -0.12 -1.3887164146394077E-4 item=minecraft:bamboo count=1 age=34 pickup-delay=0 on-ground=true
+entity 40 e14 33.93403441963119 1.0 3.352302860679133 6.064403992417416E-4 -0.12 -1.8983192901755424E-4 item=minecraft:bamboo count=1 age=33 pickup-delay=0 on-ground=true
+entity 40 e15 2.229869833038253 1.0 10.529357278716274 -2.1103114055325207E-5 -0.08 6.099040524667732E-4 item=minecraft:bamboo count=1 age=31 pickup-delay=0 on-ground=true
+entity 40 e16 7.163167117968607 1.0 9.046852921343033 -3.2896307417581505E-4 -0.08 -2.5679512932125513E-4 item=minecraft:bamboo count=1 age=30 pickup-delay=0 on-ground=true
+entity 40 e17 12.282794471757194 1.0 8.148473412749446 -3.212018533009626E-4 -0.08 -9.082672877808852E-4 item=minecraft:bamboo count=1 age=29 pickup-delay=0 on-ground=true
+entity 40 e18 17.759795691977498 1.0 10.525427940557849 6.94692654859011E-5 -0.08 9.204695952506957E-4 item=minecraft:bamboo count=1 age=28 pickup-delay=0 on-ground=true
+entity 40 e19 22.875 1.0 8.268491685505904 0 -0.08 -9.810958893002907E-4 item=minecraft:bamboo count=1 age=27 pickup-delay=0 on-ground=true

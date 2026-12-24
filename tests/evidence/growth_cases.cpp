@@ -5,6 +5,11 @@
 #include "../oracle/fixture_executor.hpp"
 #include "../support/engine_run.hpp"
 #include "../support/newest_rules.hpp"
+#include "../../src/gameplay/growth.hpp"
+#include <circuit/evidence/content.hpp>
+#include <circuit/gameplay/block_registry.hpp>
+#include <map>
+#include <sstream>
 
 namespace {
 using namespace circuit::test;
@@ -36,10 +41,51 @@ CIRCUIT_TEST("blocks grow, hold and fall as in the official recordings (1.21.4)"
 
 // What the newest rules added must not reach histories of the older ones.
 CIRCUIT_TEST("the older rules leave the blocks that only the newest ones grow and drop") {
-    for (const auto name : {"chorus_growth", "vines_spread", "lichen_spread", "meal_plants", "offset_shapes"}) {
+    for (const auto name : {"chorus_growth", "vines_spread", "lichen_spread", "meal_plants", "offset_shapes", "meal_bushes", "pickle_spread",
+                            "pale_carpet", "concrete_wet", "concrete_checks"}) {
         const auto trace = read_fixture(fs::path(CIRCUIT_SOURCE_DIR) / "tests/fixtures/growth/1.21.8" / (std::string(name) + ".ctrace"));
         const auto r = circuit::evidence::evaluate_fixture(trace, circuit::evidence::engine_executor(engine_under_test()));
         require(r.outcome == Outcome::failed, std::format("{} under the default rules: {}", name, r.detail));
     }
+}
+
+// tests/fixtures/collision/plants-*.txt: whether each plant stays on every
+// state, as both official servers report it (the columns the shared support
+// table leaves out; evidence_tests.cpp compares the others).
+CIRCUIT_TEST("leaf litter, cactus flowers and pitcher crops stand where both official servers keep them") {
+    namespace registry = circuit::gameplay::registry;
+    using circuit::gameplay::BlockState;
+    const auto table = [](const char* file) {
+        std::map<std::string, std::string> out;
+        std::ifstream in(fs::path(CIRCUIT_SOURCE_DIR) / "tests/fixtures/collision" / file);
+        for (std::string line; std::getline(in, line);)
+            if (const auto space = line.find(' '); !line.empty() && line.front() != '#') out[line.substr(0, space)] = line.substr(space + 1);
+        return out;
+    };
+    const auto newest = table("plants-1.21.8.txt"), older = table("plants-1.21.4-only.txt");
+    std::size_t checked = 0;
+    for (const std::string_view release : {"1.21.8", "1.21.4"})
+        for (const auto& [column, name] : {std::pair{18u, "leaf_litter"}, std::pair{21u, "cactus_flower"}, std::pair{30u, "pitcher_crop"}}) {
+            const auto block = registry::find_block(release, name);
+            if (!block) continue; // 1.21.4 has only pitcher crops
+            const auto plant = BlockState::registered(registry::block(*block).default_state);
+            for (std::uint32_t wire = 0; wire < registry::wire_state_count(release); ++wire) {
+                const auto state = registry::from_wire(release, static_cast<std::int32_t>(wire)).value();
+                const auto notation = registry::notation(state);
+                const auto row = [&](const auto& t) -> const std::string* {
+                    for (const auto& k : {notation, notation.substr(0, notation.find('['))})
+                        if (const auto it = t.find(k); it != t.end()) return &it->second;
+                    return nullptr;
+                };
+                const auto* want = release == "1.21.4" ? row(older) : nullptr;
+                if (!want) want = row(newest);
+                require(want != nullptr, notation);
+                const auto below = circuit::evidence::ContentMapping::for_game_version(release)->block(notation).value();
+                const bool got = circuit::gameplay::detail::growth::stands_on(plant, below, release);
+                require(((*want)[column] == '1') == got, std::format("{} {} on {}: Circuit {}", release, name, notation, got));
+                ++checked;
+            }
+        }
+    require(checked > 80'000, std::format("{} pairs", checked));
 }
 } // namespace

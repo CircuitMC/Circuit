@@ -2,6 +2,7 @@
 // circuit-trace fixtures: format, content mapping, recording and evaluation
 // on the selected engine, with independent oracle recordings.
 #include "../oracle/fixture_executor.hpp"
+#include "../support/newest_rules.hpp"
 #include "../support/engine_run.hpp"
 #include "../support/check.hpp"
 #include "../support/fixture_parts.hpp"
@@ -1461,16 +1462,20 @@ int main(int argc, char** argv) {
         require(newest.size() == 965 && older.size() == 4 && absent.size() == 10, "incomplete placement reports");
         for (const auto& [item, states] : older) require(newest.contains(item) && !absent.contains(item), item);
         for (const auto& item : absent) require(newest.contains(item), item);
-        for (const auto release : {"java-1.21.8", "java-1.21.4"}) {
+        for (const auto& [release, newest_rule_set] : {std::pair{"java-1.21.8", false}, std::pair{"java-1.21.4", false},
+                                                       std::pair{"java-1.21.8", true}, std::pair{"java-1.21.4", true}}) {
             std::size_t compared = 0;
             std::vector<std::string> mismatches;
             const bool old = release == std::string_view("java-1.21.4");
             const auto& bundle = **circuit::contracts::BundleRegistry::select_for_simulation(release);
             EngineRun run;
-            auto engine = run.factory()(bundle, 7, {}, nullptr);
+            auto engine = (newest_rule_set ? newest_rules(run.factory()) : run.factory())(bundle, 7, {}, nullptr);
             Admissions admit;
             engine->advance(admit({ticket(1, {2, 0}, 4)}));
             const circuit::contracts::PlayerKey alex{1, 2};
+            // The newest rules take uses only from a player in the world.
+            if (newest_rule_set)
+                engine->advance(admit({circuit::contracts::PlayerPresence{alex, {30.5, 100.0, 8.5}}, circuit::contracts::PlayerMode{alex, 1}}));
             const auto grass = registry_block("grass_block", {{"snowy", "false"}});
             std::set<std::string> placed_items, unplaced;
             for (const auto& [item, official_8] : newest) {
@@ -1530,8 +1535,11 @@ int main(int argc, char** argv) {
             }
             for (const auto& m : mismatches) std::cout << m << '\n';
             require(mismatches.empty(), std::format("{} placements differ", mismatches.size()));
-            std::cout << std::format("{}: {} comparisons, {} items placed, {} items not placed yet\n",
-                                     release, compared, placed_items.size(), unplaced.size());
+            std::cout << std::format("{} under {} rules: {} comparisons, {} items placed, {} items not placed yet\n",
+                                     release, newest_rule_set ? "the newest" : "the default", compared, placed_items.size(), unplaced.size());
+            if (newest_rule_set) {
+                for (const auto& item : unplaced) std::cout << "  not placed: " << item << '\n';
+            }
             // Keep the current coverage floor while more items gain placement support.
             require(compared >= (old ? 11768u : 11843u), "fewer placements checked than the reviewed baseline");
             run.finish("placement");
