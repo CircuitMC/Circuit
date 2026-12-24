@@ -115,6 +115,75 @@ CIRCUIT_TEST("a raid keeps separate dimension ids, the original omen cell and ac
     }
 }
 
+CIRCUIT_TEST("a spawner keeps its candidates under marker 297 and in replay tag 305") {
+    namespace cage = circuit::contracts::cage;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        storage::Checkpoint c{game, std::string(portal_rules), 41, {}, {}};
+        c.state.entity_namespace = circuit::entity::Uuid{14, 55};
+        c.state.next_entity_id = 1;
+        auto& level = c.state.level(DimensionId::overworld);
+        const BlockPos pos{1, 1, 1};
+        level.chunks.push_back({{}, 1, ChunkLevel::unloaded, 0, 0});
+        const auto id = registry::find_block(BundleRegistry::select_for_replay(game, portal_rules).value()->schema.content_release, "spawner").value();
+        const auto host = BlockState::registered(registry::block(id).default_state).raw();
+        level.blocks.emplace_back(pos, host);
+        level.next_block_entity_order = 1;
+        BlockEntity box{};
+        box.kind = BlockType::other;
+        box.spawner = PassiveSpawner{AnimalSpecies::cow};
+        level.block_entities = {{pos, box}};
+        const auto plain = storage::encode_checkpoint(c);
+        const auto digest_before = circuit::gameplay::digest(c.state);
+        cage::Plan plan;
+        plan.current.creature.id = "minecraft:cow";
+        plan.current.light = cage::LightRule{0, 7, 0, 15};
+        cage::Candidate zombie;
+        zombie.creature.id = "minecraft:zombie";
+        zombie.creature.baby = zombie.creature.no_ai = true;
+        plan.potentials = {{plan.current, 1}, {zombie, 3}};
+        auto& cell = level.block_entities.front().second;
+        cell.plan = cage::Record(plan);
+        const auto bytes = storage::encode_checkpoint(c);
+        require(bytes != plain && storage::decode_checkpoint(bytes) == c && circuit::gameplay::digest(c.state) != digest_before,
+                "exact candidates");
+        auto column = encode_column(level, 55);
+        require(decode_column(column, {DimensionId::overworld, {}}, 55) == circuit::test::column_payload(level), "in a column");
+
+        const SetBlock set{pos, host, {}, true, cell.spawner, {}, {}, {}, {}, {}, cell.plan};
+        const TickInput input{1, {{1, set}}};
+        const auto record = encode_tick_input(input);
+        require(decode_tick_input(record) == input, "replay record");
+        for (std::size_t n = 0; n < record.size(); ++n) require(!decode_tick_input(std::span(record).first(n)), "truncated record");
+        require(supports_extensions(input.commands, portal_rules) && !supports_extensions(input.commands, player_rules), "v15 only");
+
+        const auto refused = [&](cage::Plan bad) {
+            cell.plan = cage::Record(std::move(bad));
+            CommandQueue queue;
+            auto body = set;
+            body.plan = cell.plan;
+            const bool admitted = cell.plan->valid() && bool(queue.admit(body));
+            return !cell.valid_spawner() && (!admitted || cell.plan->valid());
+        };
+        auto bad = plan;
+        bad.current.creature.id = "minecraft:pig";
+        require(refused(bad), "the target is that of the current candidate");
+        bad = plan;
+        bad.potentials[0].weight = 0;
+        require(refused(bad), "weightless candidate");
+        bad = plan;
+        bad.potentials[1].data.light = cage::LightRule{8, 7, 0, 15};
+        require(refused(bad), "empty light range");
+        bad = plan;
+        bad.potentials.resize(circuit::contracts::trial::max_choices + 1, bad.potentials[0]);
+        require(refused(bad), "too many candidates");
+        bad = plan;
+        bad.potentials[0].data.creature.size = 2;
+        require(refused(bad), "a cow has no size");
+        cell.plan = {};
+        require(storage::encode_checkpoint(c) == plain, "a plain spawner keeps the earlier bytes");
+    }
+}
+
 CIRCUIT_TEST("a siege keeps its spot and the attempts to come under marker 299") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         storage::Checkpoint c{game, std::string(portal_rules), 41, {}, {}};
