@@ -28,6 +28,8 @@ inline bool soil(std::string_view n) {
            n == "mycelium" || n == "podzol" || n == "mud" || n == "muddy_mangrove_roots" ||
            n == "moss_block" || n == "pale_moss_block";
 }
+// Sorts cells as the official servers iterate a set of them.
+void scatter(std::vector<Site>& cells);
 inline bool clear(const Material& m) {
     return m.air || m.leaves || m.name == "water" || (m.replaceable && !m.lava && m.name != "fire" &&
            m.name != "soul_fire" && m.name != "snow") || m.name == "azalea" || m.name == "flowering_azalea";

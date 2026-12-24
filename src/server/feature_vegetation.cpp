@@ -60,6 +60,7 @@ struct Patch {
             });
             for (auto q : targets) view.put(q, *pool);
         }
+        if (view.plan.official) trees::scatter(targets);
         for (auto q : targets) {
             if (vegetation == 0 || rng.unit() >= vegetation) continue;
             const auto at = pool ? q : up(q, -dy);

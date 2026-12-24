@@ -3,6 +3,9 @@
 #include <circuit/gameplay/world_generator.hpp>
 #include <algorithm>
 #include <array>
+#include <set>
+#include <utility>
+#include <vector>
 
 // The trees, huge mushrooms and huge fungi that grow from saplings, azaleas,
 // mushrooms and fungi (tree_*; the official 1.21.8 server), as the data
@@ -18,8 +21,10 @@
 // - The plants go before the tree is made and come back when it finds no room.
 // - Bone meal grows a sapling and an azalea at nextFloat() < 0.45, a mushroom
 //   and a fungus on its own nylium at nextFloat() < 0.4.
-// The official servers write leaves with a distance of 7 and correct them in
-// steps; here they come with their final one.
+// - A tree is written whole, its leaves at a distance of 7, before any block
+//   around it changes shape. Then its leaves are numbered from the logs
+//   (number_leaves), and only the outer faces of the tree update shapes. Leaves
+//   inside a crown can keep a number that is too high, as on both servers.
 namespace circuit::gameplay::detail::growth {
 namespace {
 struct Trees {
@@ -58,35 +63,133 @@ bool flowers_near(RuleContext& ctx, BlockPos pos) {
     return false;
 }
 
+// A set of cells in the order the official servers walk theirs: a chained hash
+// table that doubles when it is more than three quarters full.
+class Cells {
+public:
+    void add(BlockPos p) {
+        if (!held.insert({p.x, p.y, p.z}).second) return;
+        rows[slot(p)].push_back(p);
+        if (held.size() * 4 <= rows.size() * 3) return;
+        auto old = std::exchange(rows, std::vector<std::vector<BlockPos>>(rows.size() * 2));
+        for (const auto& row : old)
+            for (const auto& q : row) rows[slot(q)].push_back(q);
+        first = 0;
+    }
+    bool empty() const { return held.empty(); }
+    BlockPos take() {
+        while (rows[first].empty()) ++first;
+        const auto p = rows[first].front();
+        rows[first].erase(rows[first].begin());
+        held.erase({p.x, p.y, p.z});
+        return p;
+    }
+private:
+    std::size_t slot(BlockPos p) {
+        const auto h = (static_cast<std::uint32_t>(p.y) + static_cast<std::uint32_t>(p.z) * 31) * 31 + static_cast<std::uint32_t>(p.x);
+        const auto i = (h ^ (h >> 16)) & (rows.size() - 1);
+        first = std::min(first, i);
+        return i;
+    }
+    std::vector<std::vector<BlockPos>> rows = std::vector<std::vector<BlockPos>>(16);
+    std::set<std::array<int, 3>> held;
+    std::size_t first = 0;
+};
+
+void put(RuleContext& ctx, BlockPos pos, BlockState next) {
+    const auto old = ctx.block(pos);
+    if (old == next) return;
+    ctx.write_block(pos, next);
+    ctx.record(contracts::TraceKind::block_changed, pos, old.raw(), next.raw());
+    on_placed(ctx, pos, next, old);
+}
+
+// Numbers the leaves of a new tree by their steps from its logs: one set of
+// cells per distance, nearest first. A leaf that sits in two sets is written
+// twice, and the later, higher number stays. All of the 2,861 numbers written
+// in ten recorded trees come out in the same order. Leaves of other trees
+// inside the box around this one are numbered with it.
+void number_leaves(RuleContext& ctx, std::span<const GrownBlock> tree) {
+    constexpr int reach = 7;
+    std::array<Cells, reach> sets;
+    BlockPos low = tree.front().pos, high = low;
+    for (const auto& b : tree) {
+        low = {std::min(low.x, b.pos.x), std::min(low.y, b.pos.y), std::min(low.z, b.pos.z)};
+        high = {std::max(high.x, b.pos.x), std::max(high.y, b.pos.y), std::max(high.z, b.pos.z)};
+        if (leaf_distance(b.state) == 0) sets[0].add(b.pos);
+    }
+    std::set<std::array<int, 3>> done;
+    for (int distance = 0; distance < reach;) {
+        auto& set = sets[static_cast<std::size_t>(distance)];
+        if (set.empty()) {
+            ++distance;
+            continue;
+        }
+        const auto pos = set.take();
+        const auto s = ctx.block(pos);
+        if (distance && is_leaves(s)) put(ctx, pos, with(s, "distance", std::to_string(distance)));
+        done.insert({pos.x, pos.y, pos.z});
+        for (const auto d : {Direction::down, Direction::up, Direction::north, Direction::south, Direction::west, Direction::east}) {
+            const auto next = pos.relative(d);
+            if (next.x < low.x || next.y < low.y || next.z < low.z || next.x > high.x || next.y > high.y || next.z > high.z ||
+                done.contains({next.x, next.y, next.z})) continue;
+            const auto beside = ctx.block(next);
+            const int own = leaf_distance(beside);
+            if (own != 0 && !is_leaves(beside)) continue;
+            const int step = std::min(own, distance + 1);
+            if (step >= reach) continue;
+            sets[static_cast<std::size_t>(step)].add(next);
+            distance = std::min(distance, step);
+        }
+    }
+}
+
 // Makes the feature at `pos` after `cleared` went, or puts those back.
-bool make(RuleContext& ctx, std::string_view id, BlockPos pos, std::span<const BlockPos> cleared) {
+bool make(RuleContext& ctx, std::string_view id, BlockPos pos, std::span<const BlockPos> cleared, bool tree = true) {
     std::array<BlockState, 4> before{};
     for (std::size_t i = 0; i < cleared.size(); ++i) {
         before[i] = ctx.block(cleared[i]);
         set_block_quiet(ctx, cleared[i], waterlogged(before[i]) ? blocks::water_source() : blocks::air());
     }
-    if (grow_feature(ctx, id, pos)) return true;
+    if (grow_feature(ctx, id, pos, tree)) return true;
     for (std::size_t i = 0; i < cleared.size(); ++i) set_block_quiet(ctx, cleared[i], before[i]);
     return false;
 }
 } // namespace
 
-bool grow_feature(RuleContext& ctx, std::string_view id, BlockPos pos) {
+bool grow_feature(RuleContext& ctx, std::string_view id, BlockPos pos, bool tree) {
     const auto* generator = ctx.generator();
     if (!generator) return false;
     const GenerationWindow window{[&](contracts::ChunkPos chunk) { return ctx.chunk_generation(chunk).has_value(); },
-                                  [&](BlockPos p) { return ctx.block(p); }, [&](BlockPos p) { return ctx.biome_at(p); }};
-    const auto made = ctx.random_draws([&](LevelRandom& random) {
+                                  [&](BlockPos p) {
+                                      // Outside the build height there is room; `ctx.block` reads as unloaded there.
+                                      return ctx.world().contains_y(p.y) ? ctx.block(p) : blocks::air();
+                                  }, [&](BlockPos p) { return ctx.biome_at(p); }};
+    auto made = ctx.random_draws([&](LevelRandom& random) {
         return generator->feature(ctx.dimension(), "minecraft:" + std::string(id), pos, window, random);
     });
     if (!made) return false;
+    std::erase_if(made->blocks, [&](const GrownBlock& b) {
+        return !ctx.world().contains_y(b.pos.y) || ctx.block(b.pos).is_unloaded();
+    });
     for (const auto& b : made->blocks) {
-        if (!ctx.world().contains_y(b.pos.y) || ctx.block(b.pos).is_unloaded()) continue;
-        set_block_quiet(ctx, b.pos, b.state);
+        if (tree) put(ctx, b.pos, is_leaves(b.state) ? with(b.state, "distance", "7") : b.state);
+        else set_block_quiet(ctx, b.pos, b.state);
         if (!b.object) continue;
         if (!ctx.block_entity(b.pos)) ctx.create_block_entity(b.pos, b.state.type());
         if (auto* entity = ctx.block_entity(b.pos)) *entity = *b.object;
     }
+    if (!tree || made->blocks.empty()) return true;
+    number_leaves(ctx, made->blocks);
+    std::set<std::array<int, 3>> shape;
+    for (const auto& b : made->blocks) shape.insert({b.pos.x, b.pos.y, b.pos.z});
+    for (const auto& b : made->blocks)
+        for (const auto d : contracts::all_directions) {
+            const auto beside = b.pos.relative(d);
+            if (shape.contains({beside.x, beside.y, beside.z})) continue;
+            notify_shape(ctx, b.pos, beside);
+            notify_shape(ctx, beside, b.pos);
+        }
     return true;
 }
 
@@ -121,7 +224,7 @@ std::optional<bool> fungus_bone_meal(RuleContext& ctx, BlockPos pos, BlockState 
     const auto n = name_of(s);
     if (n.ends_with("_mushroom")) {
         if (static_cast<double>(ctx.random_float()) < 0.4)
-            (void)make(ctx, n == "brown_mushroom" ? "huge_brown_mushroom" : "huge_red_mushroom", pos, std::array{pos});
+            (void)make(ctx, n == "brown_mushroom" ? "huge_brown_mushroom" : "huge_red_mushroom", pos, std::array{pos}, false);
         return true;
     }
     const bool crimson = n == "crimson_fungus";

@@ -51,9 +51,12 @@ void materials(Tree& t, Materials& table) {
     }
 }
 
+} // namespace
+
 // Decorators walk a layer in the order of a hash table with chained
 // buckets, not in the order of placement. Fitted to the vines of swamp trees
-// in frozen official worlds whose trunk and leaves already matched.
+// in frozen official worlds whose trunk and leaves already matched. The plants
+// of a moss patch follow the same order (meal_moss, recorded).
 void scatter(std::vector<Site>& cells) {
     std::uint32_t buckets = 16;
     while (cells.size() * 4 > buckets * std::size_t{3}) buckets *= 2;
@@ -64,8 +67,6 @@ void scatter(std::vector<Site>& cells) {
     };
     std::ranges::stable_sort(cells, {}, bucket);
 }
-
-} // namespace
 
 bool Growth::open(Site p) const {
     if (!view.inside(p)) return false;

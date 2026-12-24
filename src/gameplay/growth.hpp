@@ -70,7 +70,7 @@ void carpet_shape_update(RuleContext& ctx, BlockPos pos, BlockState s);
 // Makes the configured feature `id` (without its namespace) at `pos` from the
 // level's random and puts its blocks in the world; false when it finds no
 // room, reaches a column that is not loaded, or the world has no generator.
-bool grow_feature(RuleContext& ctx, std::string_view id, BlockPos pos);
+bool grow_feature(RuleContext& ctx, std::string_view id, BlockPos pos, bool tree = false);
 void grow_tree(RuleContext& ctx, BlockPos pos, BlockState s);
 bool fungus(BlockState s);
 std::optional<bool> fungus_bone_meal(RuleContext& ctx, BlockPos pos, BlockState s);

@@ -853,6 +853,8 @@ void tick_cauldron(RuleContext& ctx, BlockPos pos, BlockState s);
 void spawn_falling_block(RuleContext& ctx, BlockPos pos, BlockState s, BlockState replacement = blocks::air());
 // Leaves' distance and decay (leaves.cpp).
 bool is_leaves(BlockState s);
+// Steps from a leaf to a log as its state has them; 0 for a log, 7 for anything else.
+int leaf_distance(BlockState s);
 void leaves_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d);
 void tick_leaves(RuleContext& ctx, BlockPos pos, BlockState s);
 void leaves_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
