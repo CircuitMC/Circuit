@@ -941,6 +941,9 @@ enum class TraceKind : std::uint16_t {
     // the UUID of the attacker or zero. The blast of a bed or a respawn anchor
     // records bad_respawn_point, whose source is the block at pos.
     command_wound = 721,
+    // A creature makes the sound of its kind at the start of its turn. pos =
+    // its feet, a = creature, b/c = mob_voice::place and mob_voice::tone.
+    mob_voice = 722,
 };
 
 // In the low word of animal_arrow_sound.c only a magic or environment

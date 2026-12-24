@@ -2,6 +2,7 @@
 #include "catalyst.hpp"
 #include "animal_attacker.hpp"
 #include "animal_resistance.hpp"
+#include "creature_targets.hpp"
 #include "endermite.hpp"
 #include "animal_impact.hpp"
 #include "fall.hpp"
@@ -136,9 +137,11 @@ bool hit_endermite(RuleContext& ctx, const Entity& target, const Entity& project
         if (player && player->avatar && survival_like(player->avatar->game_mode) &&
             player->avatar->dimension == ctx.dimension() && !player->avatar->living.dead) {
             m.activity.target = owner;
+            m.activity.victim = {};
             m.activity.unseen = m.activity.search_delay = m.activity.waypoint = 0;
         }
     }
+    if (owner == contracts::PlayerKey{} && !blast.radial) targets::provoke(ctx, body, projectile);
     note_hostile_hit(m.activity, loss);
     remember_impact(body, amount);
     if (live) remember_attacker(body, owner, ctx.bundle());
@@ -194,7 +197,9 @@ void run_endermite(RuleContext& ctx, EntityId id, Entity& e) {
         remove(RemovalReason::despawned);
         return;
     }
-    if (const auto distance = walk_hostile(ctx, id, profile, alive)) land_endermite(ctx, id, *distance);
+    std::optional<Vec3> prey;
+    if (alive) prey = targets::hunt(ctx, *ctx.entity(id), profile);
+    if (const auto distance = walk_hostile(ctx, id, profile, alive, prey)) land_endermite(ctx, id, *distance);
 }
 
 } // namespace circuit::gameplay::detail

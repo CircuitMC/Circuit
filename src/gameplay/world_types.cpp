@@ -11,6 +11,7 @@
 #include "boat.hpp"
 #include "growth.hpp"
 #include "internal.hpp"
+#include "attack_pace.hpp"
 #include "tripwire.hpp"
 #include "item_wear.hpp"
 #include <circuit/gameplay/block_registry.hpp>
@@ -678,6 +679,11 @@ std::string text(const Entity& e) {
                        e.piston_push.x, e.piston_push.y, e.piston_push.z, fields.yaw, fields.flipped, e.fall_distance, fields.experience, fields.orbs,
                        e.seeded, e.own_random, fields.item_rotation.yaw, fields.item_rotation.pitch);
     if (fields.lit_by != entity::Uuid{}) result += " lit_by=" + fields.lit_by.text();
+    if (e.voice) result += std::format(" voice={}", e.voice);
+    for (const auto* a : {fields.zombie ? &fields.zombie->activity : nullptr, fields.skeleton ? &fields.skeleton->activity : nullptr,
+                          fields.endermite ? &fields.endermite->activity : nullptr, fields.spider ? &fields.spider->activity : nullptr,
+                          fields.creeper ? &fields.creeper->activity : nullptr})
+        if (a && a->victim != entity::Uuid{}) result += std::format(" victim={:016x}{:016x}", a->victim.high, a->victim.low);
     if (fields.hull.present()) {
         const auto& b = fields.hull;
         result += std::format(" boat={} flags={}{}{}{}{}{}", b.pitch, b.invulnerable, b.silent,
@@ -2217,6 +2223,9 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(a.search_delay);
                 h.add(a.waypoint);
                 h.add(a.arrow_fire);
+                if (a.victim != entity::Uuid{}) {
+                    h.add(0x76696374696dULL); h.add(a.victim.high); h.add(a.victim.low);
+                }
             };
             if (const auto& f = fields.fishing) {
                 h.add(0x4669736801ULL);
@@ -2632,6 +2641,7 @@ std::uint64_t digest(const WorldDump& d) {
             h.add(fields.in_ground); h.add(static_cast<std::uint32_t>(fields.life)); h.add(static_cast<std::uint32_t>(fields.fire));
             h.add(fields.variant); h.add(fields.status); h.add(contracts::double_bits(fields.last_dy)); h.add(fields.in_water);
             h.add(e.piston_tick); h.add(e.piston_push);
+            if (e.voice) { h.add(0x766f696365ULL); h.add(e.voice); }
             if (e.in_transit()) {
                 h.add(UINT64_MAX); h.add(0x47415454); h.add(e.gateway_wait);
                 if (e.gateway_cell) h.add(*e.gateway_cell);
@@ -3880,14 +3890,14 @@ bool AreaCloudPayload::valid() const noexcept {
     return true;
 }
 
-bool HostileMobPayload::valid_body(float maximum) const noexcept {
+bool HostileMobPayload::valid_body(float maximum, std::uint8_t pace) const noexcept {
     if (!(health >= 0.f && health <= maximum) || std::signbit(health) ||
         !std::isfinite(yaw) || !std::isfinite(head_yaw) || !(std::abs(pitch) <= 90.f) ||
         (follow_bonus && !std::isfinite(*follow_bonus))) return false;
     if (hurt_time > 10 || death_time >= 20 || (death_time && health) ||
         player_credit > player_credit_ticks || (player_credit && !health) ||
-        !activity.valid(std::numeric_limits<float>::max(), protected_hit())) return false;
-    return !no_ai || (activity.target == contracts::PlayerKey{} && !activity.attack_delay && !activity.search_delay);
+        !activity.valid(std::numeric_limits<float>::max(), protected_hit(), pace)) return false;
+    return !no_ai || (!activity.hunting() && !activity.attack_delay && !activity.search_delay);
 }
 
 bool AirborneAttack::valid(EntityKind kind, bool no_ai) const noexcept {
@@ -3917,7 +3927,7 @@ bool GroundMobPayload::valid(EntityKind kind) const noexcept {
     const bool chasing = activity.target != contracts::PlayerKey{};
     const bool hunting = victim != entity::Uuid{};
     const bool angry = angry_at != contracts::PlayerKey{};
-    if (hunting && (no_ai || chasing)) return false;
+    if ((hunting && (no_ai || chasing)) || activity.victim != entity::Uuid{}) return false;
     if (equipped_kind(kind)) {
         if ((kind == EntityKind::piglin || kind == EntityKind::piglin_brute) ?
             angry != (anger_time != 0) : angry || anger_time) return false;
@@ -3931,7 +3941,7 @@ bool GroundMobPayload::valid(EntityKind kind) const noexcept {
         const auto& a = equipped();
         const auto type = ground_species(kind);
         const auto limit = (kind == EntityKind::horse || pack_kind(kind)) && health == 53.f ? 53.f : a.profile.maximum(type);
-        return a.valid(type) && valid_body(limit) && !(a.cooled && activity.arrow_fire) &&
+        return a.valid(type) && valid_body(limit, detail::attack_interval(kind)) && !(a.cooled && activity.arrow_fire) &&
                (!a.restored_hurt || (health > 0.f && !hurt_time));
     }
     if (kind == EntityKind::villager) {
@@ -5780,7 +5790,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         const auto& profile = s.loadout.get();
         if (profile.reinforcements) return "skeleton reinforcements";
         if ((s.draw || s.shot_delay || s.sight_ticks) &&
-            (s.no_ai || !s.health || s.activity.target == contracts::PlayerKey{} || s.draw > 20 ||
+            (s.no_ai || !s.health || !s.activity.hunting() || s.draw > 20 ||
              (s.draw && s.shot_delay) || s.sight_ticks > 20 || (s.sight_ticks && s.activity.unseen) ||
              (profile.equipment[0].item != items::bow && profile.equipment[1].item != items::bow)))
             return "skeleton ranged attack";
@@ -5811,7 +5821,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
         if (z.in_water_time < -1 || z.conversion_time < -1) return "zombie water clock";
         if (!z.activity.valid(20.f, z.hurt_time)) return "zombie activity";
         if ((z.throw_delay || z.sight_ticks) &&
-            (e.kind != EntityKind::drowned || z.no_ai || !z.health || z.activity.target == contracts::PlayerKey{} ||
+            (e.kind != EntityKind::drowned || z.no_ai || !z.health || !z.activity.hunting() ||
              z.throw_delay > 40 || z.sight_ticks > 5 || (z.sight_ticks && z.activity.unseen) ||
              z.loadout.get().equipment[0].item != items::trident))
             return "drowned ranged attack";

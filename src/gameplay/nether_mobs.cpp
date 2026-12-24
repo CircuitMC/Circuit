@@ -94,15 +94,15 @@ bool hostile(const Entity& actor, const PlayerInventory& player) {
 }
 
 bool prey(const Entity& e, const Entity& other) {
-    if (other.kind == EntityKind::armor_stand || other.kind == EntityKind::creeper) return false;
+    if (other.kind == EntityKind::armor_stand) return false;
     const auto& m = e.mob();
     const auto& a = m.equipped();
     if (e.kind == EntityKind::zoglin) {
-        if (other.kind == EntityKind::zoglin) return false;
-        return !other.fish_family() && animal::accepts_arrow(other);
+        return other.kind != EntityKind::zoglin && other.kind != EntityKind::creeper && other.kind != EntityKind::vex &&
+               animal::accepts_arrow(other);
     }
     if (a.flee || a.admire || (pig(e.kind) && a.profile.young())) return false;
-    if (m.victim == other.uuid && other.uses_mob_payload()) return other.mob().health > 0;
+    if (m.victim == other.uuid) return animal::accepts_arrow(other);
     if (!pig(e.kind)) return false;
     if (other.kind == EntityKind::wither_skeleton) return other.undead().health > 0;
     if (other.kind != EntityKind::hoglin || e.kind == EntityKind::piglin_brute || a.hunting_delay ||

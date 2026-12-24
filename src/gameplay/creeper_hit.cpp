@@ -8,6 +8,7 @@
 #include "shell.hpp"
 #include "nether_mobs.hpp"
 #include "stand.hpp"
+#include "creature_targets.hpp"
 #include "creeper_hit.hpp"
 #include <circuit/gameplay/items.hpp>
 #include "mount.hpp"
@@ -270,6 +271,7 @@ bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
         remember_attacker(body, owner, ctx.bundle());
         if (body.spider_family() && c.health && !c.no_ai) {
             c.activity.target = owner;
+            c.activity.victim = {};
             c.activity.unseen = c.activity.search_delay = c.activity.waypoint = 0;
         }
     }
@@ -316,18 +318,11 @@ bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
                     body.mob().warden.edit().sonic_cooldown = 200;
                 }
             }
-        } else if (body.kind != EntityKind::cat && !peaceful_equipped(body.kind) &&
-                   projectile && projectile->uses_mob_payload() &&
-                   projectile->uuid != entity::Uuid{}) {
-            if (body.kind == EntityKind::enderman) {
-                enderman::disengage(body.mob());
-                body.mob().enderman.aggressive = true;
-            }
-            if (nether::pig(body.kind)) nether::hunt(body, *projectile);
-            body.mob().victim = projectile->uuid;
-            c.activity.target = {};
-            c.activity.unseen = c.activity.search_delay = c.activity.waypoint = 0;
+        } else if (projectile && !player && (!blast.radial || projectile->uses_mob_payload())) {
+            targets::provoke(ctx, body, *projectile);
         }
+    } else if (projectile && !player && !blast.radial) {
+        targets::provoke(ctx, body, *projectile);
     }
     bool archer{}, pierced{};
     if (projectile && !blast.radial && projectile->kind != EntityKind::creeper) {

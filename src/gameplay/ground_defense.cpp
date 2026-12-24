@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "nether_mobs.hpp"
 #include "raiders.hpp"
+#include "cow_breeding.hpp"
+#include "marine.hpp"
+#include "attack_pace.hpp"
 #include "team_rules.hpp"
 #include "enderman_attention.hpp"
 #include "hostile.hpp"
@@ -24,6 +27,9 @@ bool candidate(const Entity& hunter, const Entity& target) {
     if (hunter.kind == EntityKind::iron_golem && raid_actor(target.kind)) return target.mob().health > 0.f;
     if (nether::fighter(hunter.kind)) return nether::prey(hunter, target);
     if (hunter.kind == EntityKind::iron_golem && nether::fighter(target.kind)) return target.mob().health > 0;
+    // The one that hurt it, whatever kind it is.
+    if (hunter.mob().victim == target.uuid && (hunter.kind == EntityKind::silverfish || hunter.kind == EntityKind::blaze ||
+        hunter.kind == EntityKind::witch || hunter.kind == EntityKind::enderman)) return animal::accepts_arrow(target);
     if (hunter.kind == EntityKind::enderman)
         return target.kind == EntityKind::endermite ? target.endermite().health > 0 :
                hunter.mob().victim == target.uuid && target.kind == EntityKind::iron_golem && target.mob().health > 0;
@@ -49,8 +55,8 @@ void strike(RuleContext& ctx, Entity& source, const Entity& other, float base) {
                         source.kind == EntityKind::blaze ? TraceKind::blaze_attack :
                         source.kind == EntityKind::enderman ? TraceKind::enderman_attack : TraceKind::silverfish_attack;
     const auto damage = melee_strength(ctx, source, base);
-    source.mob().activity.attack_delay = nether::boar(source.kind) &&
-        source.mob().equipped().profile.young() ? 15 : 20;
+    source.mob().activity.attack_delay = attack_interval(source.kind,
+        nether::boar(source.kind) && source.mob().equipped().profile.young());
     ctx.record(attack, origin, source.id.value);
     if (!(damage > 0)) return;
     // The source and location must survive a lethal hit adding drops.
@@ -64,7 +70,7 @@ void strike(RuleContext& ctx, Entity& source, const Entity& other, float base) {
     else if (other.kind == EntityKind::endermite)
         (void)hit_endermite(ctx, other, actor, {}, other.position, damage);
     else
-        (void)hit_hostile_mob(ctx, other, actor, {}, other.position, damage);
+        (void)marine::bite(ctx, actor, other, damage);
 }
 
 } // namespace

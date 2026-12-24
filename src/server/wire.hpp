@@ -415,7 +415,6 @@ public:
         std::span<const contracts::DimensionId> dimensions{contracts::level_order.data(), 1};
         contracts::DimensionId dimension{contracts::DimensionId::overworld};
         std::int32_t sea_level{-63};
-        bool hardcore{};
         bool flat{true};
         std::int32_t portal_cooldown{};
         std::uint8_t keep_data{}; // Respawn only. Bit 0 keeps attributes, bit 1 keeps entity data.

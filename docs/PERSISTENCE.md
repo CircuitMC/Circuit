@@ -992,7 +992,11 @@ Marker 302 selects the place of an entity among the others of its section, which
 
 Marker 314 selects who lit primed TNT: the UUID of a player or creature after its fuse, zero for nobody. A world saved before the marker opens with TNT that nobody lit. Anvil keeps the same UUID as `owner`.
 
-All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 304, 303, 302, 314, 301, 299, 298, 297, 295, 294.
+Marker 306 selects the creature that an undead, a spider, a creeper or an endermite is after in place of a player: a flag for each of them, followed by the UUID of the target when there is one. Such a creature never has a player and a creature as targets together. The other hostile creatures always had their target in their own record.
+
+Marker 307 selects the clock of the sounds creatures make by themselves: for every entity the tick from which the chance of a sound grows, as a variable-length integer, or zero while the clock has not started. A world saved before the marker opens with clocks that start on the next turn. Per entity the clock comes before the target of marker 306.
+
+All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 304, 303, 302, 314, 307, 306, 301, 299, 298, 297, 295, 294.
 
 Replay tag 309 sets these rules and has the same fields. It is valid only in the overworld. When its first byte is 2 instead of a flag, it holds the use of an item by a player whom the spawn protection binds: a flag for a fish bucket, the x and z of the protected square's center and its radius as signed 32-bit numbers, then the fields of tag 67.
 

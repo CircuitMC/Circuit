@@ -14,6 +14,7 @@ inline void restart_entity_clock(Entity& e, const contracts::VersionBundle& bund
     auto source = e.animal_attacker();
     const auto age = e.tick_count;
     e.tick_count = 0;
+    e.voice = 0;
     if (e.kind == EntityKind::pig && e.animal().pig.read().boost) {
         auto& ride = e.animal().pig.edit();
         ride.boost = ride.remaining = 0;

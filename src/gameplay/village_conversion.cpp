@@ -162,43 +162,9 @@ void attacked(Entity& victim, PlayerKey attacker) {
     gossip(v, attacker, GossipType::minor_negative, 25);
 }
 
-std::optional<Vec3> hunt(RuleContext& ctx, Entity& source, double reach, float damage) {
-    if (!source.zombie_family() || source.kind == EntityKind::zombified_piglin || source.zombie().no_ai ||
-        source.zombie().activity.target != PlayerKey{} || source.zombie().health <= 0 ||
-        ctx.vehicle_of(source.id).value) return {};
-    auto& zombie = source.zombie();
-    const auto box = entity_box(source);
-    const auto feet = source.position;
-    const Vec3 eye{feet.x, feet.y + zombie.eyes(), feet.z};
-    const Entity* prey{};
-    double best = reach * reach;
-    for (const auto id : villagers_intersecting(ctx, box.inflate(reach, 8., reach))) {
-        const auto* other = ctx.peek_entity(id);
-        if (!other || other->mob().health <= 0 ||
-            team_rules::allied(ctx, source.uuid, other->uuid)) continue;
-        const auto at = other->position;
-        const double x = at.x - feet.x, y = at.y - feet.y, z = at.z - feet.z;
-        const auto d = x*x + y*y + z*z;
-        if (d > best || (prey && d == best && id > prey->id)) continue;
-        const auto height = entity_eye_height(*other);
-        if (!height || first_block(ctx, eye, {at.x, at.y + *height, at.z}, RayPurpose::item)) continue;
-        best = d;
-        prey = other;
-    }
-    if (!prey) return {};
-    const auto goal = prey->position;
-    zombie.aggressive = true;
-    if (!box.inflate(.8, 0., .8).intersects(entity_box(*prey))) return goal;
-    if (zombie.activity.attack_delay) return goal;
-    zombie.activity.attack_delay = 20;
-    const auto target = prey->id;
-    const auto points = melee_strength(ctx, source, damage);
-    const Entity attacker = source;
-    if (!(points > 0) || !hit_hostile_mob(ctx, *prey, attacker, {}, goal, points)) return goal;
-    auto* victim = ctx.entity(target);
-    if (!victim || victim->kind != EntityKind::villager || victim->mob().health > 0.f) return goal;
-    if (ctx.difficulty() == 3 || (ctx.difficulty() == 2 && ctx.random_float() < .5f))
-        convert(ctx, *victim, false);
-    return {};
+void infect(RuleContext& ctx, EntityId id) {
+    auto* victim = ctx.entity(id);
+    if (!victim || victim->kind != EntityKind::villager || victim->mob().health > 0.f) return;
+    if (ctx.difficulty() == 3 || (ctx.difficulty() == 2 && ctx.random_float() < .5f)) convert(ctx, *victim, false);
 }
 } // namespace circuit::gameplay::detail::village

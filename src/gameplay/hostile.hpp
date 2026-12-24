@@ -36,6 +36,15 @@ struct HostileProfile {
 // result reports a landing to the creature's own damage resolver.
 [[nodiscard]] std::optional<double> walk_hostile(RuleContext&, EntityId, HostileProfile, bool alive,
                                                   std::optional<contracts::Vec3> prey = {});
+// Turns the head from the eyes toward a point.
+void face(Entity&, contracts::Vec3 eyes, contracts::Vec3 at);
+// The clocks of a bow or a trident in the hands of an undead: a tick with
+// the target at `at` in sight, one without sight, and the end of the target.
+// True means that the creature fights from a distance. A shot appends an
+// entity and invalidates references into the table.
+[[nodiscard]] bool aim_weapon(RuleContext&, Entity&, contracts::Vec3 at, double height);
+void lose_aim(Entity&);
+void lower_weapon(Entity&);
 // Only a position survives the local target search. Damage can append
 // drops, invalidating the target and the attacker references.
 [[nodiscard]] std::optional<contracts::Vec3> hunt_ground_mob(RuleContext&, Entity&, HostileProfile);

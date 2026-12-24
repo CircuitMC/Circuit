@@ -89,6 +89,7 @@ void provoke_undead(Entity& e, contracts::PlayerKey player) {
     }
     auto& a = e.undead().activity;
     a.target = player;
+    a.victim = {};
     a.unseen = a.search_delay = a.waypoint = 0;
 }
 

@@ -1156,6 +1156,7 @@ void commit_group(RuleContext& ctx, const PlayerInventory& attacker, std::uint64
                 if (e.after && !active.hostile_mob().no_ai && survival_like(actor.game_mode)) {
                     auto& ai = active.hostile_mob().activity;
                     ai.target = attacker.player;
+                    ai.victim = {};
                     ai.unseen = ai.search_delay = ai.waypoint = 0;
                 }
             } else if (v.body.fish_family()) {
@@ -1166,6 +1167,7 @@ void commit_group(RuleContext& ctx, const PlayerInventory& attacker, std::uint64
                 if (e.after && !active.endermite().traits.no_ai && survival_like(actor.game_mode)) {
                     auto& a = active.endermite().activity;
                     a.target = attacker.player;
+                    a.victim = {};
                     a.unseen = a.search_delay = a.waypoint = 0;
                 }
             } else {

@@ -42,6 +42,7 @@
 #include "precipitation.hpp"
 #include "animal_attacker.hpp"
 #include "animal_environment.hpp"
+#include "creature_targets.hpp"
 #include "creeper_hit.hpp"
 #include "fall.hpp"
 #include "hostile.hpp"
@@ -175,9 +176,13 @@ void decide(RuleContext& ctx, Entity& body) {
     const auto& a = c.activity;
     const bool inflating = c.swell_dir > 0;
     c.swell_dir = -1;
-    if (!a.unseen && a.target != contracts::PlayerKey{}) {
-        if (const auto target = ctx.presence_of(a.target)) {
-            const auto p = target->position;
+    if (!a.unseen && a.hunting()) {
+        std::optional<contracts::Vec3> at;
+        if (a.victim != entity::Uuid{}) {
+            if (const auto* target = ctx.find_leash_holder(a.victim)) at = target->position;
+        } else if (const auto target = ctx.presence_of(a.target)) at = target->position;
+        if (at) {
+            const auto p = *at;
             const auto x = p.x - body.position.x, y = p.y - body.position.y, z = p.z - body.position.z;
             const double squared = x * x + y * y + z * z;
             if (squared < 9. || (inflating && squared <= 49.)) c.swell_dir = 1;
@@ -496,9 +501,12 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
             remove(RemovalReason::despawned);
             return;
         }
+        if (kind == EntityKind::creeper || ctx.peek_entity(id)->spider_family())
+            prey = targets::hunt(ctx, *ctx.entity(id), profile);
         if (kind == EntityKind::creeper) {
-            decide(ctx, body);
-            if (!profile.no_ai && body.creeper().swell_dir < 0) prey = avoid_predator(ctx, body);
+            decide(ctx, *ctx.entity(id));
+            if (!profile.no_ai && ctx.entity(id)->creeper().swell_dir < 0)
+                if (const auto away = avoid_predator(ctx, *ctx.entity(id))) prey = away;
         }
         if (ctx.peek_entity(id)->spider_family() && !profile.no_ai) {
             if (auto avoid = avoid_predator(ctx,*ctx.entity(id))) {
