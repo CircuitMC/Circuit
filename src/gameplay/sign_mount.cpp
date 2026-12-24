@@ -79,8 +79,9 @@ std::optional<BlockState> mount(RuleContext& ctx, BlockPos pos, BlockState initi
     if (!block) return std::nullopt;
     // Select the horizontal normal perpendicular to the support, facing the player.
     const auto yaw = std::remainder(use.yaw, 360.f);
-    const auto facing = axis_x(side) ? (std::abs(yaw) < 90.f ? "north" : "south")
-                                     : (yaw > 0.f && yaw < 180.f ? "east" : "west");
+    // Looking straight along the support's normal, it turns to the left (placement/official_items).
+    const auto facing = axis_x(side) ? (yaw >= -90.f && yaw < 90.f ? "north" : "south")
+                                     : (yaw >= 0.f && yaw < 180.f ? "east" : "west");
     return state(*block, {{"facing", facing}, {"waterlogged", wet}});
 }
 
