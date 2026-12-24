@@ -3,6 +3,7 @@
 #include "biome_source.hpp"
 #include "feature_order.hpp"
 #include <circuit/gameplay/decoration_random.hpp>
+#include <circuit/gameplay/growth.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include <array>
 #include <bitset>
@@ -31,8 +32,12 @@ using Schedule = std::array<FeatureSchedule, 11>;
 struct Stream {
     gameplay::RandomSequence source;
     std::optional<double> other{};
-    int below(int limit) { return static_cast<int>(gameplay::decoration::draw(source, limit)); }
-    float unit() { return source.next_float(); }
+    // A feature grown in a live world draws from its level instead.
+    gameplay::LevelRandom* level{};
+    int below(int limit) {
+        return level ? level->next_int(limit) : static_cast<int>(gameplay::decoration::draw(source, limit));
+    }
+    float unit() { return level ? level->next_float() : source.next_float(); }
     int difference(int radius) {
         const int first = below(radius + 1);
         return first - below(radius + 1);
@@ -102,6 +107,10 @@ class Window {
     std::array<Tile, 9> tiles_{};
     Edits changes_{};
     int remaining_{1 << 20};
+    // A live world: cells come one by one from the caller.
+    std::function<Slot(Site)> live_;
+    std::map<std::array<int, 3>, Slot> touched_;
+    Slot& slot(Site site);
     int tile(Chunk pos) const;
     int cell(Site site) const;
     Terrain::Cells& column(Chunk pos, int index);
@@ -110,6 +119,9 @@ public:
     Chunk source;
     Window(const Program& program, Chunk center) : plan(program), source(center) {}
     Window(const Program& program, Chunk center, Terrain::Cells initial);
+    // `live` may extend the program's materials, whose storage must not move.
+    Window(const Program& program, Chunk center, std::function<Slot(Site)> live)
+        : live_(std::move(live)), plan(program), source(center) {}
     void consume();
     [[nodiscard]] bool inside(Site site) const;
     [[nodiscard]] Slot get(Site site);
@@ -199,6 +211,10 @@ struct Compiler {
 // is known. Resolve every reference before installing the pass.
 [[nodiscard]] Program prepare_features(const contracts::VersionBundle&, const Terrain::Handle& ground,
                                        const BiomeMap&, std::uint64_t seed);
+// A configured feature for live growth, such as a sapling's tree. Throws
+// std::invalid_argument when the packs lack it or Circuit cannot place it.
+[[nodiscard]] gameplay::Growth compile_growth(const contracts::VersionBundle&, const data::DataPacks&,
+                                              const std::string& id);
 [[nodiscard]] Terrain::Handle apply_features(const contracts::VersionBundle&, Terrain::Handle, Program);
 // `cached` is `source`, the undecorated terrain, with a column cache.
 struct Undecorated { Terrain::Handle source, cached; };

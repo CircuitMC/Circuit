@@ -130,12 +130,17 @@ Terrain::Cells& Window::column(Chunk pos, int index) {
     return cells;
 }
 
-Slot Window::get(Site pos) {
+Slot& Window::slot(Site pos) {
+    if (live_) {
+        const std::array key{pos.x, pos.y, pos.z};
+        const auto known = touched_.find(key);
+        return known != touched_.end() ? known->second : touched_.emplace(key, live_(pos)).first->second;
+    }
     const auto chunk = contracts::chunk_of(pos);
-    const int i = tile(chunk);
-    if (!plan.shape.contains_y(pos.y) || i < 0) return 0;
-    return column(chunk, i)[cell(pos)];
+    return column(chunk, tile(chunk))[cell(pos)];
 }
+
+Slot Window::get(Site pos) { return inside(pos) ? slot(pos) : Slot{0}; }
 
 const Material& Window::at(Site pos) { return plan.materials[get(pos)]; }
 
@@ -144,7 +149,7 @@ bool Window::put(Site pos, Slot slot, bool fluid) {
     const int i = tile(chunk);
     if (i < 0 || !plan.shape.contains_y(pos.y)) return false;
     const int offset = cell(pos);
-    auto& current = column(chunk, i)[offset];
+    auto& current = this->slot(pos);
     if (current == slot && !fluid) return false;
     consume();
     current = slot;
@@ -158,7 +163,7 @@ bool Window::stamp(Site pos, Slot slot) {
     const int i = tile(chunk);
     const int offset = cell(pos);
     consume();
-    column(chunk, i)[offset] = slot;
+    this->slot(pos) = slot;
     changes_[i].push_back({offset, slot, Change::structural});
     return true;
 }
@@ -182,7 +187,7 @@ bool Window::install(Site pos, Slot slot, gameplay::BlockEntity value) {
     const auto chunk = contracts::chunk_of(pos);
     const int index = tile(chunk);
     const int offset = cell(pos);
-    column(chunk, index)[offset] = slot;
+    this->slot(pos) = slot;
     changes_[index].push_back({offset, slot, static_cast<std::uint16_t>(2 + changes_.objects.size())});
     changes_.objects.emplace_back(std::make_shared<const gameplay::BlockEntity>(std::move(value)));
     return true;
@@ -192,6 +197,16 @@ int Window::top(Site pos, Surface surface) {
     const auto chunk = contracts::chunk_of(pos);
     const int i = tile(chunk);
     if (i < 0) return plan.shape.min_y;
+    if (live_) {
+        const bool floor = surface == Surface::ocean || surface == Surface::initial_ocean;
+        const bool any = surface == Surface::world || surface == Surface::initial_world;
+        for (int y = plan.shape.min_y + plan.shape.height; y > plan.shape.min_y; --y) {
+            const auto& m = at({pos.x, y - 1, pos.z});
+            if (!m.air && (any || (floor ? m.solid : (m.solid || m.fluid()) && (surface == Surface::motion || !m.leaves))))
+                return y;
+        }
+        return plan.shape.min_y;
+    }
     const bool initial = surface == Surface::initial_world || surface == Surface::initial_ocean;
     if (initial && plan.ground) {
         auto& cells = tiles_[i].initial;
