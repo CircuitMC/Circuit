@@ -155,4 +155,14 @@ bool file_name(std::string_view name) noexcept {
         path.remove_prefix(slash + 1);
     }
 }
+
+bool short_name(std::string_view name) noexcept {
+    constexpr std::size_t longest = 255;
+    std::size_t part{};
+    for (const char c : name) {
+        part = c == ':' || c == '/' ? 0 : part + 1;
+        if (part > longest) return false;
+    }
+    return part + 4 <= longest;
+}
 } // namespace circuit::contracts::editor

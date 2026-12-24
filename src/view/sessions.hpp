@@ -686,6 +686,8 @@ private:
     [[nodiscard]] bool chats_too_much(const Player& player) const;
     // Room for component or text payloads in the next tick's log record.
     [[nodiscard]] bool reserve_payload(std::size_t bytes, std::size_t copies = 1);
+    // The fields and the structure file of an edit, as the log holds them.
+    [[nodiscard]] bool reserve_edit(const contracts::EditEditor&);
     [[nodiscard]] bool may_show(Client&, std::size_t bytes);
     // Sends one slot or the carried stack (slot `player_slots` of window 0).
     // False when its components have to wait for a later turn.
@@ -925,6 +927,9 @@ private:
     std::map<net::ConnId, Client> clients_;
     Client::Turn turn_{}; // sum over all clients
     std::size_t payload_{}; // admitted since the last world tick
+    // Structure files read since then by their names, also those not found.
+    static constexpr std::size_t max_offers = 64;
+    std::map<std::string, contracts::editor::TemplateHandle, std::less<>> offers_{};
     std::deque<std::pair<contracts::DimensionId, std::vector<contracts::CommandBody>>> releases_;
     std::set<net::ConnId> moved_;
     std::map<net::ConnId, std::set<net::ConnId>> followers_;
@@ -1213,6 +1218,7 @@ private:
         std::map<Cell, contracts::Blob> banners;
         std::map<Cell, std::optional<entity::Uuid>> conduits;
         std::map<Cell, contracts::trial::Record> trials;
+        std::map<Cell, contracts::editor::Record> editors;
         std::map<Cell, contracts::Brushable> excavations;
         std::map<Cell, std::vector<contracts::ItemStack>> campfires;
         std::map<contracts::PlayerKey, runtime::SpinVitals> spin_vitals;

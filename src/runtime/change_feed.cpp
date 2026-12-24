@@ -4,6 +4,7 @@
 #include "projection.hpp"
 #include "../gameplay/mount.hpp"
 #include <circuit/gameplay/campfire.hpp>
+#include <circuit/gameplay/editor_cell.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/contracts/bundle_use.hpp>
 #include <algorithm>
@@ -571,6 +572,11 @@ CommandPrefix capture_command_prefix(contracts::Tick target, std::uint64_t first
                        !result.trials.contains(cell)) {
                 const auto* be = block_entity(cell.first, cell.second);
                 if (be && be->trial) result.trials.emplace(cell, be->trial);
+            } else if ((event.kind == contracts::TraceKind::editor_update ||
+                        (state && gameplay::editor_cell::kind(*state) != gameplay::editor_cell::Kind::none)) &&
+                       !result.editors.contains(cell)) {
+                const auto* be = block_entity(cell.first, cell.second);
+                if (be && be->editor) result.editors.emplace(cell, be->editor);
             }
         }
         if (input && event.kind == contracts::TraceKind::command_applied) {

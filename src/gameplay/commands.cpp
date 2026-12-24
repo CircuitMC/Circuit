@@ -1035,6 +1035,8 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         !ctx.available_block_entity_order())
         return std::unexpected(ErrorCode::counter_overflow);
     if (detail::has_collision(state) && (c.free & bit) == 0) return std::unexpected(ErrorCode::occupied);
+    if (c.barred && (editor_cell::kind(state) != editor_cell::Kind::none || command_cell::mode(state)))
+        return std::unexpected(ErrorCode::not_usable);
     // A tall flower needs room for its upper half, a bed for its head.
     const auto second = detail::second_part(state, target);
     if (second) {

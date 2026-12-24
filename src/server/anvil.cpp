@@ -1612,8 +1612,11 @@ public:
         input.root.set("Entities", std::move(list));
         if (auto ok = read_entities(input); !ok) return std::unexpected(ok.error());
         if (!report().unsupported.empty()) return std::unexpected("unsupported " + report().unsupported.begin()->first);
-        if (entities_.size() != 1 || !passenger_links_.empty() || !raiding_witches_.empty())
+        if (entities_.size() != 1 || !passenger_links_.empty())
             return std::unexpected("unsupported entity");
+        // A raider keeps the number of its raid for the rules. The record of a
+        // witch has no place for it, so a witch leaves her raid.
+        raiding_witches_.clear();
         return std::move(entities_.front());
     }
 
@@ -4603,8 +4606,24 @@ private:
         if (auto ok = command_data::save(dir / "data", bundle_.data_version, world_.command_storage,
                 [](const fs::path& file, std::span<const std::byte> raw) { return write_file(file, gzip(raw)); }); !ok)
             return ok;
-        for (const auto& [name, entry] : world_.templates.entries())
-            if (auto ok = store_template_file(bundle_, dir, name, *entry.value); !ok) return ok;
+        // Redstone saves structures under names that no file can have.
+        contracts::editor::TemplateLibrary written;
+        for (const auto& [name, entry] : world_.templates.entries()) {
+            const auto skipped = [&](std::string_view reason) {
+                report_.notes.push_back(std::format("structure {} was not written: {}", name.substr(0, 80), reason));
+            };
+            if (!written.writable(name)) {
+                skipped("no file can have this name beside the others");
+                continue;
+            }
+            const auto bytes = write_template_file(bundle_, *entry.value);
+            if (!bytes) {
+                skipped(bytes.error());
+                continue;
+            }
+            if (auto ok = store_template_bytes(dir, name, *bytes); !ok) return ok;
+            written.store(name, entry.value);
+        }
         if (!world_.scores.empty()) {
             auto root = Tag::compound();
             root.set("data", score_data::write_board(world_.scores.image(), bundle_.protocol == 772));

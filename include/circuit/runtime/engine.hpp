@@ -331,6 +331,8 @@ struct CommandPrefix {
     // spawner's selection or the vault's public display.
     std::map<std::pair<contracts::DimensionId, contracts::BlockPos>, contracts::trial::Record> trials{};
     std::map<std::pair<contracts::DimensionId, contracts::BlockPos>, contracts::Brushable> excavations{};
+    // The fields of edited structure and jigsaw blocks.
+    std::map<std::pair<contracts::DimensionId, contracts::BlockPos>, contracts::editor::Record> editors{};
     bool operator==(const CommandPrefix&) const = default;
 };
 

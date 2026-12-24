@@ -27,28 +27,43 @@ using protocol::nbt::Tag;
 using protocol::nbt::TagType;
 constexpr std::size_t compressed_limit = 2 << 20, expanded_limit = 4 << 20;
 
-std::expected<Tag, std::string> read_root(std::string_view bytes) {
-    if (bytes.empty() || bytes.size() > compressed_limit) return std::unexpected("invalid template size");
-    std::vector<std::byte> data(expanded_limit + 1);
+namespace {
+std::expected<Tag, std::string> read_tree(std::string_view bytes, std::size_t compressed, std::size_t expanded, std::size_t depth) {
+    if (bytes.empty() || bytes.size() > compressed) return std::unexpected("invalid template size");
     z_stream z{};
+    if (inflateInit2(&z, MAX_WBITS + 16) != Z_OK) return std::unexpected("cannot start template decoder");
     z.next_in = reinterpret_cast<Bytef*>(const_cast<char*>(bytes.data()));
     z.avail_in = static_cast<uInt>(bytes.size());
-    z.next_out = reinterpret_cast<Bytef*>(data.data());
-    z.avail_out = static_cast<uInt>(data.size());
-    if (inflateInit2(&z, MAX_WBITS + 16) != Z_OK) return std::unexpected("cannot start template decoder");
-    const auto status = inflate(&z, Z_FINISH);
-    const auto size = z.total_out;
+    // Grows with the content, since most templates are far below the limit.
+    std::vector<std::byte> data(std::min<std::size_t>(expanded + 1, 256 << 10));
+    int status = Z_OK;
+    for (;;) {
+        z.next_out = reinterpret_cast<Bytef*>(data.data()) + z.total_out;
+        z.avail_out = static_cast<uInt>(data.size() - z.total_out);
+        status = inflate(&z, Z_NO_FLUSH);
+        if (status != Z_OK || z.avail_out || data.size() > expanded) break;
+        data.resize(std::min(expanded + 1, data.size() * 4));
+    }
+    const std::size_t size = z.total_out;
     const bool exact = z.avail_in == 0;
     inflateEnd(&z);
-    if (status != Z_STREAM_END || !exact || size > expanded_limit)
+    if (status != Z_STREAM_END || !exact || size > expanded)
         return std::unexpected("invalid or oversized gzip template");
     protocol::Reader reader(std::span<const std::byte>(data).first(size));
     std::string name;
-    auto root = protocol::nbt::read_named(reader, name, {.max_depth = 16, .max_bytes = expanded_limit,
-                                                        .reject_duplicate_keys = true});
+    auto root = protocol::nbt::read_named(reader, name, {.max_depth = depth, .max_bytes = expanded,
+                                                        .reject_duplicate_keys = true, .max_tags = max_template_tags});
     if (!root || reader.remaining() || root->type() != TagType::compound)
         return std::unexpected("invalid structure NBT");
     return std::move(*root);
+}
+} // namespace
+
+std::expected<Tag, std::string> read_root(std::string_view bytes) {
+    return read_tree(bytes, compressed_limit, expanded_limit, 16);
+}
+std::expected<Tag, std::string> read_saved_root(std::string_view bytes) {
+    return read_tree(bytes, max_template_file, max_template_file, protocol::nbt::Limits{}.max_depth);
 }
 
 bool fields(const Tag& value, std::initializer_list<std::string_view> keys) {

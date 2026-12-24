@@ -327,6 +327,12 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                         send(out.share(wire_.block_entity_data(wire_pos(cell->pos), it->second.spawner() ? 43 : 44,
                                                               data("a trial block", [&] { return trial_data(it->second, cell->state, wire_); }))));
                 }
+                if (!prefix_->editors.empty()) for (const auto* cell : cells) {
+                    const auto it = prefix_->editors.find({cell->level, cell->pos});
+                    if (it != prefix_->editors.end())
+                        send(out.share(wire_.block_entity_data(wire_pos(cell->pos), server::editor_type(it->second),
+                            data("a structure or jigsaw block", [&] { return server::editor_data(it->second, wire_.protocol()); }))));
+                }
                 if (!prefix_->conduits.empty()) for (const auto* cell : cells) {
                     const auto core = prefix_->conduits.find({cell->level, cell->pos});
                     if (core != prefix_->conduits.end())
@@ -1252,6 +1258,7 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
     }
     if (advanced) {
         payload_ = 0;
+        offers_.clear();
         // Keep this watermark across frozen publishes. A prefix can move
         // out of the queue without becoming visible in the read engine.
         settled_admission_ = commands_.next_admission();

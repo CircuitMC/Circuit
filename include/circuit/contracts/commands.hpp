@@ -770,6 +770,9 @@ struct PlayerUse {
     std::uint16_t place_item{};
     CartItem cart_item{}; // tag 165 on a rail, independent of the plain surface item
     bool trial_egg_only{}, vault_key_only{}; // tags 174 and 175, one specific interaction
+    // A creative player who may not place blocks reserved for operators
+    // (extended tag 308). In survival nobody places them.
+    bool barred{};
     bool brush_only{}; // One stroke at the current ray hit, tag 254.
     [[nodiscard]] bool block_only() const noexcept {
         return brush_only || jukebox_only || flower_pot_only || tripwire_only || decorated_pot_only ||
@@ -1938,7 +1941,8 @@ struct Command {
     }
     if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->cart_item != CartItem::standard &&
         (!use->cart_only || use->cart_item > CartItem::command)) return false;
-    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && (use->wear_stream || use->cooling || use->restricted() || use->scaffold_inside)) {
+    if (const auto* use = contracts::get_if<PlayerUse>(&body); use && (use->wear_stream || use->cooling || use->restricted() || use->scaffold_inside || use->barred)) {
+        if (use->barred && (use->restricted() || (use->spared && use->wear_stream))) return false;
         if (use->scaffold_inside && !use->scaffold_only) return false;
         if (use->launch_only + use->jukebox_only + use->flower_pot_only + use->tripwire_only +
             use->brush_only + use->decorated_pot_only + use->sponge_only + use->ring_bell_only + use->mount_bell_only +
@@ -1949,7 +1953,7 @@ struct Command {
             (use->player == PlayerKey{} || use->slot < hotbar_first || use->slot > offhand_slot))
             return false;
         const auto inside = [](float v) { return v >= 0.0f && v <= 1.0f; };
-        return level && !use->spared && use->face <= Direction::east && use->look <= Direction::east &&
+        return level && (!use->spared || use->barred) && use->face <= Direction::east && use->look <= Direction::east &&
                use->horizontal <= Direction::east && is_horizontal(use->horizontal) && use->reach <= 3 && use->free <= 3 &&
                inside(use->cursor_x) && inside(use->cursor_y) && inside(use->cursor_z) &&
                use->yaw >= -360.0f && use->yaw <= 360.0f;

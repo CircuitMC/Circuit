@@ -562,11 +562,11 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         if (creative && dig->status != 0) return;
         if (creative && permission(p) < 2 && bundle_.rules->id == portal_rules) {
             // Only an operator takes these away. The others get the block
-            // back together with its data.
+            // back, together with its data unless it is a command block.
             const auto cell = engine.block_entity(level, at);
-            if (cell && *cell && (**cell).editor) {
+            if (cell && *cell && ((**cell).editor || (**cell).program)) {
                 correct(engine, out, id, at);
-                out.send(id, wire_.block_entity_data(dig->pos, server::editor_type((**cell).editor),
+                if ((**cell).editor) out.send(id, wire_.block_entity_data(dig->pos, server::editor_type((**cell).editor),
                                                      server::editor_data((**cell).editor, bundle_.protocol)));
                 return;
             }
@@ -658,9 +658,23 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             auto next = *j;
             next.rollable = now.jigsaw()->rollable;
             edit.cell = editor::Record(std::move(next));
-        } else if (s && edit.action == editor::Action::load && !s->name.empty() && config_.template_file)
-            edit.offered = config_.template_file(s->name);
+        } else if (s && edit.action == editor::Action::load && !s->name.empty() && config_.template_file &&
+                   !engine.structure_templates().find(s->name)) {
+            // Reading a file costs more than any other input. One that waits
+            // for the tick already serves the later presses.
+            auto offer = offers_.find(s->name);
+            if (offer == offers_.end()) {
+                if (offers_.size() >= max_offers) return;
+                offer = offers_.emplace(s->name, config_.template_file(s->name)).first;
+                if (offer->second) spend_work(client, 0, offer->second->bytes());
+            }
+            edit.offered = offer->second;
+        }
         if (edit.valid()) {
+            if (!reserve_edit(edit)) {
+                if (s) offers_.erase(s->name);
+                return;
+            }
             Action action{id};
             if (s) action.editor_name = s->name.empty() ? edit.refused_name : s->name;
             admit(std::move(edit), std::move(action));
@@ -700,9 +714,12 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             if (cell && *cell && (**cell).editor) {
                 // The client opens the window of a jigsaw block from what it
                 // knows; a structure block is sent once more.
-                if ((**cell).editor.structure())
-                    out.send(id, wire_.block_entity_data(use->pos, server::editor_type((**cell).editor),
-                                                         server::editor_data((**cell).editor, bundle_.protocol)));
+                const auto* fields = &(**cell).editor;
+                if (prefix_)
+                    if (const auto edited = prefix_->editors.find({level, at}); edited != prefix_->editors.end()) fields = &edited->second;
+                if (fields->structure())
+                    out.send(id, wire_.block_entity_data(use->pos, server::editor_type(*fields),
+                                                         server::editor_data(*fields, bundle_.protocol)));
                 correct(engine, out, id, at);
                 correct(engine, out, id, beside);
                 return;
@@ -728,12 +745,6 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         PlayerUse command{p.key(), use->hand ? offhand_slot : hand, at, face, front, look, p.sneaking, !creative,
                           mask(true, allowed(beside)), mask(free(at), free(beside)), cursor(use->cursor_x),
                           cursor(use->cursor_y), cursor(use->cursor_z), yaw};
-        if (bundle_.rules->id == portal_rules && (permission(p) < 2 || !creative)) {
-            // Others may use the clicked block with such an item, but not place it.
-            const auto& stack = client.tool(command.slot);
-            const auto* item = stack.empty() ? nullptr : gameplay::items::info(stack.item);
-            if (item && (item->name == "minecraft:structure_block" || item->name == "minecraft:jigsaw")) command.free = 0;
-        }
         if (client.avatar && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
             const auto& stack = client.tool(command.slot);
             command.cooling = client.avatar->cooling(stack);
@@ -843,6 +854,9 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         if (!avatars())
             client.hit = Client::Hit{engine.time(), command.slot, client.items[command.slot].item,
                                      {at, face, command.cursor_x, command.cursor_y, command.cursor_z}};
+        // The rules read the stack when the use runs. It can differ from the one
+        // known here, so the permission travels with the command.
+        command.barred = bundle_.rules->id == portal_rules && creative && permission(p) < 2 && !command.restricted();
         admit(command, {id, {at, beside}});
         return;
     } else if (const auto* use = std::get_if<input::Use>(&intent)) {
