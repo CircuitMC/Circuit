@@ -251,9 +251,10 @@ void roll(RuleContext& ctx, Entity& e, Vec3& p, Vec3& v, contracts::FurnaceCart*
         e.fall_distance = 0.;
         e.on_ground = false;
         const auto previous = speed(v);
+        const bool opening = forces.first;
         forces.pass(ctx, e, track, state, v, motor, activated);
         const double current = speed(v);
-        left += current - previous;
+        left = opening ? current : left + (current - previous);
         if (current < 1.e-5) v = {};
         if (!speed(v) || left < 1.e-5) {
             if (previous != speed(v) || (e.velocity != v && path.empty())) sample(path, car, p, v, 1.);
