@@ -586,7 +586,10 @@ void Sessions::mount_event(const TraceRecord& e, const runtime::Engine& engine,
                            net::Outbox& out, std::size_t& staged) {
     using enum TraceKind;
     if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) return;
-    if (!e.a && (e.kind < lead_tie || e.kind > knot_break))
+    // Knots and eggs that are blocks have a cell instead of an entity.
+    const bool block = (e.kind >= lead_tie && e.kind <= knot_break) || e.kind == frog_hatch ||
+                       e.kind == turtle_crack || e.kind == turtle_hatch || e.kind == sniffer_crack || e.kind == sniffer_hatch;
+    if (!e.a && !block)
         throw std::logic_error("missing mount identity");
     if (e.kind == mount_open) {
         if (auto it = online_.find({e.b, e.c}); it != online_.end()) {
@@ -1505,11 +1508,13 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 view_.announce(level, *entity, out, true, &family);
                 break;
             }
-            // Block entity births pair with their own cage effect, before
-            // fish and hostile actors reach their ordinary appearance paths.
-            const bool mobile_cage = e.key.phase == Phase::entities && i + 3 < events.size() &&
-                events[i + 3].kind == level_event && events[i + 3].a == 2004;
-            if (current_projection && e.kind == entity_spawned && (e.key.phase == Phase::block_entities || mobile_cage) && entity &&
+            // A birth from a cage pairs with its effect, before fish and
+            // hostile actors reach their ordinary appearance paths. Trial
+            // spawners, hives and creaking hearts have no such effect.
+            const bool caged = (e.key.phase == Phase::entities || e.key.phase == Phase::block_entities) &&
+                i + 3 < events.size() && events[i + 3].key.root == e.key.root && events[i + 3].kind == level_event &&
+                events[i + 3].a == 2004;
+            if (current_projection && e.kind == entity_spawned && caged && entity &&
                 (entity->undead_family() || entity->fish_family() || entity->has_ground_body() ||
                  entity->kind == EntityKind::endermite ||
                  (gameplay::animal_species(entity->kind) && entity->animal().activity.from_spawner()))) {
@@ -1523,8 +1528,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                         throw std::logic_error("unlinked spawner appearance");
                 }
                 const auto& effect = events[i + 3];
-                if (effect.kind != level_event || effect.a != 2004 || effect.b || effect.c)
-                    throw std::logic_error("missing spawner effect");
+                if (effect.b || effect.c) throw std::logic_error("invalid spawner effect");
                 cage_effect = i + 3;
                 view_.announce(level, *entity, out, true, &family);
                 break;
