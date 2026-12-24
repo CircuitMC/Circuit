@@ -2,6 +2,7 @@
 #include "wild_care.hpp"
 #include "creeper.hpp"
 #include "internal.hpp"
+#include "leash.hpp"
 #include "sensor.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <array>
@@ -30,6 +31,7 @@ bool metamorphosis(RuleContext& ctx, const Entity& old) {
     m.pitch = old.mob().pitch;
     if (old.animal_display().present() && !frog.set_animal_name(old.animal_name(), old.animal_name_visible())) return false;
     if (!old.animal_effects().empty() && !frog.set_splash_effects(old.animal_effects())) return false;
+    leads::carry(old, frog);
     if (!m.silent) ctx.record(TraceKind::tadpole_grow, cell, id.value);
     const auto child = ctx.spawn_entity(frog);
     record_spawn(ctx, child, frog);

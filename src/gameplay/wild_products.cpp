@@ -2,6 +2,7 @@
 #include "wild_care.hpp"
 #include "container_use.hpp"
 #include "internal.hpp"
+#include "leash.hpp"
 #include "item_wear.hpp"
 #include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/effects.hpp>
@@ -80,6 +81,7 @@ std::optional<Entity> shorn(const Entity& actor, DimensionId level, std::uint64_
     if (actor.animal_display().present() && !body.set_animal_name(actor.animal_name(), actor.animal_name_visible())) return {};
     if (!actor.animal_effects().empty() && !body.set_splash_effects(actor.animal_effects())) return {};
     keep_random(body, LevelRandom{own_random(actor).next_long()});
+    leads::carry(actor, body);
     if (entity_payload_fault(body)) return {};
     return body;
 }

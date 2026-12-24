@@ -106,6 +106,12 @@ void install(RuleContext& ctx, EntityId id, Leash link) {
     changed(ctx, body);
 }
 
+void drop_lead(RuleContext& ctx, Vec3 p) {
+    const auto x = ctx.random_double() * .2 - .1;
+    const auto z = ctx.random_double() * .2 - .1;
+    spawn_dropped(ctx, block_of(p), p, {x, .2, z}, {items::lead, 1}, 10);
+}
+
 void detach(RuleContext& ctx, EntityId id, bool drop, bool removing = false) {
     auto* e = ctx.entity(id);
     if (!e || !e->leash()) return;
@@ -117,10 +123,7 @@ void detach(RuleContext& ctx, EntityId id, bool drop, bool removing = false) {
         h.home = {};
     }
     if (!removing) changed(ctx, *e);
-    if (!drop) return;
-    const auto x = ctx.random_double() * .2 - .1;
-    const auto z = ctx.random_double() * .2 - .1;
-    spawn_dropped(ctx, block_of(p), p, {x, .2, z}, {items::lead, 1}, 10);
+    if (drop) drop_lead(ctx, p);
 }
 
 void cut(RuleContext& ctx, const Group& group, bool drop = true) {
@@ -332,6 +335,12 @@ void release(RuleContext& ctx, PlayerKey key, Vec3 pos) {
 void lose(RuleContext& ctx, EntityId id, bool drop) {
     detach(ctx, id, drop, true);
 }
+
+void carry(const Entity& from, Entity& to) {
+    if (from.leash() && !to.set_leash(*from.leash())) throw std::logic_error("invalid converted leash");
+}
+
+void duplicate(RuleContext& ctx, Vec3 at) { drop_lead(ctx, at); }
 
 namespace {
 float heading(const Entity& e) {

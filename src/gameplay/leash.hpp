@@ -16,4 +16,8 @@ using Plan = contracts::Result<std::function<void()>>;
 void release(RuleContext&, contracts::PlayerKey, contracts::Vec3);
 void advance(RuleContext&, EntityId);
 void lose(RuleContext&, EntityId, bool drop = true);
+// A creature that turns into another one stays on its lead. The families
+// that both releases convert with a second lead also drop one.
+void carry(const Entity& from, Entity& to);
+void duplicate(RuleContext&, contracts::Vec3);
 } // namespace circuit::gameplay::detail::leads

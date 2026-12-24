@@ -1744,7 +1744,7 @@ For example, use `/summon pillager ~ ~ ~2 {NoAI:1b,PatrolLeader:1b,patrol_target
 
 ### Leads and fences
 
-Use a lead on a supported creature or boat. Click a fence to tie the attached group. On 1.21.4 an empty-hand click on the knot releases the group. On 1.21.8 it transfers the group back when the player is holding no other leads. Secondary use on a knot only attaches leads. Shears can cut attachments on either end on 1.21.8. Secondary use on another eligible mob or boat transfers the in-range members of the group to that holder.
+Use a lead on a supported creature or boat. Click a fence to tie the attached group. On 1.21.4 an empty-hand click on the knot releases the group. On 1.21.8 it transfers the group back when the player is holding no other leads. Secondary use on a knot only attaches leads. Shears can cut attachments on either end on 1.21.8. Secondary use on another eligible mob or boat transfers the in-range members of the group to that holder. A creature that turns into another one stays on its lead. As on the official servers, a converting zombie, husk, skeleton or zombie villager also drops a lead.
 
 A happy ghast on 1.21.8 can carry four players with a harness. It can tow a boat or a large adult horse, donkey, mule or camel from four attachment points. Its leash limit is 16 blocks. Other leashed actors have a limit of 12 blocks on this release and 10 blocks on 1.21.4.
 

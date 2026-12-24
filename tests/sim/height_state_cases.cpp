@@ -128,4 +128,84 @@ CIRCUIT_TEST("a creature beyond the build limits can be used") {
         h.save(state);
     }
 }
+
+CIRCUIT_TEST("a creature that turns into another one keeps its lead") {
+    using enum EntityKind;
+    struct Change { EntityKind from, to; int leads; };
+    // Observed on both official servers: these conversions also drop a lead.
+    constexpr std::array changes{Change{pig, zombified_piglin, 0}, Change{hoglin, zoglin, 0}, Change{piglin, zombified_piglin, 0},
+                                 Change{tadpole, frog, 0}, Change{zombie, drowned, 1}, Change{husk, zombie, 1},
+                                 Change{skeleton, stray, 1}, Change{zombie_villager, villager, 1}};
+    constexpr BlockPos post{5, 64, 8};
+    for (auto game : games) for (const auto change : changes) {
+        Host h(game, DimensionId::overworld);
+        const auto name = entity_kind_name(change.from);
+        std::vector<CommandBody> field{SetDifficulty{2}, SetDayTime{18000}, SetGameRule{"doMobSpawning", 0}, SetGameRule{"doFireTick", 0},
+                                       place(post, h.part("oak_fence"))};
+        for (int x = 4; x <= 10; ++x) for (int z = 6; z <= 10; ++z) field.push_back(place({x, 63, z}, blocks::stone()));
+        if (change.from == skeleton) field.push_back(place({8, 64, 8}, h.part("powder_snow")));
+        auto state = h.step(std::move(field));
+        if (change.from == zombie_villager) {
+            SpawnResident infected;
+            infected.position = {8.5, 64, 8.5};
+            infected.infected = infected.persistent = true;
+            infected.curing = 2;
+            infected.healer = user;
+            state = h.step({infected});
+        } else {
+            auto& e = actor(state, change.from, {8.5, 64, 8.5});
+            if (change.from == pig) {
+                e.animal().activity.origin = animal::BreedOrigin::walking_flock;
+                AnimalTraits traits;
+                traits.mobile = true;
+                require(e.set_animal_traits(traits), "a walking pig");
+            } else if (e.undead_family()) {
+                e.undead().persistent = true;
+                if (change.from == skeleton) {
+                    e.skeleton().in_snow_time = 140;
+                    e.skeleton().conversion_time = 0;
+                } else {
+                    e.zombie().in_water_time = 600;
+                    e.zombie().conversion_time = 0;
+                }
+            } else {
+                e.mob().persistent = true;
+                auto& p = e.mob().edit_equipped().profile;
+                if (change.from == tadpole) p.age = 23998;
+                else p.data = NetherData{.overworld = 299};
+            }
+        }
+        auto& tied = state.level(DimensionId::overworld).entities.back();
+        const Leash link{.fence = post};
+        require(tied.kind == change.from && tied.set_leash(link), std::format("a {} on a lead", name));
+        h.open(state);
+        if (change.from == pig) state = h.step({SummonEntity{"minecraft:lightning_bolt", {8.5, 64, 8.5}, {}}});
+        const Entity* next{};
+        for (int i = 0; i < 12 && !(next = born(state, DimensionId::overworld, change.to)); ++i) state = h.step();
+        require(next && next->leash() && next->leash()->fence == post, std::format("a {} becomes a {} on the lead", name, entity_kind_name(change.to)));
+        const auto leads = std::ranges::count_if(state.overworld().entities, [](const Entity& e) {
+            return e.kind == item && e.item().stack.item == items::lead;
+        });
+        require(leads == change.leads, std::format("{} leads from a {}", leads, name));
+        h.save(state);
+        for (int i = 0; i < 3; ++i) state = h.step();
+        h.save(state);
+    }
+}
+
+CIRCUIT_TEST("a cow that was a mooshroom on a lead stays on it") {
+    constexpr BlockPos post{6, 64, 5};
+    Host h("java-1.21.4", DimensionId::overworld); // 1.21.8 cuts the lead with the first use
+    auto state = h.step({near, PlayerMode{user, 0}, place({8, 63, 4}, blocks::stone()), place(post, h.part("oak_fence")),
+                         SetPlayerSlot{user, 36, {items::shears, 1}}});
+    auto& body = actor(state, EntityKind::mooshroom, {8.5, 64, 4.5});
+    body.mob().persistent = true;
+    require(body.set_leash(Leash{.fence = post}), "a mooshroom on a lead");
+    const auto id = body.id;
+    h.open(state);
+    state = h.step({PlayerUseAnimal{user, id, 0, true}});
+    const auto* cow = born(state, DimensionId::overworld, EntityKind::cow);
+    require(!h.refused() && cow && cow->leash() && cow->leash()->fence == post, "a cow on the same lead");
+    h.save(state);
+}
 } // namespace

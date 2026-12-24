@@ -13,6 +13,7 @@
 #include "fall.hpp"
 #include "hostile.hpp"
 #include "internal.hpp"
+#include "leash.hpp"
 #include "precipitation.hpp"
 #include "item_wear.hpp"
 #include "plate_internal.hpp"
@@ -31,7 +32,8 @@ namespace {
 void convert_undead(RuleContext& ctx, const Entity& old) {
     const bool skeleton = old.kind == EntityKind::skeleton;
     const bool husk = old.kind == EntityKind::husk;
-    if (!ctx.final_ids() || !ctx.can_spawn_linked(1))
+    const bool leashed = old.leash() != nullptr;
+    if (!ctx.final_ids() || !ctx.can_spawn_linked(leashed ? 2 : 1))
         throw std::overflow_error("cannot reserve a converted identity");
 
     // This is a new creature. Carry the pose, equipment and visible
@@ -84,6 +86,7 @@ void convert_undead(RuleContext& ctx, const Entity& old) {
     if (!z.loadout.set(std::move(profile))) throw std::logic_error("invalid converted equipment");
     keep_random(body, child);
 
+    leads::carry(old, body);
     // Appending the replacement can invalidate the old entity reference.
     const auto fresh = ctx.spawn_entity(body);
     record_spawn(ctx, fresh, body);
@@ -92,6 +95,7 @@ void convert_undead(RuleContext& ctx, const Entity& old) {
     const auto kind = skeleton ? TraceKind::skeleton_conversion :
                       husk ? TraceKind::husk_conversion : TraceKind::drowned_conversion;
     ctx.record(kind, cell, old_id.value, fresh.value, burning);
+    if (leashed) leads::duplicate(ctx, body.position);
 }
 
 void daylight(RuleContext& ctx, Entity& body) {
