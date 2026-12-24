@@ -134,6 +134,11 @@ void Sessions::prepare_border() {
     if (border_due_ && commands_.admit(WorldBorderChange{border_due_}, DimensionId::overworld)) border_due_ = 0;
 }
 
+bool Sessions::border_waits() {
+    pass_border_time();
+    return border_due_ != 0;
+}
+
 const WorldBorder& Sessions::present_border() {
     pass_border_time();
     return border_;

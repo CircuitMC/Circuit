@@ -187,6 +187,8 @@ public:
     void prepare_tick(const runtime::Engine& engine);
     // Once per frozen player turn, after any early teleport publications.
     void prepare_frozen();
+    // The border has moved further than the engine knows.
+    [[nodiscard]] bool border_waits();
     void prepare_frozen_players(const runtime::Engine&);
     // Restore the pending block-event parameters alongside a restored engine.
     void restore(const gameplay::WorldDump& state);

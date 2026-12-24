@@ -503,7 +503,9 @@ void serve(const Config& config, bool read_console) {
     take();
     if (sessions.size() || inbox.pending()) throw std::logic_error("undrained play sessions after shutdown");
     publish_listing();
-    if (world.pending_commands()) advance();
+    // One more tick records what still waits, also the time that the border
+    // moved during a pause or a freeze without players.
+    if (world.pending_commands() || sessions.border_waits()) advance();
     world.save(sessions.next_ticket(), World::SavePoint::shutdown, sessions.forced_chunk_saves());
     std::cout << "Stopped at tick " << engine.time() << std::endl;
 }

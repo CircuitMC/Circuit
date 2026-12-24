@@ -145,7 +145,9 @@ CIRCUIT_TEST("a time that passes while ticks are frozen still moves the border")
         h.sessions.process(h.network, h.out, *h.engine, {}, now);
         h.out.flush();
         require(h.selected(h.kinds) == std::vector<Bytes>{h.wire.system_chat(h.message("get", {"151"}))}, "read without a tick");
+        require(h.sessions.border_waits(), "a stop has something to record");
         h.sessions.prepare_tick(*h.engine);
+        require(!h.sessions.border_waits(), "queued");
         h.engine->advance(h.queue.drain());
         require(h.engine->globals().border.elapsed == 5050, "the engine catches up with the next tick");
         h.sessions.publish(*h.engine, h.out);
