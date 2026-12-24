@@ -7482,6 +7482,8 @@ static std::expected<CheckpointFormat, std::string> select_format(const Checkpoi
                 return std::unexpected("inactive creeper");
             if (e.fish_family() && c.rules_id != contracts::portal_rules)
                 return std::unexpected("inactive fish");
+            if (e.kind == gameplay::EntityKind::primed_tnt && e.tnt().lit_by != entity::Uuid{} && c.rules_id != contracts::portal_rules)
+                return std::unexpected("inactive TNT lighter");
             if (e.skeleton_family() && c.rules_id != contracts::portal_rules)
                 return std::unexpected("inactive skeleton");
             if (e.zombie_family() && c.rules_id != contracts::portal_rules)
