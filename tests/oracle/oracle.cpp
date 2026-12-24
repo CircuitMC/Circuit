@@ -1392,8 +1392,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         }
         auto& saved = account.pearls;
         for (const auto& p : saved) {
-            const auto pos = contracts::chunk_of(contracts::block_of(p.position));
-            if (next_entity_id_ == UINT64_MAX || !tickets_.hold_pearl(pos, p.dimension, time_, bundle_.limits))
+            if (next_entity_id_ == UINT64_MAX || !gameplay::detail::hold_returning_pearl(tickets_, p, time_, bundle_.limits))
                 throw std::overflow_error("oracle: pearl return exhausted");
             resumed[p.dimension].push_back(p.resume(key, {next_entity_id_++}));
         }

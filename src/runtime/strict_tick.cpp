@@ -860,7 +860,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         auto& saved = account.pearls;
         for (const auto& p : saved) {
             if (header.next_entity_id == UINT64_MAX ||
-                !tickets.hold_pearl(chunk_of(block_of(p.position)), p.dimension, header.time, bundle().limits))
+                !gameplay::detail::hold_returning_pearl(tickets, p, header.time, bundle().limits))
                 throw std::overflow_error("strict: pearl return exhausted");
             level(p.dimension).tickets_changed = true;
             returning.emplace_back(p.dimension, p.resume(owner, {header.next_entity_id++}));

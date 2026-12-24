@@ -630,6 +630,60 @@ CIRCUIT_TEST("a gateway whose exit cannot be loaded lets nobody through") {
     }
 }
 
+CIRCUIT_TEST("a player whose pearl or boat waits at the world border can come back") {
+    using circuit::contracts::PlayerPresence;
+    constexpr circuit::contracts::PlayerKey alice{3, 9};
+    for (auto game : games) for (bool sails : {false, true}) for (double x : {29'999'990.5, -29'999'990.5}) {
+        Transit trial(game);
+        put(trial, surface, {});
+        const Vec3 home{sails ? x : 0.5, 64., 0.5};
+        trial.advance(trial.admit({ticket(2, chunk_of(block_of(home)), 0), PlayerPresence{alice, home, false, true, 0}}));
+        auto state = trial.advance(trial.admit({PlayerPresence{alice, home, false, false, 0}}));
+        auto& account = *std::ranges::find(state.players, alice, &circuit::gameplay::PlayerInventory::player);
+        if (sails) {
+            auto boat = plain(EntityKind::boat, home);
+            boat.boat().ride.edit().seats[0].player = alice;
+            account.avatar->position = circuit::gameplay::detail::boats::player_seat(boat);
+            account.saved_boat = {boat};
+        } else {
+            auto pearl = plain(EntityKind::ender_pearl, {x, 100., 0.5});
+            pearl.ender_pearl().thrown.emplace(circuit::gameplay::SnowballThrow{alice, 0.f, 0.f, true});
+            account.pearls = {circuit::gameplay::SavedPearl::save(pearl, surface)};
+        }
+        const auto back = account.avatar->position;
+        trial.open(state);
+        state = trial.advance(trial.admit({PlayerPresence{alice, back, false, true, 0}}));
+        require(of_kind(trial.strict->trace(), TraceKind::command_rejected).empty(), "the login is accepted");
+        const auto& list = state.level(surface).entities;
+        require(list.size() == 1 && list.front().kind == (sails ? EntityKind::boat : EntityKind::ender_pearl), "one body is back");
+        trial.open(state);
+        for (int i = 0; i < 3; ++i) trial.open(trial.advance({}));
+    }
+}
+
+CIRCUIT_TEST("a bed next to the world border gives way to the world spawn on the way back from the End") {
+    constexpr circuit::contracts::PlayerKey alice{3, 9};
+    const auto there = [](auto) { return destination; };
+    for (auto game : games) for (int side : {29'999'990, -29'999'990}) for (bool forced : {false, true}) {
+        Transit trial(game);
+        trial.config.overworld_spawn = {40, 64, 24};
+        put(trial, surface, {});
+        trial.advance(trial.admit({SetGameRule{"spawnRadius", 0}}));
+        trial.advance(trial.admit({ticket(2, {}, 1)}, there));
+        trial.advance(trial.admit({place(gate, registry_block("end_portal"))}, there));
+        auto state = trial.advance(trial.admit({circuit::contracts::PlayerPresence{alice, {4.5, 64., 0.5}, false, true, 0}}, there));
+        auto& avatar = *std::ranges::find(state.players, alice, &circuit::gameplay::PlayerInventory::player)->avatar;
+        avatar.seen_credits = true;
+        avatar.respawn = circuit::gameplay::RespawnPoint{surface, {side, 64, 7}, 0.f, forced};
+        avatar.position = state.level(destination).presences.front().position = {0.5, 64.2, 0.5};
+        trial.open(state);
+        for (int i = 0; i < 6 && state.level(surface).presences.empty(); ++i) trial.open(state = trial.advance({}));
+        require(!state.level(surface).presences.empty(), "back");
+        const auto at = state.level(surface).presences.front().position;
+        require(at.x == 40.5 && at.z == 24.5, "at the world spawn");
+    }
+}
+
 CIRCUIT_TEST("a gateway takes each travelling kind with its own cooldown and keeps its motion") {
     // Recorded with an exact exit on both official servers (endA).
     constexpr BlockPos cell{1, 64, 2}, exit{24, 74, 3};

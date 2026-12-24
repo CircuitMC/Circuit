@@ -93,9 +93,7 @@ std::optional<PlayerTrip> player_portal_turn(RuleContext& ctx, contracts::Player
         if (dim == DimensionId::the_end) {
             PlayerTrip trip{key, DimensionId::overworld, {}, pose.id(), return_target(ctx, key, spawn)};
             if (const auto& point = a.respawn) {
-                if (!arrival_fits(point->position)) {
-                    // Its column cannot be held. It stays for a later return.
-                } else if (can_load_spawn(ctx.bundle(), *point)) {
+                if (can_load_spawn(ctx.bundle(), *point)) {
                     trip.destination = point->dimension;
                     trip.personal = point->position;
                 } else {
