@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "statistics.hpp"
 #include "mount.hpp"
 #include "cart_motion.hpp"
 #include "boat.hpp"
@@ -477,6 +478,8 @@ Plan interact(RuleContext& ctx, const PlayerBoat& c) {
         const auto to = chunk_of(cell);
         if (from != to) ctx.record(TraceKind::entity_changed_chunk, cell, c.target.value, pack_chunk(from), pack_chunk(to));
         if (p != c.position) ctx.relocate_entity(c.target, c.position);
+        const auto length = std::lround(100. * std::hypot(c.position.x - p.x, c.position.y - p.y, c.position.z - p.z));
+        if (length > 0) statistics::award(ctx, ctx.player(c.player), "minecraft:boat_one_cm", static_cast<std::int32_t>(length));
         auto& boat = *ctx.entity(c.target);
         boat.boat().yaw = c.yaw;
         boat.boat().fittings.pitch = c.pitch;

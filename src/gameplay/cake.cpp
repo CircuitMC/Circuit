@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "cake.hpp"
+#include "statistics.hpp"
 #include "sensor.hpp"
 #include "internal.hpp"
 #include <circuit/contracts/game_mode.hpp>
@@ -150,6 +151,7 @@ std::optional<Plan> interact(RuleContext& ctx, const PlayerUse& use, const Playe
         auto& avatar = *ctx.player(use.player).avatar;
         avatar.food = static_cast<std::uint8_t>(std::min(20, avatar.food + 2));
         avatar.saturation = std::min(static_cast<float>(avatar.food), avatar.saturation + .4f);
+        statistics::award(ctx, ctx.player(use.player), "minecraft:eat_cake_slice");
         receipt(ctx, use, use.pos, CakeUse::bite);
         vibration::block(ctx, vibration::Event::eat, use.pos, use.player);
         if (next.is_air()) vibration::block(ctx, vibration::Event::block_destroy, use.pos, use.player);

@@ -17,6 +17,7 @@
 #include "internal.hpp"
 #include "tripwire.hpp"
 #include "plate_internal.hpp"
+#include "statistics.hpp"
 #include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
 #include <cmath>
@@ -154,6 +155,8 @@ void target_hit(RuleContext& ctx, BlockPos pos, Vec3 at, int axis, bool arrow, E
     const auto signal = static_cast<std::uint8_t>(std::max(1.0, std::ceil(15.0 * std::clamp((0.5 - e) / 0.5, 0.0, 1.0))));
     set_block(ctx, pos, s.with_level(signal));
     schedule(ctx, TickList::block, pos, BlockType::target, arrow ? 20 : 8, 0);
+    if (shooter != contracts::PlayerKey{} && ctx.presence_of(shooter))
+        statistics::award(ctx, ctx.player(shooter), "minecraft:target_hit");
     ctx.credit(shooter, {.trigger = "minecraft:target_hit",
                          .actors = {{.role = "projectile", .type = entity_kind_name(projectile), .position = at}},
                          .numbers = {{"signal_strength", signal}}});

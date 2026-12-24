@@ -274,7 +274,11 @@ Plan use_block(RuleContext& ctx, const contracts::UseBlock& c, contracts::Player
         detail::use_daylight_detector(ctx, pos, s);
         vibration::block(ctx, vibration::Event::block_change, pos, actor);
     };
-    case BlockType::note_block: return [&ctx, pos = c.pos, s, actor] { detail::use_note_block(ctx, pos, s, actor); };
+    case BlockType::note_block: return [&ctx, pos = c.pos, s, actor] {
+        detail::use_note_block(ctx, pos, s, actor);
+        if (actor != contracts::PlayerKey{} && ctx.peek_player(actor))
+            statistics::award(ctx, ctx.player(actor), "minecraft:tune_noteblock");
+    };
     // A ready composter gives its bone meal; another does nothing.
     case BlockType::composter:
         return [&ctx, pos = c.pos, s, actor] {
@@ -1547,7 +1551,10 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
         bell::strikeable(clicked, c.face, c.cursor_y)) {
         if (!(c.reach & 1)) return std::unexpected(ErrorCode::out_of_reach);
         if (!detail::cake::active(ctx, c, *inventory)) return std::unexpected(ErrorCode::not_usable);
-        return [&ctx, pos = c.pos, face = c.face, actor = c.player] { bell::ring(ctx, pos, face, actor); };
+        return [&ctx, pos = c.pos, face = c.face, actor = c.player] {
+            bell::ring(ctx, pos, face, actor);
+            statistics::award(ctx, ctx.player(actor), "minecraft:bell_ring");
+        };
     }
     if (c.ring_bell_only) return std::unexpected(ErrorCode::not_usable);
     if (c.cook_only || !c.restricted()) {
@@ -1674,6 +1681,12 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
                 ctx.record(TraceKind::vessel_use, c.pos, c.player.hi, c.player.lo, event.payload());
                 set_block(ctx, c.pos, action.state);
                 using enum contracts::VesselUse;
+                const std::string_view done = event.action == pour_water ? "minecraft:fill_cauldron" :
+                                              event.action == fill_bottle ? "minecraft:use_cauldron" :
+                                              event.action == wash_dye ? "minecraft:clean_armor" :
+                                              event.action == wash_banner ? "minecraft:clean_banner" :
+                                              event.action == wash_box ? "minecraft:clean_shulker_box" : "";
+                if (!done.empty()) statistics::award(ctx, ctx.player(c.player), done);
                 if (event.action == fill_bottle || event.action == take_water || event.action == take_lava || event.action == take_snow)
                     vibration::block(ctx, vibration::Event::fluid_pickup, c.pos);
                 if (event.action == empty_bottle || event.action == pour_water || event.action == pour_lava || event.action == pour_snow)

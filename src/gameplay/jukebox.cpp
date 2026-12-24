@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "gifts.hpp"
+#include "statistics.hpp"
 #include "jukebox_use.hpp"
 #include "sensor.hpp"
 #include "cake.hpp"
@@ -121,6 +122,7 @@ std::optional<Plan> interact(RuleContext& ctx, const contracts::PlayerUse& use,
         ctx.record(TraceKind::inventory_changed, use.pos, 0, 0, contracts::pack_stack(disc));
         changed(ctx, use.pos);
         container_changed(ctx, use.pos);
+        statistics::award(ctx, inv, "minecraft:play_record");
         if (use.survival) {
             if (!--held.count) held = {};
             record_slot(ctx, inv, use.slot);

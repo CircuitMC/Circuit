@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "raid.hpp"
+#include "statistics.hpp"
 #include "village_range.hpp"
 #include <circuit/gameplay/living.hpp>
 #include <algorithm>
@@ -86,8 +87,10 @@ void omens(RuleContext& ctx, RaidState& state, RaidLevel* l, const Presence& pla
             if (effect->levels.front().duration == 1) {
                 const auto origin = it->origin;
                 state.marks.erase(it);
-                if (start(ctx, *l, origin, effect->levels.front().amplifier))
+                if (start(ctx, *l, origin, effect->levels.front().amplifier)) {
+                    statistics::award(ctx, ctx.player(player.player), "minecraft:raid_trigger");
                     ctx.credit(player.player, {.trigger = "minecraft:voluntary_exile"});
+                }
             }
             return;
         }

@@ -4,6 +4,7 @@
 #include "cart_motion.hpp"
 #include "command_tick.hpp"
 #include "passive_spawn.hpp"
+#include "statistics.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/sky.hpp>
 #include <circuit/gameplay/survival.hpp>
@@ -608,7 +609,12 @@ void run_minecart(RuleContext& ctx, EntityId id, Entity& e) {
     }
     e.minecart().in_water = water_at(ctx, physics::box_at(p, static_cast<double>(0.98f), static_cast<double>(0.7f))).inside;
     const float yaw_before = e.minecart().yaw;
+    const auto rider = e.vehicle_ride().read().seats[0].player;
     relocate(ctx, id, start, p);
+    // The cart rolls on the server; only its own movement counts.
+    const auto length = std::lround(100. * std::hypot(p.x - start.x, p.y - start.y, p.z - start.z));
+    if (length > 0 && rider != contracts::PlayerKey{} && ctx.presence_of(rider))
+        statistics::award(ctx, ctx.player(rider), "minecraft:minecart_one_cm", static_cast<std::int32_t>(length));
     after_move(ctx, id, start, yaw_before);
     if (ctx.bundle().rules->id == contracts::portal_rules) boats::rail_seat(ctx, id, activated);
     if (const auto* now = ctx.peek_entity(id); now && now->kind == EntityKind::minecart) {

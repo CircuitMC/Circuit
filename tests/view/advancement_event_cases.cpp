@@ -174,7 +174,7 @@ CIRCUIT_TEST("a crafter tells the players around it what it made") {
     for (auto version : versions) {
         auto t = Trial::open(version, probes);
         if (!t) continue;
-        for (const auto& [x, told] : {std::pair{9.5, false}, {8.5, true}}) {
+        for (const auto& [x, told] : {std::pair{9.5, false}, std::pair{8.5, true}}) {
             t->teleport(std::format("tp @s {} 0 0.5", x));
             t->run("setblock 0 0 0 crafter[orientation=up_north]");
             t->h->tick({contracts::InsertItem{{0, 0, 0}, 0, {items::by_name("minecraft:oak_planks").value(), 1}},
@@ -243,14 +243,15 @@ CIRCUIT_TEST("a broken nest tells how many bees stayed in it") {
         if (!t) continue;
         const std::string silk = t->h->bundle.protocol == 772 ? "[enchantments={silk_touch:1}]" : "[enchantments={levels:{silk_touch:1}}]";
         const auto bee = R"({entity_data:{id:"minecraft:bee"},ticks_in_hive:0,min_ticks_in_hive:2400})";
-        for (const auto& [block, gentle] : {std::pair{"bee_nest", true}, {"bee_nest", false}, {"beehive", true}}) {
+        for (const auto& [block, gentle] : {std::pair<std::string_view, bool>{"bee_nest", true}, std::pair<std::string_view, bool>{"bee_nest", false},
+                                            std::pair<std::string_view, bool>{"beehive", true}}) {
             t->clear();
             t->run(std::format("setblock 2 0 2 {}{{bees:[{},{}]}}", block, bee, bee));
             t->run("item replace entity @s weapon.mainhand with minecraft:diamond_axe" + (gentle ? silk : ""));
             t->h->tick({contracts::PlayerBreak{player, {2, 0, 2}, true}});
             t->ticks(1);
             require(t->has("any") && t->has("two") == gentle && t->has("silk") == gentle &&
-                    t->has("nest") == (std::string_view(block) == "bee_nest"), "the bees left inside");
+                    t->has("nest") == (block == "bee_nest"), "the bees left inside");
         }
     }
 }
@@ -263,7 +264,7 @@ CIRCUIT_TEST("a kill counts beside a catalyst up to its hearing") {
     for (auto version : versions) {
         auto t = Trial::open(version, probes);
         if (!t) continue;
-        for (const auto& [x, near] : {std::pair{8, false}, {7, true}}) {
+        for (const auto& [x, near] : {std::pair{8, false}, std::pair{7, true}}) {
             t->run(std::format("setblock {} -1 0 sculk_catalyst", x));
             t->run("summon pig 0.5 0 2.5 {NoAI:1b}");
             t->run("kill @e[type=pig]");
