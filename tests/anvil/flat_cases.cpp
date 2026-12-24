@@ -532,7 +532,9 @@ CIRCUIT_TEST("level.dat keeps the world border and what is left of its move") {
         fs::create_directories(dir.path / "edited");
         require(read([](Tag&) {}).value().state.border == circuit::contracts::WorldBorder{}, "defaults for missing fields");
         const auto odd = read([](Tag& level) {
-            level.set("BorderCenterX", Tag::double_(4e7)).set("BorderSize", Tag::double_(0.1)).set("BorderSizeLerpTarget", Tag::double_(0));
+            level.set("BorderCenterX", Tag::double_(4e7));
+            level.set("BorderSize", Tag::double_(0.1));
+            level.set("BorderSizeLerpTarget", Tag::double_(0));
             level.set("BorderDamagePerBlock", Tag::double_(-1)).set("BorderSafeZone", Tag::double_(-2));
         }).value().state.border;
         require(odd.x == 29999984 && odd.size() == 0.1 && !odd.moving() && odd.damage == -1 && odd.buffer == -2, "as both servers load them");
