@@ -6,10 +6,12 @@
 #include "check.hpp"
 #include "fixture_parts.hpp"
 #include <circuit/evidence/fixture_runner.hpp>
+#include <circuit/gameplay/world_generator.hpp>
 #include <circuit/runtime/engine.hpp>
 #include <filesystem>
 #include <format>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <memory>
 #include <string>
@@ -20,13 +22,18 @@ namespace circuit::test {
 
 // An engine that runs a release's newest rules whatever rules it is asked for.
 // They keep a namespace for entity ids with the world, so the world starts
-// from the empty state of the requested rules with one added. `biome`, when
-// given, is that of the whole world.
-inline runtime::EngineFactory newest_rules(runtime::EngineFactory inner, std::string biome = {}) {
-    return [inner = std::move(inner), biome = std::move(biome)](const contracts::VersionBundle& requested, std::uint64_t seed,
+// from the empty state of the requested rules with one added.
+struct NewestWorld {
+    std::string biome{};                             // of the whole world; plains without
+    gameplay::WorldGenerator::Handle generator{};    // of the release
+    std::function<void(const runtime::Engine&)> after{}; // called after each tick
+};
+inline runtime::EngineFactory newest_rules(runtime::EngineFactory inner, NewestWorld world = {}) {
+    return [inner = std::move(inner), world = std::move(world)](const contracts::VersionBundle& requested, std::uint64_t seed,
                                                                 const runtime::EngineOptions& given, const gameplay::WorldDump* state) {
         auto options = given;
-        if (!biome.empty()) options.flat_biome = biome;
+        if (!world.biome.empty()) options.flat_biome = world.biome;
+        options.generator = world.generator;
         const auto newest = contracts::BundleRegistry::select_for_replay(requested.id, contracts::portal_rules);
         require(newest.has_value() && !state, "the release has the newest rules, and the world is new");
         auto start = inner(requested, seed, options, nullptr)->dump();
@@ -40,9 +47,14 @@ inline runtime::EngineFactory newest_rules(runtime::EngineFactory inner, std::st
 // tick, high above the scene.
 class JoinedExecutor final : public evidence::FixtureExecutor {
 public:
-    explicit JoinedExecutor(std::unique_ptr<evidence::FixtureExecutor> inner) : inner_(std::move(inner)) {}
+    explicit JoinedExecutor(std::unique_ptr<evidence::FixtureExecutor> inner, std::function<void()> after = {})
+        : inner_(std::move(inner)), after_(std::move(after)) {}
     void advance(const std::vector<contracts::Command>& commands) override {
-        if (joined_) return inner_->advance(commands);
+        if (joined_) {
+            inner_->advance(commands);
+            if (after_) after_();
+            return;
+        }
         joined_ = true;
         constexpr contracts::PlayerKey player{0x636972637569742dULL, 0x627265616b6572ULL};
         std::vector<contracts::Command> all{{0, contracts::PlayerPresence{player, {0.5, 300.0, 0.5}}}, {0, contracts::PlayerMode{player, 0}}};
@@ -60,12 +72,20 @@ public:
 
 private:
     std::unique_ptr<evidence::FixtureExecutor> inner_;
+    std::function<void()> after_;
     bool joined_ = false;
 };
 
-inline evidence::ExecutorFactory newest_executor(runtime::EngineFactory engine, evidence::DataSource data = {}, std::string biome = {}) {
-    return [make = evidence::engine_executor(newest_rules(std::move(engine), std::move(biome)), std::move(data))](const contracts::VersionBundle& bundle, std::uint64_t seed) {
-        return std::make_unique<JoinedExecutor>(make(bundle, seed));
+inline evidence::ExecutorFactory newest_executor(runtime::EngineFactory engine, evidence::DataSource data = {}, NewestWorld world = {}) {
+    return [engine = std::move(engine), data = std::move(data), world = std::move(world)](const contracts::VersionBundle& bundle, std::uint64_t seed) {
+        auto made = std::make_shared<const runtime::Engine*>();
+        const runtime::EngineFactory noted = [made, make = newest_rules(engine, world)](const auto& b, std::uint64_t s, const auto& options, const auto* state) {
+            auto e = make(b, s, options, state);
+            *made = e.get();
+            return e;
+        };
+        return std::make_unique<JoinedExecutor>(evidence::engine_executor(noted, data)(bundle, seed),
+                                                world.after ? [made, after = world.after] { after(**made); } : std::function<void()>{});
     };
 }
 

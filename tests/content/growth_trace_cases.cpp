@@ -5,15 +5,49 @@
 #include "../oracle/fixture_executor.hpp"
 #include "../support/engine_run.hpp"
 #include "../support/newest_rules.hpp"
-#include "../../src/server/feature_program.hpp"
 #include "../../src/server/server_data.hpp"
+#include "../../src/server/world_generator.hpp"
+#include <circuit/storage/checkpoint.hpp>
+#include <array>
 #include <map>
+#include <memory>
 #include <tuple>
+#include <utility>
 
 namespace {
 using namespace circuit;
 using namespace circuit::test;
 namespace fs = std::filesystem;
+
+// Requires that a world passes the checkpoint reader and comes back the same,
+// after every fifth tick.
+std::function<void(const runtime::Engine&)> saved(std::string bundle_id) {
+    return [bundle_id, n = std::make_shared<int>(0)](const runtime::Engine& engine) {
+        if (++*n % 5 != 0) return;
+        const storage::Checkpoint image{bundle_id, std::string(contracts::portal_rules), 0, engine.dump(), {}};
+        const auto back = storage::decode_checkpoint(storage::encode_checkpoint(image));
+        require(back.has_value(), back ? "" : "the checkpoint reader refuses the world: " + back.error());
+        require(*back == image, "a world comes back from its checkpoint as it was");
+    };
+}
+
+struct Official {
+    std::unique_ptr<server::ServerData> loaded;
+    gameplay::WorldGenerator::Handle generator;
+    evidence::DataSource packs;
+};
+// The data of an official jar; nothing without the jar.
+std::optional<Official> official(const char* bundle_id, const char* variable) {
+    const char* jar = official_jar(variable);
+    if (!jar || !*jar) return {};
+    auto loaded = server::load_server_data(**contracts::BundleRegistry::find(bundle_id), {jar, {}});
+    require(loaded.has_value(), loaded ? "" : loaded.error());
+    Official out{std::make_unique<server::ServerData>(std::move(*loaded)), {}, {}};
+    out.generator = server::world_generator(**contracts::BundleRegistry::select_for_replay(bundle_id, contracts::portal_rules),
+                                            *out.loaded->packs, {}, 0);
+    out.packs = [game = out.loaded->game](const contracts::VersionBundle&) { return game; };
+    return out;
+}
 
 void compare(const char* release, const char* bundle_id, const char* variable) {
     const char* jar = official_jar(variable);
@@ -29,7 +63,8 @@ void compare(const char* release, const char* bundle_id, const char* variable) {
         if (!rolls_loot(trace)) continue;
         for (const bool reference : {false, true}) {
             const auto r = evidence::evaluate_fixture(
-                trace, newest_executor(reference ? oracle::oracle_engine_factory() : engine_under_test(), packs));
+                trace, reference ? newest_executor(oracle::oracle_engine_factory(), packs)
+                                 : newest_executor(engine_under_test(), packs, {.after = saved(bundle_id)}));
             if (r.outcome != evidence::FixtureReport::Outcome::passed)
                 failures += std::format("\n{} on {}: {}", entry.path().filename().string(), reference ? "the oracle" : "the engine", r.detail);
         }
@@ -61,12 +96,10 @@ evidence::Fixture settled(evidence::Fixture f) {
 }
 
 void compare_features(const char* release, const char* bundle_id, const char* variable) {
-    const char* jar = official_jar(variable);
-    if (!jar || !*jar) return;
-    const auto loaded = server::load_server_data(**contracts::BundleRegistry::find(bundle_id), {jar, {}});
-    require(loaded.has_value(), loaded ? "" : loaded.error());
-    require(loaded->game->growths.size() == server::features::grown.size(), "Circuit places every feature that grows");
-    const evidence::DataSource packs = [game = loaded->game](const contracts::VersionBundle&) { return game; };
+    const auto data = official(bundle_id, variable);
+    if (!data) return;
+    // As many biomes in both releases list a feature of the type `flower`.
+    require(data->loaded->game->flowers.size() == 43, std::format("{} biomes with flowers", data->loaded->game->flowers.size()));
     std::size_t compared = 0;
     std::string failures;
     for (const auto& entry : sorted_entries({fs::path(CIRCUIT_SOURCE_DIR) / "tests/fixtures/growth_features" / release})) {
@@ -75,7 +108,8 @@ void compare_features(const char* release, const char* bundle_id, const char* va
         require(!trace.rng.empty() && !trace.block_probes.empty(), "a recording that draws and changes blocks");
         for (const bool reference : {false, true}) {
             const auto r = evidence::evaluate_fixture(
-                trace, newest_executor(reference ? oracle::oracle_engine_factory() : engine_under_test(), packs, biome));
+                trace, reference ? newest_executor(oracle::oracle_engine_factory(), data->packs, {biome, data->generator})
+                                 : newest_executor(engine_under_test(), data->packs, {biome, data->generator, saved(bundle_id)}));
             if (r.outcome != evidence::FixtureReport::Outcome::passed)
                 failures += std::format("\n{} on {}: {}", entry.path().filename().string(), reference ? "the oracle" : "the engine", r.detail);
         }
@@ -91,5 +125,107 @@ CIRCUIT_TEST("saplings, fungi and bone meal grow the official features (1.21.8)"
 
 CIRCUIT_TEST("saplings, fungi and bone meal grow the official features (1.21.4)") {
     compare_features("1.21.4", "java-1.21.4", "CIRCUIT_VANILLA_JAR_1_21_4");
+}
+
+// A scene made here, not recorded: it passes when no tick fails, every fifth
+// world passes the checkpoint reader and `seen` accepts the last one.
+struct Scene {
+    evidence::Fixture f;
+    Scene(std::string title, contracts::BlockPos low, contracts::BlockPos high, contracts::Tick ticks, std::uint32_t speed = 0) {
+        f.format = 2;
+        f.title = std::move(title);
+        f.game_version = "1.21.8";
+        f.source = contracts::EvidenceSource::circuit_reference;
+        f.harness = "-";
+        f.mechanisms = {"plants"};
+        f.area_min = low;
+        f.area_max = high;
+        f.ticks = ticks;
+        f.random_tick_speed = speed;
+    }
+    void set(contracts::BlockPos pos, std::string state) {
+        f.actions.push_back({.tick = 0, .kind = evidence::Action::Kind::set, .pos = pos, .state = "minecraft:" + std::move(state)});
+    }
+    void meal(contracts::Tick tick, contracts::BlockPos pos) {
+        meals.push_back({.tick = tick, .kind = evidence::Action::Kind::use_with, .pos = pos, .item = "minecraft:bone_meal"});
+    }
+    void run(const Official& data, std::string biome, const std::function<void(const runtime::Engine&)>& seen = {}) {
+        // One stone that stays gives the runner something to compare.
+        const auto mark = f.area_min;
+        set(mark, "bedrock");
+        f.block_probes = {{f.ticks, mark, {"minecraft:bedrock"}, 0}};
+        std::ranges::stable_sort(meals, {}, &evidence::Action::tick);
+        f.actions.insert(f.actions.end(), meals.begin(), meals.end());
+        for (const bool reference : {false, true}) {
+            const auto r = evidence::evaluate_fixture(
+                f, newest_executor(reference ? oracle::oracle_engine_factory() : engine_under_test(), data.packs,
+                                   {biome, data.generator, [save = saved("java-1.21.8"), seen](const runtime::Engine& e) {
+                                        save(e);
+                                        if (seen) seen(e);
+                                    }}));
+            require(r.outcome == evidence::FixtureReport::Outcome::passed, std::format("{}: {}", f.title, r.detail));
+        }
+    }
+    std::vector<evidence::Action> meals;
+};
+
+CIRCUIT_TEST("a nest on a grown birch keeps its bees in the world and its checkpoint") {
+    const auto data = official("java-1.21.8", "CIRCUIT_VANILLA_JAR_1_21_8");
+    if (!data) return;
+    Scene s("birches beside flowers", {0, 60, 0}, {127, 90, 127}, 40);
+    for (int x = 4; x < 128; x += 8)
+        for (int z = 4; z < 128; z += 8) {
+            for (int dx = -1; dx <= 1; ++dx) s.set({x + dx, 61, z}, "grass_block[snowy=false]");
+            s.set({x, 62, z}, "birch_sapling[stage=1]");
+            s.set({x + 1, 62, z}, "poppy");
+            for (int t = 0; t < 6; ++t) s.meal(static_cast<contracts::Tick>(1 + t * 6 + (x + z) / 8 % 6), {x, 62, z});
+        }
+    std::size_t nests = 0, bees = 0;
+    s.run(*data, "minecraft:plains", [&](const runtime::Engine& e) {
+        nests = bees = 0;
+        for (const auto& [pos, entity] : e.dump().overworld().block_entities) {
+            if (gameplay::registry::notation(e.block(contracts::DimensionId::overworld, pos).value().registry_state()).find("bee_nest") == std::string::npos) continue;
+            ++nests;
+            bees += entity.hive->bees.size();
+        }
+    });
+    require(nests > 0 && bees >= 2 * nests, std::format("{} nests with {} bees", nests, bees));
+}
+
+CIRCUIT_TEST("plants grow to the limits of the world without a fault") {
+    const auto data = official("java-1.21.8", "CIRCUIT_VANILLA_JAR_1_21_8");
+    if (!data) return;
+    constexpr std::array plants{
+        std::pair{"grass_block[snowy=false]", "oak_sapling[stage=1]"}, std::pair{"grass_block[snowy=false]", "spruce_sapling[stage=1]"},
+        std::pair{"grass_block[snowy=false]", "jungle_sapling[stage=1]"}, std::pair{"grass_block[snowy=false]", "cherry_sapling[stage=1]"},
+        std::pair{"grass_block[snowy=false]", "dark_oak_sapling[stage=1]"},
+        std::pair{"mud", "mangrove_propagule[age=4,hanging=false,stage=1,waterlogged=false]"},
+        std::pair{"rooted_dirt", "azalea"}, std::pair{"mycelium[snowy=false]", "red_mushroom"}, std::pair{"mycelium[snowy=false]", "brown_mushroom"},
+        std::pair{"crimson_nylium", "crimson_fungus"}, std::pair{"warped_nylium", "warped_fungus"}, std::pair{"end_stone", "chorus_flower[age=0]"},
+        std::pair{"grass_block[snowy=false]", "short_grass"}, std::pair{"sand", "short_dry_grass"}, std::pair{"moss_block", "moss_carpet"},
+        std::pair{"stone", "vine[east=false,north=false,south=false,up=true,west=false]"}};
+    constexpr int edge = 29'999'983;
+    struct Place { const char* name; int x, y, z; };
+    for (const auto& at : {Place{"under the build height", 0, 315, 0}, Place{"at the build height", 0, 318, 0}, Place{"at the bottom", 0, -64, 0},
+                           Place{"at the eastern edge", edge - 3, 80, 0}, Place{"at the south-western edge", -edge - 1, 80, edge - 3}}) {
+        const int top = std::min(at.y + 6, 319);
+        const bool south = at.z > 0;
+        Scene s(std::string("plants ") + at.name, south ? contracts::BlockPos{at.x, at.y, at.z - 124} : contracts::BlockPos{at.x, at.y, 0},
+                south ? contracts::BlockPos{at.x + 3, top, at.z + 3} : contracts::BlockPos{at.x + 3, top, 127}, 60, 300);
+        for (std::size_t i = 0; i < plants.size(); ++i) {
+            const int z0 = south ? at.z - static_cast<int>(i) * 8 : static_cast<int>(i) * 8;
+            const std::string ground = plants[i].first;
+            for (int dx = 0; dx < 4; ++dx)
+                for (int dz = 0; dz < 4; ++dz) {
+                    if (dx == 0 && dz == 0 && i == (south ? plants.size() - 1 : 0)) continue; // the mark's cell
+                    s.set({at.x + dx, at.y, z0 + dz}, ground);
+                    s.set({at.x + dx, at.y + 1, z0 + dz}, plants[i].second);
+                    s.meal(static_cast<contracts::Tick>(1 + (dx + 4 * dz) % 20), {at.x + dx, at.y + 1, z0 + dz});
+                    s.meal(static_cast<contracts::Tick>(21 + (dx + 4 * dz) % 20), {at.x + dx, at.y + 1, z0 + dz});
+                    s.meal(static_cast<contracts::Tick>(41 + dz % 10), {at.x + dx, at.y, z0 + dz});
+                }
+        }
+        s.run(*data, "minecraft:warm_ocean");
+    }
 }
 } // namespace

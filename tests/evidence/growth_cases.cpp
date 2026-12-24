@@ -26,7 +26,7 @@ void compare(const char* release, const char* scenes = "growth") {
         require(trace.game_version == release && trace.source == circuit::contracts::EvidenceSource::harness_trace, "an official recording of this release");
         if (rolls_loot(trace)) continue;
         for (const bool reference : {false, true}) {
-            const auto executor = newest_executor(reference ? circuit::oracle::oracle_engine_factory() : engine_under_test(), {}, biome);
+            const auto executor = newest_executor(reference ? circuit::oracle::oracle_engine_factory() : engine_under_test(), {}, {.biome = biome});
             const auto r = circuit::evidence::evaluate_fixture(trace, executor);
             if (r.outcome != Outcome::passed)
                 failures += std::format("\n{} on {}: {}", entry.path().filename().string(), reference ? "the oracle" : "the engine", r.detail);
