@@ -27,7 +27,8 @@ bool moving_record(const Entity& e) {
            (e.seeded || e.own_random == 0) && !entity_payload_fault(e);
 }
 
-std::optional<std::string_view> saved_fault(const Entity& e, const HostScope& at, bool& needs_column) {
+namespace {
+std::optional<std::string_view> kind_fault(const Entity& e, const HostScope& at, bool& needs_column) {
     const auto& shape = at.bundle.shape(at.level);
     if (!e.supports_cart(at.bundle)) return "invalid minecart release";
     if (!e.supports_animal_name(at.bundle))
@@ -161,6 +162,13 @@ std::optional<std::string_view> saved_fault(const Entity& e, const HostScope& at
         return "invalid hosted entity tick";
     if (hosted) needs_column = true;
     return {};
+}
+} // namespace
+
+std::optional<std::string_view> saved_fault(const Entity& e, const HostScope& at, bool& needs_column) {
+    if (const auto fault = kind_fault(e, at, needs_column)) return fault;
+    // No file is written that no engine can start with.
+    return opened_fault(e, at);
 }
 
 std::optional<std::string_view> opened_fault(const Entity& e, const HostScope& at) {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
 #include "precipitation.hpp"
+#include <circuit/gameplay/entity_height.hpp>
 #include <algorithm>
 #include <array>
 #include <string_view>
@@ -30,7 +31,7 @@ bool is_farmland(BlockState s) {
 
 void entity_fell(RuleContext& ctx, Entity& e, Vec3 position, Vec3 moved, bool on_ground) {
     if (!on_ground) {
-        if (moved.y < 0.0) e.fall_distance -= moved.y;
+        if (moved.y < 0.0) e.fall_distance = longer_fall(e.fall_distance, -moved.y);
         return;
     }
     if (e.fall_distance > 0.0) {

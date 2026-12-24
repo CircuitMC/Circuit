@@ -17,6 +17,7 @@ struct HostScope {
 };
 
 // Why no checkpoint can hold the entity, and whether its column must exist.
+// What no engine can start with is no checkpoint either.
 // The components that it carries are checked by storage/entity_components.hpp.
 [[nodiscard]] std::optional<std::string_view> saved_fault(const Entity&, const HostScope&, bool& needs_column);
 // Why no engine can start with the entity.
