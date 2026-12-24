@@ -21,6 +21,8 @@ Vec3 rest_point(const Entity& body, Vec3 to) {
     return body.hanging() ? hung_at(body, to).center(body.kind == EntityKind::painting) : to;
 }
 
+// A contact with a portal stays: on both official servers a pig that is
+// teleported right after touching one still goes through.
 void relocate(RuleContext& ctx, EntityId id, Vec3 to) {
     if (const auto* hung = ctx.peek_entity(id); hung && hung->hanging()) {
         // It hangs in the block that holds the point, facing as before.
@@ -40,13 +42,6 @@ void relocate(RuleContext& ctx, EntityId id, Vec3 to) {
     ctx.relocate_entity(id, to);
     body = ctx.entity(id);
     body->fall_distance = 0;
-    body->gateway_cell.reset();
-    body->contact_kind = {};
-    if (body->kind == EntityKind::item) {
-        auto& portal = body->item().portal;
-        portal.pending = portal.returning = false;
-        portal.nether_entry.reset();
-    }
     detail::boats::moved(ctx, id);
 }
 
