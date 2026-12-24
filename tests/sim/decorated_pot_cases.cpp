@@ -278,7 +278,7 @@ CIRCUIT_TEST("projectiles break pots, chorus flowers and dripstone only while th
             for (int i = 0; i < 12; ++i) m.step();
             const auto left = m.strict->block(m.level, pot).value();
             const auto now = registry::block_of(left.registry_state());
-            require((now && *now == type) != (allowed && pair.breaks), std::string(pair.shot) + " on " + pair.block);
+            require((now && *now == type) != (allowed && pair.breaks), std::string(pair.shot) + " on " + pair.block + (allowed ? "" : " (forbidden)") + " left state " + std::to_string(left.registry_state()));
         }
 }
 } // namespace

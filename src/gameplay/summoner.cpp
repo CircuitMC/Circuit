@@ -20,16 +20,17 @@ bool surface(RuleContext& ctx, Vec3& point, double bottom) {
     if (!ctx.chunk_generation(chunk_of(at))) return false;
     const auto shape = ctx.world();
     for (; at.y >= std::floor(bottom) - 1.; --at.y) {
-        if (!shape.contains_y(at.y) || !shape.contains_y(at.y - 1)) continue;
+        if (!shape.contains_y(at.y - 1)) continue;
         const auto below = ctx.block(at.relative(Direction::down));
         if (below.is_unloaded() || !face_sturdy(below, Direction::up)) continue;
-        const auto state = ctx.block(at);
+        // The highest block still carries a fang.
+        const auto state = shape.contains_y(at.y) ? ctx.block(at) : blocks::air();
         if (state.is_unloaded()) return false;
         double top{};
         for (const auto& box : physics::collision_boxes(state, ctx.bundle().schema.content_release))
             top = std::max(top, double(box.max_y));
         point.y = at.y + top;
-        return shape.contains_position_y(point.y);
+        return entity_level(ctx, point.y);
     }
     return false;
 }
@@ -82,7 +83,7 @@ void summon(RuleContext& ctx, Entity& caster) {
     for (int i = 0; i < 3; ++i) {
         const BlockPos anchor{home.x + random.next_int(5) - 2, home.y + 1, home.z + random.next_int(5) - 2};
         const auto life = (30 + random.next_int(90)) * 20;
-        if (!within_border(anchor) || !ctx.world().contains_y(anchor.y) || !ctx.chunk_generation(chunk_of(anchor)))
+        if (!within_border(anchor) || !entity_level(ctx, anchor.y) || !ctx.chunk_generation(chunk_of(anchor)))
             continue;
         auto& vex = pending.emplace_back(EntityKind::vex);
         vex.position = {anchor.x + .5, double(anchor.y), anchor.z + .5};

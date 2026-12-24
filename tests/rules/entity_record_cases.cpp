@@ -909,7 +909,7 @@ CIRCUIT_TEST("a pearl carries its own owner, item and water history") {
     };
     invalid([](auto& f) { f.player_bottle = f.player_pearl; });
     invalid([](auto& f) { f.player_pearl.reset(); });
-    invalid([](auto& f) { f.pearl_ticket_delay = 40; });
+    invalid([](auto& f) { f.pearl_ticket_delay = 41; });
     invalid([](auto& f) { f.player_pearl->owner = {}; });
     invalid([](auto& f) { f.player_pearl->yaw = std::numeric_limits<float>::quiet_NaN(); });
     invalid([](auto& f) { f.player_pearl->pitch = 91; });

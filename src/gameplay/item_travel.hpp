@@ -38,6 +38,9 @@ float finish_trip(RuleContext& ctx, Entity& e, const NetherTrip& trip);
 void request_end_platform(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits);
 void request_return_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits, BlockPos spawn,
                            contracts::DimensionId level = contracts::DimensionId::overworld);
+// False when the exit is too close to the world border to be loaded.
+[[nodiscard]] bool request_gateway_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits,
+                                          contracts::ChunkPos exit, contracts::DimensionId level);
 float return_arrival(RuleContext& ctx, Entity& e, BlockPos spawn, float heading);
 void place_end_platform(RuleContext& ctx);
 float end_arrival(Entity& e);

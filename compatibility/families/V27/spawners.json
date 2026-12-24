@@ -5,6 +5,12 @@
     "MB4",
     "MB5"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Ordinary spawners take one species or a weighted list of candidates with light limits and a few fields of entity data. Their first creature, the draw after each pulse and the light limits follow recordings of both official servers, which no comparison case repeats yet.",
+  "deviations": [
+    "names, health, passengers, items and other entity data of a candidate are refused",
+    "a spawn egg does not change a spawner with several candidates",
+    "spawner minecarts carry one species"
+  ]
 }

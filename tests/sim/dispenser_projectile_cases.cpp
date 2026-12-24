@@ -123,9 +123,15 @@ CIRCUIT_TEST("dispenser projectile refusal retains ammunition and emits no launc
             rack.open(state);
             const auto result = rack.step();
             const auto& level = result.level(rack.level);
+            if (refusal == 1) {
+                // Both official servers launch above the highest block.
+                require(level.entities.size() == 1 && level.entities[0].position.y >= 320 &&
+                        level.block_entities.at(0).second.slots.at(0) == ItemStack{item, 2}, "above the build limit");
+                continue;
+            }
             require(level.entities.empty() && level.block_entities.at(0).second.slots.at(0) == ItemStack{item, 3} &&
                     std::ranges::none_of(rack.strict->trace(), [](const auto& e) { return e.kind == TraceKind::level_event; }),
-                    "old rules, above world height, exhausted ids or missing arrow decoder");
+                    "old rules, exhausted ids or missing arrow decoder");
         }
     }
 }

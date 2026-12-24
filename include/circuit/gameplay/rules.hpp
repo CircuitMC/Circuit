@@ -2,7 +2,9 @@
 #pragma once
 #include <circuit/contracts/commands.hpp>
 #include <circuit/gameplay/context.hpp>
+#include <circuit/gameplay/entity_height.hpp>
 #include <circuit/gameplay/rng.hpp>
+#include <algorithm>
 #include <array>
 #include <functional>
 #include <span>
@@ -118,6 +120,8 @@ std::uint8_t received_power(RuleContext& ctx, BlockPos pos);
 constexpr bool in_world(const contracts::WorldShape& shape, BlockPos pos) noexcept {
     return shape.contains_y(pos.y) && contracts::within_border(pos);
 }
+template<class Context>
+[[nodiscard]] bool entity_level(const Context& ctx, double y) { return entity_level(ctx.bundle(), ctx.world(), y); }
 // In the overworld.
 constexpr bool in_world(const contracts::VersionBundle& bundle, BlockPos pos) noexcept { return in_world(bundle.world, pos); }
 

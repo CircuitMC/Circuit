@@ -46,7 +46,7 @@ void prepare_resident(RuleContext& ctx, Entity& body, bool choose_type, bool cho
 VillagePlan plan_resident(RuleContext& ctx, const contracts::SpawnResident& c) {
     if (!c.valid() || !valid_velocity(c.velocity) || ctx.bundle().rules->id != contracts::portal_rules)
         return std::unexpected(ErrorCode::invalid_argument);
-    if (!ctx.world().contains_position_y(c.position.y)) return std::unexpected(ErrorCode::out_of_bounds);
+    if (!entity_level(ctx, c.position.y)) return std::unexpected(ErrorCode::out_of_bounds);
     if (!ctx.chunk_generation(contracts::chunk_of(contracts::block_of(c.position))))
         return std::unexpected(ErrorCode::unloaded_chunk);
     if (!ctx.final_ids() || !ctx.can_spawn_linked(1)) return std::unexpected(ErrorCode::not_usable);

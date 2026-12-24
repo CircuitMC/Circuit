@@ -95,7 +95,7 @@ void item_portal_turn(RuleContext& ctx, Entity& item, Vec3 start) {
 }
 
 namespace {
-void reserve_destination(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits,
+bool reserve_destination(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits,
                          DimensionId destination, contracts::ChunkPos target) {
     constexpr auto type = contracts::TicketType::portal;
     constexpr std::uint8_t level = 30;
@@ -108,12 +108,17 @@ void reserve_destination(TicketSet& tickets, Tick now, const contracts::RuleLimi
         }
         if (t.dimension != destination || t.type != type || t.center != target || t.radius || t.level != level)
             continue;
-        if (!t.expires || (t.expires > now && t.expires - now >= cooldown)) return;
+        if (!t.expires || (t.expires > now && t.expires - now >= cooldown)) return true;
         id = t.id;
         tickets.remove(id).value();
         break;
     }
-    tickets.add({id, target, 0, type, level, cooldown}, destination, now, limits).value();
+    return tickets.add({id, target, 0, type, level, cooldown}, destination, now, limits).has_value();
+}
+
+void hold_arrival(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits, DimensionId level, BlockPos at) {
+    if (!reserve_destination(tickets, now, limits, level, contracts::chunk_of(at)))
+        throw std::logic_error("arrival out of reach of its ticket");
 }
 } // namespace
 
@@ -129,7 +134,7 @@ NetherTrip plan_trip(RuleContext& ctx, const Entity& e) {
 
 void request_gate_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits,
                          DimensionId target, const PortalSearch& search) {
-    reserve_destination(tickets, now, limits, target, contracts::chunk_of(search.nearest().value_or(search.target())));
+    hold_arrival(tickets, now, limits, target, search.nearest().value_or(search.target()));
 }
 
 NetherOpening gate_exit(RuleContext& ctx, const NetherTrip& trip) {
@@ -147,12 +152,17 @@ float finish_trip(RuleContext& ctx, Entity& e, const NetherTrip& trip) {
 }
 
 void request_end_platform(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits) {
-    reserve_destination(tickets, now, limits, DimensionId::the_end, contracts::chunk_of(platform));
+    hold_arrival(tickets, now, limits, DimensionId::the_end, platform);
 }
 
 void request_return_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits, BlockPos spawn,
                            DimensionId level) {
-    reserve_destination(tickets, now, limits, level, contracts::chunk_of(spawn));
+    hold_arrival(tickets, now, limits, level, spawn);
+}
+
+bool request_gateway_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits, contracts::ChunkPos exit,
+                            DimensionId level) {
+    return reserve_destination(tickets, now, limits, level, exit);
 }
 
 void place_end_platform(RuleContext& ctx) {

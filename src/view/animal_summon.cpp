@@ -4,6 +4,7 @@
 #include "../server/wire.hpp"
 #include "../server/item_argument.hpp"
 #include "../server/nested_argument.hpp"
+#include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/content.hpp>
 #include <circuit/contracts/commands.hpp>
@@ -199,7 +200,7 @@ std::optional<SpawnAnimal> animal_summon(const VersionBundle& bundle, AnimalSpec
         const auto point = summon_arguments::position(arguments, source);
         if (!point) return {};
         const SpawnAnimal request{.species = species, .position = *point, .natural = true};
-        if (!bundle.shape(level).contains_position_y(point->y) || !valid_player_extension(request, level)) return {};
+        if (!gameplay::entity_level(bundle, bundle.shape(level), point->y) || !valid_player_extension(request, level)) return {};
         return request;
     }
     const auto input = summon_arguments::parse(bundle, arguments, level, source);

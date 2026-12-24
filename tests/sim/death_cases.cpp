@@ -92,7 +92,7 @@ CIRCUIT_TEST("creatures forgive a dead player unless the rule forbids it") {
             for (const auto kind : {EntityKind::zombified_piglin, EntityKind::enderman, EntityKind::iron_golem, EntityKind::wolf,
                                     EntityKind::bee, EntityKind::polar_bear}) {
                 Grave g(game, 0);
-                g.step({SetGameRule{"forgiveDeadPlayers", forgiving}, SetGameRule{"keepInventory", 1}, place({12, 63, 12}, blocks::stone())});
+                g.step({SetDifficulty{2}, SetGameRule{"forgiveDeadPlayers", forgiving}, SetGameRule{"keepInventory", 1}, place({12, 63, 12}, blocks::stone())});
                 const Vec3 stand{12.5, 64, 12.5};
                 if (kind == EntityKind::zombified_piglin) g.step({SpawnZombie{.position = stand, .zombified_piglin = true}});
                 auto state = g.strict->dump();
@@ -106,8 +106,7 @@ CIRCUIT_TEST("creatures forgive a dead player unless the rule forbids it") {
                     e.own_random = LevelRandom(4411).state();
                     e.mob().persistent = true;
                 }
-                require(bodies.size() == 1 && bodies.front().kind == kind, std::to_string(bodies.size()) + " bodies for " + std::string(entity_kind_name(kind)) +
-                        (bodies.empty() ? "" : ", first " + std::string(entity_kind_name(bodies.front().kind))));
+                require(bodies.size() == 1 && bodies.front().kind == kind, std::string("one ") + std::string(entity_kind_name(kind)));
                 auto& e = bodies.front();
                 if (e.kind == EntityKind::zombified_piglin) e.piglin() = {.angry_at = player, .anger_time = 400};
                 else if (e.kind == EntityKind::wolf || e.kind == EntityKind::bee || e.kind == EntityKind::polar_bear) {

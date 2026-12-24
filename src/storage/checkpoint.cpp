@@ -277,6 +277,7 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
         if (be.jukebox_ticks && (!format.jukeboxes || !be.valid_jukebox()))
             throw std::invalid_argument("invalid or unmarked jukebox");
         if (be.spawner && !format.spawners) throw std::invalid_argument("unmarked configured spawner");
+        if (be.plan && (!format.spawner_plans || !be.valid_spawner())) throw std::invalid_argument("invalid or unmarked spawner candidates");
         if (be.spawner && be.spawner->extended() && !format.mob_spawners)
             throw std::invalid_argument("unmarked mob spawner");
         if (be.spawner && be.spawner->spider() && !format.spiders)
@@ -323,6 +324,10 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
                 const auto& cage = *be.spawner;
                 w.u8(cage.code()).i16(cage.delay).i16(cage.min_delay).i16(cage.max_delay)
                     .i16(cage.count).i16(cage.nearby).i16(cage.activation_range).i16(cage.spawn_range);
+                if (format.spawner_plans) {
+                    w.boolean(bool(be.plan));
+                    if (be.plan) w.prefixed_bytes(contracts::cage_plan::encode(be.plan));
+                }
             } else w.u8(0);
         }
         if ((format.deferred_loot && be.kind == gameplay::BlockType::chest) ||
@@ -455,6 +460,14 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
 
 detail::CheckpointFormat read_format(Reader& r) {
     auto base = r.i32().value_or(0);
+    const bool raider_pauses = base == detail::raider_pauses_format;
+    if (raider_pauses) base = r.i32().value_or(0);
+    const bool sieges = base == detail::sieges_format;
+    if (sieges) base = r.i32().value_or(0);
+    const bool portal_kinds = base == detail::portal_kinds_format;
+    if (portal_kinds) base = r.i32().value_or(0);
+    const bool spawner_plans = base == detail::spawner_plans_format;
+    if (spawner_plans) base = r.i32().value_or(0);
     const bool world_border = base == detail::world_border_format;
     if (world_border) base = r.i32().value_or(0);
     const bool command_tags = base == detail::command_tags_format;
@@ -837,7 +850,7 @@ detail::CheckpointFormat read_format(Reader& r) {
     if (rotations) base = r.i32().value_or(0);
     return {base, rotations, sparse, animals, summoned_items, pending_hoppers, feeding,
             item_portals, cow_activity, item_no_gravity, item_return, tick_targets, scoreboard, teams, criteria, bossbars,
-            mobile_cows, boss_order, sheep_activity, chicken_activity, nether_items, animal_injuries, column_biomes, walking_injuries, avatar_travel, walking_flock, pigs, food_follow, player_spawn, sheared, grazing, player_sleep, landing, wild, spawners, adventure, default_mode, player_arrows, arrow_injuries, arrow_fire, arrow_ammo, fixed_wounds, animal_effects, item_owners, animal_fractions, wool_colors, snowballs, snow_contact, eggs, chicken_data, animal_levels, bottles, pearls, saved_pearls, endermites, command_storage, endermite_activity, farm_variants, splashes, splash_effects, inhabited_time, player_credit, creature_fire, restored_hurt, animal_attacker, animal_profile, animal_traits, animal_names, endermite_traits, creature_air, fluid_targets, creature_frost, creature_contact, zombies, crossbows, rockets, drowned, arrow_origins, tridents, player_motion, spawn_monsters, projectile_tags, ownerless_throws, mob_arrows, skeletons, vertical_motion, launch_data, lightning, piglins, fish, fish_activity, spawn_water_ambient, gliding, attached_rockets, creepers, clouds, fishing, undead_effects, undead_traits, mob_spawners, extra_equipment, section_order, spiders, item_throwers, jukeboxes, ground_roams, deferred_loot, silverfish, iron_golems, slimes, campfires, decorated_pots, knowledge, player_profile, statistics, named_loot, husks_and_wither_skeletons, signs, structures, sensors, endermen, end_crystals, shriekers, wardens, minecarts, catalysts, end_fight, dragons, gateways, transit, fireballs, blazes, ghasts, cart_devices, programs, conduits, trials, vaults, command_names, witches, cats, mob_splashes, villagers, infected, ominous_items, breezes, wind_charges, llama_spit, visual_bolt, undead_archive, leashes, excavations, command_carts, wide_outputs, small_loot, forced_modes, lingering_bottles, lingering_clouds, world_spawn, boat_hulls, boat_rides, merchants, root_boats, equipment, tagged_piglins, pig_rides, fangs, patrol_timer, invasions, hero_prices, guided, golem_throws, insomnia_timer, shoulder_birds, bee_hives, trader_timer, wall_objects, exhibitions, pale_hearts, seeker_eyes, cart_loot, cart_pitch, rail_seats, map_pins, walk_effects, locator, scheduled_functions, command_tags, world_border};
+            mobile_cows, boss_order, sheep_activity, chicken_activity, nether_items, animal_injuries, column_biomes, walking_injuries, avatar_travel, walking_flock, pigs, food_follow, player_spawn, sheared, grazing, player_sleep, landing, wild, spawners, adventure, default_mode, player_arrows, arrow_injuries, arrow_fire, arrow_ammo, fixed_wounds, animal_effects, item_owners, animal_fractions, wool_colors, snowballs, snow_contact, eggs, chicken_data, animal_levels, bottles, pearls, saved_pearls, endermites, command_storage, endermite_activity, farm_variants, splashes, splash_effects, inhabited_time, player_credit, creature_fire, restored_hurt, animal_attacker, animal_profile, animal_traits, animal_names, endermite_traits, creature_air, fluid_targets, creature_frost, creature_contact, zombies, crossbows, rockets, drowned, arrow_origins, tridents, player_motion, spawn_monsters, projectile_tags, ownerless_throws, mob_arrows, skeletons, vertical_motion, launch_data, lightning, piglins, fish, fish_activity, spawn_water_ambient, gliding, attached_rockets, creepers, clouds, fishing, undead_effects, undead_traits, mob_spawners, extra_equipment, section_order, spiders, item_throwers, jukeboxes, ground_roams, deferred_loot, silverfish, iron_golems, slimes, campfires, decorated_pots, knowledge, player_profile, statistics, named_loot, husks_and_wither_skeletons, signs, structures, sensors, endermen, end_crystals, shriekers, wardens, minecarts, catalysts, end_fight, dragons, gateways, transit, fireballs, blazes, ghasts, cart_devices, programs, conduits, trials, vaults, command_names, witches, cats, mob_splashes, villagers, infected, ominous_items, breezes, wind_charges, llama_spit, visual_bolt, undead_archive, leashes, excavations, command_carts, wide_outputs, small_loot, forced_modes, lingering_bottles, lingering_clouds, world_spawn, boat_hulls, boat_rides, merchants, root_boats, equipment, tagged_piglins, pig_rides, fangs, patrol_timer, invasions, hero_prices, guided, golem_throws, insomnia_timer, shoulder_birds, bee_hives, trader_timer, wall_objects, exhibitions, pale_hearts, seeker_eyes, cart_loot, cart_pitch, rail_seats, map_pins, walk_effects, locator, scheduled_functions, command_tags, world_border, spawner_plans, portal_kinds, sieges, raider_pauses};
 }
 
 bool stores_injury(const auto& format, gameplay::EntityKind kind, const gameplay::AnimalPayload& payload) {
@@ -856,6 +869,10 @@ bool stores_activity(const auto& format, gameplay::EntityKind kind) {
 }
 
 void write_format(Writer& w, detail::CheckpointFormat format) {
+    if (format.raider_pauses) w.i32(detail::raider_pauses_format);
+    if (format.sieges) w.i32(detail::sieges_format);
+    if (format.portal_kinds) w.i32(detail::portal_kinds_format);
+    if (format.spawner_plans) w.i32(detail::spawner_plans_format);
     if (format.world_border) w.i32(detail::world_border_format);
     if (format.command_tags) w.i32(detail::command_tags_format);
     if (format.scheduled_functions) w.i32(detail::scheduled_functions_format);
@@ -1062,6 +1079,15 @@ bool has_sparse_sequences(const gameplay::LevelDump& level) {
     return !level.sequences.empty() && level.chunks.empty() && level.presences.empty() && !level.last_active;
 }
 
+// Piglins always store the pause between their shots. Pillagers and
+// illusioners do so only under a marker of their own.
+bool raider_rests(gameplay::EntityKind kind) {
+    return kind != gameplay::EntityKind::piglin && gameplay::rests_between_shots(kind);
+}
+bool pausing_raider(const gameplay::Entity& e) {
+    return raider_rests(e.kind) && e.mob().equipped().shot_delay;
+}
+
 // A single pass collects all entity extensions for a column or generation.
 // Never infer a command origin from counters on an unmarked item.
 void observe(detail::CheckpointFormat& format, const gameplay::Entity& e, contracts::DimensionId level) {
@@ -1069,6 +1095,8 @@ void observe(detail::CheckpointFormat& format, const gameplay::Entity& e, contra
     format.locator |= e.locator.read().active();
     format.command_tags |= !e.labels.values().empty();
     format.transit |= e.in_transit();
+    format.raider_pauses |= pausing_raider(e);
+    format.portal_kinds |= e.contact_kind != gameplay::PortalContactKind::unrecorded;
     if (e.kind == gameplay::EntityKind::eye_of_ender) {
         format.seeker_eyes = true;
         return;
@@ -1454,6 +1482,7 @@ Status observe_timers(detail::CheckpointFormat& format, const gameplay::LevelDum
                 (checkpoint && checkpoint->rules_id != contracts::portal_rules))
                 return std::unexpected("invalid or unsupported spawner");
             format.spawners = true;
+            format.spawner_plans |= bool(be.plan);
             format.mob_spawners |= be.spawner->extended();
             format.spiders |= be.spawner->spider();
             format.silverfish |= be.spawner->mob == contracts::SpawnerMob::silverfish;
@@ -1515,6 +1544,10 @@ Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat e
     if (actual.locator != expected.locator) return std::unexpected("inconsistent locator marker");
     if (actual.scheduled_functions != expected.scheduled_functions)
         return std::unexpected("inconsistent function schedule marker");
+    if (actual.raider_pauses != expected.raider_pauses) return std::unexpected("inconsistent raider pause marker");
+    if (actual.sieges != expected.sieges) return std::unexpected("inconsistent zombie siege marker");
+    if (actual.portal_kinds != expected.portal_kinds) return std::unexpected("inconsistent portal contact marker");
+    if (actual.spawner_plans != expected.spawner_plans) return std::unexpected("inconsistent spawner candidate marker");
     if (actual.command_tags != expected.command_tags) return std::unexpected("inconsistent command tag marker");
     if (actual.walk_effects != expected.walk_effects) return std::unexpected("inconsistent footstep marker");
     if (actual.map_pins != expected.map_pins) return std::unexpected("inconsistent map attachment marker");
@@ -1772,7 +1805,7 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
             if (be.cooldown >= 0 && !be.spawner && !be.bound_inventory() && !be.loot) continue;
             if (be.loot && !be.components.empty() && be.components.protocol() != (*bundle)->protocol)
                 return std::unexpected("incompatible loot chest component release");
-            if (be.bound_inventory() && !be.bound_protocol((*bundle)->protocol))
+            if ((be.bound_inventory() || be.spawner) && !be.bound_protocol((*bundle)->protocol))
                 return std::unexpected("incompatible bound inventory component release");
             if (!shape.contains_y(pos.y) || !contracts::within_border(pos))
                 return std::unexpected(be.loot ? "invalid loot chest position" : be.spawner ? "invalid spawner position" : be.bound_inventory() ? "invalid bound inventory position" : "invalid pending hopper position");
@@ -1952,7 +1985,7 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
             if (!contracts::within_border(e.position) ||
                 (e.kind == gameplay::EntityKind::item
                     ? e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0
-                    : !gameplay::valid_animal_height(e, shape)))
+                    : !gameplay::valid_animal_height(e, **bundle, shape)))
                 return std::unexpected("invalid hosted entity position");
             if (e.last_tick > c.state.time || (e.returns && e.returns <= c.state.time))
                 return std::unexpected("invalid hosted entity tick");
@@ -2112,7 +2145,7 @@ void encode_equipment(Writer& w, const gameplay::EquipmentState& a, contracts::G
         .u8(a.mouth).u8(a.dash).u8(a.jump).u8(a.charge)
         .boolean(a.cooled).boolean(a.dancing).boolean(a.charging).boolean(a.saddled_jump);
 }
-void encode_ground_mob(Writer& w, const gameplay::Entity& e, const gameplay::GroundMobPayload& c) {
+void encode_ground_mob(Writer& w, const gameplay::Entity& e, const gameplay::GroundMobPayload& c, bool pauses) {
     const auto flags = c.no_ai | (c.no_gravity << 1) | (c.persistent << 2) | (c.left_handed << 3) |
                        (c.silent << 4) | (c.invulnerable << 5) | (c.glowing << 6) | (c.player_created << 7) |
                        (c.follow_bonus.has_value() << 8) | ((c.victim != entity::Uuid{}) << 9);
@@ -2139,7 +2172,8 @@ void encode_ground_mob(Writer& w, const gameplay::Entity& e, const gameplay::Gro
         if (e.kind == gameplay::EntityKind::skeleton_horse)
             w.varlong(std::bit_cast<std::int64_t>(gear.jockey.value)).u8(c.spawn_guard);
         if (e.kind == gameplay::EntityKind::ravager) w.varlong(std::bit_cast<std::int64_t>(gear.jockey.value));
-        if (e.kind == gameplay::EntityKind::piglin) w.u8(gear.shot_delay);
+        if (e.kind == gameplay::EntityKind::piglin || (pauses && raider_rests(e.kind))) w.u8(gear.shot_delay);
+        else if (gear.shot_delay) throw std::invalid_argument("unmarked raider pause");
         if (e.kind == gameplay::EntityKind::piglin || e.kind == gameplay::EntityKind::hoglin) {
             w.u8(gear.repellent_ticks).boolean(gear.repellent.has_value());
             if (gear.repellent) w.i32(gear.repellent->x).i32(gear.repellent->y).i32(gear.repellent->z);
@@ -2382,11 +2416,13 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
         w.boolean(fields.in_ground).varint(fields.life).varint(fields.fire);
         w.u8(fields.variant).u8(fields.status).f64(fields.last_dy).boolean(fields.in_water);
         w.varlong(static_cast<std::int64_t>(e.piston_tick)).f64(e.piston_push.x).f64(e.piston_push.y).f64(e.piston_push.z);
-        if (e.in_transit() && (!format.transit || !e.valid_transit()))
+        if ((e.in_transit() && !format.transit) || !e.valid_transit() ||
+            (e.contact_kind != gameplay::PortalContactKind::unrecorded && !format.portal_kinds))
             throw std::invalid_argument("invalid gateway transit");
         if (format.transit) {
             w.u16(e.gateway_wait).boolean(e.gateway_cell.has_value());
             if (e.gateway_cell) pos(w, *e.gateway_cell);
+            if (e.gateway_cell && format.portal_kinds) w.u8(std::to_underlying(e.contact_kind));
         }
         w.f32(fields.yaw).boolean(fields.flipped);
         if (e.kind == gameplay::EntityKind::minecart && format.cart_pitch) w.f32(fields.cart_pitch);
@@ -2527,7 +2563,7 @@ void encode_entities(Writer& w, const gameplay::LevelDump& l, detail::Checkpoint
                 w.boolean(v.player).i64(static_cast<std::int64_t>(v.high)).i64(static_cast<std::int64_t>(v.low))
                     .u16(v.until);
         }
-        if (fields.mob) encode_ground_mob(w, e, *fields.mob);
+        if (fields.mob) encode_ground_mob(w, e, *fields.mob, format.raider_pauses);
         if (fields.spider) encode_spider(w, e, *fields.spider);
         if (fields.creeper) encode_creeper(w, e, *fields.creeper);
         if (fields.fish) {
@@ -3511,6 +3547,9 @@ void encode_body(Writer& w, const Checkpoint& c, detail::CheckpointFormat format
     if (format.patrol_timer != (c.state.patrol_delay != 0) ||
         (format.patrol_timer && (!format.spawn_monsters || !format.valid() || c.state.patrol_delay > 13199)))
         throw std::invalid_argument("invalid patrol timer");
+    if (format.sieges != (c.state.siege != gameplay::SiegeState{}) ||
+        (format.sieges && (!format.spawn_monsters || !format.valid() || !c.state.siege.valid())))
+        throw std::invalid_argument("invalid zombie siege");
     if (format.insomnia_timer != (c.state.insomnia_delay != 0) ||
         (format.insomnia_timer && (!format.spawn_monsters || !format.valid() || c.state.insomnia_delay > 2380)))
         throw std::invalid_argument("invalid insomnia timer");
@@ -3750,6 +3789,10 @@ void encode_body(Writer& w, const Checkpoint& c, detail::CheckpointFormat format
     }
     if (format.patrol_timer) w.u16(s.patrol_delay);
     if (format.insomnia_timer) w.u16(s.insomnia_delay);
+    if (format.sieges) {
+        pos(w, s.siege.spot);
+        w.u8(s.siege.left).u8(s.siege.delay).u8(std::to_underlying(s.siege.stage));
+    }
     if (format.trader_timer) {
         const auto& t = s.traders;
         w.i32(t.delay).u8(t.chance).u16(t.interval).uuid({t.last.high,t.last.low});
@@ -4162,7 +4205,8 @@ bool decode_block_entities(BodyReader& b, gameplay::LevelDump& s) {
         }
         if (b.base >= 43) {
             std::int32_t viewers{};
-            if (!b.get(b.r.varint(), viewers) || viewers < 0 || viewers > 256) return false;
+            if (!b.get(b.r.varint(), viewers) || viewers < 0 ||
+                static_cast<std::size_t>(viewers) > b.r.remaining() / 16) return false;
             for (std::int32_t k = 0; k < viewers; ++k) {
                 std::int64_t hi{}, lo{};
                 if (!b.get(b.r.i64(), hi) || !b.get(b.r.i64(), lo)) return false;
@@ -4206,6 +4250,16 @@ bool decode_block_entities(BodyReader& b, gameplay::LevelDump& s) {
                     !b.get(b.r.i16(), cage.count) || !b.get(b.r.i16(), cage.nearby) ||
                     !b.get(b.r.i16(), cage.activation_range) || !b.get(b.r.i16(), cage.spawn_range)) return false;
                 be.spawner = cage;
+                if (b.spawner_plans) {
+                    std::uint8_t planned{};
+                    if (!b.get(b.r.u8(), planned) || planned > 1) return false;
+                    if (planned) {
+                        const auto bytes = b.r.prefixed_bytes(contracts::trial::max_payload);
+                        auto plan = bytes ? contracts::cage_plan::decode(*bytes) : std::nullopt;
+                        if (!plan) return false;
+                        be.plan = std::move(*plan);
+                    }
+                }
                 if (!be.valid_spawner()) return false;
             }
         }
@@ -4862,7 +4916,8 @@ bool decode_ground_mob(BodyReader& b, gameplay::Entity& e, gameplay::GroundMobPa
         if (kind == gameplay::EntityKind::skeleton_horse &&
             (!b.u64(gear.jockey.value) || !b.get(b.r.u8(), c.spawn_guard))) return false;
         if (kind == gameplay::EntityKind::ravager && !b.u64(gear.jockey.value)) return false;
-        if (kind == gameplay::EntityKind::piglin && !b.get(b.r.u8(), gear.shot_delay)) return false;
+        if ((kind == gameplay::EntityKind::piglin || (b.raider_pauses && raider_rests(kind))) &&
+            !b.get(b.r.u8(), gear.shot_delay)) return false;
         if (kind == gameplay::EntityKind::piglin || kind == gameplay::EntityKind::hoglin) {
             bool present{};
             if (!b.get(b.r.u8(), gear.repellent_ticks) || !b.get(b.r.boolean(), present)) return false;
@@ -5216,6 +5271,11 @@ bool decode_entity_list(BodyReader& b, gameplay::LevelDump& s, std::size_t limit
             bool contact{};
             if (!b.get(b.r.u16(), e.gateway_wait) || !b.get(b.r.boolean(), contact) ||
                 (contact && !b.pos(e.gateway_cell.emplace()))) return false;
+            if (contact && b.portal_kinds) {
+                const auto kind = b.r.u8();
+                if (!kind || *kind > std::to_underlying(gameplay::PortalContactKind::gateway)) return false;
+                e.contact_kind = static_cast<gameplay::PortalContactKind>(*kind);
+            }
         }
         if (b.base >= 23 && (!b.get(b.r.f32(), fields.yaw) || !b.get(b.r.boolean(), fields.flipped))) return false;
         if (tag == gameplay::EntityKind::minecart && b.cart_pitch && !b.get(b.r.f32(), fields.cart_pitch)) return false;
@@ -6747,6 +6807,13 @@ bool decode_body(BodyReader& b, Checkpoint& c) {
                                !s.patrol_delay || s.patrol_delay > 13199)) return false;
         if (b.insomnia_timer && (!b.spawn_monsters || !b.get(b.r.u16(), s.insomnia_delay) ||
                                !s.insomnia_delay || s.insomnia_delay > 2380)) return false;
+        if (b.sieges) {
+            std::uint8_t stage{};
+            if (!b.spawn_monsters || !b.pos(s.siege.spot) || !b.get(b.r.u8(), s.siege.left) ||
+                !b.get(b.r.u8(), s.siege.delay) || !b.get(b.r.u8(), stage) || !stage) return false;
+            s.siege.stage = static_cast<gameplay::SiegeState::Stage>(stage);
+            if (!s.siege.valid()) return false;
+        }
         if (b.trader_timer) {
             auto& t = s.traders;
             protocol::Uuid last{};
@@ -7339,6 +7406,7 @@ static std::expected<CheckpointFormat, std::string> select_format(const Checkpoi
     format.invasions = !c.state.raids.empty();
     format.patrol_timer = c.state.patrol_delay != 0;
     format.insomnia_timer = c.state.insomnia_delay != 0;
+    format.sieges = c.state.siege != gameplay::SiegeState{};
     format.trader_timer = c.state.traders != gameplay::TraderSchedule{};
     format.world_border = c.state.border != contracts::WorldBorder{};
     if (format.world_border && (c.rules_id != contracts::portal_rules || !c.state.border.valid()))
@@ -7447,7 +7515,7 @@ static std::expected<CheckpointFormat, std::string> select_format(const Checkpoi
     if (format.section_order && !gameplay::valid_avatars(c.state, format.base == detail::player_format,
                                                          format.avatar_travel || format.player_motion, format.adventure, format.locator))
         return std::unexpected("invalid section order");
-    if (format.decorated_pots || format.vaults || format.trials || format.conduits || format.programs || format.gateways || format.catalysts || format.minecarts || format.shriekers || format.sensors || format.signs || format.campfires || format.boat_hulls || format.merchants || format.root_boats || format.boat_rides || format.cart_devices || format.lingering_bottles || format.world_spawn || format.lingering_clouds || format.forced_modes || format.small_loot || format.wide_outputs || format.command_carts || format.fangs || format.patrol_timer || format.invasions || format.hero_prices || format.guided || format.golem_throws || format.insomnia_timer || format.shoulder_birds || format.bee_hives || format.trader_timer || format.scheduled_functions || format.command_tags || format.wall_objects || format.exhibitions || format.pale_hearts || format.seeker_eyes || format.cart_loot || format.cart_pitch || format.rail_seats || format.map_pins || format.world_border || format.locator || format.walk_effects || format.ominous_items || format.mob_splashes || format.wind_charges || format.llama_spit || format.visual_bolt || format.undead_archive || format.leashes || format.excavations || format.equipment || format.breezes || format.infected || format.villagers || format.cats || format.witches || format.ghasts || format.blazes || format.fireballs || format.transit || format.dragons || format.end_crystals || format.husks_and_wither_skeletons || format.wardens || format.endermen || format.slimes || format.iron_golems || format.silverfish || format.deferred_loot || format.ground_roams || format.jukeboxes || format.item_throwers || format.spiders || format.mob_spawners || format.undead_traits || format.undead_effects || format.fishing || format.clouds || format.creepers || format.fish || format.piglins || format.lightning || format.launch_data || format.mob_arrows || format.skeletons || format.ownerless_throws || format.projectile_tags || format.tridents || format.arrow_origins || format.drowned || format.rockets || format.crossbows || format.zombies || format.splashes || format.endermites || format.saved_pearls || format.pearls || format.bottles || format.eggs || format.snowballs || format.item_owners || format.player_arrows || format.animals || format.summoned_items || format.pending_hoppers || format.item_portals || format.item_no_gravity || format.spawners)
+    if (format.decorated_pots || format.vaults || format.trials || format.conduits || format.programs || format.gateways || format.catalysts || format.minecarts || format.shriekers || format.sensors || format.signs || format.campfires || format.boat_hulls || format.merchants || format.root_boats || format.boat_rides || format.cart_devices || format.lingering_bottles || format.world_spawn || format.lingering_clouds || format.forced_modes || format.small_loot || format.wide_outputs || format.command_carts || format.fangs || format.patrol_timer || format.invasions || format.hero_prices || format.guided || format.golem_throws || format.insomnia_timer || format.shoulder_birds || format.bee_hives || format.trader_timer || format.scheduled_functions || format.raider_pauses || format.sieges || format.portal_kinds || format.spawner_plans || format.world_border || format.command_tags || format.wall_objects || format.exhibitions || format.pale_hearts || format.seeker_eyes || format.cart_loot || format.cart_pitch || format.rail_seats || format.map_pins || format.locator || format.walk_effects || format.ominous_items || format.mob_splashes || format.wind_charges || format.llama_spit || format.visual_bolt || format.undead_archive || format.leashes || format.excavations || format.equipment || format.breezes || format.infected || format.villagers || format.cats || format.witches || format.ghasts || format.blazes || format.fireballs || format.transit || format.dragons || format.end_crystals || format.husks_and_wither_skeletons || format.wardens || format.endermen || format.slimes || format.iron_golems || format.silverfish || format.deferred_loot || format.ground_roams || format.jukeboxes || format.item_throwers || format.spiders || format.mob_spawners || format.undead_traits || format.undead_effects || format.fishing || format.clouds || format.creepers || format.fish || format.piglins || format.lightning || format.launch_data || format.mob_arrows || format.skeletons || format.ownerless_throws || format.projectile_tags || format.tridents || format.arrow_origins || format.drowned || format.rockets || format.crossbows || format.zombies || format.splashes || format.endermites || format.saved_pearls || format.pearls || format.bottles || format.eggs || format.snowballs || format.item_owners || format.player_arrows || format.animals || format.summoned_items || format.pending_hoppers || format.item_portals || format.item_no_gravity || format.spawners)
         if (auto ok = check_hosts(c, sections); !ok) return std::unexpected(ok.error());
     if ((format.equipment & equipment_marker(contracts::SpawnerMob::happy_ghast)) && c.bundle_id != "java-1.21.8")
         return std::unexpected("happy ghasts require 1.21.8");
@@ -7481,6 +7549,7 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
     actual.invasions = !c.state.raids.empty();
     actual.patrol_timer = c.state.patrol_delay != 0;
     actual.insomnia_timer = c.state.insomnia_delay != 0;
+    actual.sieges = c.state.siege != gameplay::SiegeState{};
     actual.trader_timer = c.state.traders != gameplay::TraderSchedule{};
     actual.world_border = c.state.border != contracts::WorldBorder{};
     actual.scheduled_functions = !c.state.schedule.empty();
@@ -7547,8 +7616,8 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
                         actual.wide_outputs != format.wide_outputs ||
                         actual.command_carts != format.command_carts ||
                         actual.wind_charges != format.wind_charges || actual.llama_spit != format.llama_spit || actual.visual_bolt != format.visual_bolt || actual.undead_archive != format.undead_archive || actual.leashes != format.leashes || actual.excavations != format.excavations ||
-                        actual.scheduled_functions != format.scheduled_functions || actual.command_tags != format.command_tags ||
-                        actual.world_border != format.world_border || actual.locator != format.locator || actual.walk_effects != format.walk_effects || actual.map_pins != format.map_pins || actual.rail_seats != format.rail_seats || actual.cart_pitch != format.cart_pitch || actual.cart_loot != format.cart_loot || actual.seeker_eyes != format.seeker_eyes || actual.pale_hearts != format.pale_hearts || actual.exhibitions != format.exhibitions || actual.wall_objects != format.wall_objects || actual.trader_timer != format.trader_timer || format.scheduled_functions || format.command_tags || actual.bee_hives != format.bee_hives || actual.shoulder_birds != format.shoulder_birds || actual.insomnia_timer != format.insomnia_timer || actual.golem_throws != format.golem_throws || actual.guided != format.guided || actual.hero_prices != format.hero_prices || actual.invasions != format.invasions || actual.patrol_timer != format.patrol_timer || actual.fangs != format.fangs || actual.pig_rides != format.pig_rides || actual.tagged_piglins != format.tagged_piglins ||
+                        actual.scheduled_functions != format.scheduled_functions || actual.raider_pauses != format.raider_pauses || actual.sieges != format.sieges || actual.portal_kinds != format.portal_kinds || actual.spawner_plans != format.spawner_plans || actual.world_border != format.world_border || actual.command_tags != format.command_tags ||
+                        actual.locator != format.locator || actual.walk_effects != format.walk_effects || actual.map_pins != format.map_pins || actual.rail_seats != format.rail_seats || actual.cart_pitch != format.cart_pitch || actual.cart_loot != format.cart_loot || actual.seeker_eyes != format.seeker_eyes || actual.pale_hearts != format.pale_hearts || actual.exhibitions != format.exhibitions || actual.wall_objects != format.wall_objects || actual.trader_timer != format.trader_timer || format.scheduled_functions || format.command_tags || actual.bee_hives != format.bee_hives || actual.shoulder_birds != format.shoulder_birds || actual.insomnia_timer != format.insomnia_timer || actual.golem_throws != format.golem_throws || actual.guided != format.guided || actual.hero_prices != format.hero_prices || actual.invasions != format.invasions || actual.patrol_timer != format.patrol_timer || actual.fangs != format.fangs || actual.pig_rides != format.pig_rides || actual.tagged_piglins != format.tagged_piglins ||
                         actual.equipment != format.equipment ||
                         actual.breezes != format.breezes ||
                         actual.infected != format.infected || actual.villagers != format.villagers ||
@@ -7635,7 +7704,7 @@ Status detail::complete_snapshot(Checkpoint& c, CheckpointFormat format, bool* u
     if (format.section_order &&
         !gameplay::valid_avatars(c.state, true, format.avatar_travel || format.player_motion, format.adventure, format.locator))
         return std::unexpected("invalid section order");
-    if (format.decorated_pots || format.vaults || format.trials || format.conduits || format.programs || format.gateways || format.catalysts || format.minecarts || format.shriekers || format.sensors || format.signs || format.campfires || format.boat_hulls || format.merchants || format.root_boats || format.boat_rides || format.cart_devices || format.lingering_bottles || format.world_spawn || format.lingering_clouds || format.forced_modes || format.small_loot || format.wide_outputs || format.command_carts || format.fangs || format.patrol_timer || format.invasions || format.hero_prices || format.guided || format.golem_throws || format.insomnia_timer || format.shoulder_birds || format.bee_hives || format.trader_timer || format.scheduled_functions || format.command_tags || format.wall_objects || format.exhibitions || format.pale_hearts || format.seeker_eyes || format.cart_loot || format.cart_pitch || format.rail_seats || format.map_pins || format.world_border || format.locator || format.walk_effects || format.ominous_items || format.mob_splashes || format.wind_charges || format.llama_spit || format.visual_bolt || format.undead_archive || format.leashes || format.excavations || format.equipment || format.breezes || format.infected || format.villagers || format.cats || format.witches || format.ghasts || format.blazes || format.fireballs || format.transit || format.dragons || format.end_crystals || format.husks_and_wither_skeletons || format.wardens || format.endermen || format.slimes || format.iron_golems || format.silverfish || format.deferred_loot || format.ground_roams || format.jukeboxes || format.item_throwers || format.spiders || format.mob_spawners || format.undead_traits || format.undead_effects || format.fishing || format.clouds || format.creepers || format.fish || format.piglins || format.lightning || format.launch_data || format.mob_arrows || format.skeletons || format.ownerless_throws || format.projectile_tags || format.tridents || format.arrow_origins || format.drowned || format.rockets || format.crossbows || format.zombies || format.splashes || format.endermites || format.saved_pearls || format.pearls || format.bottles || format.eggs || format.snowballs || format.item_owners || format.player_arrows || format.animals || format.summoned_items || format.pending_hoppers || format.item_portals || format.item_no_gravity || format.spawners)
+    if (format.decorated_pots || format.vaults || format.trials || format.conduits || format.programs || format.gateways || format.catalysts || format.minecarts || format.shriekers || format.sensors || format.signs || format.campfires || format.boat_hulls || format.merchants || format.root_boats || format.boat_rides || format.cart_devices || format.lingering_bottles || format.world_spawn || format.lingering_clouds || format.forced_modes || format.small_loot || format.wide_outputs || format.command_carts || format.fangs || format.patrol_timer || format.invasions || format.hero_prices || format.guided || format.golem_throws || format.insomnia_timer || format.shoulder_birds || format.bee_hives || format.trader_timer || format.scheduled_functions || format.raider_pauses || format.sieges || format.portal_kinds || format.spawner_plans || format.world_border || format.command_tags || format.wall_objects || format.exhibitions || format.pale_hearts || format.seeker_eyes || format.cart_loot || format.cart_pitch || format.rail_seats || format.map_pins || format.locator || format.walk_effects || format.ominous_items || format.mob_splashes || format.wind_charges || format.llama_spit || format.visual_bolt || format.undead_archive || format.leashes || format.excavations || format.equipment || format.breezes || format.infected || format.villagers || format.cats || format.witches || format.ghasts || format.blazes || format.fireballs || format.transit || format.dragons || format.end_crystals || format.husks_and_wither_skeletons || format.wardens || format.endermen || format.slimes || format.iron_golems || format.silverfish || format.deferred_loot || format.ground_roams || format.jukeboxes || format.item_throwers || format.spiders || format.mob_spawners || format.undead_traits || format.undead_effects || format.fishing || format.clouds || format.creepers || format.fish || format.piglins || format.lightning || format.launch_data || format.mob_arrows || format.skeletons || format.ownerless_throws || format.projectile_tags || format.tridents || format.arrow_origins || format.drowned || format.rockets || format.crossbows || format.zombies || format.splashes || format.endermites || format.saved_pearls || format.pearls || format.bottles || format.eggs || format.snowballs || format.item_owners || format.player_arrows || format.animals || format.summoned_items || format.pending_hoppers || format.item_portals || format.item_no_gravity || format.spawners)
         if (auto ok = check_hosts(c); !ok) return ok;
     gameplay::canonicalize(c.state);
     return {};
@@ -7730,7 +7799,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
                         format.bossbars || format.mobile_cows || format.boss_order || format.command_storage ||
                         format.sheep_activity || format.chicken_activity || format.nether_items || format.animal_injuries ||
                         format.column_biomes || format.walking_injuries || format.avatar_travel || format.walking_flock || format.pigs ||
-                        format.food_follow || format.player_spawn || format.sheared || format.grazing || format.player_sleep || format.landing || format.wild || format.spawners || format.adventure || format.end_fight || format.default_mode || format.player_arrows || format.arrow_injuries || format.arrow_fire || format.arrow_ammo || format.fixed_wounds || format.animal_effects || format.item_owners || format.animal_fractions || format.wool_colors || format.snowballs || format.snow_contact || format.eggs || format.chicken_data || format.animal_levels || format.bottles || format.pearls || format.saved_pearls || format.endermites || format.farm_variants || format.splashes || format.splash_effects || format.inhabited_time || format.player_credit || format.creature_fire || format.restored_hurt || format.animal_attacker || format.animal_profile || format.animal_traits || format.animal_names || format.endermite_traits || format.creature_air || format.fluid_targets || format.creature_frost || format.creature_contact || format.zombies || format.crossbows || format.rockets || format.drowned || format.arrow_origins || format.tridents || format.player_motion || format.spawn_water_ambient || format.spawn_monsters || format.projectile_tags || format.ownerless_throws || format.mob_arrows || format.skeletons || format.launch_data || format.lightning || format.piglins || format.fish || format.creepers || format.clouds || format.fishing || format.undead_effects || format.undead_traits || format.mob_spawners || format.extra_equipment || format.section_order || format.spiders || format.item_throwers || format.jukeboxes || format.ground_roams || format.deferred_loot || format.silverfish || format.iron_golems || format.slimes || format.boat_hulls || format.merchants || format.root_boats || format.boat_rides || format.cart_devices || format.lingering_bottles || format.world_spawn || format.lingering_clouds || format.forced_modes || format.small_loot || format.wide_outputs || format.command_carts || format.fangs || format.patrol_timer || format.invasions || format.hero_prices || format.guided || format.golem_throws || format.insomnia_timer || format.shoulder_birds || format.bee_hives || format.trader_timer || format.scheduled_functions || format.command_tags || format.wall_objects || format.exhibitions || format.pale_hearts || format.seeker_eyes || format.cart_loot || format.cart_pitch || format.rail_seats || format.map_pins || format.world_border || format.locator || format.walk_effects || format.ominous_items || format.mob_splashes || format.wind_charges || format.llama_spit || format.visual_bolt || format.undead_archive || format.leashes || format.excavations || format.equipment || format.breezes || format.infected || format.villagers || format.cats || format.witches || format.ghasts || format.blazes || format.fireballs || format.transit || format.dragons || format.end_crystals || format.wardens || format.endermen || format.husks_and_wither_skeletons || format.vaults || format.trials || format.conduits || format.programs || format.gateways || format.catalysts || format.minecarts || format.shriekers || format.sensors || format.signs || format.campfires || format.decorated_pots || format.knowledge || format.player_profile || format.statistics || format.structures))
+                        format.food_follow || format.player_spawn || format.sheared || format.grazing || format.player_sleep || format.landing || format.wild || format.spawners || format.adventure || format.end_fight || format.default_mode || format.player_arrows || format.arrow_injuries || format.arrow_fire || format.arrow_ammo || format.fixed_wounds || format.animal_effects || format.item_owners || format.animal_fractions || format.wool_colors || format.snowballs || format.snow_contact || format.eggs || format.chicken_data || format.animal_levels || format.bottles || format.pearls || format.saved_pearls || format.endermites || format.farm_variants || format.splashes || format.splash_effects || format.inhabited_time || format.player_credit || format.creature_fire || format.restored_hurt || format.animal_attacker || format.animal_profile || format.animal_traits || format.animal_names || format.endermite_traits || format.creature_air || format.fluid_targets || format.creature_frost || format.creature_contact || format.zombies || format.crossbows || format.rockets || format.drowned || format.arrow_origins || format.tridents || format.player_motion || format.spawn_water_ambient || format.spawn_monsters || format.projectile_tags || format.ownerless_throws || format.mob_arrows || format.skeletons || format.launch_data || format.lightning || format.piglins || format.fish || format.creepers || format.clouds || format.fishing || format.undead_effects || format.undead_traits || format.mob_spawners || format.extra_equipment || format.section_order || format.spiders || format.item_throwers || format.jukeboxes || format.ground_roams || format.deferred_loot || format.silverfish || format.iron_golems || format.slimes || format.boat_hulls || format.merchants || format.root_boats || format.boat_rides || format.cart_devices || format.lingering_bottles || format.world_spawn || format.lingering_clouds || format.forced_modes || format.small_loot || format.wide_outputs || format.command_carts || format.fangs || format.patrol_timer || format.invasions || format.hero_prices || format.guided || format.golem_throws || format.insomnia_timer || format.shoulder_birds || format.bee_hives || format.trader_timer || format.scheduled_functions || format.raider_pauses || format.sieges || format.portal_kinds || format.spawner_plans || format.world_border || format.command_tags || format.wall_objects || format.exhibitions || format.pale_hearts || format.seeker_eyes || format.cart_loot || format.cart_pitch || format.rail_seats || format.map_pins || format.locator || format.walk_effects || format.ominous_items || format.mob_splashes || format.wind_charges || format.llama_spit || format.visual_bolt || format.undead_archive || format.leashes || format.excavations || format.equipment || format.breezes || format.infected || format.villagers || format.cats || format.witches || format.ghasts || format.blazes || format.fireballs || format.transit || format.dragons || format.end_crystals || format.wardens || format.endermen || format.husks_and_wither_skeletons || format.vaults || format.trials || format.conduits || format.programs || format.gateways || format.catalysts || format.minecarts || format.shriekers || format.sensors || format.signs || format.campfires || format.decorated_pots || format.knowledge || format.player_profile || format.statistics || format.structures))
         *unsupported = true;
     if (!format.valid()) return std::unexpected("unsupported checkpoint version");
     Checkpoint c;
@@ -7851,6 +7920,9 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
         return std::unexpected("fish require v15");
     if (format.piglins && c.rules_id != contracts::portal_rules)
         return std::unexpected("zombified piglins require v15");
+    if (format.spawner_plans && c.rules_id != contracts::portal_rules) return std::unexpected("spawner candidates require v15");
+    if (format.raider_pauses && c.rules_id != contracts::portal_rules) return std::unexpected("raider pauses require v15");
+    if (format.portal_kinds && c.rules_id != contracts::portal_rules) return std::unexpected("portal contacts require v15");
     if ((format.scheduled_functions || format.command_tags) && c.rules_id != contracts::portal_rules)
         return std::unexpected("scheduled functions and command tags require v15");
     if (format.trader_timer && c.rules_id != contracts::portal_rules)
@@ -8005,7 +8077,7 @@ std::expected<Checkpoint, std::string> detail::decode_header(std::span<const std
                         format.bossbars || format.mobile_cows || format.boss_order || format.command_storage ||
                         format.sheep_activity || format.chicken_activity || format.nether_items || format.animal_injuries ||
                         format.column_biomes || format.walking_injuries || format.avatar_travel || format.walking_flock || format.pigs ||
-                        format.food_follow || format.player_spawn || format.sheared || format.grazing || format.player_sleep || format.landing || format.wild || format.spawners || format.adventure || format.end_fight || format.default_mode || format.player_arrows || format.arrow_injuries || format.arrow_fire || format.arrow_ammo || format.fixed_wounds || format.animal_effects || format.item_owners || format.animal_fractions || format.wool_colors || format.snowballs || format.snow_contact || format.eggs || format.chicken_data || format.animal_levels || format.bottles || format.pearls || format.saved_pearls || format.endermites || format.farm_variants || format.splashes || format.splash_effects || format.inhabited_time || format.player_credit || format.creature_fire || format.restored_hurt || format.animal_attacker || format.animal_profile || format.animal_traits || format.animal_names || format.endermite_traits || format.creature_air || format.fluid_targets || format.creature_frost || format.creature_contact || format.zombies || format.crossbows || format.rockets || format.drowned || format.arrow_origins || format.tridents || format.player_motion || format.spawn_water_ambient || format.spawn_monsters || format.projectile_tags || format.ownerless_throws || format.mob_arrows || format.skeletons || format.launch_data || format.lightning || format.piglins || format.fish || format.creepers || format.clouds || format.fishing || format.undead_effects || format.undead_traits || format.mob_spawners || format.extra_equipment || format.section_order || format.spiders || format.item_throwers || format.jukeboxes || format.ground_roams || format.deferred_loot || format.silverfish || format.iron_golems || format.slimes || format.boat_hulls || format.merchants || format.root_boats || format.boat_rides || format.cart_devices || format.lingering_bottles || format.world_spawn || format.lingering_clouds || format.forced_modes || format.small_loot || format.wide_outputs || format.command_carts || format.fangs || format.patrol_timer || format.invasions || format.hero_prices || format.guided || format.golem_throws || format.insomnia_timer || format.shoulder_birds || format.bee_hives || format.trader_timer || format.scheduled_functions || format.command_tags || format.wall_objects || format.exhibitions || format.pale_hearts || format.seeker_eyes || format.cart_loot || format.cart_pitch || format.rail_seats || format.map_pins || format.world_border || format.locator || format.walk_effects || format.ominous_items || format.mob_splashes || format.wind_charges || format.llama_spit || format.visual_bolt || format.undead_archive || format.leashes || format.excavations || format.equipment || format.breezes || format.infected || format.villagers || format.cats || format.witches || format.ghasts || format.blazes || format.fireballs || format.transit || format.dragons || format.end_crystals || format.wardens || format.endermen || format.husks_and_wither_skeletons || format.vaults || format.trials || format.conduits || format.programs || format.gateways || format.catalysts || format.minecarts || format.shriekers || format.sensors || format.signs || format.campfires || format.decorated_pots || format.knowledge || format.player_profile || format.statistics || format.structures)) *unsupported = false;
+                        format.food_follow || format.player_spawn || format.sheared || format.grazing || format.player_sleep || format.landing || format.wild || format.spawners || format.adventure || format.end_fight || format.default_mode || format.player_arrows || format.arrow_injuries || format.arrow_fire || format.arrow_ammo || format.fixed_wounds || format.animal_effects || format.item_owners || format.animal_fractions || format.wool_colors || format.snowballs || format.snow_contact || format.eggs || format.chicken_data || format.animal_levels || format.bottles || format.pearls || format.saved_pearls || format.endermites || format.farm_variants || format.splashes || format.splash_effects || format.inhabited_time || format.player_credit || format.creature_fire || format.restored_hurt || format.animal_attacker || format.animal_profile || format.animal_traits || format.animal_names || format.endermite_traits || format.creature_air || format.fluid_targets || format.creature_frost || format.creature_contact || format.zombies || format.crossbows || format.rockets || format.drowned || format.arrow_origins || format.tridents || format.player_motion || format.spawn_water_ambient || format.spawn_monsters || format.projectile_tags || format.ownerless_throws || format.mob_arrows || format.skeletons || format.launch_data || format.lightning || format.piglins || format.fish || format.creepers || format.clouds || format.fishing || format.undead_effects || format.undead_traits || format.mob_spawners || format.extra_equipment || format.section_order || format.spiders || format.item_throwers || format.jukeboxes || format.ground_roams || format.deferred_loot || format.silverfish || format.iron_golems || format.slimes || format.boat_hulls || format.merchants || format.root_boats || format.boat_rides || format.cart_devices || format.lingering_bottles || format.world_spawn || format.lingering_clouds || format.forced_modes || format.small_loot || format.wide_outputs || format.command_carts || format.fangs || format.patrol_timer || format.invasions || format.hero_prices || format.guided || format.golem_throws || format.insomnia_timer || format.shoulder_birds || format.bee_hives || format.trader_timer || format.scheduled_functions || format.raider_pauses || format.sieges || format.portal_kinds || format.spawner_plans || format.world_border || format.command_tags || format.wall_objects || format.exhibitions || format.pale_hearts || format.seeker_eyes || format.cart_loot || format.cart_pitch || format.rail_seats || format.map_pins || format.locator || format.walk_effects || format.ominous_items || format.mob_splashes || format.wind_charges || format.llama_spit || format.visual_bolt || format.undead_archive || format.leashes || format.excavations || format.equipment || format.breezes || format.infected || format.villagers || format.cats || format.witches || format.ghasts || format.blazes || format.fireballs || format.transit || format.dragons || format.end_crystals || format.wardens || format.endermen || format.husks_and_wither_skeletons || format.vaults || format.trials || format.conduits || format.programs || format.gateways || format.catalysts || format.minecarts || format.shriekers || format.sensors || format.signs || format.campfires || format.decorated_pots || format.knowledge || format.player_profile || format.statistics || format.structures)) *unsupported = false;
     return c;
 }
 

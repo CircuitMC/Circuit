@@ -102,6 +102,8 @@ std::expected<void, std::string> save(const fs::path& dir, std::int32_t version,
         field(out, 3, "DataVersion");
         out.i32(version).u8(0);
         const auto file = std::string(prefix) + space + std::string(suffix);
+        if (file.size() > 255)
+            return std::unexpected("command storage namespace too long for a file name: " + space.substr(0, 32) + "...");
         if (auto ok = write(dir / file, out.bytes()); !ok) return ok;
     }
     return {};

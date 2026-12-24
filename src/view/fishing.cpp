@@ -78,7 +78,7 @@ void Sessions::check_rod(const PlayerFishing& use, std::span<const TraceRecord> 
         if (!born.a || born.a == UINT64_MAX || born.a != body.id.value || body.kind != kind ||
             !body.matches_kind() || !body.has_active_kind(portal_rules) || gameplay::entity_payload_fault(body) ||
             born.c != std::to_underlying(kind) || born.b != gameplay::entity_payload(body) ||
-            !within_border(body.position) || !bundle_.shape(level).contains_position_y(body.position.y) ||
+            !within_border(body.position) || !gameplay::entity_level(bundle_, bundle_.shape(level), body.position.y) ||
             !finite(body.velocity) || born.pos != block_of(body.position) || body.tick_count || body.returns ||
             !same(events[i + 1], entity_spawn_position, body.position) ||
             !same(events[i + 2], entity_spawn_velocity, body.velocity) ||

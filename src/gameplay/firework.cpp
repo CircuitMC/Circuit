@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "firework.hpp"
+#include "internal.hpp"
 #include "leash.hpp"
 #include "entity_bearing.hpp"
 #include "block_ray.hpp"
@@ -53,7 +54,7 @@ Entity make_rocket(contracts::PlayerKey owner, Vec3 at, Vec3 velocity, bool angl
 
 namespace {
 bool can_launch(RuleContext& ctx, Vec3 at) {
-    return contracts::within_border(at) && ctx.world().contains_position_y(at.y) &&
+    return contracts::within_border(at) && entity_level(ctx, at.y) &&
            ctx.chunk_generation(contracts::chunk_of(contracts::block_of(at))) && ctx.final_ids() && ctx.can_spawn_linked(1);
 }
 
@@ -157,7 +158,7 @@ Vec3 carry_rocket(RuleContext& ctx, Entity& e) {
     } else {
         e.velocity = {0, p.vertical_motion, 0};
     }
-    return contracts::within_border(at) && ctx.world().contains_position_y(at.y) &&
+    return contracts::within_border(at) && entity_level(ctx, at.y) &&
            ctx.chunk_generation(contracts::chunk_of(contracts::block_of(at))) ? at : e.position;
 }
 

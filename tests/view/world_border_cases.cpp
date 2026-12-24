@@ -31,6 +31,7 @@ struct Fence : Host {
         std::vector<Bytes> expected;
         if (packet) expected.push_back(*packet);
         expected.push_back(wire.system_chat(reply));
+        if (seen != expected) for (const auto& m : seen) std::fprintf(stderr, "DBG %zu: %.*s\n", m.size(), int(m.size()), reinterpret_cast<const char*>(m.data()));
         require(seen == expected, text);
         require(engine->globals().border.valid(), text);
     }

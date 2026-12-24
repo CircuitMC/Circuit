@@ -150,6 +150,14 @@ Planned spread_players(RuleContext& ctx, const SpreadPlayers& op, Scoreboard& sc
     }
     // A lone target has no neighbor. The official text differs by form.
     const auto mean = groups > 1 ? sum / count : op.teams ? std::numeric_limits<double>::infinity() : 0.;
+    for (std::size_t i = 0; i < op.targets.size(); ++i) {
+        const auto* body = op.targets[i].id.value ? ctx.peek_entity(op.targets[i].id) : nullptr;
+        if (!body || !body->hanging()) continue;
+        // The middle of a wide painting can lie in the next column.
+        const auto& spot = spots[group[i]];
+        const auto at = rest_point(*body, {std::floor(spot.x) + .5, double(heights[group[i]]), std::floor(spot.z) + .5});
+        if (!ctx.chunk_generation(chunk_of(block_of(at)))) return refused(OperationFault::unloaded);
+    }
     Plan plan{true, static_cast<std::int32_t>(groups), {0, {count, op.x, op.z, mean}}, op.targets.size()};
     plan.apply = [&ctx, level, random, targets = op.targets, group, spots, heights] {
         ctx.random_draws([&](LevelRandom& stream) { return stream = *random, 0; });
