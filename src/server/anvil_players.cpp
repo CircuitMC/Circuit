@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "anvil_players.hpp"
+#include "anvil_nested.hpp"
 #include "anvil_seats.hpp"
 #include "anvil_knowledge.hpp"
 #include "anvil_statistics.hpp"
@@ -46,7 +47,7 @@ std::expected<Inventory, std::string> one(std::string_view id, std::span<const s
     protocol::Reader reader(bytes);
     std::string root_name;
     auto tag = protocol::nbt::read_named(reader, root_name,
-        {.max_depth = 512, .max_bytes = bytes.size(), .reject_duplicate_keys = true});
+        {.max_depth = max_nbt_depth, .max_bytes = bytes.size(), .reject_duplicate_keys = true});
     if (!tag || reader.remaining() || !root_name.empty()) return std::unexpected("invalid player NBT or trailing data");
     const auto* vehicle = tag->find("RootVehicle");
     auto body = protocol::nbt::Tag::compound();
@@ -198,6 +199,7 @@ save(const fs::path& world, std::span<const Inventory> players, const contracts:
         auto progress = write_progress(player, bundle, options);
         if (!progress) return std::unexpected(prefix + progress.error());
         root->set("recipeBook", std::move(progress->recipes));
+        if (nested::nesting(*root) > max_nbt_depth) return std::unexpected(prefix + "player data is nested too deep");
         protocol::Writer encoded;
         protocol::nbt::write_named(encoded, "", *root);
         const auto& data = encoded.bytes();

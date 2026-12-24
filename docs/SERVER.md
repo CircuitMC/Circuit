@@ -1843,6 +1843,10 @@ With v15, Anvil import and export preserve the world default mode in `level.dat`
 
 The importer reports unsupported content. Opting into `--substitute-unsupported` can replace blocks and discard unsupported entities or items. Review the report. Export covers a subset of saved state and leaves lighting and heightmaps for the game to compute. Keep the original world.
 
+An item that has no saved form does not stop an export. Circuit takes out the component that cannot be saved, first from the items inside the item and only then from the item itself, and writes the rest. Empty slots at the end of a container component are dropped. The report names every such item with its dimension, position and slot, its entity, or its player and slot, together with what was left out. Other state that cannot be represented still stops the export, and nothing is left behind.
+
+Export writes only what import accepts: at most 512 levels of nested data in a file or chunk (496 within one item), 64 MiB of data in a chunk, 16 MiB in each file under `data/` and in `level.dat`, 256 MiB in a region file and 65,536 chunks. Chunks that would make a region file too large go to `.mcc` files beside it.
+
 ### Player saves
 
 Use `--player-rules=v15` and the same `--entity-namespace` on every open to convert supported Java player files. The player UUID is independent of the world namespace. Import creates offline players. Login resumes their position, dimension, inventory, equipment, ender chest, health, hunger and experience. Use the matching game version and packs for item components, recipes and advancement criteria. Check the [player file limits](PERSISTENCE.md#anvil-import-and-export) before converting.
