@@ -122,6 +122,7 @@ void convert(RuleContext& ctx, const Entity& original, bool cure) {
     }
     if (!ctx.final_ids() || !ctx.can_spawn_linked(1 + second_lead + static_cast<unsigned>(drops.size())) ||
         entity_payload_fault(child)) throw std::overflow_error("cannot reserve converted villager");
+    leads::let_go(ctx, old);
     const auto fresh = ctx.spawn_entity(child);
     record_spawn(ctx, fresh, child);
     if (boat.value) {

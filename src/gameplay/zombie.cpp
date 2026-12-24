@@ -87,6 +87,7 @@ void convert_undead(RuleContext& ctx, const Entity& old) {
     keep_random(body, child);
 
     leads::carry(old, body);
+    leads::let_go(ctx, old);
     // Appending the replacement can invalidate the old entity reference.
     const auto fresh = ctx.spawn_entity(body);
     record_spawn(ctx, fresh, body);

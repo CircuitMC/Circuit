@@ -87,6 +87,7 @@ void replace(RuleContext& ctx, const Entity& old) {
     leads::carry(old, next);
     if (!ctx.final_ids() || !ctx.can_spawn_linked(1U + static_cast<unsigned>(a.profile.inventory.size())) ||
         entity_payload_fault(next)) throw std::overflow_error("cannot reserve nether conversion");
+    leads::let_go(ctx, old);
     const auto fresh = ctx.spawn_entity(next);
     record_spawn(ctx, fresh, next);
     if (boat.value) {

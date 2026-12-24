@@ -193,6 +193,100 @@ CIRCUIT_TEST("a creature that turns into another one keeps its lead") {
     }
 }
 
+CIRCUIT_TEST("what a converting creature held lets go with a lead") {
+    using enum EntityKind;
+    struct Change { EntityKind from, to; };
+    // Observed on both official servers, for the villager and the pig too.
+    constexpr std::array changes{Change{pig, zombified_piglin}, Change{hoglin, zoglin}, Change{piglin, zombified_piglin}, Change{tadpole, frog},
+                                 Change{zombie, drowned}, Change{zombie_villager, villager}, Change{mooshroom, cow}};
+    for (auto game : games) for (const auto change : changes) for (const bool drops : {true, false}) {
+        if (change.from == mooshroom && std::string_view(game) == "java-1.21.8") continue; // The first use cuts the lead.
+        Host h(game, DimensionId::overworld);
+        const auto what = std::format("{} on {}, drops {}", entity_kind_name(change.from), game, drops);
+        std::vector<CommandBody> field{near, PlayerMode{user, 0}, SetDifficulty{2}, SetDayTime{18000}, SetGameRule{"doMobSpawning", 0},
+                                       SetGameRule{"doFireTick", 0}, SetGameRule{"doEntityDrops", drops}, SetPlayerSlot{user, 36, {items::shears, 1}}};
+        for (int x = 1; x <= 15; ++x) for (int z = 1; z <= 10; ++z) field.push_back(place({x, 63, z}, blocks::stone()));
+        auto state = h.step(std::move(field));
+        // Out of reach of the bolt that would burn the lead.
+        constexpr Vec3 site{8.5, 64, 4.5}, away_from{14.5, 64, 8.5};
+        if (change.from == zombie_villager) {
+            SpawnResident infected;
+            infected.position = site;
+            infected.infected = infected.persistent = true;
+            infected.curing = 6;
+            infected.healer = user;
+            state = h.step({infected});
+        } else {
+            auto& e = actor(state, change.from, site);
+            if (change.from == pig) {
+                e.animal().activity.origin = animal::BreedOrigin::walking_flock;
+                AnimalTraits traits;
+                traits.mobile = true;
+                require(e.set_animal_traits(traits), "a walking pig");
+            } else if (e.undead_family()) {
+                e.undead().persistent = true;
+                e.zombie().in_water_time = 600;
+                e.zombie().conversion_time = 4;
+            } else {
+                e.mob().persistent = true;
+                auto& p = e.mob().edit_equipped().profile;
+                if (change.from == tadpole) p.age = 23996;
+                else if (change.from != mooshroom) p.data = NetherData{.overworld = 297};
+            }
+        }
+        const auto holder = state.overworld().entities.back();
+        auto& tied = actor(state, zombie, away_from);
+        tied.undead().persistent = tied.undead().no_ai = true;
+        const auto held = tied.id;
+        require(holder.kind == change.from && tied.set_leash(Leash{.holder = holder.uuid}), "a held zombie");
+        h.open(state);
+        state = h.step();
+        const auto link = [&] { return std::ranges::find(state.overworld().entities, held, &Entity::id)->leash(); };
+        require(link() && !link()->missing, "held before: " + what);
+        if (change.from == pig) state = h.step({SummonEntity{"minecraft:lightning_bolt", {site.x - 1.5, site.y, site.z}, {}}});
+        if (change.from == mooshroom) state = h.step({PlayerUseAnimal{user, holder.id, 0, true}});
+        int turns{};
+        for (; turns < 14 && std::ranges::contains(state.overworld().entities, holder.id, &Entity::id); ++turns) state = h.step();
+        require(born(state, DimensionId::overworld, change.to) || change.from == zombie, "it has changed: " + what);
+        h.save(state);
+        for (int i = 0; i < 2; ++i) state = h.saved_step();
+        const auto leads = std::ranges::count_if(state.overworld().entities, [](const Entity& e) {
+            return e.kind == item && e.item().stack.item == items::lead;
+        });
+        require(!link() && leads == drops, std::format("{} leads, {} from {}", leads, link() ? "still tied" : "free", what));
+    }
+}
+
+CIRCUIT_TEST("a mob waits for the player who took its lead to another level") {
+    // Observed on both official servers, there with 130 ticks.
+    for (auto game : games) for (const bool far : {false, true}) {
+        Host h(game, DimensionId::overworld);
+        auto state = h.step({near, PlayerMode{user, 0}, SetGameRule{"doMobSpawning", 0}, SetDayTime{18000}, place({8, 63, 5}, blocks::stone())});
+        auto& tied = actor(state, EntityKind::zombie, {8.5, 64, 5.5});
+        tied.undead().persistent = tied.undead().no_ai = true;
+        require(tied.set_leash(Leash{.holder = {user.hi, user.lo}}), "a zombie on the player's lead");
+        const auto id = tied.id;
+        h.open(state);
+        const auto move = [&](DimensionId to, Vec3 at) {
+            const auto list = h.admit({PlayerTransport{user, PlayerTransport::Mode::teleport, at}}, [to](auto) { return to; });
+            h.strict->advance(list);
+            h.oracle->advance(list);
+            require(!h.refused(), "the player moves");
+            return h.strict->dump();
+        };
+        const auto link = [&] { return std::ranges::find(state.overworld().entities, id, &Entity::id)->leash(); };
+        h.step({ticket(5, chunk_of({8, 64, 5}), 1)});
+        state = move(DimensionId::the_nether, {8.5, 100, 2.5});
+        h.save(state);
+        for (int i = 0; i < 130; ++i) state = h.step();
+        require(link() && !link()->missing, "it waits");
+        h.save(state);
+        state = move(DimensionId::overworld, far ? Vec3{8.5, 64, -30.5} : near.position);
+        for (int i = 0; i < 5; ++i) state = h.saved_step();
+        require((link() != nullptr) == !far && kinds(state, DimensionId::overworld, EntityKind::item) == far, "tied, or torn when it is too far");
+    }
+}
+
 CIRCUIT_TEST("a cow that was a mooshroom on a lead stays on it") {
     constexpr BlockPos post{6, 64, 5};
     Host h("java-1.21.4", DimensionId::overworld); // 1.21.8 cuts the lead with the first use

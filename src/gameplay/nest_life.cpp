@@ -34,6 +34,7 @@ bool metamorphosis(RuleContext& ctx, const Entity& old) {
     leads::carry(old, frog);
     if (!frog.set_tags(old.tags())) return false;
     if (!m.silent) ctx.record(TraceKind::tadpole_grow, cell, id.value);
+    leads::let_go(ctx, old);
     const auto child = ctx.spawn_entity(frog);
     record_spawn(ctx, child, frog);
     ctx.record(TraceKind::entity_removed, cell, id.value, static_cast<std::uint64_t>(RemovalReason::despawned), 0);

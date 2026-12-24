@@ -359,6 +359,35 @@ CIRCUIT_TEST("a lead parts when only one of its ends goes through a portal") {
     }
 }
 
+CIRCUIT_TEST("a passenger that leaves with its boat lets go of the mob it holds") {
+    // Both official servers drop the lead in the tick of the trip.
+    for (auto game : games) for (bool follows : {false, true}) for (bool drops : {true, false}) {
+        Transit trial(game);
+        trial.advance(trial.admit({SetGameRule{"doEntityDrops", drops}}));
+        ignite(trial, lower, across, 11);
+        ignite(trial, surface, near, 12);
+        auto boat = plain(EntityKind::boat, {512.9, 64., 0.5});
+        boat.on_ground = true;
+        auto guide = still_husk({512.9, 64.1875, 0.5}, 51), left = still_husk(follows ? Vec3{512.9, 64., 0.4} : Vec3{513.5, 64., 2.5}, 53);
+        guide.undead().no_gravity = false;
+        boat.boat().ride.edit().seats[0].creature = guide.id;
+        require(left.set_leash(Leash{.holder = guide.uuid}), "lead");
+        put(trial, surface, {boat, guide, left});
+        trial.advance({});
+        auto state = trial.advance({});
+        require(find(state, lower, 51), "the passenger has left");
+        const auto leads = [&](DimensionId where) {
+            return std::ranges::count_if(state.level(where).entities, [](const Entity& e) {
+                return e.kind == EntityKind::item && e.item().stack.item == items::lead;
+            });
+        };
+        if (follows) require(at(state, lower, 53).leash() && !leads(surface) && !leads(lower), "both went through");
+        else require(!at(state, surface, 53).leash() && leads(surface) == drops, "one free mob and its lead");
+        trial.open(state);
+        trial.advance({});
+    }
+}
+
 CIRCUIT_TEST("a mob and its holder that both travel stay tied") {
     for (auto game : games) {
         Transit trial(game);

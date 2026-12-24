@@ -176,6 +176,7 @@ std::optional<Plan> products(RuleContext& ctx, const PlayerUseAnimal& c, const E
         const auto cell = block_of(next.position);
         if (!next.mob().silent) ctx.record(cue, cell, next.id.value, variant);
         if (cow) {
+            leads::let_go(ctx, next);
             const auto id = ctx.spawn_entity(*cow);
             record_spawn(ctx, id, *cow);
             ctx.record(TraceKind::entity_removed, cell, next.id.value, static_cast<std::uint64_t>(RemovalReason::despawned), 0);
