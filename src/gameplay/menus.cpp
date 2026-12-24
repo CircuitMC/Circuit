@@ -938,7 +938,7 @@ void use_grind(RuleContext& ctx, PlayerInventory& inv, std::optional<BlockPos> a
     // inputs' enchantments that were not curses, ceil(i / 2) and a level
     // random draw below that (minecraft.wiki "Grindstone").
     if (const auto* data = ctx.data(); data && data->enchantments_of && at) {
-        std::int32_t cost = 0;
+        std::int64_t cost = 0;
         for (std::size_t k = 0; k < 2; ++k) {
             const auto& input = inv.grind[k];
             if (input.empty()) continue;
@@ -946,11 +946,14 @@ void use_grind(RuleContext& ctx, PlayerInventory& inv, std::optional<BlockPos> a
                 for (const auto& [id, level] : data->enchantments_of(input.components, stored)) {
                     if (std::ranges::binary_search(data->curses, id)) continue;
                     if (const auto it = data->enchantment_min_cost.find(id); it != data->enchantment_min_cost.end())
-                        cost += it->second.first + it->second.second * (level - 1);
+                        cost += it->second.first + std::int64_t{it->second.second} * (level - 1);
                 }
         }
         if (cost > 0) {
-            const auto half = (cost + 1) / 2;
+            // The largest sum of the official enchantments is far below this.
+            // A pack may set any cost, and each point ends up in an orb.
+            constexpr std::int64_t most = 1 << 22;
+            const auto half = static_cast<std::int32_t>((std::min(cost, most) + 1) / 2);
             award_experience(ctx, {at->x + 0.5, at->y + 0.5, at->z + 0.5}, half + ctx.random_int(half));
         }
     }
