@@ -1,0 +1,598 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Loot functions and number providers from item modifiers of a data pack, and on the drops of blocks and of an entity",
+  "families": [
+    "V30",
+    "V31"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false
+  },
+  "players": [
+    "alice"
+  ],
+  "setup": [
+    "scoreboard objectives add o dummy",
+    "scoreboard players set alice o 5",
+    "scoreboard players set fake o 9",
+    "data merge storage t:s {v:6,o:{a:2,b:3},list:[1,2,3],objs:[{a:1},{b:2}],str:\"q\"}",
+    "tp alice 0 -60 0"
+  ],
+  "pack": {
+    "data/t/tags/instrument/one.json": {
+      "values": [
+        "minecraft:ponder_goat_horn"
+      ]
+    },
+    "item_modifier:t/m.json": [
+      {
+        "function": "minecraft:set_count",
+        "count": 3
+      },
+      {
+        "function": "minecraft:set_name",
+        "name": "ref"
+      }
+    ],
+    "loot_table:minecraft/blocks/decorated_pot.json": {
+      "type": "minecraft:block",
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:dynamic",
+              "name": "minecraft:sherds"
+            }
+          ]
+        }
+      ]
+    },
+    "loot_table:minecraft/entities/pig.json": {
+      "type": "minecraft:entity",
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:stick",
+              "functions": [
+                {
+                  "function": "minecraft:copy_name",
+                  "source": "this"
+                },
+                {
+                  "function": "minecraft:copy_custom_data",
+                  "source": "this",
+                  "ops": [
+                    {
+                      "source": "Health",
+                      "target": "health",
+                      "op": "replace"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:stone",
+              "functions": [
+                {
+                  "function": "minecraft:copy_name",
+                  "source": "attacking_entity"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "loot_table:minecraft/blocks/chest.json": {
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:chest",
+              "functions": [
+                {
+                  "function": "minecraft:copy_components",
+                  "source": "block_entity"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "type": "minecraft:block"
+    },
+    "loot_table:minecraft/blocks/trapped_chest.json": {
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:trapped_chest",
+              "functions": [
+                {
+                  "function": "minecraft:copy_components",
+                  "source": "block_entity",
+                  "include": [
+                    "minecraft:custom_name",
+                    "minecraft:container"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "type": "minecraft:block"
+    },
+    "loot_table:minecraft/blocks/barrel.json": {
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:barrel",
+              "functions": [
+                {
+                  "function": "minecraft:copy_components",
+                  "source": "block_entity",
+                  "exclude": [
+                    "minecraft:container"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "type": "minecraft:block"
+    },
+    "loot_table:minecraft/blocks/dispenser.json": {
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:dispenser",
+              "functions": [
+                {
+                  "function": "minecraft:copy_components",
+                  "source": "block_entity",
+                  "include": [
+                    "minecraft:custom_name",
+                    "minecraft:container"
+                  ],
+                  "exclude": [
+                    "minecraft:container"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "type": "minecraft:block"
+    },
+    "loot_table:minecraft/blocks/furnace.json": {
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:furnace",
+              "functions": [
+                {
+                  "function": "minecraft:copy_state",
+                  "block": "minecraft:furnace",
+                  "properties": [
+                    "facing",
+                    "lit"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "type": "minecraft:block"
+    },
+    "loot_table:minecraft/blocks/stone_stairs.json": {
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:stone_stairs",
+              "functions": [
+                {
+                  "function": "minecraft:copy_state",
+                  "block": "minecraft:stone_stairs",
+                  "properties": [
+                    "half",
+                    "shape"
+                  ]
+                },
+                {
+                  "function": "minecraft:set_components",
+                  "components": {
+                    "minecraft:custom_data": {
+                      "k": 1
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "type": "minecraft:block"
+    },
+    "loot_table:minecraft/blocks/dropper.json": {
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:dropper",
+              "functions": [
+                {
+                  "function": "minecraft:copy_name",
+                  "source": "block_entity"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "type": "minecraft:block"
+    },
+    "loot_table:minecraft/blocks/hopper.json": {
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:hopper",
+              "functions": [
+                {
+                  "function": "minecraft:copy_custom_data",
+                  "source": "block_entity",
+                  "ops": [
+                    {
+                      "source": "Items[0]",
+                      "target": "first",
+                      "op": "replace"
+                    },
+                    {
+                      "source": "x",
+                      "target": "x",
+                      "op": "replace"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "type": "minecraft:block"
+    },
+    "loot_table:minecraft/blocks/white_shulker_box.json": {
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:white_shulker_box",
+              "functions": [
+                {
+                  "function": "minecraft:set_contents",
+                  "component": "minecraft:container",
+                  "entries": [
+                    {
+                      "type": "minecraft:dynamic",
+                      "name": "minecraft:contents"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "type": "minecraft:block"
+    },
+    "loot_table:minecraft/blocks/red_banner.json": {
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:red_banner",
+              "functions": [
+                {
+                  "function": "minecraft:copy_components",
+                  "source": "block_entity"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "type": "minecraft:block"
+    },
+    "loot_table:minecraft/blocks/beehive.json": {
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:beehive",
+              "functions": [
+                {
+                  "function": "minecraft:copy_components",
+                  "source": "block_entity"
+                },
+                {
+                  "function": "minecraft:copy_state",
+                  "block": "minecraft:beehive",
+                  "properties": [
+                    "honey_level"
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "type": "minecraft:block"
+    }
+  },
+  "case_files": {
+    "item_modifier:t/${id}.json": "modifier"
+  },
+  "ask": [
+    "item replace entity alice container.0 with ${base}",
+    "execute as alice at @s run item modify entity alice container.0 t:${id}",
+    "data get entity alice Inventory[{Slot:0b}]"
+  ],
+  "cases": [
+    {"name": "set_custom_data string", "base": "stick[custom_data={a:1,b:{x:1}}]", "modifier": {"function": "minecraft:set_custom_data", "tag": "{b:{y:2},c:[1,2]}"}},
+    {"name": "set_custom_data object", "base": "stick[custom_data={a:1,b:{x:1}}]", "modifier": {"function": "minecraft:set_custom_data", "tag": {"b": {"y": 2}, "c": [1, 2]}}},
+    {"name": "set_custom_data on none", "base": "stick", "modifier": {"function": "minecraft:set_custom_data", "tag": "{z:1b}"}},
+    {"name": "set_custom_data empty on none", "base": "stick", "modifier": {"function": "minecraft:set_custom_data", "tag": "{}"}},
+    {"name": "set_custom_data list overwrite", "base": "stick[custom_data={c:[1,2,3]}]", "modifier": {"function": "minecraft:set_custom_data", "tag": "{c:[4]}"}},
+    {"name": "set_name default target", "base": "diamond_sword", "modifier": {"function": "minecraft:set_name", "name": {"text": "N", "color": "red"}}},
+    {"name": "set_name string", "base": "diamond_sword", "modifier": {"function": "minecraft:set_name", "name": "plain"}},
+    {"name": "set_name item_name", "base": "diamond_sword", "modifier": {"function": "minecraft:set_name", "name": "plain", "target": "item_name"}},
+    {"name": "set_name selector, entity this", "base": "diamond_sword", "modifier": {"function": "minecraft:set_name", "name": [{"selector": "@s"}, {"score": {"name": "@s", "objective": "o"}}], "entity": "this"}},
+    {"name": "set_name selector, no entity", "base": "diamond_sword", "modifier": {"function": "minecraft:set_name", "name": [{"selector": "@s"}, "x"]}},
+    {"name": "set_name absent name", "base": "diamond_sword", "modifier": {"function": "minecraft:set_name"}},
+    {"name": "set_name entity attacker missing", "base": "diamond_sword", "modifier": {"function": "minecraft:set_name", "name": {"selector": "@s"}, "entity": "attacker"}},
+    {"name": "set_lore replace_all", "base": "stick[lore=[${text:l0},${text:l1},${text:l2}]]", "modifier": {"function": "minecraft:set_lore", "lore": ["A", {"text": "B", "color": "blue"}], "mode": "replace_all"}},
+    {"name": "set_lore append", "base": "stick[lore=[${text:l0},${text:l1},${text:l2}]]", "modifier": {"function": "minecraft:set_lore", "lore": ["A", {"text": "B", "color": "blue"}], "mode": "append"}},
+    {"name": "set_lore insert 0", "base": "stick[lore=[${text:l0},${text:l1},${text:l2}]]", "modifier": {"function": "minecraft:set_lore", "lore": ["A", {"text": "B", "color": "blue"}], "mode": "insert"}},
+    {"name": "set_lore insert 1", "base": "stick[lore=[${text:l0},${text:l1},${text:l2}]]", "modifier": {"function": "minecraft:set_lore", "lore": ["A", {"text": "B", "color": "blue"}], "mode": "insert", "offset": 1}},
+    {"name": "set_lore insert beyond", "base": "stick[lore=[${text:l0},${text:l1},${text:l2}]]", "modifier": {"function": "minecraft:set_lore", "lore": ["A", {"text": "B", "color": "blue"}], "mode": "insert", "offset": 9}},
+    {"name": "set_lore replace_section 1", "base": "stick[lore=[${text:l0},${text:l1},${text:l2}]]", "modifier": {"function": "minecraft:set_lore", "lore": ["A", {"text": "B", "color": "blue"}], "mode": "replace_section", "offset": 1}},
+    {"name": "set_lore replace_section 0 size 2", "base": "stick[lore=[${text:l0},${text:l1},${text:l2}]]", "modifier": {"function": "minecraft:set_lore", "lore": ["A", {"text": "B", "color": "blue"}], "mode": "replace_section", "offset": 0, "size": 2}},
+    {"name": "set_lore replace_section beyond", "base": "stick[lore=[${text:l0},${text:l1},${text:l2}]]", "modifier": {"function": "minecraft:set_lore", "lore": ["A", {"text": "B", "color": "blue"}], "mode": "replace_section", "offset": 9, "size": 1}},
+    {"name": "set_lore on none append", "base": "stick", "modifier": {"function": "minecraft:set_lore", "lore": ["A"], "mode": "append"}},
+    {"name": "set_lore no mode", "base": "stick", "modifier": {"function": "minecraft:set_lore", "lore": ["A"]}},
+    {"name": "set_lore selector this", "base": "stick", "modifier": {"function": "minecraft:set_lore", "lore": [{"selector": "@s"}], "mode": "append", "entity": "this"}},
+    {"name": "set_attributes add", "base": "stick", "modifier": {"function": "minecraft:set_attributes", "modifiers": [{"id": "t:a", "attribute": "minecraft:attack_damage", "operation": "add_value", "amount": 3, "slot": "mainhand"}], "replace": false}},
+    {"name": "set_attributes default replace", "base": "diamond_sword", "modifier": {"function": "minecraft:set_attributes", "modifiers": [{"id": "t:a", "attribute": "minecraft:attack_damage", "operation": "add_value", "amount": 3, "slot": "mainhand"}]}},
+    {"name": "set_attributes replace false on sword", "base": "diamond_sword", "modifier": {"function": "minecraft:set_attributes", "modifiers": [{"id": "t:a", "attribute": "minecraft:attack_damage", "operation": "add_value", "amount": 3, "slot": "mainhand"}], "replace": false}},
+    {"name": "set_attributes replace true", "base": "diamond_sword", "modifier": {"function": "minecraft:set_attributes", "modifiers": [{"id": "t:a", "attribute": "minecraft:attack_damage", "operation": "add_multiplied_total", "amount": 0.5, "slot": "any"}], "replace": true}},
+    {"name": "set_attributes same id twice", "base": "stick", "modifier": {"function": "minecraft:set_attributes", "modifiers": [{"id": "t:a", "attribute": "minecraft:attack_damage", "operation": "add_value", "amount": 3, "slot": "mainhand"}, {"id": "t:a", "attribute": "minecraft:attack_damage", "operation": "add_value", "amount": 4, "slot": "mainhand"}], "replace": false}},
+    {"name": "set_attributes slot list of one", "base": "stick", "modifier": {"function": "minecraft:set_attributes", "modifiers": [{"id": "t:a", "attribute": "minecraft:armor", "operation": "add_value", "amount": 1, "slot": ["head"]}], "replace": false}},
+    {"name": "set_attributes amount uniform fixed", "base": "stick", "modifier": {"function": "minecraft:set_attributes", "modifiers": [{"id": "t:a", "attribute": "minecraft:armor", "operation": "add_value", "amount": {"min": 2, "max": 2}, "slot": "armor"}], "replace": false}},
+    {"name": "set_banner_pattern replace", "base": "white_banner[banner_patterns=[{pattern:\"minecraft:cross\",color:\"red\"}]]", "modifier": {"function": "minecraft:set_banner_pattern", "patterns": [{"pattern": "minecraft:creeper", "color": "blue"}], "append": false}},
+    {"name": "set_banner_pattern append", "base": "white_banner[banner_patterns=[{pattern:\"minecraft:cross\",color:\"red\"}]]", "modifier": {"function": "minecraft:set_banner_pattern", "patterns": [{"pattern": "minecraft:creeper", "color": "blue"}], "append": true}},
+    {"name": "set_banner_pattern without append", "base": "white_banner", "modifier": {"function": "minecraft:set_banner_pattern", "patterns": []}},
+    {"name": "set_book_cover all", "base": "written_book[written_book_content={title:\"T\",author:\"A\",generation:1,pages:[${text:p0},${text:p1},${text:p2}]}]", "modifier": {"function": "minecraft:set_book_cover", "title": "NT", "author": "NA", "generation": 2}},
+    {"name": "set_book_cover title only", "base": "written_book[written_book_content={title:\"T\",author:\"A\",generation:1,pages:[${text:p0},${text:p1},${text:p2}]}]", "modifier": {"function": "minecraft:set_book_cover", "title": {"raw": "NT", "filtered": "F"}}},
+    {"name": "set_book_cover on stick", "base": "stick", "modifier": {"function": "minecraft:set_book_cover", "author": "NA"}},
+    {"name": "set_book_cover generation 5", "base": "written_book[written_book_content={title:\"T\",author:\"A\",generation:1,pages:[${text:p0},${text:p1},${text:p2}]}]", "modifier": {"function": "minecraft:set_book_cover", "generation": 5}},
+    {"name": "set_written_book_pages replace_all", "base": "written_book[written_book_content={title:\"T\",author:\"A\",generation:1,pages:[${text:p0},${text:p1},${text:p2}]}]", "modifier": {"function": "minecraft:set_written_book_pages", "pages": ["A", {"text": "B"}], "mode": "replace_all"}},
+    {"name": "set_written_book_pages append", "base": "written_book[written_book_content={title:\"T\",author:\"A\",generation:1,pages:[${text:p0},${text:p1},${text:p2}]}]", "modifier": {"function": "minecraft:set_written_book_pages", "pages": ["A", {"text": "B"}], "mode": "append"}},
+    {"name": "set_written_book_pages insert 0", "base": "written_book[written_book_content={title:\"T\",author:\"A\",generation:1,pages:[${text:p0},${text:p1},${text:p2}]}]", "modifier": {"function": "minecraft:set_written_book_pages", "pages": ["A", {"text": "B"}], "mode": "insert"}},
+    {"name": "set_written_book_pages insert 1", "base": "written_book[written_book_content={title:\"T\",author:\"A\",generation:1,pages:[${text:p0},${text:p1},${text:p2}]}]", "modifier": {"function": "minecraft:set_written_book_pages", "pages": ["A", {"text": "B"}], "mode": "insert", "offset": 1}},
+    {"name": "set_written_book_pages insert beyond", "base": "written_book[written_book_content={title:\"T\",author:\"A\",generation:1,pages:[${text:p0},${text:p1},${text:p2}]}]", "modifier": {"function": "minecraft:set_written_book_pages", "pages": ["A", {"text": "B"}], "mode": "insert", "offset": 9}},
+    {"name": "set_written_book_pages replace_section 1", "base": "written_book[written_book_content={title:\"T\",author:\"A\",generation:1,pages:[${text:p0},${text:p1},${text:p2}]}]", "modifier": {"function": "minecraft:set_written_book_pages", "pages": ["A", {"text": "B"}], "mode": "replace_section", "offset": 1}},
+    {"name": "set_written_book_pages replace_section 0 size 2", "base": "written_book[written_book_content={title:\"T\",author:\"A\",generation:1,pages:[${text:p0},${text:p1},${text:p2}]}]", "modifier": {"function": "minecraft:set_written_book_pages", "pages": ["A", {"text": "B"}], "mode": "replace_section", "offset": 0, "size": 2}},
+    {"name": "set_written_book_pages replace_section beyond", "base": "written_book[written_book_content={title:\"T\",author:\"A\",generation:1,pages:[${text:p0},${text:p1},${text:p2}]}]", "modifier": {"function": "minecraft:set_written_book_pages", "pages": ["A", {"text": "B"}], "mode": "replace_section", "offset": 9, "size": 1}},
+    {"name": "set_writable_book_pages replace_all", "base": "writable_book[writable_book_content={pages:[\"p0\",\"p1\",\"p2\"]}]", "modifier": {"function": "minecraft:set_writable_book_pages", "pages": ["A", {"raw": "B", "filtered": "b"}], "mode": "replace_all"}},
+    {"name": "set_writable_book_pages append", "base": "writable_book[writable_book_content={pages:[\"p0\",\"p1\",\"p2\"]}]", "modifier": {"function": "minecraft:set_writable_book_pages", "pages": ["A", {"raw": "B", "filtered": "b"}], "mode": "append"}},
+    {"name": "set_writable_book_pages insert 0", "base": "writable_book[writable_book_content={pages:[\"p0\",\"p1\",\"p2\"]}]", "modifier": {"function": "minecraft:set_writable_book_pages", "pages": ["A", {"raw": "B", "filtered": "b"}], "mode": "insert"}},
+    {"name": "set_writable_book_pages insert 1", "base": "writable_book[writable_book_content={pages:[\"p0\",\"p1\",\"p2\"]}]", "modifier": {"function": "minecraft:set_writable_book_pages", "pages": ["A", {"raw": "B", "filtered": "b"}], "mode": "insert", "offset": 1}},
+    {"name": "set_writable_book_pages insert beyond", "base": "writable_book[writable_book_content={pages:[\"p0\",\"p1\",\"p2\"]}]", "modifier": {"function": "minecraft:set_writable_book_pages", "pages": ["A", {"raw": "B", "filtered": "b"}], "mode": "insert", "offset": 9}},
+    {"name": "set_writable_book_pages replace_section 1", "base": "writable_book[writable_book_content={pages:[\"p0\",\"p1\",\"p2\"]}]", "modifier": {"function": "minecraft:set_writable_book_pages", "pages": ["A", {"raw": "B", "filtered": "b"}], "mode": "replace_section", "offset": 1}},
+    {"name": "set_writable_book_pages replace_section 0 size 2", "base": "writable_book[writable_book_content={pages:[\"p0\",\"p1\",\"p2\"]}]", "modifier": {"function": "minecraft:set_writable_book_pages", "pages": ["A", {"raw": "B", "filtered": "b"}], "mode": "replace_section", "offset": 0, "size": 2}},
+    {"name": "set_writable_book_pages replace_section beyond", "base": "writable_book[writable_book_content={pages:[\"p0\",\"p1\",\"p2\"]}]", "modifier": {"function": "minecraft:set_writable_book_pages", "pages": ["A", {"raw": "B", "filtered": "b"}], "mode": "replace_section", "offset": 9, "size": 1}},
+    {"name": "set_written_book_pages on stick", "base": "stick", "modifier": {"function": "minecraft:set_written_book_pages", "pages": ["A"], "mode": "append"}},
+    {"name": "set_contents container", "base": "chest", "modifier": {"function": "minecraft:set_contents", "component": "minecraft:container", "entries": [{"type": "minecraft:item", "name": "minecraft:arrow", "functions": [{"function": "minecraft:set_count", "count": 2}]}, {"type": "minecraft:item", "name": "minecraft:dirt", "functions": [{"function": "minecraft:set_count", "count": 70}]}]}},
+    {"name": "set_contents bundle_contents", "base": "bundle", "modifier": {"function": "minecraft:set_contents", "component": "minecraft:bundle_contents", "entries": [{"type": "minecraft:item", "name": "minecraft:arrow", "functions": [{"function": "minecraft:set_count", "count": 2}]}, {"type": "minecraft:item", "name": "minecraft:dirt", "functions": [{"function": "minecraft:set_count", "count": 70}]}]}},
+    {"name": "set_contents charged_projectiles", "base": "crossbow", "modifier": {"function": "minecraft:set_contents", "component": "minecraft:charged_projectiles", "entries": [{"type": "minecraft:item", "name": "minecraft:arrow", "functions": [{"function": "minecraft:set_count", "count": 2}]}, {"type": "minecraft:item", "name": "minecraft:dirt", "functions": [{"function": "minecraft:set_count", "count": 70}]}]}},
+    {"name": "set_contents replaces", "base": "chest[container=[{slot:3,item:{id:\"stone\"}}]]", "modifier": {"function": "minecraft:set_contents", "component": "minecraft:container", "entries": [{"type": "minecraft:item", "name": "minecraft:dirt", "functions": []}]}},
+    {"name": "set_contents empty entries", "base": "chest[container=[{slot:3,item:{id:\"stone\"}}]]", "modifier": {"function": "minecraft:set_contents", "component": "minecraft:container", "entries": []}},
+    {"name": "set_contents loot_table entry", "base": "chest", "modifier": {"function": "minecraft:set_contents", "component": "minecraft:container", "entries": [{"type": "minecraft:loot_table", "value": {"pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": "minecraft:stone", "functions": []}, {"type": "minecraft:item", "name": "minecraft:stone", "functions": []}]}]}}]}},
+    {"name": "modify_contents container", "base": "chest[container=[{slot:1,item:{id:\"stone\"}},{slot:3,item:{id:\"dirt\",count:5}}]]", "modifier": {"function": "minecraft:modify_contents", "component": "minecraft:container", "modifier": {"function": "minecraft:set_count", "count": 9}}},
+    {"name": "modify_contents bundle", "base": "bundle[bundle_contents=[{id:\"stone\"},{id:\"dirt\",count:5}]]", "modifier": {"function": "minecraft:modify_contents", "component": "minecraft:bundle_contents", "modifier": [{"function": "minecraft:set_count", "count": 2}, {"function": "minecraft:set_custom_data", "tag": "{q:1}"}]}},
+    {"name": "modify_contents crossbow", "base": "crossbow[charged_projectiles=[{id:\"arrow\"}]]", "modifier": {"function": "minecraft:modify_contents", "component": "minecraft:charged_projectiles", "modifier": {"function": "minecraft:set_count", "count": 3}}},
+    {"name": "modify_contents to zero", "base": "chest[container=[{slot:1,item:{id:\"stone\"}}]]", "modifier": {"function": "minecraft:modify_contents", "component": "minecraft:container", "modifier": {"function": "minecraft:set_count", "count": 0}}},
+    {"name": "modify_contents on none", "base": "stick", "modifier": {"function": "minecraft:modify_contents", "component": "minecraft:container", "modifier": {"function": "minecraft:set_count", "count": 9}}},
+    {"name": "set_loot_table", "base": "chest", "modifier": {"function": "minecraft:set_loot_table", "type": "minecraft:chest", "name": "minecraft:chests/simple_dungeon"}},
+    {"name": "set_loot_table seed", "base": "chest[container_loot={loot_table:\"minecraft:empty\",seed:5L}]", "modifier": {"function": "minecraft:set_loot_table", "type": "minecraft:chest", "name": "minecraft:chests/simple_dungeon", "seed": 77}},
+    {"name": "set_loot_table missing", "base": "chest", "modifier": {"function": "minecraft:set_loot_table", "type": "minecraft:chest", "name": "t:nope"}},
+    {"name": "set_custom_model_data replace", "base": "stick[custom_model_data={floats:[1f,2f],flags:[true],strings:[\"s\"],colors:[1]}]", "modifier": {"function": "minecraft:set_custom_model_data", "floats": {"values": [7], "mode": "replace_all"}}},
+    {"name": "set_custom_model_data append all", "base": "stick[custom_model_data={floats:[1f,2f],flags:[true],strings:[\"s\"],colors:[1]}]", "modifier": {"function": "minecraft:set_custom_model_data", "floats": {"values": [7, {"min": 3, "max": 3}], "mode": "append"}, "flags": {"values": [false], "mode": "append"}, "strings": {"values": ["x"], "mode": "append"}, "colors": {"values": [[1, 0, 0], 255], "mode": "append"}}},
+    {"name": "set_custom_model_data on none", "base": "stick", "modifier": {"function": "minecraft:set_custom_model_data", "strings": {"values": ["x"], "mode": "append"}}},
+    {"name": "set_fireworks replace", "base": "firework_rocket[fireworks={flight_duration:2b,explosions:[{shape:\"burst\"},{shape:\"creeper\"}]}]", "modifier": {"function": "minecraft:set_fireworks", "explosions": {"values": [{"shape": "star", "colors": [1, 2], "fade_colors": [3], "has_trail": true, "has_twinkle": true}], "mode": "replace_all"}, "flight_duration": 3}},
+    {"name": "set_fireworks append", "base": "firework_rocket[fireworks={flight_duration:2b,explosions:[{shape:\"burst\"},{shape:\"creeper\"}]}]", "modifier": {"function": "minecraft:set_fireworks", "explosions": {"values": [{"shape": "star", "colors": [1, 2], "fade_colors": [3], "has_trail": true, "has_twinkle": true}], "mode": "append"}}},
+    {"name": "set_fireworks insert", "base": "firework_rocket[fireworks={flight_duration:2b,explosions:[{shape:\"burst\"},{shape:\"creeper\"}]}]", "modifier": {"function": "minecraft:set_fireworks", "explosions": {"values": [{"shape": "star", "colors": [1, 2], "fade_colors": [3], "has_trail": true, "has_twinkle": true}], "mode": "insert", "offset": 1}}},
+    {"name": "set_fireworks only duration on stick", "base": "stick", "modifier": {"function": "minecraft:set_fireworks", "flight_duration": 1}},
+    {"name": "set_fireworks duration -1", "base": "firework_rocket", "modifier": {"function": "minecraft:set_fireworks", "flight_duration": -1}},
+    {"name": "set_fireworks duration 300", "base": "firework_rocket", "modifier": {"function": "minecraft:set_fireworks", "flight_duration": 300}},
+    {"name": "set_firework_explosion shape", "base": "firework_star[firework_explosion={shape:\"burst\",colors:[I;9]}]", "modifier": {"function": "minecraft:set_firework_explosion", "shape": "star"}},
+    {"name": "set_firework_explosion all", "base": "firework_star[firework_explosion={shape:\"burst\",colors:[I;9]}]", "modifier": {"function": "minecraft:set_firework_explosion", "shape": "small_ball", "colors": [1], "fade_colors": [2], "trail": true, "twinkle": true}},
+    {"name": "set_firework_explosion on none", "base": "firework_star", "modifier": {"function": "minecraft:set_firework_explosion", "trail": true}},
+    {"name": "toggle_tooltips", "base": "diamond_sword[enchantments={sharpness:1},unbreakable={}]", "modifier": {"function": "minecraft:toggle_tooltips", "toggles": {"minecraft:enchantments": false, "minecraft:unbreakable": false, "minecraft:attribute_modifiers": false}}},
+    {"name": "toggle_tooltips back on, flags", "requires": ["!tooltip_display_component"], "base": "diamond_sword[enchantments={sharpness:1},unbreakable={show_in_tooltip:false}]", "modifier": {"function": "minecraft:toggle_tooltips", "toggles": {"minecraft:enchantments": true, "minecraft:unbreakable": true}}},
+    {"name": "toggle_tooltips back on, display component", "base": "diamond_sword[enchantments={sharpness:1},tooltip_display={hidden_components:[\"enchantments\",\"unbreakable\"]}]", "modifier": {"function": "minecraft:toggle_tooltips", "toggles": {"minecraft:enchantments": true, "minecraft:unbreakable": true}}, "requires": ["tooltip_display_component"]},
+    {"name": "toggle_tooltips absent component", "base": "stick", "modifier": {"function": "minecraft:toggle_tooltips", "toggles": {"minecraft:enchantments": false}}},
+    {"name": "toggle_tooltips other component", "base": "stick", "modifier": {"function": "minecraft:toggle_tooltips", "toggles": {"minecraft:lore": false}}},
+    {"name": "fill_player_head", "base": "player_head", "modifier": {"function": "minecraft:fill_player_head", "entity": "this"}},
+    {"name": "fill_player_head on stick", "base": "stick", "modifier": {"function": "minecraft:fill_player_head", "entity": "this"}},
+    {"name": "fill_player_head attacker absent", "base": "player_head", "modifier": {"function": "minecraft:fill_player_head", "entity": "attacker"}},
+    {"name": "copy_name this", "base": "stick", "modifier": {"function": "minecraft:copy_name", "source": "this"}},
+    {"name": "copy_name attacker absent", "base": "stick", "modifier": {"function": "minecraft:copy_name", "source": "attacking_entity"}},
+    {"name": "copy_name block_entity in command", "base": "stick", "modifier": {"function": "minecraft:copy_name", "source": "block_entity"}},
+    {"name": "copy_custom_data storage", "base": "stick[custom_data={l:[1],m:{a:1}}]", "modifier": {"function": "minecraft:copy_custom_data", "source": {"type": "minecraft:storage", "source": "t:s"}, "ops": [{"source": "v", "target": "r", "op": "replace"}, {"source": "v", "target": "l", "op": "append"}, {"source": "o", "target": "m", "op": "merge"}]}},
+    {"name": "copy_custom_data append scalar to none", "base": "stick", "modifier": {"function": "minecraft:copy_custom_data", "source": {"type": "minecraft:storage", "source": "t:s"}, "ops": [{"source": "v", "target": "l", "op": "append"}]}},
+    {"name": "copy_custom_data merge scalar", "base": "stick", "modifier": {"function": "minecraft:copy_custom_data", "source": {"type": "minecraft:storage", "source": "t:s"}, "ops": [{"source": "v", "target": "m", "op": "merge"}]}},
+    {"name": "copy_custom_data append many", "base": "stick", "modifier": {"function": "minecraft:copy_custom_data", "source": {"type": "minecraft:storage", "source": "t:s"}, "ops": [{"source": "list[]", "target": "l", "op": "append"}]}},
+    {"name": "copy_custom_data replace many", "base": "stick", "modifier": {"function": "minecraft:copy_custom_data", "source": {"type": "minecraft:storage", "source": "t:s"}, "ops": [{"source": "list[]", "target": "l", "op": "replace"}]}},
+    {"name": "copy_custom_data merge many", "base": "stick", "modifier": {"function": "minecraft:copy_custom_data", "source": {"type": "minecraft:storage", "source": "t:s"}, "ops": [{"source": "objs[]", "target": "m", "op": "merge"}]}},
+    {"name": "copy_custom_data missing path", "base": "stick", "modifier": {"function": "minecraft:copy_custom_data", "source": {"type": "minecraft:storage", "source": "t:s"}, "ops": [{"source": "nope", "target": "l", "op": "replace"}]}},
+    {"name": "copy_custom_data missing storage", "base": "stick", "modifier": {"function": "minecraft:copy_custom_data", "source": {"type": "storage", "source": "t:none"}, "ops": [{"source": "{}", "target": "l", "op": "replace"}]}},
+    {"name": "copy_custom_data entity this", "base": "stick", "modifier": {"function": "minecraft:copy_custom_data", "source": "this", "ops": [{"source": "Health", "target": "h", "op": "replace"}, {"source": "SelectedItemSlot", "target": "deep.er[0]", "op": "replace"}]}},
+    {"name": "copy_custom_data context object", "base": "stick", "modifier": {"function": "minecraft:copy_custom_data", "source": {"type": "minecraft:context", "target": "this"}, "ops": [{"source": "Air", "target": "h.a", "op": "replace"}]}},
+    {"name": "copy_components in command", "base": "stick", "modifier": {"function": "minecraft:copy_components", "source": "block_entity"}},
+    {"name": "copy_state in command", "base": "stick", "modifier": {"function": "minecraft:copy_state", "block": "minecraft:furnace", "properties": ["lit"]}},
+    {"name": "set_ominous_bottle_amplifier", "base": "ominous_bottle", "modifier": {"function": "minecraft:set_ominous_bottle_amplifier", "amplifier": 3}},
+    {"name": "set_ominous_bottle_amplifier 9", "base": "ominous_bottle", "modifier": {"function": "minecraft:set_ominous_bottle_amplifier", "amplifier": 9}},
+    {"name": "set_ominous_bottle_amplifier -2", "base": "stick", "modifier": {"function": "minecraft:set_ominous_bottle_amplifier", "amplifier": -2}},
+    {"name": "set_stew_effect", "base": "suspicious_stew", "modifier": {"function": "minecraft:set_stew_effect", "effects": [{"type": "minecraft:speed", "duration": 5}]}},
+    {"name": "set_stew_effect instant", "base": "suspicious_stew", "modifier": {"function": "minecraft:set_stew_effect", "effects": [{"type": "minecraft:instant_health", "duration": 5}]}},
+    {"name": "set_stew_effect on stick", "base": "stick", "modifier": {"function": "minecraft:set_stew_effect", "effects": [{"type": "minecraft:speed", "duration": 5}]}},
+    {"name": "set_stew_effect none", "base": "suspicious_stew", "modifier": {"function": "minecraft:set_stew_effect"}},
+    {"name": "set_instrument", "base": "goat_horn", "modifier": {"function": "minecraft:set_instrument", "options": "#t:one"}},
+    {"name": "set_potion", "base": "potion[potion_contents={custom_color:5}]", "modifier": {"function": "minecraft:set_potion", "id": "minecraft:swiftness"}},
+    {"name": "set_potion on stick", "base": "stick", "modifier": {"function": "minecraft:set_potion", "id": "minecraft:swiftness"}},
+    {"name": "set_components", "base": "stick[custom_name=${text:x}]", "modifier": {"function": "minecraft:set_components", "components": {"minecraft:max_stack_size": 7, "!minecraft:custom_name": {}, "!minecraft:lore": {}}}},
+    {"name": "set_components max damage and stack", "base": "stick", "modifier": {"function": "minecraft:set_components", "components": {"minecraft:max_damage": 7}}},
+    {"name": "set_components invalid pair", "base": "stick", "modifier": {"function": "minecraft:set_components", "components": {"minecraft:max_damage": 7, "minecraft:max_stack_size": 64}}},
+    {"name": "set_count 0", "base": "stick[custom_data={a:1}]", "modifier": {"function": "minecraft:set_count", "count": 0}},
+    {"name": "set_count 150", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": 150}},
+    {"name": "set_count add", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": 4, "add": true}},
+    {"name": "set_count negative", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": -4}},
+    {"name": "set_count float 2.5", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": 2.5}},
+    {"name": "set_count float 3.5", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": 3.5}},
+    {"name": "set_count on sword 5", "base": "diamond_sword", "modifier": {"function": "minecraft:set_count", "count": 5}},
+    {"name": "set_damage .25", "base": "diamond_sword", "modifier": {"function": "minecraft:set_damage", "damage": 0.25}},
+    {"name": "set_damage add", "base": "diamond_sword[damage=1000]", "modifier": {"function": "minecraft:set_damage", "damage": 0.1, "add": true}},
+    {"name": "set_damage add neg", "base": "diamond_sword[damage=1000]", "modifier": {"function": "minecraft:set_damage", "damage": -0.9, "add": true}},
+    {"name": "set_damage 2", "base": "diamond_sword", "modifier": {"function": "minecraft:set_damage", "damage": 2}},
+    {"name": "set_damage 0", "base": "diamond_sword", "modifier": {"function": "minecraft:set_damage", "damage": 0}},
+    {"name": "set_damage -1", "base": "diamond_sword", "modifier": {"function": "minecraft:set_damage", "damage": -1}},
+    {"name": "set_damage on stick", "base": "stick", "modifier": {"function": "minecraft:set_damage", "damage": 0.5}},
+    {"name": "set_damage unbreakable", "base": "diamond_sword[unbreakable={}]", "modifier": {"function": "minecraft:set_damage", "damage": 0.5}},
+    {"name": "set_item keeps components", "base": "stick[custom_name=${text:x},damage=3,max_damage=9,max_stack_size=1]", "modifier": {"function": "minecraft:set_item", "item": "minecraft:diamond_sword"}},
+    {"name": "limit_count max", "base": "stick", "modifier": [{"function": "minecraft:set_count", "count": 40}, {"function": "minecraft:limit_count", "limit": {"max": 5}}]},
+    {"name": "limit_count min", "base": "stick", "modifier": {"function": "minecraft:limit_count", "limit": {"min": 5}}},
+    {"name": "limit_count exact", "base": "stick", "modifier": {"function": "minecraft:limit_count", "limit": 7}},
+    {"name": "explosion_decay without explosion", "base": "stick", "modifier": {"function": "minecraft:explosion_decay"}},
+    {"name": "furnace_smelt", "base": "beef", "modifier": {"function": "minecraft:furnace_smelt"}},
+    {"name": "furnace_smelt count and name", "base": "beef[custom_name=${text:x}]", "modifier": [{"function": "minecraft:set_count", "count": 3}, {"function": "minecraft:furnace_smelt"}]},
+    {"name": "furnace_smelt none", "base": "stick", "modifier": {"function": "minecraft:furnace_smelt"}},
+    {"name": "filtered match", "base": "stick", "modifier": {"function": "minecraft:filtered", "item_filter": {"items": "minecraft:stick"}, "modifier": {"function": "minecraft:set_count", "count": 6}}},
+    {"name": "filtered no match", "base": "stick", "modifier": {"function": "minecraft:filtered", "item_filter": {"items": "minecraft:stone"}, "modifier": {"function": "minecraft:set_count", "count": 6}}},
+    {"name": "sequence", "base": "stick", "modifier": {"function": "minecraft:sequence", "functions": [{"function": "minecraft:set_count", "count": 6}, {"function": "minecraft:set_count", "count": 2, "add": true}]}},
+    {"name": "array of functions", "base": "stick", "modifier": [{"function": "minecraft:set_count", "count": 6}, {"function": "minecraft:set_name", "name": "q"}]},
+    {"name": "reference missing", "base": "stick", "modifier": {"function": "minecraft:reference", "name": "t:nope"}},
+    {"name": "reference", "base": "stick", "modifier": {"function": "minecraft:reference", "name": "t:m"}},
+    {"name": "conditions false", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": 6, "conditions": [{"condition": "minecraft:random_chance", "chance": 0}]}},
+    {"name": "set_enchantments", "base": "diamond_sword[enchantments={sharpness:3}]", "modifier": {"function": "minecraft:set_enchantments", "enchantments": {"minecraft:knockback": 2}}},
+    {"name": "set_enchantments add", "base": "diamond_sword[enchantments={sharpness:3}]", "modifier": {"function": "minecraft:set_enchantments", "enchantments": {"minecraft:sharpness": 2, "minecraft:knockback": 1}, "add": true}},
+    {"name": "set_enchantments to 0", "base": "diamond_sword[enchantments={sharpness:3}]", "modifier": {"function": "minecraft:set_enchantments", "enchantments": {"minecraft:sharpness": 0}}},
+    {"name": "set_enchantments book", "base": "book", "modifier": {"function": "minecraft:set_enchantments", "enchantments": {"minecraft:sharpness": 300}}},
+    {"name": "set_enchantments enchanted_book", "base": "enchanted_book", "modifier": {"function": "minecraft:set_enchantments", "enchantments": {"minecraft:sharpness": 3}}},
+    {"name": "set_enchantments add negative", "base": "diamond_sword[enchantments={sharpness:3}]", "modifier": {"function": "minecraft:set_enchantments", "enchantments": {"minecraft:sharpness": -5}, "add": true}},
+    {"name": "enchant_randomly one option", "base": "diamond_sword", "modifier": {"function": "minecraft:enchant_randomly", "options": ["minecraft:mending"]}},
+    {"name": "enchant_randomly incompatible", "base": "stick", "modifier": {"function": "minecraft:enchant_randomly", "options": "minecraft:sharpness"}},
+    {"name": "enchant_randomly incompatible allowed", "base": "stick", "modifier": {"function": "minecraft:enchant_randomly", "options": "minecraft:mending", "only_compatible": false}},
+    {"name": "enchant_randomly book", "base": "book", "modifier": {"function": "minecraft:enchant_randomly", "options": "minecraft:mending"}},
+    {"name": "enchant_with_levels one option", "base": "diamond_sword", "modifier": {"function": "minecraft:enchant_with_levels", "levels": 30, "options": "minecraft:mending"}},
+    {"name": "enchant_with_levels book", "base": "book", "modifier": {"function": "minecraft:enchant_with_levels", "levels": 30, "options": "minecraft:silk_touch"}},
+    {"name": "enchanted_count_increase no attacker", "base": "stick", "modifier": {"function": "minecraft:enchanted_count_increase", "enchantment": "minecraft:looting", "count": 1}},
+    {"name": "exploration_map in command", "base": "map", "modifier": {"function": "minecraft:exploration_map", "destination": "minecraft:on_treasure_maps", "decoration": "minecraft:red_x", "zoom": 1, "search_radius": 5}},
+    {"name": "exploration_map on stick", "base": "stick", "modifier": {"function": "minecraft:exploration_map"}},
+    {"name": "apply_bonus in command", "base": "stick", "modifier": {"function": "minecraft:apply_bonus", "enchantment": "minecraft:fortune", "formula": "minecraft:ore_drops"}},
+    {"name": "number constant object", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:constant", "value": 3}}},
+    {"name": "number uniform swapped", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:uniform", "min": 5, "max": 2}}},
+    {"name": "number uniform equal", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"min": 4, "max": 4}}},
+    {"name": "number binomial p1", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:binomial", "n": 6, "p": 1}}},
+    {"name": "number binomial p0", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:binomial", "n": 6, "p": 0}}},
+    {"name": "number score this", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:score", "target": "this", "score": "o"}}},
+    {"name": "number score scale", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:score", "target": "this", "score": "o", "scale": 0.5}}},
+    {"name": "number score context object", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:score", "target": {"type": "minecraft:context", "target": "this"}, "score": "o"}}},
+    {"name": "number score fixed", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:score", "target": {"type": "minecraft:fixed", "name": "fake"}, "score": "o"}}},
+    {"name": "number score missing objective", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:score", "target": "this", "score": "nope"}}},
+    {"name": "number score fixed without value", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:score", "target": {"type": "minecraft:fixed", "name": "nobody"}, "score": "o"}}},
+    {"name": "number storage", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:storage", "storage": "t:s", "path": "v"}}},
+    {"name": "number storage missing", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:storage", "storage": "t:s", "path": "nope"}}},
+    {"name": "number storage string", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:storage", "storage": "t:s", "path": "str"}}},
+    {"name": "number storage many", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:storage", "storage": "t:s", "path": "list[]"}}},
+    {"name": "number enchantment_level in command", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:enchantment_level", "amount": {"type": "minecraft:linear", "base": 2, "per_level_above_first": 1}}}},
+    {"name": "console without entity: set_name selector, entity this", "base": "diamond_sword", "modifier": {"function": "minecraft:set_name", "name": [{"selector": "@s"}, {"score": {"name": "@s", "objective": "o"}}], "entity": "this"}, "ask": ["item replace entity alice container.0 with ${base}", "item modify entity alice container.0 t:${id}", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "console without entity: set_name selector, no entity", "base": "diamond_sword", "modifier": {"function": "minecraft:set_name", "name": [{"selector": "@s"}, "x"]}, "ask": ["item replace entity alice container.0 with ${base}", "item modify entity alice container.0 t:${id}", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "console without entity: set_lore selector this", "base": "stick", "modifier": {"function": "minecraft:set_lore", "lore": [{"selector": "@s"}], "mode": "append", "entity": "this"}, "ask": ["item replace entity alice container.0 with ${base}", "item modify entity alice container.0 t:${id}", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "console without entity: copy_name this", "base": "stick", "modifier": {"function": "minecraft:copy_name", "source": "this"}, "ask": ["item replace entity alice container.0 with ${base}", "item modify entity alice container.0 t:${id}", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "console without entity: copy_custom_data entity this", "base": "stick", "modifier": {"function": "minecraft:copy_custom_data", "source": "this", "ops": [{"source": "Health", "target": "h", "op": "replace"}, {"source": "SelectedItemSlot", "target": "deep.er[0]", "op": "replace"}]}, "ask": ["item replace entity alice container.0 with ${base}", "item modify entity alice container.0 t:${id}", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "console without entity: number score this", "base": "stick", "modifier": {"function": "minecraft:set_count", "count": {"type": "minecraft:score", "target": "this", "score": "o"}}, "ask": ["item replace entity alice container.0 with ${base}", "item modify entity alice container.0 t:${id}", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "block copy_all", "setup": ["?setblock 3 -60 3 air", "?clear alice"], "ask": ["setblock 3 -60 3 chest{CustomName:${text:Nm},Items:[{Slot:4b,id:\"dirt\",count:3},{Slot:1b,id:\"stone\",count:1}],x:5,components:{\"minecraft:custom_data\":{cd:1},\"minecraft:lore\":[${text:Nm}]}}", "loot replace entity alice container.0 mine 3 -60 3 diamond_pickaxe", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "block copy_inc", "setup": ["?setblock 3 -60 3 air", "?clear alice"], "ask": ["setblock 3 -60 3 trapped_chest{CustomName:${text:Nm},Items:[{Slot:4b,id:\"dirt\",count:3},{Slot:1b,id:\"stone\",count:1}],x:5,components:{\"minecraft:custom_data\":{cd:1},\"minecraft:lore\":[${text:Nm}]}}", "loot replace entity alice container.0 mine 3 -60 3 diamond_pickaxe", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "block copy_exc", "setup": ["?setblock 3 -60 3 air", "?clear alice"], "ask": ["setblock 3 -60 3 barrel{CustomName:${text:Nm},Items:[{Slot:4b,id:\"dirt\",count:3},{Slot:1b,id:\"stone\",count:1}],x:5,components:{\"minecraft:custom_data\":{cd:1},\"minecraft:lore\":[${text:Nm}]}}", "loot replace entity alice container.0 mine 3 -60 3 diamond_pickaxe", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "block copy_both", "setup": ["?setblock 3 -60 3 air", "?clear alice"], "ask": ["setblock 3 -60 3 dispenser{CustomName:${text:Nm},Items:[{Slot:4b,id:\"dirt\",count:3},{Slot:1b,id:\"stone\",count:1}],x:5,components:{\"minecraft:custom_data\":{cd:1},\"minecraft:lore\":[${text:Nm}]}}", "loot replace entity alice container.0 mine 3 -60 3 diamond_pickaxe", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "block state", "setup": ["?setblock 3 -60 3 air", "?clear alice"], "ask": ["setblock 3 -60 3 furnace[facing=east,lit=true]{CustomName:${text:Nm},Items:[{Slot:4b,id:\"dirt\",count:3},{Slot:1b,id:\"stone\",count:1}],x:5,components:{\"minecraft:custom_data\":{cd:1},\"minecraft:lore\":[${text:Nm}]}}", "loot replace entity alice container.0 mine 3 -60 3 diamond_pickaxe", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "block state_other", "setup": ["?setblock 3 -60 3 air", "?clear alice"], "ask": ["setblock 3 -60 3 stone_stairs[half=top,facing=west]", "loot replace entity alice container.0 mine 3 -60 3 diamond_pickaxe", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "block name", "setup": ["?setblock 3 -60 3 air", "?clear alice"], "ask": ["setblock 3 -60 3 dropper{CustomName:${text:Nm},Items:[{Slot:4b,id:\"dirt\",count:3},{Slot:1b,id:\"stone\",count:1}],x:5,components:{\"minecraft:custom_data\":{cd:1},\"minecraft:lore\":[${text:Nm}]}}", "loot replace entity alice container.0 mine 3 -60 3 diamond_pickaxe", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "block data", "setup": ["?setblock 3 -60 3 air", "?clear alice"], "ask": ["setblock 3 -60 3 hopper{CustomName:${text:Nm},Items:[{Slot:4b,id:\"dirt\",count:3},{Slot:1b,id:\"stone\",count:1}],x:5,components:{\"minecraft:custom_data\":{cd:1},\"minecraft:lore\":[${text:Nm}]}}", "loot replace entity alice container.0 mine 3 -60 3 diamond_pickaxe", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "block dyn", "setup": ["?setblock 3 -60 3 air", "?clear alice"], "ask": ["setblock 3 -60 3 white_shulker_box{CustomName:${text:Nm},Items:[{Slot:4b,id:\"dirt\",count:3},{Slot:1b,id:\"stone\",count:1}],x:5,components:{\"minecraft:custom_data\":{cd:1},\"minecraft:lore\":[${text:Nm}]}}", "loot replace entity alice container.0 mine 3 -60 3 diamond_pickaxe", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "block copy_banner", "setup": ["?setblock 3 -60 3 air", "?clear alice"], "ask": ["setblock 3 -60 3 red_banner{patterns:[{pattern:\"minecraft:creeper\",color:\"red\"}],CustomName:${text:Nm}}", "loot replace entity alice container.0 mine 3 -60 3 diamond_pickaxe", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "block copy_hive", "setup": ["?setblock 3 -60 3 air", "?clear alice"], "ask": ["setblock 3 -60 3 beehive[honey_level=4]", "loot replace entity alice container.0 mine 3 -60 3 diamond_pickaxe", "data get entity alice Inventory[{Slot:0b}]"]},
+    {"name": "block sherds", "setup": ["?setblock 3 -60 3 air", "?clear alice"], "ask": ["setblock 3 -60 3 decorated_pot{sherds:[\"minecraft:brick\",\"minecraft:angler_pottery_sherd\",\"minecraft:brick\",\"minecraft:skull_pottery_sherd\"]}", "loot give alice mine 3 -60 3", "data get entity alice Inventory"]},
+    {"name": "entity", "setup": ["?kill @e[type=pig]", "?clear alice", "summon pig 3 -60 6 {CustomName:${text:Nm},Age:-77,NoAI:1b}"], "ask": ["loot give alice kill @e[type=pig,limit=1]", "data get entity alice Inventory"]}
+  ]
+}

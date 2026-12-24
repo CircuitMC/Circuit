@@ -57,6 +57,8 @@ If every case only runs commands, no script is needed. Each case fills the comma
 ]
 ```
 
+A case can replace `ask` and any other default. `players` joins clients of these names first; then `needs` is `client`. `pack` installs data pack files before the server starts, with keys such as `loot_table:minecraft/blocks/chest.json`. `case_files` turns a field of each case into a file of its own, and `${id}` is the case's name in it: `"case_files": {"item_modifier:t/${id}.json": "modifier"}`. Use a file and not a command when number types matter, because a command reads the same JSON as SNBT. Choose modifiers and tables without random draws; otherwise two equal servers differ.
+
 `setup` commands must succeed; a leading `?` allows one to have nothing to do. `advance` runs that many ticks, and `then` runs more setup after them. Ask each question so that a "no" is visible as well, like the pair above. If no command of a case is answered, the case fails.
 
 Otherwise put `run(context)` in `<probe>.py`, and `prepare(context)` if something must exist before the server starts. `context.case(name, function, requires)` records the value the function returns. In probe code:

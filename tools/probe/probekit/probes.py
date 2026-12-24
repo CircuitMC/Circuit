@@ -13,7 +13,7 @@ TOPICS = Path(__file__).resolve().parent.parent / "topics"
 REQUIRED = {"schema": str, "title": str, "families": list, "needs": list, "requires": list, "minutes": (int, float),
             "seed": int, "samples": int}
 OPTIONAL = {"tolerance": (int, float), "world": dict, "feature_packs": list, "defaults": dict, "setup": list,
-            "ask": list, "cases": list, "rules": dict}
+            "ask": list, "cases": list, "rules": dict, "players": list, "pack": dict, "case_files": dict}
 NEEDS = ("console", "ticks", "client")
 
 
@@ -116,21 +116,40 @@ def substitute(template, version, fields):
     return version.fill(re.sub(r"\$\{([a-z_]+)\}", one, template))
 
 
+def case_fields(data):
+    """The fields of every case. ${id} is c0, c1, ... and names the case's own files in the data pack."""
+    return [{**data.get("defaults", {}), **case, "id": f"c{number}"} for number, case in enumerate(data["cases"])]
+
+
+def install_pack(context):
+    """The data pack of a probe without a script. `pack` holds the files that all cases share; `case_files`
+    says which field of a case becomes which file. A file is needed where a command given the same JSON
+    would read it as SNBT, which has other number types."""
+    data, version = context.data, context.version
+    files = dict(data.get("pack", {}))
+    for path, field in data.get("case_files", {}).items():
+        files.update({substitute(path, version, fields): fields[field] for fields in case_fields(data)
+                      if field in fields and not version.missing(fields.get("requires", ()))})
+    if files:
+        context.server.pack("probe", files)
+
+
 def ask_cases(context):
     """The probe without a script: every case sets a scene up and asks the same commands."""
     data, version, server = context.data, context.version, context.server
+    for player in data.get("players", []):
+        server.join(player)
     server.setup(*(version.fill(command) for command in data.get("setup", [])))
-    for case in data["cases"]:
-        fields = {**data.get("defaults", {}), **case}
+    for fields in case_fields(data):
 
         def run():
             server.setup(*(substitute(command, version, fields) for command in fields.get("setup", [])))
             if "advance" in fields:
                 server.sprint(fields["advance"])
             server.setup(*(substitute(command, version, fields) for command in fields.get("then", [])))
-            answers = [server.ask(substitute(command, version, fields)) for command in data["ask"]]
+            answers = [server.ask(substitute(command, version, fields)) for command in fields.get("ask", data["ask"])]
             if not any(answers):
                 raise ProbeError("no command of the case was answered, so nothing was observed")
             return answers
         for sample in range(context.probe.samples):
-            context.case(case["name"], run, case.get("requires", ()), sample)
+            context.case(fields["name"], run, fields.get("requires", ()), sample)

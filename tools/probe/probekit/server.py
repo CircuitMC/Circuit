@@ -284,9 +284,9 @@ class OfficialServer(Server):
 
     def answers(self, commands, timeout=600, asking=False):
         """One list of lines per command. Only the server thread answers: anything else that happens to be
-        printed meanwhile, such as a stack trace, does not count. Warnings can be part of an observation,
-        but most are about the machine, so they do not make a setup command fail."""
-        begin, marks, levels = len(self.lines), [], ("INFO", "WARN") if asking else ("INFO",)
+        printed meanwhile, such as a stack trace, does not count. Warnings and errors in the log can be part of an
+        observation, but most are about the machine, so they do not make a setup command fail."""
+        begin, marks, levels = len(self.lines), [], ("INFO", "WARN", "ERROR") if asking else ("INFO",)
         for command in commands:
             marks.append(self._marker())
             self.raw(command, f"say {marks[-1]}")
