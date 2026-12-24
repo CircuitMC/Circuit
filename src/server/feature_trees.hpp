@@ -71,6 +71,7 @@ struct Growth {
     std::vector<Site> logs{}, leaves{}, roots{};
     std::vector<Tip> tips{};
     Direction side() { return sides[rng.below(4)]; }
+    bool free(const Material& m) const { return clear(m) || view.plan.yields.contains(m.name); }
     bool open(Site p) const;
     bool log(Site p, char axis = 'y');
     void earth(Site p);

@@ -58,7 +58,9 @@ bool skip(Growth& g, Form kind, int x, int z, int y, int r, bool both) {
     case Form::mega: return x + z >= 7 || x * x + z * z > r * r;
     case Form::acacia: return y == 0 ? x + z > 2 : corner && r > 0;
     case Form::dark:
-        if (!both) return corner && r > 0;
+        // A branch's small crown keeps the corners of its upper row
+        // (tree_square_order and tree_square_pick).
+        if (!both) return corner && r > 0 && !(g.view.plan.official && y == 0);
         if (y == 1) return x + z > 2;
         if (y == -1) return corner;
         return false;

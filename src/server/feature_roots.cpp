@@ -57,7 +57,7 @@ struct Mangrove {
         const auto valid = [&](Site p) {
             if (!g.view.inside(p)) return false;
             const auto& m = g.view.at(p);
-            return clear(m) || through.contains(m.name) || mud.contains(m.name);
+            return g.free(m) || through.contains(m.name) || mud.contains(m.name);
         };
         std::vector<Site> points;
         std::set<Site> seen;

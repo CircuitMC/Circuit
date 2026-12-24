@@ -423,7 +423,7 @@ public:
         const auto& table = plan_.materials;
         const auto after = change.state;
         if (change.detail != Change::structural && table[after].leaves &&
-            (table.logs[before] || !trees::clear(table[before]))) return false;
+            (table.logs[before] || !(trees::clear(table[before]) || plan_.yields.contains(table[before].name)))) return false;
         if (change.guard() && !guards_[change.detail - Change::guarded][before]) return false;
         before = after;
         return true;

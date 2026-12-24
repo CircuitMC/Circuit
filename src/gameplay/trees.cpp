@@ -177,7 +177,12 @@ bool grow_feature(RuleContext& ctx, std::string_view id, BlockPos pos, bool tree
         else set_block_quiet(ctx, b.pos, b.state);
         if (!b.object) continue;
         if (!ctx.block_entity(b.pos)) ctx.create_block_entity(b.pos, b.state.type());
-        if (auto* entity = ctx.block_entity(b.pos)) *entity = *b.object;
+        if (auto* entity = ctx.block_entity(b.pos)) {
+            // The level's own place in its order of block entities stays.
+            const auto order = entity->order;
+            *entity = *b.object;
+            entity->order = order;
+        }
     }
     if (!tree || made->blocks.empty()) return true;
     number_leaves(ctx, made->blocks);

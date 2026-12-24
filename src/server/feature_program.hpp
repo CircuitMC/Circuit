@@ -186,6 +186,7 @@ struct Program {
     unsigned expanded{};
     bool turns{}, wooded_ground{}, residents{};
     bool official{}; // see GeneratorRevision
+    std::set<std::string_view> yields; // the blocks trees grow over, by the tag of the data packs
     // A source proposal is independent of the clock. Resolve time-sensitive
     // traits only on the owning column's first installation of a copy.
     void (*at_birth)(gameplay::Entity&, std::int64_t day_time){};
