@@ -162,6 +162,15 @@ bool TemplateLibrary::store(std::string name, TemplateHandle value) {
     return true;
 }
 
+bool TemplateLibrary::writable(std::string_view name) const {
+    if (!file_name(name) || !short_name(name)) return false;
+    for (auto end = name.find('/'); end != name.npos; end = name.find('/', end + 1))
+        if (name.substr(0, end).ends_with(".nbt") && find(name.substr(0, end - 4))) return false;
+    const auto below = std::string(name) + ".nbt/";
+    const auto next = entries().lower_bound(below);
+    return next == entries().end() || !next->first.starts_with(below);
+}
+
 bool TemplateLibrary::operator==(const TemplateLibrary& other) const {
     if (entries_ == other.entries_) return true;
     const auto& a = entries();

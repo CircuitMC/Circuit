@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "raid.hpp"
+#include "internal.hpp"
 #include "village_range.hpp"
 #include <circuit/gameplay/living.hpp>
 #include <algorithm>
@@ -128,6 +129,33 @@ void advance(RuleContext& ctx, Raid& r) {
     else ++r.post;
 }
 } // namespace
+
+EntityId spawn_saved(RuleContext& ctx, Entity body) {
+    Raid* raid{};
+    std::uint8_t wave{};
+    if (raider(body.kind)) {
+        const auto& role = std::get<RaiderData>(body.mob().equipped().profile.data);
+        auto* l = level(ctx);
+        if (l && role.raid && role.wave > 0 && body.mob().health > 0.f) {
+            const auto found = std::ranges::find(l->events, role.raid, &Raid::id);
+            if (found != l->events.end() && found->status != RaidStatus::stopped && role.wave <= found->groups &&
+                found->members.size() < 65535) {
+                raid = &*found;
+                wave = static_cast<std::uint8_t>(role.wave);
+            }
+        }
+        if (role.raid && !raid) std::get<RaiderData>(body.mob().edit_equipped().profile.data).raid = 0;
+    }
+    const auto id = ctx.spawn_entity(body);
+    detail::record_spawn(ctx, id, body);
+    if (raid) {
+        const auto* live = ctx.peek_entity(id);
+        // The list knows its members by their identity.
+        if (live->uuid == entity::Uuid{}) std::get<RaiderData>(ctx.entity(id)->mob().edit_equipped().profile.data).raid = 0;
+        else raid->members.push_back({{live->uuid.high, live->uuid.low}, live->mob().health, wave});
+    }
+    return id;
+}
 
 void tick(RuleContext& ctx, const std::map<contracts::PlayerKey, Presence>* present) {
     auto* state = ctx.raid_state();

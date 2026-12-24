@@ -8,6 +8,7 @@
 #include <circuit/storage/world_directory.hpp>
 #include <array>
 #include <cstddef>
+#include <map>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -132,6 +133,9 @@ private:
     mutable gameplay::WorldGenerator::Handle generator_{};
     mutable gameplay::TemplateHost::Handle template_host_{};
     void keep_templates();
+    void note_saves(const std::vector<contracts::Command>&);
+    // The names of the save buttons pressed since the last tick, by admission.
+    std::map<std::uint64_t, std::string> saves_;
     std::string density_preset_;
     gameplay::Terrain::Handle terrain_;
     bool stored_biomes_{};

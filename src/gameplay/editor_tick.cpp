@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "editor_tick.hpp"
 #include "internal.hpp"
+#include "raid.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/editor_cell.hpp>
 #include <circuit/gameplay/physics.hpp>
@@ -114,9 +115,11 @@ TemplateHandle find(RuleContext& ctx, std::string_view name) {
     return ctx.template_host() ? ctx.template_host()->find(name) : nullptr;
 }
 
-bool save(RuleContext& ctx, BlockPos pos, const Structure& s) {
+// The button also writes a file. Redstone keeps the structure in the memory of
+// the world alone, under any name.
+bool save(RuleContext& ctx, BlockPos pos, const Structure& s, bool file) {
     auto* library = ctx.templates();
-    if (s.name.empty() || !library) return false;
+    if (s.name.empty() || !library || (file && !library->writable(s.name))) return false;
     auto made = collect(ctx, {pos.x + s.offset.x, pos.y + s.offset.y, pos.z + s.offset.z}, s.size, !s.ignore_entities);
     if (!made) return false;
     return library->store(s.name, std::make_shared<const Template>(std::move(*made)));
@@ -274,7 +277,7 @@ void build(RuleContext& ctx, const Template& t, const Placing& p) {
     for (const auto& a : t.actors) {
         const auto e = host->actor(ctx.dimension(), a, p.pose, ctx.now());
         if (!e || !ctx.chunk_generation(contracts::chunk_of(contracts::block_of(e->position))) || !ctx.can_spawn_linked(1)) continue;
-        detail::record_spawn(ctx, ctx.spawn_entity(*e), *e);
+        detail::raids::spawn_saved(ctx, *e);
     }
 }
 
@@ -323,7 +326,7 @@ void neighbor(RuleContext& ctx, BlockPos pos, BlockState state) {
     s.powered = powered;
     store(ctx, pos, s);
     if (!powered) return;
-    if (s.mode == Mode::save) save(ctx, pos, s);
+    if (s.mode == Mode::save) save(ctx, pos, s, false);
     if (s.mode != Mode::load || s.name.empty()) return;
     if (const auto t = find(ctx, s.name)) load(ctx, pos, s, *t);
 }
@@ -366,7 +369,7 @@ Plan edit(RuleContext& ctx, const contracts::EditEditor& edit) {
         next = *cell(ctx, pos).structure();
         if (next.name.empty()) answer = Answer::invalid_name;
         else if (action == Action::save) {
-            answer = next.mode == Mode::save && save(ctx, pos, next) ? Answer::save_success : Answer::save_failure;
+            answer = next.mode == Mode::save && save(ctx, pos, next, true) ? Answer::save_success : Answer::save_failure;
         } else if (action == Action::scan) {
             answer = next.mode == Mode::save && scan(ctx, pos, next) ? Answer::scan_success : Answer::scan_failure;
             if (answer == Answer::scan_success) store(ctx, pos, next);

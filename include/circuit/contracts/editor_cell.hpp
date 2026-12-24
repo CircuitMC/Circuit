@@ -78,6 +78,9 @@ public:
 // Whether a name can be a file below a directory: no part of its path is
 // empty, "." or "..".
 [[nodiscard]] bool file_name(std::string_view) noexcept;
+// Whether file systems also accept its length: 255 bytes for each part, of
+// which the last ends in ".nbt".
+[[nodiscard]] bool short_name(std::string_view) noexcept;
 
 // What an operator asks for in the window of such a block. The first four are
 // the buttons of a structure block in the order of its packet.

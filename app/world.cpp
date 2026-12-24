@@ -1362,6 +1362,10 @@ World::FrozenBatch World::frozen_batch() const {
         const bool program = contracts::holds_alternative<BindPlayerName>(body) ||
                              contracts::holds_alternative<ChangeBlockData>(body) ||
                              contracts::holds_alternative<EditCommandBlock>(body);
+        // Placing a structure can create entities, like a summons. The rest of
+        // these edits changes only the block and what is saved.
+        const auto* desk = contracts::get_if<EditEditor>(&body);
+        if (desk && (desk->action == editor::Action::load || desk->action == editor::Action::generate)) return false;
         const bool horn = contracts::holds_alternative<PlayerHorn>(body);
         const auto* click = contracts::get_if<ContainerClick>(&body);
         const auto* close = contracts::get_if<CloseContainer>(&body);
@@ -1369,7 +1373,7 @@ World::FrozenBatch World::frozen_batch() const {
         const bool cart = contracts::holds_alternative<PlayerCart>(body) || contracts::holds_alternative<PlayerBoat>(body) ||
                           (block && block->cart_only) ||
                           (click && click->cart.value) || (close && close->cart.value);
-        const bool modern = (cart || trading || horn || sign_edit || program || placement || reveal || death_screen || projectile || flight || ignite || rod || contracts::holds_alternative<PlayerFrozenTick>(body) ||
+        const bool modern = (cart || trading || horn || sign_edit || program || desk || placement || reveal || death_screen || projectile || flight || ignite || rod || contracts::holds_alternative<PlayerFrozenTick>(body) ||
                              (drop && drop->bundle_index >= 0) || (block && block->restricted()) ||
                              (bucket && bucket->fish_bucket)) &&
                             bundle_.rules->id == portal_rules && valid_player_extension(body, level);
@@ -1382,7 +1386,7 @@ World::FrozenBatch World::frozen_batch() const {
                            contracts::holds_alternative<PlayerSneak>(body) || contracts::holds_alternative<PlayerResume>(body);
         if (level == overworld) return hand || global || input;
         return bundle_.rules->id == portal_rules && valid_dimension(static_cast<std::uint8_t>(level)) &&
-               (input || (modern && (cart || trading || horn || sign_edit || program || placement || reveal || death_screen || flight || ignite || rod || (block && block->block_only()) ||
+               (input || (modern && (cart || trading || horn || sign_edit || program || desk || placement || reveal || death_screen || flight || ignite || rod || (block && block->block_only()) ||
                                      contracts::holds_alternative<PlayerFrozenTick>(body))));
     });
     if (!supported) return FrozenBatch::defer;
@@ -1463,7 +1467,14 @@ World::AppliedCommands World::apply_staged(std::uint64_t next_ticket, bool froze
     if (receipt.first_root != committed_ || receipt.target != input.tick)
         throw std::logic_error("command prefix order changed");
     committed_ += input.commands.size();
+    note_saves(input.commands);
     return AppliedCommands{std::move(input.commands), std::move(receipt)};
+}
+
+void World::note_saves(const std::vector<Command>& commands) {
+    for (const auto& command : commands)
+        if (const auto* edit = contracts::get_if<EditEditor>(&command.body); edit && edit->action == editor::Action::save && edit->cell.structure())
+            saves_.emplace(command.admission, edit->cell.structure()->name);
 }
 
 contracts::editor::TemplateHandle World::template_file(std::string_view name) const {
@@ -1477,16 +1488,19 @@ contracts::editor::TemplateHandle World::template_file(std::string_view name) co
 // A structure block that a player saved writes a file, one that redstone
 // saved does not. The world itself keeps both.
 void World::keep_templates() {
-    if (config_.world.empty()) return;
+    const auto names = std::exchange(saves_, {});
+    if (config_.world.empty() || names.empty()) return;
+    std::set<std::string_view> done;
+    std::uint64_t admission{};
     for (const auto& e : engine_->events()) {
         if (e.key.phase != contracts::Phase::commands) break;
+        if (e.kind == contracts::TraceKind::command_applied) admission = e.a;
         if (e.kind != contracts::TraceKind::editor_answer || e.a != std::to_underlying(contracts::editor::Answer::save_success)) continue;
-        const auto cell = engine_->block_entity(e.dimension, e.pos);
-        const auto* fields = cell && *cell ? (**cell).editor.structure() : nullptr;
-        const auto value = fields ? engine_->structure_templates().find(fields->name) : nullptr;
+        const auto name = names.find(admission);
+        const auto value = name != names.end() && done.insert(name->second).second ? engine_->structure_templates().find(name->second) : nullptr;
         if (!value) continue;
-        if (const auto ok = server::store_template_file(bundle_, config_.world, fields->name, *value); !ok)
-            std::cerr << "Structure " << fields->name << " was not written (" << ok.error() << ")\n";
+        if (const auto ok = server::store_template_file(bundle_, config_.world, name->second, *value); !ok)
+            std::cerr << "Structure " << name->second << " was not written (" << ok.error() << ")\n";
     }
 }
 
@@ -1531,6 +1545,7 @@ void World::advance() {
         require(directory_->append(input, has_open_tick() || input.tick % config_.sync == 0));
     }
     engine_->advance(input.commands);
+    note_saves(input.commands);
     keep_templates();
     baseline_.reset();
     committed_ = 0;

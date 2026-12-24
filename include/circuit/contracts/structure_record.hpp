@@ -22,7 +22,7 @@ struct Template {
     // blocks to a side; a detected size can be larger.
     static constexpr std::size_t max_cells = 1u << 18;
     static constexpr std::size_t max_actors = 4096;
-    static constexpr std::size_t max_bytes = 16u << 20;
+    static constexpr std::size_t max_bytes = 32u << 20; // 48 blocks to a side, each with contents like a sign
 
     struct Cell {
         std::uint16_t x{}, y{}, z{};
@@ -70,6 +70,9 @@ public:
     [[nodiscard]] TemplateHandle find(std::string_view name) const;
     // False when the name is no file name or the library is full.
     bool store(std::string name, TemplateHandle value);
+    // Whether the name can be a file beside the others: "a" is the file
+    // "a.nbt", which cannot also be the directory of "a.nbt/b".
+    [[nodiscard]] bool writable(std::string_view name) const;
     [[nodiscard]] const Entries& entries() const noexcept;
     [[nodiscard]] bool empty() const noexcept { return !entries_; }
     bool operator==(const TemplateLibrary&) const;

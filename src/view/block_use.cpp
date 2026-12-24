@@ -4,6 +4,7 @@
 #include <circuit/gameplay/copper_bulb.hpp>
 #include <circuit/gameplay/plain_placement.hpp>
 #include <circuit/gameplay/campfire.hpp>
+#include <circuit/gameplay/editor_cell.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/contracts/trial_event.hpp>
 #include <circuit/gameplay/scaffolding.hpp>
@@ -460,6 +461,8 @@ void Sessions::frozen_block_use(const BlockUseNotice& notice, const runtime::Eng
             if (notice.accepted && action.mapped().command_edit)
                 out.send(owner, wire_.system_chat(command_feedback::translated("advMode.setCommand.success",
                     command_feedback::strings({*action.mapped().command_edit}))));
+            if (notice.cue && notice.cue->kind == TraceKind::editor_answer)
+                answer_editor(owner, static_cast<editor::Answer>(notice.cue->a), action.mapped().editor_name, out);
             auto& client = clients_.at(owner);
             if (!notice.accepted) client.resync = true;
             if (client.pending_wear.through == notice.admission) client.pending_wear = {};
@@ -501,7 +504,7 @@ void Sessions::frozen_block_use(const BlockUseNotice& notice, const runtime::Eng
         play_sponge(cue, out);
     } else if (notice.cue && notice.cue->kind == TraceKind::tripwire_sound) play_hook(*notice.cue, out);
     else if (notice.cue && notice.cue->kind == TraceKind::decorated_pot_use) play_pot(*notice.cue, out);
-    else if (notice.cue) jukebox_play(*notice.cue, out);
+    else if (notice.cue && notice.cue->kind != TraceKind::editor_answer) jukebox_play(*notice.cue, out);
     for (const auto& target : notice.drops)
         view_.announce(target.first, prefix_->snapshot.spawned.at(target), out, true, &items);
 }

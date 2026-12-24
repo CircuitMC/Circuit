@@ -11,6 +11,11 @@ using protocol::nbt::Tag;
 using protocol::nbt::TagType;
 
 std::expected<Tag, std::string> read_root(std::string_view bytes);
+// A structure as a structure block saves it, with the contents of its blocks.
+// The size holds for the file and for its expanded form: every template within
+// the limits of contracts::editor::Template fits, see write_template_file.
+inline constexpr std::size_t max_template_file = 64u << 20, max_template_tags = 8u << 20;
+std::expected<Tag, std::string> read_saved_root(std::string_view bytes);
 bool fields(const Tag&, std::initializer_list<std::string_view>);
 bool list_of(const Tag*, TagType);
 std::optional<contracts::BlockPos> coordinates(const Tag*);

@@ -192,7 +192,7 @@ std::optional<Record> read_editor_data(const Tag& tag, BlockState state, int pro
 
 std::expected<Template, std::string> read_template_file(const contracts::VersionBundle& bundle, std::string_view bytes) {
     using namespace template_nbt;
-    auto root = read_root(bytes);
+    auto root = read_saved_root(bytes);
     if (!root) return std::unexpected(root.error());
     const auto* version = root->find("DataVersion");
     if (!version || version->type() != TagType::int_ || version->integer() != bundle.data_version)
@@ -266,7 +266,7 @@ std::expected<std::string, std::string> write_template_file(const contracts::Ver
         for (const auto raw : states) {
             const auto id = gameplay::physics::registry_state_of(BlockState::decode(raw).value());
             const auto block = id ? gameplay::registry::block_of(*id) : std::nullopt;
-            if (!block) throw std::invalid_argument("template block without a name");
+            if (!block) throw std::invalid_argument("template block without a name"); // no valid state lacks one
             auto entry = Tag::compound();
             const auto values = gameplay::registry::properties(*id);
             if (!values.empty()) {
@@ -315,8 +315,9 @@ std::expected<std::string, std::string> write_template_file(const contracts::Ver
     protocol::Writer w;
     protocol::nbt::write_named(w, "", root);
     const auto raw = w.take();
+    if (raw.size() > template_nbt::max_template_file) return std::unexpected("the structure is too large for a file");
     z_stream z{};
-    if (raw.size() > std::numeric_limits<uInt>::max() || deflateInit2(&z, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY) != Z_OK)
+    if (deflateInit2(&z, Z_DEFAULT_COMPRESSION, Z_DEFLATED, 15 + 16, 8, Z_DEFAULT_STRATEGY) != Z_OK)
         return std::unexpected("cannot compress the template");
     std::string out(deflateBound(&z, static_cast<uLong>(raw.size())) + 32, '\0');
     z.next_in = reinterpret_cast<Bytef*>(const_cast<std::byte*>(raw.data()));
@@ -326,12 +327,13 @@ std::expected<std::string, std::string> write_template_file(const contracts::Ver
     const auto status = deflate(&z, Z_FINISH);
     out.resize(out.size() - z.avail_out);
     deflateEnd(&z);
-    if (status != Z_STREAM_END) return std::unexpected("cannot compress the template");
+    if (status != Z_STREAM_END || out.size() > template_nbt::max_template_file) return std::unexpected("cannot compress the template");
     return out;
 }
 
 std::optional<std::filesystem::path> template_path(const std::filesystem::path& world, std::string_view name) {
-    if (contracts::editor::resource_name(name) != name || !contracts::editor::file_name(name) || name.size() > 512) return {};
+    if (contracts::editor::resource_name(name) != name || !contracts::editor::file_name(name) ||
+        !contracts::editor::short_name(name) || name.size() > 512) return {};
     const auto colon = name.find(':');
     return world / "generated" / std::string(name.substr(0, colon)) / "structures" / (std::string(name.substr(colon + 1)) + ".nbt");
 }
@@ -342,7 +344,7 @@ std::expected<contracts::editor::TemplateHandle, std::string> find_template_file
     std::error_code error;
     if (!path || !std::filesystem::is_regular_file(*path, error)) return nullptr;
     const auto size = std::filesystem::file_size(*path, error);
-    if (error || size > (2u << 20)) return std::unexpected("the file is too large");
+    if (error || size > template_nbt::max_template_file) return std::unexpected("the file is too large");
     std::ifstream in(*path, std::ios::binary);
     std::string bytes(static_cast<std::size_t>(size), '\0');
     if (!in.read(bytes.data(), static_cast<std::streamsize>(size))) return std::unexpected("the file cannot be read");
@@ -374,16 +376,19 @@ void read_template_files(const contracts::VersionBundle& bundle, const std::file
 
 std::expected<void, std::string> store_template_file(const contracts::VersionBundle& bundle, const std::filesystem::path& world,
                                                      std::string_view name, const Template& value) {
-    const auto path = template_path(world, name);
-    if (!path) return std::unexpected("not the name of a file");
     const auto bytes = write_template_file(bundle, value);
     if (!bytes) return std::unexpected(bytes.error());
+    return store_template_bytes(world, name, *bytes);
+}
+
+std::expected<void, std::string> store_template_bytes(const std::filesystem::path& world, std::string_view name, std::string_view bytes) {
+    const auto path = template_path(world, name);
+    if (!path) return std::unexpected("not the name of a file");
     std::error_code error;
     std::filesystem::create_directories(path->parent_path(), error);
-    auto draft = *path;
-    draft += ".partial";
+    const auto draft = path->parent_path() / ".structure.partial";
     std::ofstream out(draft, std::ios::binary | std::ios::trunc);
-    if (error || !out.write(bytes->data(), static_cast<std::streamsize>(bytes->size())) || !out.flush())
+    if (error || !out.write(bytes.data(), static_cast<std::streamsize>(bytes.size())) || !out.flush())
         return std::unexpected("cannot write " + path->string());
     out.close();
     std::filesystem::rename(draft, *path, error);
@@ -454,6 +459,8 @@ public:
             place = {home.x + 0.5, home.y + 0.5, home.z + 0.5};
         }
         tag->set("Pos", doubles({place.x, place.y, place.z}));
+        // The rules give it a new identity. A file need not hold one.
+        tag->set("UUID", Tag::int_array({0, 0, 0, 1}));
         if (const auto* angles = tag->find("Rotation"); angles && angles->type() == TagType::list && angles->items().size() == 2) {
             auto list = Tag::list(TagType::float_);
             list.push(Tag::float_(turned_yaw(static_cast<float>(angles->items()[0].real()), pose.mirror, pose.rotation)));

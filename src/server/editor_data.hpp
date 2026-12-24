@@ -46,6 +46,9 @@ void read_template_files(const contracts::VersionBundle&, const std::filesystem:
 // Writes one structure, first under another name so that a file is whole.
 [[nodiscard]] std::expected<void, std::string> store_template_file(const contracts::VersionBundle&, const std::filesystem::path& world,
                                                                    std::string_view name, const contracts::editor::Template&);
+// The same for a file that write_template_file made.
+[[nodiscard]] std::expected<void, std::string> store_template_bytes(const std::filesystem::path& world, std::string_view name,
+                                                                    std::string_view bytes);
 // The structure in a file of the world; null when there is none.
 [[nodiscard]] std::expected<contracts::editor::TemplateHandle, std::string> find_template_file(
     const contracts::VersionBundle&, const std::filesystem::path& world, std::string_view name);
