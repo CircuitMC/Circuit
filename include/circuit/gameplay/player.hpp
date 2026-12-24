@@ -8,6 +8,8 @@
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/survival.hpp>
 
+namespace circuit::contracts { struct VersionBundle; }
+
 namespace circuit::gameplay {
 class RuleContext;
 struct PlayerInventory;
@@ -77,6 +79,8 @@ using RuleValue = std::function<bool(std::string_view)>;
 // Once per completed use. The inventory command owns the remainder. Only
 // effects defined by the item itself are available from its numeric id.
 void consume(RuleContext&, PlayerAvatar&, std::uint16_t item);
+// Whether the feet are in a block to climb on.
+[[nodiscard]] bool on_ladder(RuleContext&, Vec3 feet);
 void tick(RuleContext&, PlayerInventory&, PlayerAvatar&, TickState, bool raining = false);
 } // namespace player
 } // namespace circuit::gameplay

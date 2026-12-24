@@ -13,6 +13,7 @@
 #include "cauldron_contact.hpp"
 #include "rain_contact.hpp"
 #include <circuit/contracts/cauldron_contact.hpp>
+#include "cramming.hpp"
 #include "player_internal.hpp"
 #include "fall.hpp"
 #include "glide.hpp"
@@ -303,7 +304,7 @@ std::int32_t forced_pose(Vec3 feet, const physics::ShapeAt& shapes) {
     return pose;
 }
 
-static bool climbing(RuleContext& ctx, Vec3 feet) {
+bool on_ladder(RuleContext& ctx, Vec3 feet) {
     constexpr std::string_view climbable[]{"ladder", "vine", "scaffolding", "weeping_vines", "weeping_vines_plant",
                                             "twisting_vines", "twisting_vines_plant", "cave_vines", "cave_vines_plant"};
     const auto name = name_of(read(ctx, contracts::block_of(feet)));
@@ -313,7 +314,7 @@ static bool climbing(RuleContext& ctx, Vec3 feet) {
 bool can_crit(RuleContext& ctx, const PlayerAvatar& p) {
     static const auto blindness = effects::id("blindness").value();
     if (p.on_ground || p.fall_distance <= 0 || living::amplifier(p.living, blindness)) return false;
-    return !climbing(ctx, p.position) && !contact(ctx, p.position).water;
+    return !on_ladder(ctx, p.position) && !contact(ctx, p.position).water;
 }
 
 // Unbreaking spares individual points. Keep a single traced random use
@@ -641,7 +642,7 @@ void footsteps(RuleContext& ctx, const PlayerInventory& inv, PlayerAvatar& p, Po
     water_entry(ctx, inv, p, wet);
     if (pose.sneaking) return;
     auto& stride = p.stride;
-    const auto length = horizontal(delta) + (delta.y != 0 && climbing(ctx, p.position) ? delta.y * delta.y : 0.);
+    const auto length = horizontal(delta) + (delta.y != 0 && on_ladder(ctx, p.position) ? delta.y * delta.y : 0.);
     stride.distance += .6f * static_cast<float>(std::sqrt(length));
     // Keep wet/air transitions and the fractional distance if the float
     // counter would lose single-step precision in a very long session.
@@ -718,6 +719,16 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose p
     if (c.lava) p.fall_distance *= 0.5;
     if (p.position.y < ctx.world().min_y - 64.0) hit(ctx, inv, p, Harm::void_, 4);
     if (suffocates(ctx, p.position, pose.id())) hit(ctx, inv, p, Harm::in_wall, 1);
+    if (ctx.bundle().rules->id == contracts::portal_rules) {
+        // Measured on both official servers: by the feet, not the box.
+        const auto& border = ctx.world_border();
+        const auto beyond = -ctx.border().distance(p.position.x, p.position.z) - border.buffer;
+        if (beyond > 0 && border.damage > 0)
+            hit(ctx, inv, p, Harm::outside_border, static_cast<float>(std::max(1.0, std::floor(beyond * border.damage))));
+        if (!s.dead && !on_ladder(ctx, p.position) &&
+            detail::crammed(ctx, body(p.position, pose.id()), {}, inv.player, {}))
+            hit(ctx, inv, p, Harm::cramming, detail::cramming_wound);
+    }
     if (s.dead) return;
 
     static const auto breathing = effects::id("water_breathing").value(), conduit = effects::id("conduit_power").value();
@@ -795,7 +806,7 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
         if (c.submerged) measure(sprinting ? "minecraft:swim_one_cm" : "minecraft:walk_under_water_one_cm",
                                  std::sqrt(squared));
         else if (c.water) measure("minecraft:walk_on_water_one_cm", std::sqrt(horizontal(delta)));
-        else if (delta.y > 0 && climbing(ctx, to)) measure("minecraft:climb_one_cm", delta.y);
+        else if (delta.y > 0 && on_ladder(ctx, to)) measure("minecraft:climb_one_cm", delta.y);
         else if (on_ground) measure(sprinting ? "minecraft:sprint_one_cm" :
                                     pose.sneaking ? "minecraft:crouch_one_cm" : "minecraft:walk_one_cm",
                                     std::sqrt(horizontal(delta)));
