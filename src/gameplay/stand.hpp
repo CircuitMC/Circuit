@@ -6,6 +6,9 @@
 namespace circuit::gameplay::detail::stand {
 [[nodiscard]] contracts::Result<std::function<void()>> exchange(
     RuleContext&, contracts::PlayerKey, const Entity&, std::uint8_t slot, contracts::ItemStack hand, bool creative, float height);
+[[nodiscard]] contracts::Result<std::function<void()>> place(RuleContext&, const contracts::PlayerUse&, BlockState clicked);
+// In front of a dispenser, whatever is there.
+[[nodiscard]] bool dispense(RuleContext&, BlockPos front, Direction facing, const contracts::ItemStack&);
 [[nodiscard]] contracts::Result<void> attack(RuleContext&, const Entity&, const PlayerInventory&, std::uint64_t admission);
 [[nodiscard]] bool impact(RuleContext&, const Entity&, const Entity& source, bool radial, bool creative);
 // By a blast that no entity caused.

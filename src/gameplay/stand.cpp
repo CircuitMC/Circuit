@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "stand.hpp"
 #include "internal.hpp"
+#include "cake.hpp"
+#include "sensor.hpp"
+#include "statistics.hpp"
 #include <circuit/gameplay/item_ids.hpp>
+#include <circuit/gameplay/player.hpp>
+#include <circuit/gameplay/rules.hpp>
 #include <algorithm>
+#include <cmath>
 #include <circuit/gameplay/equipment.hpp>
 #include <stdexcept>
 
@@ -83,6 +89,86 @@ Slot pointed(const EquipmentProfile& p, float y, bool small) {
     return Slot::mainhand;
 }
 } // namespace
+
+namespace {
+// A new stand with the name its item carries; nothing for an item with
+// components that a stand cannot take over.
+std::optional<Entity> made(const RuleContext& ctx, const ItemStack& stack, Vec3 feet, float yaw) {
+    auto one = stack;
+    one.count = 1;
+    const auto name = animal_item_name(one, ctx.bundle().protocol);
+    if (!name) return {};
+    Entity body{EntityKind::armor_stand};
+    body.position = feet;
+    body.mob().yaw = body.mob().head_yaw = yaw;
+    if (!name->empty() && !body.set_animal_name(*name, false)) return {};
+    if (entity_payload_fault(body)) return {};
+    return body;
+}
+
+bool can_add(RuleContext& ctx, Vec3 feet) {
+    return within_border(feet) && entity_level(ctx, feet.y) && ctx.chunk_generation(chunk_of(block_of(feet))) &&
+           ctx.final_ids() && ctx.can_spawn_linked(1);
+}
+
+// Neither blocks nor bodies may be in the way of a hand.
+bool room(RuleContext& ctx, const physics::Aabb& box) {
+    const auto release = ctx.bundle().schema.content_release;
+    const auto low = block_of({box.min_x, box.min_y - 1., box.min_z}), high = block_of({box.max_x, box.max_y, box.max_z});
+    for (int x = low.x; x <= high.x; ++x) for (int y = low.y; y <= high.y; ++y) for (int z = low.z; z <= high.z; ++z) {
+        const BlockPos cell{x, y, z};
+        if (!ctx.world().contains_y(y)) continue;
+        for (const auto& b : physics::collision_boxes(ctx.block(cell), release))
+            if (box.intersects({x + b.min_x, y + b.min_y, z + b.min_z, x + b.max_x, y + b.max_y, z + b.max_z})) return false;
+    }
+    for (const auto& who : ctx.presences())
+        if (!who.spectator && box.intersects(player::body(who.position, ctx.player_pose(who.player)))) return false;
+    return entities_intersecting(ctx, box).empty();
+}
+
+void appear(RuleContext& ctx, const Entity& body, PlayerKey who) {
+    const auto id = ctx.spawn_entity(body);
+    const auto& live = *ctx.peek_entity(id);
+    record_spawn(ctx, id, live);
+    feedback(ctx, live, 4, false);
+    vibration::block(ctx, vibration::Event::entity_place, block_of(body.position), who);
+}
+} // namespace
+
+Result<std::function<void()>> place(RuleContext& ctx, const PlayerUse& use, BlockState clicked) {
+    const auto* inv = ctx.peek_player(use.player);
+    if (!inv || !cake::active(ctx, use, *inv)) return std::unexpected(ErrorCode::not_usable);
+    const bool here = block_replaceable(clicked);
+    if (!(use.reach & 1) || (!here && !(use.reach & 2))) return std::unexpected(ErrorCode::out_of_reach);
+    const auto cell = here ? use.pos : use.pos.relative(use.face);
+    const Vec3 feet{cell.x + .5, static_cast<double>(cell.y), cell.z + .5};
+    if (!in_world(ctx.world(), cell) || !can_add(ctx, feet)) return std::unexpected(ErrorCode::not_usable);
+    // It looks at the player, in one of eight directions.
+    const auto turn = std::remainder(static_cast<double>(inv->avatar->yaw) + 180., 360.);
+    const auto yaw = static_cast<float>(std::remainder(std::floor((turn + 22.5) / 45.) * 45., 360.));
+    const auto body = made(ctx, inv->slots[use.slot], feet, yaw);
+    if (!body || !room(ctx, entity_box(*body))) return std::unexpected(ErrorCode::not_usable);
+    return [&ctx, use, body = *body] {
+        appear(ctx, body, use.player);
+        auto& mine = ctx.player(use.player);
+        statistics::item(ctx, mine, statistics::used, items::armor_stand);
+        if (!use.survival) return;
+        auto& stack = mine.slots[use.slot];
+        if (!--stack.count) stack = {};
+        record_slot(ctx, mine, use.slot);
+    };
+}
+
+bool dispense(RuleContext& ctx, BlockPos front, Direction facing, const ItemStack& stack) {
+    if (!in_world(ctx.world(), front)) return false;
+    const Vec3 feet{front.x + .5, static_cast<double>(front.y), front.z + .5};
+    if (!can_add(ctx, feet)) return false;
+    const float yaw = facing == Direction::north ? -180.f : facing == Direction::west ? 90.f : facing == Direction::east ? -90.f : 0.f;
+    const auto body = made(ctx, stack, feet, yaw);
+    if (!body) return false;
+    appear(ctx, *body, {});
+    return true;
+}
 
 Result<std::function<void()>> exchange(RuleContext& ctx, PlayerKey who, const Entity& body, std::uint8_t slot,
                                        ItemStack hand, bool creative, float height) {

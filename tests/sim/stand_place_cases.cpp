@@ -1,0 +1,125 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Armor stands from their item, and TNT that remembers who lit it.
+// minecraft.wiki "Armor Stand": eight orientations, no place without enough
+// room for hands while dispensers ignore what is in the way, and the name of
+// the item stays; "TNT": the entity keeps who lit it.
+#include "dispenser_fixture.hpp"
+#include <algorithm>
+#include <array>
+#include <format>
+
+namespace {
+using namespace circuit::test;
+using circuit::entity::Uuid;
+constexpr std::array games{"java-1.21.4", "java-1.21.8"};
+constexpr PlayerKey user{41, 58};
+constexpr PlayerPresence watching{user, {8.5, 64, 2.5}};
+constexpr auto home = DimensionId::overworld;
+
+struct Lawn : dispenser::Rack {
+    explicit Lawn(std::string_view game) : Rack(game, home) {
+        std::vector<CommandBody> field{SetDifficulty{2}, SetDayTime{6000}, SetGameRule{"randomTickSpeed", 0},
+                                       SetGameRule{"doMobSpawning", 0}, watching, PlayerMode{user, 0}};
+        for (int x = 1; x <= 14; ++x) for (int z = 1; z <= 14; ++z) field.push_back(place({x, 63, z}, part("stone")));
+        ready = step(std::move(field));
+    }
+    BlockState part(std::string_view name) const {
+        return BlockState::registered(registry::block(registry::find_block(bundle.schema.content_release, name).value()).default_state);
+    }
+    static PlayerInventory& mine(WorldDump& w) { return *std::ranges::find(w.players, user, &PlayerInventory::player); }
+    static const PlayerInventory& mine(const WorldDump& w) { return *std::ranges::find(w.players, user, &PlayerInventory::player); }
+    static std::vector<Entity> all(const WorldDump& w, EntityKind kind) {
+        std::vector<Entity> out;
+        std::ranges::copy_if(w.level(home).entities, std::back_inserter(out), [&](const Entity& e) { return e.kind == kind; });
+        return out;
+    }
+    static PlayerUse click(BlockPos pos, Direction face = Direction::up, bool survival = true) {
+        return {user, hotbar_first, pos, face, Direction::north, Direction::north, false, survival, 3, 3};
+    }
+    WorldDump with(ItemStack stack, float yaw = 0) {
+        auto w = ready;
+        mine(w).slots[hotbar_first] = std::move(stack);
+        mine(w).avatar->yaw = yaw;
+        return w;
+    }
+    WorldDump use(const WorldDump& from, PlayerUse what) {
+        open(from);
+        return step({watching, what});
+    }
+    WorldDump ready;
+};
+
+CIRCUIT_TEST("an armor stand stands where its item is used and looks at the player") {
+    constexpr std::array<std::array<float, 2>, 10> turns{{{0, 180}, {20, 180}, {30, -135}, {45, -135}, {90, -90},
+                                                         {135, -45}, {180, 0}, {-160, 0}, {-90, 90}, {-45, 135}}};
+    for (auto game : games) {
+        Lawn lawn(game);
+        for (const auto [yaw, expected] : turns) {
+            const auto after = lawn.use(lawn.with({items::armor_stand, 3}, yaw), Lawn::click({8, 63, 8}));
+            const auto stands = Lawn::all(after, EntityKind::armor_stand);
+            require(stands.size() == 1, std::format("one stand on {}", game));
+            const auto& body = stands[0];
+            require(body.position == Vec3{8.5, 64, 8.5} && std::remainder(body.mob().yaw - expected, 360.f) == 0,
+                    std::format("yaw {} for {}", body.mob().yaw, yaw));
+            require(Lawn::mine(after).slots[hotbar_first] == ItemStack{items::armor_stand, 2}, "one item is spent");
+            require(Lawn::mine(after).statistics.get(StatisticKind::used, "minecraft:armor_stand") == 1, "the use counts");
+            const auto& trace = lawn.strict->trace();
+            const auto cue = std::ranges::find(trace, TraceKind::stand_struck, &TraceRecord::kind);
+            require(cue != trace.end() && cue->a == body.id.value && cue->b == 4 && cue[1].kind == TraceKind::stand_position,
+                    "the sound of the place");
+        }
+        auto creative = lawn.with({items::armor_stand, 1});
+        Lawn::mine(creative).avatar->game_mode = 1;
+        const auto kept = lawn.use(creative, Lawn::click({8, 63, 8}, Direction::up, false));
+        require(Lawn::all(kept, EntityKind::armor_stand).size() == 1 &&
+                Lawn::mine(kept).slots[hotbar_first] == ItemStack{items::armor_stand, 1}, "creative keeps the item");
+    }
+}
+
+CIRCUIT_TEST("an armor stand needs room for its whole body") {
+    for (auto game : games) {
+        Lawn lawn(game);
+        const auto none = [&](const WorldDump& from, std::string_view why) {
+            const auto after = lawn.use(from, Lawn::click({8, 63, 8}));
+            require(Lawn::all(after, EntityKind::armor_stand).size() == Lawn::all(from, EntityKind::armor_stand).size() &&
+                    Lawn::mine(after).slots[hotbar_first] == ItemStack{items::armor_stand, 2}, why);
+        };
+        const auto hand = lawn.with({items::armor_stand, 2});
+        lawn.open(hand);
+        none(lawn.step({watching, place({8, 65, 8}, lawn.part("stone"))}), "a block at its head");
+        lawn.open(hand);
+        SpawnGroundMob other{.species = GroundSpecies::armor_stand, .equipment = EquipmentProfile::initial(GroundSpecies::armor_stand)};
+        other.position = {8.9, 64, 8.5};
+        other.health = other.equipment->maximum(other.species);
+        none(lawn.step({watching, other}), "another stand in the way");
+        lawn.open(hand);
+        const PlayerPresence near{user, {8.5, 64, 8.2}};
+        auto close = hand;
+        Lawn::mine(close).avatar->position = near.position;
+        lawn.open(close);
+        const auto after = lawn.step({near, Lawn::click({8, 63, 8})});
+        require(Lawn::all(after, EntityKind::armor_stand).empty(), "the player in the way");
+    }
+}
+
+CIRCUIT_TEST("a dispenser puts an armor stand in front of itself even into a block") {
+    for (auto game : games) for (const bool walled : {false, true})
+        for (const auto [facing, yaw] : std::array<std::pair<Direction, float>, 4>{{{Direction::south, 0.f}, {Direction::west, 90.f},
+                                                                                  {Direction::north, 180.f}, {Direction::east, -90.f}}}) {
+        Lawn lawn(game);
+        const BlockPos box{7, 64, 9}, front = box.relative(facing);
+        lawn.open(lawn.ready);
+        std::vector<CommandBody> setup{watching, place(box, blocks::dispenser(facing)), InsertItem{box, 0, {items::armor_stand, 2}}};
+        if (walled) setup.push_back(place(front, lawn.part("stone")));
+        lawn.step(std::move(setup));
+        auto now = lawn.step({watching, place(box.relative(Direction::up), blocks::redstone_block())});
+        for (int i = 0; i < 6 && Lawn::all(now, EntityKind::armor_stand).empty(); ++i) now = lawn.step({watching});
+        const auto stands = Lawn::all(now, EntityKind::armor_stand);
+        require(stands.size() == 1 && stands[0].position == Vec3{front.x + .5, 64, front.z + .5} &&
+                std::remainder(stands[0].mob().yaw - yaw, 360.f) == 0, "in the middle of the cell, looking away");
+        const auto& boxes = now.level(home).block_entities;
+        const auto station = std::ranges::find_if(boxes, [&](const auto& be) { return be.first == box; });
+        require(station != boxes.end() && station->second.slots.at(0) == ItemStack{items::armor_stand, 1}, "one item is spent");
+    }
+}
+} // namespace

@@ -4407,7 +4407,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case stand_struck: {
             if (!current_projection) break;
             const bool direct = (e.c & 1) != 0;
-            if (!e.a || e.b > 3 || e.c > 7 || (!direct && e.b < 2) ||
+            if (!e.a || e.b > 4 || e.c > 7 || (!direct && e.b < 2) || (direct && e.b == 4) ||
                 (direct && (!i || events[i-1].kind != player_attack || e.key.phase != Phase::commands)))
                 throw std::logic_error("invalid armor stand contact");
             if (e.b == 1) view_.animal_event({level, {e.a}}, out, animal_frames, 32);
@@ -4417,6 +4417,14 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     throw std::logic_error("missing armor stand position");
                 const auto at = unpack(events[i+1]);
                 if (!within_border(at) || block_of(at) != pos) throw std::logic_error("invalid armor stand position");
+                if (e.b == 4) {
+                    // Put up by a player or a dispenser: armor_stand.place.
+                    protocol::Writer holder;
+                    holder.varint(82);
+                    if (!(e.c & 4)) send(nearby(at, 16, level), wire_.consume_sound(holder.bytes(), at, 1.f, 1.f,
+                        static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::block));
+                    break;
+                }
                 if (!(e.c & 4)) send(nearby(at, 16, level), wire_.hostile_hurt_sound(
                     server::Wire::HostileVoice::armor_stand, true, static_cast<int>(at.x * 8),
                     static_cast<int>(at.y * 8), static_cast<int>(at.z * 8), 1.f, static_cast<std::int64_t>(sound_seed_++)));
