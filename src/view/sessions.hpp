@@ -224,6 +224,7 @@ private:
                (config_.verified_only ? player.verified : !player.verified && player.profile.properties.empty());
     }
     bool rider_camera(Player&, const gameplay::PlayerAvatar&, bool switched, net::Outbox&, const runtime::Engine&);
+    void expel(std::span<const net::ConnId> lost, net::Outbox& out);
     void update_avatars(const runtime::Engine& engine, net::Outbox& out);
     void teleport_level(Player&, contracts::DimensionId, contracts::Vec3,
                         std::optional<std::pair<float, float>>, const runtime::Engine&);
@@ -1235,8 +1236,11 @@ private:
     Clock::time_point now_{};
     // What the last command_wound record says about the hurt that follows.
     struct CommandWound {
+        contracts::Phase phase{};
         std::uint64_t root{};
         gameplay::Harm type{};
+        // The records of one command follow each other.
+        [[nodiscard]] bool covers(const contracts::TraceRecord& e) const { return e.key.phase == phase && e.key.root == root; }
         std::optional<protocol::nbt::Tag> attacker{};
     };
     std::optional<CommandWound> command_wound_{};

@@ -400,6 +400,36 @@ CIRCUIT_TEST("a recipe that no packet can hold is missing in the book of the cli
     }
 }
 
+CIRCUIT_TEST("a player who boards a vehicle at the edge of a frozen world leaves alone") {
+    for (auto version : releases) for (bool frozen : {false, true}) {
+        Scene h(version, 1);
+        // The columns around the boat are too close to the border for tickets.
+        constexpr double edge = 29'999'936;
+        h.command("tp @s 29999935.5 0 0.5 0 0");
+        for (int i = 0; i < 5; ++i) {
+            h.tick();
+            for (const auto& frame : h.selected({h.packet("player_position")}))
+                h.confirm(protocol::open_packet(frame)->fields.varint().value());
+            h.input(h.play("move_player_pos_rot").f64(edge - .5).f64(0).f64(.5).f32(0).f32(0).u8(1).take());
+        }
+        h.run("summon oak_boat 29999937.5 0 0.5");
+        const auto born = h.look().born;
+        require(born.size() == 1 && !h.network.delivered(h.id).kicked, "a boat in sight");
+        h.input(h.play("interact").varint(born.front()).varint(0).varint(0).boolean(false).take());
+        const auto error = thrown([&] {
+            if (frozen) {
+                Frozen world(h);
+                // The server keeps the leave for the thaw.
+                for (int i = 0; i < 3 && !h.network.delivered(h.id).kicked; ++i) world.turn();
+                require(h.network.delivered(h.id).kicked.has_value(), "the player cannot be shown there");
+                world.thaw();
+            }
+            for (int i = 0; i < 3; ++i) h.tick();
+        });
+        require(error.empty() && h.network.delivered(h.id).kicked, std::format("only the player leaves, frozen {}: {}", frozen, error));
+    }
+}
+
 CIRCUIT_TEST("the reads of a recovering server cover the whole engine interface") {
     const auto text = [](std::string_view path) {
         std::ifstream file(std::string(CIRCUIT_SOURCE_DIR "/") + std::string(path));

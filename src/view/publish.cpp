@@ -1222,6 +1222,7 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
         }
     }
     if (!advanced && paused && prefix_ && prefix_->pending) {
+        std::vector<ConnId> lost;
         for (const auto& [key, pose] : prefix_->riders) {
             const auto peer = online_.find({key.hi, key.lo});
             if (peer == online_.end() || pose.living.dead || pose.awaiting_credits) continue;
@@ -1230,8 +1231,10 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
             auto& previous = AvatarView::of(clients_.at(player.id).avatar).previous;
             const bool switched = previous ? previous->vehicle != pose.vehicle : pose.vehicle.value != 0;
             if (!switched && !pose.vehicle.value) continue;
-            if (!rider_camera(player, pose, switched, out, engine))
-                throw std::logic_error("invalid frozen rider position");
+            if (!rider_camera(player, pose, switched, out, engine)) {
+                lost.push_back(player.id); // as in a running world
+                continue;
+            }
             // Do not consume unrelated avatar deltas before their notices.
             if (previous) {
                 previous->vehicle = pose.vehicle;
@@ -1240,6 +1243,7 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
                 previous->pitch = pose.pitch;
             } else previous = pose;
         }
+        expel(lost, out);
     }
     if (advanced || paused) {
         for (auto& [id, client] : clients_) {

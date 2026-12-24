@@ -1148,7 +1148,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         const auto& e = events[i];
         current = i;
         finishing = true;
-        if (command_wound_ && (e.key.phase != Phase::commands || e.key.root != command_wound_->root)) command_wound_.reset();
+        if (command_wound_ && !command_wound_->covers(e)) command_wound_.reset();
         if (fatal_impact && (e.dimension != fatal_impact->first || e.key.phase != Phase::entities ||
                              e.key.root != fatal_root || e.kind == TraceKind::arrow_hit_sound ||
                              e.kind == TraceKind::crossbow_hit_sound || e.kind == TraceKind::trident_hit_sound ||

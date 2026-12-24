@@ -129,6 +129,8 @@ A sanitizer run that stops before its tests is a failed step. Client scenarios c
 
 `Sessions` throws when the records of a turn do not fit what the presentation expects. Tests rely on that, so a mismatch fails the case that meets it. Only a host that sets `Sessions::Config::presentation_fault`, as the server does, recovers and reports instead. `tests/view/recovery_cases.cpp` covers the recovery with changed records.
 
+The command matrix (`tests/view/command_matrix_cases.cpp`) takes a part of its combinations of entity kinds, damage types and vehicles in a normal run. Set `CIRCUIT_MATRIX=full` to run all of them after a change to commands or to the presentation of wounds, riders and births.
+
 ## Worktrees
 
 Parallel lanes work in up to twelve linked worktrees next to the main checkout; the main checkout integrates. `tools/worktree.sh` manages them:

@@ -1182,6 +1182,11 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
         out.kick(id, "translate:multiplayer.disconnect.flying");
         leave(id, out);
     }
+    expel(lost, out);
+}
+
+// Players at a place that this server cannot show.
+void Sessions::expel(std::span<const ConnId> lost, net::Outbox& out) {
     for (auto id : lost) {
         out.kick(id, "Saved player unavailable in this world");
         leave(id, out);

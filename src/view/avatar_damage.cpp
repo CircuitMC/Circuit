@@ -335,7 +335,7 @@ void Sessions::combat_damage(const Player& p, net::Outbox& out, bool living_sour
 
 Sessions::CommandWound Sessions::wound_of(const runtime::Engine& engine, const TraceRecord& e) const {
     if ((e.a & 255) >= gameplay::harm_count) throw std::logic_error("invalid command wound");
-    CommandWound wound{e.key.root, static_cast<Harm>(e.a & 255)};
+    CommandWound wound{e.key.phase, e.key.root, static_cast<Harm>(e.a & 255)};
     if (const EntityId id{e.a >> 8}; id.value) {
         for (std::uint8_t i = 0; i < dimension_count && !wound.attacker; ++i)
             if (const auto body = engine.entity(static_cast<DimensionId>(i), id); body && body->uuid == entity::Uuid{e.b, e.c}) {
@@ -355,7 +355,7 @@ void Sessions::read_wounds(const runtime::Engine& engine) {
     const auto events = std::span{engine.events()};
     for (std::size_t i = 0; i < events.size(); ++i) try {
         const auto& e = events[i];
-        if (last && (e.key.phase != Phase::commands || e.key.root != last->root)) last.reset();
+        if (last && !last->covers(e)) last.reset();
         if (e.kind == TraceKind::command_wound) last = wound_of(engine, e);
         if (e.kind != TraceKind::player_hurt) continue;
         const auto who = online_.find({e.a, e.b});
