@@ -299,6 +299,7 @@ CIRCUIT_TEST("a hardcore world stays hardcore through saves, exports and imports
     require(fails([] { (void)app::parse_config("player-rules=true\nentity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\nhardcore=true").bundle(); }), "v15 only");
     app::Config c;
     c.player_rules = c.use_v15 = true;
+    c.set("entity-namespace", "63f9ab5a-38ea-4024-b27d-e4754881f540");
     c.world = temp.path / "world";
     c.difficulty = 1;
     c.hardcore = true;
