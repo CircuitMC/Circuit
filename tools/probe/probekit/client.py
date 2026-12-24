@@ -103,6 +103,10 @@ class Client:
             time.sleep(0.02)
         raise ProbeError(f"client {self.name} never saw the marker")
 
+    def skip(self):
+        """Forgets what has arrived so far."""
+        self.at = self.record.stat().st_size
+
     # Actions. Where versions differ, a form or capability of the description decides.
     def click(self, window, slot, button=0, mode=0, state=0):
         carried = {"itemCount": 0} if self.server.version.form("window_click_carried") == "item" else None

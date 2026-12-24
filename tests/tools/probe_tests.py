@@ -359,25 +359,46 @@ def run(context):
         self.assertEqual(mine.returncode, 0)
         self.assertIsNone(other.poll())
 
+    def test_circuit_refuses_a_world(self):
+        version, _ = self.fake()
+        jar = self.work / "game.jar"
+        with zipfile.ZipFile(jar, "w") as file:
+            file.writestr(version.path("language"), "{}")
+        for text, status, error in (("circuit-server: a flat world needs a solid top layer", 1, Unsupported),
+                                    ("circuit-server: anything", 139, ProbeError), ("Killed", 1, ProbeError)):
+            binary = self.work / "circuit"
+            binary.write_text(f"#!/bin/sh\necho '{text}'\nexit {status}\n")
+            binary.chmod(0o755)
+            circuit = server.CircuitServer(version, self.work / f"c{status}{len(text)}", binary, jar)
+            with self.assertRaises(error):
+                with circuit:
+                    pass
+
     def test_circuit_refusals_and_silence(self):
         version, _ = self.fake()
         jar = self.work / "game.jar"
         with zipfile.ZipFile(jar, "w") as file:
-            file.writestr(version.path("language"), json.dumps({"pass": "Test passed", "fail": "Test failed"}))
+            file.writestr(version.path("language"), json.dumps({
+                "commands.pass": "Test passed", "commands.fail": "Test failed", "commands.any": "%s",
+                "arguments.nothing": "Found no elements matching %s"}))
         circuit = server.CircuitServer(version, self.work / "c", "/bin/true", jar)
         said = []
 
         class Operator:
             send = staticmethod(lambda *_, **__: None)
+            skip = staticmethod(lambda: None)
             rows = staticmethod(lambda: [["rx", "system_chat", {"content": content}] for content in said])
         circuit.operator = Operator
         for refusal in ([], [{"text": "Unsupported block data query.", "color": "red"}]):
             said[:] = refusal
             with self.assertRaises(Unsupported):
                 circuit.ask("data get block 0 0 0")
-        for answer, text in (({"translate": "pass"}, "Test passed"), ({"text": "Test passed"}, "Test passed"),
+        said[:] = []
+        circuit.setup("setblock 0 0 0 stone")
+        for answer, text in (({"translate": "commands.pass"}, "Test passed"), ({"text": "Test passed"}, "Test passed"),
                              ({"text": "Test failed", "color": "red"}, "Test failed"),
-                             ({"translate": "fail", "color": "red"}, "Test failed")):
+                             ({"translate": "commands.fail", "color": "red"}, "Test failed"),
+                             ({"text": "Found no elements matching x", "color": "red"}, "Found no elements matching x")):
             said[:] = [answer]
             self.assertEqual(circuit.ask("execute if block 0 0 0 stone"), [text])
 
