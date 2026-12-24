@@ -1,0 +1,74 @@
+{
+  "schema": "circuit-probe-capabilities-1",
+  "comment": "Every question a version description answers. 'detect' is a console command whose acceptance or refusal by the parser of the official server gives the answer; 'manual' says how to find out where no command can tell.",
+  "capabilities": {
+    "tick_command": {
+      "question": "Can the clock be frozen and stepped with /tick?",
+      "detect": {"command": "tick query", "accepted": true, "refused": false}
+    },
+    "inline_predicates": {
+      "question": "Does `execute if predicate` take a predicate written in the command?",
+      "detect": {"command": "execute if predicate {condition:\"minecraft:all_of\",terms:[]}", "accepted": true, "refused": false}
+    },
+    "entity_component_predicates": {
+      "question": "Do entity predicates test components of the entity?",
+      "detect": {"command": "execute if predicate {condition:\"minecraft:entity_properties\",entity:\"this\",predicate:{components:\"x\"}}", "accepted": false, "refused": true}
+    },
+    "split_potion_entities": {
+      "question": "Are thrown splash and lingering potions two entity types?",
+      "detect": {"command": "summon minecraft:splash_potion 0 300 0", "accepted": true, "refused": false}
+    },
+    "happy_ghast": {
+      "question": "Does the happy ghast exist?",
+      "detect": {"command": "summon minecraft:happy_ghast 0 300 0", "accepted": true, "refused": false}
+    },
+    "test_blocks": {
+      "question": "Do test blocks and test instance blocks exist?",
+      "detect": {"command": "setblock 0 300 0 minecraft:test_block", "accepted": true, "refused": false}
+    },
+    "player_loaded_packet": {
+      "question": "Does the client announce with a packet of its own that its world is ready?",
+      "manual": "The protocol library lists player_loaded among the packets to the server."
+    }
+  },
+  "forms": {
+    "text_component": {
+      "question": "How is a text component written in a command and in entity data?",
+      "values": ["json_string", "snbt"],
+      "detect": {"command": "tellraw @a {text:\"x\",bold:1b}", "accepted": "snbt", "refused": "json_string"}
+    },
+    "item": {
+      "question": "Do items carry components or a tag?",
+      "values": ["tag", "components"],
+      "detect": {"command": "give @a minecraft:stick[minecraft:damage=1]", "accepted": "components", "refused": "tag"}
+    },
+    "window_click_carried": {
+      "question": "How does a click tell the server what the cursor holds: as an item or as an optional hash?",
+      "values": ["item", "optional_hash"],
+      "manual": "The protocol library's definition of window_click."
+    }
+  },
+  "names": {
+    "rule": {
+      "question": "Names of game rules; null where the version has none.",
+      "detect_each": "gamerule {}",
+      "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "command_blocks_changed"]
+    },
+    "entity": {
+      "question": "Entity types whose name differs between versions.",
+      "detect_each": "summon {} 0 300 0",
+      "keys": ["thrown_splash_potion", "thrown_lingering_potion"]
+    },
+    "pack_folder": {
+      "question": "Folders of a data pack.",
+      "manual": "The generated data of the server, or a pack with one function that is then called.",
+      "keys": ["function", "function_tag", "predicate", "loot_table", "item_modifier"]
+    }
+  },
+  "paths": {
+    "report_generator": "The main class in the server jar that writes the registry reports.",
+    "registries": "The registry report, below the generator's output directory.",
+    "command_storage": "The file of a command storage namespace, below the world directory.",
+    "language": "The English language file, inside the server jar."
+  }
+}

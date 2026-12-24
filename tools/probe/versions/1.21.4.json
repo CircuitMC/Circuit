@@ -1,0 +1,70 @@
+{
+  "schema": "circuit-probe-version-1",
+  "version": "1.21.4",
+  "manifest": "java-1.21.4",
+  "protocol": 769,
+  "data_version": 4189,
+  "java_major": 21,
+  "pack_formats": {
+    "data": 61,
+    "resource": 46
+  },
+  "server_sha1": "4707d00eb834b446575d89a61a11b5d548d8c001",
+  "jar_variable": "CIRCUIT_VANILLA_JAR_1_21_4",
+  "client_version": "1.21.4",
+  "circuit_bundle": "java-1.21.4",
+  "feature_packs": [
+    "minecart_improvements",
+    "redstone_experiments",
+    "trade_rebalance"
+  ],
+  "paths": {
+    "report_generator": "net.minecraft.data.Main",
+    "registries": "reports/registries.json",
+    "command_storage": "data/command_storage_{namespace}.dat",
+    "language": "assets/minecraft/lang/en_us.json"
+  },
+  "forms": {
+    "text_component": "json_string",
+    "item": "components",
+    "window_click_carried": "item"
+  },
+  "names": {
+    "rule": {
+      "mob_spawning": "doMobSpawning",
+      "daylight_cycle": "doDaylightCycle",
+      "weather_cycle": "doWeatherCycle",
+      "random_tick_speed": "randomTickSpeed",
+      "spawn_chunk_radius": "spawnChunkRadius",
+      "mob_griefing": "mobGriefing",
+      "fire_tick": "doFireTick",
+      "tile_drops": "doTileDrops",
+      "mob_loot": "doMobLoot",
+      "patrol_spawning": "doPatrolSpawning",
+      "trader_spawning": "doTraderSpawning",
+      "insomnia": "doInsomnia",
+      "command_chain_length": "maxCommandChainLength",
+      "command_blocks_changed": "commandModificationBlockLimit"
+    },
+    "entity": {
+      "thrown_splash_potion": "minecraft:potion",
+      "thrown_lingering_potion": "minecraft:potion"
+    },
+    "pack_folder": {
+      "function": "function",
+      "function_tag": "tags/function",
+      "predicate": "predicate",
+      "loot_table": "loot_table",
+      "item_modifier": "item_modifier"
+    }
+  },
+  "capabilities": {
+    "tick_command": true,
+    "inline_predicates": true,
+    "entity_component_predicates": false,
+    "split_potion_entities": false,
+    "happy_ghast": false,
+    "test_blocks": false,
+    "player_loaded_packet": true
+  }
+}

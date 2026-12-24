@@ -1,0 +1,457 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Starts one server on a fresh world, talks to its console and stops exactly that process.
+
+Two servers have the same interface: OfficialServer runs the version's unmodified jar;
+CircuitServer runs a circuit-server binary, whose console knows the clock commands only, so
+everything else goes through a client that is allowed to use commands.
+"""
+import ctypes
+import hashlib
+import json
+import os
+import re
+import secrets
+import signal
+import socket
+import subprocess
+import threading
+import time
+import uuid
+import zipfile
+from pathlib import Path
+
+from . import ProbeError, Unsupported
+from .client import Client, simple
+from .rcon import Rcon
+
+OPERATOR = "ProbeOp"
+EXIT = "<<exit>>"
+# The parser of the official server marks the place of a mistake like this.
+REFUSED = "<--[HERE]"
+# Failures of commands that set a scene up; asking commands may print them as their result.
+TROUBLE = re.compile(r"<--\[HERE\]|^(Unable to|Could not|Cannot|Can't|No entity|No player|Unknown|Invalid|Incorrect|"
+                     r"Expected|That position|The entity|Too many blocks|An unexpected error|Failed)")
+# Lines of the server thread that no command asked for.
+CHATTER = re.compile(r"^Can't keep up! |^\S+ (moved too quickly|moved wrongly|lost connection|joined the game|left the game)")
+LOG_LINE = re.compile(r"^\[\d\d:\d\d:\d\d\] \[([^\]]*)/([A-Z]+)\]: (.*)$")
+FLAT = {"layers": [{"height": 1, "block": "minecraft:bedrock"}, {"height": 3, "block": "minecraft:stone"}],
+        "biome": "minecraft:plains", "features": False, "lakes": False, "structure_overrides": []}
+
+
+def offline_uuid(name):
+    raw = bytearray(hashlib.md5(("OfflinePlayer:" + name).encode()).digest())
+    raw[6] = raw[6] & 15 | 48
+    raw[8] = raw[8] & 63 | 128
+    return str(uuid.UUID(bytes=bytes(raw)))
+
+
+def file_hash(path, kind="sha256"):
+    digest = hashlib.new(kind)
+    with open(path, "rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def _end_with_parent():
+    """The kernel ends the server when this program dies, so nothing is left behind."""
+    try:
+        ctypes.CDLL(None).prctl(1, signal.SIGTERM)
+    except (AttributeError, OSError):
+        pass
+
+
+class Server:
+    kind = None
+
+    def __init__(self, version, work, world=None, seed=0, port=None, modules=None):
+        self.version, self.seed, self.modules = version, seed, modules
+        self.settings = dict(world or {})
+        self.port = port or free_port()
+        self.directory = Path(work).resolve()
+        if self.directory.exists():
+            raise ProbeError(f"{self.directory} already exists")
+        self.directory.mkdir(parents=True)
+        self.world = self.directory / "world"
+        self.process, self.lines, self.marks, self.clients = None, [], 0, []
+        self.changed = threading.Condition()
+
+    # The process.
+    def launch(self, command, ready, timeout):
+        self.process = subprocess.Popen(command, cwd=self.directory, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                        stderr=subprocess.STDOUT, text=True, bufsize=1, errors="replace",
+                                        start_new_session=True, preexec_fn=_end_with_parent)
+        begin = len(self.lines)
+        self.reader = threading.Thread(target=self._read, args=(self.process,), daemon=True)
+        self.reader.start()
+        self.wait(ready, begin, timeout)
+
+    def _read(self, process):
+        for line in process.stdout:
+            with self.changed:
+                self.lines.append(line.rstrip("\n"))
+                self.changed.notify_all()
+        process.wait()
+        with self.changed:
+            self.lines.append(EXIT)
+            self.changed.notify_all()
+
+    def wait(self, pattern, begin, timeout=300):
+        """The index of the first line from `begin` on that matches; the end of the server is an error."""
+        pattern, deadline, at = re.compile(pattern), time.monotonic() + timeout, begin
+        with self.changed:
+            while True:
+                while at < len(self.lines):
+                    if self.lines[at] == EXIT:
+                        raise ProbeError(f"the server ended with status {self.process.poll()}: "
+                                         + " | ".join(self.lines[-6:-1])[-600:])
+                    if pattern.search(self.lines[at]):
+                        return at
+                    at += 1
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    raise ProbeError(f"no line {pattern.pattern!r} in {timeout} s")
+                self.changed.wait(min(left, 1))
+
+    def raw(self, *lines):
+        try:
+            self.process.stdin.write("".join(line + "\n" for line in lines))
+            self.process.stdin.flush()
+        except (BrokenPipeError, ValueError) as error:
+            raise ProbeError(f"the console is closed: {error}") from error
+
+    def stop(self):
+        for client in list(self.clients):
+            client.quit()
+        if self.process and self.process.poll() is None:
+            try:
+                self.raw("stop")
+                self.process.wait(240)
+            except (ProbeError, subprocess.TimeoutExpired):
+                self.process.kill()
+                self.process.wait()
+        if self.process:
+            self.reader.join(30)
+            self.process.stdout.close()
+            try:
+                self.process.stdin.close()
+            except BrokenPipeError:
+                pass
+            (self.directory / "console.log").write_text("\n".join(self.lines), encoding="utf-8")
+
+    def __enter__(self):
+        try:
+            self.start()
+        except BaseException:
+            self.stop()
+            raise
+        return self
+
+    def __exit__(self, *_):
+        self.stop()
+
+    # Commands.
+    def setup(self, *commands):
+        """Commands that must work; a refusal ends the case, because its scene does not exist.
+        A leading '?' marks a command that may find nothing to do, such as clearing an empty place."""
+        for command, answer in zip(commands, self.answers([command.lstrip("?") for command in commands])):
+            for line in answer:
+                if TROUBLE.search(line) and (not command.startswith("?") or REFUSED in line):
+                    raise ProbeError(f"setup {command[:200]!r}: {line[:200]}")
+
+    def ask(self, command):
+        """The lines the server prints as the answer to one command; errors are answers too."""
+        return self.answers([command])[0]
+
+    def rules(self, **rules):
+        """Sets game rules by their name in capabilities.json; rules the version lacks are left out."""
+        for key, value in rules.items():
+            name = self.version.name("rule", key)
+            if name is not None:
+                self.setup(f"gamerule {name} {str(value).lower()}")
+
+    # The clock. Nothing here sleeps for a guessed time: game time is read until it has moved.
+    def freeze(self):
+        if not self.version.can("tick_command"):
+            raise ProbeError(f"{self.version} cannot stop its clock")
+        self.setup("tick freeze")
+
+    def game_time(self):
+        for line in self.answers(["time query gametime"])[0]:
+            if (match := re.search(r"The time is (\d+)", line)):
+                return int(match.group(1))
+        raise ProbeError("no answer to time query gametime")
+
+    def _reach(self, goal, timeout):
+        deadline = time.monotonic() + timeout
+        while (now := self.game_time()) < goal:
+            if time.monotonic() > deadline:
+                raise ProbeError(f"game time {now} did not reach {goal} in {timeout} s")
+            time.sleep(0.01)
+        return now
+
+    def step(self, ticks=1, timeout=600):
+        """Exactly `ticks` ticks of the frozen server."""
+        goal = self.game_time() + ticks
+        self.raw(f"tick step {ticks}")
+        now = self._reach(goal, timeout)
+        if now != goal:
+            raise ProbeError(f"stepped to {now} instead of {goal}; is the server frozen?")
+
+    def sprint(self, ticks, timeout=3600):
+        begin = len(self.lines)
+        self.raw(f"tick sprint {ticks}")
+        self.wait(r"Sprint (completed|of)", begin, timeout)
+
+    def load(self, x1, z1, x2, z2, timeout=600):
+        """Keeps the chunks between two block columns loaded and waits until they are."""
+        first, last = (x1 >> 4, z1 >> 4), (x2 >> 4, z2 >> 4)
+        side = 16   # one command takes at most 256 chunks
+        for x in range(first[0], last[0] + 1, side):
+            for z in range(first[1], last[1] + 1, side):
+                self.setup(f"forceload add {x * 16} {z * 16} {min(x + side - 1, last[0]) * 16} "
+                           f"{min(z + side - 1, last[1]) * 16}")
+        tests = [f"execute if loaded {x * 16} 0 {z * 16}"
+                 for x in range(first[0], last[0] + 1) for z in range(first[1], last[1] + 1)]
+        deadline = time.monotonic() + timeout
+        while not all("Test passed" in answer for answer in self.answers(tests)):
+            if time.monotonic() > deadline:
+                raise ProbeError("the chunks did not load")
+            time.sleep(0.2)
+
+    def join(self, name=OPERATOR, **options):
+        client = Client(self, name, self.modules, **options)
+        self.clients.append(client)
+        return client
+
+
+class OfficialServer(Server):
+    kind = "official"
+
+    def __init__(self, version, work, jar, cache, java="java", memory="2G", rcon=False, packs=(), **options):
+        super().__init__(version, work, **options)
+        self.jar, self.cache, self.java, self.memory = Path(jar).resolve(), Path(cache).resolve(), java, memory
+        self.packs, self.password = list(packs), secrets.token_hex(16) if rcon else None
+        self.identity = file_hash(self.jar, "sha1")
+        if self.identity != version.server_sha1:
+            raise ProbeError(f"the jar for {version} is not the one of its description (sha1 {self.identity[:12]}...)")
+        for folder in self.packs:
+            if folder not in version.feature_packs:
+                raise ProbeError(f"{version} has no feature pack {folder}")
+
+    def properties(self):
+        flat = self.settings.get("flat", FLAT)
+        result = {
+            "server-ip": "127.0.0.1", "server-port": self.port, "online-mode": False, "level-seed": self.seed,
+            "level-type": "minecraft\\:flat", "generator-settings": json.dumps(flat, separators=(",", ":")),
+            "generate-structures": False, "view-distance": 4, "simulation-distance": 4, "spawn-protection": 0,
+            "difficulty": "normal", "gamemode": "survival", "enforce-secure-profile": False, "allow-flight": True,
+            "pause-when-empty-seconds": -1, "max-tick-time": -1, "sync-chunk-writes": False,
+            "enable-command-block": True, "spawn-monsters": True,
+        }
+        if self.packs:
+            result["initial-enabled-packs"] = ",".join(["vanilla", *self.packs])
+        if self.password:
+            self.rcon_port = free_port()
+            result |= {"enable-rcon": True, "rcon.port": self.rcon_port, "rcon.password": self.password}
+        return result | self.settings.get("properties", {})
+
+    def start(self):
+        write = lambda name, text: (self.directory / name).write_text(text, encoding="utf-8")
+        write("eula.txt", "eula=true\n")
+        plain = lambda value: str(value).lower() if isinstance(value, bool) else value
+        write("server.properties", "".join(f"{key}={plain(value)}\n" for key, value in self.properties().items()))
+        write("ops.json", json.dumps([{"uuid": offline_uuid(OPERATOR), "name": OPERATOR, "level": 4,
+                                       "bypassesPlayerLimit": False}]))
+        self.cache.mkdir(parents=True, exist_ok=True)
+        self.launch([self.java, f"-Xmx{self.memory}", f"-DbundlerRepoDir={self.cache / self.identity}", "-jar",
+                     str(self.jar), "nogui"], r"\]: Done \(", 900)
+
+    def rcon(self):
+        if not self.password:
+            raise ProbeError("the server was started without RCON")
+        return Rcon(self.rcon_port, self.password)
+
+    def _marker(self):
+        self.marks += 1
+        return f"probe-mark-{self.marks}-end"
+
+    def answers(self, commands, timeout=600):
+        """One list of lines per command. The server thread's INFO and WARN lines only: anything else
+        that happens to be printed meanwhile, such as a stack trace, is no answer."""
+        begin, marks = len(self.lines), []
+        for command in commands:
+            marks.append(self._marker())
+            self.raw(command, f"say {marks[-1]}")
+        result, at = [], begin
+        for mark in marks:
+            end = self.wait(rf"\] {mark}$", at, timeout)
+            found = (LOG_LINE.match(line) for line in self.lines[at:end])
+            result.append([match.group(3) for match in found
+                           if match and match.group(1) == "Server thread" and match.group(2) in ("INFO", "WARN")
+                           and not CHATTER.search(match.group(3))])
+            at = end + 1
+        return result
+
+    def mark_client(self, client, mark):
+        """The console and a client's connection are not ordered. So first the client's packets have to be
+        handled, then a whole tick has to pass, in which windows and players send their changes."""
+        client.request(op="settle")
+        self.answers(["seed"])
+        self.answers(["seed"])
+        self.raw(f"say {mark}")
+
+    def pack(self, name, files):
+        write_pack(self.world / "datapacks" / name, name, self.version, files)
+
+    def reload(self):
+        begin = len(self.lines)
+        self.raw("reload")
+        self.wait(r"Loaded \d+ advancements|Failed to execute reload", begin)
+        self.answers(["seed"])
+
+
+class CircuitServer(Server):
+    kind = "circuit"
+    CLOCK = re.compile(r"(tick|time query gametime|seed|save-all|save-on|save-off|stop)\b")
+    # Refusals that only say 'not in this tick'.
+    LATER = re.compile(r"Retry after a complete tick|not yet available")
+
+    def __init__(self, version, work, binary, jar, **options):
+        super().__init__(version, work, **options)
+        self.binary, self.jar = Path(binary).resolve(), jar
+        if version.circuit_bundle is None:
+            raise ProbeError(f"Circuit does not serve {version}")
+        self.identity = file_hash(self.binary)
+        self.operator, self.packs = None, []
+        if not jar:
+            raise ProbeError(f"Circuit's answers need the texts in the jar of {version}")
+        self.language = language(jar, version)
+        self.texts = set(self.language.values())
+
+    def start(self):
+        flat = self.settings.get("flat", FLAT)
+        wanted = self.settings.get("properties", {})
+        lines = {
+            "online-mode": "false", "bind-address": "127.0.0.1", "port": self.port, "level-seed": self.seed,
+            "level-type": "minecraft:flat", "generator-settings": json.dumps(flat, separators=(",", ":")),
+            "allow-local-commands": "true", "player-rules": "v15", "pause-when-empty-seconds": 0,
+            "entity-namespace": str(uuid.uuid5(uuid.NAMESPACE_URL, "circuit-probe")), "difficulty": "normal",
+            "view-distance": 4, "simulation-distance": 4, "vanilla-server-jar": self.jar,
+        }
+        if "difficulty" in wanted:
+            lines["difficulty"] = wanted["difficulty"]
+        config = self.directory / "circuit.properties"
+        config.write_text("".join(f"{key}={value}\n" for key, value in lines.items())
+                          + "".join(f"data-pack={pack}\n" for pack in self.packs), encoding="utf-8")
+        self.launch([str(self.binary), "--serve", "--console", "--game-version", self.version.circuit_bundle,
+                     "--world", str(self.world), "--config", str(config)], r"^Serving ", 300)
+
+    def _operator(self):
+        if self.operator is None:
+            self.operator = self.join()
+        return self.operator
+
+    def answers(self, commands, timeout=300):
+        result = []
+        for command in commands:
+            if self.CLOCK.match(command):
+                begin = len(self.lines)
+                self.raw(command, "seed")
+                end = self.wait(r"^Seed: ", begin, timeout)
+                result.append([line for line in self.lines[begin:end]])
+                continue
+            for attempt in range(10):
+                answer = self._say(command)
+                if not any(self.LATER.search(line) for line, _ in answer):
+                    break
+                time.sleep(0.05 * (attempt + 1))
+            refusal = [line for line, refused in answer if refused]
+            if refusal or not answer:
+                # Silence proves nothing: without this a command that Circuit drops would agree
+                # with an official command that prints nothing.
+                raise Unsupported(f"{command[:120]}: {refusal[0] if refusal else 'no answer'}")
+            result.append([line for line, _ in answer])
+        return result
+
+    def _say(self, command):
+        client = self._operator()
+        client.rows()
+        client.send("chat_command", command=command)
+        answer = []
+        for kind, packet, params in client.rows():
+            if kind == "rx" and packet == "system_chat":
+                content = simple(params["content"])
+                text = render(content, self.language)
+                # Circuit refuses in red words of its own; errors of the game are red, too, but are
+                # translated messages or the plain text of one.
+                own = isinstance(content, dict) and content.get("color") == "red" and "translate" not in content
+                answer.append((text, own and text not in self.texts))
+        return answer
+
+    def mark_client(self, client, mark):
+        for text in (f"{mark.removesuffix('-end')}-early", mark):
+            client.send("chat_command", command=f"say {text}")
+
+    def pack(self, name, files):
+        if self.process:
+            raise Unsupported("a data pack installed while the server runs")
+        self.packs.append(write_pack(self.directory / "packs" / name, name, self.version, files))
+
+    def reload(self):
+        raise Unsupported("reload")
+
+    def sprint(self, ticks, timeout=3600):
+        begin = len(self.lines)
+        self.raw(f"tick sprint {ticks}")
+        self.wait(r"[Ss]print.*(complete|finish)", begin, timeout)
+
+
+def write_pack(root, name, version, files):
+    """Keys of `files` are '<pack folder>:<namespace>/<path>', with the folder's name from the description."""
+    meta = {"pack": {"pack_format": version.pack_formats["data"], "description": name}}
+    for key, content in {"pack.mcmeta": meta, **files}.items():
+        if ":" in key:
+            folder, _, rest = key.partition(":")
+            namespace, _, path = rest.partition("/")
+            key = f"data/{namespace}/{version.name('pack_folder', folder)}/{path}"
+        path = root / key
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
+    return root
+
+
+def language(jar, version):
+    """The English texts of the official server, read from its jar while a run needs them."""
+    inner_name = f"META-INF/versions/{version}/server-{version}.jar"
+    with zipfile.ZipFile(jar) as outer:
+        source = outer.open(inner_name) if inner_name in outer.namelist() else open(jar, "rb")
+        with source, zipfile.ZipFile(source) as inner:
+            return json.loads(inner.read(version.path("language")))
+
+
+def render(content, texts):
+    """A chat message as the console would print it."""
+    if isinstance(content, list):
+        return "".join(render(part, texts) for part in content)
+    if not isinstance(content, dict):
+        return str(content)
+    if "translate" in content:
+        values = [render(value, texts) for value in content.get("with", [])]
+        position = iter(range(len(values)))
+
+        def one(match):
+            if match.group(0) == "%%":
+                return "%"
+            index = int(match.group(1)) - 1 if match.group(1) else next(position, len(values))
+            return values[index] if index < len(values) else match.group(0)
+        text = re.sub(r"%%|%(?:(\d+)\$)?[sd]", one, texts.get(content["translate"], content["translate"]))
+    else:
+        text = str(content.get("text", content.get("", "")))
+    return text + "".join(render(part, texts) for part in content.get("extra", []))

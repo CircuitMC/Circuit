@@ -1,0 +1,88 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Projectiles without a player: free flight, liquids, walls, floors, and how far beside a body a pass still hits",
+  "families": [
+    "V21"
+  ],
+  "needs": [
+    "console",
+    "ticks"
+  ],
+  "requires": [
+    "tick_command"
+  ],
+  "minutes": 6,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "flat": {
+      "layers": [
+        {
+          "height": 1,
+          "block": "minecraft:air"
+        }
+      ],
+      "biome": "minecraft:plains",
+      "features": false,
+      "lakes": false,
+      "structure_overrides": []
+    },
+    "properties": {
+      "view-distance": 8,
+      "simulation-distance": 8
+    },
+    "load": [-32, -32, 335, 368]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0,
+    "command_blocks_changed": 100000000,
+    "command_chain_length": 100000000,
+    "spawn_chunk_radius": 0,
+    "mob_griefing": false,
+    "fire_tick": false,
+    "tile_drops": false,
+    "mob_loot": false,
+    "patrol_spawning": false,
+    "trader_spawning": false,
+    "insomnia": false
+  },
+  "defaults": {
+    "target": "NoAI:1b,PersistenceRequired:1b,NoGravity:1b,attributes:[{id:\"minecraft:max_health\",base:1000}],Health:1000f",
+    "types": [
+      {"name": "arrow"},
+      {"name": "spectral_arrow"},
+      {"name": "trident"},
+      {"name": "snowball"},
+      {"name": "egg"},
+      {"name": "ender_pearl"},
+      {"name": "experience_bottle"},
+      {"name": "splash_potion", "type": "${entity:thrown_splash_potion}", "data": "Item:{id:\"minecraft:splash_potion\",count:1,components:{\"minecraft:potion_contents\":{potion:\"minecraft:harming\"}}}"},
+      {"name": "lingering_potion", "type": "${entity:thrown_lingering_potion}", "data": "Item:{id:\"minecraft:lingering_potion\",count:1,components:{\"minecraft:potion_contents\":{potion:\"minecraft:harming\"}}}"},
+      {"name": "fireball"},
+      {"name": "small_fireball"},
+      {"name": "dragon_fireball"},
+      {"name": "wither_skull"},
+      {"name": "wind_charge"},
+      {"name": "breeze_wind_charge"},
+      {"name": "llama_spit"},
+      {"name": "shulker_bullet"},
+      {"name": "firework_rocket", "data": "LifeTime:60"},
+      {"name": "eye_of_ender"},
+      {"name": "item", "data": "Item:{id:\"minecraft:stone\",count:1}"},
+      {"name": "falling_block", "data": "BlockState:{Name:\"minecraft:sand\"},Time:1"},
+      {"name": "tnt", "data": "fuse:200"}
+    ]
+  },
+  "cases": [
+    {"name": "air", "ticks": 160, "at": [8.5, 200, 8.5], "shift": [3, 0, 1], "motions": {"rest": [0, 0, 0], "x1": [1, 0, 0], "x3": [3, 0, 0], "up1": [0, 1, 0], "arc": [1.2, 0.9, 0.4], "slow": [0.1, 0.05, 0], "down": [0, -2, 0]}},
+    {"name": "power", "ticks": 120, "types": ["fireball", "small_fireball", "dragon_fireball", "wither_skull"], "at": [8.5, 200, 8.5], "rows": 4, "shift": [0, 0, 16], "motions": {"x.5 power .1": [0.5, 0, 0], "slant power .05": [0.3, 0.3, 0.3], "rest power .1": [0, 0, 0], "dangerous": [0.5, 0.1, 0]}, "data": {"x.5 power .1": "acceleration_power:0.1d", "slant power .05": "acceleration_power:0.05d", "rest power .1": "acceleration_power:0.1d", "dangerous": "acceleration_power:0.1d,dangerous:1b"}},
+    {"name": "water", "ticks": 100, "types": ["arrow", "spectral_arrow", "trident", "snowball", "egg", "ender_pearl", "experience_bottle", "splash_potion", "lingering_potion", "fireball", "small_fireball", "dragon_fireball", "wither_skull", "wind_charge", "breeze_wind_charge", "llama_spit", "shulker_bullet", "firework_rocket", "eye_of_ender"], "at": [3.5, 98.3, 7], "shift": [0, 0, 3], "motions": {"x1.5": [1.5, 0, 0], "rest": [0, 0, 0]}, "build": ["fill 0 90 ${z0} 26 104 ${z1} glass hollow", "fill 1 91 ${in0} 25 103 ${in1} water"], "clear": ["fill 0 90 ${z0} 26 104 ${z1} air"]},
+    {"name": "lava", "ticks": 100, "types": ["arrow", "spectral_arrow", "trident", "snowball", "egg", "ender_pearl", "experience_bottle", "splash_potion", "lingering_potion", "fireball", "small_fireball", "dragon_fireball", "wither_skull", "wind_charge", "breeze_wind_charge", "llama_spit", "shulker_bullet", "firework_rocket", "eye_of_ender"], "at": [3.5, 98.3, 7], "shift": [0, 0, 3], "motions": {"x1.5": [1.5, 0, 0], "rest": [0, 0, 0]}, "build": ["fill 0 90 ${z0} 26 104 ${z1} glass hollow", "fill 1 91 ${in0} 25 103 ${in1} lava"], "clear": ["fill 0 90 ${z0} 26 104 ${z1} air"]},
+    {"name": "wall", "ticks": 80, "types": ["arrow", "spectral_arrow", "trident", "snowball", "egg", "ender_pearl", "experience_bottle", "splash_potion", "lingering_potion", "fireball", "small_fireball", "dragon_fireball", "wither_skull", "wind_charge", "breeze_wind_charge", "llama_spit", "shulker_bullet", "firework_rocket", "eye_of_ender"], "at": [4.5, 101.5, 8.5], "shift": [0, 0, 0], "motions": {"x1.5": [1.5, 0.1, 0]}, "build": ["fill 0 99 ${z0} 14 99 ${z1} stone", "fill 8 100 ${z0} 8 105 ${z1} stone"], "clear": ["fill 0 99 ${z0} 14 99 ${z1} air", "fill 8 100 ${z0} 8 105 ${z1} air"]},
+    {"name": "floor", "ticks": 80, "types": ["arrow", "spectral_arrow", "trident", "snowball", "egg", "ender_pearl", "experience_bottle", "splash_potion", "lingering_potion", "fireball", "small_fireball", "dragon_fireball", "wither_skull", "wind_charge", "breeze_wind_charge", "llama_spit", "shulker_bullet", "firework_rocket", "eye_of_ender"], "at": [4.5, 103.5, 8.5], "shift": [0, 0, 0], "motions": {"down": [0.2, -0.8, 0]}, "build": ["fill 0 99 ${z0} 14 99 ${z1} stone", "fill 8 100 ${z0} 8 105 ${z1} stone"], "clear": ["fill 0 99 ${z0} 14 99 ${z1} air", "fill 8 100 ${z0} 8 105 ${z1} air"]},
+    {"name": "pass", "ticks": 18, "types": ["arrow", "snowball", "fireball", "trident", "splash_potion", "wind_charge"], "arrive": 13, "beyond": [-0.05, 0.02, 0.07, 0.12, 0.17, 0.22, 0.27, 0.32, 0.37, 0.45]}
+  ]
+}
