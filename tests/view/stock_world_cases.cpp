@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/density_preset.hpp"
 #include "../../src/server/server_data.hpp"
-#include "../support/check.hpp"
+#include "../support/density_pack.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/physics.hpp>
@@ -138,6 +138,42 @@ void stock(std::string_view preset) {
     }
 }
 
+CIRCUIT_TEST("an external pack changes one feature of the default preset and leaves the rest") {
+    const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);
+    const auto* jar = official_jar("CIRCUIT_VANILLA_JAR_1_21_8");
+    const char* reports = std::getenv("CIRCUIT_BIOME_REPORTS_1_21_8");
+    if (!jar) return;
+    if (!reports || !*reports) {
+        detail::jar_missing().store(true);
+        std::cerr << "NOT RUN external pack: CIRCUIT_BIOME_REPORTS_1_21_8 is not set\n";
+        return;
+    }
+    DensityPack pack;
+    pack.files.clear();
+    pack.files["pack.mcmeta"] = R"({"pack":{"pack_format":81,"description":"No large dripstone"}})";
+    pack.files["data/minecraft/worldgen/configured_feature/large_dripstone.json"] = R"({"type":"minecraft:no_op","config":{}})";
+    pack.save();
+    const auto load = [&](std::vector<std::filesystem::path> extra) {
+        const auto data = server::load_server_data(bundle, {jar, std::move(extra), reports});
+        require(data.has_value(), data ? "" : data.error());
+        const auto world = server::read_spatial_preset(bundle, *data->packs, "minecraft:normal", 20261223, true,
+                                                       gameplay::ClimateTies::column, true);
+        require(world.has_value(), world ? "" : world.error());
+        return *world;
+    };
+    const auto stone = [&](const gameplay::Terrain& world, BlockPos p) {
+        const auto cells = world.column(chunk_of(p));
+        const auto cell = cells[static_cast<std::size_t>((p.y - bundle.world.min_y) * 256 + (p.z & 15) * 16 + (p.x & 15))];
+        return registry::game_name(*registry::block_of(gameplay::physics::registry_state_of(world.palette()[cell]).value())) ==
+               "dripstone_block";
+    };
+    const auto plain = load({}), changed = load({pack.root});
+    const BlockPos middle{746, 8, 916};
+    require(stone(*plain, middle) && !stone(*changed, middle), "the pack's feature replaces the built-in one");
+    const auto before = plain->column({0, 0}), after = changed->column({0, 0});
+    for (std::size_t i = 0; i < before.size(); ++i)
+        require(plain->palette()[before[i]] == changed->palette()[after[i]], "a column without the feature stays");
+}
 CIRCUIT_TEST("the default preset of both official jars loads with its features and structures") {
     stock("minecraft:normal");
 }

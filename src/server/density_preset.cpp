@@ -198,8 +198,8 @@ Json read_dimensions(const contracts::VersionBundle& bundle, const data::DataPac
     if (!world_preset_name(preset) || (!builtin_world_preset(preset) && !packs.builtin_experiment().empty()))
         unsupported("world preset name or experiment");
     if (builtin_world_preset(preset)) {
-        if (!bundle.rules || bundle.rules->id != contracts::portal_rules || !original_world_packs(bundle, packs))
-            unsupported("built-in world preset requires v15, its original vanilla pack and matching biome reports");
+        if (!bundle.rules || bundle.rules->id != contracts::portal_rules || !layered_world_packs(bundle, packs))
+            unsupported("built-in world preset requires v15, the matching vanilla pack and its biome reports");
     }
     const auto definition = resource(packs, "worldgen/world_preset", preset, 1);
     const auto& dimensions = field(definition, "dimensions");

@@ -37,6 +37,14 @@ namespace circuit::server {
         packs.biome_parameters(bundle, "minecraft:overworld") && packs.biome_parameters(bundle, "minecraft:nether");
 }
 
+// The same archive below any number of external packs. The compiled preset
+// reads the merged stack; a part Circuit cannot generate refuses the world.
+[[nodiscard]] inline bool layered_world_packs(const contracts::VersionBundle& bundle, const data::DataPacks& packs) {
+    return original_world_packs(bundle, packs) ||
+        (packs.builtin_experiment().empty() && packs.packs().size() > 1 && packs.packs().front().name == "vanilla" &&
+         packs.biome_parameters(bundle, "minecraft:overworld") && packs.biome_parameters(bundle, "minecraft:nether"));
+}
+
 // Compile a named, height-only overworld into immutable runs shared by
 // all columns. The caller keeps the preset and data pack identity in
 // addition to the runs. Such a world is not an Anvil flat generator.
