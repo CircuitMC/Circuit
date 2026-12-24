@@ -108,6 +108,13 @@ void ChunkWatchers::resend(ConnId id) {
     observer.next = 0;
 }
 
+void ChunkWatchers::resend(ConnId id, ChunkKey key) {
+    auto& observer = observers_.at(id);
+    if (!observer.known.erase(key)) return;
+    detach(id, key);
+    observer.next = 0;
+}
+
 void ChunkWatchers::leave(ConnId id) {
     const auto it = observers_.find(id);
     if (it == observers_.end()) return;

@@ -44,6 +44,17 @@ public:
     void resend_chunks(net::ConnId id) { chunks_.resend(id); }
     void pace_chunks() { chunks_.pace(); }
     void received_chunks(net::ConnId id, float rate) { chunks_.received(id, rate); }
+    void resend_chunk(net::ConnId id, contracts::ChunkKey key) { chunks_.resend(id, key); }
+    // Hides everything this client was shown. The next pass over the
+    // observers introduces what is in range again.
+    void refresh(net::ConnId id, net::Outbox& out);
+    // Decides whether an entity that cannot be shown is left out for now.
+    using Fault = std::function<bool(const std::exception&, net::ConnId, const gameplay::Entity&)>;
+    void recover(Fault fault) { fault_ = std::move(fault); }
+    void tolerate(const server::Tolerance& tolerance) {
+        wire_.tolerate(tolerance);
+        chunks_.tolerate(tolerance);
+    }
     void leave(net::ConnId id);
 
     // Includes chunk publication. Call after every tick, also when paused
@@ -278,7 +289,11 @@ private:
         std::map<contracts::EntityId, Link> links{};
         std::map<contracts::BlockPos, std::int32_t> knots{};
         std::set<contracts::EntityId> quad{};
+        // Entities left out after a fault, with the publication to try again.
+        std::map<contracts::EntityId, std::uint64_t> refused{};
     };
+    void hide(Observer&, Candidate&, net::Outbox&);
+    Fault fault_{};
     using Slot = std::pair<std::uint16_t, std::uint32_t>;
     static Slot slot(net::ConnId id) { return {id.reactor, id.slot}; }
 

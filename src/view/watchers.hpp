@@ -40,6 +40,7 @@ public:
     // reports. Peers that never report would stop after one batch.
     void pace() { paced_ = true; }
     void received(net::ConnId id, float chunks);
+    void resend(net::ConnId id, contracts::ChunkKey key);
     void leave(net::ConnId id);
 
     // Initial entity candidates come from exactly the snapshots sent to
@@ -59,6 +60,11 @@ public:
     [[nodiscard]] bool watching(net::ConnId id, contracts::ChunkKey key) const;
     [[nodiscard]] std::vector<net::ConnId> watchers(contracts::ChunkKey key) const;
     [[nodiscard]] std::vector<net::ConnId> watchers(contracts::ChunkKey key, std::uint32_t generation) const;
+
+    void tolerate(const server::Tolerance& tolerance) {
+        wire_.tolerate(tolerance);
+        chunks_.tolerate(tolerance);
+    }
 
 private:
     struct Observer {

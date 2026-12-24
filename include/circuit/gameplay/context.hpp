@@ -27,6 +27,7 @@ namespace circuit::gameplay {
 class StructureWindow;
 class Scoreboard;
 struct BiomeWeather;
+class WorldGenerator;
 using contracts::TraceKind;
 
 [[nodiscard]] inline bool arrow_shooter(const Entity& e) noexcept {
@@ -142,6 +143,9 @@ public:
     // Read the biome at a block without loading or generating a stored
     // column. The returned name is borrowed until the next mutation.
     [[nodiscard]] virtual std::string_view biome_at(BlockPos) const { return {}; }
+    // Places features, jigsaws and structures of the data packs in a live level
+    // (world_generator.hpp). Null in a world without that service.
+    [[nodiscard]] virtual const WorldGenerator* generator() const noexcept { return nullptr; }
     // Every biome cell of a loaded column, whether stored or generated.
     // Replacing them keeps the column's blocks, light and entities.
     [[nodiscard]] virtual std::optional<ColumnBiomes> column_biomes(ChunkPos) const { return {}; }

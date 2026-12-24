@@ -66,6 +66,7 @@ public:
            gameplay::StorageWriter store_number = nullptr, gameplay::StructurePrograms structures = {});
     ~Oracle();
     void interpreter(runtime::BlockInterpreter fn) { interpreter_ = std::move(fn); }
+    void generator(gameplay::WorldGenerator::Handle value) { generator_ = std::move(value); }
     Oracle(const Oracle&) = delete;
     Oracle& operator=(const Oracle&) = delete;
 
@@ -234,6 +235,7 @@ private:
     contracts::BlockPos shared_spawn() const noexcept { return world_spawn_ ? world_spawn_->position : overworld_spawn_; }
     float shared_yaw() const noexcept { return world_spawn_ ? world_spawn_->angle : overworld_spawn_angle_; }
     runtime::BlockInterpreter interpreter_{};
+    gameplay::WorldGenerator::Handle generator_{};
     std::optional<std::uint8_t> default_game_mode_;
     bool spawn_monsters_{};
     gameplay::TraderSchedule traders_{};

@@ -839,7 +839,13 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         }
         const auto* name = i ? "ShoulderEntityRight" : "ShoulderEntityLeft";
         const auto root = player_data_source(inventory, avatar.held, true, name, tables_, wire_);
-        if (!root || !root->find(name)) throw std::logic_error("cannot encode player shoulder");
+        if (!root || !root->find(name)) {
+            // An empty shoulder is the one state a viewer can be left with.
+            if (!config_.presentation_fault) throw std::logic_error("cannot encode player shoulder");
+            report_fault("cannot encode player shoulder", "a player's state");
+            field.emplace();
+            continue;
+        }
         protocol::Writer out_tag;
         protocol::nbt::write_network(out_tag, *root->find(name));
         field.emplace(std::make_shared<const protocol::Bytes>(out_tag.bytes()));

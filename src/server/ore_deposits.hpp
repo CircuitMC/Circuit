@@ -14,8 +14,13 @@
 namespace circuit::server {
 struct BiomeMap;
 
+// Whether some column within `reach` of the origin has ground at `low` or
+// above. A vein without any is dropped before it draws its sizes: in frozen
+// official worlds of both versions the next attempt then starts three draws
+// after this one instead of 3 + 2 * size.
+using OreGround = std::function<bool(int reach, int low)>;
 void deposit_shape(gameplay::RandomSequence& source, contracts::BlockPos p, int size, bool scattered,
-                   const std::function<void(int, int, int)>& visit);
+                   const std::function<void(int, int, int)>& visit, const OreGround& ground = {});
 
 // A placed underground feature, independent of the noise router's large
 // iron and copper veins. The replacement table uses terrain palette IDs.
