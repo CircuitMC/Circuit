@@ -193,9 +193,19 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
                 sessions.position(p.id, pos);
         });
     };
+    // A fault while the server stops ends the program: nobody asked it to run on.
+    bool stopping = false;
+    const auto simulate = [&](auto&& run) {
+        try {
+            return run();
+        } catch (const std::exception&) {
+            if (!world.fault()) throw;
+            throw SimulationFault(*world.fault(), config.contain_faults && !config.world.empty() && !stopping && !server.stop_requested());
+        }
+    };
     const auto advance = [&] {
         sessions.prepare_tick(world.read_engine());
-        world.advance();
+        simulate([&] { world.advance(); });
     };
 
     if (config.offline) std::cerr << "Offline mode accepts unverified player identities.\n";
@@ -457,7 +467,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
                 sessions.prepare_tick(world.read_engine());
                 prepared = true;
                 if (sessions.can_commit_teleports()) {
-                    if (auto group = world.apply_teleports(sessions.next_ticket(), !access->entries().operators.empty())) {
+                    if (auto group = simulate([&] { return world.apply_teleports(sessions.next_ticket(), !access->entries().operators.empty()); })) {
                         sessions.commit_teleports(group->admitted, group->receipt, *out);
                         out->flush();
                     }
@@ -480,7 +490,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         const bool run = control.should_run(world.pending_commands() || config.pause_seconds <= 0 ||
                                             now - active < seconds(config.pause_seconds));
         if (run) {
-            if (prepared) world.advance();
+            if (prepared) simulate([&] { world.advance(); });
             else advance();
             if (delayed_save) {
                 checkpoint();
@@ -495,7 +505,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         } else if (control.frozen()) {
             sessions.prepare_frozen();
             if (world.can_tick_frozen_players()) sessions.prepare_frozen_players(world.read_engine());
-            if (auto group = world.apply_frozen(sessions.next_ticket()))
+            if (auto group = simulate([&] { return world.apply_frozen(sessions.next_ticket()); }))
                 sessions.commit_prefix(group->admitted, group->receipt);
         }
         backlogged = !run && world.pending_commands() >= World::command_capacity / 2;
@@ -527,6 +537,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
 
     // stop() joins every producer. Only then does one last prefix contain
     // every outstanding disconnect, including those of a paused world.
+    stopping = true;
     server.stop();
     if (backlogged) advance();
     take();

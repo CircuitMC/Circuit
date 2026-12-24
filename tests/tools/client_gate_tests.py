@@ -71,7 +71,9 @@ class Coverage(unittest.TestCase):
         log = run / "server.log"
         start = f"Serving java-{case.version} strict offline at 127.0.0.1:25565 tick 0\n"
         history = start + "Stopped at tick 100\n"
-        for bad in (start, history.replace(case.version, "1.21.4"), history.replace("tick 0", "tick 50")):
+        for bad in (start, history.replace(case.version, "1.21.4"), history.replace("tick 0", "tick 50"),
+                    history + "FAULT tick 5: the turn of cow: error\n", history + "world recovery: The simulation cannot execute\n",
+                    history + "Presentation mismatch for player 1\n"):
             log.write_text(bad)
             with self.assertRaises(ValueError):
                 clients.audit([case], self.work, server, {})
