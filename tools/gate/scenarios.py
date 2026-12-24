@@ -31,6 +31,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import signal
 import socket
 import subprocess
@@ -345,6 +346,17 @@ def stop(process):
         process.wait()
 
 
+# A server can go on after a fault: it repairs its world, or it sends a view
+# again that did not match. A gate must not pass on either.
+FAULT = re.compile(r"^.*(?:\bFAULT |world recovery: The simulation cannot|Presentation mismatch).*$", re.M)
+
+
+def fault_line(log):
+    """The first line of a server log that reports a fault, or None."""
+    found = FAULT.search(log)
+    return found.group(0) if found else None
+
+
 def run_one(entry, arguments, configs, port, summary):
     out = Path(arguments.out)
     work = Path(arguments.work)
@@ -374,7 +386,7 @@ def run_one(entry, arguments, configs, port, summary):
     subprocess.run(["rm", "-rf", str(world)], check=True)
     prefix = ["taskset", "-c", arguments.cpus] if arguments.cpus else []
     server_command = prefix + [str(Path(arguments.server).resolve()), "--serve", "--offline", "--port", str(port),
-                               "--world", str(world), "--config", str(config.resolve())]
+                               "--world", str(world), "--config", str(config.resolve()), "--on-fault", "stop"]
     with open(out / f"{name}.server.log", "wb") as server_log:
         server = subprocess.Popen(server_command, stdout=server_log, stderr=subprocess.STDOUT,
                                   stdin=subprocess.DEVNULL, cwd=work, start_new_session=True)
@@ -418,6 +430,10 @@ def run_one(entry, arguments, configs, port, summary):
     finally:
         stop(server)
         subprocess.run(["rm", "-rf", str(world)], check=False)
+    fault = fault_line((out / f"{name}.server.log").read_text(encoding="utf-8", errors="replace"))
+    if fault:
+        summary.record("FAIL", entry.step, f"the server reported a fault: {fault}")
+        return
     if server.returncode != 0:
         summary.record("FAIL", entry.step, f"server shutdown exited with status {server.returncode}")
         return

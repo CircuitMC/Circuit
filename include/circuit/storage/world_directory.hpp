@@ -116,9 +116,12 @@ public:
     // `sync_interval`, when not zero, states that the writer of the log
     // synced every tick divisible by it. Lost sectors before such a tick are
     // then recognized as corruption if a later record exists.
+    // `refused`, when not empty, says why the engine did not accept the
+    // state of the current checkpoint. It then counts as unreadable.
     std::expected<std::optional<Recovery>, std::string> recover(const TerrainLoader& terrain = {},
                                                                 std::uint64_t sync_interval = 0,
-                                                                const StructureLoader& structures = {});
+                                                                const StructureLoader& structures = {},
+                                                                std::string_view refused = {});
 
     // After recover() and before saving: withdraw the last recovered input
     // because the simulation cannot execute it. `base` is the state before
@@ -249,7 +252,8 @@ private:
     };
     std::expected<std::optional<Recovery>, std::string> recover_locked(const TerrainLoader& terrain = {},
                                                                    std::uint64_t sync_interval = 0,
-                                                                   const StructureLoader& structures = {});
+                                                                   const StructureLoader& structures = {},
+                                                                   std::string_view refused = {});
     Status sync_segment();
     std::string finish_preparation();
     Status write_manifest(const Manifest& m);

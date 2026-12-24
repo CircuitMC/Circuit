@@ -282,9 +282,13 @@ A save that fails or that the encoder rejects leaves the manifest, the previous 
 
 The first save of a new world can be interrupted before a manifest exists. The next start creates the world again. A directory with no manifest that holds a later generation, or a log with input, is refused.
 
+A checkpoint can be readable and still hold a state that the engine does not accept. The server then opens the previous generation and replays the log, as for a damaged file, and says so. Before it saves, it checks that the engine accepts the replayed state. If not, startup fails and changes no file. The state of an ordinary save is not checked this way.
+
 ### Input that cannot be executed
 
-The server logs an input before executing it. If the simulation fails on that input, the server stops and the log ends with it. At the next start the server withdraws the input if all of these hold:
+The server logs an input before executing it. If the simulation throws an exception inside a tick, no later tick can run in that process. The log ends with the input. The server prints a `FAULT` line with the tick, the unit of work that was running and the error, closes the world and starts itself again. Players have to reconnect. After three such restarts within 10 minutes the server stays down. A server without a world directory and one that is already stopping do not restart.
+
+The next start, automatic or not, withdraws the input if all of these hold:
 - it is the last record of the log;
 - it fails again with the same error in a new engine at the previous tick;
 - the world at the previous tick can advance without input.
@@ -295,7 +299,18 @@ The world continues from the last good tick. If clients had already received res
 | --- | --- |
 | `rejected-<tick>-<generation>.bin` | The state before the tick, as a single-file checkpoint |
 | `rejected-<tick>-<generation>.log` | A log segment with the complete input of the tick |
-| `rejected-<tick>-<generation>.txt` | The error and what was withdrawn |
+| `rejected-<tick>-<generation>.txt` | The error, the unit at fault, what was removed and what was withdrawn |
+
+A world that cannot advance even without input is repaired. The engine records which unit it runs: an entity, a scheduled tick, a block event, a block entity, a scheduled function, a player's turn, the random ticks of a column, a stage of a level or a command. The start handles them as follows:
+- Entities, scheduled ticks, block events and scheduled functions are removed. Passengers and riders of a removed entity stay in the world.
+- A block entity is replaced by an empty one of the same kind. The block stays.
+- For all other units the start ends the connections, as every restart does, and withdraws the input. It removes nothing.
+
+Only the unit that the engine names is removed, and only if it is in the last good state. The start then tries again, for at most 16 units. It keeps the input if the repaired world can execute it. It also tries the commands of the first tick after a restart before it writes anything. If the world still fails, or the unit cannot be named, startup fails and changes no file.
+
+Every removal prints one `FAULT` line with the position and the type. It lists each lost stack with its slot. The same text is in the `.txt` file, and the `.bin` file holds the complete state before the repair.
+
+With `on-fault=stop` or `--on-fault stop` the server neither restarts nor removes a unit. Test runs use it. The server exits with status 1 after the fault.
 
 Any other replay failure stops startup without changes. This includes a failure in front of later records, exhausted memory and I/O errors. An export opens the world at the last good tick, prints the same message and leaves the files as they are. A fault that ends the process without a C++ exception is not handled.
 
@@ -341,6 +356,7 @@ Without a world directory the world lives in memory only, and the server says so
 | --- | --- | --- |
 | `world-directory` | none | Directory of the saved world |
 | `autosave-ticks` | `6000` | Ticks between checkpoints (5 minutes) |
+| `on-fault` | `contain` | `contain` repairs the world and restarts after a [fault inside a tick](#input-that-cannot-be-executed). `stop` ends the server and removes nothing. |
 | `log-sync-ticks` | `20` | Input log records are synced to disk every this many ticks; `1` syncs every tick |
 
 A crash loses at most the inputs of the ticks since the last log sync. Every input that was synced is recovered, including the ticks after the last checkpoint.

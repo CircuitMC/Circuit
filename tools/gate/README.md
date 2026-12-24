@@ -1,6 +1,6 @@
 # Gates
 
-A gate is a list of steps. Each step ends as `PASS`, `FAIL` or `NOT-RUN`, the gate prints one line per step, and its exit status is 0 only when every planned step is `PASS`. A step that could not start is `NOT-RUN` and fails the gate; nothing is skipped silently.
+A gate is a list of steps. Each step ends as `PASS`, `FAIL` or `NOT-RUN`, the gate prints one line per step, and its exit status is 0 only when every planned step is `PASS`. A step that could not start is `NOT-RUN` and fails the gate; nothing is skipped silently. The scenario runner starts its server with `--on-fault stop`. A step also fails if the server log reports a fault, a withdrawn input or a presentation mismatch, even when the server went on.
 
 | Tier | When | Command |
 | --- | --- | --- |

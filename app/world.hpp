@@ -21,6 +21,10 @@ namespace circuit::app {
 // advancing, including empty ticks. Exports replay the log without saving.
 class World {
 public:
+    // The checkpoint decodes, but its state is not valid for the engine.
+    struct RefusedCheckpoint : std::invalid_argument {
+        using std::invalid_argument::invalid_argument;
+    };
     static constexpr std::size_t command_capacity = 65536;
     // prepare resolves and validates the world like play but defers
     // publication until the server has bound its listener and calls start.
@@ -29,6 +33,9 @@ public:
     // An embedded owner may supply data that outlives this world.
     World(const Config& config, const server::ServerData& data, Open mode);
     [[nodiscard]] std::shared_ptr<const server::ServerData> loaded_data() const { return loaded_; }
+    // Like the constructor. If the engine refuses the state of the current
+    // checkpoint, it opens the previous generation and replays the log.
+    [[nodiscard]] static World open(const Config& config, Open mode, const server::ServerData* data = nullptr);
     void start();
     runtime::Engine& engine() { return *engine_; }
     // Startup view for sessions before queued ticket cleanup takes effect.
@@ -82,6 +89,9 @@ public:
     // after prepare_tick. This consumes at most one complete group.
     [[nodiscard]] std::optional<AppliedCommands> apply_teleports(std::uint64_t next_ticket, bool operator_commands = false);
     void advance();
+    // Set once a call above threw from inside the simulation: the tick, the
+    // unit at fault and the error. The input is in the log already.
+    [[nodiscard]] const std::optional<std::string>& fault() const noexcept { return fault_; }
     // Call once after a live tick. Only the exact scheduled boundary
     // publishes a checkpoint. Earlier column writes are advisory.
     using ForcedSaves = std::array<bool, contracts::dimension_count>;
@@ -100,7 +110,7 @@ public:
                                            std::optional<contracts::PlayerKey> local_player = {}) const;
 
 private:
-    World(const Config& config, Open mode, const server::ServerData* data);
+    World(const Config& config, Open mode, const server::ServerData* data, std::string_view refused = {});
     enum class FrozenBatch { defer, stage, apply };
     [[nodiscard]] FrozenBatch frozen_batch() const;
     AppliedCommands apply_staged(std::uint64_t next_ticket, bool frozen);
@@ -109,7 +119,9 @@ private:
     std::expected<gameplay::StructureProgram::Handle, std::string> recover_structures(const storage::Checkpoint&);
     void update_metadata(std::uint64_t next_ticket);
     void restore(storage::Recovery& recovery, bool play);
-    void replay(const storage::Recovery& recovery);
+    void replay(const storage::Recovery& recovery, bool play);
+    std::vector<std::pair<contracts::CommandBody, contracts::DimensionId>> startup_commands(const gameplay::WorldDump& state);
+    template <class Run> auto execute(Run run);
     void select_structures(std::string_view fingerprint);
     runtime::EngineOptions options() const;
     std::optional<storage::FlatColumns> column_template() const;
@@ -168,6 +180,8 @@ private:
         std::string reason;
     };
     std::optional<Rejected> rejected_;
+    std::optional<std::string> fault_;
+    bool fell_back_{};
 };
 
 [[nodiscard]] std::shared_ptr<const server::ServerData> load_world_data(const Config& config);

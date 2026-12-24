@@ -730,6 +730,7 @@ game-rule.spawnChunkRadius=1
 | `game-rule.<name>` | Bundle defaults | Initial boolean or integer rule value for a new world |
 | `world-directory` | Unset | Save directory, equivalent to `--world` |
 | `autosave-ticks`, `log-sync-ticks` | 6000, 20 | Checkpoint and input-log synchronization intervals |
+| `on-fault` | `contain` | After a fault inside a tick, `contain` [repairs the world and restarts](PERSISTENCE.md#input-that-cannot-be-executed). `stop` ends the server. Equivalent to `--on-fault`. |
 | `bonus-chest` | false | Enable a [starting chest](#starting-chest) for a new v15 world |
 | `spawn-monsters` | false | Enable [natural monster spawning](#natural-monster-spawning) at creation or import with `player-rules=v15` |
 | `spawn-water-ambient` | false | Enable [natural fish spawning](#natural-fish-spawning) at creation or import with `player-rules=v15` |

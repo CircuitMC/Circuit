@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/runtime/block_program.hpp>
+#include <circuit/runtime/fault.hpp>
 #include <circuit/gameplay/score_events.hpp>
 #include <circuit/contracts/commands.hpp>
 #include <circuit/contracts/errors.hpp>
@@ -370,6 +371,10 @@ public:
     // (an exceeded capacity) throws and leaves the engine unusable; logical
     // ticks are never skipped or repeated.
     virtual void advance(const std::vector<contracts::Command>& commands) = 0;
+    // After advance() or apply_command_prefix() threw: the unit that was
+    // running, empty when the work belonged to none. Null for a usable
+    // engine and for one that does not keep track.
+    [[nodiscard]] virtual const FaultUnit* fault_unit() const noexcept { return nullptr; }
     // The last tick run (0 before the first).
     [[nodiscard]] virtual contracts::Tick time() const = 0;
     // Read between ticks on the simulation thread. All returned references

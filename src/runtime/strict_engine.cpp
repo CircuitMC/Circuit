@@ -151,6 +151,8 @@ public:
         candidates_.reset();
     }
 
+    const FaultUnit* fault_unit() const noexcept override { return world_.fault_unit(); }
+
     Tick time() const override { return world_.open() ? world_.previous.time : world_.current.time; }
     WorldDump dump() const override {
         require_complete();

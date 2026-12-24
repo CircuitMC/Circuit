@@ -481,6 +481,8 @@ public:
     // A hit, and a kill with the triggers it brings.
     void attack_credit(contracts::PlayerKey player, Criterion event, bool lethal);
     virtual void observe_criterion(Criterion) {}
+    // The work of the players' turn that follows is this player's.
+    virtual void player_turn(contracts::PlayerKey) {}
     // The preceding dispensed_equipment cue owns the snapshot.
     virtual void attach_equipment(contracts::DispensedEquipment) {}
     // The one stack accepted by a loot command, including components.

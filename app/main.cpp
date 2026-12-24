@@ -6,8 +6,13 @@
 #include "../src/server/entity_target.hpp"
 #include <circuit/runtime/strict.hpp>
 #include <circuit/server/data_report.hpp>
+#include <cerrno>
+#include <chrono>
+#include <cstdlib>
+#include <cstring>
 #include <fcntl.h>
 #include <iostream>
+#include <sstream>
 #include <stdexcept>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -20,6 +25,7 @@ constexpr auto usage =
     "  --import-anvil <source> --world <dir> [--substitute-unsupported] [--activate-passive-spawners] [--activate-mob-spawners]\n"
     "  --export-anvil <new-dir> --world <dir>\n"
     "  --local-player <uuid> maps level.dat Data.Player on Anvil import or export under v15.\n"
+    "  --on-fault contain|stop: after a fault inside a tick, repair the world and restart (default), or stop\n"
     "  --data-report\n"
     "  --check-fixture <file> [--check-fixture <file> ...]\n"
     "  --record-fixture <skeleton> --output <file>\n"
@@ -90,7 +96,8 @@ int run(int argc, char** argv) {
             network = true;
             if (arg == "--offline" || arg == "--online") settings.emplace_back("online-mode", arg == "--online" ? "true" : "false");
             else settings.emplace_back("port", value());
-        } else if (arg == "--world") settings.emplace_back("world-directory", value());
+        } else if (arg == "--on-fault") settings.emplace_back("on-fault", value());
+        else if (arg == "--world") settings.emplace_back("world-directory", value());
         else if (arg == "--builtin-pack") settings.emplace_back("builtin-pack", value());
         else if (arg == "--vanilla-jar") settings.emplace_back("vanilla-server-jar", value());
         else if (arg == "--data-pack" || arg == "--game-version" || arg == "--entity-namespace" || arg == "--biome-reports")
@@ -150,7 +157,7 @@ int run(int argc, char** argv) {
         for (const auto& note : report.notes) std::cout << note << '\n';
     } else {
         check_export_paths(config.world, anvil);
-        World world(config, World::Open::existing);
+        const auto world = World::open(config, World::Open::existing);
         const auto report = world.export_to(anvil, local_player);
         if (report.experiment) std::cout << "Exported built-in pack " << report.experiment->name << '\n';
         std::cout << "Exported " << report.chunks << " chunks, " << report.entities << " entities, " << report.players << " players\n";
@@ -158,12 +165,44 @@ int run(int argc, char** argv) {
     }
     return 0;
 }
+
+// Replaces this program with a fresh one after a fault inside a tick. The
+// start repairs the world. The times of earlier restarts travel in the
+// environment, so that a fault that comes back at once ends the server.
+int restart_after_fault(char** argv) {
+    constexpr auto variable = "CIRCUIT_FAULT_RESTARTS";
+    constexpr std::size_t most = 3;
+    constexpr std::int64_t window = 600;
+    const auto now = std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    std::vector<std::int64_t> times;
+    if (const auto* saved = std::getenv(variable)) {
+        std::istringstream in(saved);
+        for (std::int64_t at{}; in >> at;)
+            if (at <= now && now - at < window) times.push_back(at);
+    }
+    if (times.size() >= most) {
+        std::cerr << "FAULT the server has restarted " << times.size() << " times within 10 minutes and stays down\n";
+        return 1;
+    }
+    times.push_back(now);
+    std::string text;
+    for (const auto at : times) text += std::to_string(at) + ' ';
+    std::cerr << "FAULT restart " << times.size() << " of " << most << std::endl;
+    std::cout.flush();
+    if (::setenv(variable, text.c_str(), 1) == 0) ::execv("/proc/self/exe", argv);
+    std::cerr << "circuit-server: cannot restart: " << std::strerror(errno) << '\n';
+    return 1;
+}
 } // namespace
 } // namespace circuit::app
 
 int main(int argc, char** argv) {
     try {
         return circuit::app::run(argc, argv);
+    } catch (const circuit::app::SimulationFault& e) {
+        // Everything of the failed run is closed here.
+        std::cerr << "FAULT " << e.what() << '\n';
+        return e.restart ? circuit::app::restart_after_fault(argv) : 1;
     } catch (const std::exception& e) {
         std::cerr << "circuit-server: " << e.what() << '\n';
         return 1;

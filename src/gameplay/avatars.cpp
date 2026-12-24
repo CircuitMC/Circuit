@@ -467,6 +467,7 @@ bool tick_avatars(RuleContext& ctx, std::map<PlayerKey, Presence>& players, cons
     bool changed = false;
     for (auto it = players.begin(); it != players.end();) {
         const auto key = it->first;
+        ctx.player_turn(key);
         auto& inv = ctx.player(key);
         auto& a = inv.avatar.value();
         if (a.has_sleep_data()) {
@@ -488,7 +489,10 @@ bool tick_avatars(RuleContext& ctx, std::map<PlayerKey, Presence>& players, cons
         } else ++it;
     }
     if (ctx.bundle().rules->id == contracts::portal_rules)
-        for (const auto& entry : players) detail::check_player_plates(ctx, entry.second);
+        for (const auto& entry : players) {
+            ctx.player_turn(entry.first);
+            detail::check_player_plates(ctx, entry.second);
+        }
     return changed;
 }
 } // namespace circuit::gameplay

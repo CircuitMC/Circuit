@@ -294,6 +294,7 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "port") port = number<std::uint16_t>(value, 0, 65535);
     else if (key == "allow-local-commands") allow_local_commands = choice(value, {"false", "true"}) == 1;
     else if (key == "enable-command-block") command_blocks = choice(value, {"false", "true"}) == 1;
+    else if (key == "on-fault") contain_faults = choice(value, {"stop", "contain"}) == 1;
     else if (key == "allow-flight") allow_flight = choice(value, {"false", "true"}) == 1;
     else if (key == "player-rules") {
         const auto mode = choice(value, {"false", "true", "v15"});

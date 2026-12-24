@@ -520,13 +520,13 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
 }
 
 std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover(
-    const TerrainLoader& terrain, std::uint64_t sync_interval, const StructureLoader& structures) {
+    const TerrainLoader& terrain, std::uint64_t sync_interval, const StructureLoader& structures, std::string_view refused) {
     std::lock_guard lock(mutex_);
-    return recover_locked(terrain, sync_interval, structures);
+    return recover_locked(terrain, sync_interval, structures, refused);
 }
 
 std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_locked(
-    const TerrainLoader& terrain, std::uint64_t sync_interval, const StructureLoader& structures) {
+    const TerrainLoader& terrain, std::uint64_t sync_interval, const StructureLoader& structures, std::string_view refused) {
     const auto warning = finish_preparation();
     if (auto ok = acquire(); !ok) return std::unexpected(ok.error());
     // Until recovery succeeds, neither an old writer nor a checkpoint may
@@ -558,6 +558,10 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
     detail::ColumnIndex columns;
     auto base = load(m.checkpoint, m.checkpoint_sha, unsupported, columns, damaged, terrain, structures);
     if (unsupported) return std::unexpected(base.error());
+    if (base && !refused.empty()) {
+        base = std::unexpected(std::string(refused));
+        columns = {};
+    }
     bool fallback = false;
     if (!base) {
         r.notes.push_back(std::format("current checkpoint unusable: {}", base.error()));

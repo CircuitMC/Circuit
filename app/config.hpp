@@ -62,6 +62,9 @@ struct Config {
     bool omit_pristine_columns{};
     bool use_v15{};
     bool force_game_mode{};
+    // After a fault inside a tick: repair the world and restart, or stop and
+    // leave everything as it is.
+    bool contain_faults{true};
     // False closes a status request without a reply.
     bool status{true};
     // Packets per second, averaged. Zero sets no limit.

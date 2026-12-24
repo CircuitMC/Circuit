@@ -126,6 +126,7 @@ def verify_launch(folder, version):
 
 def verify_server(folder, version):
     server = (folder / "server.log").read_text()
+    check(not scenarios.fault_line(server), f"the server reported a fault in {folder}: {scenarios.fault_line(server)}")
     serving = re.findall(r"^Serving java-([\d.]+) strict offline at 127\.0\.0\.1:\d+ tick (\d+)$", server, re.M)
     stopped = re.findall(r"^Stopped at tick (\d+)$", server, re.M)
     check(len(serving) == len(stopped) == 1 and serving[0][0] == version, f"wrong server history in {folder}")
@@ -203,6 +204,7 @@ def verify_case(case, out, manifest):
         path = out / f"{name}-{case.version}.out"
         check(path.stat().st_size and scenarios.sha256_of(path) == data["sha256"], "protocol output changed")
         log = (out / f"{name}-{case.version}.server.log").read_text()
+        check(not scenarios.fault_line(log), f"the server reported a fault: {scenarios.fault_line(log)}")
         serving = re.findall(r"^Serving java-([\d.]+) strict offline at 127\.0\.0\.1:\d+ tick (\d+)$", log, re.M)
         stopped = re.findall(r"^Stopped at tick (\d+)$", log, re.M)
         check(serving == [(case.version, "0")] and len(stopped) == 1 and int(stopped[0]) > 0,

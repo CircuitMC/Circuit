@@ -90,6 +90,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
     for (const auto& input : inputs) {
         enter(input.dimension);
         root(Phase::commands, index++);
+        start_unit(unit::Command{input.admission});
         contracts::Result<void> result;
         const auto invalid = std::unexpected(contracts::ErrorCode::invalid_argument);
         const auto& body = input.body;
@@ -238,6 +239,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
         record(result ? TraceKind::command_applied : TraceKind::command_rejected, {}, input.admission,
                result ? 0 : static_cast<std::uint64_t>(result.error()), 0);
     }
+    end_units();
 }
 
 BlockProgramState StrictWorld::command_program() {
@@ -256,9 +258,11 @@ std::uint64_t StrictWorld::scheduled_functions() {
     std::uint64_t index{};
     for (const auto& command : std::exchange(running, {})) {
         enter(DimensionId::overworld);
-        root(Phase::block_ticks, index++);
+        root(Phase::block_ticks, index);
+        start_unit(unit::QueuedCommand{index++});
         command_program().run_command(command);
     }
+    end_units();
     const auto now = static_cast<std::int64_t>(header.time);
     // Without work left they stay due and come first in the next tick.
     while (!function_budget.empty()) {
@@ -266,8 +270,10 @@ std::uint64_t StrictWorld::scheduled_functions() {
         if (!entry) break;
         enter(DimensionId::overworld);
         root(Phase::block_ticks, index++);
+        start_unit(unit::ScheduledFunction{entry->id, entry->tag, entry->due});
         command_program().run_function(shared_spawn(), *entry);
     }
+    end_units();
     return index;
 }
 
@@ -284,8 +290,10 @@ void StrictWorld::scheduled(TickList list, std::uint64_t index) {
     for (const auto& t : due) {
         if (list == TickList::block) lv.drained.erase({t.pos, t.block});
         root(list == TickList::block ? Phase::block_ticks : Phase::fluid_ticks, index++);
+        start_unit(unit::ScheduledTick{list, t});
         gameplay::run_scheduled_tick(*this, list, t);
     }
+    end_units();
 }
 
 void StrictWorld::update_levels(std::span<const gameplay::Ticket> before, bool arriving) {
@@ -539,8 +547,10 @@ void StrictWorld::random_ticks() {
         if (auto* r = bench::Resources::active) r->request({dimension(), pos}, r->random_columns);
 #endif
         root(Phase::random_ticks, index++);
+        start_unit(unit::RandomTicks{pos});
         gameplay::run_random_ticks(*this, pos, world().sections());
     }
+    end_units();
 }
 
 void StrictWorld::block_events() {
@@ -559,8 +569,10 @@ void StrictWorld::block_events() {
         if (index >= bundle().limits.max_block_events_per_tick) throw std::runtime_error("strict: block event capacity exceeded");
         lv.queued.erase(event);
         root(Phase::block_events, index++);
+        start_unit(unit::BlockEvent{event});
         gameplay::run_block_event(*this, event);
     }
+    end_units();
     lv.events.swap(waiting);
 }
 
@@ -600,6 +612,7 @@ void StrictWorld::tick_entities() {
         if (carried && lv.riders.contains(order[slot])) continue;
         take_turn(order, slot, return_ready);
     }
+    end_units();
 }
 
 void StrictWorld::take_turn(const std::vector<EntityId>& order, std::size_t slot, bool& return_ready) {
@@ -607,6 +620,7 @@ void StrictWorld::take_turn(const std::vector<EntityId>& order, std::size_t slot
     const auto id = order[slot];
     root(Phase::entities, id.value);
     const auto* e = lv.find(id);
+    if (e) start_unit(unit::Entity{id, e->uuid, e->kind, e->position});
     if (e && (gameplay::detail::transferring_item(*this, *e) || gameplay::detail::travel::departs(*this, id, false)))
         return change_level(id, return_ready);
     gameplay::detail::run_entity_turn(*this, id, {slot, header.started});
@@ -824,8 +838,10 @@ void StrictWorld::tick_block_entities() {
     for (const auto& [index, pos] : order) {
         if (!inside.contains(pos)) continue;
         root(Phase::block_entities, index);
+        start_unit(unit::BlockEntity{pos});
         gameplay::run_block_entity(*this, pos);
     }
+    end_units();
 }
 
 void StrictWorld::begin_tick(const ChangeFeed& changes) {
@@ -1067,9 +1083,11 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                 root(Phase::entities, 0);
                 if (gameplay::tick_avatars(*this, lv.players, pending->poses, header.weather.rain_visible(), skipped))
                     lv.random_order.reset();
+                end_units();
                 if (bundle().rules->id == contracts::portal_rules) {
                     const auto departed = std::erase_if(lv.players, [&](const auto& entry) {
                         const auto key = entry.first;
+                        player_turn(key);
                         auto& avatar = player(key).avatar.value();
                         auto trip = gameplay::detail::player_portal_turn(
                             *this, key, avatar, pending->poses.get(key).pose,
@@ -1103,6 +1121,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
                         }
                         return true;
                     });
+                    end_units();
                     if (departed) lv.random_order.reset();
                 }
             }
@@ -1114,6 +1133,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
             tick_block_entities();
         }
     }
+    end_units();
     gameplay::apply_ignitions(*this, pending->ignitions);
     if (!maps.empty()) {
         root(Phase::commands, 0);
