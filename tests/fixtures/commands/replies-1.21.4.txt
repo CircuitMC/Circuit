@@ -159,7 +159,7 @@
 < {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
 < {translate:"commands.kill.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.pig"},type:"minecraft:pig"}},insertion:U,translate:"entity.minecraft.pig"}]}
 . 25
-- execute as @e[type=pig] run kill @s
+> execute as @e[type=pig] run kill @s
 > setblock 9 -60 9 stone
 < {translate:"commands.setblock.success",with:[I;9,-60,9]}
 > setblock 9 -60 9 stone
