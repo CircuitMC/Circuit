@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "component_records.hpp"
 #include "component_schema.hpp"
 #include "block_item_data.hpp"
 #include "equippable.hpp"
@@ -783,6 +784,28 @@ std::optional<std::int64_t> whole(const nbt::Tag& t) {
 }
 } // namespace
 
+namespace {
+// Text inside another component: JSON in a string for 1.21.4.
+detail::TextForm text_form(std::int32_t protocol) {
+    if (protocol == 769) return {
+        [](const Tag& text) -> std::optional<Tag> {
+            std::string json;
+            if (!append_text_769(json, text) || nbt::to_modified_utf8(json).size() > 65535) return {};
+            return Tag::string(std::move(json));
+        },
+        [](const Tag& saved) -> std::optional<Tag> {
+            if (saved.type() != TagType::string) return {};
+            const auto json = Json::parse(saved.text());
+            return json ? parse_text_769(*json) : std::nullopt;
+        }};
+    const auto same = [](const Tag& text) -> std::optional<Tag> {
+        if (text.type() != TagType::string && text.type() != TagType::compound && text.type() != TagType::list) return {};
+        return text;
+    };
+    return {same, same};
+}
+} // namespace
+
 std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type, std::span<const std::byte> value,
                                                              const ComponentContext& ctx) const {
     const auto& s = schema_of(schema_);
@@ -897,6 +920,11 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
     if (type_name(type) == "equippable") {
         auto saved = detail::save_equippable(protocol(), value);
         if (!saved) return std::unexpected(name + ": invalid value");
+        return std::move(*saved);
+    }
+    if (detail::record_component(type_name(type))) {
+        auto saved = detail::save_record(protocol(), type_name(type), value, text_form(protocol()));
+        if (!saved) return std::unexpected(name + ": invalid or unsupported value");
         return std::move(*saved);
     }
     Reader r(value);
@@ -1163,6 +1191,11 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
     }
     if (type_name(type) == "equippable") {
         const auto encoded = detail::load_equippable(protocol(), value);
+        if (!encoded) return bad();
+        return canonical_value(type, *encoded, ctx);
+    }
+    if (detail::record_component(type_name(type))) {
+        const auto encoded = detail::load_record(protocol(), type_name(type), value, text_form(protocol()));
         if (!encoded) return bad();
         return canonical_value(type, *encoded, ctx);
     }
