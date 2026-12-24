@@ -115,13 +115,19 @@ CIRCUIT_TEST("a falling offspring still needs an owned column and a valid birth 
             change(invalid.state.level(ow));
             require(!saving_format(invalid), "out of profile");
         };
-        reject([](auto& l) { l.entities.at(1).position.y = -65; });
-        reject([](auto& l) { l.entities.front().position.y = -65; });
-        // Both official servers let a calf fly over the build limit. The
-        // height of any other creature is the bound.
+        const auto keep = [&](auto change) {
+            auto moved = c;
+            change(moved.state.level(ow));
+            require(storage::decode_checkpoint(storage::encode_checkpoint(moved)) == moved, "kept below the floor");
+        };
+        // Both official servers keep creatures of every kind beyond the build
+        // limits, and those that stand there on a shulker or a boat, or that
+        // a command moved there without AI, keep their ground flag.
+        keep([](auto& l) { l.entities.at(1).position.y = -65; });
+        keep([](auto& l) { l.entities.front().position.y = -65; });
+        keep([](auto& l) { l.entities.back().on_ground = true; });
         reject([](auto& l) { l.entities.back().position.y = 4416; });
         reject([](auto& l) { l.entities.back().position.y = -131137; });
-        reject([](auto& l) { l.entities.back().on_ground = true; });
         reject([](auto& l) { l.entities.back().position.x = 16; });
         e.position.y = -64;
         require(saving_format(c).has_value(), "exact floor is still in the world");
