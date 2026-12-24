@@ -151,6 +151,18 @@ struct ImportResult {
 // Reads the world at `source`. Fails for a world of another DataVersion, a
 // malformed file, or (with the reject policy) unsupported content; the error
 // then names the content kinds.
+// One entity outside any world, in the form of the entity files: its "Pos"
+// and "UUID" included. A field that Circuit cannot keep is an error. A
+// vehicle comes first in its group and is written with its passengers.
+std::expected<gameplay::Entity, std::string> read_entity(const contracts::VersionBundle& bundle,
+                                                         const std::optional<protocol::ComponentContext>& components,
+                                                         contracts::DimensionId level, protocol::nbt::Tag saved,
+                                                         std::uint64_t now = 0);
+std::expected<protocol::nbt::Tag, std::string> write_entity(const contracts::VersionBundle& bundle,
+                                                            const std::optional<protocol::ComponentContext>& components,
+                                                            contracts::DimensionId level,
+                                                            const std::vector<const gameplay::Entity*>& group);
+
 std::expected<ImportResult, std::string> import_world(const std::filesystem::path& source, const contracts::VersionBundle& bundle,
                                                       const ImportOptions& options = {});
 
