@@ -120,6 +120,9 @@ public:
     [[nodiscard]] bool crystal_source(const contracts::TraceRecord& source) const;
     [[nodiscard]] int crystal_number(net::ConnId id) const;
     void finish_crystal() { crystal_.reset(); }
+    // Primed TNT leaves its viewers before the wounds that name it.
+    void spend(Target target);
+    [[nodiscard]] std::int32_t blast_number(net::ConnId id, Target target) const;
     [[nodiscard]] entity::Uuid creeper_identity(net::ConnId, Target) const;
     void ignite_creeper(Target, net::Outbox&, std::size_t& staged);
     void animal_event(Target target, net::Outbox& out, std::size_t& staged, std::int8_t status,
@@ -384,6 +387,7 @@ private:
         std::map<net::ConnId, std::int32_t> viewers{};
     };
     std::optional<CrystalBlast> crystal_{};
+    std::pair<Target, std::map<net::ConnId, std::int32_t>> spent_{}; // the last TNT that went off
     std::map<Target, std::int32_t> shared_numbers_;
     std::map<Slot, Observer> observers_;
     // Also track out-of-range candidates in sent columns. A camera change

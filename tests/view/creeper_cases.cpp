@@ -2,10 +2,12 @@
 #include "avatar_fixture.hpp"
 #include "../../src/view/projectile_summon.hpp"
 #include "../support/engine_under_test.hpp"
+#include "../support/scenario.hpp"
 #include "../../src/view/creeper_summon.hpp"
 #include <circuit/contracts/creeper_event.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <algorithm>
+#include <set>
 
 namespace circuit::test::avatar {
 namespace {
@@ -429,6 +431,49 @@ CIRCUIT_TEST("creeper blast holds the source through damage and delivers the zer
             }), "an explosion does not play the direct attack animation");
         }
         require(h.engine->player(player)->avatar->living.health == 19, "one health point at the inclusive radius");
+    }
+}
+
+CIRCUIT_TEST("primed TNT is named by the wounds of a player and a creature before its blast") {
+    using namespace gameplay;
+    for (auto version : versions) {
+        Ignition h(version);
+        h.equip({items::flint_and_steel, 1});
+        const auto types = std::vector{h.packet("add_entity"), h.packet("damage_event"), h.packet("explode"),
+                                       h.packet("remove_entities")};
+        h.tick({SetBlock{{5, 0, 0}, registry_block("tnt").raw(), std::nullopt}});
+        h.drain();
+        h.tick({SetBlock{{6, 0, 0}, BlockState::of(BlockType::redstone_block).raw(), std::nullopt}});
+        std::vector<Bytes> own, other;
+        for (int turn = 0; turn < 90; ++turn) {
+            h.tick();
+            for (auto& frame : h.selected(types)) own.push_back(std::move(frame));
+            for (auto& frame : h.selected(h.observer, h.cursor, types)) other.push_back(std::move(frame));
+        }
+        for (const bool peer : {false, true}) {
+            const auto& frames = peer ? other : own;
+            int bomb{}, step{};
+            std::set<int> wounded;
+            for (const auto& frame : frames) {
+                auto open = protocol::open_packet(frame).value();
+                auto& r = open.fields;
+                if (open.id == types[0] && !bomb) bomb = r.varint().value();
+                else if (open.id == types[1]) {
+                    require(wounded.insert(r.varint().value()).second, "one wound each");
+                    const int type = r.varint().value(), author = r.varint().value(), body = r.varint().value();
+                    require(author == 0 && body == bomb + 1,
+                            std::format("no author, but the body of the TNT: type {}, {} and {} for {}", type, author, body, bomb));
+                    require(step == 0, "wounds come before the blast");
+                } else if (open.id == types[2]) {
+                    require(step == 0 && r.f64().value() > 4., "one blast at the TNT");
+                    step = 1;
+                }
+            }
+            require(bomb && step == 1 && wounded.size() == 3 && wounded.contains(h.actor) &&
+                    wounded.contains(peer ? h.witness : h.body), "both players and the creeper are wounded");
+            require(std::ranges::contains(frames, h.wire.remove_entities({bomb})), "the TNT is gone");
+        }
+        require(h.engine->player(player)->avatar->living.health < 20.f, "the player is hurt");
     }
 }
 

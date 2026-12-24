@@ -74,7 +74,7 @@ void EntityView::animal_hit(Target target, const TraceRecord* direct, Tick tick,
             network_id(peer, {target.first, {direct->a}}).value_or(-1) :
             direct && shooter && (direct->a || direct->b) ? shooter(peer, {direct->a, direct->b}).value_or(-1) : -1;
         const auto source = direct && direct->kind == TraceKind::fang_strike && !direct->a ? -1 :
-                            cart ? network_id(peer, {target.first, {direct->a}}).value_or(-1) :
+                            cart ? blast_number(peer, {target.first, {direct->a}}) :
             crystal ? crystal_number(peer) : melee || contact || blast ? cause :
             direct ? network_id(peer, {target.first, {direct->c}}).value_or(-1) : -1;
         const bool self = ball && direct->kind == TraceKind::fireball_source && !direct->a;
@@ -588,7 +588,7 @@ void Sessions::direct_hit(const runtime::Engine& engine, std::span<const TraceRe
         audience([&](auto id, int n) {
             // Resolve each end independently before the ordered removal.
             const auto direct = anonymous ? -1 : crystal ? view_.crystal_number(id) :
-                                view_.network_id(id, source_id).value_or(-1);
+                                cart ? view_.blast_number(id, source_id) : view_.network_id(id, source_id).value_or(-1);
             const auto cause = source.kind == fireball_source && !source.a ? direct :
                 mob_shot ? view_.network_id(id, {level_id, {source.a}}).value_or(-1) :
                 source.kind == cart_blast_source && source.b ? view_.network_id(id, {level_id, {source.b}}).value_or(-1) :
