@@ -3,6 +3,7 @@
 #include "nested_fixture.hpp"
 #include "../../src/server/anvil_nested.hpp"
 #include <circuit/server/anvil.hpp>
+#include <algorithm>
 #include <iterator>
 
 namespace {
@@ -144,10 +145,15 @@ CIRCUIT_TEST("Anvil preserves extended charge lists, loose counts and instant ar
         require(block && block->slots == block_entity_at(state, origin)->slots, "restored charge bytes and explicit removal");
         std::vector<ItemStack> children(4095, items.parse("arrow"));
         children[0] = items.inside("bundle", "bundle_contents", {items.parse("arrow"), items.parse("stone")});
-        const auto failed = anvil::export_world(chest({items.inside("crossbow", "charged_projectiles", children)}),
+        const auto excess = anvil::export_world(chest({items.inside("crossbow", "charged_projectiles", children)}),
                                                 bundle, dir.root / "excess", {.expected_entity_namespace = space});
-        require(!failed && failed.error().contains("slot limit") && !fixture::fs::exists(dir.root / "excess"),
-                "all charge children and descendants share the budget before output");
+        require(excess && std::ranges::any_of(excess->notes, [](const auto& note) {
+                    return note.contains("block 0 0 0, slot 0") && note.contains("minecraft:bundle_contents") && note.contains("slot limit");
+                }), "the descendant past the shared budget is named");
+        const auto rest = anvil::import_world(dir.root / "excess", bundle, {.entity_namespace = space});
+        children[0] = items.parse("bundle");
+        require(rest && block_entity_at(rest->state, origin)->slots[0] == items.inside("crossbow", "charged_projectiles", children),
+                "only the contents past the shared budget are left out");
     }
 }
 
@@ -634,10 +640,16 @@ CIRCUIT_TEST("nested item limits count sparse gaps and bytes across siblings and
         const auto* block = block_entity_at(back->state, origin);
         require(block && block->slots == block_entity_at(state, origin)->slots, "exact aggregate slot limit");
         children.back() = indexed(241);
-        const auto invalid = dir.root / "oversized";
-        const auto failed = anvil::export_world(chest({items.inside("stone", "bundle_contents", children)}), bundle,
-                                                invalid, {.expected_entity_namespace = space});
-        require(!failed && failed.error().contains("slot limit") && !fixture::fs::exists(invalid), "one excess slot is rejected");
+        const auto oversized = dir.root / "oversized";
+        const auto excess = anvil::export_world(chest({items.inside("stone", "bundle_contents", children)}), bundle,
+                                                oversized, {.expected_entity_namespace = space});
+        require(excess && std::ranges::any_of(excess->notes, [](const auto& note) {
+                    return note.contains("block 0 0 0, slot 0") && note.contains("minecraft:container") && note.contains("slot limit");
+                }), "the container with one excess slot is named");
+        const auto rest = anvil::import_world(oversized, bundle, {.entity_namespace = space});
+        children.back() = items.parse("shulker_box");
+        require(rest && block_entity_at(rest->state, origin)->slots[0] == items.inside("stone", "bundle_contents", children),
+                "only the contents past the slot limit are left out");
 
         const nested::Stacks stacks{items.tables, items.codec, items.context};
         const auto data = items.codec.type_id("custom_data").value();
@@ -687,8 +699,14 @@ CIRCUIT_TEST("Anvil dense item components allow counts above the ordinary item l
         const auto* block = block_entity_at(back->state, origin);
         require(block && block->slots == block_entity_at(state, origin)->slots, "all three counts preserved");
         const auto bad = chest({items.inside("stone", "container", {oversized})});
-        require(!anvil::export_world(bad, bundle, dir.root / "indexed", {.expected_entity_namespace = space}),
-                "indexed container still checks the item limit");
+        const auto trimmed = anvil::export_world(bad, bundle, dir.root / "indexed", {.expected_entity_namespace = space});
+        require(trimmed && std::ranges::any_of(trimmed->notes, [](const auto& note) {
+                    return note.contains("block 0 0 0, slot 0") && note.contains("1 of 65 items");
+                }), "indexed container still checks the item limit");
+        const auto rest = anvil::import_world(dir.root / "indexed", bundle, {.entity_namespace = space});
+        oversized.count = 64;
+        require(rest && block_entity_at(rest->state, origin)->slots[0] == items.inside("stone", "container", {oversized}),
+                "a full stack is kept");
     }
 }
 

@@ -6,6 +6,7 @@ namespace circuit::view {
 // Supply an accepted movement notification between two publications.
 // This does not implement a movement command or teleport the game avatar.
 struct SessionViewProbe {
+    static const auto& books(const Sessions& sessions) { return sessions.books_; }
     static bool notify(Sessions& sessions, net::ConnId id, contracts::DimensionId dimension, contracts::Vec3 position) {
         auto it = sessions.players_.find(id);
         return it != sessions.players_.end() && sessions.relocate_camera(it->second, position, dimension);

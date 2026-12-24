@@ -788,6 +788,13 @@ private:
     std::array<std::vector<std::optional<std::size_t>>, 4> displays_;
     std::map<std::size_t, std::pair<std::uint8_t, std::uint32_t>> rules_;
     std::map<protocol::Uuid, server::PlayerBook> books_;
+    // Books of players who left, as the simulation will hold them once every
+    // admitted change is committed. The entry of `books_` goes then, and is
+    // read back from there on a return. After `looks` ticks it stays instead.
+    struct ParkedBook { contracts::Knowledge saved; std::uint8_t looks{200}; };
+    std::map<protocol::Uuid, ParkedBook> parked_books_;
+    void park_book(const protocol::Uuid&);
+    void drop_saved_books(const runtime::Engine&);
     void broadcast(const net::Bytes& packet, net::Outbox& out) const;
     std::map<std::string, std::int32_t> game_rules_;
     // The world border at the present moment (world_border.cpp). The engine
