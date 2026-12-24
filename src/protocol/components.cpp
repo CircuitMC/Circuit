@@ -129,8 +129,7 @@ public:
             if (!t || t->type() == nbt::TagType::end) return fail("invalid NBT");
             if (entity_component(component) && !entity_fields(component, *t)) return fail("invalid entity data");
             if (component == "bees" && t->type() != nbt::TagType::compound) return fail("invalid bee data");
-            nbt::write_network(w, canonical(*t));
-            return true;
+            return admitted(w, *t, component);
         }
         case SchemaOp::optional_nbt_: {
             const auto rest = r.rest();
@@ -142,8 +141,7 @@ public:
             }
             const auto t = tag(r);
             if (!t) return fail("invalid NBT");
-            nbt::write_network(w, canonical(*t));
-            return true;
+            return admitted(w, *t, component);
         }
         case SchemaOp::option_: {
             const auto present = r.u8();
@@ -265,6 +263,18 @@ public:
         case SchemaOp::ref_: return node(r, w, n.a, component);
         }
         return fail("unknown schema node");
+    }
+
+    // Text has its own fields in the schema or is the whole component.
+    bool admitted(Writer& w, const nbt::Tag& tag, std::string_view component) {
+        const bool text = field_.empty() ? component == "custom_name" || component == "item_name" || component == "lore"
+            : std::ranges::contains(std::array<std::string_view, 6>{"description", "title", "author", "content", "filteredContent", "component"}, field_);
+        if (ctx_.admit && (text || !component.empty())) {
+            const auto kept = ctx_.admit(text ? std::string_view{} : component, tag);
+            if (!kept) return fail(text ? "invalid text" : "invalid data");
+            nbt::write_network(w, canonical(*kept));
+        } else nbt::write_network(w, canonical(tag));
+        return true;
     }
 
     // One component value of `type`.
