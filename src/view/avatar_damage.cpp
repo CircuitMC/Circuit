@@ -59,7 +59,9 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out, co
     const TraceRecord* pearl{};
     const bool projectiles = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
     bool melee{}, splash{}, rocket{};
-    for (const auto& e : trace) {
+    std::size_t next{};
+    for (const auto& e : trace) try {
+        ++next;
         using enum TraceKind;
         if (!frozen && prefix_ && e.key.phase == Phase::commands && prefix_->avatar_roots.contains(e.key.root))
             continue;
@@ -326,6 +328,9 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out, co
                 tick.lethal |= bool(e.c & strike::killed);
             }
         }
+    } catch (const std::exception& error) {
+        if (!recover(error, "the events of players", trace, next - 1)) throw;
+        stale(std::span{trace}.subspan(next - 1, 1));
     }
     if (!frozen) reports_.clear();
 }

@@ -5,6 +5,7 @@
 #include "entities.hpp"
 #include "../server/function_reply.hpp"
 #include "limits.hpp"
+#include "recovery.hpp"
 #include "../server/score_command.hpp"
 #include "../server/score_projection.hpp"
 #include <circuit/gameplay/attributes.hpp>
@@ -103,6 +104,11 @@ public:
         std::array<net::Frame, 5> permission_trees{};
         std::array<std::shared_ptr<const CommandHelp>, 5> permission_help{};
         std::function<bool(net::ConnId, std::string_view)> control_request{};
+        // Set by a server that has to keep running. A mismatch between the
+        // records of a turn and what their presentation expects is reported
+        // here, once per kind, and the affected clients get the current
+        // state. Without it the mismatch is thrown, as tests need it.
+        std::function<void(std::string_view)> presentation_fault{};
     };
 
     struct Ticking {
@@ -429,6 +435,9 @@ private:
         Clock::time_point sent;
         Clock::time_point active{};
         contracts::Statistics sent_statistics{};
+        // Columns to send again, once a mismatch made this view unreliable.
+        std::optional<std::set<contracts::ChunkKey>> stale{};
+        std::uint64_t refreshed{};
         bool portal_effect{}, transfer_slot{}, dismount{};
         std::optional<protocol::Uuid> dragon_bar{};
         float dragon_progress{};
@@ -767,6 +776,20 @@ private:
     using CageUpdates = std::map<std::pair<contracts::DimensionId, contracts::BlockPos>, CageUpdate>;
     static void short_pulses(const runtime::Engine&, std::span<PistonAction>);
     void hand_window(net::ConnId, Client&, net::Outbox&);
+    void present(const runtime::Engine& engine, net::Outbox& out, const Observe& observe);
+    // True if the error is a mismatch that this host recovers from. Reports
+    // the first of its kind and closes the bundles that were left open.
+    bool recover(const std::exception& e, std::string_view stage,
+                 std::span<const contracts::TraceRecord> events = {}, std::size_t at = 0);
+    void report_fault(std::string_view what, std::string_view stage, std::span<const contracts::TraceRecord> events = {},
+                      std::size_t at = 0);
+    void stale(std::span<const contracts::TraceRecord> events);
+    void stale(net::ConnId id);
+    void settle(const contracts::TraceRecord& verdict);
+    void refresh_stale(net::Outbox& out);
+    recovery::Bundles* bundles_{}; // during a recoverable publish()
+    std::set<std::string> faults_;
+    std::uint64_t publications_{};
     void ordered(const runtime::Engine& engine, net::Outbox& out, const Observe& observe, PickupRemovals& after_slots,
                  std::span<const PistonAction> pistons, const CageUpdates& cages,
                  const EntityView::Shooter& shooter, std::vector<EntityView::ShotUpdate>& volley,
@@ -1105,6 +1128,20 @@ private:
         std::size_t storage_bytes{};
     };
     std::optional<CommittedPrefix> prefix_;
+    // What the checks of a receipt derive from its records.
+    struct PrefixImages {
+        std::vector<FrozenNotice> notices{};
+        std::map<EntityView::Target, gameplay::Entity> spawned{};
+        std::set<EntityView::Target> captured{};
+        std::set<std::uint64_t> spin_roots{}, fish_roots{}, fishing_roots{}, block_use_roots{}, avatar_roots{};
+        std::map<CommittedPrefix::Cell, runtime::ChangeFeed::Block> blocks{};
+        std::map<CommittedPrefix::Cell, contracts::PassiveSpawner> cages{};
+        std::map<EntityView::Target, EntityView::FrozenContact> contacts{};
+        CoatChanges dyes{};
+    };
+    [[nodiscard]] PrefixImages check_prefix(std::span<const contracts::Command>, const runtime::CommandPrefix&) const;
+    [[nodiscard]] PrefixImages bare_prefix(const runtime::CommandPrefix&) const;
+    void store_prefix(std::span<const contracts::Command>, const runtime::CommandPrefix&, PrefixImages);
     [[nodiscard]] std::optional<gameplay::PlayerInventory> inventory_at(const runtime::Engine& engine,
                                                                        contracts::PlayerKey key) const;
     [[nodiscard]] bool published_slot(const Client&, std::size_t index, const contracts::TraceRecord&) const;

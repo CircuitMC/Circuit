@@ -36,6 +36,7 @@ public:
     // the environmental packets, ahead of this tick's normal publish.
     void send_center(net::ConnId id, net::Outbox& out);
     void resend(net::ConnId id);
+    void resend(net::ConnId id, contracts::ChunkKey key);
     void leave(net::ConnId id);
 
     // Initial entity candidates come from exactly the snapshots sent to

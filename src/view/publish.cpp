@@ -1144,6 +1144,20 @@ void Sessions::publish_messages(const runtime::BlockEffects& commands, net::Outb
 }
 
 void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Observe& observe) {
+    if (!config_.presentation_fault) return present(engine, out, observe);
+    recovery::Bundles bundles(out, protocol::Writer().varint(wire_.ids().id(
+        protocol::State::play, protocol::Bound::clientbound, "bundle_delimiter")).take());
+    bundles_ = &bundles;
+    const auto done = std::unique_ptr<recovery::Bundles*, void (*)(recovery::Bundles**)>(
+        &bundles_, [](recovery::Bundles** current) { *current = nullptr; });
+    try {
+        present(recovery::Reads(engine), bundles, observe);
+    } catch (const recovery::EngineFailure& failure) {
+        std::rethrow_exception(failure.cause);
+    }
+}
+
+void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Observe& observe) {
     const bool advanced = published_ != engine.time();
     const bool paused = ticking_.frozen && (!ticking_.steps || (advanced && ticking_.steps == 1));
     if (advanced && prefix_) {
@@ -1265,7 +1279,7 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (prefix_ && prefix_->pending) {
                 std::size_t staged{};
                 std::vector<EntityView::BirthUpdate> items;
-                for (const auto& notice : prefix_->notices) {
+                for (const auto& notice : prefix_->notices) try {
                     if (const auto* animal = std::get_if<AnimalNotice>(&notice)) {
                         if (animal->dyer) dye_sound({level, animal->target}, *animal->dyer, out, staged);
                         else view_.love_started({level, animal->target}, out, staged);
@@ -1344,13 +1358,18 @@ void Sessions::publish(const runtime::Engine& engine, net::Outbox& out, const Ob
                         view_.announce(level, prefix_->snapshot.spawned.at(drop.target), out, true, &items);
                         bundle_feedback(drop.feedback, true, out);
                     }
+                } catch (const std::exception& e) {
+                    if (!recover(e, "a frozen action")) throw;
+                    for (const auto& [id, _] : clients_) stale(id);
                 }
                 view_.finish_births(items, out);
                 frozen_vitals(out);
             }
+            refresh_stale(out);
             return;
         }
         ordered(engine, out, observe, after_slots, pistons, cages, shooter, volley, released);
+        refresh_stale(out);
         if (paused && !pastures_.empty()) publish_pastures(engine, out);
         // The arm animation follows the interaction it accompanies, and
         // precedes the next velocity update regardless of client order.
