@@ -397,11 +397,14 @@ CIRCUIT_TEST("a trident with Channeling names those its lightning struck") {
     }
 }
 
-CIRCUIT_TEST("shears that take a saddle fire their trigger") {
-    const Probes probes(V{{"saddle", {"player_sheared_equipment", R"({"item":{"items":"minecraft:saddle"},"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"type":"minecraft:horse"}}]})"}}});
+CIRCUIT_TEST("shears take the armor off a horse before its saddle and fire their trigger") {
+    const Probes probes(V{
+        {"saddle", {"player_sheared_equipment", R"({"item":{"items":"minecraft:saddle"},"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"type":"minecraft:horse"}}]})"}},
+        {"armor", {"player_sheared_equipment", R"({"item":{"items":"minecraft:iron_horse_armor"}})"}},
+    });
     auto t = Trial::open("java-1.21.8", probes);
     if (!t) return;
-    t->run(R"(summon horse 1 0 3 {NoAI:1b,Tame:1b,equipment:{saddle:{id:"minecraft:saddle",count:1}}})");
+    t->run(R"(summon horse 1 0 3 {NoAI:1b,Tame:1b,equipment:{saddle:{id:"minecraft:saddle",count:1},body:{id:"minecraft:iron_horse_armor",count:1}}})");
     t->run("item replace entity @s weapon.mainhand with minecraft:shears");
     const auto spawned = t->h->selected({t->h->packet("add_entity")});
     require(!spawned.empty(), "the horse is seen");
@@ -412,10 +415,12 @@ CIRCUIT_TEST("shears that take a saddle fire their trigger") {
     };
     t->sneak(true);
     touch(true);
-    require(!t->has("saddle"), "not while sneaking");
+    require(!t->has("saddle") && !t->has("armor"), "not while sneaking");
     t->sneak(false);
     touch(false);
-    require(t->has("saddle"), "the saddle came off");
+    require(t->has("armor") && !t->has("saddle"), "the armor comes off first");
+    touch(false);
+    require(t->has("saddle"), "then the saddle");
 }
 
 } // namespace

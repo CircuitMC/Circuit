@@ -934,6 +934,8 @@ enum class TraceKind : std::uint16_t {
     // type (gameplay::Harm) and from bit 8 the attacking entity's ID, b/c =
     // the UUID of the attacker or zero.
     command_wound = 721,
+    // Shears took the armor off a horse; the fields of saddle_shear.
+    armor_shear = 725,
 };
 
 // In the low word of animal_arrow_sound.c only a magic or environment

@@ -75,16 +75,20 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
     if (const auto* cut = contracts::get_if<PlayerUseAnimal>(&command.body)) {
         if (bundle_.protocol != 772 || cut->sneaking || events.empty() || events.front().kind != mount_equipment ||
             events.front().a != cut->target.value || events.front().b > 1 || events.front().c) invalid_cart();
-        const bool harness = events.front().b == 1;
-        if (harness) updates[{level, cut->target}].vehicle = Kind::happy_ghast;
+        const bool worn = events.front().b == 1;
+        std::optional<contracts::TraceKind> heard;
         events = events.subspan(1);
-        if (!events.empty() && events.front().kind == (harness ? ghast_shear : saddle_shear)) {
+        if (!events.empty() && (worn ? events.front().kind == ghast_shear || events.front().kind == armor_shear :
+                                       events.front().kind == saddle_shear)) {
             if (events.front().a != cut->target.value) invalid_cart();
+            heard = events.front().kind;
             events = events.subspan(1);
         }
         const auto& drop = spawn(Kind::item);
-        if ((harness ? !gameplay::detail::mounts::harness(drop.item().stack.item) :
-                       drop.item().stack.item != gameplay::items::saddle) || drop.item().stack.count != 1 ||
+        const bool harness = worn && gameplay::detail::mounts::harness(drop.item().stack.item);
+        if (worn) updates[{level, cut->target}].vehicle = harness ? Kind::happy_ghast : Kind::horse;
+        if ((heard && worn && (*heard == ghast_shear) != harness) ||
+            (!worn && drop.item().stack.item != gameplay::items::saddle) || drop.item().stack.count != 1 ||
             drop.item().pickup_delay != 10 || events.size() > 1) invalid_cart();
         if (!events.empty() && (events.front().kind != player_slot_changed ||
             PlayerKey{events.front().a, events.front().b} != cut->player)) invalid_cart();

@@ -240,19 +240,22 @@ Plan use(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& e, std::uint8
             return nourish(ctx, e, c.player, slot, creative, *food, tame);
         if (hoglin) return std::unexpected(ErrorCode::not_usable);
     }
+    // A horse gives up its armor before its saddle.
+    const bool armored = e.kind == EntityKind::horse && !equipped(e, 1).empty();
     if (ctx.bundle().protocol == 772 && hand.item == items::shears && !c.sneaking &&
-        passengers(e)[0] == PlayerKey{} && (flying ? harness(equipped(e, 1).item) : !equipped(e, 0).empty())) {
+        passengers(e)[0] == PlayerKey{} && (flying ? harness(equipped(e, 1).item) : armored || !equipped(e, 0).empty())) {
+        const unsigned part = flying || armored ? 1 : 0;
         auto position = e.position;
         position.y += pig ? .9f - .03125 : e.kind == EntityKind::horse ? ground_body(e).height - .15625 : ground_body(e).height;
         if (!ctx.final_ids() || !ctx.can_spawn_linked(1) || !entity_level(ctx, position.y))
             return std::unexpected(ErrorCode::not_usable);
-        return [&ctx, c, slot, creative, position, flying] {
+        return [&ctx, c, slot, creative, position, flying, part] {
             auto& body = *ctx.entity(c.target);
-            const auto removed = equipped(body, flying ? 1 : 0);
-            equip(ctx, body, flying ? 1 : 0, {});
+            const auto removed = equipped(body, part);
+            equip(ctx, body, part, {});
             if (flying) body.mob().persistent = true;
             if (body.kind == EntityKind::pig ? !body.animal().pig.read().silent : !body.mob().silent)
-                projectile_sound(ctx, flying ? TraceKind::ghast_shear : TraceKind::saddle_shear, body.id, body.position, 1.f);
+                projectile_sound(ctx, flying ? TraceKind::ghast_shear : part ? TraceKind::armor_shear : TraceKind::saddle_shear, body.id, body.position, 1.f);
             const auto x = ctx.random_double() * .2 - .1;
             const auto z = ctx.random_double() * .2 - .1;
             spawn_dropped(ctx, block_of(position), position, {x, .2, z}, removed, 10);
