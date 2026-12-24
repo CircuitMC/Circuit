@@ -29,14 +29,19 @@ CIRCUIT_TEST("Anvil keeps structure blocks, jigsaw blocks and the structures of 
         j.name = "t:me"; j.target = "t:in"; j.pool = "t:next"; j.final_state = "nope"; j.selection = 3; j.placement = -4; j.rollable = false;
         const auto add = [&](BlockPos pos, BlockState state, ed::Record record, std::uint64_t order) {
             level.blocks.emplace_back(pos, state.raw());
-            BlockEntity box{BlockType::other};
+            BlockEntity box{};
+            box.kind = BlockType::other;
             box.editor = std::move(record);
             box.order = order;
             level.block_entities.emplace_back(pos, std::move(box));
         };
         add({3, 70, 3}, editor_cell::with_mode(s.mode), ed::Record(s), 0);
         add({7, 70, 3}, registry_block("jigsaw"), ed::Record(j), 1);
-        const ed::Template t{.size = {1, 1, 1}, .author = "?", .palettes = {{blocks::stone().raw()}}, .cells = {{0, 0, 0, 0}}};
+        ed::Template t;
+        t.size = {1, 1, 1};
+        t.author = "?";
+        t.palettes = {{blocks::stone().raw()}};
+        t.cells = {{0, 0, 0, 0}};
         require(world.templates.store("t:one", std::make_shared<const ed::Template>(t)), "a structure");
         fixture::Directory dir;
         const auto path = dir.root / "core";

@@ -38,7 +38,7 @@ struct Pieces final : WorldGenerator {
     Result jigsaw(DimensionId, const JigsawRequest& request, const GenerationWindow&, LevelRandom&) const override {
         asked.push_back(request);
         if (request.pool == "t:nope") return {};
-        Decoration out;
+        GeneratedPlacement out;
         out.blocks.push_back({request.pos, blocks::stone(), {}});
         return out;
     }
@@ -216,7 +216,9 @@ CIRCUIT_TEST("a partial integrity keeps the recorded blocks") {
         Sample{.5f, 5, "ab1b1a399241b1fe99c05f0a82b80eef71e4bd5e129f30930f3063099637ecbc5b2ba132baf107539bd30eb16c05a278fbdc1b0613d5ce39e8d4456ed2b59829"},
         Sample{.9f, 12345, "f9ffffdff7febff9ebbdefebfffffbeef6fd9ffffffeffbf7ffefffffff7d7f7fbffbbfdbffffb67bdffff7fdffdffefffffffff7bdfdfffffffdfffdffbffff"},
         Sample{.5f, -1, "6322eab3e5fb1ae03d66057d5fefd5fa50d60105ef0ee46d9fec14d043bc3c03d3aa614f98832f34b3f711167903e844dde9da079dd699969b895181b0d2c6e7"}};
-    ed::Template cube{.size = {8, 8, 8}, .palettes = {{blocks::stone().raw()}}};
+    ed::Template cube;
+    cube.size = {8, 8, 8};
+    cube.palettes = {{blocks::stone().raw()}};
     for (std::uint16_t y = 0; y < 8; ++y) for (std::uint16_t x = 0; x < 8; ++x) for (std::uint16_t z = 0; z < 8; ++z) cube.cells.push_back({x, y, z});
     const auto handle = std::make_shared<const ed::Template>(cube);
     for (const auto id : versions)
@@ -310,10 +312,14 @@ CIRCUIT_TEST("a player in creative mode places both blocks") {
 
 CIRCUIT_TEST("structure files keep a structure and stay below the world") {
     namespace fs = std::filesystem;
-    const auto root = fs::temp_directory_path() / std::format("circuit-editor-{}", static_cast<const void*>(&root));
+    const live::Directory dir;
+    const auto& root = dir.path;
     for (const auto id : versions) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
-        ed::Template t{.size = {2, 1, 1}, .palettes = {{blocks::stone().raw(), blocks::air().raw()}}, .cells = {{0, 0, 0, 0}, {1, 0, 0, 1}}};
+        ed::Template t;
+        t.size = {2, 1, 1};
+        t.palettes = {{blocks::stone().raw(), blocks::air().raw()}};
+        t.cells = {{0, 0, 0, 0}, {1, 0, 0, 1}};
         require(host::store_template_file(bundle, root, "t:a/b", t).has_value(), "written");
         const auto back = host::find_template_file(bundle, root, "t:a/b");
         require(back && *back && (**back).size == t.size && (**back).palettes == t.palettes && (**back).cells == t.cells, "read again");
@@ -323,7 +329,7 @@ CIRCUIT_TEST("structure files keep a structure and stay below the world") {
         require(library.find("t:a/b") && notes.empty(), "found in the world");
         for (const auto bad : {"t:../x", "t:a/../../x", "../t:x", "..:x", "t:/x", "t:a//b", "t:"})
             require(!host::template_path(root, bad), "no way out of the directory");
-        fs::remove_all(root);
+        fs::remove_all(root / "generated");
     }
 }
 
