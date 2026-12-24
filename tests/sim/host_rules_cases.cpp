@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// What an operator sets for the whole world in server.properties.
+#include "saved_fixture.hpp"
+#include "transit.hpp"
+#include <circuit/contracts/replay.hpp>
+#include <circuit/gameplay/damage.hpp>
+
+namespace circuit::test {
+namespace {
+using namespace circuit::test::saved;
+constexpr auto top = DimensionId::overworld;
+constexpr PlayerKey alice{1, 5}, bob{1, 6};
+
+const PlayerAvatar& body(const WorldDump& state, PlayerKey key) {
+    const auto it = std::ranges::find(state.players, key, &PlayerInventory::player);
+    require(it != state.players.end() && it->avatar.has_value(), "the player exists");
+    return *it->avatar;
+}
+SetHostRules rules(HostRules r) { return {r}; }
+// Alice at one end, Bob two blocks away, on a stone floor.
+std::vector<CommandBody> duel() {
+    std::vector<CommandBody> out{SetGameRule{"randomTickSpeed", 0}, SetDifficulty{2}};
+    for (int x = 2; x <= 13; ++x) for (int z = 2; z <= 13; ++z) out.push_back(place({x, 63, z}, blocks::stone()));
+    for (auto [key, z] : {std::pair{alice, 4.5}, std::pair{bob, 6.5}}) {
+        out.push_back(PlayerPresence{key, {8.5, 64, z}});
+        out.push_back(PlayerMode{key, 0});
+    }
+    return out;
+}
+
+CIRCUIT_TEST("without pvp a player's blow changes nothing on another player") {
+    for (auto game : games) for (const bool pvp : {true, false}) {
+        Host w(game, top);
+        w.saved_step(duel());
+        w.saved_step({rules({.pvp = pvp})});
+        const auto after = w.saved_step({PlayerAttack{alice, bob, 100}});
+        require((body(after, bob).living.health < 20) == pvp, "the wound follows the setting");
+        if (!pvp) require(of_kind(w.strict->events(), TraceKind::player_hurt).empty(), "and nobody is pushed");
+        const auto hurt = w.saved_step({PlayerHurt{bob, 4, static_cast<std::uint8_t>(Harm::generic)}});
+        require(body(hurt, bob).living.health < body(after, bob).living.health || pvp, "other harm still counts");
+    }
+}
+
+CIRCUIT_TEST("a closed Nether keeps players and entities at their portal until it opens") {
+    using namespace circuit::test::transit;
+    for (auto game : games) {
+        Transit w(game);
+        constexpr Opening door{{8, 64, 8}, Direction::east, 2, 3};
+        w.advance(w.admit({SetHostRules{{.nether = false}}, SetGameRule{"playersNetherPortalDefaultDelay", 2}}));
+        ignite(w, surface, door, 2);
+        ignite(w, lower, {{1, 64, 1}, Direction::east, 2, 3}, 3);
+        w.advance(w.admit({PlayerPresence{alice, {8.9, 64, 8.5}}, PlayerMode{alice, 0},
+                           SpawnItem{{9.1, 64.2, 8.5}, {}, {items::coal, 2}, 17, 84}}));
+        for (int i = 0; i < 30; ++i) w.advance({});
+        auto state = w.strict->dump();
+        require(body(state, alice).dimension == surface && state.level(surface).entities.size() == 1, "nobody leaves");
+        require(body(state, alice).portal.charge == 2, "the wait stops at its end");
+        w.advance(w.admit({SetHostRules{}}));
+        for (int i = 0; i < 4; ++i) w.advance({});
+        state = w.strict->dump();
+        require(body(state, alice).dimension == lower && state.level(surface).entities.empty(), "the portal opens again");
+    }
+}
+
+CIRCUIT_TEST("a Nether portal lets nobody out beyond the largest world size") {
+    using gameplay::detail::PortalSearch;
+    const PortalSearch into(DimensionId::the_nether, {1600.9, 64, -1600.9}, 50);
+    require(into.target() == BlockPos{49, 64, -50}, "one below the bound on the positive side");
+    const PortalSearch out(DimensionId::overworld, {5.5, 64, -100}, 50);
+    require(out.target() == BlockPos{44, 64, -50}, "each axis on its own");
+    require(PortalSearch(DimensionId::overworld, {5.5, 64, -100}).target() == BlockPos{44, 64, -800}, "no bound by default");
+}
+
+CIRCUIT_TEST("the limit of chained neighbor updates cuts one change short") {
+    for (auto game : games) {
+        const auto power = [&](std::int32_t limit) {
+            Host w(game, top);
+            std::vector<CommandBody> line{rules({.chain = limit})};
+            for (int z = 2; z <= 14; ++z) line.push_back(place({4, 63, z}, blocks::stone()));
+            for (int z = 2; z <= 14; ++z) line.push_back(place({4, 64, z}, w.part("redstone_wire")));
+            w.saved_step(std::move(line));
+            const auto state = w.saved_step({place({4, 64, 1}, w.part("redstone_block"))});
+            const bool cut = !of_kind(w.strict->trace(), TraceKind::chain_truncated).empty();
+            require(cut == (limit == 3), "only the small limit is reached");
+            return state_at(state, {4, 64, 4}, top) == state_at(state, {4, 64, 14}, top);
+        };
+        require(power(3), "the far end stays dark");
+        require(!power(-1) && !power(HostRules::default_chain), "without a limit and with the usual one");
+    }
+}
+
+CIRCUIT_TEST("a hardcore world stays hard and returns the dead as spectators") {
+    for (auto game : games) {
+        Host w(game, top);
+        w.saved_step(duel());
+        auto state = w.saved_step({rules({.hardcore = true})});
+        require(state.difficulty == 3, "hard at once");
+        state = w.saved_step({SetDifficulty{0}});
+        require(state.difficulty == 3, "no command changes it");
+        w.saved_step({PlayerHurt{bob, 1000, static_cast<std::uint8_t>(Harm::kill)}});
+        state = w.saved_step({PlayerRespawn{bob, {8.5, 64, 6.5}}});
+        require(body(state, bob).game_mode == 3 && !body(state, bob).living.dead && body(state, alice).game_mode == 0, "spectator");
+        state = w.saved_step({rules({})});
+        state = w.saved_step({SetDifficulty{0}});
+        require(state.difficulty == 0, "an ordinary world again");
+    }
+}
+
+CIRCUIT_TEST("the rules of the operator have one record and reject what no server uses") {
+    TickInput tick{1, {{1, SetHostRules{{.hardcore = true, .pvp = false, .nether = false, .size = 50, .chain = -1}}, top}}};
+    const auto bytes = encode_tick_input(tick);
+    require(decode_tick_input(bytes) == tick, "round trip");
+    tick.commands.front().body = SetHostRules{{.size = 0}};
+    require(!encode_tick_input(tick, {}), "no world is smaller than one block");
+    tick.commands.front().body = SetHostRules{{.size = HostRules::max_size + 1}};
+    require(!encode_tick_input(tick, {}), "nor larger than the largest");
+    tick.commands.front() = {1, SetHostRules{}, DimensionId::the_end};
+    require(!encode_tick_input(tick, {}), "a setting of the whole world");
+    require(!Host("java-1.21.8", top, player_rules).strict->dump().host_rules.hardcore, "older rule sets keep their state");
+}
+} // namespace
+} // namespace circuit::test

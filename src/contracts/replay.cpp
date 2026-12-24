@@ -470,6 +470,7 @@ std::uint16_t tag_of(const CommandBody& body) {
     if (contracts::holds_alternative<PlayerWake>(body)) return 80;
     if (contracts::holds_alternative<SetPlayerSpawn>(body)) return 79;
     if (contracts::holds_alternative<WaypointChange>(body)) return 302;
+    if (contracts::holds_alternative<SetHostRules>(body)) return 309;
     if (contracts::holds_alternative<SetWorldSpawn>(body)) return 203;
     if (contracts::holds_alternative<PlayerTransport>(body)) return 208;
     if (contracts::holds_alternative<PlayerAttack>(body)) return 55;
@@ -1307,6 +1308,12 @@ void encode_command(Writer& w, const Command& c) {
             w.raw(std::as_bytes(std::span(body.name)));
         } else if constexpr (std::is_same_v<T, SetCommandBlocks>) {
             w.put(static_cast<std::uint8_t>(body.enabled));
+        } else if constexpr (std::is_same_v<T, SetHostRules>) {
+            w.put(static_cast<std::uint8_t>(body.rules.hardcore));
+            w.put(static_cast<std::uint8_t>(body.rules.pvp));
+            w.put(static_cast<std::uint8_t>(body.rules.nether));
+            w.put(body.rules.size);
+            w.put(body.rules.chain);
         } else if constexpr (std::is_same_v<T, ChangeBlockData>) {
             if (!body.valid()) throw std::invalid_argument("invalid block data change");
             w.pos(body.pos);
@@ -2684,6 +2691,16 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
         std::uint8_t enabled{};
         if (!r.get(enabled) || enabled > 1) return false;
         c.body = SetCommandBlocks{enabled != 0, tag == 202};
+        return valid_extension(c);
+    }
+    case 309: {
+        std::uint8_t hardcore{}, pvp{}, nether{};
+        contracts::HostRules rules;
+        if (!r.get(hardcore) || hardcore > 1 || !r.get(pvp) || pvp > 1 || !r.get(nether) || nether > 1 || !r.get(rules.size) || !r.get(rules.chain)) return false;
+        rules.hardcore = hardcore != 0;
+        rules.pvp = pvp != 0;
+        rules.nether = nether != 0;
+        c.body = SetHostRules{rules};
         return valid_extension(c);
     }
     case 170: case 194: {

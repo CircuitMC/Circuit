@@ -467,6 +467,7 @@ bool vulnerable(RuleContext& ctx, const PlayerInventory& inv, const PlayerAvatar
 living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm harm, float amount, bool direct,
                 double fall_distance, std::optional<BlockPos> source, std::string_view projectile_owner, LivingSource actor) {
     if (p.living.dead) return {};
+    if (actor.human && !ctx.host_rules().pvp) return {};
     auto protection = defense(ctx, inv, p, harm, direct, projectile_owner, actor);
     protection.armor_adjustment = actor.armor_adjustment;
     auto result = living::hurt(p.living, harm, amount, living::equipped(inv.slots, p.held), protection);

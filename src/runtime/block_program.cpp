@@ -75,6 +75,7 @@ BlockSource::Result BlockProgramState::apply(const Command& command) {
     }
     if (const auto* d = contracts::get_if<SetDifficulty>(&body)) {
         if (d->difficulty > max_difficulty || difficulty == d->difficulty) return {};
+        if (ctx.host_rules().hardcore) return {true, 0};
         difficulty = d->difficulty;
         effects.difficulty = difficulty;
         return {true, 0};

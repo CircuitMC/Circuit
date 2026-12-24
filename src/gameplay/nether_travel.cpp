@@ -49,12 +49,15 @@ std::optional<NetherOpening> nether_opening(BlockPos at, const PortalReader& rea
     return best;
 }
 
-PortalSearch::PortalSearch(contracts::DimensionId destination, Vec3 position) {
+bool nether_closed(RuleContext& ctx) {
+    return ctx.dimension() == contracts::DimensionId::overworld && !ctx.host_rules().nether;
+}
+
+PortalSearch::PortalSearch(contracts::DimensionId destination, Vec3 position, std::int32_t limit) {
     const bool entering = destination == contracts::DimensionId::the_nether;
     const double scale = entering ? 0.125 : 8.;
     radius_ = entering ? 16 : 128;
-    const auto horizontal = [scale](double n) {
-        constexpr double bound = arrival_edge;
+    const auto horizontal = [scale, bound = double(std::min(arrival_edge, limit))](double n) {
         return static_cast<int>(std::floor(std::clamp(n * scale, -bound, bound - 1.)));
     };
     target_ = {horizontal(position.x), static_cast<int>(std::floor(position.y)), horizontal(position.z)};

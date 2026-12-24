@@ -351,7 +351,7 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         } else {
             fresh.respawn.reset();
         }
-        fresh.game_mode = inv->avatar->game_mode;
+        fresh.game_mode = prior.living.dead && ctx.host_rules().hardcore ? 3 : inv->avatar->game_mode;
         fresh.held = inv->avatar->held;
         fresh.labels = inv->avatar->labels;
         if (!living::valid(fresh)) return std::unexpected(ErrorCode::out_of_bounds);

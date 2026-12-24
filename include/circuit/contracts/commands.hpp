@@ -988,6 +988,25 @@ struct SetCommandBlocks {
     bool operator==(const SetCommandBlocks&) const = default;
 };
 
+// What the operator of the server decides about the whole world.
+struct HostRules {
+    static constexpr std::int32_t max_size = 29'999'984, default_chain = 1'000'000;
+    bool hardcore{};   // always hard, and the dead come back as spectators
+    bool pvp{true};    // players may wound players
+    bool nether{true}; // portals lead into the Nether
+    // The farthest coordinate at which a Nether portal lets anyone out.
+    std::int32_t size{max_size};
+    // Neighbor updates one change may cause. The default leaves the limit to
+    // the bundle, and a negative number removes it.
+    std::int32_t chain{default_chain};
+    [[nodiscard]] constexpr bool valid() const noexcept { return size >= 1 && size <= max_size; }
+    bool operator==(const HostRules&) const = default;
+};
+struct SetHostRules {
+    HostRules rules;
+    bool operator==(const SetHostRules&) const = default;
+};
+
 // A data command changes an existing cell, preserving state and
 // insertion order. Reject stale or mixed projections as a unit.
 struct ChangeBlockData {
@@ -1576,7 +1595,7 @@ struct CommandKinds : Alternatives<SetBlock, UseBlock, InsertItem, SpawnItem, Re
                                    PlayerGive, PlayerAttackAnimal, PlayerSnowball, PlayerEgg, PlayerBottle, PlayerPearl, CommandStorage,
                                    PlayerSplash, SpawnZombie, PlayerCrossbow, PlayerTrident, PlayerSpinTick, SpawnSkeleton, SpawnFish, PlayerFrozenTick,
                                    PlayerGlide, PlayerBoost, SpawnCreeper, PlayerIgniteCreeper, StoredPlacement, PlayerFishing, SpawnSpider,
-                                   SpawnGroundMob, ResolveLoot, PlayerStatistic, LootGrant, PlayerSignUpdate, PlayerHorn, PlayerCart, SetCommandBlocks, EditCommandBlock, BindPlayerName, ChangeBlockData, PlayerWindCharge, PlayerLingering, PlayerTransport, SetWorldSpawn, PlayerBoat, SpawnResident, PlayerVisit, PlayerMerchant, PlayerMount, WaypointChange> {};
+                                   SpawnGroundMob, ResolveLoot, PlayerStatistic, LootGrant, PlayerSignUpdate, PlayerHorn, PlayerCart, SetCommandBlocks, EditCommandBlock, BindPlayerName, ChangeBlockData, PlayerWindCharge, PlayerLingering, PlayerTransport, SetWorldSpawn, PlayerBoat, SpawnResident, PlayerVisit, PlayerMerchant, PlayerMount, WaypointChange, SetHostRules> {};
 using CommandBody = OneOf<CommandKinds>;
 extern template class OneOf<CommandKinds>; // commands.cpp
 
@@ -1602,6 +1621,7 @@ struct Command {
     if (contracts::holds_alternative<PlayerTransport>(body)) return true;
     if (contracts::holds_alternative<SetWorldSpawn>(body)) return true;
     if (contracts::holds_alternative<SetCommandBlocks>(body) || contracts::holds_alternative<EditCommandBlock>(body)) return true;
+    if (contracts::holds_alternative<SetHostRules>(body)) return true;
     if (contracts::holds_alternative<BindPlayerName>(body)) return true;
     if (contracts::holds_alternative<ChangeBlockData>(body)) return true;
     if (contracts::holds_alternative<WaypointChange>(body)) return true;
@@ -1665,6 +1685,8 @@ struct Command {
         return dimension == DimensionId::overworld && home->valid();
     if (const auto* setting = contracts::get_if<SetCommandBlocks>(&body))
         return dimension == DimensionId::overworld && (setting->enabled || !setting->force_modes);
+    if (const auto* host = contracts::get_if<SetHostRules>(&body))
+        return dimension == DimensionId::overworld && host->rules.valid();
     if (const auto* binding = contracts::get_if<BindPlayerName>(&body)) return level && binding->valid();
     if (const auto* edit = contracts::get_if<EditCommandBlock>(&body)) return level && edit->valid();
     if (const auto* edit = contracts::get_if<ChangeBlockData>(&body)) return level && edit->valid();
@@ -1954,6 +1976,7 @@ struct Command {
     if (contracts::holds_alternative<WaypointChange>(command.body) && (rules != portal_rules || (!bundle_id.empty() && bundle_id != "java-1.21.8"))) return false;
     if (contracts::holds_alternative<PlayerTransport>(command.body) && rules != portal_rules) return false;
     if (contracts::holds_alternative<SetWorldSpawn>(command.body) && rules != portal_rules) return false;
+    if (contracts::holds_alternative<SetHostRules>(command.body) && rules != portal_rules) return false;
     if ((contracts::holds_alternative<SetCommandBlocks>(command.body) || contracts::holds_alternative<EditCommandBlock>(command.body))
         && rules != portal_rules) return false;
     if (contracts::holds_alternative<PlayerHorn>(command.body) && rules != portal_rules) return false;

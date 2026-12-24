@@ -984,7 +984,11 @@ Marker 299 selects the zombie siege of the night: the spot, the attempts to come
 
 Marker 301 selects the pause between the shots of pillagers and illusioners: one byte of ticks (up to 40) for each of them, at the place where a piglin always has it. A world saved before the marker opens without a pause.
 
-All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 301, 299, 298, 297, 295, 294.
+Marker 304 selects the rules that the operator sets for the whole world, at the place of the zombie siege and before it: one byte each for hardcore, player against player and an open Nether, then two signed 32-bit numbers, the farthest exit of a Nether portal and the limit of chained neighbor updates. It is written only when one of them differs from its default (0, 1, 1, 29999984, 1000000).
+
+All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 304, 301, 299, 298, 297, 295, 294.
+
+Replay tag 309 sets these rules and has the same fields. It is valid only in the overworld.
 
 Replay tag 303 records one world operation: an id byte from the list in `include/circuit/contracts/world_operation.hpp`, its arguments and the destinations of `execute store`. It holds inputs only. A clone or a biome fill records its corners and filters, never the copied blocks, and random draws come from the engine's sequences. Readers refuse an unknown id and any rule set before v15.
 

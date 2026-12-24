@@ -231,6 +231,7 @@ private:
     std::uint8_t difficulty_{};
     bool command_blocks_{};
     bool forced_modes_{};
+    contracts::HostRules host_rules_{};
     std::optional<contracts::SetWorldSpawn> world_spawn_{};
     contracts::BlockPos shared_spawn() const noexcept { return world_spawn_ ? world_spawn_->position : overworld_spawn_; }
     float shared_yaw() const noexcept { return world_spawn_ ? world_spawn_->angle : overworld_spawn_angle_; }
