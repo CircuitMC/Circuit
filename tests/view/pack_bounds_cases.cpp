@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/recipe_book.hpp"
 #include "../../src/server/server_data.hpp"
+#include "../../src/server/anvil_command_storage.hpp"
 #include "live_world.hpp"
+#include <circuit/storage/checkpoint.hpp>
+#include <fstream>
 #include <circuit/server/anvil.hpp>
 #include <set>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/loot.hpp>
 #include <circuit/gameplay/random_sequence.hpp>
+#include <circuit/gameplay/reward_loot.hpp>
 
 // Values of a data pack that no client can read or no table can mean. The
 // pack loads without them.
@@ -190,6 +194,85 @@ CIRCUIT_TEST("an export that cannot write a value leaves nothing behind that sto
         const auto done = server::anvil::export_world(h.engine->dump(), h.bundle, target, options);
         require(done.has_value(), done ? "" : done.error());
     }
+}
+
+CIRCUIT_TEST("packs with endless tag chains or gigabytes of resources are refused") {
+    const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);
+    Authored chain;
+    const auto name = [](int i) { return "t" + std::to_string(10'000 + i); };
+    for (int i = 0; i < 2000; ++i)
+        chain.files["data/lab/tags/item/" + name(i) + ".json"] =
+            i == 1999 ? R"({"values":["minecraft:stone"]})" : R"({"values":["#lab:)" + name(i + 1) + R"("]})";
+    chain.save();
+    const auto deep = server::load_server_data(bundle, {{}, {chain.root}});
+    require(!deep && deep.error().contains("nesting depth"), deep ? "accepted" : deep.error());
+    Authored large;
+    large.files["data/lab/loot_table/a.json"] = "{}";
+    large.save();
+    for (int i = 0; i < 17; ++i) {
+        const auto file = large.root / ("data/lab/loot_table/b" + std::to_string(i) + ".json");
+        std::ofstream(file).close();
+        std::filesystem::resize_file(file, 16u << 20); // sparse
+    }
+    const auto full = server::load_server_data(bundle, {{}, {large.root}});
+    require(!full && full.error().contains("resource budget"), full ? "accepted" : full.error());
+}
+
+CIRCUIT_TEST("a reward table whose conditions cost more than its rolls gives nothing") {
+    const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);
+    Authored pack;
+    std::string terms;
+    for (int i = 0; i < 1000; ++i) terms += std::string(i ? "," : "") + R"({"condition":"minecraft:killed_by_player"})";
+    const auto table = [&](int rolls) {
+        return R"({"type":"minecraft:chest","pools":[{"rolls":)" + std::to_string(rolls) +
+            R"(,"entries":[{"type":"minecraft:item","name":"minecraft:stone","conditions":[{"condition":"minecraft:all_of","terms":[)" + terms + "]}]}]}]}";
+    };
+    pack.files["data/lab/loot_table/few.json"] = table(2);
+    pack.files["data/lab/loot_table/many.json"] = table(4000);
+    pack.save();
+    const auto data = server::load_server_data(bundle, {{}, {pack.root}}).value();
+    gameplay::RewardRandom rng{gameplay::LevelRandom(71)};
+    require(data.game->reward_tables.at("lab:few")->roll(*data.game, rng, {.killed_by_player = true}).has_value(), "two rolls");
+    require(!data.game->reward_tables.at("lab:many")->roll(*data.game, rng, {.killed_by_player = true}), "four million checks");
+}
+
+CIRCUIT_TEST("saved command storage may be empty and long namespaces are named in the error") {
+    namespace storage = server::anvil::command_data;
+    using protocol::nbt::Tag;
+    Directory dir;
+    auto root = Tag::compound(), data = Tag::compound(), contents = Tag::compound(), full = Tag::compound();
+    full.set("a", Tag::int_(1));
+    contents.set("empty", Tag::compound());
+    contents.set("full", full);
+    data.set("contents", contents);
+    root.set("data", data);
+    root.set("DataVersion", Tag::int_(4189));
+    static Bytes file;
+    protocol::Writer out;
+    protocol::nbt::write_network(out, root);
+    file = out.take();
+    file.insert(file.begin() + 1, 2, std::byte{}); // the empty name of a file's root
+    std::ofstream(dir.path / "command_storage_lab.dat").close();
+    const auto loaded = storage::load(dir.path, 4189, [](const std::filesystem::path&) -> std::expected<Bytes, std::string> { return file; });
+    require(loaded.has_value(), loaded ? "" : loaded.error());
+    require(loaded->image().size() == 1 && loaded->image()[0].id == "lab:full", "only the entry with contents");
+    gameplay::CommandStore store;
+    require(store.apply({std::string(240, 'n') + ":x", loaded->image()[0].value}).has_value(), "a long namespace");
+    const auto saved = storage::save(dir.path, 4189, gameplay::StorageSnapshot(store.image()),
+                                     [](const std::filesystem::path&, std::span<const std::byte>) -> std::expected<void, std::string> { return {}; });
+    require(!saved && saved.error().contains("namespace too long"), "the reason is named");
+}
+
+CIRCUIT_TEST("a chest with more than 256 viewers survives a checkpoint") {
+    Host h("java-1.21.8", portal_rules);
+    h.tick({place({1, 0, 2}, blocks::chest())});
+    storage::Checkpoint point{"java-1.21.8", std::string(portal_rules), 7, h.engine->dump(), {}};
+    auto& cells = point.state.levels.at(0).block_entities;
+    require(cells.size() == 1, "one chest");
+    for (std::uint64_t i = 1; i <= 300; ++i) cells[0].second.viewers.push_back({i, i});
+    const auto copy = storage::decode_checkpoint(storage::encode_checkpoint(point));
+    require(copy.has_value(), copy ? "" : copy.error());
+    require(copy->state == point.state, "all of them");
 }
 } // namespace
 } // namespace circuit::test

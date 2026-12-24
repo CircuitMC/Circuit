@@ -29,7 +29,9 @@ bool contents(protocol::Reader& in, const std::string& space, gameplay::CommandS
         if (!contracts::valid_storage_id(id) || !store.get(id).empty()) return false;
         auto payload = in.rest();
         auto value = contracts::StorageValue::read_payload(payload);
-        if (!value || value->empty() || !in.raw(in.remaining() - payload.size())) return false;
+        if (!value || !in.raw(in.remaining() - payload.size())) return false;
+        // An empty compound reads like a storage that does not exist.
+        if (value->empty()) continue;
         if (!store.apply({std::move(id), std::move(*value)})) return false;
     }
     return false;
@@ -102,6 +104,8 @@ std::expected<void, std::string> save(const fs::path& dir, std::int32_t version,
         field(out, 3, "DataVersion");
         out.i32(version).u8(0);
         const auto file = std::string(prefix) + space + std::string(suffix);
+        if (file.size() > 255)
+            return std::unexpected("command storage namespace too long for a file name: " + space.substr(0, 32) + "...");
         if (auto ok = write(dir / file, out.bytes()); !ok) return ok;
     }
     return {};
