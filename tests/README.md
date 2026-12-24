@@ -64,7 +64,7 @@ the selection or the set of names is invalid.
 | `CIRCUIT_TEST_SHARD=i/n` | Of the selected cases, sorted by name, run those whose index modulo `n` is `i` (`0 <= i < n`); `n` processes with `i` from 0 to `n - 1` run every case exactly once |
 | `CIRCUIT_TEST_LIST=1` | Print the selected case names, one per line, and run nothing |
 | `CIRCUIT_TEST_TIMES=1` | Print the duration of each passed case and the engine matrix rows |
-| `CIRCUIT_SAVED_TICKS=n` | `simulation_tests`: save and reopen the world after the first four ticks of each engine and then after every `n`th (default 1, every tick; 0 turns the check off). A world of more than 256 columns is checked at its first tick and then once in as many ticks as it has columns |
+| `CIRCUIT_SAVED_TICKS=n` | `simulation_tests`: save and reopen the world after the first four ticks of each engine and then after every `n`th (default 1, every tick; 0 turns the check off). A world of more than 256 columns is checked at its first tick and then once in four times as many ticks as it has columns |
 | `CIRCUIT_DISTURBED_TICKS=n` | `simulation_tests`: a search, off by default. Copies the world every `n`th tick and at the end of each engine, disturbs each copy in some 45 ways (teleports, blasts, fluids, removals and more), runs it for a few ticks and saves it. 100000 leaves only the last state of each engine. It takes hours |
 | `CIRCUIT_DISTURBANCE=text` | Restrict that search to the disturbances whose names contain the text. The sweeps of creature sources are searched only with it |
 | `CIRCUIT_ENGINE=oracle` | Select the engine under test (currently the only engine) |
