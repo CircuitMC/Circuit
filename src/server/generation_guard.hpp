@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#pragma once
+#include <circuit/contracts/ids.hpp>
+#include <circuit/gameplay/terrain.hpp>
+#include <mutex>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace circuit::server {
+
+// Says that a part of the world was left out, once for each part and chunk
+// and only for the first ones. The world continues without that part.
+class SkipLog {
+public:
+    void operator()(std::string_view part, contracts::ChunkPos pos, std::string_view reason) const noexcept;
+
+private:
+    static constexpr std::size_t limit = 16;
+    mutable std::mutex lock_;
+    mutable std::vector<std::pair<std::string, contracts::ChunkPos>> told_;
+};
+
+// Terrain::with_features for a pass whose work depends on data packs. Where
+// the pass cannot finish a column, that column keeps the terrain below it.
+// The passes read only the seed, the packs and the terrain, so the same
+// columns are left out in every visiting order and after a restart.
+[[nodiscard]] gameplay::Terrain::Handle guarded_features(
+    const contracts::VersionBundle&, gameplay::Terrain::Handle ground, std::vector<gameplay::BlockState> palette,
+    gameplay::Terrain::Sample, gameplay::Terrain::InitialFluids = {}, gameplay::Terrain::InitialBlocks = {},
+    gameplay::Terrain::InitialEntities = {});
+
+} // namespace circuit::server

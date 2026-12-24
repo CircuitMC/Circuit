@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "command_data.hpp"
 #include <circuit/auth/json.hpp>
+#include <circuit/protocol/nbt_text.hpp>
 #include <algorithm>
 #include <stdexcept>
 
@@ -10,6 +11,7 @@ using protocol::nbt::Tag;
 using Type = protocol::nbt::TagType;
 
 bool text(const Tag& component, int version) {
+    if (!protocol::nbt::encodable(component)) return false;
     if (version == 769) return component.type() == Type::string && auth::Json::parse(component.text()).has_value();
     return component.type() == Type::string || component.type() == Type::compound || component.type() == Type::list;
 }
@@ -31,7 +33,8 @@ contracts::Blob command_text(const Tag& value) {
 Tag command_block_data(const contracts::CommandMemory& m, int version, std::optional<contracts::BlockPos> pos) {
     if ((version != 769 && version != 772) || !m.valid()) throw std::invalid_argument("command block memory");
     auto result = Tag::compound();
-    result.set("Command", Tag::string(m.command));
+    // Only a world saved before the limit below can hold a longer text.
+    result.set("Command", Tag::string(std::string(protocol::nbt::encodable_prefix(m.command))));
     result.set("SuccessCount", Tag::int_(m.success));
     result.set("TrackOutput", Tag::boolean(m.track));
     result.set("UpdateLastExecution", Tag::boolean(m.remember));
@@ -93,7 +96,7 @@ std::optional<contracts::CommandMemory> read_command_data(const Tag& src, int ve
         if (!text(*line, version)) return {};
         m.output = command_text(*line);
     }
-    if (!m.valid()) return {};
+    if (!m.valid() || !protocol::nbt::encodable(m.command)) return {};
     return m;
 }
 std::optional<contracts::CommandMemory> changed_command_data(const Tag& root, int version) {

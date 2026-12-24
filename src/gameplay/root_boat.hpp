@@ -8,6 +8,9 @@ namespace circuit::gameplay::detail::boats {
 [[nodiscard]] std::vector<Entity> parking(RuleContext&, const contracts::CommandBody&);
 void park(RuleContext&, contracts::PlayerKey, std::vector<Entity>, const std::function<void(EntityId)>&);
 [[nodiscard]] bool hold_root(TicketSet&, ChunkPos, contracts::DimensionId, Tick, const contracts::RuleLimits&);
-[[nodiscard]] std::vector<Entity> resume_root(PlayerInventory&, std::uint64_t& next);
+// `host` is the level of the login, where the vehicle was saved.
+[[nodiscard]] std::vector<Entity> resume_root(PlayerInventory&, contracts::DimensionId host, std::uint64_t& next);
+// Scheduled ticks can move the player before the vehicle enters its level.
+void recheck_root(RuleContext&, Entity& hull);
 
 } // namespace circuit::gameplay::detail::boats

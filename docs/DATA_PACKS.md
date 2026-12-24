@@ -160,6 +160,8 @@ The server uses this converter for a selected experiment. A report alone cannot 
 
   Random numbers come from the table's random sequence (`random_sequence`), as on the official servers: one Xoroshiro128++ generator per sequence id, started from the world seed and the MD5 of the id when first used (minecraft.wiki "Random sequence"), and drawn in the order the table lists its parts. The sequences are world state: checkpoints keep them, and an Anvil import or export reads and writes `data/random_sequences.dat`.
 
+  Numbers far beyond any stack are refused too: more than 65,536 in a count, 1,024 rolls or a negative bonus parameter. A break that would still give more than 4,096 stacks drops nothing.
+
   A table with any other part is not used, and its block drops nothing; the report counts them by reason. With the official packs, 887 of the 952 block tables of 1.21.8 are used, and 879 of 944 in 1.21.4. The others copy components (`copy_components`, as shulker boxes and banners do) or block states (`copy_state`), or name dynamic contents. A compiled table whose roll chooses between weighted entries drops nothing either; no block table of either version has one. Other modeled blocks keep their fixed drops.
 - **Recipes:** every recipe is checked against the target version's format (minecraft.wiki "Recipe") and item registry:
   - crafting (shaped, shapeless, transmute and the special types);
@@ -168,6 +170,8 @@ The server uses this converter for a selected experiment. A report alone cannot 
   - smithing.
 
   As in the target version, a recipe that fails is skipped; the report lists why. Transmute results are item ids in 1.21.4 and stack templates in 1.21.8, and 1.21.8 trims name their pattern. All 1,407 recipes of 1.21.8 and 1,370 of 1.21.4 are valid. The shaped, shapeless and transmute recipes are used by the player's 2x2 crafting grid (see [simulation](SIMULATION.md)): 984 in 1.21.8 and 948 in 1.21.4. The twelve special recipes are made too (repairing, armor dye, banner copying, shield decoration, firework stars, firework rockets, star fades, book and map cloning, map extending, tipped arrows and decorated pots). Recipes whose results carry components (suspicious stews) are valid but make nothing yet.
+
+An advancement whose title, description or icon carries text or a name that clients cannot read is skipped, and so is a recipe that names a malformed tag in the recipe book.
 
 Both consumers were compared with the official servers of both versions. In a 48-step crafting scenario the windows were identical. Of 23 blocks broken with various tools, the 19 whose tables are deterministic dropped the same items. Three recorded traces break grasses, ferns, dead bushes, sweet berry bushes, wheat and other plants with random loot, and two more have a player break ores, amethyst clusters, glowstone, melons, sea lanterns, every kind of leaves, gravel and gilded blackstone with tools of fortune 0 to 3, silk touch, shears or a bare hand: with the official packs, every drop and every draw matches both versions, and the sequences the official servers saved equal Circuit's. The observations are kept as test fixtures in `tests/fixtures/crafting/` and `tests/fixtures/loot/`; `server_tests` replays them when the official jars are given (`CIRCUIT_VANILLA_JAR_1_21_8`, `CIRCUIT_VANILLA_JAR_1_21_4`).
 

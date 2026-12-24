@@ -2,6 +2,8 @@
 #include <circuit/gameplay/structure_window.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <algorithm>
+#include <stdexcept>
+#include <utility>
 
 namespace circuit::gameplay {
 
@@ -89,6 +91,38 @@ bool StructureBirth::prepare(const contracts::VersionBundle& bundle, contracts::
         }
     }
     return true;
+}
+
+StructureBirth StructureProgram::settle(const contracts::VersionBundle& bundle, contracts::DimensionId level, ChunkPos pos,
+    const PendingStructureColumn* stage, const Existing& existing, const StructureBirth::Partial& partial, const Room& room) const {
+    std::string reason;
+    const auto admitted = [&](StructureBirth& birth) {
+        std::size_t metadata = 64u << 20;
+        return birth.prepare(bundle, level, pos, existing, partial, metadata) && room(birth);
+    };
+    const auto taken = [&](std::expected<StructureBirth, std::string>& plan) {
+        if (!plan) {
+            if (reason.empty()) reason = std::move(plan.error());
+            return false;
+        }
+        if (admitted(*plan)) return true;
+        if (reason.empty()) reason = "no room for the origins of its structures";
+        // The neighbours keep their records as they are.
+        plan->origins.clear();
+        plan->adjustments.clear();
+        return admitted(*plan);
+    };
+    const auto told = [&](StructureBirth birth) {
+        if (!reason.empty()) skipped(pos, reason);
+        return birth;
+    };
+    if (auto plan = stage ? resume(pos, *stage, existing) : column(pos, existing); taken(plan)) return told(std::move(*plan));
+    if (!stage)
+        if (auto plan = column_apart(pos, existing); taken(plan)) return told(std::move(*plan));
+    StructureBirth plain;
+    if (stage) plain.index = stage->structures();
+    if (!admitted(plain)) throw std::runtime_error(reason);
+    return told(std::move(plain));
 }
 
 bool StructureWindow::prepare(const contracts::VersionBundle& bundle, contracts::DimensionId level,

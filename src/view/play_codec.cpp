@@ -500,7 +500,13 @@ Bytes Wire::player_info_game_mode(Uuid player, std::int32_t game_mode) const {
     return packet(id_->player_info_update, w);
 }
 Bytes Wire::set_camera(std::int32_t entity) const { return packet(id_->set_camera, Writer().varint(entity)); }
-Bytes Wire::cooldown(std::string_view group, std::int32_t ticks) const { return packet(id_->cooldown, Writer().string(group).varint(ticks)); }
+Bytes Wire::cooldown(std::string_view group, std::int32_t ticks) const {
+    // An item may name a group without a namespace, and the full name of the
+    // longest one is no protocol string. The short form means the same.
+    constexpr std::string_view standard = "minecraft:";
+    if (group.size() > 32767 && group.starts_with(standard)) group.remove_prefix(standard.size());
+    return packet(id_->cooldown, Writer().string(group).varint(ticks));
+}
 Bytes Wire::set_equipment(std::int32_t entity, std::span<const std::pair<std::uint8_t, WireStack>> slots) const {
     Writer w;
     w.varint(entity);
@@ -1756,10 +1762,17 @@ Bytes Wire::entity_motion(std::int32_t entity_id, Vec3 velocity) const {
     const auto part = [](double v) { return static_cast<std::int16_t>(std::clamp(v, -3.9, 3.9) * 8000.0); };
     return packet(id_->set_entity_motion, Writer().varint(entity_id).i16(part(velocity.x)).i16(part(velocity.y)).i16(part(velocity.z)));
 }
+void write_client_data(Writer& out, const nbt::Tag& tag) {
+    Writer data;
+    nbt::write_network(data, tag);
+    if (data.bytes().size() <= max_block_client_data) out.raw(data.bytes());
+    else nbt::write_network(out, nbt::Tag::compound());
+}
+
 void Wire::block_entity_data(Writer& w, WirePosition at, std::int32_t type, const protocol::nbt::Tag& tag) const {
     w.varint(id_->block_entity_data);
     w.position(at).varint(type);
-    nbt::write_network(w, tag);
+    write_client_data(w, tag);
 }
 Bytes Wire::block_entity_data(WirePosition at, std::int32_t type, const protocol::nbt::Tag& tag) const {
     Writer w;
