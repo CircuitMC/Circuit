@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "sensor.hpp"
 #include "tripwire.hpp"
 #include <circuit/contracts/tripwire.hpp>
 #include <circuit/gameplay/player.hpp>
@@ -82,6 +83,9 @@ void sound(RuleContext& ctx, BlockPos pos, unsigned old, unsigned next) {
     if ((old ^ next) & powered) action = next & powered ? Action::power_on : Action::power_off;
     else if ((old ^ next) & attached) action = next & attached ? Action::attach : Action::detach;
     else return;
+    using enum vibration::Event;
+    vibration::block(ctx, action == Action::power_on ? block_activate : action == Action::power_off ? block_deactivate
+                        : action == Action::attach ? block_attach : block_detach, pos);
     std::uint32_t bits{};
     if (action == Action::detach) {
         // Replayable pitch in the observed range. Isolate this cosmetic

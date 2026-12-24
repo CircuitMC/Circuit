@@ -24,6 +24,7 @@
 #include "entity_travel.hpp"
 #include "internal.hpp"
 #include "precipitation.hpp"
+#include "piston_motion.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <algorithm>
 #include <cmath>
@@ -80,14 +81,14 @@ void remove(RuleContext& ctx, EntityId id, Vec3 at, RemovalReason reason) {
 
 // Whether any block's collision shape meets the box.
 bool touches_blocks(RuleContext& ctx, const physics::Aabb& box) {
-    const auto& release = ctx.bundle().schema.content_release;
+    std::vector<registry::Box> room;
     for (auto x = static_cast<std::int32_t>(std::floor(box.min_x)); x <= static_cast<std::int32_t>(std::floor(box.max_x)); ++x)
         for (auto y = static_cast<std::int32_t>(std::floor(box.min_y)); y <= static_cast<std::int32_t>(std::floor(box.max_y)); ++y)
             for (auto z = static_cast<std::int32_t>(std::floor(box.min_z)); z <= static_cast<std::int32_t>(std::floor(box.max_z)); ++z) {
                 if (!ctx.world().contains_y(y)) continue;
                 const auto s = ctx.block({x, y, z});
                 if (s.is_unloaded()) return true;
-                for (const auto& b : physics::collision_boxes(s, release))
+                for (const auto& b : boxes_struck(ctx, {x, y, z}, s, room))
                     if (physics::Aabb{x + b.min_x, y + b.min_y, z + b.min_z, x + b.max_x, y + b.max_y, z + b.max_z}.intersects(box)) return true;
             }
     return false;
@@ -371,8 +372,9 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
     // An arrow inside the collision shape of its cell's block is stuck in it.
     if (const auto cell = contracts::block_of(e.position); !e.arrow().in_ground && ctx.world().contains_y(cell.y)) {
         const auto s = ctx.block(cell);
+        std::vector<registry::Box> room;
         if (!s.is_unloaded())
-            for (const auto& b : physics::collision_boxes(s, ctx.bundle().schema.content_release)) {
+            for (const auto& b : boxes_struck(ctx, cell, s, room)) {
                 const auto& p = e.position;
                 if (p.x >= cell.x + b.min_x && p.x < cell.x + b.max_x && p.y >= cell.y + b.min_y && p.y < cell.y + b.max_y
                     && p.z >= cell.z + b.min_z && p.z < cell.z + b.max_z) {

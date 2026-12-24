@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "falling.hpp"
+#include "bamboo.hpp"
 #include "internal.hpp"
 #include <array>
 #include <string>
@@ -410,7 +411,7 @@ void check_support_later(RuleContext& ctx, BlockPos pos, BlockState s) {
 }
 
 void support_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (checks_later(s) && !supported_at(ctx, pos, s)) destroy_block(ctx, pos);
+    if ((checks_later(s) || is_bamboo_stalk(s)) && !supported_at(ctx, pos, s)) destroy_block(ctx, pos);
 }
 
 void support_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d) {
@@ -467,6 +468,11 @@ void support_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Directio
     // Sugar cane and cacti look again a tick after any update.
     if (checks_later(s)) {
         check_support_later(ctx, pos, s);
+        return;
+    }
+    // So does a bamboo stalk (sensor_breaks).
+    if (ctx.bundle().rules->id == contracts::portal_rules && is_bamboo_stalk(s)) {
+        if (!supported_at(ctx, pos, s)) schedule(ctx, TickList::block, pos, BlockType::other, 1, 0);
         return;
     }
     // Torches, lanterns and ladders look again only when their support's side
@@ -550,7 +556,7 @@ bool block_supported(BlockState s, const std::function<BlockState(contracts::Dir
         release);
 }
 bool block_ticks_scheduled(BlockState s) {
-    return brushable(s) || detail::lightning_rod(s) || detail::falls(s) || detail::dragon_egg(s) || detail::checks_later(s) || detail::is_big_dripleaf(s) || detail::is_farmland(s) || detail::is_fire(s)
+    return brushable(s) || detail::lightning_rod(s) || detail::falls(s) || detail::dragon_egg(s) || detail::checks_later(s) || detail::is_bamboo_stalk(s) || detail::is_big_dripleaf(s) || detail::is_farmland(s) || detail::is_fire(s)
         || detail::nests::pending(s) || detail::is_dried_ghast(s) || detail::is_frosted_ice(s) || detail::is_leaves(s) || detail::is_bubble_column(s) || detail::is_bubble_base(s);
 }
 bool block_supported_near(BlockState s, const std::function<BlockState(contracts::BlockPos offset)>& near, std::string_view release,

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
 #include "boat.hpp"
+#include "piston_motion.hpp"
 #include "sensor.hpp"
 #include "wall_mount.hpp"
 #include <map>
@@ -437,8 +438,9 @@ physics::Aabb bounds(const std::vector<physics::Aabb>& boxes) {
 
 // Moves an entity as a piston does: against the blocks, at most 0.51 on
 // each axis in one tick from all pistons together. What moves at `mover`, a
-// block or a base's arm, lets through what it pushes itself: a body inside a
-// cauldron goes with the wall behind it (hollow_blocks_move, arms_draw_back).
+// block or a base's arm, lets through what it pushes itself, and so does what
+// moves along with it: a body inside a cauldron goes with the wall behind it
+// (hollow_blocks_move, arms_draw_back, bodies_between).
 void piston_move(RuleContext& ctx, EntityId id, Vec3 push, std::optional<BlockPos> mover = {}) {
     auto* e = ctx.entity(id);
     if (e->piston_tick != ctx.now()) {
@@ -558,6 +560,17 @@ void carry_stuck(RuleContext& ctx, BlockPos pos) {
     }
 }
 } // namespace
+
+bool moves_along(RuleContext& ctx, BlockPos mover, BlockPos other) {
+    if (mover == other) return true;
+    const auto by = move_of(ctx, mover), it = move_of(ctx, other);
+    return by && it && it->progress < 1.0 && by->dir == it->dir && (it->moves || arm_of(ctx, other, *it));
+}
+
+std::span<const registry::Box> boxes_struck(RuleContext& ctx, BlockPos pos, BlockState s, std::vector<registry::Box>& room) {
+    if (!s.is(BlockType::moving_piston) || !live(ctx)) return physics::collision_boxes(s, ctx.bundle().schema.content_release);
+    return room = moving_block_boxes(ctx, pos);
+}
 
 std::vector<registry::Box> moving_block_boxes(RuleContext& ctx, BlockPos pos, bool with_moving) {
     std::vector<registry::Box> out;

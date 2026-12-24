@@ -57,7 +57,10 @@ bool surface(RuleContext& ctx, BlockPos pos) {
 }
 
 void neighbor(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (name(s) == "frogspawn" && !surface(ctx, pos)) set_block(ctx, pos, blocks::air());
+    if (name(s) == "frogspawn" && !surface(ctx, pos)) {
+        set_block(ctx, pos, blocks::air());
+        vibration::block(ctx, vibration::Event::block_destroy, pos); // sensor_breaks
+    }
 }
 
 void arm(RuleContext& ctx, BlockPos pos, BlockState s) {

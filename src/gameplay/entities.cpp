@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "piston_motion.hpp"
 #include "ender_eye.hpp"
 #include "shell.hpp"
 #include "boat.hpp"
@@ -118,7 +119,7 @@ const registry::Box* snow_floor(const RuleContext& ctx, const Entity* self) {
 }
 
 // A moving block collides where it stands in its move.
-// What moves at `mover` is left out.
+// What moves with the block or arm at `mover` is left out.
 physics::ShapeAt shapes(RuleContext& ctx, std::optional<double> strider_feet = {}, const registry::Box* snow = nullptr,
                         std::optional<BlockPos> mover = {}) {
     auto moving = std::make_shared<std::deque<std::vector<registry::Box>>>();
@@ -134,7 +135,7 @@ physics::ShapeAt shapes(RuleContext& ctx, std::optional<double> strider_feet = {
             return {&surface, 1};
         }
         if (s.is(BlockType::moving_piston)) {
-            moving->push_back(detail::moving_block_boxes(ctx, p, p != mover));
+            moving->push_back(detail::moving_block_boxes(ctx, p, !mover || !detail::moves_along(ctx, *mover, p)));
             return moving->back();
         }
         if (snow && is_powder_snow(s)) return {snow, 1};

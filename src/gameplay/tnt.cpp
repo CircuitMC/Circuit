@@ -101,6 +101,7 @@ bool prime_dispensed(RuleContext& ctx, BlockPos pos) {
     auto e = primed_at(ctx, pos);
     e.tnt().fuse = redstone_fuse;
     record_spawn(ctx, ctx.spawn_entity(e), e);
+    vibration::block(ctx, vibration::Event::entity_place, pos); // sensor_machines
     return true;
 }
 

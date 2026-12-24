@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "bamboo.hpp"
 #include "falling.hpp"
 #include "block_jobs.hpp"
 #include <circuit/gameplay/block_registry.hpp>
@@ -22,6 +23,7 @@ BlockJob block_job(BlockState s, bool current) {
         if (vibration::sensor(s)) return BlockJob::sensor;
         if (vibration::shrieker(s)) return BlockJob::shrieker;
         if (catalyst::block(s)) return BlockJob::catalyst;
+        if (is_bamboo_stalk(s)) return BlockJob::support;
     }
     if (lightning_rod(s)) return BlockJob::rod;
     if (is_bubble_column(s) || is_bubble_base(s)) return BlockJob::bubble;

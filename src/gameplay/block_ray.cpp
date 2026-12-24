@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "block_ray.hpp"
+#include "piston_motion.hpp"
 #include <circuit/gameplay/physics.hpp>
 #include <algorithm>
 #include <array>
@@ -11,9 +12,9 @@ using contracts::Vec3;
 
 // Where the segment from `from` to `to` first meets a block's collision
 // box, visiting the cells it passes through in order.
-template<class Read>
+template<class Read, class Boxes>
 static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, RayPurpose purpose,
-                                                         std::string_view release, const Read& read) {
+                                                         const Read& read, const Boxes& boxes_of) {
     const std::array<double, 3> start{from.x, from.y, from.z}, delta{to.x - from.x, to.y - from.y, to.z - from.z};
     std::array<std::int32_t, 3> cell{static_cast<std::int32_t>(std::floor(from.x)), static_cast<std::int32_t>(std::floor(from.y)),
                                      static_cast<std::int32_t>(std::floor(from.z))};
@@ -45,7 +46,7 @@ static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, Ra
         if (!s.is_air() && !still) {
             std::optional<double> best;
             int axis = 0;
-            const auto boxes = s.is_unloaded() ? std::span<const registry::Box>{} : physics::collision_boxes(s, release);
+            const auto boxes = s.is_unloaded() ? std::span<const registry::Box>{} : boxes_of(p, s);
             for (const auto& b : boxes) {
                 const std::array<double, 3> low{p.x + b.min_x, p.y + b.min_y, p.z + b.min_z};
                 const std::array<double, 3> high{p.x + b.max_x, p.y + b.max_y, p.z + b.max_z};
@@ -92,8 +93,13 @@ static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, Ra
 }
 
 std::optional<BlockIntersection> first_block(RuleContext& ctx, Vec3 from, Vec3 to, RayPurpose purpose) {
-    return first_block_along(from, to, purpose, ctx.bundle().schema.content_release, [&](BlockPos p) {
+    std::vector<registry::Box> room;
+    return first_block_along(from, to, purpose, [&](BlockPos p) {
         return ctx.world().contains_y(p.y) ? ctx.block(p) : blocks::air();
+    }, [&](BlockPos p, BlockState s) {
+        // Only for flying bodies is it observed that moving blocks stop them.
+        return purpose == RayPurpose::projectile ? boxes_struck(ctx, p, s, room)
+                                                 : physics::collision_boxes(s, ctx.bundle().schema.content_release);
     });
 }
 
@@ -104,7 +110,9 @@ std::optional<contracts::BlockHit> brush_hit(Vec3 eye, float yaw, float pitch, d
     constexpr auto degrees = std::numbers::pi / 180.;
     const double y = yaw * degrees, p = pitch * degrees, horizontal = reach * std::cos(p);
     const Vec3 end{eye.x - std::sin(y) * horizontal, eye.y - reach * std::sin(p), eye.z + std::cos(y) * horizontal};
-    const auto hit = first_block_along(eye, end, RayPurpose::item, release, read);
+    const auto hit = first_block_along(eye, end, RayPurpose::item, read, [&](BlockPos, BlockState s) {
+        return physics::collision_boxes(s, release);
+    });
     if (!hit || !contracts::within_border(hit->block) || read(hit->block).is_unloaded()) return {};
     using enum contracts::Direction;
     const auto face = hit->axis == 0 ? (end.x > eye.x ? west : east) :

@@ -125,6 +125,7 @@ void adjust(RuleContext& ctx, BlockPos pos, BlockState s, Direction side) {
     // Losing the support drops the bell even without a pickaxe.
     if (ctx.game_rule("doTileDrops")) detail::pop_resource(ctx, pos, {items::bell, 1});
     set_block(ctx, pos, blocks::air());
+    vibration::block(ctx, vibration::Event::block_destroy, pos); // sensor_breaks
 }
 
 void ring(RuleContext& ctx, BlockPos pos, Direction face, contracts::PlayerKey actor) {
