@@ -44,15 +44,17 @@ bool is_conductor(BlockState s) noexcept {
 bool face_sturdy(BlockState s, Direction face) noexcept {
     switch (s.type()) {
     case BlockType::other: return registry::sturdy_face(s.registry_state(), face);
-    // Doors, trapdoors, fence gates, lecterns, composters, ender chests and beacons by the shape of the state they stand for.
+    // Doors, trapdoors, fence gates, lecterns, composters, ender chests and beacons by the shape of the state they stand for,
+    // and honey blocks, which bear nothing at their sides or top (duper_variants: a rail on one drops).
     case BlockType::door: case BlockType::trapdoor: case BlockType::fence_gate: case BlockType::lectern: case BlockType::composter:
-    case BlockType::ender_chest: case BlockType::shulker_box: case BlockType::chiseled_bookshelf: case BlockType::beacon: {
+    case BlockType::ender_chest: case BlockType::shulker_box: case BlockType::chiseled_bookshelf: case BlockType::beacon:
+    case BlockType::honey_block: {
         const auto state = physics::registry_state_of(s);
         return state && registry::face_covered(*state, face);
     }
     case BlockType::stone: case BlockType::glass: case BlockType::obsidian: case BlockType::redstone_block:
     case BlockType::slime_block: case BlockType::redstone_lamp: case BlockType::observer: case BlockType::target:
-    case BlockType::honey_block: case BlockType::note_block: case BlockType::dispenser: case BlockType::furnace: case BlockType::crafter:
+    case BlockType::note_block: case BlockType::dispenser: case BlockType::furnace: case BlockType::crafter:
     case BlockType::barrel:
         return true;
     case BlockType::piston: case BlockType::sticky_piston:
