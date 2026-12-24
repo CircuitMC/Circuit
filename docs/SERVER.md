@@ -130,6 +130,16 @@ Commands start at the center of the block with no player as the executor. Use an
 
 Use `execute store result block 2 7 2 SuccessCount int 1 run summon minecart 7 8 2` to record a spawn. The result is one if the server adds the entity and zero if it rejects the spawn. Choose a loaded position for the new actor.
 
+### Structure blocks and jigsaw blocks
+
+With `player-rules=v15`, an operator in creative mode can place, open and break both blocks. Other players can neither place nor break them, and what they send from the window of such a block is ignored. The save, load, corner and data modes, the detection of a size, and the redstone pulse follow recordings of official 1.21.4 and 1.21.8 servers.
+
+The save button writes `generated/<namespace>/structures/<path>.nbt` below the world directory. A structure saved by a redstone pulse stays in the memory of the world; unlike an official server, Circuit also keeps it across a restart. The load button first looks among the structures of the world, then in its `generated` directory, then in the data packs. An operator can put a file there while the server runs. A redstone pulse finds a file only after the button has read it once.
+
+An edit made while ticks are frozen takes effect with the next tick. Blocks in columns that are not loaded are left out when a structure is loaded, and a structure that reaches into such a column is not saved. One structure holds at most 262,144 blocks and 4,096 entities, a world at most 4,096 structures. Entities that Circuit cannot keep, and riders, are left out. Files of another data version are refused.
+
+The jigsaw window generates at most 256 levels at once.
+
 ### World, entity and server commands
 
 With `player-rules=v15` and local commands, players, functions and command blocks can also run these commands. Their results and messages follow recordings of official 1.21.4 and 1.21.8 servers.
@@ -145,7 +155,7 @@ With `player-rules=v15` and local commands, players, functions and command block
 | `clone` | Both areas must be loaded and fit the block budget of a command. Pending block ticks are not copied. |
 | `fillbiome` | At most 256 biomes in a filter. Flat worlds with the fixed plains habitat refuse it. |
 | `spreadplayers` | Loaded columns only, and other entities stay in their dimension. A player who died in the same tick is counted but not moved. |
-| `setblock`, `fill` | Every state, mode and filter, with `strict` on 1.21.8. Contents such as chest items or sign text are refused, except the data of command blocks and comparators. |
+| `setblock`, `fill` | Every state, mode and filter, with `strict` on 1.21.8. Contents such as chest items or sign text are refused, except the data of command blocks and comparators, and with `setblock` of structure and jigsaw blocks. |
 | `tp`, `rotate` | Players and other entities. Other entities need loaded chunks and stay in their dimension. Passengers stay aboard a vehicle that a command moves. |
 
 `debug start`, `debug stop`, `perf`, `jfr` and, on 1.21.8, `version` work for players and not inside `execute` or functions. `perf` writes no report file, and `jfr` always reports that it could not start because there is no Java virtual machine. `debug function`, `place feature`, `place jigsaw`, `place structure`, `reload`, `datapack`, `test`, `worldborder` and `item modify` are not available. The server leaves them out of the command list.
