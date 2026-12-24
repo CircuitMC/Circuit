@@ -41,6 +41,7 @@ void relocate(RuleContext& ctx, EntityId id, Vec3 to) {
     body = ctx.entity(id);
     body->fall_distance = 0;
     body->gateway_cell.reset();
+    body->contact_kind = {};
     if (body->kind == EntityKind::item) {
         auto& portal = body->item().portal;
         portal.pending = portal.returning = false;

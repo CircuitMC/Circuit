@@ -796,6 +796,27 @@ CIRCUIT_TEST("a gateway takes each travelling kind with its own cooldown and kee
     }
 }
 
+CIRCUIT_TEST("a body that a command moves out of a portal forgets the contact") {
+    // The world must be one that a restart accepts (the saved tick check).
+    for (auto game : games) for (const auto* gate : {"end_gateway", "end_portal", "nether_portal"}) {
+        Transit trial(game);
+        const auto block = std::string_view(gate) == "nether_portal" ? registry_block("nether_portal", {{"axis", "z"}}) : registry_block(gate);
+        trial.advance(trial.admit({ticket(2, {}, 2)}));
+        trial.advance(trial.admit({place({1, 64, 2}, block), SetDifficulty{2}}));
+        put(trial, surface, {still_husk({1.5, 64.2, 2.5})});
+        const auto touching = trial.advance({});
+        const auto& husk = at(touching, surface);
+        require(husk.gateway_cell == BlockPos{1, 64, 2}, std::format("contact with {}", gate));
+        StoredPlacement go{{1, 64, 2}, {1, 64, 2}, 0, false, {}, {}};
+        go.return_only = true;
+        go.operation = MoveActors{Vec3{8.5, 70., 8.5}, {BoundActor{husk.id, husk.uuid.high, husk.uuid.low, surface}}};
+        const auto away = trial.advance(trial.admit({go}));
+        const auto& moved = at(away, surface);
+        require(!moved.in_transit() && moved.contact_kind == PortalContactKind::unrecorded && moved.position.x == 8.5,
+                std::format("free of {}", gate));
+    }
+}
+
 CIRCUIT_TEST("every kind of body comes back from an unloaded column as it left") {
     // Recorded on both official servers for 40 kinds (reloadA): 60 ticks
     // without the column change nothing, and the UUID stays.
