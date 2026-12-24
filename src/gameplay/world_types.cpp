@@ -677,6 +677,7 @@ std::string text(const Entity& e) {
                        fields.pickup_delay, e.returns, fields.carried.raw(), fields.fall_time, fields.fuse, fields.health, fields.in_ground, fields.life, fields.fire, fields.variant, fields.status, fields.last_dy, fields.in_water, e.piston_tick,
                        e.piston_push.x, e.piston_push.y, e.piston_push.z, fields.yaw, fields.flipped, e.fall_distance, fields.experience, fields.orbs,
                        e.seeded, e.own_random, fields.item_rotation.yaw, fields.item_rotation.pitch);
+    if (fields.lit_by != entity::Uuid{}) result += " lit_by=" + fields.lit_by.text();
     if (fields.hull.present()) {
         const auto& b = fields.hull;
         result += std::format(" boat={} flags={}{}{}{}{}{}", b.pitch, b.invulnerable, b.silent,
@@ -1959,6 +1960,10 @@ std::uint64_t digest(const WorldDump& d) {
                 h.add(fields.cancel_drop); h.add(fields.drop_item);
             }
             h.add(e.returns); h.add(fields.carried.raw()); h.add(fields.fall_time); h.add(static_cast<std::uint32_t>(fields.fuse)); h.add(static_cast<std::uint32_t>(fields.health));
+            if (fields.lit_by != entity::Uuid{}) {
+                h.add(0x546e744c69744279ULL);
+                h.add(fields.lit_by.high); h.add(fields.lit_by.low);
+            }
             if (e.air != damage::max_air) {
                 h.add(0x4372656174416972ULL);
                 h.add(static_cast<std::uint32_t>(e.air));
@@ -4638,7 +4643,7 @@ EntityFields Entity::fields() const {
         f.cancel_drop = falling().cancel_drop;
         f.drop_item = falling().drop_item;
         break;
-    case EntityKind::primed_tnt: f.fuse = tnt().fuse; break;
+    case EntityKind::primed_tnt: f.fuse = tnt().fuse, f.lit_by = tnt().lit_by; break;
     case EntityKind::arrow:
         f.in_ground = arrow().in_ground;
         f.life = arrow().life;
@@ -4797,7 +4802,7 @@ bool Entity::restore_fields(EntityKind k, const EntityFields& f) {
         break;
     case EntityKind::experience_orb: next.orb() = {f.experience, f.orbs, f.age, f.health}; break;
     case EntityKind::falling_block: next.falling() = {f.carried, f.fall_time, f.cancel_drop, f.drop_item}; break;
-    case EntityKind::primed_tnt: next.tnt() = {f.fuse}; break;
+    case EntityKind::primed_tnt: next.tnt() = {f.fuse, f.lit_by}; break;
     case EntityKind::arrow:
         next.arrow() = {f.in_ground, f.life, f.fire, f.spectral_duration, f.player_arrow};
         if ((f.player_arrow || f.spectral_duration != 200) && entity_payload_fault(next)) return false;

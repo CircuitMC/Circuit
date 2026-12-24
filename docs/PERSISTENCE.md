@@ -990,7 +990,9 @@ Marker 304 selects the rules that the operator sets for the whole world, at the 
 
 Marker 302 selects the place of an entity among the others of its section, which decides the order in which a column comes back. Every entity stores the tick at which it last changed its section as a varlong, zero when it never did. Otherwise the last entity id given out before that change (a varlong) and the number of the change within its tick (a varint) follow. A world saved before the marker opens with every entity at the place its id gives.
 
-All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 304, 303, 302, 301, 299, 298, 297, 295, 294.
+Marker 314 selects who lit primed TNT: the UUID of a player or creature after its fuse, zero for nobody. A world saved before the marker opens with TNT that nobody lit. Anvil keeps the same UUID as `owner`.
+
+All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 304, 303, 302, 314, 301, 299, 298, 297, 295, 294.
 
 Replay tag 309 sets these rules and has the same fields. It is valid only in the overworld. When its first byte is 2 instead of a flag, it holds the use of an item by a player whom the spawn protection binds: a flag for a fish bucket, the x and z of the protected square's center and its radius as signed 32-bit numbers, then the fields of tag 67.
 

@@ -511,6 +511,8 @@ struct FallingPayload {
 };
 struct TntPayload {
     std::int32_t fuse{};
+    // The player or creature that lit it, if one did (v15).
+    entity::Uuid lit_by{};
     bool operator==(const TntPayload&) const = default;
 };
 // Player shots use persistent player identities. Dispensers and
@@ -1634,6 +1636,7 @@ struct EntityFields {
     bool cancel_drop{}, drop_item{true};
     // Primed TNT: the ticks until it explodes.
     std::int32_t fuse{};
+    entity::Uuid lit_by{};
     // Arrows: whether it is stuck in a block and the ticks it has been, and
     // the ticks it burns for.
     bool in_ground{};

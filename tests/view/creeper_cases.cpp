@@ -1106,5 +1106,28 @@ CIRCUIT_TEST("spider death voice and damage reach the attacker and observer befo
     }
 }
 
+CIRCUIT_TEST("both players hear an armor stand being placed") {
+    for (const char* version : {"java-1.21.4", "java-1.21.8"}) {
+        Ignition h(version);
+        h.tick({SetPlayerSlot{player, hotbar_first, {items::armor_stand, 1}}, place({0, 0, 2}, blocks::stone())});
+        h.drain();
+        h.input(h.play("use_item_on").varint(0).position({0, 0, 2}).varint(1).f32(.5f).f32(1.f).f32(.5f)
+                 .boolean(false).boolean(false).varint(1).take());
+        for (int i = 0; i < 2; ++i) h.tick();
+        const auto& bodies = h.engine->dump().overworld().entities;
+        require(bodies.size() == 1 && bodies[0].kind == EntityKind::armor_stand && bodies[0].position == Vec3{.5, 1, 2.5}, "one stand");
+        for (const bool peer : {false, true}) {
+            const auto bytes = h.seen(peer);
+            const auto heard = std::ranges::count_if(bytes, [&](const auto& frame) {
+                auto packet = protocol::open_packet(frame).value();
+                return packet.id == h.packet("sound") && packet.fields.varint() == 82 && packet.fields.varint() == 4 &&
+                       packet.fields.i32() == 4 && packet.fields.i32() == 8 && packet.fields.i32() == 20 &&
+                       packet.fields.f32() == 1.f && packet.fields.f32() == 1.f;
+            });
+            require(heard == 1, "armor_stand.place among the blocks' sounds");
+        }
+    }
+}
+
 } // namespace
 } // namespace circuit::test::avatar

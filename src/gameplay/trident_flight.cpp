@@ -261,6 +261,7 @@ void step(RuleContext& ctx, EntityId id, Entity& e) {
         const bool channel = lightning_rod(t.last_impact) &&
                              trident_attributes(t.projectile, ctx.data()).channeling && channeling_sky(ctx, hit->block);
         const bool burning = t.fire > 0;
+        const auto thrower = t.mob_owner != entity::Uuid{} ? t.mob_owner : entity::Uuid{t.owner.hi, t.owner.lo};
         if (channel) {
             spawn_lightning(ctx, hit->at, false);
             projectile_sound(ctx, TraceKind::trident_thunder_sound, id, hit->at, 1.f);
@@ -269,7 +270,7 @@ void step(RuleContext& ctx, EntityId id, Entity& e) {
         projectile_sound(ctx, TraceKind::trident_ground_sound, id, at, pitch);
         burn(ctx, at, ctx.entity(id)->trident().fire, true);
         moved(ctx, id, start, at);
-        if (burning && is_tnt(ctx.block(hit->block))) prime_by_fire(ctx, hit->block);
+        if (burning && is_tnt(ctx.block(hit->block))) prime_by_fire(ctx, hit->block, thrower);
         target_hit(ctx, hit->block, hit->at, hit->axis, true);
         dripleaf_hit(ctx, hit->block);
         return;

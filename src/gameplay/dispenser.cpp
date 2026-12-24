@@ -37,6 +37,7 @@
 #include "boat.hpp"
 #include <circuit/gameplay/jukebox.hpp>
 #include "egg_dispenser.hpp"
+#include "stand.hpp"
 #include "fish_bucket.hpp"
 #include <circuit/gameplay/animal_contact.hpp>
 #include "entity_bearing.hpp"
@@ -73,7 +74,7 @@ constexpr double eject_spread = 0.0172275 * 6;
 
 // Current rules handle projectiles, supported buckets, spawn eggs and
 // shulker boxes before the legacy keep/eject decision. Unimplemented
-// special uses such as armor stands and other mob buckets retain the item.
+// special uses such as other mob buckets retain the item.
 enum class Use : std::uint8_t { eject, keep, tnt, water, lava, bucket, minecart, boat, bottle, honeycomb, glowstone, potion, bone_meal, flint, shears, equip };
 
 Use classify(std::string_view name) {
@@ -717,6 +718,13 @@ void dispense_from(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t
         if (const auto color = shulker_box_color(stack.item)) return dispense_box(ctx, pos, facing, slot, stack, *color);
         if (spawn_egg_kind(stack.item)) {
             if (dispense_egg(ctx, front, facing, stack)) {
+                set_slot(ctx, pos, slot, less_one(stack));
+                dispensed(ctx, pos, facing);
+            }
+            return;
+        }
+        if (stack.item == items::armor_stand) {
+            if (stand::dispense(ctx, front, facing, stack)) {
                 set_slot(ctx, pos, slot, less_one(stack));
                 dispensed(ctx, pos, facing);
             }

@@ -483,6 +483,11 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
             }
         }
         const bool burning = live.arrow().fire > 0;
+        entity::Uuid archer{};
+        if (const auto& shot = live.arrow().shot) {
+            const auto owner = shot->player_owner();
+            archer = shot->mob ? shot->mob_owner() : entity::Uuid{owner.hi, owner.lo};
+        }
         burn(at);
         // A shattering pot can grow the entity store. Reacquire the
         // projectile after drops, before playing the impact sound.
@@ -492,7 +497,7 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
             if (projectile && projectile->arrow().shot) arrow_impact_sound(ctx, *projectile, at);
         }
         moved(ctx, id, start, at);
-        if (burning && is_tnt(ctx.block(hit->block))) prime_by_fire(ctx, hit->block);
+        if (burning && is_tnt(ctx.block(hit->block))) prime_by_fire(ctx, hit->block, archer);
         else if (burning) camp::ignite(ctx, hit->block, ctx.block(hit->block));
         target_hit(ctx, hit->block, hit->at, hit->axis, true);
         dripleaf_hit(ctx, hit->block);

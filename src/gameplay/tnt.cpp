@@ -45,10 +45,11 @@ Entity primed_at(RuleContext& ctx, BlockPos pos) {
 }
 
 // The TNT block at `pos` becomes primed TNT with a fuse of 80 ticks: the
-// entity first, then the block goes.
-void prime(RuleContext& ctx, BlockPos pos) {
+// entity first, then the block goes. It remembers who lit it.
+void prime(RuleContext& ctx, BlockPos pos, entity::Uuid by = {}) {
     auto e = primed_at(ctx, pos);
     e.tnt().fuse = redstone_fuse;
+    if (ctx.bundle().rules->id == contracts::portal_rules) e.tnt().lit_by = by;
     const auto id = ctx.spawn_entity(e);
     record_spawn(ctx, id, e);
     set_block(ctx, pos, blocks::air());
@@ -76,13 +77,13 @@ void check_tnt(RuleContext& ctx, BlockPos pos) {
     if (has_neighbor_signal(ctx, pos) && tnt_explodes(ctx)) prime(ctx, pos);
 }
 
-void prime_by_fire(RuleContext& ctx, BlockPos pos) {
-    if (tnt_explodes(ctx)) prime(ctx, pos);
+void prime_by_fire(RuleContext& ctx, BlockPos pos, entity::Uuid by) {
+    if (tnt_explodes(ctx)) prime(ctx, pos, by);
 }
 
-bool prime_used(RuleContext& ctx, BlockPos pos) {
+bool prime_used(RuleContext& ctx, BlockPos pos, entity::Uuid by) {
     if (!tnt_explodes(ctx)) return false;
-    prime(ctx, pos);
+    prime(ctx, pos, by);
     return true;
 }
 
