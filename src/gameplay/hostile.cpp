@@ -27,6 +27,7 @@
 #include "ground_walk.hpp"
 #include "enderman_attention.hpp"
 #include "internal.hpp"
+#include "landing_sound.hpp"
 #include "block_path.hpp"
 #include "armadillo.hpp"
 #include "goats.hpp"
@@ -843,6 +844,8 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     const bool landing = e.on_ground && !water.inside && (opening > 0 || single);
     buoyancy(ctx, e, p, profile);
     if (e.kind == EntityKind::armor_stand && ctx.bundle().rules->id == contracts::portal_rules) {
+        hear_splash(ctx, e, p, moved);
+        if (landing) hear_landing(ctx, e, p, moved);
         lift_in_columns(ctx, e.position, p, e.velocity, profile.width, profile.height, false);
         (void)slide_on_honey(ctx, e, e.position, p, e.velocity, profile.width, profile.height, false);
     }

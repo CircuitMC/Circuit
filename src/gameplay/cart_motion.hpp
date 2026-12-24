@@ -32,6 +32,11 @@ constexpr Exits exits(RailShape r) {
     return ctx.data() && ctx.data()->minecart_improvements;
 }
 
+// Pushes the minecarts that the cart `e` touches at `at`, where it arrived with
+// `v`, and returns what its own velocity becomes. With the improvements carts
+// push each other only on contact, at every step of a move (c_minecart_meeting,
+// cart_trains).
+contracts::Vec3 touch(RuleContext&, const Entity& e, contracts::Vec3 at, contracts::Vec3 v);
 void align(RuleContext&, Entity&);
 bool rider_input(RuleContext&, const Entity&, contracts::Vec3&);
 void roll(RuleContext&, Entity&, contracts::Vec3&, contracts::Vec3&, contracts::FurnaceCart*, bool&, bool&);

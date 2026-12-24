@@ -2,6 +2,7 @@
 #include "internal.hpp"
 #include "boat.hpp"
 #include "piston_motion.hpp"
+#include "projectile_contact.hpp"
 #include "sensor.hpp"
 #include "wall_mount.hpp"
 #include <map>
@@ -469,8 +470,11 @@ void piston_move(RuleContext& ctx, EntityId id, Vec3 push, std::optional<BlockPo
     const auto from = contracts::chunk_of(contracts::block_of(start));
     const auto to = contracts::chunk_of(contracts::block_of(p));
     if (from != to) ctx.record(TraceKind::entity_changed_chunk, contracts::block_of(p), id.value, contracts::pack_chunk(from), contracts::pack_chunk(to));
-    // An arrow comes loose with a random part of its speed (lift_kinds_b).
-    if (e->kind == EntityKind::arrow && e->arrow().in_ground && live(ctx)) {
+    // An arrow that leaves what it stuck in comes loose with a random part of
+    // its speed (lift_kinds_b, carry_honey_b); on a floor that stays, so does
+    // it (push_head_b).
+    if (e->kind == EntityKind::arrow && e->arrow().in_ground && live(ctx) &&
+        !projectile::touches_blocks(ctx, physics::Aabb{p.x, p.y, p.z, p.x, p.y, p.z}.inflate(.06, .06, .06), mover)) {
         e->arrow().in_ground = false;
         e->arrow().life = 0;
         auto random = own_random(*e);

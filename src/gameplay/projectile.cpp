@@ -80,7 +80,7 @@ void remove(RuleContext& ctx, EntityId id, Vec3 at, RemovalReason reason) {
 }
 
 // Whether any block's collision shape meets the box.
-bool touches_blocks(RuleContext& ctx, const physics::Aabb& box) {
+bool touches_blocks(RuleContext& ctx, const physics::Aabb& box, std::optional<BlockPos> mover) {
     std::vector<registry::Box> room;
     // What moves in a neighboring cell can still reach into these
     // (carry_honey_b).
@@ -93,6 +93,7 @@ bool touches_blocks(RuleContext& ctx, const physics::Aabb& box) {
                 const auto s = ctx.block({x, y, z});
                 const bool beside = x < low.x || x > high.x || y < low.y || y > high.y || z < low.z || z > high.z;
                 if (beside && !s.is(BlockType::moving_piston)) continue;
+                if (mover && s.is(BlockType::moving_piston) && moves_along(ctx, *mover, {x, y, z})) continue;
                 if (s.is_unloaded()) return true;
                 for (const auto& b : boxes_struck(ctx, {x, y, z}, s, room))
                     if (physics::Aabb{x + b.min_x, y + b.min_y, z + b.min_z, x + b.max_x, y + b.max_y, z + b.max_z}.intersects(box)) return true;
@@ -488,6 +489,13 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
                 active->last_impact = ctx.block(hit->block);
                 active->recorded_air = false;
             }
+        }
+        // The pitch of its impact is the first draw of its own random, sound
+        // or not (lift_kinds_b).
+        if (ctx.bundle().rules->id == contracts::portal_rules) {
+            auto random = own_random(live);
+            (void)random.next_float();
+            keep_random(live, random);
         }
         const bool burning = live.arrow().fire > 0;
         burn(at);

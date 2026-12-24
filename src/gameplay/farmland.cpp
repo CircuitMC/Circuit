@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "block_path.hpp"
 #include "internal.hpp"
+#include "landing_sound.hpp"
 #include "precipitation.hpp"
 #include "sensor.hpp"
 #include <circuit/gameplay/items.hpp>
@@ -52,14 +53,51 @@ static bool reaches_water(RuleContext& ctx, const physics::Aabb& entity) {
     return false;
 }
 
-void entity_fell(RuleContext& ctx, Entity& e, Vec3 position, Vec3 moved, bool on_ground) {
-    // Sensors hear what falls or slides into water (sensor_works).
-    if (ctx.bundle().rules->id == contracts::portal_rules && moved != Vec3{}) {
-        const auto start = entity_box(e).move(position.x - e.position.x - moved.x, position.y - e.position.y - moved.y,
-                                              position.z - e.position.z - moved.z);
-        if (reaches_water(ctx, start.move(moved.x, moved.y, moved.z)) && !reaches_water(ctx, start))
-            vibration::offer(ctx, {vibration::Event::splash, position, e.uuid});
+void hear_splash(RuleContext& ctx, const Entity& e, Vec3 position, Vec3 moved) {
+    if (ctx.bundle().rules->id != contracts::portal_rules || moved == Vec3{}) return;
+    const auto start = entity_box(e).move(position.x - e.position.x - moved.x, position.y - e.position.y - moved.y,
+                                          position.z - e.position.z - moved.z);
+    if (reaches_water(ctx, start.move(moved.x, moved.y, moved.z)) && !reaches_water(ctx, start))
+        vibration::offer(ctx, {vibration::Event::splash, position, e.uuid});
+}
+
+namespace {
+// The block under the feet of what landed: the column of the block it stands
+// on (a fence, wall or gate itself), 0.2 below its feet. And whether that block
+// is one of wool or a carpet.
+struct Floor {
+    BlockPos under;
+    bool soft{};
+};
+
+Floor landed_on(RuleContext& ctx, const Entity& e, Vec3 position, Vec3 moved) {
+    auto at = e;
+    at.position = position;
+    Floor floor{contracts::block_of(Vec3{position.x, position.y - 0.2, position.z})};
+    if (const auto support = supporting_block(ctx, entity_box(at), position, moved)) {
+        const auto s = ctx.block(*support);
+        floor.soft = vibration::dampens(s);
+        const auto connector = s.is(BlockType::other) ? registry::connector(s.registry_state()) : registry::Connector::none;
+        const bool tall = s.is(BlockType::fence_gate) || (connector != registry::Connector::none && connector != registry::Connector::pane);
+        floor.under = tall ? *support : BlockPos{support->x, floor.under.y, support->z};
     }
+    return floor;
+}
+
+void hear_landing_on(RuleContext& ctx, const Entity& e, Vec3 position, Floor floor) {
+    // From where it is (items_against_shapes).
+    if (ctx.bundle().rules->id == contracts::portal_rules && ctx.world().contains_y(floor.under.y) &&
+        !vibration::dampens(ctx.block(floor.under)) && !floor.soft && e.kind != EntityKind::boat && !muffled(e))
+        vibration::offer(ctx, {vibration::Event::hit_ground, position, e.uuid});
+}
+} // namespace
+
+void hear_landing(RuleContext& ctx, const Entity& e, Vec3 position, Vec3 moved) {
+    if (ctx.bundle().rules->id == contracts::portal_rules) hear_landing_on(ctx, e, position, landed_on(ctx, e, position, moved));
+}
+
+void entity_fell(RuleContext& ctx, Entity& e, Vec3 position, Vec3 moved, bool on_ground) {
+    hear_splash(ctx, e, position, moved);
     if (!on_ground) {
         if (moved.y < 0.0) e.fall_distance -= moved.y;
         // Webs and powder snow end a fall (snow_catches).
@@ -70,24 +108,9 @@ void entity_fell(RuleContext& ctx, Entity& e, Vec3 position, Vec3 moved, bool on
     // move that lands it is the first one down (sensor_works).
     const bool brief = e.fall_distance <= 0.0 && moved.y < 0.0 && ctx.bundle().protocol == 772 && ctx.bundle().rules->id == contracts::portal_rules;
     if (e.fall_distance > 0.0 || brief) {
-        // The block under its feet: the column of the block it stands on (a
-        // fence, wall or gate itself), 0.2 below its feet.
-        auto at = e;
-        at.position = position;
-        auto under = contracts::block_of(Vec3{position.x, position.y - 0.2, position.z});
-        bool soft = false; // it lands on wool or a carpet, or is a boat (sensor_works)
-        if (const auto support = supporting_block(ctx, entity_box(at), position, moved)) {
-            const auto s = ctx.block(*support);
-            soft = vibration::dampens(s);
-            const auto connector = s.is(BlockType::other) ? registry::connector(s.registry_state()) : registry::Connector::none;
-            const bool tall = s.is(BlockType::fence_gate) || (connector != registry::Connector::none && connector != registry::Connector::pane);
-            under = tall ? *support : BlockPos{support->x, under.y, support->z};
-        }
-        if (!brief && ctx.world().contains_y(under.y) && is_farmland(ctx.block(under))) (void)ctx.random_float(); // the trampling check
-        // Sensors hear it land, from where it is (items_against_shapes).
-        if (ctx.bundle().rules->id == contracts::portal_rules && ctx.world().contains_y(under.y) && !vibration::dampens(ctx.block(under)) &&
-            !soft && e.kind != EntityKind::boat && !muffled(e))
-            vibration::offer(ctx, {vibration::Event::hit_ground, position, e.uuid});
+        const auto floor = landed_on(ctx, e, position, moved);
+        if (!brief && ctx.world().contains_y(floor.under.y) && is_farmland(ctx.block(floor.under))) (void)ctx.random_float(); // the trampling check
+        hear_landing_on(ctx, e, position, floor);
     }
     e.fall_distance = 0.0;
 }

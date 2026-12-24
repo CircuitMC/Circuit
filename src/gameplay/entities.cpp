@@ -390,7 +390,7 @@ static std::string_view block_name(BlockState s) {
 // What holds back a body that is not living: a cobweb its box reaches, or
 // powder snow, where its last move ended (inside_blocks, items_on_shapes,
 // items_against_shapes); the snow only below its crust after a fall that ends
-// on that (snow_catches). Berry bushes let it pass. Read from where it stands, as
+// on that, and only on 1.21.8 (snow_catches). Berry bushes let it pass. Read from where it stands, as
 // the entity has no record of its last contact: a block put there or taken
 // away since then counts one move early.
 static CreatureDrag held_back(RuleContext& ctx, const Entity& e, const physics::Aabb& box) {
@@ -404,7 +404,7 @@ static CreatureDrag held_back(RuleContext& ctx, const Entity& e, const physics::
                 if (!ctx.world().contains_y(y)) continue;
                 const auto name = block_name(ctx.block({x, y, z}));
                 if (name == "cobweb") found = CreatureDrag::cobweb;
-                else if (name == "powder_snow" && (e.fall_distance <= 2.5 || inner.min_y < y + static_cast<double>(.9f))) found = CreatureDrag::powder_snow;
+                else if (name == "powder_snow" && (e.fall_distance <= 2.5 || ctx.bundle().protocol == 769 || inner.min_y < y + static_cast<double>(.9f))) found = CreatureDrag::powder_snow;
             }
     return found;
 }
@@ -998,7 +998,8 @@ void run_orb(RuleContext& ctx, EntityId id, Entity& e) {
     const auto box = detail::entity_box(e);
     // Of a boat it is enough to touch it, as when it rests on one
     // (boats_over_items).
-    const bool inside = inside_blocks(ctx, box) || inside_boat(ctx, box.inflate(2.0e-7, 2.0e-7, 2.0e-7));
+    const auto in_or_on = [&](const physics::Aabb& b) { return inside_blocks(ctx, b) || inside_boat(ctx, b.inflate(2.0e-7, 2.0e-7, 2.0e-7)); };
+    const bool inside = in_or_on(box);
     if (live(ctx) && e.fall_distance > 0. && water_at(ctx, box).inside) e.fall_distance = 0.;
     if (eye_in_water(ctx, p)) {
         constexpr double drag = 0.99f, rise = 0.0005f;
@@ -1020,7 +1021,7 @@ void run_orb(RuleContext& ctx, EntityId id, Entity& e) {
     }
     // Inside a block it moves out of it (still colliding as it moves); on
     // 1.21.8 only while its velocity would leave its box inside one.
-    if (inside && (!settling || inside_blocks(ctx, box.move(v)))) move_out(ctx, e, box, v);
+    if (inside && (!settling || in_or_on(box.move(v)))) move_out(ctx, e, box, v);
     // The nearest player within 8 blocks draws it toward the middle of their
     // body, the more the nearer they are (not compared tick by tick).
     if (const auto player = ctx.nearest_player(p, 8.0)) {
