@@ -3,6 +3,7 @@
 #include "shell.hpp"
 #include "boat.hpp"
 #include "body_candidates.hpp"
+#include "growth.hpp"
 #include "internal.hpp"
 #include "gateway.hpp"
 #include "fishing.hpp"
@@ -301,14 +302,17 @@ bool move_entity(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement
     const auto reach = profile && self->hostile_mob().health ? profile->step_height : 0.f;
     const bool landed = move_body(ctx,position,velocity,movement,width,height,self,moved,reach);
     // Honey and soul sand slow what moves in or on them: the block at its
-    // feet, or the one half a block below (items and primed TNT observed).
+    // feet, or the one half a block below (items and primed TNT observed),
+    // but not under water or, with the v15 rules, a bubble column
+    // (items_bubbles_diagonal).
     const auto at = [&](double dy) {
         const auto cell = contracts::block_of(Vec3{position.x, position.y + dy, position.z});
         return ctx.world().contains_y(cell.y) ? ctx.block(cell) : blocks::air();
     };
     const auto here = at(0.0);
-    float f = here.is(BlockType::water) ? 1.0f : speed_factor(here);
-    if (f == 1.0f && !here.is(BlockType::water)) f = speed_factor(at(-0.500001));
+    const bool water = here.is(BlockType::water) || (detail::growth::live(ctx) && detail::is_bubble_column(here));
+    float f = water ? 1.0f : speed_factor(here);
+    if (f == 1.0f && !water) f = speed_factor(at(-0.500001));
     if (self && self->footsteps.traction) f = 1.f;
     velocity = {velocity.x * static_cast<double>(f), velocity.y, velocity.z * static_cast<double>(f)};
     return landed;
@@ -592,9 +596,7 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
             detail::entity_fell(ctx, e, p, moved, e.on_ground);
             detail::honey_slide(ctx, p, v, item_size, item_size, e.on_ground);
         }
-        // A column over magma slows the rise by 0.03, before the drag
-        // (bamboo_support). Items in rising columns were not recorded.
-        if (held && detail::bubble_drags(ctx.block(contracts::block_of(p)))) v.y = std::max(-0.3, v.y - 0.03);
+        if (held) detail::growth::ride_bubbles(ctx, start, p, item_size, v.y);
         float f = 0.98f;
         if (e.on_ground) f = slipperiness(ctx.block(contracts::block_of(Vec3{p.x, p.y - 0.5000001, p.z}))) * 0.98f;
         v = {v.x * static_cast<double>(f), v.y * 0.98, v.z * static_cast<double>(f)};

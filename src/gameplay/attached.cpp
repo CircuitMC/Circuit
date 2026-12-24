@@ -68,6 +68,8 @@ bool sea_plant(BlockState s) {
     return n == "seagrass" || n == "tall_seagrass" || n == "kelp" || n == "kelp_plant";
 }
 
+bool tall_sea_grass(BlockState s) { return s.is(BlockType::other) && name_of(s) == "tall_seagrass"; }
+
 bool bamboo_stalk(BlockState s) { return s.is(BlockType::other) && name_of(s) == "bamboo"; }
 
 bool attached(BlockState s) {

@@ -60,11 +60,15 @@ CIRCUIT_TEST("fire and lava act by their biome and dimension as in the official 
 
 // What the newest rules added must not reach histories of the older ones.
 CIRCUIT_TEST("the older rules leave the blocks that only the newest ones grow and drop") {
-    for (const auto name : {"chorus_growth", "vines_spread", "lichen_spread", "meal_plants", "offset_shapes", "meal_bushes", "pickle_spread",
-                            "pale_carpet", "concrete_wet", "concrete_checks"}) {
+    // With each, what the report of the first difference must name: the block
+    // that did not act, not some other failure of the trace.
+    for (const auto& [name, about] : {std::pair{"chorus_growth", "chorus"}, std::pair{"vines_spread", "vine"}, std::pair{"lichen_spread", "glow_lichen"},
+                                      std::pair{"meal_plants", "short_grass"}, std::pair{"offset_shapes", "entity probe"}, std::pair{"meal_bushes", "short_dry_grass"},
+                                      std::pair{"pickle_spread", "in commands, observed 0"}, std::pair{"pale_carpet", "pale_moss_carpet"},
+                                      std::pair{"concrete_wet", "concrete"}, std::pair{"concrete_checks", "concrete"}}) {
         const auto trace = read_fixture(fs::path(CIRCUIT_SOURCE_DIR) / "tests/fixtures/growth/1.21.8" / (std::string(name) + ".ctrace"));
         const auto r = circuit::evidence::evaluate_fixture(trace, circuit::evidence::engine_executor(engine_under_test()));
-        require(r.outcome == Outcome::failed, std::format("{} under the default rules: {}", name, r.detail));
+        require(r.outcome == Outcome::failed && r.detail.contains(about), std::format("{} under the default rules: {}", name, r.detail));
     }
 }
 

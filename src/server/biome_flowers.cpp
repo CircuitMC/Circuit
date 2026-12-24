@@ -4,6 +4,7 @@
 #include "feature_program.hpp"
 #include <ranges>
 #include <set>
+#include <stdexcept>
 
 namespace circuit::server {
 using namespace features;
@@ -39,6 +40,8 @@ gameplay::Growth one_plant(const contracts::VersionBundle& bundle, const data::D
             if (!action(view, at, stream)) return {};
         } catch (const Unloaded&) {
             return {};
+        } catch (const std::invalid_argument&) {
+            return {}; // a pack's feature that these rules cannot place, as in compile_live_feature
         }
         std::vector<gameplay::GrownBlock> result;
         const auto edits = view.finish();

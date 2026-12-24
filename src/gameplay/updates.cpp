@@ -250,6 +250,9 @@ void destroy(RuleContext& ctx, BlockPos pos, void (*drop)(RuleContext&, BlockPos
     // bamboo_support).
     const bool wet = waterlogged(s) || (growth::live(ctx) && growth::sea_plant(s));
     set_block(ctx, pos, wet ? blocks::water_source() : blocks::air());
+    // Sculk hears a block that breaks by itself, but for wool and carpets
+    // (sensor_breaks).
+    if (!vibration::dampens(s)) vibration::block(ctx, vibration::Event::block_destroy, pos);
 }
 } // namespace
 
@@ -277,8 +280,9 @@ void on_shape_changed(RuleContext& ctx, BlockPos target, BlockPos from) {
     const auto d = direction_to(target, from);
     if (!d) return;
     // The water of a waterlogged block moves after any shape update, before
-    // the block takes its new shape (waterlogged_flow).
-    if (!s.is(BlockType::water) && (waterlogged(s) || (growth::live(ctx) && growth::sea_plant(s)))) schedule(ctx, TickList::fluid, target, s.type(), 5, 0);
+    // the block takes its new shape (waterlogged_flow). Tall sea grass leaves
+    // its water alone until it goes itself (attached_support).
+    if (!s.is(BlockType::water) && (waterlogged(s) || (growth::live(ctx) && growth::sea_plant(s) && !growth::tall_sea_grass(s)))) schedule(ctx, TickList::fluid, target, s.type(), 5, 0);
     switch (s.type()) {
     case BlockType::observer:
         if (s.facing() == *d) schedule(ctx, TickList::block, target, BlockType::observer, 2, 0);

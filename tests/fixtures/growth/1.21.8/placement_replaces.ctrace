@@ -1,0 +1,2221 @@
+circuit-trace 2
+title Blocks that a player's block goes into
+game-version 1.21.8
+source harness_trace
+harness circuit-harness:0.38.0+mc1.21.8
+mechanisms support
+area 0 0 0 127 6 47
+ticks 140
+changes ordered
+entities observed
+rng observed
+
+at 0 set 1 0 1 minecraft:stone
+at 0 set 1 0 2 minecraft:stone
+at 0 set 1 0 3 minecraft:stone
+at 0 set 2 0 1 minecraft:stone
+at 0 set 2 0 2 minecraft:stone
+at 0 set 2 0 3 minecraft:stone
+at 0 set 3 0 1 minecraft:stone
+at 0 set 3 0 2 minecraft:stone
+at 0 set 3 0 3 minecraft:stone
+at 0 set 2 1 2 minecraft:dirt
+at 0 set 1 1 1 minecraft:glass
+at 0 set 1 1 2 minecraft:glass
+at 0 set 1 1 3 minecraft:glass
+at 0 set 1 2 1 minecraft:glass
+at 0 set 1 2 2 minecraft:glass
+at 0 set 1 2 3 minecraft:glass
+at 0 set 2 2 1 minecraft:stone
+at 0 set 1 0 7 minecraft:stone
+at 0 set 1 0 8 minecraft:stone
+at 0 set 1 0 9 minecraft:stone
+at 0 set 2 0 7 minecraft:stone
+at 0 set 2 0 8 minecraft:stone
+at 0 set 2 0 9 minecraft:stone
+at 0 set 3 0 7 minecraft:stone
+at 0 set 3 0 8 minecraft:stone
+at 0 set 3 0 9 minecraft:stone
+at 0 set 2 1 8 minecraft:dirt
+at 0 set 1 1 7 minecraft:glass
+at 0 set 1 1 8 minecraft:glass
+at 0 set 1 1 9 minecraft:glass
+at 0 set 1 2 7 minecraft:glass
+at 0 set 1 2 8 minecraft:glass
+at 0 set 1 2 9 minecraft:glass
+at 0 set 2 2 7 minecraft:stone
+at 0 set 1 0 13 minecraft:stone
+at 0 set 1 0 14 minecraft:stone
+at 0 set 1 0 15 minecraft:stone
+at 0 set 2 0 13 minecraft:stone
+at 0 set 2 0 14 minecraft:stone
+at 0 set 2 0 15 minecraft:stone
+at 0 set 3 0 13 minecraft:stone
+at 0 set 3 0 14 minecraft:stone
+at 0 set 3 0 15 minecraft:stone
+at 0 set 2 1 14 minecraft:dirt
+at 0 set 1 1 13 minecraft:glass
+at 0 set 1 1 14 minecraft:glass
+at 0 set 1 1 15 minecraft:glass
+at 0 set 1 2 13 minecraft:glass
+at 0 set 1 2 14 minecraft:glass
+at 0 set 1 2 15 minecraft:glass
+at 0 set 2 2 13 minecraft:stone
+at 0 set 6 0 1 minecraft:stone
+at 0 set 6 0 2 minecraft:stone
+at 0 set 6 0 3 minecraft:stone
+at 0 set 7 0 1 minecraft:stone
+at 0 set 7 0 2 minecraft:stone
+at 0 set 7 0 3 minecraft:stone
+at 0 set 8 0 1 minecraft:stone
+at 0 set 8 0 2 minecraft:stone
+at 0 set 8 0 3 minecraft:stone
+at 0 set 7 1 2 minecraft:sand
+at 0 set 6 1 1 minecraft:glass
+at 0 set 6 1 2 minecraft:glass
+at 0 set 6 1 3 minecraft:glass
+at 0 set 6 2 1 minecraft:glass
+at 0 set 6 2 2 minecraft:glass
+at 0 set 6 2 3 minecraft:glass
+at 0 set 7 2 1 minecraft:stone
+at 0 set 6 0 7 minecraft:stone
+at 0 set 6 0 8 minecraft:stone
+at 0 set 6 0 9 minecraft:stone
+at 0 set 7 0 7 minecraft:stone
+at 0 set 7 0 8 minecraft:stone
+at 0 set 7 0 9 minecraft:stone
+at 0 set 8 0 7 minecraft:stone
+at 0 set 8 0 8 minecraft:stone
+at 0 set 8 0 9 minecraft:stone
+at 0 set 7 1 8 minecraft:sand
+at 0 set 6 1 7 minecraft:glass
+at 0 set 6 1 8 minecraft:glass
+at 0 set 6 1 9 minecraft:glass
+at 0 set 6 2 7 minecraft:glass
+at 0 set 6 2 8 minecraft:glass
+at 0 set 6 2 9 minecraft:glass
+at 0 set 7 2 7 minecraft:stone
+at 0 set 6 0 13 minecraft:stone
+at 0 set 6 0 14 minecraft:stone
+at 0 set 6 0 15 minecraft:stone
+at 0 set 7 0 13 minecraft:stone
+at 0 set 7 0 14 minecraft:stone
+at 0 set 7 0 15 minecraft:stone
+at 0 set 8 0 13 minecraft:stone
+at 0 set 8 0 14 minecraft:stone
+at 0 set 8 0 15 minecraft:stone
+at 0 set 7 1 14 minecraft:sand
+at 0 set 6 1 13 minecraft:glass
+at 0 set 6 1 14 minecraft:glass
+at 0 set 6 1 15 minecraft:glass
+at 0 set 6 2 13 minecraft:glass
+at 0 set 6 2 14 minecraft:glass
+at 0 set 6 2 15 minecraft:glass
+at 0 set 7 2 13 minecraft:stone
+at 0 set 11 0 1 minecraft:stone
+at 0 set 11 0 2 minecraft:stone
+at 0 set 11 0 3 minecraft:stone
+at 0 set 12 0 1 minecraft:stone
+at 0 set 12 0 2 minecraft:stone
+at 0 set 12 0 3 minecraft:stone
+at 0 set 13 0 1 minecraft:stone
+at 0 set 13 0 2 minecraft:stone
+at 0 set 13 0 3 minecraft:stone
+at 0 set 12 1 2 minecraft:dirt
+at 0 set 11 1 1 minecraft:glass
+at 0 set 11 1 2 minecraft:glass
+at 0 set 11 1 3 minecraft:glass
+at 0 set 11 2 1 minecraft:glass
+at 0 set 11 2 2 minecraft:glass
+at 0 set 11 2 3 minecraft:glass
+at 0 set 12 2 1 minecraft:stone
+at 0 set 11 0 7 minecraft:stone
+at 0 set 11 0 8 minecraft:stone
+at 0 set 11 0 9 minecraft:stone
+at 0 set 12 0 7 minecraft:stone
+at 0 set 12 0 8 minecraft:stone
+at 0 set 12 0 9 minecraft:stone
+at 0 set 13 0 7 minecraft:stone
+at 0 set 13 0 8 minecraft:stone
+at 0 set 13 0 9 minecraft:stone
+at 0 set 12 1 8 minecraft:dirt
+at 0 set 11 1 7 minecraft:glass
+at 0 set 11 1 8 minecraft:glass
+at 0 set 11 1 9 minecraft:glass
+at 0 set 11 2 7 minecraft:glass
+at 0 set 11 2 8 minecraft:glass
+at 0 set 11 2 9 minecraft:glass
+at 0 set 12 2 7 minecraft:stone
+at 0 set 11 0 13 minecraft:stone
+at 0 set 11 0 14 minecraft:stone
+at 0 set 11 0 15 minecraft:stone
+at 0 set 12 0 13 minecraft:stone
+at 0 set 12 0 14 minecraft:stone
+at 0 set 12 0 15 minecraft:stone
+at 0 set 13 0 13 minecraft:stone
+at 0 set 13 0 14 minecraft:stone
+at 0 set 13 0 15 minecraft:stone
+at 0 set 12 1 14 minecraft:dirt
+at 0 set 11 1 13 minecraft:glass
+at 0 set 11 1 14 minecraft:glass
+at 0 set 11 1 15 minecraft:glass
+at 0 set 11 2 13 minecraft:glass
+at 0 set 11 2 14 minecraft:glass
+at 0 set 11 2 15 minecraft:glass
+at 0 set 12 2 13 minecraft:stone
+at 0 set 16 0 1 minecraft:stone
+at 0 set 16 0 2 minecraft:stone
+at 0 set 16 0 3 minecraft:stone
+at 0 set 17 0 1 minecraft:stone
+at 0 set 17 0 2 minecraft:stone
+at 0 set 17 0 3 minecraft:stone
+at 0 set 18 0 1 minecraft:stone
+at 0 set 18 0 2 minecraft:stone
+at 0 set 18 0 3 minecraft:stone
+at 0 set 17 1 2 minecraft:dirt
+at 0 set 16 1 1 minecraft:glass
+at 0 set 16 1 2 minecraft:glass
+at 0 set 16 1 3 minecraft:glass
+at 0 set 16 2 1 minecraft:glass
+at 0 set 16 2 2 minecraft:glass
+at 0 set 16 2 3 minecraft:glass
+at 0 set 17 2 1 minecraft:stone
+at 0 set 16 0 7 minecraft:stone
+at 0 set 16 0 8 minecraft:stone
+at 0 set 16 0 9 minecraft:stone
+at 0 set 17 0 7 minecraft:stone
+at 0 set 17 0 8 minecraft:stone
+at 0 set 17 0 9 minecraft:stone
+at 0 set 18 0 7 minecraft:stone
+at 0 set 18 0 8 minecraft:stone
+at 0 set 18 0 9 minecraft:stone
+at 0 set 17 1 8 minecraft:dirt
+at 0 set 16 1 7 minecraft:glass
+at 0 set 16 1 8 minecraft:glass
+at 0 set 16 1 9 minecraft:glass
+at 0 set 16 2 7 minecraft:glass
+at 0 set 16 2 8 minecraft:glass
+at 0 set 16 2 9 minecraft:glass
+at 0 set 17 2 7 minecraft:stone
+at 0 set 16 0 13 minecraft:stone
+at 0 set 16 0 14 minecraft:stone
+at 0 set 16 0 15 minecraft:stone
+at 0 set 17 0 13 minecraft:stone
+at 0 set 17 0 14 minecraft:stone
+at 0 set 17 0 15 minecraft:stone
+at 0 set 18 0 13 minecraft:stone
+at 0 set 18 0 14 minecraft:stone
+at 0 set 18 0 15 minecraft:stone
+at 0 set 17 1 14 minecraft:dirt
+at 0 set 16 1 13 minecraft:glass
+at 0 set 16 1 14 minecraft:glass
+at 0 set 16 1 15 minecraft:glass
+at 0 set 16 2 13 minecraft:glass
+at 0 set 16 2 14 minecraft:glass
+at 0 set 16 2 15 minecraft:glass
+at 0 set 17 2 13 minecraft:stone
+at 0 set 21 0 1 minecraft:stone
+at 0 set 21 0 2 minecraft:stone
+at 0 set 21 0 3 minecraft:stone
+at 0 set 22 0 1 minecraft:stone
+at 0 set 22 0 2 minecraft:stone
+at 0 set 22 0 3 minecraft:stone
+at 0 set 23 0 1 minecraft:stone
+at 0 set 23 0 2 minecraft:stone
+at 0 set 23 0 3 minecraft:stone
+at 0 set 22 1 2 minecraft:dirt
+at 0 set 21 1 1 minecraft:glass
+at 0 set 21 1 2 minecraft:glass
+at 0 set 21 1 3 minecraft:glass
+at 0 set 21 2 1 minecraft:glass
+at 0 set 21 2 2 minecraft:glass
+at 0 set 21 2 3 minecraft:glass
+at 0 set 22 2 1 minecraft:stone
+at 0 set 21 0 7 minecraft:stone
+at 0 set 21 0 8 minecraft:stone
+at 0 set 21 0 9 minecraft:stone
+at 0 set 22 0 7 minecraft:stone
+at 0 set 22 0 8 minecraft:stone
+at 0 set 22 0 9 minecraft:stone
+at 0 set 23 0 7 minecraft:stone
+at 0 set 23 0 8 minecraft:stone
+at 0 set 23 0 9 minecraft:stone
+at 0 set 22 1 8 minecraft:dirt
+at 0 set 21 1 7 minecraft:glass
+at 0 set 21 1 8 minecraft:glass
+at 0 set 21 1 9 minecraft:glass
+at 0 set 21 2 7 minecraft:glass
+at 0 set 21 2 8 minecraft:glass
+at 0 set 21 2 9 minecraft:glass
+at 0 set 22 2 7 minecraft:stone
+at 0 set 21 0 13 minecraft:stone
+at 0 set 21 0 14 minecraft:stone
+at 0 set 21 0 15 minecraft:stone
+at 0 set 22 0 13 minecraft:stone
+at 0 set 22 0 14 minecraft:stone
+at 0 set 22 0 15 minecraft:stone
+at 0 set 23 0 13 minecraft:stone
+at 0 set 23 0 14 minecraft:stone
+at 0 set 23 0 15 minecraft:stone
+at 0 set 22 1 14 minecraft:dirt
+at 0 set 21 1 13 minecraft:glass
+at 0 set 21 1 14 minecraft:glass
+at 0 set 21 1 15 minecraft:glass
+at 0 set 21 2 13 minecraft:glass
+at 0 set 21 2 14 minecraft:glass
+at 0 set 21 2 15 minecraft:glass
+at 0 set 22 2 13 minecraft:stone
+at 0 set 26 0 1 minecraft:stone
+at 0 set 26 0 2 minecraft:stone
+at 0 set 26 0 3 minecraft:stone
+at 0 set 27 0 1 minecraft:stone
+at 0 set 27 0 2 minecraft:stone
+at 0 set 27 0 3 minecraft:stone
+at 0 set 28 0 1 minecraft:stone
+at 0 set 28 0 2 minecraft:stone
+at 0 set 28 0 3 minecraft:stone
+at 0 set 27 1 2 minecraft:dirt
+at 0 set 26 1 1 minecraft:glass
+at 0 set 26 1 2 minecraft:glass
+at 0 set 26 1 3 minecraft:glass
+at 0 set 26 2 1 minecraft:glass
+at 0 set 26 2 2 minecraft:glass
+at 0 set 26 2 3 minecraft:glass
+at 0 set 27 2 1 minecraft:stone
+at 0 set 26 0 7 minecraft:stone
+at 0 set 26 0 8 minecraft:stone
+at 0 set 26 0 9 minecraft:stone
+at 0 set 27 0 7 minecraft:stone
+at 0 set 27 0 8 minecraft:stone
+at 0 set 27 0 9 minecraft:stone
+at 0 set 28 0 7 minecraft:stone
+at 0 set 28 0 8 minecraft:stone
+at 0 set 28 0 9 minecraft:stone
+at 0 set 27 1 8 minecraft:dirt
+at 0 set 26 1 7 minecraft:glass
+at 0 set 26 1 8 minecraft:glass
+at 0 set 26 1 9 minecraft:glass
+at 0 set 26 2 7 minecraft:glass
+at 0 set 26 2 8 minecraft:glass
+at 0 set 26 2 9 minecraft:glass
+at 0 set 27 2 7 minecraft:stone
+at 0 set 26 0 13 minecraft:stone
+at 0 set 26 0 14 minecraft:stone
+at 0 set 26 0 15 minecraft:stone
+at 0 set 27 0 13 minecraft:stone
+at 0 set 27 0 14 minecraft:stone
+at 0 set 27 0 15 minecraft:stone
+at 0 set 28 0 13 minecraft:stone
+at 0 set 28 0 14 minecraft:stone
+at 0 set 28 0 15 minecraft:stone
+at 0 set 27 1 14 minecraft:dirt
+at 0 set 26 1 13 minecraft:glass
+at 0 set 26 1 14 minecraft:glass
+at 0 set 26 1 15 minecraft:glass
+at 0 set 26 2 13 minecraft:glass
+at 0 set 26 2 14 minecraft:glass
+at 0 set 26 2 15 minecraft:glass
+at 0 set 27 2 13 minecraft:stone
+at 0 set 31 0 1 minecraft:stone
+at 0 set 31 0 2 minecraft:stone
+at 0 set 31 0 3 minecraft:stone
+at 0 set 32 0 1 minecraft:stone
+at 0 set 32 0 2 minecraft:stone
+at 0 set 32 0 3 minecraft:stone
+at 0 set 33 0 1 minecraft:stone
+at 0 set 33 0 2 minecraft:stone
+at 0 set 33 0 3 minecraft:stone
+at 0 set 32 1 2 minecraft:dirt
+at 0 set 31 1 1 minecraft:glass
+at 0 set 31 1 2 minecraft:glass
+at 0 set 31 1 3 minecraft:glass
+at 0 set 31 2 1 minecraft:glass
+at 0 set 31 2 2 minecraft:glass
+at 0 set 31 2 3 minecraft:glass
+at 0 set 32 2 1 minecraft:stone
+at 0 set 31 0 7 minecraft:stone
+at 0 set 31 0 8 minecraft:stone
+at 0 set 31 0 9 minecraft:stone
+at 0 set 32 0 7 minecraft:stone
+at 0 set 32 0 8 minecraft:stone
+at 0 set 32 0 9 minecraft:stone
+at 0 set 33 0 7 minecraft:stone
+at 0 set 33 0 8 minecraft:stone
+at 0 set 33 0 9 minecraft:stone
+at 0 set 32 1 8 minecraft:dirt
+at 0 set 31 1 7 minecraft:glass
+at 0 set 31 1 8 minecraft:glass
+at 0 set 31 1 9 minecraft:glass
+at 0 set 31 2 7 minecraft:glass
+at 0 set 31 2 8 minecraft:glass
+at 0 set 31 2 9 minecraft:glass
+at 0 set 32 2 7 minecraft:stone
+at 0 set 31 0 13 minecraft:stone
+at 0 set 31 0 14 minecraft:stone
+at 0 set 31 0 15 minecraft:stone
+at 0 set 32 0 13 minecraft:stone
+at 0 set 32 0 14 minecraft:stone
+at 0 set 32 0 15 minecraft:stone
+at 0 set 33 0 13 minecraft:stone
+at 0 set 33 0 14 minecraft:stone
+at 0 set 33 0 15 minecraft:stone
+at 0 set 32 1 14 minecraft:dirt
+at 0 set 31 1 13 minecraft:glass
+at 0 set 31 1 14 minecraft:glass
+at 0 set 31 1 15 minecraft:glass
+at 0 set 31 2 13 minecraft:glass
+at 0 set 31 2 14 minecraft:glass
+at 0 set 31 2 15 minecraft:glass
+at 0 set 32 2 13 minecraft:stone
+at 0 set 36 0 1 minecraft:stone
+at 0 set 36 0 2 minecraft:stone
+at 0 set 36 0 3 minecraft:stone
+at 0 set 37 0 1 minecraft:stone
+at 0 set 37 0 2 minecraft:stone
+at 0 set 37 0 3 minecraft:stone
+at 0 set 38 0 1 minecraft:stone
+at 0 set 38 0 2 minecraft:stone
+at 0 set 38 0 3 minecraft:stone
+at 0 set 37 1 2 minecraft:sand
+at 0 set 36 1 1 minecraft:glass
+at 0 set 36 1 2 minecraft:glass
+at 0 set 36 1 3 minecraft:glass
+at 0 set 36 2 1 minecraft:glass
+at 0 set 36 2 2 minecraft:glass
+at 0 set 36 2 3 minecraft:glass
+at 0 set 37 2 1 minecraft:stone
+at 0 set 36 0 7 minecraft:stone
+at 0 set 36 0 8 minecraft:stone
+at 0 set 36 0 9 minecraft:stone
+at 0 set 37 0 7 minecraft:stone
+at 0 set 37 0 8 minecraft:stone
+at 0 set 37 0 9 minecraft:stone
+at 0 set 38 0 7 minecraft:stone
+at 0 set 38 0 8 minecraft:stone
+at 0 set 38 0 9 minecraft:stone
+at 0 set 37 1 8 minecraft:sand
+at 0 set 36 1 7 minecraft:glass
+at 0 set 36 1 8 minecraft:glass
+at 0 set 36 1 9 minecraft:glass
+at 0 set 36 2 7 minecraft:glass
+at 0 set 36 2 8 minecraft:glass
+at 0 set 36 2 9 minecraft:glass
+at 0 set 37 2 7 minecraft:stone
+at 0 set 36 0 13 minecraft:stone
+at 0 set 36 0 14 minecraft:stone
+at 0 set 36 0 15 minecraft:stone
+at 0 set 37 0 13 minecraft:stone
+at 0 set 37 0 14 minecraft:stone
+at 0 set 37 0 15 minecraft:stone
+at 0 set 38 0 13 minecraft:stone
+at 0 set 38 0 14 minecraft:stone
+at 0 set 38 0 15 minecraft:stone
+at 0 set 37 1 14 minecraft:sand
+at 0 set 36 1 13 minecraft:glass
+at 0 set 36 1 14 minecraft:glass
+at 0 set 36 1 15 minecraft:glass
+at 0 set 36 2 13 minecraft:glass
+at 0 set 36 2 14 minecraft:glass
+at 0 set 36 2 15 minecraft:glass
+at 0 set 37 2 13 minecraft:stone
+at 0 set 41 0 1 minecraft:stone
+at 0 set 41 0 2 minecraft:stone
+at 0 set 41 0 3 minecraft:stone
+at 0 set 42 0 1 minecraft:stone
+at 0 set 42 0 2 minecraft:stone
+at 0 set 42 0 3 minecraft:stone
+at 0 set 43 0 1 minecraft:stone
+at 0 set 43 0 2 minecraft:stone
+at 0 set 43 0 3 minecraft:stone
+at 0 set 42 1 2 minecraft:sand
+at 0 set 41 1 1 minecraft:glass
+at 0 set 41 1 2 minecraft:glass
+at 0 set 41 1 3 minecraft:glass
+at 0 set 41 2 1 minecraft:glass
+at 0 set 41 2 2 minecraft:glass
+at 0 set 41 2 3 minecraft:glass
+at 0 set 42 2 1 minecraft:stone
+at 0 set 41 0 7 minecraft:stone
+at 0 set 41 0 8 minecraft:stone
+at 0 set 41 0 9 minecraft:stone
+at 0 set 42 0 7 minecraft:stone
+at 0 set 42 0 8 minecraft:stone
+at 0 set 42 0 9 minecraft:stone
+at 0 set 43 0 7 minecraft:stone
+at 0 set 43 0 8 minecraft:stone
+at 0 set 43 0 9 minecraft:stone
+at 0 set 42 1 8 minecraft:sand
+at 0 set 41 1 7 minecraft:glass
+at 0 set 41 1 8 minecraft:glass
+at 0 set 41 1 9 minecraft:glass
+at 0 set 41 2 7 minecraft:glass
+at 0 set 41 2 8 minecraft:glass
+at 0 set 41 2 9 minecraft:glass
+at 0 set 42 2 7 minecraft:stone
+at 0 set 41 0 13 minecraft:stone
+at 0 set 41 0 14 minecraft:stone
+at 0 set 41 0 15 minecraft:stone
+at 0 set 42 0 13 minecraft:stone
+at 0 set 42 0 14 minecraft:stone
+at 0 set 42 0 15 minecraft:stone
+at 0 set 43 0 13 minecraft:stone
+at 0 set 43 0 14 minecraft:stone
+at 0 set 43 0 15 minecraft:stone
+at 0 set 42 1 14 minecraft:sand
+at 0 set 41 1 13 minecraft:glass
+at 0 set 41 1 14 minecraft:glass
+at 0 set 41 1 15 minecraft:glass
+at 0 set 41 2 13 minecraft:glass
+at 0 set 41 2 14 minecraft:glass
+at 0 set 41 2 15 minecraft:glass
+at 0 set 42 2 13 minecraft:stone
+at 0 set 46 0 1 minecraft:stone
+at 0 set 46 0 2 minecraft:stone
+at 0 set 46 0 3 minecraft:stone
+at 0 set 47 0 1 minecraft:stone
+at 0 set 47 0 2 minecraft:stone
+at 0 set 47 0 3 minecraft:stone
+at 0 set 48 0 1 minecraft:stone
+at 0 set 48 0 2 minecraft:stone
+at 0 set 48 0 3 minecraft:stone
+at 0 set 47 1 2 minecraft:crimson_nylium
+at 0 set 46 1 1 minecraft:glass
+at 0 set 46 1 2 minecraft:glass
+at 0 set 46 1 3 minecraft:glass
+at 0 set 46 2 1 minecraft:glass
+at 0 set 46 2 2 minecraft:glass
+at 0 set 46 2 3 minecraft:glass
+at 0 set 47 2 1 minecraft:stone
+at 0 set 46 0 7 minecraft:stone
+at 0 set 46 0 8 minecraft:stone
+at 0 set 46 0 9 minecraft:stone
+at 0 set 47 0 7 minecraft:stone
+at 0 set 47 0 8 minecraft:stone
+at 0 set 47 0 9 minecraft:stone
+at 0 set 48 0 7 minecraft:stone
+at 0 set 48 0 8 minecraft:stone
+at 0 set 48 0 9 minecraft:stone
+at 0 set 47 1 8 minecraft:crimson_nylium
+at 0 set 46 1 7 minecraft:glass
+at 0 set 46 1 8 minecraft:glass
+at 0 set 46 1 9 minecraft:glass
+at 0 set 46 2 7 minecraft:glass
+at 0 set 46 2 8 minecraft:glass
+at 0 set 46 2 9 minecraft:glass
+at 0 set 47 2 7 minecraft:stone
+at 0 set 46 0 13 minecraft:stone
+at 0 set 46 0 14 minecraft:stone
+at 0 set 46 0 15 minecraft:stone
+at 0 set 47 0 13 minecraft:stone
+at 0 set 47 0 14 minecraft:stone
+at 0 set 47 0 15 minecraft:stone
+at 0 set 48 0 13 minecraft:stone
+at 0 set 48 0 14 minecraft:stone
+at 0 set 48 0 15 minecraft:stone
+at 0 set 47 1 14 minecraft:crimson_nylium
+at 0 set 46 1 13 minecraft:glass
+at 0 set 46 1 14 minecraft:glass
+at 0 set 46 1 15 minecraft:glass
+at 0 set 46 2 13 minecraft:glass
+at 0 set 46 2 14 minecraft:glass
+at 0 set 46 2 15 minecraft:glass
+at 0 set 47 2 13 minecraft:stone
+at 0 set 51 0 1 minecraft:stone
+at 0 set 51 0 2 minecraft:stone
+at 0 set 51 0 3 minecraft:stone
+at 0 set 52 0 1 minecraft:stone
+at 0 set 52 0 2 minecraft:stone
+at 0 set 52 0 3 minecraft:stone
+at 0 set 53 0 1 minecraft:stone
+at 0 set 53 0 2 minecraft:stone
+at 0 set 53 0 3 minecraft:stone
+at 0 set 52 1 2 minecraft:warped_nylium
+at 0 set 51 1 1 minecraft:glass
+at 0 set 51 1 2 minecraft:glass
+at 0 set 51 1 3 minecraft:glass
+at 0 set 51 2 1 minecraft:glass
+at 0 set 51 2 2 minecraft:glass
+at 0 set 51 2 3 minecraft:glass
+at 0 set 52 2 1 minecraft:stone
+at 0 set 51 0 7 minecraft:stone
+at 0 set 51 0 8 minecraft:stone
+at 0 set 51 0 9 minecraft:stone
+at 0 set 52 0 7 minecraft:stone
+at 0 set 52 0 8 minecraft:stone
+at 0 set 52 0 9 minecraft:stone
+at 0 set 53 0 7 minecraft:stone
+at 0 set 53 0 8 minecraft:stone
+at 0 set 53 0 9 minecraft:stone
+at 0 set 52 1 8 minecraft:warped_nylium
+at 0 set 51 1 7 minecraft:glass
+at 0 set 51 1 8 minecraft:glass
+at 0 set 51 1 9 minecraft:glass
+at 0 set 51 2 7 minecraft:glass
+at 0 set 51 2 8 minecraft:glass
+at 0 set 51 2 9 minecraft:glass
+at 0 set 52 2 7 minecraft:stone
+at 0 set 51 0 13 minecraft:stone
+at 0 set 51 0 14 minecraft:stone
+at 0 set 51 0 15 minecraft:stone
+at 0 set 52 0 13 minecraft:stone
+at 0 set 52 0 14 minecraft:stone
+at 0 set 52 0 15 minecraft:stone
+at 0 set 53 0 13 minecraft:stone
+at 0 set 53 0 14 minecraft:stone
+at 0 set 53 0 15 minecraft:stone
+at 0 set 52 1 14 minecraft:warped_nylium
+at 0 set 51 1 13 minecraft:glass
+at 0 set 51 1 14 minecraft:glass
+at 0 set 51 1 15 minecraft:glass
+at 0 set 51 2 13 minecraft:glass
+at 0 set 51 2 14 minecraft:glass
+at 0 set 51 2 15 minecraft:glass
+at 0 set 52 2 13 minecraft:stone
+at 0 set 56 0 1 minecraft:stone
+at 0 set 56 0 2 minecraft:stone
+at 0 set 56 0 3 minecraft:stone
+at 0 set 57 0 1 minecraft:stone
+at 0 set 57 0 2 minecraft:stone
+at 0 set 57 0 3 minecraft:stone
+at 0 set 58 0 1 minecraft:stone
+at 0 set 58 0 2 minecraft:stone
+at 0 set 58 0 3 minecraft:stone
+at 0 set 57 1 2 minecraft:warped_nylium
+at 0 set 56 1 1 minecraft:glass
+at 0 set 56 1 2 minecraft:glass
+at 0 set 56 1 3 minecraft:glass
+at 0 set 56 2 1 minecraft:glass
+at 0 set 56 2 2 minecraft:glass
+at 0 set 56 2 3 minecraft:glass
+at 0 set 57 2 1 minecraft:stone
+at 0 set 56 0 7 minecraft:stone
+at 0 set 56 0 8 minecraft:stone
+at 0 set 56 0 9 minecraft:stone
+at 0 set 57 0 7 minecraft:stone
+at 0 set 57 0 8 minecraft:stone
+at 0 set 57 0 9 minecraft:stone
+at 0 set 58 0 7 minecraft:stone
+at 0 set 58 0 8 minecraft:stone
+at 0 set 58 0 9 minecraft:stone
+at 0 set 57 1 8 minecraft:warped_nylium
+at 0 set 56 1 7 minecraft:glass
+at 0 set 56 1 8 minecraft:glass
+at 0 set 56 1 9 minecraft:glass
+at 0 set 56 2 7 minecraft:glass
+at 0 set 56 2 8 minecraft:glass
+at 0 set 56 2 9 minecraft:glass
+at 0 set 57 2 7 minecraft:stone
+at 0 set 56 0 13 minecraft:stone
+at 0 set 56 0 14 minecraft:stone
+at 0 set 56 0 15 minecraft:stone
+at 0 set 57 0 13 minecraft:stone
+at 0 set 57 0 14 minecraft:stone
+at 0 set 57 0 15 minecraft:stone
+at 0 set 58 0 13 minecraft:stone
+at 0 set 58 0 14 minecraft:stone
+at 0 set 58 0 15 minecraft:stone
+at 0 set 57 1 14 minecraft:warped_nylium
+at 0 set 56 1 13 minecraft:glass
+at 0 set 56 1 14 minecraft:glass
+at 0 set 56 1 15 minecraft:glass
+at 0 set 56 2 13 minecraft:glass
+at 0 set 56 2 14 minecraft:glass
+at 0 set 56 2 15 minecraft:glass
+at 0 set 57 2 13 minecraft:stone
+at 0 set 61 0 1 minecraft:stone
+at 0 set 61 0 2 minecraft:stone
+at 0 set 61 0 3 minecraft:stone
+at 0 set 62 0 1 minecraft:stone
+at 0 set 62 0 2 minecraft:stone
+at 0 set 62 0 3 minecraft:stone
+at 0 set 63 0 1 minecraft:stone
+at 0 set 63 0 2 minecraft:stone
+at 0 set 63 0 3 minecraft:stone
+at 0 set 62 1 2 minecraft:stone
+at 0 set 61 1 1 minecraft:glass
+at 0 set 61 1 2 minecraft:glass
+at 0 set 61 1 3 minecraft:glass
+at 0 set 61 2 1 minecraft:glass
+at 0 set 61 2 2 minecraft:glass
+at 0 set 61 2 3 minecraft:glass
+at 0 set 62 2 1 minecraft:stone
+at 0 set 61 0 7 minecraft:stone
+at 0 set 61 0 8 minecraft:stone
+at 0 set 61 0 9 minecraft:stone
+at 0 set 62 0 7 minecraft:stone
+at 0 set 62 0 8 minecraft:stone
+at 0 set 62 0 9 minecraft:stone
+at 0 set 63 0 7 minecraft:stone
+at 0 set 63 0 8 minecraft:stone
+at 0 set 63 0 9 minecraft:stone
+at 0 set 62 1 8 minecraft:stone
+at 0 set 61 1 7 minecraft:glass
+at 0 set 61 1 8 minecraft:glass
+at 0 set 61 1 9 minecraft:glass
+at 0 set 61 2 7 minecraft:glass
+at 0 set 61 2 8 minecraft:glass
+at 0 set 61 2 9 minecraft:glass
+at 0 set 62 2 7 minecraft:stone
+at 0 set 61 0 13 minecraft:stone
+at 0 set 61 0 14 minecraft:stone
+at 0 set 61 0 15 minecraft:stone
+at 0 set 62 0 13 minecraft:stone
+at 0 set 62 0 14 minecraft:stone
+at 0 set 62 0 15 minecraft:stone
+at 0 set 63 0 13 minecraft:stone
+at 0 set 63 0 14 minecraft:stone
+at 0 set 63 0 15 minecraft:stone
+at 0 set 62 1 14 minecraft:stone
+at 0 set 61 1 13 minecraft:glass
+at 0 set 61 1 14 minecraft:glass
+at 0 set 61 1 15 minecraft:glass
+at 0 set 61 2 13 minecraft:glass
+at 0 set 61 2 14 minecraft:glass
+at 0 set 61 2 15 minecraft:glass
+at 0 set 62 2 13 minecraft:stone
+at 0 set 66 0 1 minecraft:stone
+at 0 set 66 0 2 minecraft:stone
+at 0 set 66 0 3 minecraft:stone
+at 0 set 67 0 1 minecraft:stone
+at 0 set 67 0 2 minecraft:stone
+at 0 set 67 0 3 minecraft:stone
+at 0 set 68 0 1 minecraft:stone
+at 0 set 68 0 2 minecraft:stone
+at 0 set 68 0 3 minecraft:stone
+at 0 set 67 1 2 minecraft:stone
+at 0 set 66 1 1 minecraft:glass
+at 0 set 66 1 2 minecraft:glass
+at 0 set 66 1 3 minecraft:glass
+at 0 set 66 2 1 minecraft:glass
+at 0 set 66 2 2 minecraft:glass
+at 0 set 66 2 3 minecraft:glass
+at 0 set 67 2 1 minecraft:stone
+at 0 set 66 0 7 minecraft:stone
+at 0 set 66 0 8 minecraft:stone
+at 0 set 66 0 9 minecraft:stone
+at 0 set 67 0 7 minecraft:stone
+at 0 set 67 0 8 minecraft:stone
+at 0 set 67 0 9 minecraft:stone
+at 0 set 68 0 7 minecraft:stone
+at 0 set 68 0 8 minecraft:stone
+at 0 set 68 0 9 minecraft:stone
+at 0 set 67 1 8 minecraft:stone
+at 0 set 66 1 7 minecraft:glass
+at 0 set 66 1 8 minecraft:glass
+at 0 set 66 1 9 minecraft:glass
+at 0 set 66 2 7 minecraft:glass
+at 0 set 66 2 8 minecraft:glass
+at 0 set 66 2 9 minecraft:glass
+at 0 set 67 2 7 minecraft:stone
+at 0 set 66 0 13 minecraft:stone
+at 0 set 66 0 14 minecraft:stone
+at 0 set 66 0 15 minecraft:stone
+at 0 set 67 0 13 minecraft:stone
+at 0 set 67 0 14 minecraft:stone
+at 0 set 67 0 15 minecraft:stone
+at 0 set 68 0 13 minecraft:stone
+at 0 set 68 0 14 minecraft:stone
+at 0 set 68 0 15 minecraft:stone
+at 0 set 67 1 14 minecraft:stone
+at 0 set 66 1 13 minecraft:glass
+at 0 set 66 1 14 minecraft:glass
+at 0 set 66 1 15 minecraft:glass
+at 0 set 66 2 13 minecraft:glass
+at 0 set 66 2 14 minecraft:glass
+at 0 set 66 2 15 minecraft:glass
+at 0 set 67 2 13 minecraft:stone
+at 0 set 71 0 1 minecraft:stone
+at 0 set 71 0 2 minecraft:stone
+at 0 set 71 0 3 minecraft:stone
+at 0 set 72 0 1 minecraft:stone
+at 0 set 72 0 2 minecraft:stone
+at 0 set 72 0 3 minecraft:stone
+at 0 set 73 0 1 minecraft:stone
+at 0 set 73 0 2 minecraft:stone
+at 0 set 73 0 3 minecraft:stone
+at 0 set 72 1 2 minecraft:stone
+at 0 set 71 1 1 minecraft:glass
+at 0 set 71 1 2 minecraft:glass
+at 0 set 71 1 3 minecraft:glass
+at 0 set 71 2 1 minecraft:glass
+at 0 set 71 2 2 minecraft:glass
+at 0 set 71 2 3 minecraft:glass
+at 0 set 72 2 1 minecraft:stone
+at 0 set 72 3 2 minecraft:stone
+at 0 set 71 0 7 minecraft:stone
+at 0 set 71 0 8 minecraft:stone
+at 0 set 71 0 9 minecraft:stone
+at 0 set 72 0 7 minecraft:stone
+at 0 set 72 0 8 minecraft:stone
+at 0 set 72 0 9 minecraft:stone
+at 0 set 73 0 7 minecraft:stone
+at 0 set 73 0 8 minecraft:stone
+at 0 set 73 0 9 minecraft:stone
+at 0 set 72 1 8 minecraft:stone
+at 0 set 71 1 7 minecraft:glass
+at 0 set 71 1 8 minecraft:glass
+at 0 set 71 1 9 minecraft:glass
+at 0 set 71 2 7 minecraft:glass
+at 0 set 71 2 8 minecraft:glass
+at 0 set 71 2 9 minecraft:glass
+at 0 set 72 2 7 minecraft:stone
+at 0 set 72 3 8 minecraft:stone
+at 0 set 71 0 13 minecraft:stone
+at 0 set 71 0 14 minecraft:stone
+at 0 set 71 0 15 minecraft:stone
+at 0 set 72 0 13 minecraft:stone
+at 0 set 72 0 14 minecraft:stone
+at 0 set 72 0 15 minecraft:stone
+at 0 set 73 0 13 minecraft:stone
+at 0 set 73 0 14 minecraft:stone
+at 0 set 73 0 15 minecraft:stone
+at 0 set 72 1 14 minecraft:stone
+at 0 set 71 1 13 minecraft:glass
+at 0 set 71 1 14 minecraft:glass
+at 0 set 71 1 15 minecraft:glass
+at 0 set 71 2 13 minecraft:glass
+at 0 set 71 2 14 minecraft:glass
+at 0 set 71 2 15 minecraft:glass
+at 0 set 72 2 13 minecraft:stone
+at 0 set 72 3 14 minecraft:stone
+at 0 set 76 0 7 minecraft:stone
+at 0 set 76 0 8 minecraft:stone
+at 0 set 76 0 9 minecraft:stone
+at 0 set 77 0 7 minecraft:stone
+at 0 set 77 0 8 minecraft:stone
+at 0 set 77 0 9 minecraft:stone
+at 0 set 78 0 7 minecraft:stone
+at 0 set 78 0 8 minecraft:stone
+at 0 set 78 0 9 minecraft:stone
+at 0 set 77 1 8 minecraft:stone
+at 0 set 76 1 7 minecraft:glass
+at 0 set 76 1 8 minecraft:glass
+at 0 set 76 1 9 minecraft:glass
+at 0 set 76 2 7 minecraft:glass
+at 0 set 76 2 8 minecraft:glass
+at 0 set 76 2 9 minecraft:glass
+at 0 set 77 2 7 minecraft:stone
+at 0 set 81 0 1 minecraft:stone
+at 0 set 81 0 2 minecraft:stone
+at 0 set 81 0 3 minecraft:stone
+at 0 set 82 0 1 minecraft:stone
+at 0 set 82 0 2 minecraft:stone
+at 0 set 82 0 3 minecraft:stone
+at 0 set 83 0 1 minecraft:stone
+at 0 set 83 0 2 minecraft:stone
+at 0 set 83 0 3 minecraft:stone
+at 0 set 82 1 2 minecraft:stone
+at 0 set 81 1 1 minecraft:glass
+at 0 set 81 1 2 minecraft:glass
+at 0 set 81 1 3 minecraft:glass
+at 0 set 81 2 1 minecraft:glass
+at 0 set 81 2 2 minecraft:glass
+at 0 set 81 2 3 minecraft:glass
+at 0 set 82 2 1 minecraft:stone
+at 0 set 81 0 7 minecraft:stone
+at 0 set 81 0 8 minecraft:stone
+at 0 set 81 0 9 minecraft:stone
+at 0 set 82 0 7 minecraft:stone
+at 0 set 82 0 8 minecraft:stone
+at 0 set 82 0 9 minecraft:stone
+at 0 set 83 0 7 minecraft:stone
+at 0 set 83 0 8 minecraft:stone
+at 0 set 83 0 9 minecraft:stone
+at 0 set 82 1 8 minecraft:stone
+at 0 set 81 1 7 minecraft:glass
+at 0 set 81 1 8 minecraft:glass
+at 0 set 81 1 9 minecraft:glass
+at 0 set 81 2 7 minecraft:glass
+at 0 set 81 2 8 minecraft:glass
+at 0 set 81 2 9 minecraft:glass
+at 0 set 82 2 7 minecraft:stone
+at 0 set 81 0 13 minecraft:stone
+at 0 set 81 0 14 minecraft:stone
+at 0 set 81 0 15 minecraft:stone
+at 0 set 82 0 13 minecraft:stone
+at 0 set 82 0 14 minecraft:stone
+at 0 set 82 0 15 minecraft:stone
+at 0 set 83 0 13 minecraft:stone
+at 0 set 83 0 14 minecraft:stone
+at 0 set 83 0 15 minecraft:stone
+at 0 set 82 1 14 minecraft:stone
+at 0 set 81 1 13 minecraft:glass
+at 0 set 81 1 14 minecraft:glass
+at 0 set 81 1 15 minecraft:glass
+at 0 set 81 2 13 minecraft:glass
+at 0 set 81 2 14 minecraft:glass
+at 0 set 81 2 15 minecraft:glass
+at 0 set 82 2 13 minecraft:stone
+at 0 set 86 0 1 minecraft:stone
+at 0 set 86 0 2 minecraft:stone
+at 0 set 86 0 3 minecraft:stone
+at 0 set 87 0 1 minecraft:stone
+at 0 set 87 0 2 minecraft:stone
+at 0 set 87 0 3 minecraft:stone
+at 0 set 88 0 1 minecraft:stone
+at 0 set 88 0 2 minecraft:stone
+at 0 set 88 0 3 minecraft:stone
+at 0 set 87 1 2 minecraft:stone
+at 0 set 86 1 1 minecraft:glass
+at 0 set 86 1 2 minecraft:glass
+at 0 set 86 1 3 minecraft:glass
+at 0 set 86 2 1 minecraft:glass
+at 0 set 86 2 2 minecraft:glass
+at 0 set 86 2 3 minecraft:glass
+at 0 set 87 2 1 minecraft:stone
+at 0 set 86 0 7 minecraft:stone
+at 0 set 86 0 8 minecraft:stone
+at 0 set 86 0 9 minecraft:stone
+at 0 set 87 0 7 minecraft:stone
+at 0 set 87 0 8 minecraft:stone
+at 0 set 87 0 9 minecraft:stone
+at 0 set 88 0 7 minecraft:stone
+at 0 set 88 0 8 minecraft:stone
+at 0 set 88 0 9 minecraft:stone
+at 0 set 87 1 8 minecraft:stone
+at 0 set 86 1 7 minecraft:glass
+at 0 set 86 1 8 minecraft:glass
+at 0 set 86 1 9 minecraft:glass
+at 0 set 86 2 7 minecraft:glass
+at 0 set 86 2 8 minecraft:glass
+at 0 set 86 2 9 minecraft:glass
+at 0 set 87 2 7 minecraft:stone
+at 0 set 86 0 13 minecraft:stone
+at 0 set 86 0 14 minecraft:stone
+at 0 set 86 0 15 minecraft:stone
+at 0 set 87 0 13 minecraft:stone
+at 0 set 87 0 14 minecraft:stone
+at 0 set 87 0 15 minecraft:stone
+at 0 set 88 0 13 minecraft:stone
+at 0 set 88 0 14 minecraft:stone
+at 0 set 88 0 15 minecraft:stone
+at 0 set 87 1 14 minecraft:stone
+at 0 set 86 1 13 minecraft:glass
+at 0 set 86 1 14 minecraft:glass
+at 0 set 86 1 15 minecraft:glass
+at 0 set 86 2 13 minecraft:glass
+at 0 set 86 2 14 minecraft:glass
+at 0 set 86 2 15 minecraft:glass
+at 0 set 87 2 13 minecraft:stone
+at 0 set 91 0 1 minecraft:stone
+at 0 set 91 0 2 minecraft:stone
+at 0 set 91 0 3 minecraft:stone
+at 0 set 92 0 1 minecraft:stone
+at 0 set 92 0 2 minecraft:stone
+at 0 set 92 0 3 minecraft:stone
+at 0 set 93 0 1 minecraft:stone
+at 0 set 93 0 2 minecraft:stone
+at 0 set 93 0 3 minecraft:stone
+at 0 set 92 1 2 minecraft:stone
+at 0 set 91 1 1 minecraft:glass
+at 0 set 91 1 2 minecraft:glass
+at 0 set 91 1 3 minecraft:glass
+at 0 set 91 2 1 minecraft:glass
+at 0 set 91 2 2 minecraft:glass
+at 0 set 91 2 3 minecraft:glass
+at 0 set 92 2 1 minecraft:stone
+at 0 set 91 0 13 minecraft:stone
+at 0 set 91 0 14 minecraft:stone
+at 0 set 91 0 15 minecraft:stone
+at 0 set 92 0 13 minecraft:stone
+at 0 set 92 0 14 minecraft:stone
+at 0 set 92 0 15 minecraft:stone
+at 0 set 93 0 13 minecraft:stone
+at 0 set 93 0 14 minecraft:stone
+at 0 set 93 0 15 minecraft:stone
+at 0 set 92 1 14 minecraft:stone
+at 0 set 91 1 13 minecraft:glass
+at 0 set 91 1 14 minecraft:glass
+at 0 set 91 1 15 minecraft:glass
+at 0 set 91 2 13 minecraft:glass
+at 0 set 91 2 14 minecraft:glass
+at 0 set 91 2 15 minecraft:glass
+at 0 set 92 2 13 minecraft:stone
+at 0 set 96 0 1 minecraft:stone
+at 0 set 96 0 2 minecraft:stone
+at 0 set 96 0 3 minecraft:stone
+at 0 set 97 0 1 minecraft:stone
+at 0 set 97 0 2 minecraft:stone
+at 0 set 97 0 3 minecraft:stone
+at 0 set 98 0 1 minecraft:stone
+at 0 set 98 0 2 minecraft:stone
+at 0 set 98 0 3 minecraft:stone
+at 0 set 97 1 2 minecraft:stone
+at 0 set 96 1 1 minecraft:glass
+at 0 set 96 1 2 minecraft:glass
+at 0 set 96 1 3 minecraft:glass
+at 0 set 96 2 1 minecraft:glass
+at 0 set 96 2 2 minecraft:glass
+at 0 set 96 2 3 minecraft:glass
+at 0 set 97 2 1 minecraft:stone
+at 0 set 96 0 7 minecraft:stone
+at 0 set 96 0 8 minecraft:stone
+at 0 set 96 0 9 minecraft:stone
+at 0 set 97 0 7 minecraft:stone
+at 0 set 97 0 8 minecraft:stone
+at 0 set 97 0 9 minecraft:stone
+at 0 set 98 0 7 minecraft:stone
+at 0 set 98 0 8 minecraft:stone
+at 0 set 98 0 9 minecraft:stone
+at 0 set 97 1 8 minecraft:stone
+at 0 set 96 1 7 minecraft:glass
+at 0 set 96 1 8 minecraft:glass
+at 0 set 96 1 9 minecraft:glass
+at 0 set 96 2 7 minecraft:glass
+at 0 set 96 2 8 minecraft:glass
+at 0 set 96 2 9 minecraft:glass
+at 0 set 97 2 7 minecraft:stone
+at 0 set 96 0 13 minecraft:stone
+at 0 set 96 0 14 minecraft:stone
+at 0 set 96 0 15 minecraft:stone
+at 0 set 97 0 13 minecraft:stone
+at 0 set 97 0 14 minecraft:stone
+at 0 set 97 0 15 minecraft:stone
+at 0 set 98 0 13 minecraft:stone
+at 0 set 98 0 14 minecraft:stone
+at 0 set 98 0 15 minecraft:stone
+at 0 set 97 1 14 minecraft:stone
+at 0 set 96 1 13 minecraft:glass
+at 0 set 96 1 14 minecraft:glass
+at 0 set 96 1 15 minecraft:glass
+at 0 set 96 2 13 minecraft:glass
+at 0 set 96 2 14 minecraft:glass
+at 0 set 96 2 15 minecraft:glass
+at 0 set 97 2 13 minecraft:stone
+at 0 set 101 0 1 minecraft:stone
+at 0 set 101 0 2 minecraft:stone
+at 0 set 101 0 3 minecraft:stone
+at 0 set 102 0 1 minecraft:stone
+at 0 set 102 0 2 minecraft:stone
+at 0 set 102 0 3 minecraft:stone
+at 0 set 103 0 1 minecraft:stone
+at 0 set 103 0 2 minecraft:stone
+at 0 set 103 0 3 minecraft:stone
+at 0 set 102 1 2 minecraft:netherrack
+at 0 set 101 1 1 minecraft:glass
+at 0 set 101 1 2 minecraft:glass
+at 0 set 101 1 3 minecraft:glass
+at 0 set 101 2 1 minecraft:glass
+at 0 set 101 2 2 minecraft:glass
+at 0 set 101 2 3 minecraft:glass
+at 0 set 102 2 1 minecraft:stone
+at 0 set 101 0 7 minecraft:stone
+at 0 set 101 0 8 minecraft:stone
+at 0 set 101 0 9 minecraft:stone
+at 0 set 102 0 7 minecraft:stone
+at 0 set 102 0 8 minecraft:stone
+at 0 set 102 0 9 minecraft:stone
+at 0 set 103 0 7 minecraft:stone
+at 0 set 103 0 8 minecraft:stone
+at 0 set 103 0 9 minecraft:stone
+at 0 set 102 1 8 minecraft:netherrack
+at 0 set 101 1 7 minecraft:glass
+at 0 set 101 1 8 minecraft:glass
+at 0 set 101 1 9 minecraft:glass
+at 0 set 101 2 7 minecraft:glass
+at 0 set 101 2 8 minecraft:glass
+at 0 set 101 2 9 minecraft:glass
+at 0 set 102 2 7 minecraft:stone
+at 0 set 101 0 13 minecraft:stone
+at 0 set 101 0 14 minecraft:stone
+at 0 set 101 0 15 minecraft:stone
+at 0 set 102 0 13 minecraft:stone
+at 0 set 102 0 14 minecraft:stone
+at 0 set 102 0 15 minecraft:stone
+at 0 set 103 0 13 minecraft:stone
+at 0 set 103 0 14 minecraft:stone
+at 0 set 103 0 15 minecraft:stone
+at 0 set 102 1 14 minecraft:netherrack
+at 0 set 101 1 13 minecraft:glass
+at 0 set 101 1 14 minecraft:glass
+at 0 set 101 1 15 minecraft:glass
+at 0 set 101 2 13 minecraft:glass
+at 0 set 101 2 14 minecraft:glass
+at 0 set 101 2 15 minecraft:glass
+at 0 set 102 2 13 minecraft:stone
+at 0 set 106 0 1 minecraft:stone
+at 0 set 106 0 2 minecraft:stone
+at 0 set 106 0 3 minecraft:stone
+at 0 set 107 0 1 minecraft:stone
+at 0 set 107 0 2 minecraft:stone
+at 0 set 107 0 3 minecraft:stone
+at 0 set 108 0 1 minecraft:stone
+at 0 set 108 0 2 minecraft:stone
+at 0 set 108 0 3 minecraft:stone
+at 0 set 107 1 2 minecraft:soul_sand
+at 0 set 106 1 1 minecraft:glass
+at 0 set 106 1 2 minecraft:glass
+at 0 set 106 1 3 minecraft:glass
+at 0 set 106 2 1 minecraft:glass
+at 0 set 106 2 2 minecraft:glass
+at 0 set 106 2 3 minecraft:glass
+at 0 set 107 2 1 minecraft:stone
+at 0 set 106 0 7 minecraft:stone
+at 0 set 106 0 8 minecraft:stone
+at 0 set 106 0 9 minecraft:stone
+at 0 set 107 0 7 minecraft:stone
+at 0 set 107 0 8 minecraft:stone
+at 0 set 107 0 9 minecraft:stone
+at 0 set 108 0 7 minecraft:stone
+at 0 set 108 0 8 minecraft:stone
+at 0 set 108 0 9 minecraft:stone
+at 0 set 107 1 8 minecraft:soul_sand
+at 0 set 106 1 7 minecraft:glass
+at 0 set 106 1 8 minecraft:glass
+at 0 set 106 1 9 minecraft:glass
+at 0 set 106 2 7 minecraft:glass
+at 0 set 106 2 8 minecraft:glass
+at 0 set 106 2 9 minecraft:glass
+at 0 set 107 2 7 minecraft:stone
+at 0 set 106 0 13 minecraft:stone
+at 0 set 106 0 14 minecraft:stone
+at 0 set 106 0 15 minecraft:stone
+at 0 set 107 0 13 minecraft:stone
+at 0 set 107 0 14 minecraft:stone
+at 0 set 107 0 15 minecraft:stone
+at 0 set 108 0 13 minecraft:stone
+at 0 set 108 0 14 minecraft:stone
+at 0 set 108 0 15 minecraft:stone
+at 0 set 107 1 14 minecraft:soul_sand
+at 0 set 106 1 13 minecraft:glass
+at 0 set 106 1 14 minecraft:glass
+at 0 set 106 1 15 minecraft:glass
+at 0 set 106 2 13 minecraft:glass
+at 0 set 106 2 14 minecraft:glass
+at 0 set 106 2 15 minecraft:glass
+at 0 set 107 2 13 minecraft:stone
+at 0 set 111 0 1 minecraft:stone
+at 0 set 111 0 2 minecraft:stone
+at 0 set 111 0 3 minecraft:stone
+at 0 set 112 0 1 minecraft:stone
+at 0 set 112 0 2 minecraft:stone
+at 0 set 112 0 3 minecraft:stone
+at 0 set 113 0 1 minecraft:stone
+at 0 set 113 0 2 minecraft:stone
+at 0 set 113 0 3 minecraft:stone
+at 0 set 112 1 2 minecraft:dirt
+at 0 set 111 1 1 minecraft:glass
+at 0 set 111 1 2 minecraft:glass
+at 0 set 111 1 3 minecraft:glass
+at 0 set 111 2 1 minecraft:glass
+at 0 set 111 2 2 minecraft:glass
+at 0 set 111 2 3 minecraft:glass
+at 0 set 112 2 1 minecraft:stone
+at 0 set 111 0 7 minecraft:stone
+at 0 set 111 0 8 minecraft:stone
+at 0 set 111 0 9 minecraft:stone
+at 0 set 112 0 7 minecraft:stone
+at 0 set 112 0 8 minecraft:stone
+at 0 set 112 0 9 minecraft:stone
+at 0 set 113 0 7 minecraft:stone
+at 0 set 113 0 8 minecraft:stone
+at 0 set 113 0 9 minecraft:stone
+at 0 set 112 1 8 minecraft:dirt
+at 0 set 111 1 7 minecraft:glass
+at 0 set 111 1 8 minecraft:glass
+at 0 set 111 1 9 minecraft:glass
+at 0 set 111 2 7 minecraft:glass
+at 0 set 111 2 8 minecraft:glass
+at 0 set 111 2 9 minecraft:glass
+at 0 set 112 2 7 minecraft:stone
+at 0 set 111 0 13 minecraft:stone
+at 0 set 111 0 14 minecraft:stone
+at 0 set 111 0 15 minecraft:stone
+at 0 set 112 0 13 minecraft:stone
+at 0 set 112 0 14 minecraft:stone
+at 0 set 112 0 15 minecraft:stone
+at 0 set 113 0 13 minecraft:stone
+at 0 set 113 0 14 minecraft:stone
+at 0 set 113 0 15 minecraft:stone
+at 0 set 112 1 14 minecraft:dirt
+at 0 set 111 1 13 minecraft:glass
+at 0 set 111 1 14 minecraft:glass
+at 0 set 111 1 15 minecraft:glass
+at 0 set 111 2 13 minecraft:glass
+at 0 set 111 2 14 minecraft:glass
+at 0 set 111 2 15 minecraft:glass
+at 0 set 112 2 13 minecraft:stone
+at 0 set 116 0 1 minecraft:stone
+at 0 set 116 0 2 minecraft:stone
+at 0 set 116 0 3 minecraft:stone
+at 0 set 117 0 1 minecraft:stone
+at 0 set 117 0 2 minecraft:stone
+at 0 set 117 0 3 minecraft:stone
+at 0 set 118 0 1 minecraft:stone
+at 0 set 118 0 2 minecraft:stone
+at 0 set 118 0 3 minecraft:stone
+at 0 set 117 1 2 minecraft:stone
+at 0 set 116 1 1 minecraft:glass
+at 0 set 116 1 2 minecraft:glass
+at 0 set 116 1 3 minecraft:glass
+at 0 set 116 2 1 minecraft:glass
+at 0 set 116 2 2 minecraft:glass
+at 0 set 116 2 3 minecraft:glass
+at 0 set 117 2 1 minecraft:stone
+at 0 set 116 0 7 minecraft:stone
+at 0 set 116 0 8 minecraft:stone
+at 0 set 116 0 9 minecraft:stone
+at 0 set 117 0 7 minecraft:stone
+at 0 set 117 0 8 minecraft:stone
+at 0 set 117 0 9 minecraft:stone
+at 0 set 118 0 7 minecraft:stone
+at 0 set 118 0 8 minecraft:stone
+at 0 set 118 0 9 minecraft:stone
+at 0 set 117 1 8 minecraft:stone
+at 0 set 116 1 7 minecraft:glass
+at 0 set 116 1 8 minecraft:glass
+at 0 set 116 1 9 minecraft:glass
+at 0 set 116 2 7 minecraft:glass
+at 0 set 116 2 8 minecraft:glass
+at 0 set 116 2 9 minecraft:glass
+at 0 set 117 2 7 minecraft:stone
+at 0 set 116 0 13 minecraft:stone
+at 0 set 116 0 14 minecraft:stone
+at 0 set 116 0 15 minecraft:stone
+at 0 set 117 0 13 minecraft:stone
+at 0 set 117 0 14 minecraft:stone
+at 0 set 117 0 15 minecraft:stone
+at 0 set 118 0 13 minecraft:stone
+at 0 set 118 0 14 minecraft:stone
+at 0 set 118 0 15 minecraft:stone
+at 0 set 117 1 14 minecraft:stone
+at 0 set 116 1 13 minecraft:glass
+at 0 set 116 1 14 minecraft:glass
+at 0 set 116 1 15 minecraft:glass
+at 0 set 116 2 13 minecraft:glass
+at 0 set 116 2 14 minecraft:glass
+at 0 set 116 2 15 minecraft:glass
+at 0 set 117 2 13 minecraft:stone
+at 0 set 1 0 19 minecraft:stone
+at 0 set 1 0 20 minecraft:stone
+at 0 set 1 0 21 minecraft:stone
+at 0 set 2 0 19 minecraft:stone
+at 0 set 2 0 20 minecraft:stone
+at 0 set 2 0 21 minecraft:stone
+at 0 set 3 0 19 minecraft:stone
+at 0 set 3 0 20 minecraft:stone
+at 0 set 3 0 21 minecraft:stone
+at 0 set 2 1 20 minecraft:dirt
+at 0 set 1 1 19 minecraft:glass
+at 0 set 1 1 20 minecraft:glass
+at 0 set 1 1 21 minecraft:glass
+at 0 set 1 2 19 minecraft:glass
+at 0 set 1 2 20 minecraft:glass
+at 0 set 1 2 21 minecraft:glass
+at 0 set 2 2 19 minecraft:stone
+at 0 set 6 0 19 minecraft:stone
+at 0 set 6 0 20 minecraft:stone
+at 0 set 6 0 21 minecraft:stone
+at 0 set 7 0 19 minecraft:stone
+at 0 set 7 0 20 minecraft:stone
+at 0 set 7 0 21 minecraft:stone
+at 0 set 8 0 19 minecraft:stone
+at 0 set 8 0 20 minecraft:stone
+at 0 set 8 0 21 minecraft:stone
+at 0 set 7 1 20 minecraft:dirt
+at 0 set 6 1 19 minecraft:glass
+at 0 set 6 1 20 minecraft:glass
+at 0 set 6 1 21 minecraft:glass
+at 0 set 6 2 19 minecraft:glass
+at 0 set 6 2 20 minecraft:glass
+at 0 set 6 2 21 minecraft:glass
+at 0 set 7 2 19 minecraft:stone
+at 0 set 11 0 19 minecraft:stone
+at 0 set 11 0 20 minecraft:stone
+at 0 set 11 0 21 minecraft:stone
+at 0 set 12 0 19 minecraft:stone
+at 0 set 12 0 20 minecraft:stone
+at 0 set 12 0 21 minecraft:stone
+at 0 set 13 0 19 minecraft:stone
+at 0 set 13 0 20 minecraft:stone
+at 0 set 13 0 21 minecraft:stone
+at 0 set 12 1 20 minecraft:stone
+at 0 set 11 1 19 minecraft:glass
+at 0 set 11 1 20 minecraft:glass
+at 0 set 11 1 21 minecraft:glass
+at 0 set 11 2 19 minecraft:glass
+at 0 set 11 2 20 minecraft:glass
+at 0 set 11 2 21 minecraft:glass
+at 0 set 12 2 19 minecraft:stone
+at 0 set 16 0 19 minecraft:stone
+at 0 set 16 0 20 minecraft:stone
+at 0 set 16 0 21 minecraft:stone
+at 0 set 17 0 19 minecraft:stone
+at 0 set 17 0 20 minecraft:stone
+at 0 set 17 0 21 minecraft:stone
+at 0 set 18 0 19 minecraft:stone
+at 0 set 18 0 20 minecraft:stone
+at 0 set 18 0 21 minecraft:stone
+at 0 set 17 1 20 minecraft:dirt
+at 0 set 16 1 19 minecraft:glass
+at 0 set 16 1 20 minecraft:glass
+at 0 set 16 1 21 minecraft:glass
+at 0 set 16 2 19 minecraft:glass
+at 0 set 16 2 20 minecraft:glass
+at 0 set 16 2 21 minecraft:glass
+at 0 set 17 2 19 minecraft:stone
+at 0 set 21 0 19 minecraft:stone
+at 0 set 21 0 20 minecraft:stone
+at 0 set 21 0 21 minecraft:stone
+at 0 set 22 0 19 minecraft:stone
+at 0 set 22 0 20 minecraft:stone
+at 0 set 22 0 21 minecraft:stone
+at 0 set 23 0 19 minecraft:stone
+at 0 set 23 0 20 minecraft:stone
+at 0 set 23 0 21 minecraft:stone
+at 0 set 22 1 20 minecraft:dirt
+at 0 set 21 1 19 minecraft:glass
+at 0 set 21 1 20 minecraft:glass
+at 0 set 21 1 21 minecraft:glass
+at 0 set 21 2 19 minecraft:glass
+at 0 set 21 2 20 minecraft:glass
+at 0 set 21 2 21 minecraft:glass
+at 0 set 22 2 19 minecraft:stone
+at 0 set 26 0 19 minecraft:stone
+at 0 set 26 0 20 minecraft:stone
+at 0 set 26 0 21 minecraft:stone
+at 0 set 27 0 19 minecraft:stone
+at 0 set 27 0 20 minecraft:stone
+at 0 set 27 0 21 minecraft:stone
+at 0 set 28 0 19 minecraft:stone
+at 0 set 28 0 20 minecraft:stone
+at 0 set 28 0 21 minecraft:stone
+at 0 set 27 1 20 minecraft:dirt
+at 0 set 26 1 19 minecraft:glass
+at 0 set 26 1 20 minecraft:glass
+at 0 set 26 1 21 minecraft:glass
+at 0 set 26 2 19 minecraft:glass
+at 0 set 26 2 20 minecraft:glass
+at 0 set 26 2 21 minecraft:glass
+at 0 set 27 2 19 minecraft:stone
+at 0 set 31 0 19 minecraft:stone
+at 0 set 31 0 20 minecraft:stone
+at 0 set 31 0 21 minecraft:stone
+at 0 set 32 0 19 minecraft:stone
+at 0 set 32 0 20 minecraft:stone
+at 0 set 32 0 21 minecraft:stone
+at 0 set 33 0 19 minecraft:stone
+at 0 set 33 0 20 minecraft:stone
+at 0 set 33 0 21 minecraft:stone
+at 0 set 32 1 20 minecraft:dirt
+at 0 set 31 1 19 minecraft:glass
+at 0 set 31 1 20 minecraft:glass
+at 0 set 31 1 21 minecraft:glass
+at 0 set 31 2 19 minecraft:glass
+at 0 set 31 2 20 minecraft:glass
+at 0 set 31 2 21 minecraft:glass
+at 0 set 32 2 19 minecraft:stone
+at 0 set 36 0 19 minecraft:stone
+at 0 set 36 0 20 minecraft:stone
+at 0 set 36 0 21 minecraft:stone
+at 0 set 37 0 19 minecraft:stone
+at 0 set 37 0 20 minecraft:stone
+at 0 set 37 0 21 minecraft:stone
+at 0 set 38 0 19 minecraft:stone
+at 0 set 38 0 20 minecraft:stone
+at 0 set 38 0 21 minecraft:stone
+at 0 set 37 1 20 minecraft:dirt
+at 0 set 36 1 19 minecraft:glass
+at 0 set 36 1 20 minecraft:glass
+at 0 set 36 1 21 minecraft:glass
+at 0 set 36 2 19 minecraft:glass
+at 0 set 36 2 20 minecraft:glass
+at 0 set 36 2 21 minecraft:glass
+at 0 set 37 2 19 minecraft:stone
+at 0 set 41 0 19 minecraft:stone
+at 0 set 41 0 20 minecraft:stone
+at 0 set 41 0 21 minecraft:stone
+at 0 set 42 0 19 minecraft:stone
+at 0 set 42 0 20 minecraft:stone
+at 0 set 42 0 21 minecraft:stone
+at 0 set 43 0 19 minecraft:stone
+at 0 set 43 0 20 minecraft:stone
+at 0 set 43 0 21 minecraft:stone
+at 0 set 42 1 20 minecraft:dirt
+at 0 set 41 1 19 minecraft:glass
+at 0 set 41 1 20 minecraft:glass
+at 0 set 41 1 21 minecraft:glass
+at 0 set 41 2 19 minecraft:glass
+at 0 set 41 2 20 minecraft:glass
+at 0 set 41 2 21 minecraft:glass
+at 0 set 42 2 19 minecraft:stone
+at 0 set 46 0 19 minecraft:stone
+at 0 set 46 0 20 minecraft:stone
+at 0 set 46 0 21 minecraft:stone
+at 0 set 47 0 19 minecraft:stone
+at 0 set 47 0 20 minecraft:stone
+at 0 set 47 0 21 minecraft:stone
+at 0 set 48 0 19 minecraft:stone
+at 0 set 48 0 20 minecraft:stone
+at 0 set 48 0 21 minecraft:stone
+at 0 set 47 1 20 minecraft:stone
+at 0 set 46 1 19 minecraft:glass
+at 0 set 46 1 20 minecraft:glass
+at 0 set 46 1 21 minecraft:glass
+at 0 set 46 2 19 minecraft:glass
+at 0 set 46 2 20 minecraft:glass
+at 0 set 46 2 21 minecraft:glass
+at 0 set 47 2 19 minecraft:stone
+at 0 set 51 0 19 minecraft:stone
+at 0 set 51 0 20 minecraft:stone
+at 0 set 51 0 21 minecraft:stone
+at 0 set 52 0 19 minecraft:stone
+at 0 set 52 0 20 minecraft:stone
+at 0 set 52 0 21 minecraft:stone
+at 0 set 53 0 19 minecraft:stone
+at 0 set 53 0 20 minecraft:stone
+at 0 set 53 0 21 minecraft:stone
+at 0 set 52 1 20 minecraft:stone
+at 0 set 51 1 19 minecraft:glass
+at 0 set 51 1 20 minecraft:glass
+at 0 set 51 1 21 minecraft:glass
+at 0 set 51 2 19 minecraft:glass
+at 0 set 51 2 20 minecraft:glass
+at 0 set 51 2 21 minecraft:glass
+at 0 set 52 2 19 minecraft:stone
+at 0 set 56 0 19 minecraft:stone
+at 0 set 56 0 20 minecraft:stone
+at 0 set 56 0 21 minecraft:stone
+at 0 set 57 0 19 minecraft:stone
+at 0 set 57 0 20 minecraft:stone
+at 0 set 57 0 21 minecraft:stone
+at 0 set 58 0 19 minecraft:stone
+at 0 set 58 0 20 minecraft:stone
+at 0 set 58 0 21 minecraft:stone
+at 0 set 57 1 20 minecraft:netherrack
+at 0 set 56 1 19 minecraft:glass
+at 0 set 56 1 20 minecraft:glass
+at 0 set 56 1 21 minecraft:glass
+at 0 set 56 2 19 minecraft:glass
+at 0 set 56 2 20 minecraft:glass
+at 0 set 56 2 21 minecraft:glass
+at 0 set 57 2 19 minecraft:stone
+at 0 set 61 0 19 minecraft:stone
+at 0 set 61 0 20 minecraft:stone
+at 0 set 61 0 21 minecraft:stone
+at 0 set 62 0 19 minecraft:stone
+at 0 set 62 0 20 minecraft:stone
+at 0 set 62 0 21 minecraft:stone
+at 0 set 63 0 19 minecraft:stone
+at 0 set 63 0 20 minecraft:stone
+at 0 set 63 0 21 minecraft:stone
+at 0 set 62 1 20 minecraft:dirt
+at 0 set 61 1 19 minecraft:glass
+at 0 set 61 1 20 minecraft:glass
+at 0 set 61 1 21 minecraft:glass
+at 0 set 61 2 19 minecraft:glass
+at 0 set 61 2 20 minecraft:glass
+at 0 set 61 2 21 minecraft:glass
+at 0 set 62 2 19 minecraft:stone
+at 0 set 66 0 19 minecraft:stone
+at 0 set 66 0 20 minecraft:stone
+at 0 set 66 0 21 minecraft:stone
+at 0 set 67 0 19 minecraft:stone
+at 0 set 67 0 20 minecraft:stone
+at 0 set 67 0 21 minecraft:stone
+at 0 set 68 0 19 minecraft:stone
+at 0 set 68 0 20 minecraft:stone
+at 0 set 68 0 21 minecraft:stone
+at 0 set 67 1 20 minecraft:dirt
+at 0 set 66 1 19 minecraft:glass
+at 0 set 66 1 20 minecraft:glass
+at 0 set 66 1 21 minecraft:glass
+at 0 set 66 2 19 minecraft:glass
+at 0 set 66 2 20 minecraft:glass
+at 0 set 66 2 21 minecraft:glass
+at 0 set 67 2 19 minecraft:stone
+at 0 set 71 0 19 minecraft:stone
+at 0 set 71 0 20 minecraft:stone
+at 0 set 71 0 21 minecraft:stone
+at 0 set 72 0 19 minecraft:stone
+at 0 set 72 0 20 minecraft:stone
+at 0 set 72 0 21 minecraft:stone
+at 0 set 73 0 19 minecraft:stone
+at 0 set 73 0 20 minecraft:stone
+at 0 set 73 0 21 minecraft:stone
+at 0 set 72 1 20 minecraft:stone
+at 0 set 71 1 19 minecraft:glass
+at 0 set 71 1 20 minecraft:glass
+at 0 set 71 1 21 minecraft:glass
+at 0 set 71 2 19 minecraft:glass
+at 0 set 71 2 20 minecraft:glass
+at 0 set 71 2 21 minecraft:glass
+at 0 set 72 2 19 minecraft:stone
+at 0 set 76 0 19 minecraft:stone
+at 0 set 76 0 20 minecraft:stone
+at 0 set 76 0 21 minecraft:stone
+at 0 set 77 0 19 minecraft:stone
+at 0 set 77 0 20 minecraft:stone
+at 0 set 77 0 21 minecraft:stone
+at 0 set 78 0 19 minecraft:stone
+at 0 set 78 0 20 minecraft:stone
+at 0 set 78 0 21 minecraft:stone
+at 0 set 77 1 20 minecraft:dirt
+at 0 set 76 1 19 minecraft:glass
+at 0 set 76 1 20 minecraft:glass
+at 0 set 76 1 21 minecraft:glass
+at 0 set 76 2 19 minecraft:glass
+at 0 set 76 2 20 minecraft:glass
+at 0 set 76 2 21 minecraft:glass
+at 0 set 77 2 19 minecraft:stone
+at 0 set 81 0 19 minecraft:stone
+at 0 set 81 0 20 minecraft:stone
+at 0 set 81 0 21 minecraft:stone
+at 0 set 82 0 19 minecraft:stone
+at 0 set 82 0 20 minecraft:stone
+at 0 set 82 0 21 minecraft:stone
+at 0 set 83 0 19 minecraft:stone
+at 0 set 83 0 20 minecraft:stone
+at 0 set 83 0 21 minecraft:stone
+at 0 set 82 1 20 minecraft:crimson_nylium
+at 0 set 81 1 19 minecraft:glass
+at 0 set 81 1 20 minecraft:glass
+at 0 set 81 1 21 minecraft:glass
+at 0 set 81 2 19 minecraft:glass
+at 0 set 81 2 20 minecraft:glass
+at 0 set 81 2 21 minecraft:glass
+at 0 set 82 2 19 minecraft:stone
+at 0 set 86 0 19 minecraft:stone
+at 0 set 86 0 20 minecraft:stone
+at 0 set 86 0 21 minecraft:stone
+at 0 set 87 0 19 minecraft:stone
+at 0 set 87 0 20 minecraft:stone
+at 0 set 87 0 21 minecraft:stone
+at 0 set 88 0 19 minecraft:stone
+at 0 set 88 0 20 minecraft:stone
+at 0 set 88 0 21 minecraft:stone
+at 0 set 87 1 20 minecraft:dirt
+at 0 set 86 1 19 minecraft:glass
+at 0 set 86 1 20 minecraft:glass
+at 0 set 86 1 21 minecraft:glass
+at 0 set 86 2 19 minecraft:glass
+at 0 set 86 2 20 minecraft:glass
+at 0 set 86 2 21 minecraft:glass
+at 0 set 87 2 19 minecraft:stone
+at 0 set 91 0 19 minecraft:stone
+at 0 set 91 0 20 minecraft:stone
+at 0 set 91 0 21 minecraft:stone
+at 0 set 92 0 19 minecraft:stone
+at 0 set 92 0 20 minecraft:stone
+at 0 set 92 0 21 minecraft:stone
+at 0 set 93 0 19 minecraft:stone
+at 0 set 93 0 20 minecraft:stone
+at 0 set 93 0 21 minecraft:stone
+at 0 set 92 1 20 minecraft:stone
+at 0 set 91 1 19 minecraft:glass
+at 0 set 91 1 20 minecraft:glass
+at 0 set 91 1 21 minecraft:glass
+at 0 set 91 2 19 minecraft:glass
+at 0 set 91 2 20 minecraft:glass
+at 0 set 91 2 21 minecraft:glass
+at 0 set 92 2 19 minecraft:stone
+at 0 set 92 3 20 minecraft:stone
+at 0 set 1 0 25 minecraft:stone
+at 0 set 1 0 26 minecraft:stone
+at 0 set 1 0 27 minecraft:stone
+at 0 set 2 0 25 minecraft:stone
+at 0 set 2 0 26 minecraft:stone
+at 0 set 2 0 27 minecraft:stone
+at 0 set 3 0 25 minecraft:stone
+at 0 set 3 0 26 minecraft:stone
+at 0 set 3 0 27 minecraft:stone
+at 0 set 2 1 26 minecraft:stone
+at 0 set 1 1 25 minecraft:glass
+at 0 set 1 1 26 minecraft:glass
+at 0 set 1 1 27 minecraft:glass
+at 0 set 1 2 25 minecraft:glass
+at 0 set 1 2 26 minecraft:glass
+at 0 set 1 2 27 minecraft:glass
+at 0 set 2 2 25 minecraft:stone
+at 0 set 1 0 31 minecraft:stone
+at 0 set 1 0 32 minecraft:stone
+at 0 set 1 0 33 minecraft:stone
+at 0 set 2 0 31 minecraft:stone
+at 0 set 2 0 32 minecraft:stone
+at 0 set 2 0 33 minecraft:stone
+at 0 set 3 0 31 minecraft:stone
+at 0 set 3 0 32 minecraft:stone
+at 0 set 3 0 33 minecraft:stone
+at 0 set 2 1 32 minecraft:stone
+at 0 set 1 1 31 minecraft:glass
+at 0 set 1 1 32 minecraft:glass
+at 0 set 1 1 33 minecraft:glass
+at 0 set 1 2 31 minecraft:glass
+at 0 set 1 2 32 minecraft:glass
+at 0 set 1 2 33 minecraft:glass
+at 0 set 2 2 31 minecraft:stone
+at 0 set 6 0 25 minecraft:stone
+at 0 set 6 0 26 minecraft:stone
+at 0 set 6 0 27 minecraft:stone
+at 0 set 7 0 25 minecraft:stone
+at 0 set 7 0 26 minecraft:stone
+at 0 set 7 0 27 minecraft:stone
+at 0 set 8 0 25 minecraft:stone
+at 0 set 8 0 26 minecraft:stone
+at 0 set 8 0 27 minecraft:stone
+at 0 set 7 1 26 minecraft:stone
+at 0 set 6 1 25 minecraft:glass
+at 0 set 6 1 26 minecraft:glass
+at 0 set 6 1 27 minecraft:glass
+at 0 set 6 2 25 minecraft:glass
+at 0 set 6 2 26 minecraft:glass
+at 0 set 6 2 27 minecraft:glass
+at 0 set 7 2 25 minecraft:stone
+at 0 set 6 0 31 minecraft:stone
+at 0 set 6 0 32 minecraft:stone
+at 0 set 6 0 33 minecraft:stone
+at 0 set 7 0 31 minecraft:stone
+at 0 set 7 0 32 minecraft:stone
+at 0 set 7 0 33 minecraft:stone
+at 0 set 8 0 31 minecraft:stone
+at 0 set 8 0 32 minecraft:stone
+at 0 set 8 0 33 minecraft:stone
+at 0 set 7 1 32 minecraft:stone
+at 0 set 6 1 31 minecraft:glass
+at 0 set 6 1 32 minecraft:glass
+at 0 set 6 1 33 minecraft:glass
+at 0 set 6 2 31 minecraft:glass
+at 0 set 6 2 32 minecraft:glass
+at 0 set 6 2 33 minecraft:glass
+at 0 set 7 2 31 minecraft:stone
+at 0 set 11 0 25 minecraft:stone
+at 0 set 11 0 26 minecraft:stone
+at 0 set 11 0 27 minecraft:stone
+at 0 set 12 0 25 minecraft:stone
+at 0 set 12 0 26 minecraft:stone
+at 0 set 12 0 27 minecraft:stone
+at 0 set 13 0 25 minecraft:stone
+at 0 set 13 0 26 minecraft:stone
+at 0 set 13 0 27 minecraft:stone
+at 0 set 12 1 26 minecraft:stone
+at 0 set 11 1 25 minecraft:glass
+at 0 set 11 1 26 minecraft:glass
+at 0 set 11 1 27 minecraft:glass
+at 0 set 11 2 25 minecraft:glass
+at 0 set 11 2 26 minecraft:glass
+at 0 set 11 2 27 minecraft:glass
+at 0 set 12 2 25 minecraft:stone
+at 0 set 11 0 31 minecraft:stone
+at 0 set 11 0 32 minecraft:stone
+at 0 set 11 0 33 minecraft:stone
+at 0 set 12 0 31 minecraft:stone
+at 0 set 12 0 32 minecraft:stone
+at 0 set 12 0 33 minecraft:stone
+at 0 set 13 0 31 minecraft:stone
+at 0 set 13 0 32 minecraft:stone
+at 0 set 13 0 33 minecraft:stone
+at 0 set 12 1 32 minecraft:stone
+at 0 set 11 1 31 minecraft:glass
+at 0 set 11 1 32 minecraft:glass
+at 0 set 11 1 33 minecraft:glass
+at 0 set 11 2 31 minecraft:glass
+at 0 set 11 2 32 minecraft:glass
+at 0 set 11 2 33 minecraft:glass
+at 0 set 12 2 31 minecraft:stone
+at 0 set 16 0 25 minecraft:stone
+at 0 set 16 0 26 minecraft:stone
+at 0 set 16 0 27 minecraft:stone
+at 0 set 17 0 25 minecraft:stone
+at 0 set 17 0 26 minecraft:stone
+at 0 set 17 0 27 minecraft:stone
+at 0 set 18 0 25 minecraft:stone
+at 0 set 18 0 26 minecraft:stone
+at 0 set 18 0 27 minecraft:stone
+at 0 set 17 1 26 minecraft:stone
+at 0 set 16 1 25 minecraft:glass
+at 0 set 16 1 26 minecraft:glass
+at 0 set 16 1 27 minecraft:glass
+at 0 set 16 2 25 minecraft:glass
+at 0 set 16 2 26 minecraft:glass
+at 0 set 16 2 27 minecraft:glass
+at 0 set 17 2 25 minecraft:stone
+at 0 set 16 0 31 minecraft:stone
+at 0 set 16 0 32 minecraft:stone
+at 0 set 16 0 33 minecraft:stone
+at 0 set 17 0 31 minecraft:stone
+at 0 set 17 0 32 minecraft:stone
+at 0 set 17 0 33 minecraft:stone
+at 0 set 18 0 31 minecraft:stone
+at 0 set 18 0 32 minecraft:stone
+at 0 set 18 0 33 minecraft:stone
+at 0 set 17 1 32 minecraft:stone
+at 0 set 16 1 31 minecraft:glass
+at 0 set 16 1 32 minecraft:glass
+at 0 set 16 1 33 minecraft:glass
+at 0 set 16 2 31 minecraft:glass
+at 0 set 16 2 32 minecraft:glass
+at 0 set 16 2 33 minecraft:glass
+at 0 set 17 2 31 minecraft:stone
+
+at 1 set 2 2 2 minecraft:bush
+change 1 commands 2 2 2 minecraft:air minecraft:bush
+at 1 set 2 2 8 minecraft:bush
+change 1 commands 2 2 8 minecraft:air minecraft:bush
+at 1 set 2 2 14 minecraft:bush
+change 1 commands 2 2 14 minecraft:air minecraft:bush
+at 1 set 7 2 2 minecraft:dead_bush
+change 1 commands 7 2 2 minecraft:air minecraft:dead_bush
+at 1 set 7 2 8 minecraft:dead_bush
+change 1 commands 7 2 8 minecraft:air minecraft:dead_bush
+at 1 set 7 2 14 minecraft:dead_bush
+change 1 commands 7 2 14 minecraft:air minecraft:dead_bush
+at 1 set 12 2 2 minecraft:fern
+change 1 commands 12 2 2 minecraft:air minecraft:fern
+at 1 set 12 2 8 minecraft:fern
+change 1 commands 12 2 8 minecraft:air minecraft:fern
+at 1 set 12 2 14 minecraft:fern
+change 1 commands 12 2 14 minecraft:air minecraft:fern
+at 1 set 17 2 2 minecraft:large_fern[half=lower]
+change 1 commands 17 2 2 minecraft:air minecraft:large_fern[half=lower]
+at 1 set 17 3 2 minecraft:large_fern[half=upper]
+change 1 commands 17 3 2 minecraft:air minecraft:large_fern[half=upper]
+at 1 set 17 2 8 minecraft:large_fern[half=lower]
+change 1 commands 17 2 8 minecraft:air minecraft:large_fern[half=lower]
+at 1 set 17 3 8 minecraft:large_fern[half=upper]
+change 1 commands 17 3 8 minecraft:air minecraft:large_fern[half=upper]
+at 1 set 17 2 14 minecraft:large_fern[half=lower]
+change 1 commands 17 2 14 minecraft:air minecraft:large_fern[half=lower]
+at 1 set 17 3 14 minecraft:large_fern[half=upper]
+change 1 commands 17 3 14 minecraft:air minecraft:large_fern[half=upper]
+at 1 set 22 2 2 minecraft:short_grass
+change 1 commands 22 2 2 minecraft:air minecraft:short_grass
+at 1 set 22 2 8 minecraft:short_grass
+change 1 commands 22 2 8 minecraft:air minecraft:short_grass
+at 1 set 22 2 14 minecraft:short_grass
+change 1 commands 22 2 14 minecraft:air minecraft:short_grass
+at 1 set 27 2 2 minecraft:tall_grass[half=lower]
+change 1 commands 27 2 2 minecraft:air minecraft:tall_grass[half=lower]
+at 1 set 27 3 2 minecraft:tall_grass[half=upper]
+change 1 commands 27 3 2 minecraft:air minecraft:tall_grass[half=upper]
+at 1 set 27 2 8 minecraft:tall_grass[half=lower]
+change 1 commands 27 2 8 minecraft:air minecraft:tall_grass[half=lower]
+at 1 set 27 3 8 minecraft:tall_grass[half=upper]
+change 1 commands 27 3 8 minecraft:air minecraft:tall_grass[half=upper]
+at 1 set 27 2 14 minecraft:tall_grass[half=lower]
+change 1 commands 27 2 14 minecraft:air minecraft:tall_grass[half=lower]
+at 1 set 27 3 14 minecraft:tall_grass[half=upper]
+change 1 commands 27 3 14 minecraft:air minecraft:tall_grass[half=upper]
+at 1 set 32 2 2 minecraft:leaf_litter
+change 1 commands 32 2 2 minecraft:air minecraft:leaf_litter[facing=north,segment_amount=1]
+at 1 set 32 2 8 minecraft:leaf_litter
+change 1 commands 32 2 8 minecraft:air minecraft:leaf_litter[facing=north,segment_amount=1]
+at 1 set 32 2 14 minecraft:leaf_litter
+change 1 commands 32 2 14 minecraft:air minecraft:leaf_litter[facing=north,segment_amount=1]
+at 1 set 37 2 2 minecraft:short_dry_grass
+change 1 commands 37 2 2 minecraft:air minecraft:short_dry_grass
+at 1 set 37 2 8 minecraft:short_dry_grass
+change 1 commands 37 2 8 minecraft:air minecraft:short_dry_grass
+at 1 set 37 2 14 minecraft:short_dry_grass
+change 1 commands 37 2 14 minecraft:air minecraft:short_dry_grass
+at 1 set 42 2 2 minecraft:tall_dry_grass
+change 1 commands 42 2 2 minecraft:air minecraft:tall_dry_grass
+at 1 set 42 2 8 minecraft:tall_dry_grass
+change 1 commands 42 2 8 minecraft:air minecraft:tall_dry_grass
+at 1 set 42 2 14 minecraft:tall_dry_grass
+change 1 commands 42 2 14 minecraft:air minecraft:tall_dry_grass
+at 1 set 47 2 2 minecraft:crimson_roots
+change 1 commands 47 2 2 minecraft:air minecraft:crimson_roots
+at 1 set 47 2 8 minecraft:crimson_roots
+change 1 commands 47 2 8 minecraft:air minecraft:crimson_roots
+at 1 set 47 2 14 minecraft:crimson_roots
+change 1 commands 47 2 14 minecraft:air minecraft:crimson_roots
+at 1 set 52 2 2 minecraft:warped_roots
+change 1 commands 52 2 2 minecraft:air minecraft:warped_roots
+at 1 set 52 2 8 minecraft:warped_roots
+change 1 commands 52 2 8 minecraft:air minecraft:warped_roots
+at 1 set 52 2 14 minecraft:warped_roots
+change 1 commands 52 2 14 minecraft:air minecraft:warped_roots
+at 1 set 57 2 2 minecraft:nether_sprouts
+change 1 commands 57 2 2 minecraft:air minecraft:nether_sprouts
+at 1 set 57 2 8 minecraft:nether_sprouts
+change 1 commands 57 2 8 minecraft:air minecraft:nether_sprouts
+at 1 set 57 2 14 minecraft:nether_sprouts
+change 1 commands 57 2 14 minecraft:air minecraft:nether_sprouts
+at 1 set 62 2 2 minecraft:glow_lichen[down=true]
+change 1 commands 62 2 2 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 1 set 62 2 8 minecraft:glow_lichen[down=true]
+change 1 commands 62 2 8 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 1 set 62 2 14 minecraft:glow_lichen[down=true]
+change 1 commands 62 2 14 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 1 set 67 2 2 minecraft:vine[north=true]
+change 1 commands 67 2 2 minecraft:air minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 1 set 67 2 8 minecraft:vine[north=true]
+change 1 commands 67 2 8 minecraft:air minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 1 set 67 2 14 minecraft:vine[north=true]
+change 1 commands 67 2 14 minecraft:air minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 1 set 72 2 2 minecraft:hanging_roots
+change 1 commands 72 2 2 minecraft:air minecraft:hanging_roots[waterlogged=false]
+at 1 set 72 2 8 minecraft:hanging_roots
+change 1 commands 72 2 8 minecraft:air minecraft:hanging_roots[waterlogged=false]
+at 1 set 72 2 14 minecraft:hanging_roots
+change 1 commands 72 2 14 minecraft:air minecraft:hanging_roots[waterlogged=false]
+at 1 set 77 2 8 minecraft:light[level=5]
+change 1 commands 77 2 8 minecraft:air minecraft:light[level=5,waterlogged=false]
+at 1 set 82 2 2 minecraft:structure_void
+change 1 commands 82 2 2 minecraft:air minecraft:structure_void
+at 1 set 82 2 8 minecraft:structure_void
+change 1 commands 82 2 8 minecraft:air minecraft:structure_void
+at 1 set 82 2 14 minecraft:structure_void
+change 1 commands 82 2 14 minecraft:air minecraft:structure_void
+at 1 set 87 2 2 minecraft:snow[layers=1]
+change 1 commands 87 2 2 minecraft:air minecraft:snow[layers=1]
+at 1 set 87 2 8 minecraft:snow[layers=1]
+change 1 commands 87 2 8 minecraft:air minecraft:snow[layers=1]
+at 1 set 87 2 14 minecraft:snow[layers=1]
+change 1 commands 87 2 14 minecraft:air minecraft:snow[layers=1]
+at 1 set 92 2 2 minecraft:snow[layers=3]
+change 1 commands 92 2 2 minecraft:air minecraft:snow[layers=3]
+at 1 set 92 2 14 minecraft:snow[layers=3]
+change 1 commands 92 2 14 minecraft:air minecraft:snow[layers=3]
+at 1 set 97 2 2 minecraft:resin_clump[down=true]
+change 1 commands 97 2 2 minecraft:air minecraft:resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 1 set 97 2 8 minecraft:resin_clump[down=true]
+change 1 commands 97 2 8 minecraft:air minecraft:resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 1 set 97 2 14 minecraft:resin_clump[down=true]
+change 1 commands 97 2 14 minecraft:air minecraft:resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 1 set 102 2 2 minecraft:fire
+change 1 commands 102 2 2 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 1 set 102 2 8 minecraft:fire
+change 1 commands 102 2 8 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 1 set 102 2 14 minecraft:fire
+change 1 commands 102 2 14 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 1 set 107 2 2 minecraft:soul_fire
+change 1 commands 107 2 2 minecraft:air minecraft:soul_fire
+at 1 set 107 2 8 minecraft:soul_fire
+change 1 commands 107 2 8 minecraft:air minecraft:soul_fire
+at 1 set 107 2 14 minecraft:soul_fire
+change 1 commands 107 2 14 minecraft:air minecraft:soul_fire
+at 1 set 112 2 2 minecraft:seagrass
+change 1 commands 112 2 2 minecraft:air minecraft:seagrass
+at 1 set 112 2 8 minecraft:seagrass
+change 1 commands 112 2 8 minecraft:air minecraft:seagrass
+at 1 set 112 2 14 minecraft:seagrass
+change 1 commands 112 2 14 minecraft:air minecraft:seagrass
+at 1 set 117 2 2 minecraft:lava[level=0]
+change 1 commands 117 2 2 minecraft:air minecraft:lava[level=0]
+at 1 set 117 2 8 minecraft:lava[level=0]
+change 1 commands 117 2 8 minecraft:air minecraft:lava[level=0]
+at 1 set 117 2 14 minecraft:lava[level=0]
+change 1 commands 117 2 14 minecraft:air minecraft:lava[level=0]
+at 1 set 2 2 20 minecraft:seagrass
+change 1 commands 2 2 20 minecraft:air minecraft:seagrass
+at 1 set 7 2 20 minecraft:seagrass
+change 1 commands 7 2 20 minecraft:air minecraft:seagrass
+at 1 set 12 2 20 minecraft:water[level=0]
+change 1 commands 12 2 20 minecraft:air minecraft:water[level=0]
+at 1 set 17 2 20 minecraft:short_grass
+change 1 commands 17 2 20 minecraft:air minecraft:short_grass
+at 1 set 22 2 20 minecraft:short_grass
+change 1 commands 22 2 20 minecraft:air minecraft:short_grass
+at 1 set 27 2 20 minecraft:tall_grass[half=lower]
+change 1 commands 27 2 20 minecraft:air minecraft:tall_grass[half=lower]
+at 1 set 27 3 20 minecraft:tall_grass[half=upper]
+change 1 commands 27 3 20 minecraft:air minecraft:tall_grass[half=upper]
+at 1 set 32 2 20 minecraft:tall_grass[half=lower]
+change 1 commands 32 2 20 minecraft:air minecraft:tall_grass[half=lower]
+at 1 set 32 3 20 minecraft:tall_grass[half=upper]
+change 1 commands 32 3 20 minecraft:air minecraft:tall_grass[half=upper]
+at 1 set 37 2 20 minecraft:fern
+change 1 commands 37 2 20 minecraft:air minecraft:fern
+at 1 set 42 2 20 minecraft:snow[layers=1]
+change 1 commands 42 2 20 minecraft:air minecraft:snow[layers=1]
+at 1 set 47 2 20 minecraft:vine[north=true]
+change 1 commands 47 2 20 minecraft:air minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 1 set 52 2 20 minecraft:glow_lichen[down=true]
+change 1 commands 52 2 20 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 1 set 57 2 20 minecraft:fire
+change 1 commands 57 2 20 minecraft:air minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false]
+at 1 set 62 2 20 minecraft:short_grass
+change 1 commands 62 2 20 minecraft:air minecraft:short_grass
+at 1 set 67 2 20 minecraft:fern
+change 1 commands 67 2 20 minecraft:air minecraft:fern
+at 1 set 72 2 20 minecraft:lava[level=0]
+change 1 commands 72 2 20 minecraft:air minecraft:lava[level=0]
+at 1 set 77 2 20 minecraft:short_grass
+change 1 commands 77 2 20 minecraft:air minecraft:short_grass
+at 1 set 82 2 20 minecraft:crimson_roots
+change 1 commands 82 2 20 minecraft:air minecraft:crimson_roots
+at 1 set 87 2 20 minecraft:fern
+change 1 commands 87 2 20 minecraft:air minecraft:fern
+at 1 set 92 2 20 minecraft:hanging_roots
+change 1 commands 92 2 20 minecraft:air minecraft:hanging_roots[waterlogged=false]
+at 1 set 2 2 26 minecraft:vine[north=true]
+change 1 commands 2 2 26 minecraft:air minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 1 set 2 2 32 minecraft:vine[north=true]
+change 1 commands 2 2 32 minecraft:air minecraft:vine[east=false,north=true,south=false,up=false,west=false]
+at 1 set 7 2 26 minecraft:glow_lichen[down=true]
+change 1 commands 7 2 26 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 1 set 7 2 32 minecraft:glow_lichen[down=true]
+change 1 commands 7 2 32 minecraft:air minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 1 set 12 2 26 minecraft:resin_clump[down=true]
+change 1 commands 12 2 26 minecraft:air minecraft:resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 1 set 12 2 32 minecraft:resin_clump[down=true]
+change 1 commands 12 2 32 minecraft:air minecraft:resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]
+at 1 set 17 2 26 minecraft:snow[layers=1]
+change 1 commands 17 2 26 minecraft:air minecraft:snow[layers=1]
+at 1 set 17 2 32 minecraft:snow[layers=1]
+change 1 commands 17 2 32 minecraft:air minecraft:snow[layers=1]
+draws 1 commands level 4
+
+at 2 use-with 2 2 2 minecraft:stone
+change 2 commands 2 2 2 minecraft:bush minecraft:stone
+
+at 3 use-with 2 1 8 minecraft:oak_planks
+change 3 commands 2 2 8 minecraft:bush minecraft:oak_planks
+
+at 4 use-with 2 2 14 minecraft:glass
+change 4 commands 2 2 14 minecraft:bush minecraft:glass
+
+at 5 use-with 7 2 2 minecraft:stone
+change 5 commands 7 2 2 minecraft:dead_bush minecraft:stone
+change 5 fluid_ticks 12 2 21 minecraft:air minecraft:water[level=1]
+change 5 fluid_ticks 13 2 20 minecraft:air minecraft:water[level=1]
+
+at 6 use-with 7 1 8 minecraft:oak_planks
+change 6 commands 7 2 8 minecraft:dead_bush minecraft:oak_planks
+
+at 7 use-with 7 2 14 minecraft:glass
+change 7 commands 7 2 14 minecraft:dead_bush minecraft:glass
+
+at 8 use-with 12 2 2 minecraft:stone
+change 8 commands 12 2 2 minecraft:fern minecraft:stone
+
+at 9 use-with 12 1 8 minecraft:oak_planks
+change 9 commands 12 2 8 minecraft:fern minecraft:oak_planks
+
+at 10 use-with 12 2 14 minecraft:glass
+change 10 commands 12 2 14 minecraft:fern minecraft:glass
+change 10 fluid_ticks 12 1 21 minecraft:air minecraft:water[level=8]
+change 10 fluid_ticks 13 1 20 minecraft:air minecraft:water[level=8]
+
+at 11 use-with 17 2 2 minecraft:stone
+change 11 commands 17 2 2 minecraft:large_fern[half=lower] minecraft:stone
+change 11 commands 17 3 2 minecraft:large_fern[half=upper] minecraft:air
+
+at 12 use-with 17 1 8 minecraft:oak_planks
+change 12 commands 17 2 8 minecraft:large_fern[half=lower] minecraft:oak_planks
+change 12 commands 17 3 8 minecraft:large_fern[half=upper] minecraft:air
+
+at 13 use-with 17 2 14 minecraft:glass
+change 13 commands 17 2 14 minecraft:large_fern[half=lower] minecraft:glass
+change 13 commands 17 3 14 minecraft:large_fern[half=upper] minecraft:air
+
+at 14 use-with 22 2 2 minecraft:stone
+change 14 commands 22 2 2 minecraft:short_grass minecraft:stone
+
+at 15 use-with 22 1 8 minecraft:oak_planks
+change 15 commands 22 2 8 minecraft:short_grass minecraft:oak_planks
+change 15 fluid_ticks 12 1 22 minecraft:air minecraft:water[level=1]
+change 15 fluid_ticks 14 1 20 minecraft:air minecraft:water[level=1]
+
+at 16 use-with 22 2 14 minecraft:glass
+change 16 commands 22 2 14 minecraft:short_grass minecraft:glass
+
+at 17 use-with 27 2 2 minecraft:stone
+change 17 commands 27 2 2 minecraft:tall_grass[half=lower] minecraft:stone
+change 17 commands 27 3 2 minecraft:tall_grass[half=upper] minecraft:air
+
+at 18 use-with 27 1 8 minecraft:oak_planks
+change 18 commands 27 2 8 minecraft:tall_grass[half=lower] minecraft:oak_planks
+change 18 commands 27 3 8 minecraft:tall_grass[half=upper] minecraft:air
+
+at 19 use-with 27 2 14 minecraft:glass
+change 19 commands 27 2 14 minecraft:tall_grass[half=lower] minecraft:glass
+change 19 commands 27 3 14 minecraft:tall_grass[half=upper] minecraft:air
+
+at 20 use-with 32 2 2 minecraft:stone
+change 20 commands 32 2 2 minecraft:leaf_litter[facing=north,segment_amount=1] minecraft:stone
+change 20 fluid_ticks 12 0 22 minecraft:air minecraft:water[level=8]
+change 20 fluid_ticks 14 0 20 minecraft:air minecraft:water[level=8]
+
+at 21 use-with 32 1 8 minecraft:oak_planks
+change 21 commands 32 2 8 minecraft:leaf_litter[facing=north,segment_amount=1] minecraft:oak_planks
+
+at 22 use-with 32 2 14 minecraft:glass
+change 22 commands 32 2 14 minecraft:leaf_litter[facing=north,segment_amount=1] minecraft:glass
+
+at 23 use-with 37 2 2 minecraft:stone
+change 23 commands 37 2 2 minecraft:short_dry_grass minecraft:stone
+
+at 24 use-with 37 1 8 minecraft:oak_planks
+change 24 commands 37 2 8 minecraft:short_dry_grass minecraft:oak_planks
+
+at 25 use-with 37 2 14 minecraft:glass
+change 25 commands 37 2 14 minecraft:short_dry_grass minecraft:glass
+
+at 26 use-with 42 2 2 minecraft:stone
+change 26 commands 42 2 2 minecraft:tall_dry_grass minecraft:stone
+
+at 27 use-with 42 1 8 minecraft:oak_planks
+change 27 commands 42 2 8 minecraft:tall_dry_grass minecraft:oak_planks
+
+at 28 use-with 42 2 14 minecraft:glass
+change 28 commands 42 2 14 minecraft:tall_dry_grass minecraft:glass
+
+at 29 use-with 47 2 2 minecraft:stone
+change 29 commands 47 2 2 minecraft:crimson_roots minecraft:stone
+
+at 30 use-with 47 1 8 minecraft:oak_planks
+change 30 commands 47 2 8 minecraft:crimson_roots minecraft:oak_planks
+change 30 fluid_ticks 117 2 3 minecraft:air minecraft:lava[level=2]
+change 30 fluid_ticks 118 2 2 minecraft:air minecraft:lava[level=2]
+change 30 fluid_ticks 117 2 9 minecraft:air minecraft:lava[level=2]
+change 30 fluid_ticks 118 2 8 minecraft:air minecraft:lava[level=2]
+change 30 fluid_ticks 117 2 15 minecraft:air minecraft:lava[level=2]
+change 30 fluid_ticks 118 2 14 minecraft:air minecraft:lava[level=2]
+change 30 fluid_ticks 72 2 21 minecraft:air minecraft:lava[level=2]
+change 30 fluid_ticks 73 2 20 minecraft:air minecraft:lava[level=2]
+draws 30 block_ticks level 1
+
+at 31 use-with 47 2 14 minecraft:glass
+change 31 commands 47 2 14 minecraft:crimson_roots minecraft:glass
+
+at 32 use-with 52 2 2 minecraft:stone
+change 32 commands 52 2 2 minecraft:warped_roots minecraft:stone
+
+at 33 use-with 52 1 8 minecraft:oak_planks
+change 33 commands 52 2 8 minecraft:warped_roots minecraft:oak_planks
+
+at 34 use-with 52 2 14 minecraft:glass
+change 34 commands 52 2 14 minecraft:warped_roots minecraft:glass
+
+at 35 use-with 57 2 2 minecraft:stone
+change 35 commands 57 2 2 minecraft:nether_sprouts minecraft:stone
+
+at 36 use-with 57 1 8 minecraft:oak_planks
+change 36 commands 57 2 8 minecraft:nether_sprouts minecraft:oak_planks
+
+at 37 use-with 57 2 14 minecraft:glass
+change 37 commands 57 2 14 minecraft:nether_sprouts minecraft:glass
+draws 37 block_ticks level 1
+
+at 38 use-with 62 2 2 minecraft:stone
+change 38 commands 62 2 2 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:stone
+draws 38 block_ticks level 1
+
+at 39 use-with 62 1 8 minecraft:oak_planks
+change 39 commands 62 2 8 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:oak_planks
+draws 39 block_ticks level 1
+
+at 40 use-with 62 2 14 minecraft:glass
+change 40 commands 62 2 14 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:glass
+
+at 41 use-with 67 2 2 minecraft:stone
+change 41 commands 67 2 2 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:stone
+
+at 42 use-with 67 1 8 minecraft:oak_planks
+change 42 commands 67 2 8 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:oak_planks
+
+at 43 use-with 67 2 14 minecraft:glass
+change 43 commands 67 2 14 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:glass
+
+at 44 use-with 72 2 2 minecraft:stone
+change 44 commands 72 2 2 minecraft:hanging_roots[waterlogged=false] minecraft:stone
+
+at 45 use-with 72 1 8 minecraft:oak_planks
+change 45 commands 72 2 8 minecraft:hanging_roots[waterlogged=false] minecraft:oak_planks
+
+at 46 use-with 72 2 14 minecraft:glass
+change 46 commands 72 2 14 minecraft:hanging_roots[waterlogged=false] minecraft:glass
+
+at 47 use-with 77 1 8 minecraft:oak_planks
+change 47 commands 77 2 8 minecraft:light[level=5,waterlogged=false] minecraft:oak_planks
+
+at 48 use-with 82 2 2 minecraft:stone
+change 48 commands 82 2 2 minecraft:structure_void minecraft:stone
+
+at 49 use-with 82 1 8 minecraft:oak_planks
+change 49 commands 82 2 8 minecraft:structure_void minecraft:oak_planks
+
+at 50 use-with 82 2 14 minecraft:glass
+change 50 commands 82 2 14 minecraft:structure_void minecraft:glass
+
+at 51 use-with 87 2 2 minecraft:stone
+change 51 commands 87 2 2 minecraft:snow[layers=1] minecraft:stone
+
+at 52 use-with 87 1 8 minecraft:oak_planks
+change 52 commands 87 2 8 minecraft:snow[layers=1] minecraft:oak_planks
+
+at 53 use-with 87 2 14 minecraft:glass
+change 53 commands 87 2 14 minecraft:snow[layers=1] minecraft:glass
+
+at 54 use-with 92 2 2 minecraft:stone
+change 54 commands 92 3 2 minecraft:air minecraft:stone
+
+at 55 use-with 92 2 14 minecraft:glass
+change 55 commands 92 3 14 minecraft:air minecraft:glass
+
+at 56 use-with 97 2 2 minecraft:stone
+change 56 commands 97 2 2 minecraft:resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:stone
+
+at 57 use-with 97 1 8 minecraft:oak_planks
+change 57 commands 97 2 8 minecraft:resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:oak_planks
+
+at 58 use-with 97 2 14 minecraft:glass
+change 58 commands 97 2 14 minecraft:resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:glass
+
+at 59 use-with 102 2 2 minecraft:stone
+change 59 commands 102 2 2 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:stone
+
+at 60 use-with 102 1 8 minecraft:oak_planks
+change 60 commands 102 2 8 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:oak_planks
+change 60 fluid_ticks 117 1 3 minecraft:air minecraft:lava[level=8]
+change 60 fluid_ticks 118 1 2 minecraft:air minecraft:lava[level=8]
+change 60 fluid_ticks 117 1 9 minecraft:air minecraft:lava[level=8]
+change 60 fluid_ticks 118 1 8 minecraft:air minecraft:lava[level=8]
+change 60 fluid_ticks 117 1 15 minecraft:air minecraft:lava[level=8]
+change 60 fluid_ticks 118 1 14 minecraft:air minecraft:lava[level=8]
+change 60 fluid_ticks 72 1 21 minecraft:air minecraft:lava[level=8]
+change 60 fluid_ticks 73 1 20 minecraft:air minecraft:lava[level=8]
+
+at 61 use-with 102 2 14 minecraft:glass
+change 61 commands 102 2 14 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:glass
+
+at 62 use-with 107 2 2 minecraft:stone
+change 62 commands 107 2 2 minecraft:soul_fire minecraft:stone
+
+at 63 use-with 107 1 8 minecraft:oak_planks
+change 63 commands 107 2 8 minecraft:soul_fire minecraft:oak_planks
+
+at 64 use-with 107 2 14 minecraft:glass
+change 64 commands 107 2 14 minecraft:soul_fire minecraft:glass
+
+at 65 use-with 112 2 2 minecraft:stone
+change 65 commands 112 2 2 minecraft:seagrass minecraft:stone
+
+at 66 use-with 112 1 8 minecraft:oak_planks
+change 66 commands 112 2 8 minecraft:seagrass minecraft:oak_planks
+
+at 67 use-with 112 2 14 minecraft:glass
+change 67 commands 112 2 14 minecraft:seagrass minecraft:glass
+
+at 68 use-with 117 2 2 minecraft:stone
+change 68 commands 117 2 2 minecraft:lava[level=0] minecraft:stone
+
+at 69 use-with 117 1 8 minecraft:oak_planks
+change 69 commands 117 2 8 minecraft:lava[level=0] minecraft:oak_planks
+
+at 70 use-with 117 2 14 minecraft:glass
+change 70 commands 117 2 14 minecraft:lava[level=0] minecraft:glass
+draws 70 block_ticks level 1
+
+at 71 use-with 2 2 20 minecraft:oak_slab
+change 71 commands 2 2 20 minecraft:seagrass minecraft:oak_slab[type=bottom,waterlogged=true]
+
+at 72 use-with 7 2 20 minecraft:oak_stairs
+change 72 commands 7 2 20 minecraft:seagrass minecraft:oak_stairs[facing=south,half=bottom,shape=straight,waterlogged=true]
+
+at 73 use-with 12 2 20 minecraft:oak_slab
+change 73 commands 12 2 20 minecraft:water[level=0] minecraft:oak_slab[type=bottom,waterlogged=true]
+
+at 74 use-with 17 2 20 minecraft:torch
+change 74 commands 17 2 20 minecraft:short_grass minecraft:wall_torch[facing=east]
+
+at 75 use-with 22 2 20 minecraft:oak_door
+change 75 commands 22 2 20 minecraft:short_grass minecraft:oak_door[facing=south,half=lower,hinge=right,open=false,powered=false]
+change 75 commands 22 3 20 minecraft:air minecraft:oak_door[facing=south,half=upper,hinge=right,open=false,powered=false]
+
+at 76 use-with 27 2 20 minecraft:oak_door
+change 76 commands 27 3 20 minecraft:tall_grass[half=upper] minecraft:air
+change 76 commands 27 2 20 minecraft:tall_grass[half=lower] minecraft:oak_door[facing=south,half=lower,hinge=right,open=false,powered=false]
+change 76 commands 27 3 20 minecraft:air minecraft:oak_door[facing=south,half=upper,hinge=right,open=false,powered=false]
+
+at 77 use-with 32 2 20 minecraft:sunflower
+change 77 commands 32 3 20 minecraft:tall_grass[half=upper] minecraft:air
+change 77 commands 32 2 20 minecraft:tall_grass[half=lower] minecraft:sunflower[half=lower]
+change 77 commands 32 3 20 minecraft:air minecraft:sunflower[half=upper]
+
+at 78 use-with 37 2 20 minecraft:short_grass
+change 78 commands 37 2 20 minecraft:fern minecraft:short_grass
+
+at 79 use-with 42 2 20 minecraft:oak_door
+change 79 commands 42 2 20 minecraft:snow[layers=1] minecraft:oak_door[facing=south,half=lower,hinge=right,open=false,powered=false]
+change 79 commands 42 3 20 minecraft:air minecraft:oak_door[facing=south,half=upper,hinge=right,open=false,powered=false]
+
+at 80 use-with 47 2 20 minecraft:ladder
+change 80 commands 47 2 20 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:ladder[facing=east,waterlogged=false]
+
+at 81 use-with 52 2 20 minecraft:chest
+change 81 commands 52 2 20 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:chest[facing=north,type=single,waterlogged=false]
+
+at 82 use-with 57 2 20 minecraft:redstone
+change 82 commands 57 2 20 minecraft:fire[age=0,east=false,north=false,south=false,up=false,west=false] minecraft:redstone_wire[east=side,north=side,power=0,south=side,west=side]
+
+at 83 use-with 62 2 20 minecraft:red_carpet
+change 83 commands 62 2 20 minecraft:short_grass minecraft:red_carpet
+
+at 84 use-with 67 2 20 minecraft:oak_sapling
+change 84 commands 67 2 20 minecraft:fern minecraft:oak_sapling[stage=0]
+
+at 85 use-with 72 2 20 minecraft:oak_slab
+change 85 commands 72 2 20 minecraft:lava[level=0] minecraft:oak_slab[type=bottom,waterlogged=false]
+
+at 86 use-with 77 2 20 minecraft:piston
+change 86 commands 77 2 20 minecraft:short_grass minecraft:piston[extended=false,facing=north]
+
+at 87 use-with 82 2 20 minecraft:repeater
+change 87 commands 82 2 20 minecraft:crimson_roots minecraft:repeater[delay=1,facing=north,locked=false,powered=false]
+
+at 88 use-with 87 2 20 minecraft:red_bed
+change 88 commands 87 2 20 minecraft:fern minecraft:red_bed[facing=south,occupied=false,part=foot]
+change 88 commands 87 2 21 minecraft:air minecraft:red_bed[facing=south,occupied=false,part=head]
+
+at 89 use-with 92 2 20 minecraft:lantern
+change 89 commands 92 2 20 minecraft:hanging_roots[waterlogged=false] minecraft:lantern[hanging=false,waterlogged=false]
+
+at 90 use-with 2 2 26 minecraft:vine
+change 90 commands 2 2 26 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:vine[east=false,north=true,south=false,up=false,west=true]
+change 90 fluid_ticks 117 1 4 minecraft:air minecraft:lava[level=2]
+change 90 fluid_ticks 117 2 3 minecraft:lava[level=2] minecraft:air
+change 90 fluid_ticks 119 1 2 minecraft:air minecraft:lava[level=2]
+change 90 fluid_ticks 118 2 2 minecraft:lava[level=2] minecraft:air
+change 90 fluid_ticks 117 1 10 minecraft:air minecraft:lava[level=2]
+change 90 fluid_ticks 117 2 9 minecraft:lava[level=2] minecraft:air
+change 90 fluid_ticks 119 1 8 minecraft:air minecraft:lava[level=2]
+change 90 fluid_ticks 118 2 8 minecraft:lava[level=2] minecraft:air
+change 90 fluid_ticks 117 1 16 minecraft:air minecraft:lava[level=2]
+change 90 fluid_ticks 117 2 15 minecraft:lava[level=2] minecraft:air
+change 90 fluid_ticks 119 1 14 minecraft:air minecraft:lava[level=2]
+change 90 fluid_ticks 118 2 14 minecraft:lava[level=2] minecraft:air
+change 90 fluid_ticks 72 1 22 minecraft:air minecraft:lava[level=2]
+change 90 fluid_ticks 72 2 21 minecraft:lava[level=2] minecraft:air
+change 90 fluid_ticks 74 1 20 minecraft:air minecraft:lava[level=2]
+change 90 fluid_ticks 73 2 20 minecraft:lava[level=2] minecraft:air
+
+at 91 use-with 2 1 32 minecraft:vine
+change 91 commands 2 2 32 minecraft:vine[east=false,north=true,south=false,up=false,west=false] minecraft:vine[east=false,north=true,south=false,up=false,west=true]
+
+at 92 use-with 7 2 26 minecraft:glow_lichen
+change 92 commands 7 2 26 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+
+at 93 use-with 7 1 32 minecraft:glow_lichen
+change 93 commands 7 2 32 minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+
+at 94 use-with 12 2 26 minecraft:resin_clump
+change 94 commands 12 2 26 minecraft:resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+
+at 95 use-with 12 1 32 minecraft:resin_clump
+change 95 commands 12 2 32 minecraft:resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false] minecraft:resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=true]
+
+at 96 use-with 17 2 26 minecraft:snow
+change 96 commands 17 2 26 minecraft:snow[layers=1] minecraft:snow[layers=2]
+
+at 97 use-with 17 1 32 minecraft:snow
+change 97 commands 17 2 32 minecraft:snow[layers=1] minecraft:snow[layers=2]
+
+change 120 fluid_ticks 117 0 4 minecraft:air minecraft:lava[level=8]
+change 120 fluid_ticks 117 1 3 minecraft:lava[level=8] minecraft:lava[level=4]
+change 120 fluid_ticks 119 0 2 minecraft:air minecraft:lava[level=8]
+change 120 fluid_ticks 118 1 2 minecraft:lava[level=8] minecraft:lava[level=4]
+change 120 fluid_ticks 117 0 10 minecraft:air minecraft:lava[level=8]
+change 120 fluid_ticks 117 1 9 minecraft:lava[level=8] minecraft:lava[level=4]
+change 120 fluid_ticks 119 0 8 minecraft:air minecraft:lava[level=8]
+change 120 fluid_ticks 118 1 8 minecraft:lava[level=8] minecraft:lava[level=4]
+change 120 fluid_ticks 117 0 16 minecraft:air minecraft:lava[level=8]
+change 120 fluid_ticks 117 1 15 minecraft:lava[level=8] minecraft:lava[level=4]
+change 120 fluid_ticks 119 0 14 minecraft:air minecraft:lava[level=8]
+change 120 fluid_ticks 118 1 14 minecraft:lava[level=8] minecraft:lava[level=4]
+change 120 fluid_ticks 72 0 22 minecraft:air minecraft:lava[level=8]
+change 120 fluid_ticks 72 1 21 minecraft:lava[level=8] minecraft:lava[level=4]
+change 120 fluid_ticks 74 0 20 minecraft:air minecraft:lava[level=8]
+change 120 fluid_ticks 73 1 20 minecraft:lava[level=8] minecraft:lava[level=4]

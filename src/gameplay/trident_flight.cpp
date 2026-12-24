@@ -13,6 +13,7 @@
 #include "precipitation.hpp"
 #include "projectile_contact.hpp"
 #include "trident_damage.hpp"
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <circuit/gameplay/player.hpp>
 #include <circuit/gameplay/trident.hpp>
 #include <algorithm>
@@ -66,7 +67,7 @@ bool covered(RuleContext& ctx, Vec3 p) {
     if (!ctx.world().contains_y(cell.y)) return false;
     const auto block = ctx.block(cell);
     if (block.is_unloaded()) return false;
-    for (const auto& b : physics::collision_boxes(block, ctx.bundle().schema.content_release)) {
+    for (const auto& b : physics::collision_boxes(block, cell, ctx.bundle())) {
         if (p.x >= cell.x + b.min_x && p.x < cell.x + b.max_x &&
             p.y >= cell.y + b.min_y && p.y < cell.y + b.max_y &&
             p.z >= cell.z + b.min_z && p.z < cell.z + b.max_z) return true;
