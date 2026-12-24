@@ -121,7 +121,7 @@ void incendiary_contact(RuleContext& ctx, const Entity& source, const std::optio
                 enderman::projectile(ctx, body->animal) == enderman::Dodge::ordinary)
                 (void)direct_fireball_hit(ctx, source, body->animal, at, actor.player);
         } else direct_fireball_hit(ctx, source, body->player, at, actor);
-    } else if (wall) {
+    } else if (wall && !wall->border) {
         const auto v = source.velocity;
         bell::impact(ctx, wall->block, at, wall->axis, v);
         pottery::shatter(ctx, wall->block);
@@ -175,9 +175,11 @@ void spit_step(RuleContext& ctx, Entity& e, Vec3 to, const std::optional<project
     const auto v = e.velocity;
     auto& state = e.fireball();
     if (wall && !body) {
-        vibration::Projectile{e.uuid, {}, state.owner}.hit(ctx, wall->block);
-        bell::impact(ctx, wall->block, wall->at, wall->axis, v);
-        pottery::shatter(ctx, wall->block);
+        if (!wall->border) {
+            vibration::Projectile{e.uuid, {}, state.owner}.hit(ctx, wall->block);
+            bell::impact(ctx, wall->block, wall->at, wall->axis, v);
+            pottery::shatter(ctx, wall->block);
+        }
         projectile::remove(ctx, id, wall->at, RemovalReason::despawned);
         return;
     }
@@ -244,8 +246,10 @@ void guided_contact(RuleContext& ctx, const Entity& source, const std::optional<
             ctx.record(TraceKind::bullet_impact, contracts::block_of(point), source.id.value, 0,
                        contracts::contact_position::encode(1 + source.fireball().silent, point));
         }
-        bell::impact(ctx, wall->block, at, wall->axis, source.velocity);
-        pottery::shatter(ctx, wall->block);
+        if (!wall->border) {
+            bell::impact(ctx, wall->block, at, wall->axis, source.velocity);
+            pottery::shatter(ctx, wall->block);
+        }
     }
     if (skull) detonate_fireball(ctx, source, actor.player);
 }
@@ -281,7 +285,7 @@ void run_fireball(RuleContext& ctx, EntityId id, Entity& e) {
         }
         if (!state.left_owner) state.left_owner = !overlaps_owner(ctx, e, owner);
     }
-    const auto wall = first_block(ctx, from, to, RayPurpose::projectile);
+    const auto wall = flight_stop(ctx, from, to);
     const auto body = projectile::nearest_target(ctx, e, wall ? wall->fraction : 1.);
     if (e.kind == EntityKind::llama_spit) return spit_step(ctx, e, to, body, wall);
     if (body || wall) {
@@ -298,7 +302,7 @@ void run_fireball(RuleContext& ctx, EntityId id, Entity& e) {
         source.position = at;
         const vibration::Projectile event{source.uuid, {}, state.owner};
         if (body) event.contact(ctx, at);
-        else event.hit(ctx, wall->block);
+        else if (!wall->border) event.hit(ctx, wall->block);
         if (source.kind == EntityKind::dragon_fireball) dragon_contact(ctx, source, at);
         else if (bullet || source.kind == EntityKind::wither_skull) guided_contact(ctx, source, body, wall);
         else if (source.wind_charge()) wind_contact(ctx, source, body, wall);

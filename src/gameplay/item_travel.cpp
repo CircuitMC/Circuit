@@ -108,10 +108,15 @@ void reserve_destination(TicketSet& tickets, Tick now, const contracts::RuleLimi
 }
 } // namespace
 
+contracts::BorderEdges arrival_border(const RuleContext& ctx, DimensionId target) {
+    return ctx.bundle().rules->id == contracts::portal_rules ? contracts::edges(ctx.world_border(), target) : contracts::BorderEdges{};
+}
+
 NetherTrip plan_trip(RuleContext& ctx, const Entity& item) {
     const auto entry = item.item().portal.nether_entry.value();
     const auto dest = ctx.dimension() == DimensionId::the_nether ? DimensionId::overworld : DimensionId::the_nether;
-    return {nether_opening(entry, [&](BlockPos p) { return ctx.block(p); }), PortalSearch(dest, item.position)};
+    return {nether_opening(entry, [&](BlockPos p) { return ctx.block(p); }), 
+            PortalSearch(dest, item.position, arrival_border(ctx, dest))};
 }
 
 void request_gate_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits,

@@ -14,6 +14,8 @@ struct NetherTrip {
     PortalSearch search;
 };
 
+// The world border as it lies in another level of this world.
+[[nodiscard]] contracts::BorderEdges arrival_border(const RuleContext& ctx, contracts::DimensionId target);
 [[nodiscard]] NetherTrip plan_trip(RuleContext& ctx, const Entity& item);
 void request_gate_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits,
                          contracts::DimensionId target, const PortalSearch& search);

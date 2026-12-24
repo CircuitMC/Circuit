@@ -435,7 +435,7 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
     const bool in_water = water_at(ctx, entity_box(e)).inside;
     const auto start = e.position;
     Vec3 to{start.x + e.velocity.x, start.y + e.velocity.y, start.z + e.velocity.z};
-    const auto hit = first_block(ctx, start, to, RayPurpose::projectile);
+    const auto hit = flight_stop(ctx, start, to);
     if (launch)
         vibration::Projectile{e.uuid, shot->player_owner(), shot->mob_owner()}.launch(ctx, hit ? hit->at : to);
     const auto result = impacts(ctx, id, e, hit ? hit->fraction : 1.0, to);
@@ -460,7 +460,13 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
             active->extinguished = true;
         }
     };
-    if (result == Flight::clear && hit) {
+    if (result == Flight::clear && hit && hit->border) {
+        // Both official servers: the arrow rests a tick at the edge and falls
+        // back with a tenth of its speed. The heading is not established.
+        to = hit->at;
+        if (active) bounce(live);
+        else live.velocity = {-0.1 * live.velocity.x, -0.1 * live.velocity.y, -0.1 * live.velocity.z};
+    } else if (result == Flight::clear && hit) {
         if (active) vibration::Projectile{live.uuid, active->player_owner(), active->mob_owner()}.hit(ctx, hit->block);
         const Vec3 at = embedded_point(hit->at, live.velocity);
         bell::impact(ctx, hit->block, hit->at, hit->axis, live.velocity);
@@ -604,7 +610,7 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
     e.velocity = {e.velocity.x * drag, (e.velocity.y - gravity) * drag, e.velocity.z * drag};
     const auto start = e.position;
     const Vec3 to{start.x + e.velocity.x, start.y + e.velocity.y, start.z + e.velocity.z};
-    const auto hit = first_block(ctx, start, to, RayPurpose::projectile);
+    const auto hit = flight_stop(ctx, start, to);
     auto& thrown = throwable_data(e);
     const auto caster = e.throwable_caster();
     const bool mob = caster != entity::Uuid{};
@@ -651,18 +657,20 @@ void run_throwable(RuleContext& ctx, EntityId id, Entity& e) {
         }
     }
     if (hit) {
-        if (thrown) vibration::Projectile{e.uuid, thrown->owner, caster}.hit(ctx, hit->block);
-        bell::impact(ctx, hit->block, hit->at, hit->axis, e.velocity);
+        if (thrown && !hit->border) vibration::Projectile{e.uuid, thrown->owner, caster}.hit(ctx, hit->block);
+        if (!hit->border) bell::impact(ctx, hit->block, hit->at, hit->axis, e.velocity);
         if (splash) break_splash(ctx, e, hit->at, {}, {}, &*hit);
-        else if (!pearl && !bottle && is_decorated_pot(ctx.block(hit->block)) &&
+        else if (!pearl && !bottle && !hit->border && is_decorated_pot(ctx.block(hit->block)) &&
                  ctx.bundle().rules->id == contracts::portal_rules) {
             const bool report = thrown.has_value();
             pottery::shatter(ctx, hit->block);
             if (report) burst(ctx, id, *ctx.entity(id), hit->at, 0, hit->axis);
         } else if (thrown) burst(ctx, id, e, hit->at, 0, hit->axis);
         moved(ctx, id, start, hit->at);
-        target_hit(ctx, hit->block, hit->at, hit->axis, false);
-        dripleaf_hit(ctx, hit->block);
+        if (!hit->border) {
+            target_hit(ctx, hit->block, hit->at, hit->axis, false);
+            dripleaf_hit(ctx, hit->block);
+        }
         remove(ctx, id, hit->at, RemovalReason::despawned);
         return;
     }

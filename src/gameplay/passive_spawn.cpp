@@ -388,7 +388,7 @@ void natural_groups(RuleContext& ctx, BlockPos spawn, std::vector<ChunkPos> tick
                 z -= ctx.random_int(6);
             }
             const Vec3 feet{x + .5, static_cast<double>(y), z + .5};
-            if (!natural_range(players, spawn, feet)) continue;
+            if (!natural_range(ctx, players, spawn, feet)) continue;
             const auto cell = block_of(feet);
             const auto owner = chunk_of(cell);
             if (!std::ranges::binary_search(ticking, owner) || !census.open(owner)) continue;

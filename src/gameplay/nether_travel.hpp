@@ -27,13 +27,15 @@ using PortalReader = std::function<BlockState(BlockPos)>;
 // extend out of the search area and must still be measured in full.
 class PortalSearch {
 public:
-    PortalSearch(contracts::DimensionId destination, contracts::Vec3 position);
+    // `border` as it lies in the destination.
+    PortalSearch(contracts::DimensionId destination, contracts::Vec3 position, contracts::BorderEdges border = {});
     [[nodiscard]] BlockPos target() const { return target_; }
     [[nodiscard]] int radius() const { return radius_; }
     void consider(BlockPos cell);
     [[nodiscard]] std::optional<BlockPos> nearest() const { return nearest_; }
 
 private:
+    contracts::BorderEdges border_;
     BlockPos target_;
     int radius_;
     std::optional<BlockPos> nearest_;

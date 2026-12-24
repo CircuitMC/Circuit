@@ -458,7 +458,8 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
     if (hit) {
         const auto at = hit->pos;
         const auto beside = at.relative(hit->face);
-        if (!loaded(ctx, at) || !permitted(at)) return std::unexpected(ErrorCode::not_usable);
+        // Aimed at a block beyond the world border it does nothing.
+        if (!loaded(ctx, at) || !permitted(at) || !ctx.border().contains(at)) return std::unexpected(ErrorCode::not_usable);
         auto target = !lava && holds_liquid(ctx.block(at)) ? at : beside;
         const auto pours = [&](BlockPos p) {
             return (!c.trace_view || contracts::within_border(p)) && loaded(ctx, p) && pour_of(ctx.block(p), lava) != Pour::refused;
