@@ -92,6 +92,20 @@ class Context:
             self.writer.row(name, recording.OBSERVED, value, sample=sample)
 
 
+def capture(function):
+    """Runs `function` now and returns a function with the same outcome, to be recorded as a case of its own.
+    So a part that a server does not support does not hide the others."""
+    try:
+        value = function()
+        return lambda: value
+    except (Unsupported, ProbeError) as error:
+        outcome = error
+
+        def again():
+            raise outcome
+        return again
+
+
 def substitute(template, version, fields):
     """${field} becomes a field of the case, JSON unless it is text; ${kind:key} is asked of the version."""
     def one(match):

@@ -167,7 +167,7 @@ class Server:
 
     def ask(self, command):
         """The lines the server prints as the answer to one command; errors are answers too."""
-        return self.answers([command])[0]
+        return self.answers([command], asking=True)[0]
 
     def rules(self, **rules):
         """Sets game rules by their name in capabilities.json; rules the version lacks are left out."""
@@ -282,10 +282,11 @@ class OfficialServer(Server):
         self.marks += 1
         return f"probe-mark-{self.marks}-end"
 
-    def answers(self, commands, timeout=600):
-        """One list of lines per command. The server thread's INFO and WARN lines only: anything else
-        that happens to be printed meanwhile, such as a stack trace, is no answer."""
-        begin, marks = len(self.lines), []
+    def answers(self, commands, timeout=600, asking=False):
+        """One list of lines per command. Only the server thread answers: anything else that happens to be
+        printed meanwhile, such as a stack trace, does not count. Warnings can be part of an observation,
+        but most are about the machine, so they do not make a setup command fail."""
+        begin, marks, levels = len(self.lines), [], ("INFO", "WARN") if asking else ("INFO",)
         for command in commands:
             marks.append(self._marker())
             self.raw(command, f"say {marks[-1]}")
@@ -294,7 +295,7 @@ class OfficialServer(Server):
             end = self.wait(rf"\] {mark}$", at, timeout)
             found = (LOG_LINE.match(line) for line in self.lines[at:end])
             result.append([match.group(3) for match in found
-                           if match and match.group(1) == "Server thread" and match.group(2) in ("INFO", "WARN")
+                           if match and match.group(1) == "Server thread" and match.group(2) in levels
                            and not CHATTER.search(match.group(3))])
             at = end + 1
         return result
@@ -329,11 +330,11 @@ class CircuitServer(Server):
         if version.circuit_bundle is None:
             raise ProbeError(f"Circuit does not serve {version}")
         self.identity = file_hash(self.binary)
-        self.operator, self.packs = None, []
+        self.operator, self.packs, self.frozen = None, [], False
         if not jar:
             raise ProbeError(f"Circuit's answers need the texts in the jar of {version}")
         self.language = language(jar, version)
-        self.texts = set(self.language.values())
+        self.errors = message_pattern(self.language)
 
     def start(self):
         flat = self.settings.get("flat", FLAT)
@@ -350,18 +351,26 @@ class CircuitServer(Server):
         config = self.directory / "circuit.properties"
         config.write_text("".join(f"{key}={value}\n" for key, value in lines.items())
                           + "".join(f"data-pack={pack}\n" for pack in self.packs), encoding="utf-8")
-        self.launch([str(self.binary), "--serve", "--console", "--game-version", self.version.circuit_bundle,
-                     "--world", str(self.world), "--config", str(config)], r"^Serving ", 300)
+        try:
+            self.launch([str(self.binary), "--serve", "--console", "--game-version", self.version.circuit_bundle,
+                         "--world", str(self.world), "--config", str(config)], r"^Serving ", 300)
+        except ProbeError:
+            # It says so when it does not accept a world or a data pack; a crash says nothing of the kind.
+            refusal = [line for line in self.lines if line.startswith("circuit-server: ")]
+            if refusal and self.process.poll() == 1:
+                raise Unsupported(refusal[-1]) from None
+            raise
 
     def _operator(self):
         if self.operator is None:
             self.operator = self.join()
         return self.operator
 
-    def answers(self, commands, timeout=300):
+    def answers(self, commands, timeout=300, asking=False):
         result = []
         for command in commands:
             if self.CLOCK.match(command):
+                self.frozen = command == "tick freeze" or self.frozen and command != "tick unfreeze"
                 begin = len(self.lines)
                 self.raw(command, "seed")
                 end = self.wait(r"^Seed: ", begin, timeout)
@@ -371,33 +380,47 @@ class CircuitServer(Server):
                 answer = self._say(command)
                 if not any(self.LATER.search(line) for line, _ in answer):
                     break
+                if self.frozen:
+                    # Circuit reads the world only while its clock runs. A scene may take a few ticks longer
+                    # to build, but a question must be answered for the tick it was asked in.
+                    if asking:
+                        break
+                    self.raw("tick unfreeze")
                 time.sleep(0.05 * (attempt + 1))
+            if self.frozen and attempt:
+                self.raw("tick freeze")
             refusal = [line for line, refused in answer if refused]
-            if refusal or not answer:
-                # Silence proves nothing: without this a command that Circuit drops would agree
-                # with an official command that prints nothing.
+            if refusal or (asking and not answer):
+                # Silence is no answer: a command that Circuit drops would agree with an official command
+                # that prints nothing. Many setup commands succeed silently, and they prove nothing.
                 raise Unsupported(f"{command[:120]}: {refusal[0] if refusal else 'no answer'}")
             result.append([line for line, _ in answer])
         return result
 
     def _say(self, command):
         client = self._operator()
-        client.rows()
+        client.skip()   # and no marker first: with a frozen clock that would open the next tick
         client.send("chat_command", command=command)
         answer = []
         for kind, packet, params in client.rows():
             if kind == "rx" and packet == "system_chat":
                 content = simple(params["content"])
                 text = render(content, self.language)
-                # Circuit refuses in red words of its own; errors of the game are red, too, but are
+                # Circuit refuses in red words of its own. Errors of the game are red, too, but are
                 # translated messages or the plain text of one.
                 own = isinstance(content, dict) and content.get("color") == "red" and "translate" not in content
-                answer.append((text, own and text not in self.texts))
+                answer.append((text, own and not self.errors.fullmatch(text)))
         return answer
 
     def mark_client(self, client, mark):
-        for text in (f"{mark.removesuffix('-end')}-early", mark):
-            client.send("chat_command", command=f"say {text}")
+        """Chat overtakes what an earlier packet does to the world. So first the client's packets have to be
+        handled, then two ticks have to pass."""
+        early = f"{mark.removesuffix('-end')}-early"
+        client.send("chat_command", command=f"say {early}")
+        client.until(early)
+        if not self.frozen:
+            self._reach(self.game_time() + 2, 60)
+        client.send("chat_command", command=f"say {mark}")
 
     def pack(self, name, files):
         if self.process:
@@ -434,6 +457,15 @@ def language(jar, version):
         source = outer.open(inner_name) if inner_name in outer.namelist() else open(jar, "rb")
         with source, zipfile.ZipFile(source) as inner:
             return json.loads(inner.read(version.path("language")))
+
+
+def message_pattern(texts):
+    """Matches the messages that commands print. Those that are little more than a placeholder match anything."""
+    parts = []
+    for key, text in texts.items():
+        if key.startswith(("commands.", "argument", "parsing.", "clear.")) and len(re.sub(r"%(\d+\$)?s", "", text)) >= 6:
+            parts.append(".*".join(re.escape(piece) for piece in re.split(r"%(?:\d+\$)?s", text)))
+    return re.compile("|".join(parts) or r"(?!)", re.DOTALL)
 
 
 def render(content, texts):

@@ -87,21 +87,29 @@ class Client:
         self.server.marks += 1
         mark = f"probe-mark-{self.server.marks}-end"
         self.server.mark_client(self, mark)
+        data = self.until(mark, timeout)
+        self.at += len(data)
+        rows = [json.loads(line)[1:] for line in data.splitlines()]
+        return [row for row in rows if "probe-mark-" not in json.dumps(row)]
+
+    def until(self, mark, timeout=300):
+        """The unread part of the record, up to and with the line that brought `mark` from the server."""
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             with open(self.record, "rb") as handle:
                 handle.seek(self.at)
                 data = handle.read()
-            found = next((end for start, end in _lines(data)
-                          if b'"rx"' in data[start:start + 24] and mark.encode() in data[start:end]), -1)
-            if found >= 0:
-                self.at += found + 1
-                rows = [json.loads(line)[1:] for line in data[:found].splitlines()]
-                return [row for row in rows if "probe-mark-" not in json.dumps(row)]
+            for start, end in _lines(data):
+                if b'"rx"' in data[start:start + 24] and mark.encode() in data[start:end]:
+                    return data[:end + 1]
             if b'"status","end"' in data:
                 raise ProbeError(f"client {self.name} was disconnected")
             time.sleep(0.02)
         raise ProbeError(f"client {self.name} never saw the marker")
+
+    def skip(self):
+        """Forgets what has arrived so far."""
+        self.at = self.record.stat().st_size
 
     # Actions. Where versions differ, a form or capability of the description decides.
     def click(self, window, slot, button=0, mode=0, state=0):

@@ -5,7 +5,6 @@
     "V25"
   ],
   "needs": [
-    "ticks",
     "client"
   ],
   "requires": [
@@ -28,7 +27,8 @@
     "daylight_cycle": false
   },
   "defaults": {
-    "settle_ticks": 165,
+    "cycle_ticks": 165,
+    "expiry_ticks": 400,
     "case": {"pay": "diamond 3", "how": "right", "secondary": null},
     "payments": {
       "right": [{"slot": 28, "button": 0, "mode": 0}, {"slot": 0, "button": 1, "mode": 0}, {"slot": 28, "button": 0, "mode": 0}],
