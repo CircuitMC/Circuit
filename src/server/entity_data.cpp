@@ -5,6 +5,7 @@
 #include "enderman_data.hpp"
 #include "item_text.hpp"
 #include "snbt.hpp"
+#include <circuit/storage/entity_components.hpp>
 #include <circuit/contracts/hanging.hpp>
 #include <circuit/server/anvil.hpp>
 #include <algorithm>
@@ -281,7 +282,7 @@ struct Loader {
         const bool named = chosen && chosen->type() == TagType::int_array && chosen->array().size() == 4;
         if (!named) saved->set("UUID", Tag::int_array({0, 0, 0, static_cast<std::int32_t>(party.size() + 1)}));
         auto body = anvil::read_entity(bundle, components, origin.level, *saved, origin.now, origin.player);
-        if (!body) return std::unexpected(unsupported);
+        if (!body || !storage::valid_components(*body)) return std::unexpected(unsupported);
         if (const auto written = anvil::write_entity(bundle, components, origin.level, {&*body});
             written && loses(data, *saved, *saved_entity(kind, Tag::compound(), bundle.protocol), *written)) return std::unexpected(unsupported);
         if (!named) body->uuid = {};

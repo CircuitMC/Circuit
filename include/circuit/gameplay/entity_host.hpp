@@ -17,14 +17,12 @@ struct HostScope {
 };
 
 // Why no checkpoint can hold the entity, and whether its column must exist.
+// The components that it carries are checked by storage/entity_components.hpp.
 [[nodiscard]] std::optional<std::string_view> saved_fault(const Entity&, const HostScope&, bool& needs_column);
 // Why no engine can start with the entity.
 [[nodiscard]] std::optional<std::string_view> opened_fault(const Entity&, const HostScope&);
 
 [[nodiscard]] bool valid_portal_item(const Entity&, contracts::DimensionId);
 [[nodiscard]] bool valid_gravity_item(const Entity&);
-[[nodiscard]] bool valid_rocket_charge(const FireworkRocketPayload&);
-[[nodiscard]] bool valid_arrow_data(const Entity&);
-[[nodiscard]] bool valid_moving_record(const Entity&);
-[[nodiscard]] bool canonical_name(const contracts::ComponentPatch&);
+[[nodiscard]] bool moving_record(const Entity&);
 } // namespace circuit::gameplay

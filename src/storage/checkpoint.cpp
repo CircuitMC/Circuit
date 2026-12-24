@@ -27,6 +27,7 @@
 #include <circuit/protocol/framing.hpp>
 #include <circuit/protocol/nbt.hpp>
 #include <circuit/storage/checkpoint.hpp>
+#include <circuit/storage/entity_components.hpp>
 #include <set>
 #include <unordered_map>
 #include <utility>
@@ -35,7 +36,6 @@
 
 namespace circuit::storage {
 using gameplay::WorldDump;
-using gameplay::canonical_name;
 using protocol::Reader;
 using protocol::Writer;
 
@@ -1718,6 +1718,11 @@ Status check_markers(detail::CheckpointFormat actual, detail::CheckpointFormat e
     return {};
 }
 
+bool valid_moving_record(const gameplay::Entity& e) {
+    return gameplay::moving_record(e) && (e.kind != gameplay::EntityKind::arrow || valid_arrow_data(e)) &&
+           (e.kind != gameplay::EntityKind::firework_rocket || valid_rocket_charge(e.rocket()));
+}
+
 // Check before splitting and after assembly. Hosts must exist even when unloaded.
 using SnapshotSections = std::span<const std::vector<ColumnSections>>;
 Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
@@ -1797,6 +1802,10 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
             const gameplay::HostScope scope{**bundle, level.dimension, c.state.time, c.state.next_entity_id};
             bool needs_column{};
             if (const auto fault = gameplay::saved_fault(e, scope, needs_column)) return std::unexpected(std::string(*fault));
+            if (!canonical_name(e.animal_name())) return std::unexpected("invalid animal name or release");
+            if (e.kind == gameplay::EntityKind::arrow && !valid_arrow_data(e)) return std::unexpected("invalid player arrow history");
+            if (e.kind == gameplay::EntityKind::firework_rocket && !valid_rocket_charge(e.rocket()))
+                return std::unexpected("invalid player projectile history");
             if (needs_column) required.insert(chunk_of(contracts::block_of(e.position)));
         }
         for (const auto& chunk : level.chunks) {

@@ -3,8 +3,6 @@
 #include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/items.hpp>
-#include <circuit/protocol/components.hpp>
-#include <circuit/protocol/nbt.hpp>
 #include <algorithm>
 #include <cmath>
 
@@ -23,61 +21,16 @@ bool valid_gravity_item(const Entity& e) {
         (!e.gravity_free_item() || (valid_velocity(e.velocity) && !entity_payload_fault(e)));
 }
 
-// The tick loop can use the stored star count without a protocol decoder.
-// Recompute it on both storage boundaries to prevent an edited count from
-// giving a plain rocket damage or hiding a malformed explosion list.
-bool valid_rocket_charge(const FireworkRocketPayload& r) {
-    const auto& patch = r.projectile.components;
-    if (patch.empty()) return !r.explosions;
-    const auto* codec = protocol::ComponentCodec::for_protocol(patch.protocol());
-    if (!codec) return false;
-    const auto type = codec->type_id("fireworks");
-    if (!type) return false;
-    for (const auto& field : patch.added()) {
-        if (field.type != *type) continue;
-        const auto value = codec->to_save(*type, field.value, {});
-        if (!value) return false;
-        const auto* list = value->find("explosions");
-        return (list ? list->items().size() : 0) == r.explosions;
-    }
-    return !r.explosions;
-}
-
-bool valid_arrow_data(const Entity& e) {
-    const auto& shot = e.arrow().shot;
-    if (!shot) return true;
-    const auto& patch = shot->copies_data ? shot->projectile.components : e.arrow_data();
-    if (patch.empty()) return !shot->copies_data;
-    const auto* codec = protocol::ComponentCodec::for_protocol(patch.protocol());
-    if (!PlayerArrow::has_data(patch) || !codec || codec->type_id("custom_data") != 0) return false;
-    const auto& entry = patch.added().front();
-    return codec->canonical_value(entry.type, entry.value, {}) == entry.value;
-}
-
-bool valid_moving_record(const Entity& e) {
+bool moving_record(const Entity& e) {
     return e.id.value && e.uuid != entity::Uuid{} && contracts::within_border(e.position) &&
            valid_velocity(e.velocity) && e.own_random >> 48 == 0 &&
-           (e.seeded || e.own_random == 0) && !entity_payload_fault(e) &&
-           (e.kind != EntityKind::arrow || valid_arrow_data(e)) &&
-           (e.kind != EntityKind::firework_rocket || valid_rocket_charge(e.rocket()));
-}
-
-// Display text is an opaque custom_name component in the release that
-// created it. Never flatten formatted names or transcode them through
-// plain text on a column boundary.
-bool canonical_name(const contracts::ComponentPatch& text) {
-    if (text.empty()) return true;
-    const auto* codec = protocol::ComponentCodec::for_protocol(text.protocol());
-    if (!codec || codec->type_id("custom_name") != AnimalName::custom_name ||
-        text.added().size() != 1 || text.added().front().type != AnimalName::custom_name) return false;
-    const auto& field = text.added().front();
-    return codec->canonical_value(field.type, field.value, {}) == field.value;
+           (e.seeded || e.own_random == 0) && !entity_payload_fault(e);
 }
 
 std::optional<std::string_view> saved_fault(const Entity& e, const HostScope& at, bool& needs_column) {
     const auto& shape = at.bundle.shape(at.level);
     if (!e.supports_cart(at.bundle)) return "invalid minecart release";
-    if (!e.supports_animal_name(at.bundle) || !canonical_name(e.animal_name()))
+    if (!e.supports_animal_name(at.bundle))
         return "invalid animal name or release";
     if (!e.supports_animal_traits(at.bundle)) return "invalid animal traits release";
     if (!e.supports_animal_effect_profile(at.bundle)) return "invalid animal effect profile release";
@@ -98,7 +51,7 @@ std::optional<std::string_view> saved_fault(const Entity& e, const HostScope& at
             !e.supports_village(at.bundle) ||
             !e.supports_fire_mob(at.bundle) || !e.supports_enderman(at.bundle) || !e.supports_endermite(at.bundle) || !e.supports_zombie(at.bundle) ||
             !e.supports_skeleton(at.bundle) || !e.supports_fish(at.bundle) ||
-            !e.seeded || !valid_moving_record(e) ||
+            !e.seeded || !moving_record(e) ||
             e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0 ||
             e.last_tick > at.now || (e.returns && e.returns <= at.now)) {
             if (e.kind == EntityKind::fishing_bobber) return "invalid fishing history";
@@ -114,7 +67,7 @@ std::optional<std::string_view> saved_fault(const Entity& e, const HostScope& at
         return {};
     }
     if (e.directional_projectile()) {
-        if (!e.seeded || !valid_moving_record(e) || !e.supports_fireball(at.bundle) ||
+        if (!e.seeded || !moving_record(e) || !e.supports_fireball(at.bundle) ||
             e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0 ||
             e.last_tick > at.now || (e.returns && e.returns <= at.now))
             return "invalid fireball history";
@@ -122,7 +75,7 @@ std::optional<std::string_view> saved_fault(const Entity& e, const HostScope& at
         return {};
     }
     if (e.kind == EntityKind::ender_dragon) {
-        if (!e.seeded || !valid_moving_record(e) || !e.dragon().valid() ||
+        if (!e.seeded || !moving_record(e) || !e.dragon().valid() ||
             e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0 ||
             e.last_tick > at.now || (e.returns && e.returns <= at.now))
             return "invalid dragon history";
@@ -130,7 +83,7 @@ std::optional<std::string_view> saved_fault(const Entity& e, const HostScope& at
         return {};
     }
     if (e.kind == EntityKind::end_crystal) {
-        if (!e.seeded || !valid_moving_record(e) || !e.crystal().valid() ||
+        if (!e.seeded || !moving_record(e) || !e.crystal().valid() ||
             e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0 ||
             e.last_tick > at.now || (e.returns && e.returns <= at.now))
             return "invalid End crystal history";
@@ -138,7 +91,7 @@ std::optional<std::string_view> saved_fault(const Entity& e, const HostScope& at
         return {};
     }
     if (e.kind == EntityKind::lightning_bolt) {
-        if (!e.seeded || !valid_moving_record(e) || e.velocity != contracts::Vec3{} ||
+        if (!e.seeded || !moving_record(e) || e.velocity != contracts::Vec3{} ||
             e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0 ||
             e.last_tick > at.now || (e.returns && e.returns <= at.now) ||
             (e.tick_count && e.lightning().life == 2))
@@ -150,7 +103,7 @@ std::optional<std::string_view> saved_fault(const Entity& e, const HostScope& at
         e.kind == EntityKind::firework_rocket || e.kind == EntityKind::trident) {
         if (!e.seeded || !e.supports_egg(at.bundle) || !e.supports_bottle(at.bundle) ||
             !e.supports_pearl(at.bundle) || !e.supports_splash(at.bundle) || !e.supports_rocket(at.bundle) ||
-            !e.supports_trident(at.bundle) || !valid_moving_record(e) ||
+            !e.supports_trident(at.bundle) || !moving_record(e) ||
             e.position.y < shape.min_y - 131072.0 ||
             e.position.y >= shape.min_y + shape.height + 4096.0 + e.rocket_ascent() ||
             e.last_tick > at.now || (e.returns && e.returns <= at.now))
@@ -166,7 +119,7 @@ std::optional<std::string_view> saved_fault(const Entity& e, const HostScope& at
         const auto& patch = thrown ? e.snowball().thrown->projectile.components :
                                      e.arrow().shot->projectile.components;
         if ((!patch.empty() && patch.protocol() != at.bundle.protocol) ||
-            at.bundle.rules->id != contracts::portal_rules || !valid_moving_record(e) ||
+            at.bundle.rules->id != contracts::portal_rules || !moving_record(e) ||
             e.position.y < shape.min_y - 131072.0 || e.position.y >= shape.min_y + shape.height + 4096.0 ||
             e.last_tick > at.now || (e.returns && e.returns <= at.now))
             return thrown ? "invalid player snowball history" : "invalid player arrow history";
