@@ -529,6 +529,35 @@ CIRCUIT_TEST("a cow returns to a world spawn on the highest block") {
     }
 }
 
+CIRCUIT_TEST("a turn between crossed portals leaves a heading that can be saved") {
+    using namespace circuit::gameplay;
+    const auto fault = [](const Entity& e) { return std::string(entity_payload_fault(e).value_or("")); };
+    for (int id = 1; id < static_cast<int>(entity_kind_count); ++id) {
+        const auto kind = static_cast<EntityKind>(id);
+        for (float from : {-359.f, -180.f, 0.f, 90.f, 270.f, 359.f}) {
+            Entity e = plain(kind, inside);
+            if (kind == EntityKind::arrow) e.arrow().shot.emplace();
+            if (kind == EntityKind::snowball) e.snowball().thrown.emplace();
+            if (kind == EntityKind::egg) e.egg().thrown.emplace();
+            circuit::gameplay::detail::travel::face(e, from);
+            const auto before = fault(e);
+            for (float by : {90.f, 90.f, 90.f, 37.5f, -200.f, -300.f}) circuit::gameplay::detail::travel::turn(e, by);
+            require(fault(e) == before, std::format("{} from {}: {}", entity_kind_name(kind), from, fault(e)));
+        }
+    }
+    for (auto game : games) {
+        Transit trial(game);
+        ignite(trial, lower, turned, 11);
+        ignite(trial, surface, near, 12);
+        auto cart = plain(EntityKind::minecart, inside);
+        cart.minecart().yaw = 270.f;
+        put(trial, surface, {cart});
+        WorldDump state;
+        for (int i = 0; i < 3 && !find(state, lower); ++i) trial.open(state = trial.advance({}));
+        require(at(state, lower).minecart().yaw == 0.f, "a quarter turn further");
+    }
+}
+
 CIRCUIT_TEST("a gateway takes each travelling kind with its own cooldown and keeps its motion") {
     // Recorded with an exact exit on both official servers (endA).
     constexpr BlockPos cell{1, 64, 2}, exit{24, 74, 3};
