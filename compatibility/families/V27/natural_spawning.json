@@ -13,6 +13,7 @@
   "note": "Monsters and land animals around one player are compared: caps, distances and pace.",
   "deviations": [
     "caps of water and cave creatures, several players and the weights of kinds are not compared",
-    "the first animals of new chunks and zombie sieges do not appear"
+    "the first animals of new chunks follow the recorded rules (chance, group sizes, corners, young, independence of the loading order), but their kinds and places are not those of the official servers for the same seed; the Nether and the End get none",
+    "zombie sieges follow the recorded clock, spot and spread, with random choices of their own; what a siege without a suitable spot does later in the night is not recorded"
   ]
 }

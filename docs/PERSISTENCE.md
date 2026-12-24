@@ -970,13 +970,19 @@ Markers 239 through 244 select a pillager, vindicator, evoker, ravager, vex or i
 
 A raider can carry a patrol destination, membership, wave and leader flags. A vindicator has a Johnny flag. Spellcasters keep a spell timer. A ravager retains its attack, stun and roar timers. Checkpoints also keep active targeting and casting progress. An ordinary entity clock restart discards the active goal and retains the saved role. A vex has its own optional lifetime, where zero is distinct from an unlimited life. Version 1.21.4 exports the three bound coordinates separately and does not store an owner. Version 1.21.8 uses a coordinate array and can carry the owner's UUID.
 
-### Scheduled functions and command tags
+### Scheduled functions, command tags, spawner candidates, portal contacts and sieges
 
 Marker 294 selects the functions that `/schedule` still has to run. The state then holds a varint count from 1 to 4096 and the entries in firing order: the due game time as a varlong, a flag that separates a function tag from a function, and an id of at most 256 bytes. One id occurs at most once for a given time.
 
 Marker 295 selects the command tags of players and of every kind of entity without a tag list of its own. Such a list holds at most 1024 names in the order both target versions save. Kinds with an earlier slot keep their tags there; a record with tags in both places is refused.
 
-Both markers require v15 and are written only while there is something to store. A world without a schedule or such tags keeps the bytes of the previous format. When both apply, 295 precedes 294.
+Marker 297 selects the candidates of spawners. After the seven clock and range fields each spawner then has a flag and, when it is set, a length and the candidates in the layout of replay tag 305: the creature of the next pulse, whose id is empty before the first draw, a 16-bit count of at most 256 and the weighted list. A creature has the fields of a trial spawner's choice and an optional quadruple of light limits.
+
+Marker 298 selects the kind of the portal a body touched last: one byte after the cell of its contact, 1 for a Nether portal, 2 for an End portal and 3 for a gateway. A contact from an older checkpoint has no kind and is judged by the block that is there.
+
+Marker 299 selects the zombie siege of the night: the spot, the attempts to come (at most 20) and the ticks before the next one (at most 2). A siege that is over keeps the marker until daylight.
+
+All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 299, 298, 297, 295, 294.
 
 Replay tag 303 records one world operation: an id byte from the list in `include/circuit/contracts/world_operation.hpp`, its arguments and the destinations of `execute store`. It holds inputs only. A clone or a biome fill records its corners and filters, never the copied blocks, and random draws come from the engine's sequences. Readers refuse an unknown id and any rule set before v15.
 

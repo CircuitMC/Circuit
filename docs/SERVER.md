@@ -597,7 +597,16 @@ Use a quoted, fully qualified identifier for one of these species.
 - Hostile and neutral mobs include `minecraft:endermite`, `minecraft:creeper`, `minecraft:spider`, `minecraft:cave_spider`, `minecraft:warden`, `minecraft:enderman`, `minecraft:silverfish`, `minecraft:iron_golem`, `minecraft:zombie`, `minecraft:drowned`, `minecraft:zombified_piglin`, `minecraft:husk`, `minecraft:skeleton`, `minecraft:wither_skeleton`, `minecraft:stray`, `minecraft:bogged`, `minecraft:slime` and `minecraft:magma_cube`.
 - Fish include `minecraft:cod`, `minecraft:salmon`, `minecraft:tropical_fish` and `minecraft:pufferfish`.
 
-Provide all eight fields without spaces, in any order. End each decimal number with `s`. Delay accepts -1 through 32767. Use a positive minimum and maximum up to 32767 with the maximum at least the minimum. The other four fields permit 1–16 spawns, a spawn range of 1–8, an activation range of 1–32 and a nearby limit of 1–64. The command rejects alternatives, custom entity data and `fill` with spawner data. A plain block placement has no configured species.
+Provide all eight fields without spaces, in any order. End each decimal number with `s`. Delay accepts -1 through 32767. Use a positive minimum and maximum up to 32767 with the maximum at least the minimum. The other four fields permit 1–16 spawns, a spawn range of 1–8, an activation range of 1–32 and a nearby limit of 1–64. The command rejects `fill` with spawner data.
+
+A spawner can also choose from several candidates. Give them in `SpawnPotentials`, each with a `weight` and `data`. Every pulse draws the creature of the next one. `SpawnData` is the first creature and may be missing. In this form the timing fields are optional.
+
+```text
+/setblock 14 64 6 spawner{SpawnPotentials:[{weight:1,data:{entity:{id:pig}}},{weight:3,data:{entity:{id:zombie,IsBaby:1b},custom_spawn_rules:{block_light_limit:[0,7],sky_light_limit:[0,15]}}}]}
+```
+
+A candidate accepts `IsBaby`, `NoAI`, `NoGravity`, `PersistenceRequired`, `Silent`, `Size` and `Pos` where its kind has them, an `equipment` table, and light limits that replace the usual rules for its place. Names, health, passengers and items are refused. Spawn eggs do not change such a spawner, and minecarts carry only one species.
+ A plain block placement has no configured species.
 
 Only the four farm animals are available inside `execute store` or `return run` placements. A configured cage runs near a player even if `doMobSpawning` is off. At zero delay, failed placement leaves it ready to retry. Reaching the nearby limit for the selected species or making at least one successful placement restarts the clock. A zombie and a drowned count separately.
 
@@ -759,6 +768,8 @@ In the Overworld, non-spectator players can trigger attempts to spawn zombies, h
 
 The [population limits](https://minecraft.wiki/w/Mob_cap) count these eleven types, wither skeletons, magma cubes, cave spiders, silverfish, zombified piglins, endermites, blazes and ghasts. A persistent creature occupies space without counting toward the limit. The world limit uses 70 monsters per player, scaled by the combined area of their overlapping 17 by 17 chunk squares. Circuit checks it at the start of a spawning pass. Several packs can bring the total above the limit in one tick. Local counts still update after each pack. A monster counts toward a player's local limit when its chunk center is less than 128 blocks from the player horizontally.
 
+A village with a player in it can be besieged at midnight, with a chance of one in ten and at most once a night. Up to twenty zombies then appear one after the other around a spot 32 blocks from the player. A siege that has begun survives a restart.
+
 Candidates must be outside the player and world spawn exclusion areas, within 128 blocks of a player, clear of other bodies and within any light limits for their species. [Zombies](https://minecraft.wiki/w/Zombies), skeletons, creepers and spiders need a suitable surface. Any block light at the feet prevents these attempts. [Drowned](https://minecraft.wiki/w/Drowned) need water at their feet and immediately below. In oceans and dripstone caves the feet must also be at least six blocks below the generator's sea level. Rivers have no such height limit.
 
 In deserts the fallback table gives [husks](https://minecraft.wiki/w/Husk) 80 of its 515 slots. A husk needs full skylight before nighttime darkening and the same low light and clearance as a zombie.
@@ -781,7 +792,7 @@ Other monster choices leave a gap in the spawn table. Circuit uses its saved ran
 
 For a new native world with `player-rules=v15`, set `experimental-passive-spawning=true`. Use fixed plains without custom packs or a spatial density preset with biome definitions. Groups need grass blocks and sky or block light of at least nine. The default stone floor does not grow grass. Omit the option on subsequent starts to keep the saved choice. A conflicting launch option is rejected. To pause new groups, set `doMobSpawning` to false in the running world.
 
-Once per 400 game ticks the server samples the active overworld around non-spectator players. It can place groups of up to four adult cattle, white sheep, chickens or pigs. The last group can take the population beyond its nominal cap. Horse and donkey choices are skipped. Positions, species draws and headings use Circuit's saved level random stream and can differ from the official servers. Initial herds during world generation and Anvil conversion of this opt-in mode remain separate.
+Once per 400 game ticks the server samples the active overworld around non-spectator players. It can place groups of up to four adult cattle, white sheep, chickens or pigs. The last group can take the population beyond its nominal cap. Horse and donkey choices are skipped. Positions, species draws and headings use Circuit's saved level random stream and can differ from the official servers. Anvil conversion of this opt-in mode remains separate. New columns of a spatial source can start with a herd from the creature list of their biome, by its `creature_spawn_probability`. The seed and the column decide it, not the order of exploration.
 
 A spatial v15 source reads the selected biome’s `spawners` and `spawn_costs`. A list entry has `type`, `weight`, `minCount` and `maxCount`. The creature, monster and water ambient passes consult their own lists and keep the weight of registry types without a supported actor. An empty table produces no groups. A nearby actor's density contribution uses its own biome, including across chunk boundaries. `spawn-monsters` and `spawn-water-ambient` remain independent switches. The biome tables alone do not activate a new species, category or dimension.
 
@@ -1816,7 +1827,7 @@ Select `--game-version java-1.21.4` for DataVersion 4189 or `--game-version java
 
 With `--player-rules=v15` and a world namespace, `--import-anvil` can activate configured spawners. This includes the Nether and the End when you import those dimensions. Choose `--activate-passive-spawners` for cows, white sheep, chickens and pigs, or `--activate-mob-spawners` for all eighteen supported species. If you supply both options, the broader choice applies. By default the imported block data stays opaque and the clock stays inactive.
 
-Activation requires a complete record with one unmodified species, one matching alternative of weight one and no extra components. Unsupported or incomplete records stop the import even with substitution enabled. The selected species and remaining delay survive export. Finish pending block actions first. Living entities in the same world must separately meet the Anvil export requirements.
+Activation requires a complete record without extra components. `--activate-passive-spawners` takes one unmodified species with one matching alternative of weight one. The broader option also takes several candidates with the fields listed under the `setblock` command. Unsupported or incomplete records stop the import even with substitution enabled. The selected species and remaining delay survive export. Finish pending block actions first. Living entities in the same world must separately meet the Anvil export requirements.
 
 With v15, Anvil import and export preserve the world default mode in `level.dat` (`Data.GameType`, an integer from 0 through 3). If no mode has been set, the server exports the configured `game-mode`. Starting play reapplies the server configuration. Recovering or exporting a stopped world does not start play. Personal modes belong to player records and are separate from this field.
 
