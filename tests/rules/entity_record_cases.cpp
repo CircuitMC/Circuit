@@ -3457,15 +3457,18 @@ CIRCUIT_TEST("feeding, saddling and removing a saddle preserve the selected rele
             s.capacity = 1;
         }
         s.hand(items::shears).value()();
-        require(p.at(GearSlot::saddle).empty() == modern && s.added.size() == modern &&
-                s.inv.slots[hotbar_first].damage == static_cast<unsigned>(modern), "tool and saddle change together");
+        require(!p.at(GearSlot::saddle).empty() && p.at(GearSlot::body).empty() == modern && s.added.size() == modern &&
+                s.inv.slots[hotbar_first].damage == static_cast<unsigned>(modern), "tool and armor change together");
         if (modern) {
+            require(s.added.front().item().stack.item == items::diamond_horse_armor, "the armor comes before the saddle");
+            s.added.clear();
+            s.hand(items::shears).value()();
+            require(p.at(GearSlot::saddle).empty() && s.added.size() == 1, "then the saddle");
             const auto& drop = s.added.front();
             require(drop.item().stack.item == items::saddle && drop.item().pickup_delay == 10 &&
                     drop.position == Vec3{.5, -58.55624997615814, 2.5} && drop.velocity.y == .2,
                     "saddle drops at the attachment point");
         } else require(s.inv.avatar->vehicle == s.actor.id, "legacy shears simply board");
-        require(riding::equipped(s.actor, 1).item == items::diamond_horse_armor, "body slot untouched");
     }
 }
 
@@ -5011,7 +5014,7 @@ CIRCUIT_TEST("zero loss protection belongs to a living animal and cannot alias a
         p.snow_contact = 11;
         require(entity_payload_fault(animal) && !copy.restore_fields(kind, animal.fields()), "invalid window");
         p.snow_contact = 0;
-        require(entity_payload_fault(animal).has_value(), "an empty record cannot stand in for absence");
+        require(!entity_payload_fault(animal), "a seat or a piston can stop the body before its next turn clears the contact");
         animal.velocity.x = .4;
         require(!entity_payload_fault(animal), "fixed body carries motion after protection ends");
         p.injury = {1, 0, 0, false, 1};

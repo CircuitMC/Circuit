@@ -891,6 +891,7 @@ CIRCUIT_TEST("a body that a command moves after it touched a portal still goes t
                 if (kind == EntityKind::item) e.item().stack = {items::coal, 1};
                 e.last_tick = state.time;
                 const auto id = e.id;
+                const auto uuid = e.uuid;
                 trial.open(state);
                 state = trial.advance({});
                 const auto* now = find(state, id);
@@ -898,7 +899,7 @@ CIRCUIT_TEST("a body that a command moves after it touched a portal still goes t
                 require(now && touching(), "one contact");
                 const auto who = actor(*now);
                 state = trial.advance(trial.admit({spread ? order(scatter({who}, 512.f, 18.f)) : order(MoveActors{to, {who}})}));
-                const auto there = std::ranges::find(state.level(lower).entities, id, &Entity::id);
+                const auto there = std::ranges::find(state.level(lower).entities, uuid, &Entity::uuid);
                 require(there != state.level(lower).entities.end(),
                         std::format("{} moved to {} {} is on the other side", entity_kind_name(kind), to.x, to.z));
                 if (kind == EntityKind::cow && to.z < 3.) {

@@ -124,6 +124,8 @@ public:
     const food::Protection* death_protection(OrderKey key) const override { return engine_->death_protection(key); }
     const DispensedEquipment* dispensed_equipment(OrderKey key) const override { return engine_->dispensed_equipment(key); }
     const ItemStack* granted_item(OrderKey key) const override { return engine_->granted_item(key); }
+    const FaultUnit* fault_unit() const noexcept override { return engine_->fault_unit(); }
+    contracts::editor::TemplateLibrary structure_templates() const override { return engine_->structure_templates(); }
     std::optional<Entity> appearance(DimensionId level, EntityId id) const override { return engine_->appearance(level, id); }
     std::optional<Entity> entity(DimensionId level, EntityId id) const override { return engine_->entity(level, id); }
     std::pair<std::uint8_t, std::uint8_t> light(DimensionId level, BlockPos pos) const override { return engine_->light(level, pos); }

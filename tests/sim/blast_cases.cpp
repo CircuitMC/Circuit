@@ -197,7 +197,9 @@ CIRCUIT_TEST("primed TNT pushes every creature towards its eyes and hurts it") {
             const auto after = yard.blast(*before, {1.5, 64., 8.5});
             const auto* now = entity_in(after, victim.id);
             require(now != nullptr, name + " remains");
-            const auto v = now->velocity;
+            auto v = now->velocity;
+            // It falls against the ground all the time (own_kinds_in_carts).
+            if (kind == EntityKind::squid || kind == EntityKind::glow_squid) v.y += .08 * .98f;
             if (!rests(*now)) {
                 // Its own steps mix with the push.
                 require(health(*now) < health(victim), name + " is hurt");
@@ -494,7 +496,9 @@ CIRCUIT_TEST("every explosion hurts and pushes creatures by its power") {
                 }
                 if (!now) { note_fault(name + " is gone", "source"); continue; }
                 const double d = std::hypot(8.5 - center->x, 64. - center->y, at.z + far - center->z), i = 1. - d / (2. * power);
-                const auto v = now->velocity;
+                auto v = now->velocity;
+                // Its own turn slows a bat's climb, also without a mind.
+                if (kind == EntityKind::bat) v.y /= .6;
                 const double push = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z), lost = health(body) - health(*now);
                 const double loss = source == Source::wind ? 0. : std::min<double>(health(body), (i * i + i) / 2. * 14. * power + 1.);
                 const double moved = kind == EntityKind::shulker ? 0. : i;

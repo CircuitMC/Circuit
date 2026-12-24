@@ -877,6 +877,7 @@ CIRCUIT_TEST("a body that a command moves out of a portal keeps the whole contac
         require(at(touching, surface).gateway_cell == cell && kind != PortalContactKind::unrecorded, std::format("contact with {}", gate));
         // First to a loaded column where no entity ticks.
         const auto& husk = at(touching, surface);
+        const auto uuid = husk.uuid;
         StoredPlacement go{cell, cell, 0, false, {}, {}};
         go.return_only = true;
         go.operation = MoveActors{Vec3{552.5, 70., 8.5}, {BoundActor{husk.id, husk.uuid.high, husk.uuid.low, surface}}};
@@ -895,7 +896,8 @@ CIRCUIT_TEST("a body that a command moves out of a portal keeps the whole contac
         for (int i = 0; i < 2; ++i) state = trial.advance({});
         const auto to = name == "nether_portal" ? lower : name == "end_portal" ? DimensionId::the_end : surface;
         const auto& there = state.level(to).entities;
-        const auto body = std::ranges::find(there, EntityId{50}, &Entity::id);
+        // Another dimension gives it another id.
+        const auto body = std::ranges::find(there, uuid, &Entity::uuid);
         require(body != there.end() && !body->gateway_cell && body->gateway_wait && body->position.x != 552.5,
                 std::format("then through {}", gate));
         if (name == "end_gateway") require(body->position.x == exit.x + .5 && body->position.z == exit.z + .5, "at the exit");

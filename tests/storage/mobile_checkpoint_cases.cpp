@@ -1898,11 +1898,14 @@ CIRCUIT_TEST("snowball impacts use a dedicated clock after the projectile is gon
         const auto low = encode_column(level, 55);
         const auto diff = std::mismatch(row.begin(), row.end(), low.begin(), low.end()).first;
         require(diff != row.end() && *diff == std::byte{11}, "one countdown field");
-        for (unsigned value : {0, 1, 12, 255}) {
+        for (unsigned value : {0, 12, 255}) {
             auto invalid = row;
             invalid.at(diff - row.begin()) = std::byte(value);
-            require(!decode_column(invalid, home, 55), "redundant marker, missing velocity or bad countdown");
+            require(!decode_column(invalid, home, 55), "redundant marker or bad countdown");
         }
+        auto ended = row;
+        ended.at(diff - row.begin()) = std::byte{1};
+        require(decode_column(ended, home, 55).has_value(), "an ended contact stays until the next turn");
         auto invalid = row;
         invalid.erase(invalid.begin() + 8, invalid.begin() + 12);
         require(!decode_column(invalid, home, 55), "missing contact marker");

@@ -140,7 +140,7 @@ CIRCUIT_TEST("controlled turns refuse contradictory states and cannot silently r
     require(!plan_cow_turn(malformed, peers, 0, false), "NoAI cannot masquerade as controlled");
     malformed = self;
     malformed.velocity.x = 1;
-    require(!plan_cow_turn(malformed, peers, 0, false), "the controlled profile cannot discard momentum");
+    require(plan_cow_turn(malformed, peers, 0, false).has_value(), "boats, carts and pistons still move a controlled cow");
     require(self.animal().activity.target == other.uuid && self.animal().timers.in_love == 599, "all proposals leave inputs intact");
 }
 
