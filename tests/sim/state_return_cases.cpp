@@ -108,4 +108,57 @@ CIRCUIT_TEST("a parrot hit before it perches leaves the shoulder with a valid at
         s.save(state);
     }
 }
+
+CIRCUIT_TEST("a strict fill over a jukebox with a disc or a structure block of another mode can still be saved") {
+    using namespace circuit::test::saved;
+    Host h("java-1.21.8", DimensionId::overworld);
+    auto songs = std::make_shared<GameData>();
+    songs->jukebox_song = [](const ItemStack& item) -> std::optional<GameData::JukeboxSong> {
+        if (item.item == items::music_disc_11) return GameData::JukeboxSong{0, 1, 11};
+        return {};
+    };
+    h.options.data = std::move(songs);
+    h.open(h.strict->dump());
+    const auto empty = h.part("jukebox");
+    const auto edit = [&](std::string_view mode) {
+        const auto block = registry::find_block(h.bundle.schema.content_release, "structure_block").value();
+        const std::array props{registry::Property{"mode", std::string(mode)}};
+        return BlockState::registered(registry::state_of(block, props).value());
+    };
+    const auto before = h.step({place({1, 64, 0}, empty), place({2, 64, 0}, empty), place({5, 64, 0}, edit("load")),
+                                PlayerPresence{user, {1.5, 64, 2.5}}, PlayerMode{user, 0},
+                                SetPlayerSlot{user, 36, {items::music_disc_11, 1}},
+                                PlayerUse{user, 36, {1, 64, 0}, Direction::south, Direction::north, Direction::north,
+                                          false, true, 3, 3}});
+    const auto full = state_at(before, {1, 64, 0});
+    require(jukebox_record(full) == true, "a loaded jukebox");
+    const auto run = [&](BlockPos first, BlockPos last, BlockState state, bool single) {
+        h.open(before);
+        FillBlocks fill{first, last, state.raw()};
+        fill.single = single;
+        fill.strict = true;
+        StoredPlacement body{first, first, 0, false, {}, {}};
+        body.return_only = true;
+        body.operation = fill;
+        const auto next = h.step({body});
+        h.save(next);
+        const auto result = of_kind(h.strict->events(), TraceKind::placement_result);
+        require(result.size() <= 1, "one result");
+        return next;
+    };
+    // The official server hides the disc behind the empty state and leaves
+    // the mode of the record (probe commands/strict_blocks). The model has
+    // neither, so a strict placement is refused like any other.
+    for (const auto& next : {run({1, 64, 0}, {1, 64, 0}, empty, true), run({0, 64, 0}, {3, 64, 0}, empty, false),
+                             run({2, 64, 0}, {2, 64, 0}, full, true)}) {
+        require(next.overworld().blocks == before.overworld().blocks &&
+                block_entity_at(next, {1, 64, 0})->slots == block_entity_at(before, {1, 64, 0})->slots, "nothing is placed");
+    }
+    require(state_at(run({5, 64, 0}, {5, 64, 0}, edit("save"), true), {5, 64, 0}) == edit("load"), "the mode stays");
+    // What agrees is still placed, with its contents.
+    const auto fresh = run({0, 64, 0}, {0, 64, 0}, empty, true);
+    require(state_at(fresh, {0, 64, 0}) == empty, "a new jukebox");
+    const auto stone = run({0, 64, 0}, {5, 64, 0}, blocks::stone(), false);
+    require(state_at(stone, {1, 64, 0}) == blocks::stone() && stone.overworld().entities.empty(), "another block");
+}
 } // namespace
