@@ -41,6 +41,7 @@ expect "no jar" "1 PASS|reports|0|the official reports of both versions are read
 cat >"$work/xmake" <<'EOF2'
 #!/usr/bin/env bash
 if [[ $1 == f ]]; then exit 0; fi
+echo "$*" >>calls
 left=$(cat left)
 if ((left == 0)); then exit 0; fi
 echo $((left - 1)) >left
@@ -59,6 +60,18 @@ expect "five crashes" "0 0" "$(build 5 'internal compiler error')"
 expect "six crashes" "1 0" "$(build 6 'internal compiler error')"
 expect "a lower limit" "1 1" "$(CIRCUIT_GATE_COMPILER_CRASHES=1 build 3 'internal compiler error')"
 expect "an ordinary error" "1 0" "$(build 1 'error: expected a semicolon')"
+
+# Exercise --rebuild through check.sh on a tree with no cached objects.
+mkdir -p "$work/tools/gate" || exit 1
+cp "$root/tools/check.sh" "$work/tools/" || exit 1
+cp "$root/tools/gate/lib.sh" "$work/tools/gate/" || exit 1
+echo 'gate_run_programs() { :; }' >>"$work/tools/gate/lib.sh"
+: >"$work/calls"
+echo 0 >"$work/left"
+PATH=$work:$PATH bash "$work/tools/check.sh" --lane --rebuild >"$work/out"
+expect "rebuild exit" 0 "$?"
+expect "one build" 1 "$(wc -l <"$work/calls")"
+expect "forced compilation" 1 "$(grep -c -w -- -r "$work/calls")"
 
 if ((failures)); then
     echo "gate_environment_tests: $failures failed"

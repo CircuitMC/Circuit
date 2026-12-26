@@ -120,17 +120,17 @@ gate_header_dependencies() {
     [[ -z $missing ]]
 }
 
-# gate_build <prefix> <tree> <mode> <jobs> <log directory> <clean: 0|1> <zero warnings: 0|1>
+# gate_build <prefix> <tree> <mode> <jobs> <log directory> <clean: 0|1> <zero warnings: 0|1> [force rebuild: 0|1]
 # Configures and builds every target. A clean build removes the build directory and turns the
 # compiler cache off, so every translation unit is compiled and can warn. An incremental build
 # shows only the warnings of what it compiled.
 gate_build() {
-    local prefix=$1 tree=$2 mode=$3 jobs=$4 logs=$5 clean=$6 zero_warnings=$7
+    local prefix=$1 tree=$2 mode=$3 jobs=$4 logs=$5 clean=$6 zero_warnings=$7 rebuild=${8:-0}
     local log=$logs/build-$mode.log start rc compiled warnings crashes=0 note=
     local configure=(-m "$mode" -y --policies=build.ccache:n) build=(-y -j "$jobs" --all)
-    if ((clean)) || ! gate_header_dependencies "$tree" "$mode"; then
+    if ((clean || rebuild)) || ! gate_header_dependencies "$tree" "$mode"; then
         build+=(-r)
-        if ((!clean)); then echo "== $mode: rebuilding after incomplete header dependencies"; fi
+        if ((!clean && !rebuild)); then echo "== $mode: rebuilding after incomplete header dependencies"; fi
     fi
     start=$(gate_now)
     (

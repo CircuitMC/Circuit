@@ -80,22 +80,10 @@ started=$(gate_now)
 echo "== tools/check.sh --$gate in $tree ($(git rev-parse --short HEAD 2>/dev/null || echo 'no commit')), logs in $logs"
 
 gate_require_jars ""
-if gate_build "" "$tree" debug "$jobs" "$logs" 0 1; then
+if gate_build "" "$tree" debug "$jobs" "$logs" 0 1 "$rebuild"; then
     built=1
 else
     built=0
-fi
-if ((built && rebuild)); then
-    # A second pass that compiles every file, so warnings of files the first pass skipped show.
-    (cd "$tree" && timeout "${CIRCUIT_GATE_BUILD_TIMEOUT:-3600}" xmake build -y -r -j "$jobs" --all) >"$logs/rebuild-debug.log" 2>&1
-    rc=$?
-    warnings=$(grep -c 'warning:' "$logs/rebuild-debug.log")
-    if ((rc != 0 || warnings != 0)); then
-        gate_record FAIL rebuild-warnings 0 "exit $rc, $warnings warnings in $logs/rebuild-debug.log"
-        built=0
-    else
-        gate_record PASS rebuild-warnings 0 "0 warnings in $(grep -c 'compiling\.debug' "$logs/rebuild-debug.log") compiled files"
-    fi
 fi
 if ((built)); then
     gate_run_programs "" "$tree" debug "$test_jobs" "$logs" 1
