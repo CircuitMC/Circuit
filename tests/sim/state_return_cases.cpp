@@ -161,4 +161,73 @@ CIRCUIT_TEST("a strict fill over a jukebox with a disc or a structure block of a
     const auto stone = run({0, 64, 0}, {5, 64, 0}, blocks::stone(), false);
     require(state_at(stone, {1, 64, 0}) == blocks::stone() && stone.overworld().entities.empty(), "another block");
 }
+
+// Answers a check without a place, and nothing once it knows the place: a
+// table with a function that Circuit cannot run in a real opening.
+struct Fickle final : RewardTable {
+    const std::string& sequence() const noexcept override { static const std::string name{"lab:fickle"}; return name; }
+    SequenceIdHash sequence_hash() const noexcept override { return {}; }
+    std::optional<std::vector<ItemStack>> roll(const GameData&, RewardRandom&, const RewardContext& where) const override {
+        if (where.position) return {};
+        return std::vector<ItemStack>{{items::rail, 6}};
+    }
+};
+
+CIRCUIT_TEST("a sealed container whose table fails opens empty and the engine runs on") {
+    // Both official servers empty a container of a table they cannot find
+    // (probe commands/sealed_loot).
+    using namespace circuit::test::saved;
+    const BlockPos at{8, 65, 8};
+    enum class How { opened, hopper, dispensed, broken, comparator, cart, minecart_broken };
+    for (auto game : saved::games)
+        for (auto how : {How::opened, How::hopper, How::dispensed, How::broken, How::comparator, How::cart, How::minecart_broken}) {
+            Host h(game, DimensionId::overworld);
+            auto data = std::make_shared<GameData>();
+            data->reward_tables["lab:fickle"] = std::make_shared<Fickle>();
+            h.options.data = data;
+            h.open(h.strict->dump());
+            const bool rolling = how == How::cart || how == How::minecart_broken;
+            const auto box = how == How::dispensed ? blocks::dispenser(Direction::north) : blocks::chest();
+            std::vector<CommandBody> field{PlayerPresence{user, {8.5, 65, 6.5}}, PlayerMode{user, 0}, SetGameRule{"doMobSpawning", 0}};
+            if (!rolling) field.push_back(place(at, box));
+            auto state = h.step(std::move(field));
+            require(!h.refused(), "the scene is accepted");
+            const DeferredLoot loot{DeferredLoot::Table::named, rolling ? 0 : 5, "lab:fickle"};
+            if (rolling) {
+                auto& e = state.level(h.level).entities.emplace_back(EntityKind::minecart);
+                e.assign_spawn_id({state.next_entity_id++});
+                e.uuid = {21, e.id.value};
+                e.position = {8.5, 65., 8.5};
+                CartData load;
+                load.type = CartType::chest;
+                load.slots.resize(27);
+                load.loot = loot;
+                e.vehicle_load() = CartRecord(std::move(load));
+            } else {
+                auto& boxes = state.level(h.level).block_entities;
+                std::ranges::find(boxes, at, &std::pair<BlockPos, BlockEntity>::first)->second.loot = loot;
+            }
+            h.open(state);
+            std::vector<CommandBody> act;
+            if (how == How::opened) act.push_back(PlayerUse{user, 36, at, Direction::north, Direction::south, Direction::south, false, true, 8, 8});
+            if (how == How::hopper || how == How::cart) act.push_back(place(at.relative(Direction::down), blocks::hopper()));
+            if (how == How::dispensed) act.push_back(place(at.relative(Direction::west), blocks::redstone_block()));
+            if (how == How::broken) act.push_back(PlayerBreak{user, at, true, 36});
+            if (how == How::comparator) {
+                act.push_back(place(at.relative(Direction::down).relative(Direction::east), blocks::stone()));
+                act.push_back(place(at.relative(Direction::east), blocks::comparator(Direction::east)));
+                act.push_back(place(at.relative(Direction::east).relative(Direction::south), blocks::stone()));
+            }
+            if (how == How::minecart_broken) act.push_back(RemoveEntity{state.overworld().entities.front().id});
+            state = h.step(std::move(act));
+            require(!h.refused(), "the opening is accepted");
+            for (int i = 0; i < 12; ++i) state = h.step();
+            const auto label = std::format("{} way {}", game, static_cast<int>(how));
+            if (how == How::cart) require(!state.overworld().entities.front().vehicle_load()->loot, label + ": the cart is unsealed");
+            else if (const auto* left = block_entity_at(state, at))
+                require(!left->loot && std::ranges::all_of(left->slots, &ItemStack::empty), label + ": unsealed and empty");
+            else require(how == How::broken || rolling, label + ": the container still stands");
+            h.save(state);
+        }
+}
 } // namespace

@@ -188,9 +188,14 @@ CartRecord cargo(RuleContext& ctx, const Entity& e, bool commit) {
     LootCharts charts;
     RewardContext env;
     charts.bind(env, ctx, contracts::block_of(e.position));
+    const auto known = [&]() -> const RewardTable* {
+        if (!ctx.data()) return nullptr;
+        const auto it = ctx.data()->reward_tables.find(data.loot.key);
+        return it == ctx.data()->reward_tables.end() ? nullptr : it->second.get();
+    }();
     if (data.loot.seed) data.slots = bonus_contents(ctx.data(), data.loot, data.slots.size(), &env);
-    else {
-        const auto& table = *ctx.data()->reward_tables.at(data.loot.key);
+    else if (known) {
+        const auto& table = *known;
         const auto& key = table.sequence();
         RewardRandom draws{ctx.preview_level_random()};
         if (!key.empty()) draws.named = ctx.preview_random_sequence(key, table.sequence_hash()).value();
