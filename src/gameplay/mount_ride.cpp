@@ -380,6 +380,7 @@ Plan ride(RuleContext& ctx, const PlayerMount& c) {
         if (!accessible(ctx, c.player, c.target, a.game_mode == 1)) return std::unexpected(ErrorCode::not_usable);
         if (c.action == Action::open)
             return [&ctx, c] {
+                end_drag(ctx, c.player);
                 const auto& e = *ctx.peek_entity(c.target);
                 ctx.record(TraceKind::mount_open, block_of(e.position), c.target.value, c.player.hi, c.player.lo);
             };

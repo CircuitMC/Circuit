@@ -1409,6 +1409,8 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         const bool attributes = engine && config_.command_help && attribute_commands(*config_.command_help);
         auto request = wire_.read_completion(fields);
         if (!request) return malformed();
+        if (!may_suggest(clients_.at(event.from), request->text.size()))
+            return out.send(event.from, wire_.suggestions(request->transaction, 0, 0, {}));
         if (attributes && (request->text.starts_with("/attribute ") || request->text.starts_with("attribute ")) &&
             attribute_matches(p, *request, *engine, out)) return;
         // Earlier rules and recorded projections have no such channel.
@@ -1502,7 +1504,8 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         }
     }
     // Commands answer for themselves when the queue is full.
-    if (!commands_.can_admit(1) && !std::holds_alternative<server::intent::Command>(intent)) return refuse(p, intent, out);
+    if ((!commands_.can_admit(1) && !std::holds_alternative<server::intent::Command>(intent)) || !may_use(p, intent, engine))
+        return refuse(p, intent, out);
     const auto first = commands_.next_admission();
     if (dispatch) dispatch(event.arrival, p, intent);
     // Names and values in a command's text end up in what it admits.

@@ -1532,6 +1532,7 @@ std::string_view opened_statistic(BlockState block) {
 }
 
 void opened_menu(RuleContext& ctx, const contracts::PlayerUse& c) {
+    detail::end_drag(ctx, c.player);
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         detail::nether::guard(ctx, c.player, ctx.block(c.pos), true);
         const auto statistic = opened_statistic(ctx.block(c.pos));
