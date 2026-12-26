@@ -418,6 +418,11 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         function = "function " + name;
         text = function;
     }
+    // Without modifiers "execute run" is the command that follows it. One text
+    // can repeat it thousands of times.
+    constexpr std::string_view bare_execute = "execute run ";
+    if (!reward && avatars() && config_.command_help && operation_commands(*config_.command_help))
+        while (text.starts_with(bare_execute)) text.remove_prefix(bare_execute.size());
     if (!reward && !resuming_ && waiting_commands_.size() < max_waiting_commands &&
         std::ranges::contains(waiting_commands_, sender.id, &WaitingCommand::sender)) {
         waiting_commands_.push_back({sender.id, std::string(text)});
@@ -440,9 +445,6 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     if (text == "gamerule" || text.starts_with("gamerule ")) return gamerule_command(sender, text, out);
     if (bundle_.rules->id == portal_rules && (text == "worldborder" || text.starts_with("worldborder ")))
         return border_command(sender, text, sender.position, out);
-    // Without modifiers "execute run" is the command that follows it.
-    if (text.starts_with("execute run ") && !reward && avatars() && config_.command_help && operation_commands(*config_.command_help))
-        return local_command(sender, text.substr(12), out, engine, reward);
     const auto root = text.substr(0, text.find(' '));
     if ((root == "say" || root == "me" || root == "msg" || root == "tell" || root == "w" ||
          (scores_ && config_.command_help && team_commands(*config_.command_help) && (root == "tm" || root == "teammsg"))) &&
