@@ -280,6 +280,11 @@ void drop_experience(RuleContext& ctx, BlockPos pos, BlockState destroyed, const
 // entity_spawn_position and entity_spawn_velocity with their exact values.
 void record_spawn(RuleContext& ctx, EntityId id, const Entity& e);
 // Only a direct player throw has a thrower. Death and automatic overflow use the default.
+// Whether what a dying or leaving player drops falls to the ground here. It
+// loads the column when nothing has yet: both official servers drop the things
+// of a player who dies or leaves in the tick of a distant teleport where the
+// teleport led (tools/probe items/stack_ownership).
+bool holds_drops(RuleContext& ctx, contracts::Vec3 at);
 void spawn_dropped(RuleContext& ctx, BlockPos cell, contracts::Vec3 position, contracts::Vec3 velocity, ItemStack stack,
                    std::uint16_t pickup_delay, contracts::PlayerKey thrower = {});
 // The block at `p`, or the block a moving piston there carries once its move

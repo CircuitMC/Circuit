@@ -46,6 +46,11 @@
       "values": ["tag", "components"],
       "detect": {"command": "give @a minecraft:stick[minecraft:damage=1]", "accepted": "components", "refused": "tag"}
     },
+    "sneaking": {
+      "question": "Does the client start to sneak with an action of its entity or with the keys it holds?",
+      "values": ["entity_action", "player_input"],
+      "manual": "The protocol library's definition of entity_action: whether it has start_sneaking."
+    },
     "window_click_carried": {
       "question": "How does a click tell the server what the cursor holds: as an item or as an optional hash?",
       "values": ["item", "optional_hash"],

@@ -213,6 +213,13 @@ public:
         o_.apply_levels(dimension());
         return chunk_generation(pos).has_value();
     }
+    bool hold_drops(ChunkPos pos) override {
+        if (chunk_generation(pos)) return true;
+        if (!gameplay::detail::boats::hold_column(o_.tickets_, pos, dimension(), o_.time_, o_.bundle_.limits)) return false;
+        lv().last_active = o_.time_;
+        o_.set_column_levels(dimension(), pos, {33, 33}, false);
+        return true;
+    }
     bool hold_pearl(ChunkPos pos) override {
         if (!o_.tickets_.hold_pearl(pos, dimension(), o_.time_, o_.bundle_.limits)) return false;
         lv().last_active = o_.time_;

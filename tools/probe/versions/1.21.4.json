@@ -27,6 +27,7 @@
   "forms": {
     "text_component": "json_string",
     "item": "components",
+    "sneaking": "entity_action",
     "window_click_carried": "item"
   },
   "names": {

@@ -305,6 +305,16 @@ void spawn_dropped(RuleContext& ctx, BlockPos cell, contracts::Vec3 position, co
                    std::uint16_t pickup_delay, contracts::PlayerKey thrower) {
     (void)cell;
     Entity e;
+bool holds_drops(RuleContext& ctx, contracts::Vec3 at) {
+    if (!contracts::within_border(at)) return false;
+    const auto column = contracts::chunk_of(contracts::block_of(at));
+    // Above the ceiling and below the floor the items drop too. The rule
+    // sets before v15 lose them there.
+    if (ctx.bundle().rules->id != contracts::portal_rules)
+        return ctx.chunk_generation(column).has_value() && ctx.world().contains_position_y(at.y);
+    return ctx.chunk_generation(column).has_value() || ctx.hold_drops(column);
+}
+
     e.position = position;
     e.velocity = velocity;
     e.item().stack = stack;
