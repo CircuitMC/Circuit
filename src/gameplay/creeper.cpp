@@ -37,6 +37,7 @@
 #include "equipped_life.hpp"
 #include "player_spawn.hpp"
 #include "enderman_attention.hpp"
+#include "ground_walk.hpp"
 #include "internal.hpp"
 #include "armadillo.hpp"
 #include "goats.hpp"
@@ -486,6 +487,16 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
             profile.speed *= body.resident().panic ? .8f : .5f;
             profile.follow = std::max(profile.follow, 48.);
             prey = village::turn(ctx, body);
+            // At one of its sites it stands beside it, and does not end its
+            // way on top (villagers: one cell from its composter all day).
+            if (const auto trip = body.ground_roam(); trip && !prey) {
+                const auto& v = body.resident();
+                for (const auto& site : {v.home, v.work, v.meeting, v.potential_job})
+                    if (site && site->position == trip->goal) {
+                        cancel_roam(body);
+                        break;
+                    }
+            }
             if (ctx.peek_entity(id)->resident().sleeping) return;
         } else if (body.resident().sleeping) villager_bed(ctx, id, false);
     } else if (alive && kind == EntityKind::piglin && !profile.no_ai && gifts::pay(ctx, id, prey)) {

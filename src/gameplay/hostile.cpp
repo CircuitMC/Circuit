@@ -549,6 +549,7 @@ bool sense_hostile(RuleContext& ctx, Entity& e, HostileProfile profile) {
     if (focus && e.spider_family() && a.target != contracts::PlayerKey{} && lose_interest(ctx, e))
         focus.reset();
     if (!focus || (!seen && a.unseen == 60)) {
+        if (a.target != contracts::PlayerKey{}) cancel_roam(e); // the way led to it
         a.target = {};
         a.unseen = a.waypoint = a.search_delay = 0;
         lower_weapon(e);

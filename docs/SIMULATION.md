@@ -474,7 +474,7 @@ A walking creature plans over whole cells but over the real shapes in them (`src
 - **Doors:** open doors and gates are passable by their state, not their shape. Villagers and piglins open closed wooden and copper doors that stop them. They do not close them yet, and nothing breaks doors yet.
 - **Not modeled:** foxes leap over what they do not enter, and a waterlogged block set by a command does not spread its water until something beside it changes; the recordings of both official servers show both.
 - **Water:** land creatures swim at the surface and rise by 0.3 against a bank with room above it; the undead and iron golems walk on the bottom and only leave water one block deep.
-- **Planning again:** when the target has moved two blocks, when the creature enters another cell, and one second after a search that found nothing nearer.
+- **Planning again:** when the target has moved two blocks, when the creature enters another cell, and one second after a search that found nothing nearer. A lost target ends the way to it, and a villager stops beside its bed, work site and bell.
 
 ## Mechanism footprints
 

@@ -4,6 +4,7 @@
 #include "block_ray.hpp"
 #include "cow_breeding.hpp"
 #include "enderman_attention.hpp"
+#include "ground_walk.hpp"
 #include "internal.hpp"
 #include "marine.hpp"
 #include "nether_mobs.hpp"
@@ -90,6 +91,7 @@ void forget(Entity& e) {
     auto& a = activity(e);
     a.victim = {};
     a.unseen = a.search_delay = a.waypoint = 0;
+    cancel_roam(e); // the way led to it
     lower_weapon(e);
 }
 
