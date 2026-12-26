@@ -108,15 +108,17 @@ std::string type_name(const std::type_info& type) {
 } // namespace
 
 std::string Failure::signature() const {
-    // Numbers, and what is between quotes, change with every seed.
+    // Numbers change with every seed, those after a ~ do not.
     std::string out = kind + ": ";
-    bool digit = false;
+    bool digit = false, fixed = false;
     for (const char c : std::string_view(what()).substr(0, 220)) {
-        const bool now = (c >= '0' && c <= '9') || (digit && (c == '.' || c == '-'));
+        fixed = c == '~' || (fixed && c >= '0' && c <= '9');
+        const bool now = !fixed && ((c >= '0' && c <= '9') || (digit && (c == '.' || c == '-')));
         if (now && !digit) out += '#';
         if (!now) out += c == '\n' ? ' ' : c;
         digit = now;
     }
+    if (const auto end = place.find_first_of(" \n", 4); end != place.npos) out += " in " + place.substr(4, end - 4);
     return out;
 }
 
@@ -495,7 +497,7 @@ void Rig::follow(const std::vector<Command>& batch) {
         if (mine == theirs) continue;
         const auto [a, b] = std::ranges::mismatch(mine, theirs);
         const auto show = [](auto at, auto end) {
-            return at == end ? std::string("nothing") : std::format("event {} (a={}, b={})", static_cast<int>(at->kind), at->a, at->b);
+            return at == end ? std::string("nothing") : std::format("event ~{} (a={}, b={})", static_cast<int>(at->kind), at->a, at->b);
         };
         throw Failure("events", std::format("the runtime and {} differ in their events: {} and {}", f.name, show(a, mine.end()), show(b, theirs.end())));
     }

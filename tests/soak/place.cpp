@@ -26,7 +26,7 @@ extern "C" {
 
 namespace circuit::test::soak {
 void forget_place() { depth = 0; }
-Place last_place() { return {{frames.begin(), frames.begin() + depth}}; }
+Place last_place() { return {std::vector<void*>(frames.begin(), frames.begin() + depth)}; }
 
 // Lines of addr2line about Circuit's own functions, innermost first.
 std::string describe(const Place& place) {
@@ -46,13 +46,15 @@ std::string describe(const Place& place) {
         while (std::fgets(line.data(), line.size(), pipe)) {
             std::string text(line.data());
             if (text.find("circuit::") == text.npos || text.find("circuit::test") != text.npos || shown >= 8) continue;
+            for (const std::string hidden = "(anonymous namespace)::"; text.find(hidden) != text.npos;) text.erase(text.find(hidden), hidden.size());
             if (const auto at = text.rfind(" at "); at != text.npos) {
                 auto name = text.substr(0, at);
                 if (const auto end = name.find('('); end != name.npos) name.resize(end);
                 auto file = text.substr(at + 4);
                 for (const char* top : {"/src/", "/app/", "/include/circuit/", "/tests/"})
                     if (const auto root = file.find(top); root != file.npos) { file = file.substr(root + 1); break; }
-                text = name + " at " + file;
+                if (name.starts_with("auto") || name.starts_with("void ")) name.erase(0, name.find("circuit::"));
+                text = name + (file.find('?') == file.npos ? " at " + file : "\n"); // no lines in a release build
             }
             out += "    " + text;
             ++shown;

@@ -338,6 +338,7 @@ target_end()
 target("soak_tests")
     set_kind("binary")
     set_default(false)
+    set_strip("none") -- names for the places in a release build
     add_files("tests/soak/*.cpp", "app/config.cpp", "app/server_properties.cpp", "app/world.cpp", "app/fault_repair.cpp")
     add_ldflags("-Wl,--wrap=_ZN7circuit7runtime21server_engine_factoryEv", "-Wl,--wrap=__cxa_throw",
         "-Wl,--wrap=fsync", "-Wl,--wrap=fdatasync", "-Wl,--wrap=syncfs", "-Wl,--wrap=sync_file_range", {force = true})

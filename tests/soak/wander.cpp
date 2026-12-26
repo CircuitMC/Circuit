@@ -523,9 +523,14 @@ void Wanderer::choose(const Rig& rig) {
         rest(3);
         break;
     case travel: {
-        if (body && body->sleeping_at && chance(90)) { // a known way to stop the world (cases/tp-asleep.soak)
+        // Known defects that would end too many runs (cases/teleport-asleep.soak, fast-glide.soak).
+        if (body && body->sleeping_at && chance(95)) {
             push(player_ + " wake");
             push("wait 1");
+        }
+        if (body && body->glide && chance(95)) {
+            op("effect give " + player_ + " levitation 1");
+            push("wait 2");
         }
         const auto actor = chance(50) ? player_ : selector();
         switch (draw(9)) {
@@ -590,6 +595,11 @@ void Wanderer::choose(const Rig& rig) {
         break;
     case sleep: {
         const auto spot = std::format("{} {} {}", here.x + 1, here.y, here.z);
+        if (body && body->vehicle.value && chance(95)) { // another (cases/sleep-from-*.soak)
+            push(player_ + " steer 32");
+            push("wait 2");
+            push(player_ + " steer 0");
+        }
         op("time set midnight");
         op(std::format("setblock {} {} {} red_bed[part=head,facing=east]", here.x + 2, here.y, here.z));
         op(std::format("setblock {} red_bed[part=foot,facing=east]", spot));
