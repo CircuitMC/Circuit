@@ -2,6 +2,8 @@
 // Whom a creature takes for its target, from how far, and how often it hits:
 // recorded on both official servers with rings of one kind around a player.
 #include "species_scene.hpp"
+#include "../storage/memory_fs.hpp"
+#include <circuit/storage/world_directory.hpp>
 #include <span>
 
 namespace {
@@ -493,6 +495,49 @@ CIRCUIT_TEST("an enemy out of range is forgotten at once and one behind a wall a
             ++kept;
         }
         require(wall ? kept >= 58 && kept <= 62 : !kept, std::format("forgotten after {} ticks", kept));
+    }
+}
+
+CIRCUIT_TEST("a creature remembered behind a wall survives a save") {
+    for (const auto game : games) for (const auto kind : {spider, cave_spider, creeper, zombie, skeleton, endermite})
+        for (const int hidden : {1, 60}) {
+            Scene scene(game, 4);
+            auto state = scene.step();
+            const auto hunter = put(state, kind, feet).id;
+            const auto enemy = neighbor(state, cow, false, {feet.x + 6., feet.y, feet.z}).id;
+            auto& mind = activity(body(state, hunter));
+            mind.victim = body(state, enemy).uuid;
+            mind.unseen = static_cast<std::uint8_t>(hidden);
+            const auto label = std::format("{} hidden for {}", name(kind), hidden);
+            scene.save(state);
+            {
+                const disk::Checkpoint c{std::string(scene.bundle.id), std::string(portal_rules), 41, state, {}};
+                MemoryFilesystem files;
+                const disk::Path root{"/hidden"};
+                const auto written = disk::WorldDirectory(files, root, c.bundle_id, c.rules_id, state.entity_namespace).checkpoint_columns(c);
+                require(written.has_value(), written ? "" : label + ": " + written.error());
+                auto image = files.crashed();
+                const auto back = disk::WorldDirectory(image, root, c.bundle_id, c.rules_id, state.entity_namespace).recover();
+                require(back.has_value(), back ? "" : label + ": " + back.error());
+                require(*back && (**back).checkpoint == c, label + ": the columns keep the state");
+            }
+            state = scene.step();
+            scene.save(state);
+        }
+    // The way it comes up in play.
+    for (const auto game : games) for (const auto kind : {spider, cave_spider, creeper}) {
+        Scene scene(game, 4);
+        auto state = scene.step();
+        const auto hunter = put(state, kind, feet).id;
+        const auto enemy = neighbor(state, cow, false, {feet.x + 6., feet.y, feet.z}).id;
+        scene.open(state);
+        std::vector<CommandBody> change{blame(body(state, hunter), body(state, enemy))};
+        for (int y = 63; y <= 69; ++y) for (int z = 4; z <= 12; ++z) change.push_back(place({59, y, z}, blocks::stone()));
+        state = scene.step(std::move(change));
+        for (int i = 0; i < 5; ++i) state = scene.step();
+        const auto& mind = activity(body(state, hunter));
+        require(mind.victim != circuit::entity::Uuid{} && mind.unseen, std::format("a {} remembers it", name(kind)));
+        scene.save(state);
     }
 }
 
