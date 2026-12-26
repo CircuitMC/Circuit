@@ -3,6 +3,7 @@
 #include <circuit/gameplay/context.hpp>
 #include <circuit/gameplay/player.hpp>
 #include <map>
+#include <set>
 
 namespace circuit::gameplay {
 // Presence is the active, per-level projection of the durable player.
@@ -26,7 +27,12 @@ public:
         else if (const auto it = poses_.find(key); it != poses_.end()) it->second.pose.sneaking = false;
     }
     [[nodiscard]] player::TickState get(contracts::PlayerKey) const;
+    // A command moved this player in the running tick. Their client does not
+    // know it yet, so what it still says about the old place counts no more.
+    void relocated(contracts::PlayerKey key) { relocated_.insert(key); }
+    [[nodiscard]] bool stale(contracts::PlayerKey key) const { return relocated_.contains(key); }
 private:
+    std::set<contracts::PlayerKey> relocated_;
     std::map<contracts::PlayerKey, player::TickState> poses_;
 };
 // First slot selection in a batch snapshots the item contributing attack

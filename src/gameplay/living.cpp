@@ -207,6 +207,8 @@ bool valid(const LivingState& s) {
 bool valid(const PlayerAvatar& p) {
     if (!(p.stride.distance >= 0 && p.stride.distance < 0x1p30f) || std::signbit(p.stride.distance) ||
         p.stride.next < 1 || p.stride.next > static_cast<std::int32_t>(p.stride.distance) + 1) return false;
+    // The last accepted step. Gliders may move 17 blocks at once, and two
+    // game rules allow anybody more (player::furthest_move).
     const auto v = p.recent_motion;
     if (!(v.x * v.x + v.y * v.y + v.z * v.z <= player::widest_move * player::widest_move)) return false;
     if (p.glide) {

@@ -1495,6 +1495,8 @@ With v15 and the current chunk projection, equip elytra in your chest slot, jump
 
 A glider needs at least two durability points left to open. Water and Levitation prevent takeoff. Landing or removing the last working glider closes the wings. In survival, every 20 gliding ticks one equipped glider is selected for wear. Custom gear such as `/give Bob iron_chestplate[glider={}]` also works. Removing the component with `elytra[!glider]` disables flight.
 
+A teleport through the air, or into another dimension, does not end a glide. Positions that a client sends before it has heard of a command that moved its player are ignored.
+
 Circuit uses the positions received from the client and predicts how much horizontal speed a collision will cost. A fast impact can hurt you through armor, even with `fallDamage` disabled. Resistance reduces the damage.
 
 During a freeze, gliding and equipment wear use the player clock when the pending inputs can be committed. A boost rocket can attach immediately. Its motion and fuse wait for the next world tick. Circuit checkpoints retain the attachment. After an Anvil transfer the rocket flies independently.

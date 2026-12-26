@@ -47,4 +47,22 @@ CIRCUIT_TEST("a long step of a glider can be saved, and a trident takes it along
         h.save(state);
     }
 }
+
+CIRCUIT_TEST("an old position behind a teleport does not take the player back") {
+    // Recorded on both official servers (probe creatures/teleport_gliding).
+    for (auto game : games) for (const bool glide : {false, true}) for (const double to : {95., 83.}) {
+        Host h(game, DimensionId::overworld);
+        auto state = aloft(h);
+        if (!glide) state = h.step({PlayerGlide{user}});
+        const PlayerTransport up{user, PlayerTransport::Mode::teleport, {8.5, to, 8.5}, 0, 0, 0, {}};
+        const PlayerMove old{user, {8.5, 99.9, 8.5}, 0, 0, false, false};
+        state = h.step({up, old});
+        require(h.refused() == 1 && state.players.front().avatar->position == up.position &&
+                state.players.front().avatar->glide.has_value() == glide, "the teleport stands and the glide goes on");
+        h.save(state);
+        state = h.step({PlayerMove{user, {8.5, to - .5, 8.5}, 0, 0, false, false}});
+        require(!h.refused() && state.players.front().avatar->position.y == to - .5, "the next tick moves on from there");
+        h.save(state);
+    }
+}
 } // namespace
