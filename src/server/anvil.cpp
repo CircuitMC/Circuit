@@ -3996,14 +3996,16 @@ private:
         if (mount) {
             gameplay::detail::mounts::set_driver(group[0], player.player);
         } else {
+            // The file does not tell the seats apart. A player who returns
+            // sits in front, whoever was first (storage/vehicle_return).
             auto& seats = group[0].vehicle_ride().edit().seats;
+            seats[0].player = player.player;
             if (count) {
                 if (passenger_links_.front().first != *anchor || passenger_links_.front().second != group[1].uuid)
                     return std::unexpected("inconsistent RootVehicle passenger");
-                seats[0].creature = group[1].id;
+                seats[1].creature = group[1].id;
                 centre_rider(group[0], group[1]);
             }
-            seats[count].player = player.player;
         }
         passenger_links_.clear();
         if (!gameplay::detail::boats::valid_parked(player)) return std::unexpected("invalid RootVehicle pose");
