@@ -3213,21 +3213,41 @@ private:
     // Reads the items of a container; returns false when one is unsupported.
     bool read_items(const Tag& be, BlockEntity& out, const std::string& kind) {
         const auto* items = child(be, "Items", TagType::list);
-        if (!items) return true;
+        if (!items) {
+            if (be.find("Items")) unsupported(kind + " contents", 1, "not a list");
+            return !be.find("Items");
+        }
         bool all = true;
+        const auto name = [](const Tag& item) {
+            return std::format("{}{}{}", text(item, "id").value_or("an item"), subject(item).empty() ? "" : " ", subject(item));
+        };
+        // Both official servers keep the last item of a slot. When that one
+        // cannot be read, 1.21.4 empties the slot and 1.21.8 keeps the one before.
+        std::vector<const Tag*> held(out.slots.size());
         for (const auto& item : items->items()) {
-            if (item.type() != TagType::compound) continue;
+            if (item.type() != TagType::compound) {
+                unsupported(kind + " item", 1, "not a compound");
+                all = false;
+                continue;
+            }
             const auto slot = integer(item, "Slot");
             if (!slot || *slot < 0 || static_cast<std::size_t>(*slot) >= out.slots.size()) {
-                const At at(*this, place_, std::format("{}{}{}", text(item, "id").value_or("an item"),
-                                                       subject(item).empty() ? "" : " ", subject(item)));
+                const At at(*this, place_, name(item));
                 unsupported(kind + " slot outside the container");
                 all = false;
-            } else if (auto stack = read_item(item); !stack) {
-                all = false;
-            } else {
-                out.slots[static_cast<std::size_t>(*slot)] = std::move(*stack);
+                continue;
             }
+            const auto index = static_cast<std::size_t>(*slot);
+            auto stack = read_item(item);
+            if (!stack) all = false;
+            if (!stack && bundle_.protocol != 769) continue;
+            if (held[index]) {
+                const At at(*this, place_, name(*held[index]));
+                unsupported(kind + " slot used twice", 1, std::format("slot {}, taken by {}", index, name(item)));
+                all = false;
+            }
+            held[index] = stack ? &item : nullptr;
+            out.slots[index] = stack ? std::move(*stack) : contracts::ItemStack{};
         }
         return all;
     }

@@ -528,6 +528,40 @@ const circuit::gameplay::BlockEntity& only_record(const anvil::ImportResult& rea
     return records.front().second;
 }
 
+// What both official servers answer is in the probe storage/saved_blocks.
+CIRCUIT_TEST("the last item of a container slot stays and the others are named") {
+    for (const auto* release : {"1.21.4", "1.21.8"})
+        for (const auto* kind : {"chest", "barrel", "furnace", "hopper"}) {
+            const World w(release);
+            const auto facing = object({{"facing", s("north")}});
+            const auto put = [&](std::initializer_list<Tag> items) {
+                put_block(w, (std::string("minecraft:") + kind).c_str(), facing,
+                          object({{"id", s(std::string("minecraft:") + kind)}, {"Items", list(TagType::compound, items)}}));
+            };
+            put({stored(2, "minecraft:dirt", 2), stored(0, "minecraft:apple", 1), stored(2, "minecraft:stone", 3)});
+            auto read = w.read();
+            const auto item = [](const char* name) { return circuit::gameplay::items::by_name(name).value(); };
+            require(only_record(read).slots[2] == circuit::contracts::ItemStack{item("minecraft:stone"), 3} &&
+                    only_record(read).slots[0] == circuit::contracts::ItemStack{item("minecraft:apple"), 1}, "the last one");
+            named(read.report, std::format("minecraft:dirt: {} slot used twice (slot 2, taken by minecraft:stone)", kind));
+            require(lost_of(read.report, kind) == std::vector<std::string>{std::string(kind) + " slot used twice"}, all(read.report));
+            auto strict = options();
+            strict.unsupported = anvil::Unsupported::reject;
+            const auto refused = anvil::import_world(w.root, w.bundle, strict);
+            require(!refused && refused.error().contains("slot used twice"), "the default imports nothing");
+
+            // An item that cannot be read empties the slot in 1.21.4 only.
+            put({stored(2, "minecraft:dirt", 2), stored(2, "demo:nothing", 3)});
+            read = w.read();
+            const bool emptied = std::string_view(release) == "1.21.4";
+            require(only_record(read).slots[2] == (emptied ? circuit::contracts::ItemStack{} : circuit::contracts::ItemStack{item("minecraft:dirt"), 2}), "the slot of an unknown item");
+            require(read.report.unsupported.contains(std::string(kind) + " slot used twice") == emptied, all(read.report));
+
+            put({stored(0, "minecraft:dirt", 2), stored(1, "minecraft:dirt", 2)});
+            require(lost_of(w.read().report, kind).empty(), "an ordinary container");
+        }
+}
+
 CIRCUIT_TEST("a folder of the world that is not a folder stops the import") {
     for (const auto* area : {"region", "entities", "poi", "data", "playerdata"})
         for (const bool link : {false, true}) {
