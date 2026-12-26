@@ -26,6 +26,12 @@ constexpr std::size_t unit_bytes = 64;
 // a client 32 short requests per turn and all of them 64. A keyboard makes
 // fewer than two.
 constexpr std::size_t suggestion_work = 1u << 12;
+// Using an item reads its components again: the recipes of a knowledge book,
+// the effects of a food, the contents of a box or the name in an anvil. So
+// many bytes cost one unit, which lets the largest stack be used once per turn
+// and one of 16 KiB 64 times. Stacks of up to small_components are free.
+constexpr std::size_t used_bytes = 8;
+static_assert(max_stack_components / used_bytes <= client_work);
 // Item payloads admitted between two world ticks. All commands of a tick
 // share one log record of 64 MiB. The rest holds the fixed part of up to
 // 65536 commands, their short texts and the storage writes.
@@ -79,6 +85,58 @@ void Sessions::spend_work(Client& client, std::size_t work, std::size_t bytes) {
 // its next key, when it asks again.
 bool Sessions::may_suggest(Client& client, std::size_t text) {
     const auto work = suggestion_work + text;
+    if (work_allowance(client) < work) return false;
+    spend_work(client, work, 0);
+    return true;
+}
+
+// Component bytes that the rules read again for one use of a station. Its
+// result follows every click, button and typed letter.
+std::size_t Sessions::station_bytes(const Player& player, const server::Intent& intent, const runtime::Engine& engine) const {
+    const auto* click = std::get_if<input::ContainerClick>(&intent);
+    if (!click && !std::holds_alternative<input::RenameItem>(intent) && !std::holds_alternative<input::ContainerButton>(intent)) return 0;
+    const auto& window = clients_.at(player.id).window;
+    // Containers, a lectern and a trader compute nothing from the components.
+    if (window) {
+        constexpr int plain[]{0, 1, 2, 3, 4, 5, 6, 16, 17, 19, 20};
+        if (window->cart.value || window->merchant.value || std::ranges::contains(plain, window->menu)) return 0;
+    } else if (!click || click->slot < 0 || click->slot > 4) return 0;
+    const auto inventory = inventory_at(engine, player.key());
+    if (!inventory) return 0;
+    std::size_t bytes = inventory->cursor.components.value_bytes();
+    const auto add = [&](const auto& stacks) { for (const auto& item : stacks) bytes += item.components.value_bytes(); };
+    if (!window) add(std::span(inventory->slots).subspan(1, 4));
+    else {
+        add(inventory->table);
+        add(inventory->cutter);
+        add(inventory->smith);
+        add(inventory->grind);
+        add(inventory->loom);
+        add(inventory->anvil);
+        add(inventory->enchant);
+        add(inventory->cartography);
+        // A quick move brings a stack from the player's part of the window.
+        if (const int own = click ? click->slot - window->leading + 9 : 0; own >= 9 && own < offhand_slot)
+            bytes += inventory->slots[static_cast<std::size_t>(own)].components.value_bytes();
+    }
+    return bytes;
+}
+
+bool Sessions::may_use(const Player& player, const server::Intent& intent, const runtime::Engine* engine) {
+    auto& client = clients_.at(player.id);
+    std::size_t bytes = 0;
+    const auto held = [&](std::int32_t hand) {
+        const auto slot = hand == 1 ? offhand_slot : static_cast<std::uint8_t>(hotbar_first + player.held);
+        bytes = client.tool(slot).components.value_bytes();
+    };
+    if (const auto* use = std::get_if<input::Use>(&intent)) held(use->hand);
+    else if (const auto* on = std::get_if<input::UseOn>(&intent)) held(on->hand);
+    else if (const auto* touched = std::get_if<input::Interact>(&intent)) held(touched->hand);
+    else if (const auto* dig = std::get_if<input::Dig>(&intent); dig && !dig->status) held(0);
+    else if (engine && avatars()) bytes = station_bytes(player, intent, *engine);
+    if (bytes <= small_components) return true;
+    // Several of the largest stacks together still get one turn for themselves.
+    const auto work = std::min(bytes / used_bytes, client_work);
     if (work_allowance(client) < work) return false;
     spend_work(client, work, 0);
     return true;

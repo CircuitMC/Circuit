@@ -709,6 +709,9 @@ private:
     void spend_work(Client&, std::size_t work, std::size_t bytes);
     // Whether the turn has room to answer a suggestion request, which it then takes.
     [[nodiscard]] bool may_suggest(Client&, std::size_t text);
+    // The same for reading the components of the item an action uses.
+    [[nodiscard]] bool may_use(const Player&, const server::Intent&, const runtime::Engine*);
+    [[nodiscard]] std::size_t station_bytes(const Player&, const server::Intent&, const runtime::Engine&) const;
     void count_chat(net::ConnId id);
     [[nodiscard]] bool chats_too_much(const Player& player) const;
     // Room for component or text payloads in the next tick's log record.

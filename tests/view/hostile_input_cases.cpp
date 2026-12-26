@@ -257,6 +257,65 @@ CIRCUIT_TEST("an inventory larger than one frame is delivered in parts") {
     }
 }
 
+CIRCUIT_TEST("reading the components of a used item again counts towards the limit of a turn") {
+    for (auto version : releases) {
+        Host h(version, portal_rules, nullptr, 0);
+        h.join();
+        h.tick();
+        const auto protocol = h.bundle.protocol;
+        const auto thrown = [&] { return 16 - h.engine->player(player)->slots[36].count; };
+        const auto hold = [&](std::size_t bytes) {
+            h.tick({SetPlayerSlot{player, 36, {items::snowball, 16, 0, bytes ? bulky(protocol, bytes) : ComponentPatch{}}}});
+            h.tick();
+        };
+        const auto use = [&](int times) {
+            for (int i = 0; i < times; ++i) h.input(h.play("use_item").varint(0).varint(i).f32(90).f32(0).take());
+            h.tick();
+        };
+        for (const std::size_t bytes : {std::size_t{0}, std::size_t{1000}, std::size_t{16'000}}) {
+            hold(bytes);
+            use(12);
+            require(thrown() == 12, std::format("{} bytes, {} uses", bytes, thrown()));
+        }
+        hold(900'000);
+        const auto acknowledgements = h.packet("block_changed_ack");
+        (void)h.selected({acknowledgements});
+        use(12);
+        require(thrown() == 1, std::format("the largest stacks once per turn, not {}", thrown()));
+        require(!h.selected({acknowledgements}).empty(), "the others are answered");
+        use(12);
+        require(thrown() == 2 && h.sessions.find(h.id), "and once more in the next turn");
+    }
+}
+
+CIRCUIT_TEST("names typed for an item with large components count towards the limit of a turn") {
+    for (auto version : releases) {
+        Host h(version, portal_rules, nullptr, 0);
+        h.join();
+        h.tick();
+        constexpr BlockPos at{1, 0, 0};
+        h.tick({place(at, BlockState::registered(registry::block(
+            registry::find_block(h.bundle.schema.content_release, "anvil").value()).default_state))});
+        h.input(use_on(h, at, 1));
+        h.tick();
+        const auto type = [&](char letter) {
+            std::string name;
+            for (int i = 0; i < 20; ++i) h.input(h.play("rename_item").string(name += letter).take());
+            h.tick();
+            return h.engine->player(player)->anvil_name;
+        };
+        require(type('a') == std::string(20, 'a'), "a plain item takes every letter");
+        const auto large = bulky(h.bundle.protocol, 900'000);
+        h.tick({SetPlayerSlot{player, 36, {items::stone, 1, 0, large}}});
+        // A quick move puts it into the anvil.
+        h.input(h.play("container_click").varint(1).varint(0).i16(30).i8(0).varint(1).varint(0).varint(0).take());
+        h.tick();
+        require(h.engine->player(player)->anvil[0].components == large, "in the anvil");
+        require(type('b') == "b" && type('c') == "c", "one letter per turn");
+        require(h.sessions.find(h.id) && !h.network.delivered(h.id).kicked, "the player stays connected");
+    }
+}
+
 CIRCUIT_TEST("equipment and dropped items with large components stay within a frame for observers") {
     for (auto version : releases) {
         Host h(version, portal_rules, nullptr, 1);

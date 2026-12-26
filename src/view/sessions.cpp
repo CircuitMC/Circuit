@@ -1504,7 +1504,8 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         }
     }
     // Commands answer for themselves when the queue is full.
-    if (!commands_.can_admit(1) && !std::holds_alternative<server::intent::Command>(intent)) return refuse(p, intent, out);
+    if ((!commands_.can_admit(1) && !std::holds_alternative<server::intent::Command>(intent)) || !may_use(p, intent, engine))
+        return refuse(p, intent, out);
     const auto first = commands_.next_admission();
     if (dispatch) dispatch(event.arrival, p, intent);
     // Names and values in a command's text end up in what it admits.
