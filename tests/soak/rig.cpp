@@ -5,6 +5,8 @@
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
 #include "place.hpp"
+#include <circuit/gameplay/entity_host.hpp>
+#include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <circuit/storage/checkpoint.hpp>
@@ -105,18 +107,60 @@ std::string type_name(const std::type_info& type) {
     std::free(text);
     return out.substr(out.rfind(':') + 1);
 }
+// The first difference without the fields that are the same on both sides.
+std::string difference(const WorldDump& mine, const WorldDump& theirs) {
+    const auto text = first_difference(mine, theirs);
+    const auto middle = text.find(" != ");
+    if (middle == text.npos) return text.substr(0, 600);
+    const auto left = words(std::string_view(text).substr(0, middle)), right = words(std::string_view(text).substr(middle + 4));
+    std::string out;
+    // Both sides name the same thing at the front, the left one also where it is.
+    for (const auto word : left | std::views::take(5)) out += std::string(word.starts_with("uuid=") ? "" : word) + ' ';
+    int shown = 0;
+    for (const auto word : left) {
+        const auto name = word.substr(0, word.find('=') + 1);
+        const auto other = std::ranges::find_if(right, [&](auto w) { return !name.empty() && w.starts_with(name); });
+        if (name.empty() || other == right.end() || *other == word || ++shown > 6) continue;
+        out += std::format("{} and {}; ", word, other->substr(name.size()));
+    }
+    return shown ? out : text.substr(0, 600);
+}
+
+// Which entity or player a save would refuse, for the message.
+std::string refused(const WorldDump& state, const VersionBundle& bundle) {
+    for (const auto& level : state.levels)
+        for (const auto& e : level.entities) {
+            bool column{};
+            const auto fault = saved_fault(e, {bundle, level.dimension, state.time, state.next_entity_id}, column);
+            if (!fault) continue;
+            const auto more = entity_payload_fault(e);
+            return std::format(" ({}: {})", short_name(entity_kind_name(e.kind)),
+                               e.last_tick > state.time ? "its last tick is still to come" : e.returns && e.returns <= state.time ? "due before now" :
+                               more ? std::string(*more) : std::string(*fault));
+        }
+    for (const auto& p : state.players)
+        if (p.avatar && !living::valid(*p.avatar))
+            return std::format(" (a player{}{}{}{})", p.avatar->vehicle.value ? ", riding" : "", p.avatar->sleeping_at ? ", asleep" : "",
+                               p.avatar->glide ? ", gliding" : "", p.avatar->living.dead ? ", dead" : "");
+    return {};
+}
 } // namespace
 
 std::string Failure::signature() const {
     // Numbers change with every seed, those after a ~ do not.
     std::string out = kind + ": ";
-    bool digit = false, fixed = false;
-    for (const char c : std::string_view(what()).substr(0, 220)) {
-        fixed = c == '~' || (fixed && c >= '0' && c <= '9');
-        const bool now = !fixed && ((c >= '0' && c <= '9') || (digit && (c == '.' || c == '-')));
-        if (now && !digit) out += '#';
-        if (!now) out += c == '\n' ? ' ' : c;
-        digit = now;
+    const auto text = std::string_view(what()).substr(0, 260);
+    const auto digit = [](char c) { return c >= '0' && c <= '9'; };
+    for (std::size_t i = 0; i < text.size();) {
+        if (!digit(text[i])) {
+            out += text[i] == '\n' ? ' ' : text[i];
+            ++i;
+            continue;
+        }
+        const bool fixed = i && text[i - 1] == '~', hex = text.substr(i).starts_with("0x");
+        const auto from = i;
+        while (i < text.size() && (digit(text[i]) || (!fixed && (text[i] == '.' || text[i] == '-' || (text[i] >= 'a' && text[i] <= 'f'))) || (hex && i == from + 1))) ++i;
+        out += fixed ? text.substr(from, i - from) : "#";
     }
     if (const auto end = place.find_first_of(" \n", 4); end != place.npos) out += " in " + place.substr(4, end - 4);
     return out;
@@ -174,7 +218,8 @@ Rig::Directory::~Directory() {
 }
 
 // Turns an exception into a failure of the given kind.
-template <class F> auto Rig::guard(const char* kind, F&& body) {
+// `hint` adds what only the caller knows to the message.
+template <class F, class Hint> auto Rig::guard(const char* kind, F&& body, Hint&& hint) {
     forget_place();
     struct Watch {
         std::uint64_t& sum;
@@ -186,8 +231,9 @@ template <class F> auto Rig::guard(const char* kind, F&& body) {
     } catch (const Failure&) {
         throw;
     } catch (const std::exception& e) {
-        Failure failure(kind, e.what());
-        failure.place = describe(last_place());
+        const auto place = last_place();
+        Failure failure(kind, e.what() + hint());
+        failure.place = describe(place);
         failure.aside = std::exchange(aside_, {});
         throw failure;
     }
@@ -287,7 +333,7 @@ void Rig::restart(bool clean) {
         const auto after = again.read_engine().dump();
         // A clean stop projects a few fields that only a crash has to keep.
         if (before && (clean ? after.players != before->players : after != *before))
-            throw Failure("reopened", first_difference(*before, after).substr(0, 600));
+            throw Failure("reopened", difference(*before, after));
     });
     guard("open", [&] { open(); });
     if (clean) {
@@ -619,20 +665,20 @@ void Rig::check() {
     guard("differ", [&] {
         for (auto& f : followers_)
             if (const auto theirs = f.engine->dump(); theirs != state)
-                throw Failure(f.left ? "twin" : "differ", std::format("{} holds another state: {}", f.name, first_difference(state, theirs).substr(0, 600)));
+                throw Failure(f.left ? "twin" : "differ", std::format("{} holds another state: {}", f.name, difference(state, theirs)));
     });
     std::expected<storage::Checkpoint, std::string> opened;
     const auto bytes = guard("encode", [&] {
         return storage::encode_checkpoint({std::string(bundle().id), std::string(bundle().rules->id), config_.seed, state, {}}, {.compression_level = 0});
-    });
+    }, [&] { return refused(state, bundle()); });
     guard("decode", [&] {
         opened = storage::decode_checkpoint(bytes, {.expected_entity_namespace = state.entity_namespace});
         if (!opened) throw std::runtime_error(opened.error());
-        if (opened->state != state) throw std::runtime_error("another state: " + first_difference(state, opened->state).substr(0, 600));
-    });
+        if (opened->state != state) throw std::runtime_error("another state: " + difference(state, opened->state));
+    }, [&] { return refused(state, bundle()); });
     auto twin = guard("restore", [&] {
         auto engine = runtime::real_server()(bundle(), config_.seed, runtime::noted_options(), &opened->state);
-        if (const auto now = engine->dump(); now != state) throw std::runtime_error("another state: " + first_difference(state, now).substr(0, 600));
+        if (const auto now = engine->dump(); now != state) throw std::runtime_error("another state: " + difference(state, now));
         return engine;
     });
     // The youngest twin replaces the one that has run long enough.

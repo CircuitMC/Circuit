@@ -528,6 +528,11 @@ void Wanderer::choose(const Rig& rig) {
             push(player_ + " wake");
             push("wait 1");
         }
+        if (body && body->vehicle.value && chance(95)) {
+            push(player_ + " steer 32");
+            push("wait 2");
+            push(player_ + " steer 0");
+        }
         if (body && body->glide && chance(95)) {
             op("effect give " + player_ + " levitation 1");
             push("wait 2");

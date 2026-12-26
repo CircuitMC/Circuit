@@ -1,0 +1,13 @@
+# A command teleports a player who sits in a boat. The same defect as teleport-asleep.
+version java-1.21.8
+seed 3185
+every 1
+expect publish: unexpected teleport command group
+Alice join
+wait 2
+Alice op summon oak_boat 8.5 -60 9.5
+wait 1
+Alice touch oak_boat 0 0 0
+wait 5
+Alice op tp Alice 2 -60 2
+wait 5

@@ -124,7 +124,8 @@ private:
     void approach(Puppet& p, Vec3 to, double distance);
     protocol::Writer packet(std::string_view name) const;
     void send(Puppet& p, protocol::Writer& w);
-    template <class F> auto guard(const char* kind, F&& body);
+    static std::string no_hint() { return {}; }
+    template <class F, class Hint = std::string (*)()> auto guard(const char* kind, F&& body, Hint&& hint = no_hint);
 
     Directory dir_;
     app::Config config_;
