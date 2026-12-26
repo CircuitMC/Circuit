@@ -88,6 +88,7 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
         if (auto* data = store.payload(c.pos)) {
             for (auto& e : data->entities) {
                 by_id.emplace(e->id, e.get());
+                index_body(*e, true);
                 if (const auto rider = e->jockey(); rider.value && !riders.emplace(rider, e->id).second)
                     invalid("duplicate mounted rider");
                 if (e->is_vehicle())
@@ -126,6 +127,7 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
             if (e->item_thrower()) invalid("item thrower without terrain");
             if (e->has_item_portal_state()) invalid("portal item without terrain");
             by_id.emplace(e->id, e.get());
+            index_body(*e, true);
             if (e->kind == gameplay::EntityKind::ender_pearl) pearls.insert(e->id);
         }
     for (const auto& event : events)

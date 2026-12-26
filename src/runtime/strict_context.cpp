@@ -3,6 +3,7 @@
 #include "../gameplay/wall_mount.hpp"
 #include "../gameplay/section_place.hpp"
 #include "strict_world.hpp"
+#include "../gameplay/body_candidates.hpp"
 #include "../gameplay/village_site.hpp"
 #include "../gameplay/monster_spawn.hpp"
 #include <circuit/gameplay/biome_zoom.hpp>
@@ -312,6 +313,13 @@ void StrictWorld::remove_block_entity(BlockPos pos) {
     }
 }
 
+void StrictLevel::index_body(const Entity& e, bool add) {
+    if (!gameplay::detail::needs_wide_search(e, true)) return;
+    auto& count = e.kind == gameplay::EntityKind::ender_dragon ? dragons : wide_bodies;
+    if (add) ++count;
+    else --count;
+}
+
 std::vector<EntityId> StrictWorld::entities_in_cell(BlockPos cell) {
     std::vector<EntityId> result;
     auto& store = active().store;
@@ -405,6 +413,7 @@ EntityId StrictWorld::enter_entity(const Entity& prototype, bool returning) {
     appearances.emplace(std::pair{dimension(), e.id}, e);
     ++header.next_entity_id;
     lv.by_id.emplace(e.id, &e);
+    lv.index_body(e, true);
     if (auto* list = lv.listed(e.kind)) list->insert(e.id);
     if (e.kind == gameplay::EntityKind::boat) lv.boats[c].insert(e.id);
     if (e.kind == gameplay::EntityKind::fishing_bobber &&
@@ -463,6 +472,7 @@ void StrictWorld::detach_entity(EntityId id, bool release_uuid) {
             score_releases.emplace_back(preceding, uuid);
         }
     }
+    lv.index_body(*node.mapped(), false);
     if (auto* list = lv.listed(node.mapped()->kind)) list->erase(id);
     if (node.mapped()->kind == gameplay::EntityKind::boat) lv.drop_boat(owner(*node.mapped()), id);
     if (node.mapped()->kind == gameplay::EntityKind::ender_pearl) lv.pearls.erase(id);

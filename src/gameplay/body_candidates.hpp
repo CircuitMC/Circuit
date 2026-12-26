@@ -10,11 +10,18 @@ namespace circuit::gameplay::detail {
 // Only for searches restricted to kinds with ordinary feet-cell bounds.
 std::vector<EntityId> fixed_bodies_intersecting(RuleContext& ctx, const physics::Aabb& area);
 
+inline bool needs_wide_search(const Entity& e, bool dragon_parts) {
+    return e.kind == EntityKind::giant || e.hanging() || e.slime_family() || e.kind == EntityKind::shulker ||
+           e.kind == EntityKind::phantom || e.kind == EntityKind::wither ||
+           (dragon_parts && e.kind == EntityKind::ender_dragon);
+}
+
 // A slime can span 66.04 blocks. Keep the original feet-cell filter for
 // fixed bodies and widen the search for size-bearing actors. The caller
 // still performs the narrow collision or distance test in entity ID order.
 inline std::vector<EntityId> body_candidates(RuleContext& ctx, BlockPos low, BlockPos high,
                                              bool dragon_parts = false) {
+    if (!ctx.has_wide_bodies(dragon_parts)) return ctx.entities_in_cells(low, high);
     constexpr int radius = 34;
     constexpr int height = 67;
     auto ids = ctx.entities_in_cells({low.x - radius, low.y - height, low.z - radius},
@@ -22,8 +29,7 @@ inline std::vector<EntityId> body_candidates(RuleContext& ctx, BlockPos low, Blo
     std::erase_if(ids, [&](EntityId id) {
         const auto* e = ctx.peek_entity(id);
         if (!e) return true;
-        if (e->kind == EntityKind::giant || e->hanging() || e->slime_family() || e->kind == EntityKind::shulker || e->kind == EntityKind::phantom ||
-            e->kind == EntityKind::wither || (dragon_parts && e->kind == EntityKind::ender_dragon)) return false;
+        if (needs_wide_search(*e, dragon_parts)) return false;
         const auto p = contracts::block_of(e->position);
         return p.x < low.x || p.x > high.x || p.y < low.y || p.y > high.y || p.z < low.z || p.z > high.z;
     });

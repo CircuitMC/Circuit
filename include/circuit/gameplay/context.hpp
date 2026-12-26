@@ -299,6 +299,8 @@ public:
     // Ids of entities whose block position lies in the cells from `low` to
     // `high` (inclusive), ascending; nothing from columns not loaded.
     virtual std::vector<EntityId> entities_in_cells(BlockPos low, BlockPos high) = 0;
+    // False only if the ordinary feet-cell bounds suffice throughout this level.
+    [[nodiscard]] virtual bool has_wide_bodies(bool /*dragon_parts*/) const { return true; }
     // Same cell bounds, visibility and ID order, restricted to wardens.
     virtual std::vector<EntityId> warden_listeners(BlockPos, BlockPos) = 0;
     // Same cell bounds, visibility and ID order, restricted to boats: every

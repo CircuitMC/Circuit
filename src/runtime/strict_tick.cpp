@@ -669,6 +669,7 @@ StrictWorld::Party StrictWorld::take_party(EntityId id, Renamed* renamed) {
         party.push_back(std::move(*it));
         column.erase(it);
         lv.by_id.erase(member);
+        lv.index_body(*party.back(), false);
         lv.riders.erase(member);
         if (auto* list = lv.listed(party.back()->kind)) list->erase(member);
         lv.drop_boat(from, member);
@@ -803,6 +804,7 @@ void StrictWorld::publish_traveller(std::unique_ptr<Entity> item) {
     if (!lv.store.generation(target)) throw std::logic_error("strict: missing portal landing");
     if (!lv.by_id.emplace(e.id, &e).second) throw std::logic_error("strict: duplicate traveller");
     if (e.kind == gameplay::EntityKind::ender_pearl) lv.pearls.insert(e.id);
+    lv.index_body(e, true);
     lv.store.entities(target).push_back(std::move(item));
     lv.update_activity(target);
     appearances.emplace(std::pair{dimension(), e.id}, e);
