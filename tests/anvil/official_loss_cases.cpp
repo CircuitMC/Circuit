@@ -495,4 +495,123 @@ CIRCUIT_TEST("an item keeps all but its unknown component") {
     named(read.report, "item component demo:glow");
     named(read.report, "item count 500");
 }
+
+// One block with its record in the corner of the column.
+void put_block(const World& w, const char* name, Tag properties, Tag record) {
+    record.set("x", Tag::int_(0));
+    record.set("y", Tag::int_(0));
+    record.set("z", Tag::int_(0));
+    std::vector<std::int64_t> cells(256);
+    cells[0] = 1;
+    const auto states = object({{"palette", list(TagType::compound, {object({{"Name", s("minecraft:air")}}),
+                                                                     object({{"Name", s(name)}, {"Properties", std::move(properties)}})})},
+                                {"data", Tag::long_array(std::move(cells))}});
+    auto column = w.column();
+    column.set("sections", list(TagType::compound, {object({{"Y", Tag::byte(0)}, {"block_states", states},
+                               {"biomes", object({{"palette", list(TagType::string, {s("minecraft:plains")})}})}})}));
+    column.set("block_entities", list(TagType::compound, {std::move(record)}));
+    column_fixture::write(w.root, column);
+}
+Tag stored(int slot, const char* id, int count) {
+    return object({{"Slot", Tag::byte(static_cast<std::int8_t>(slot))}, {"id", s(id)}, {"count", Tag::int_(count)}});
+}
+// The kinds of loss of the block itself; the column around it is not complete.
+std::vector<std::string> lost_of(const anvil::ImportReport& report, const std::string& kind) {
+    std::vector<std::string> out;
+    for (const auto& [name, count] : report.unsupported)
+        if (name.starts_with(kind + " ")) out.push_back(name);
+    return out;
+}
+const circuit::gameplay::BlockEntity& only_record(const anvil::ImportResult& read) {
+    const auto& records = read.state.level(circuit::contracts::DimensionId::overworld).block_entities;
+    require(records.size() == 1, all(read.report));
+    return records.front().second;
+}
+
+// What both official servers answer is in the probe storage/saved_blocks.
+CIRCUIT_TEST("the last item of a container slot stays and the others are named") {
+    for (const auto* release : {"1.21.4", "1.21.8"})
+        for (const auto* kind : {"chest", "barrel", "furnace", "hopper"}) {
+            const World w(release);
+            const auto facing = object({{"facing", s("north")}});
+            const auto put = [&](std::initializer_list<Tag> items) {
+                put_block(w, (std::string("minecraft:") + kind).c_str(), facing,
+                          object({{"id", s(std::string("minecraft:") + kind)}, {"Items", list(TagType::compound, items)}}));
+            };
+            put({stored(2, "minecraft:dirt", 2), stored(0, "minecraft:apple", 1), stored(2, "minecraft:stone", 3)});
+            auto read = w.read();
+            const auto item = [](const char* name) { return circuit::gameplay::items::by_name(name).value(); };
+            require(only_record(read).slots[2] == circuit::contracts::ItemStack{item("minecraft:stone"), 3} &&
+                    only_record(read).slots[0] == circuit::contracts::ItemStack{item("minecraft:apple"), 1}, "the last one");
+            named(read.report, std::format("minecraft:dirt: {} slot used twice (slot 2, taken by minecraft:stone)", kind));
+            require(lost_of(read.report, kind) == std::vector<std::string>{std::string(kind) + " slot used twice"}, all(read.report));
+            auto strict = options();
+            strict.unsupported = anvil::Unsupported::reject;
+            const auto refused = anvil::import_world(w.root, w.bundle, strict);
+            require(!refused && refused.error().contains("slot used twice"), "the default imports nothing");
+
+            // An item that cannot be read empties the slot in 1.21.4 only.
+            put({stored(2, "minecraft:dirt", 2), stored(2, "demo:nothing", 3)});
+            read = w.read();
+            const bool emptied = std::string_view(release) == "1.21.4";
+            require(only_record(read).slots[2] == (emptied ? circuit::contracts::ItemStack{} : circuit::contracts::ItemStack{item("minecraft:dirt"), 2}), "the slot of an unknown item");
+            require(read.report.unsupported.contains(std::string(kind) + " slot used twice") == emptied, all(read.report));
+
+            put({stored(0, "minecraft:dirt", 2), stored(1, "minecraft:dirt", 2)});
+            require(lost_of(w.read().report, kind).empty(), "an ordinary container");
+        }
+}
+
+CIRCUIT_TEST("a furnace keeps its whole recipe history and names what it cannot keep") {
+    for (const auto* release : {"1.21.4", "1.21.8"}) {
+        const World w(release);
+        const auto facing = object({{"facing", s("north")}, {"lit", s("false")}});
+        const auto put = [&](Tag used, int total) {
+            put_block(w, "minecraft:furnace", facing, object({{"id", s("minecraft:furnace")}, {"RecipesUsed", std::move(used)},
+                                                              {"cooking_total_time", Tag::int_(total)}}));
+        };
+        const std::string nested = "demo:" + std::string(300, 'a') + "/glass";
+        put(object({{nested.c_str(), Tag::int_(4)}, {"stone", Tag::int_(2)}, {"minecraft:brick", Tag::byte(7)}}), 32767);
+        auto read = w.read();
+        require(only_record(read).recipes_used == std::vector<std::pair<std::string, std::int32_t>>{
+                    {nested, 4}, {"minecraft:brick", 7}, {"minecraft:stone", 2}}, "full names in order");
+        require(only_record(read).cook_total == 32767 && lost_of(read.report, "furnace").empty(), all(read.report));
+
+        put(object({{"stone", Tag::int_(2)}, {"minecraft:stone", Tag::int_(5)}, {"No Name", Tag::int_(3)},
+                    {"minecraft:glass", s("3")}, {"minecraft:brick", Tag::int_(-4)}}), 40000);
+        read = w.read();
+        require(only_record(read).recipes_used == std::vector<std::pair<std::string, std::int32_t>>{
+                    {"minecraft:stone", w.bundle.protocol == 769 ? 2 : 5}}, "one count for a recipe");
+        for (const auto* loss : {"two counts for minecraft:stone", "recipe No Name", "recipe minecraft:glass", "recipe minecraft:brick",
+                                 "furnace time (cooking_total_time -25536)"})
+            named(read.report, loss);
+    }
+}
+
+CIRCUIT_TEST("a folder of the world that is not a folder stops the import") {
+    for (const auto* area : {"region", "entities", "poi", "data", "playerdata"})
+        for (const bool link : {false, true}) {
+            const World w;
+            fs::remove_all(w.root / area);
+            if (link) fs::create_symlink(w.dir.root / "gone", w.root / area);
+            else saved_world::put(w.root / area, std::vector<std::byte>(3));
+            const auto read = anvil::import_world(w.root, w.bundle, options());
+            require(!read && read.error().contains(area), std::format("{} as a {}", area, link ? "broken link" : "file"));
+            // A link to a folder is that folder.
+            if (!link) continue;
+            fs::create_directories(w.dir.root / "gone");
+            require(anvil::import_world(w.root, w.bundle, options()).has_value(), "a good link");
+        }
+    const World w;
+    fs::remove_all(w.root / "region");
+    require(w.read().report.chunks == 0, "an absent folder holds nothing");
+    fs::create_directories(w.root / "entities");
+    fs::create_symlink(w.dir.root / "gone", w.root / "entities/r.0.0.mca");
+    const auto read = anvil::import_world(w.root, w.bundle, options());
+    require(!read && read.error().contains("r.0.0.mca"), "a region file that leads nowhere");
+    fs::remove(w.root / "entities/r.0.0.mca");
+    fs::create_directories(w.root / "data");
+    fs::create_symlink(w.dir.root / "gone", w.root / "data/map_0.dat");
+    named(w.read().report, "data/map_0.dat: unreadable file (a link without a target)");
+}
 } // namespace

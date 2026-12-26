@@ -8,6 +8,7 @@
 #include <circuit/contracts/uuid_text.hpp>
 #include <circuit/server/anvil.hpp>
 #include <circuit/storage/checkpoint.hpp>
+#include <format>
 #include <limits>
 
 namespace {
@@ -487,6 +488,87 @@ CIRCUIT_TEST("Anvil player files name malformed input under substitution and nev
         const auto failure = temp.root / "partial";
         require(!anvil::export_world(state, items.bundle, failure, output()) &&
                 !fs::exists(failure) && !fs::exists(failure.string() + ".partial"), "uncommitted stack blocks conversion");
+    }
+}
+
+CIRCUIT_TEST("a parrot on a shoulder keeps its name, locator settings and portal cooldown") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (const bool visible : {false, true}) {
+        const Items items(game);
+        auto state = home(items);
+        auto& p = state.players.front();
+        auto label = Tag::compound();
+        label.set("color", Tag::string("green"));
+        label.set("text", Tag::string("Polly"));
+        circuit::protocol::Writer text;
+        nbt::write_network(text, label);
+        const auto name = ComponentPatch::make(items.bundle.protocol, {{5, text.take()}}, {}, {});
+        for (const unsigned side : {1u, 2u}) {
+            auto& bird = p.shoulders.emplace_back(EntityKind::parrot);
+            p.shoulder_mask |= side;
+            bird.assign_spawn_id({side});
+            bird.uuid = {41, 90 + side};
+            bird.position = p.avatar->position;
+            bird.mob().edit_equipped().profile.attributes = {GearAttribute::speed};
+            wildlife::as<wildlife::Parrot>(bird.mob().edit_equipped().profile).owner = key;
+            if (side == 1) continue;
+            require(bird.set_animal_name(name, visible), "a name tag");
+            bird.gateway_wait = 7;
+            if (items.bundle.protocol == 772) bird.locator.edit().icon = {"demo:purple", 255};
+        }
+        fixture::Directory temp;
+        const auto target = temp.root / "perched";
+        const auto written = anvil::export_world(state, items.bundle, target, output());
+        require(written.has_value(), written ? "" : written.error());
+        const auto file = read(target / "playerdata" / (uuid_text(key.hi, key.lo) + ".dat"));
+        require(file.find("ShoulderEntityRight")->find("CustomName") && !file.find("ShoulderEntityLeft")->find("CustomName"), "one has a name");
+        const auto restored = anvil::import_world(target, items.bundle, input());
+        require(restored.has_value(), restored ? "" : restored.error());
+        const auto& back = restored->state.players.front();
+        require(back.shoulder_mask == 3 && back.shoulders[0].animal_name().empty(), "both birds");
+        const auto& bird = back.shoulders[1];
+        require(bird.animal_name() == name && bird.animal_name_visible() == visible, "its name");
+        require(bird.gateway_wait == 7 && bird.locator.read() == p.shoulders[1].locator.read(), "and the rest beside its species");
+    }
+}
+
+// The probe storage/vehicle_return: the file lists the creature alone, and the
+// player who comes back sits in front of it, whoever boarded first.
+CIRCUIT_TEST("a player who left in a shared boat steers it after an import") {
+    namespace boats = circuit::gameplay::detail::boats;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (const bool creature_first : {false, true}) {
+        const Items items(game);
+        auto state = home(items);
+        auto& p = state.players.front();
+        auto& hull = p.saved_boat.emplace_back(EntityKind::boat);
+        hull.assign_spawn_id({1});
+        hull.uuid = {32, 20};
+        hull.position = {16.5, 77., 81.5};
+        auto& cow = p.saved_boat.emplace_back(EntityKind::cow);
+        cow.assign_spawn_id({2});
+        cow.uuid = {32, 21};
+        cow.position = {16.5, 77.1875, 81.5};
+        cow.animal().no_gravity = cow.animal().timers.no_ai = true;
+        auto& seats = p.saved_boat.front().boat().ride.edit().seats;
+        seats[creature_first ? 0 : 1].creature = {2};
+        seats[creature_first ? 1 : 0].player = key;
+        p.avatar->dimension = DimensionId::overworld;
+        p.profile.entered_nether.reset();
+        p.avatar->position = boats::player_seat(p.saved_boat.front());
+        p.avatar->fall_distance = 0;
+        p.avatar->on_ground = false;
+        for (const auto& e : p.saved_boat)
+            require(!circuit::gameplay::entity_payload_fault(e), std::format("a sound {}", entity_kind_name(e.kind)));
+        require(boats::valid_parked(p), "a boat that a player left in");
+        fixture::Directory temp;
+        const auto target = temp.root / "shared";
+        const auto written = anvil::export_world(state, items.bundle, target, output());
+        require(written.has_value(), written ? "" : written.error());
+        const auto restored = anvil::import_world(target, items.bundle, input());
+        require(restored.has_value(), restored ? "" : restored.error());
+        const auto& owner = restored->state.players.front();
+        require(owner.saved_boat.size() == 2 && boats::valid_parked(owner), "both bodies");
+        const auto& back = owner.saved_boat.front().boat().ride.read().seats;
+        require(back[0].player == key && back[1].creature == owner.saved_boat[1].id, "the player in front");
     }
 }
 } // namespace

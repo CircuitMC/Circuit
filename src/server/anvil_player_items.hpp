@@ -10,6 +10,11 @@ namespace circuit::server::anvil::players {
 struct Items {
     std::function<std::expected<contracts::ItemStack, std::string>(const protocol::nbt::Tag&)> load;
     std::function<std::expected<protocol::nbt::Tag, std::string>(const contracts::ItemStack&)> save;
+    // The name of a creature that a player carries: moved out of the record
+    // before `body` reads the rest, and written back.
+    using Body = std::function<std::optional<gameplay::Entity>(const protocol::nbt::Tag&)>;
+    std::function<std::optional<gameplay::Entity>(const protocol::nbt::Tag&, const Body& body)> load_named{};
+    std::function<bool(protocol::nbt::Tag&, const gameplay::Entity&)> save_name{};
 };
 
 [[nodiscard]] std::expected<void, std::string>

@@ -1,0 +1,51 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "The seats of a boat that a player shares with a creature: on boarding, after leaving the game and after joining again",
+  "families": [
+    "V25"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      0,
+      0,
+      15,
+      15
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false
+  },
+  "players": [],
+  "cases": [
+    {
+      "name": "the creature first, then the player by command",
+      "order": [
+        "creature",
+        "player"
+      ]
+    },
+    {
+      "name": "the player first, then the creature by command",
+      "order": [
+        "player",
+        "creature"
+      ]
+    },
+    {
+      "name": "the creature first, then the player by a click",
+      "order": [
+        "creature",
+        "click"
+      ]
+    }
+  ]
+}

@@ -243,6 +243,10 @@ struct ExportReport {
     std::size_t players{};
 };
 
+// The directory that an export to `requested` creates: the same path without
+// separators at its end, so that its staging directory lies beside it.
+[[nodiscard]] std::filesystem::path export_destination(std::filesystem::path requested);
+
 // Writes `state` as a new world at `target`, which must not exist. Fails
 // without leaving a partial world in place: the world is written to a
 // temporary sibling directory and renamed at the end.

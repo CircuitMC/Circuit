@@ -1134,12 +1134,19 @@ The selected game version determines the block palette, item table, component co
 | A parrot on a shoulder or a saved pearl with a UUID in use | A new UUID |
 | Passengers without a seat in Circuit | They stand beside the carrier |
 | A block entity that cannot be read | An empty one of its kind |
-| A file under `data` that cannot be read | The world starts without its contents |
+| Two items in one slot of a container | The last one. If that one cannot be read, 1.21.4 empties the slot and 1.21.8 keeps the one before |
+| A furnace time below zero, which the official servers save for more than 32767 ticks | 0 |
+| An unknown name or count in the recipe history of a furnace | The other recipes are kept |
+| A file under `data` that cannot be read, or a link in its place that leads nowhere | The world starts without its contents |
 | Styles and actions in scoreboard and boss bar texts | The plain text |
 
 A mob whose record holds one unknown field is kept without that field, unless the record has more than 128 fields. Mobs over a chunk that cannot be read are left out, and named: Circuit cannot hold them until their chunk is generated, as the official servers do. World border settings, `hardcore` and `DifficultyLocked` in `level.dat` are named, and are not applied. A data pack that the world selects is a remark in the output: select it in the server configuration too. A source that a running game still holds, size limits, an unreadable `level.dat` without a usable `level.dat_old`, a level from another release and a generator that needs an explicit selection still stop every import.
 
-**Live states at an export.** A refused export names the entity in the way, with its kind and position. An entity that is about to come back into a chunk that has just loaded again is written with that chunk. The drag of a berry bush, cobweb or powder snow is not written, because loading restarts it. A lightning bolt is left out with a remark, as the official servers do. Some live states still refuse an export, among them a farm animal or an endermite that pursues a target.
+**Folders.** Only a folder that is absent counts as empty. The import stops at a `region`, `entities`, `poi`, `data`, `playerdata`, `advancements` or `stats` that is a file or a link without a target, and at such a region file.
+
+**Seats.** A player file does not tell who sat in front in a shared boat. The player comes back to the front seat, as on the official servers.
+
+**Live states at an export.** A refused export names the entity in the way, with its kind and position. A furnace with a time above 32767 ticks refuses it too, because the format cannot hold the time. An entity that is about to come back into a chunk that has just loaded again is written with that chunk. The drag of a berry bush, cobweb or powder snow is not written, because loading restarts it. A lightning bolt is left out with a remark, as the official servers do. Some live states still refuse an export, among them a farm animal or an endermite that pursues a target.
 
 **Other dimensions.** Import checks the Nether (`DIM-1`) and the End (`DIM1`) separately. Any nonempty region file in `region`, `entities` or `poi` counts as evidence of that dimension, even in the absence of terrain. The check uses the file name and size and does not decode the contents. A saved forced chunk also counts. Default import refuses these dimensions. Explicit substitution omits them and reports each affected dimension once. Missing directories and zero-byte region files alone have no effect. Failure to inspect a directory or a matching region file stops either import policy.
 

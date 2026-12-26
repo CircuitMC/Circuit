@@ -141,6 +141,8 @@ struct BlockEntity {
     // of its own, kept as the target version saves it (network NBT, without
     // the position) and never interpreted.
     contracts::Blob saved{};
+    // As large as a chunk that the import accepts.
+    static constexpr std::size_t max_saved_bytes = std::size_t{64} << 20;
     // An active spawner has structured state only. Never interpret an
     // opaque block entity from a previous history as this profile.
     std::optional<contracts::PassiveSpawner> spawner{};

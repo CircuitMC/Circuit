@@ -413,6 +413,11 @@ int main() {
         table("gravel", R"("entries": [{"type": "minecraft:item", "name": "minecraft:flint", "conditions": [{"condition": "minecraft:table_bonus",
             "enchantment": "minecraft:fortune", "chances": [0.1, 0.14]}]}])");
         table("clay", R"("entries": [{"type": "minecraft:dynamic", "name": "minecraft:contents"}])");
+        // Names in nested folders have no limit of their own.
+        const std::string nested = std::string(200, 'a') + "/" + std::string(200, 'b') + "/long";
+        file("data/minecraft/loot_table/blocks/packed_ice.json", std::format(R"({{"type": "minecraft:block", "random_sequence": "test:{}",
+            "pools": [{{"rolls": 1, "entries": [{{"type": "minecraft:item", "name": "minecraft:packed_ice"}}]}}]}})", nested));
+        file("data/minecraft/loot_table/blocks/blue_ice.json", R"({"type": "minecraft:block", "random_sequence": "Not A Name", "pools": []})");
         file("data/minecraft/tags/item/test_logs.json", R"({"values": ["minecraft:oak_log", "minecraft:birch_log"]})");
         const auto recipe = [&](std::string_view name, std::string_view json) { file(std::format("data/test/recipe/{}.json", name), json); };
         recipe("planks", R"({"type": "minecraft:crafting_shapeless", "ingredients": ["#minecraft:test_logs"], "result": {"id": "minecraft:oak_planks", "count": 4}})");
@@ -425,6 +430,8 @@ int main() {
             "result": {"id": "minecraft:suspicious_stew", "components": {"minecraft:suspicious_stew_effects": []}}})");
         recipe("smelt", R"({"type": "minecraft:smelting", "category": "food", "ingredient": "minecraft:porkchop", "result": {"id": "minecraft:cooked_porkchop"},
             "experience": 0.35, "cookingtime": 200})");
+        recipe(nested, R"({"type": "minecraft:smelting", "ingredient": "minecraft:beef", "result": {"id": "minecraft:cooked_beef"}})");
+        recipe("Upper", R"({"type": "minecraft:smelting", "ingredient": "minecraft:beef", "result": {"id": "minecraft:cooked_beef"}})");
         recipe("cut", R"({"type": "minecraft:stonecutting", "ingredient": "minecraft:stone", "result": {"id": "minecraft:stone_slab", "count": 2}})");
         recipe("widths", R"({"type": "minecraft:crafting_shaped", "pattern": ["##", "#"], "key": {"#": "minecraft:stick"}, "result": {"id": "minecraft:ladder"}})");
         recipe("unused", R"({"type": "minecraft:crafting_shaped", "pattern": ["#"], "key": {"#": "minecraft:stick", "X": "minecraft:coal"}, "result": {"id": "minecraft:torch"}})");
@@ -438,22 +445,25 @@ int main() {
         const auto& bundle = **contracts::BundleRegistry::find("java-1.21.8");
         const auto d = server::load_server_data(bundle, {{}, {dir / "pack"}});
         require(d.has_value(), d ? "" : d.error());
-        // Loot: five tables compile; the other names why not.
-        require(d->loot.blocks == 6 && d->game->block_loot.size() == 5, std::format("{} tables, {} used", d->loot.blocks, d->game->block_loot.size()));
-        require(d->loot.refused == std::map<std::string, std::size_t>{{"entry minecraft:dynamic", 1}}, "loot refusals by reason");
+        // Loot: six tables compile; the others name why not.
+        require(d->loot.blocks == 8 && d->game->block_loot.size() == 6, std::format("{} tables, {} used", d->loot.blocks, d->game->block_loot.size()));
+        require(d->loot.refused == std::map<std::string, std::size_t>{{"entry minecraft:dynamic", 1}, {"invalid random sequence", 1}}, "loot refusals by reason");
+        require(std::ranges::any_of(d->game->block_loot, [&](const auto& t) { return t.second.sequence == "test:" + nested; }), "a long sequence name");
+        require(d->game->cooking.size() == 2 && std::ranges::any_of(d->game->cooking, [&](const auto& r) { return r.id == "test:" + nested; }),
+                "a long recipe name");
         // Recipes: every type checked; crafting recipes compiled; invalid ones skipped with a reason.
         std::vector<std::string> crafted;
         for (const auto& r : d->game->crafting) crafted.push_back(r.id);
         require(crafted == std::vector<std::string>{"test:box", "test:planks", "test:shears"}, "crafting recipes in id order");
         require(d->recipes.not_crafted == std::map<std::string, std::size_t>{{"result components", 1}}, "valid, not crafted");
         require((d->game->special == std::vector<gameplay::recipes::Special>{{gameplay::recipes::Special::Kind::repair_item, "test:repair"}}), "the special recipe");
-        require(d->recipes.invalid == std::map<std::string, std::size_t>{{"air", 1}, {"key symbol not in the pattern", 1}, {"no trim pattern", 1},
+        require(d->recipes.invalid == std::map<std::string, std::size_t>{{"air", 1}, {"invalid identifier", 1}, {"key symbol not in the pattern", 1}, {"no trim pattern", 1},
                                                                          {"pattern rows of different widths", 1}, {"result count above the item's stack size", 1},
                                                                          {"unknown item", 1}, {"unknown item tag", 1}, {"unknown type minecraft:crafting_magic", 1}},
                 "invalid recipes by reason");
         std::size_t valid = 0;
         for (const auto& [type, n] : d->recipes.valid) valid += n;
-        require(valid == 7, "seven valid recipes");
+        require(valid == 8, "eight valid recipes");
         // The compiled shapeless recipe takes either log.
         std::array<contracts::ItemStack, 4> grid{};
         grid[3] = {gameplay::items::birch_log, 1};

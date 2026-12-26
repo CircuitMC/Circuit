@@ -1073,19 +1073,6 @@ private:
     std::unordered_map<std::string, std::optional<BlockState>> blocks_;
 };
 
-players::Items player_items(const Content& content) {
-    return {
-        [&](const Tag& item) { return content.stack(item); },
-        [&](const contracts::ItemStack& stack) -> std::expected<Tag, std::string> {
-            auto item = Tag::compound();
-            item.set("id", Tag::string(content.item_name(stack.item)));
-            item.set("count", Tag::int_(stack.count));
-            if (auto ok = content.set_components(item, stack); !ok) return std::unexpected(ok.error());
-            return item;
-        }
-    };
-}
-
 std::expected<protocol::Bytes, std::string> read_player(const fs::path& path, std::size_t max, bool compressed) {
     auto bytes = read_file(path, std::min<std::size_t>(max, std::numeric_limits<uInt>::max()));
     if (!bytes || !compressed) return bytes;
@@ -1225,6 +1212,31 @@ std::optional<gameplay::Entity> read_animal(const Content& content, const Tag& s
     auto actor = read_body(body);
     if (!actor || !actor->set_animal_name(std::move(text), visible != nullptr)) return {};
     return actor;
+}
+
+bool write_animal_name(const Content& content, Tag& out, const gameplay::Entity& actor) {
+    if (!actor.animal_name().empty()) {
+        auto name = saved_animal_name(content, actor.animal_name());
+        if (!name) return false;
+        out.set("CustomName", std::move(*name));
+    }
+    if (actor.animal_name_visible()) out.set("CustomNameVisible", Tag::boolean(true));
+    return true;
+}
+
+players::Items player_items(const Content& content) {
+    return {
+        [&](const Tag& item) { return content.stack(item); },
+        [&](const contracts::ItemStack& stack) -> std::expected<Tag, std::string> {
+            auto item = Tag::compound();
+            item.set("id", Tag::string(content.item_name(stack.item)));
+            item.set("count", Tag::int_(stack.count));
+            if (auto ok = content.set_components(item, stack); !ok) return std::unexpected(ok.error());
+            return item;
+        },
+        [&](const Tag& source, const players::Items::Body& body) { return read_animal(content, source, body); },
+        [&](Tag& out, const gameplay::Entity& actor) { return write_animal_name(content, out, actor); }
+    };
 }
 
 // ---- import -------------------------------------------------------------------
@@ -2019,6 +2031,7 @@ public:
         if (!fs::is_directory(source)) return std::unexpected(std::format("{} is not a world directory", source.string()));
         if (in_use(source / "session.lock"))
             return std::unexpected(source.string() + " is open in another program; stop that server or game first");
+        if (auto ok = check_folders(source, {}); !ok) return std::unexpected(ok.error());
         if (auto ok = read_level(source); !ok) return std::unexpected(ok.error());
         const bool storage_enabled = bundle_.rules && bundle_.rules->id == contracts::portal_rules;
         if (storage_enabled) {
@@ -2173,6 +2186,32 @@ private:
         return std::move(*stack);
     }
 
+    // Only a folder that is absent holds nothing. A link without a target, a
+    // file in its place or an unreadable one must not pass for an empty one.
+    std::expected<void, std::string> check_folders(const fs::path& dir, const fs::path& relative) {
+        try {
+            for (const std::string_view area : {"region", "entities", "poi", "data", "playerdata", "advancements", "stats"}) {
+                const auto path = dir / area;
+                if (!fs::exists(fs::symlink_status(path))) continue;
+                if (!fs::is_directory(path)) return std::unexpected("expected directory " + path.string());
+                const bool regions = area == "region" || area == "entities" || area == "poi";
+                for (const auto& file : fs::directory_iterator(path)) {
+                    const auto name = file.path().filename().string();
+                    if (regions) {
+                        if (region_coords(name) && !file.is_regular_file())
+                            return std::unexpected("expected region file " + file.path().string());
+                    } else if (!file.exists()) {
+                        const At at(*this, (relative / area / name).generic_string());
+                        unsupported("unreadable file", 1, "a link without a target");
+                    }
+                }
+            }
+            return {};
+        } catch (const fs::filesystem_error& e) {
+            return std::unexpected(std::format("cannot inspect {}: {}", dir.string(), e.what()));
+        }
+    }
+
     // Region coordinates, scheduled job keys and container indices
     // are local to one dimension. UUIDs, the chunk budget and generated
     // entity IDs stay shared across the complete import.
@@ -2182,16 +2221,7 @@ private:
         try {
             if (!fs::exists(fs::symlink_status(dir))) return {};
             if (!fs::is_directory(dir)) return std::unexpected("expected dimension directory " + dir.string());
-            for (const auto* area : {"region", "entities", "poi", "data"}) {
-                const auto path = dir / area;
-                if (!fs::exists(fs::symlink_status(path))) continue;
-                if (!fs::is_directory(path)) return std::unexpected("expected directory " + path.string());
-                if (std::string_view(area) == "data") continue;
-                for (const auto& file : fs::directory_iterator(path)) {
-                    if (!region_coords(file.path().filename().string())) continue;
-                    if (!file.is_regular_file()) return std::unexpected("expected region file " + file.path().string());
-                }
-            }
+            if (auto ok = check_folders(dir, relative); !ok) return ok;
             auto forced = read_forced_chunks(source, relative / "data" / "chunks.dat");
             if (!forced) return std::unexpected(forced.error());
             for (auto pos : *forced) report().other_forced.push_back({dimension, pos});
@@ -2430,7 +2460,7 @@ private:
                 const auto& key = list->keys()[i];
                 const auto id = key.contains(':') ? key : "minecraft:" + key;
                 // An explicitly written namespace must be nonempty here.
-                if (id.size() > 256 || key.starts_with(':') || !protocol::valid_identifier(key))
+                if (key.starts_with(':') || !protocol::valid_identifier(id))
                     return fail(std::format("invalid sequence id \"{}\"", key));
                 const auto* source = list->items()[i].type() == TagType::compound
                                          ? child(list->items()[i], "source", TagType::long_array) : nullptr;
@@ -3195,23 +3225,66 @@ private:
     // Reads the items of a container; returns false when one is unsupported.
     bool read_items(const Tag& be, BlockEntity& out, const std::string& kind) {
         const auto* items = child(be, "Items", TagType::list);
-        if (!items) return true;
+        if (!items) {
+            if (be.find("Items")) unsupported(kind + " contents", 1, "not a list");
+            return !be.find("Items");
+        }
         bool all = true;
+        const auto name = [](const Tag& item) {
+            return std::format("{}{}{}", text(item, "id").value_or("an item"), subject(item).empty() ? "" : " ", subject(item));
+        };
+        // Both official servers keep the last item of a slot. When that one
+        // cannot be read, 1.21.4 empties the slot and 1.21.8 keeps the one before.
+        std::vector<const Tag*> held(out.slots.size());
         for (const auto& item : items->items()) {
-            if (item.type() != TagType::compound) continue;
+            if (item.type() != TagType::compound) {
+                unsupported(kind + " item", 1, "not a compound");
+                all = false;
+                continue;
+            }
             const auto slot = integer(item, "Slot");
             if (!slot || *slot < 0 || static_cast<std::size_t>(*slot) >= out.slots.size()) {
-                const At at(*this, place_, std::format("{}{}{}", text(item, "id").value_or("an item"),
-                                                       subject(item).empty() ? "" : " ", subject(item)));
+                const At at(*this, place_, name(item));
                 unsupported(kind + " slot outside the container");
                 all = false;
-            } else if (auto stack = read_item(item); !stack) {
-                all = false;
-            } else {
-                out.slots[static_cast<std::size_t>(*slot)] = std::move(*stack);
+                continue;
             }
+            const auto index = static_cast<std::size_t>(*slot);
+            auto stack = read_item(item);
+            if (!stack) all = false;
+            if (!stack && bundle_.protocol != 769) continue;
+            if (held[index]) {
+                const At at(*this, place_, name(*held[index]));
+                unsupported(kind + " slot used twice", 1, std::format("slot {}, taken by {}", index, name(item)));
+                all = false;
+            }
+            held[index] = stack ? &item : nullptr;
+            out.slots[index] = stack ? std::move(*stack) : contracts::ItemStack{};
         }
         return all;
+    }
+
+    // How often a furnace used each recipe since its last experience was taken.
+    void read_recipes_used(const Tag& used, BlockEntity& out) {
+        if (used.type() != TagType::compound) return unsupported("furnace recipe history", 1, "not a compound");
+        std::map<std::string, std::int32_t> counts;
+        for (std::size_t k = 0; k < used.keys().size(); ++k) {
+            const auto& key = used.keys()[k];
+            const auto& n = used.items()[k];
+            const auto id = key.contains(':') ? key : "minecraft:" + key;
+            if (key.starts_with(':') || !protocol::valid_identifier(id) || !is_integral(n.type()) || n.integer() < 1 || n.integer() > INT32_MAX) {
+                unsupported("furnace recipe history", 1, "recipe " + key);
+                continue;
+            }
+            const auto count = static_cast<std::int32_t>(n.integer());
+            const auto [it, inserted] = counts.emplace(id, count);
+            if (inserted) continue;
+            // The same recipe with and without its namespace: 1.21.4 keeps the
+            // first count, 1.21.8 the last.
+            unsupported("furnace recipe history", 1, "two counts for " + id);
+            if (bundle_.protocol != 769) it->second = count;
+        }
+        out.recipes_used.assign(counts.begin(), counts.end());
     }
 
     // A spawner as just placed, which draws nothing until it is given a kind.
@@ -3547,6 +3620,10 @@ private:
                 if (be.keys()[i] != "x" && be.keys()[i] != "y" && be.keys()[i] != "z") kept.set(be.keys()[i], be.items()[i]);
             protocol::Writer w;
             protocol::nbt::write_network(w, protocol::nbt::canonical(kept));
+            if (w.bytes().size() > BlockEntity::max_saved_bytes) {
+                unsupported("block entity " + id, 1, std::format("{} bytes of data", w.bytes().size()));
+                return {};
+            }
             out.kind = BlockType::other;
             out.saved = contracts::Blob(w.take());
             if (!block_entities_.emplace(pos, std::move(out)).second) return std::unexpected(std::format("{}: duplicate block entity", where));
@@ -3661,13 +3738,14 @@ private:
             read_items(be, out, std::string(id.substr(10)));
             // Its times, and the recipes it cooked (the experience a player
             // takes) with their counts.
-            if (const auto* used = be.find("RecipesUsed"); used && used->type() == TagType::compound)
-                for (std::size_t k = 0; k < used->keys().size(); ++k)
-                    if (const auto& n = used->items()[k]; n.type() == TagType::int_ && n.integer() > 0)
-                        out.recipes_used.emplace_back(used->keys()[k], static_cast<std::int32_t>(n.integer()));
-            std::ranges::sort(out.recipes_used);
-            const auto time = [&](std::string_view key) {
-                return static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(be, key).value_or(0), 0, 32767));
+            if (const auto* used = be.find("RecipesUsed")) read_recipes_used(*used, out);
+            // Shorts. An official server that cooks for longer than one holds
+            // saves a time below zero, from which the real one cannot be told.
+            const auto time = [&](std::string_view key) -> std::int32_t {
+                const auto value = static_cast<std::int16_t>(integer(be, key).value_or(0));
+                if (value >= 0) return value;
+                unsupported("furnace time", 1, std::format("{} {}", key, value));
+                return 0;
             };
             out.cook_time = time("cooking_time_spent");
             out.cook_total = time("cooking_total_time");
@@ -3930,14 +4008,16 @@ private:
         if (mount) {
             gameplay::detail::mounts::set_driver(group[0], player.player);
         } else {
+            // The file does not tell the seats apart. A player who returns
+            // sits in front, whoever was first (storage/vehicle_return).
             auto& seats = group[0].vehicle_ride().edit().seats;
+            seats[0].player = player.player;
             if (count) {
                 if (passenger_links_.front().first != *anchor || passenger_links_.front().second != group[1].uuid)
                     return std::unexpected("inconsistent RootVehicle passenger");
-                seats[0].creature = group[1].id;
+                seats[1].creature = group[1].id;
                 centre_rider(group[0], group[1]);
             }
-            seats[count].player = player.player;
         }
         passenger_links_.clear();
         if (!gameplay::detail::boats::valid_parked(player)) return std::unexpected("invalid RootVehicle pose");
@@ -4608,7 +4688,7 @@ private:
                     const auto type = text(passenger, "id").value_or("");
                     if (!identity || passenger.find("Passengers") ||
                         (!livestock::kind(type) && !hostile_living::kind(type) && !village::kind(type) &&
-                         !undead::kind(type) && !equipped::kind(type)))
+                         !undead::kind(type) && !equipped::kind(type) && !(!is_boat && fish::kind(type))))
                         return std::unexpected("unsupported boat passenger");
                     entries.push_back({&passenger, out.uuid});
                 }
@@ -4916,7 +4996,8 @@ public:
         return out;
     }
 
-    std::expected<ExportReport, std::string> run(const fs::path& target) {
+    std::expected<ExportReport, std::string> run(const fs::path& requested) {
+        const auto target = export_destination(requested);
         if (world_.default_game_mode && (*world_.default_game_mode > 3 || !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
             return std::unexpected("Anvil default game mode requires v15 and a value from 0 to 3");
         if (!world_.bossbars.empty() && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
@@ -5325,6 +5406,15 @@ private:
             if (!be.valid_cooldown(bundle_.rules && contracts::has_player_rules(bundle_.rules->id)) ||
                 (be.cooldown < 0 && !at(pos).is(BlockType::hopper)))
                 return std::unexpected("invalid block entity cooldown");
+        for (const auto& [pos, be] : state_.block_entities) {
+            if (be.kind != BlockType::furnace) continue;
+            for (const auto& [name, value] : {std::pair{"cooking_time_spent", be.cook_time}, std::pair{"cooking_total_time", be.cook_total},
+                                              std::pair{"lit_time_remaining", be.lit_time}, std::pair{"lit_total_time", be.lit_total}})
+                if (!std::in_range<std::int16_t>(value))
+                    return std::unexpected(std::format("the furnace at {} {} {}{} has {} {}; the Anvil format holds at most 32767",
+                        pos.x, pos.y, pos.z, state_.dimension == contracts::DimensionId::overworld ? "" :
+                        std::format(" in {}", contracts::dimension_name(state_.dimension)), name, value));
+        }
         for (const auto& [list, tick] : state_.ticks) {
             if (tick.registry_target) {
                 if (!world_.entity_namespace || !gameplay::valid_tick_target(bundle_, list, tick) ||
@@ -6107,7 +6197,10 @@ private:
             // Saved data of a block without rules of its own, as imported, or
             // for one a player placed, what its type saves when just placed.
             protocol::Reader r(be.saved.bytes());
-            if (auto saved = protocol::nbt::read_network(r); saved && saved->type() == TagType::compound) {
+            if (!be.saved.empty()) {
+                auto saved = protocol::nbt::read_network(r, {.max_bytes = BlockEntity::max_saved_bytes});
+                if (!saved || saved->type() != TagType::compound)
+                    throw std::logic_error(std::format("cannot read the saved data of the block entity at {} {} {}", pos.x, pos.y, pos.z));
                 t = std::move(*saved);
             } else if (const auto state = at(pos); state.is(BlockType::other)) {
                 if (!gameplay::registry::block_entity_type(state.registry_state()).empty())
@@ -6404,12 +6497,7 @@ private:
                     }
                 } else if (e->fish_family()) fish::write(t, *e, bundle_);
                 else if (!livestock::write(t, *e, bundle_, living_stacks(content_))) ++refused_["animal equipment"];
-                if (!e->animal_name().empty()) {
-                    auto name = saved_animal_name(content_, e->animal_name());
-                    if (!name) ++refused_["animal name"];
-                    else t.set("CustomName", std::move(*name));
-                }
-                if (e->animal_name_visible()) t.set("CustomNameVisible", Tag::boolean(true));
+                if (!write_animal_name(content_, t, *e)) ++refused_["animal name"];
                 write_uuid();
                 publish(std::move(t));
                 ++report_.entities;
@@ -7007,6 +7095,15 @@ static std::expected<ExportReport, std::string> export_generator(
     if (preset.has_dimensions() && !options.write_dimensions)
         return std::unexpected("multi-dimension preset requires dimension export");
     return export_checked(state, bundle, target, options, std::move(experiment), &preset);
+}
+
+fs::path export_destination(fs::path requested) {
+    while (!requested.has_filename() || requested.filename() == ".") {
+        const auto parent = requested.parent_path();
+        if (parent.empty() || parent == requested) break;
+        requested = parent;
+    }
+    return requested;
 }
 
 std::expected<ExportReport, std::string> export_pack_world(
