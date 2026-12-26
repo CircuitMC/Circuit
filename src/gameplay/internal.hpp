@@ -536,6 +536,8 @@ void enchant_by_offer(RuleContext& ctx, PlayerInventory& inv, BlockPos table, st
 // trapped chest's power; and the recheck tick of a chest half or a barrel.
 bool counts_viewers(BlockState s);
 void start_viewing(RuleContext& ctx, PlayerInventory& inv, BlockPos pos);
+// Forgets a drag that was begun in the menu the player had before.
+void end_drag(RuleContext& ctx, contracts::PlayerKey player);
 void stop_viewing(RuleContext& ctx, PlayerInventory& inv);
 std::uint8_t viewer_count(RuleContext& ctx, BlockPos pos);
 std::uint8_t trapped_power(RuleContext& ctx, BlockPos pos, BlockState s);

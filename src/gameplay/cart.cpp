@@ -222,12 +222,15 @@ CartRecord unseal(RuleContext& ctx, const Entity& e) {
 Plan open(RuleContext& ctx, contracts::PlayerKey player, EntityId id) {
     const auto* e = ctx.peek_entity(id);
     if (!e || !inventory(*e)) return std::unexpected(ErrorCode::not_usable);
-    if (!e->vehicle_load()->loot) return [] {};
+    if (!e->vehicle_load()->loot) return [&ctx, player] { end_drag(ctx, player); };
     const auto here = ctx.presence_of(player);
     const auto* inv = ctx.peek_player(player);
     if (!here || here->spectator || !inv || !inv->avatar || inv->avatar->game_mode == 3 ||
         !can_open_vehicle(ctx.data(), e->vehicle_load()->loot)) return std::unexpected(ErrorCode::not_usable);
-    return [&ctx, id] { (void)unseal(ctx, *ctx.peek_entity(id)); };
+    return [&ctx, player, id] {
+        end_drag(ctx, player);
+        (void)unseal(ctx, *ctx.peek_entity(id));
+    };
 }
 
 unsigned break_capacity(RuleContext& ctx, const Entity& body, bool keep_cart) {
