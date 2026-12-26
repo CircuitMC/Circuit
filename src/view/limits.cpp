@@ -21,6 +21,11 @@ constexpr std::size_t client_work = 1u << 17, shared_work = 1u << 18;
 // Bytes that cost as much to check and copy as one unit. The limits above
 // are 8 and 16 MiB of plain data.
 constexpr std::size_t unit_bytes = 64;
+// Answering one suggestion request, which walks the command tree and filters a
+// registry of up to 1500 names, plus one unit per byte of its text. That leaves
+// a client 32 short requests per turn and all of them 64. A keyboard makes
+// fewer than two.
+constexpr std::size_t suggestion_work = 1u << 12;
 // Item payloads admitted between two world ticks. All commands of a tick
 // share one log record of 64 MiB. The rest holds the fixed part of up to
 // 65536 commands, their short texts and the storage writes.
@@ -61,13 +66,22 @@ void drop_excess(server::WireStack& stack) {
 } // namespace
 
 std::size_t Sessions::work_allowance(const Client& client) const {
-    return std::min(remaining(client.turn.work, client_work), remaining(turn_.work, shared_work));
+    return std::min(remaining(client.turn_work, client_work), remaining(turn_work_, shared_work));
 }
 
 void Sessions::spend_work(Client& client, std::size_t work, std::size_t bytes) {
     work += bytes / unit_bytes;
-    client.turn.work += work;
-    turn_.work += work;
+    client.turn_work += work;
+    turn_work_ += work;
+}
+
+// A request without room gets an empty answer. The client shows no list until
+// its next key, when it asks again.
+bool Sessions::may_suggest(Client& client, std::size_t text) {
+    const auto work = suggestion_work + text;
+    if (work_allowance(client) < work) return false;
+    spend_work(client, work, 0);
+    return true;
 }
 
 // Recorded on both official releases: each chat message or command adds 20,
@@ -99,10 +113,10 @@ bool Sessions::reserve_edit(const EditEditor& edit) {
 bool Sessions::may_show(Client& client, std::size_t bytes) {
     if (bytes <= small_components) return true;
     // The first large stack of a turn always fits, so each one arrives.
-    if ((client.turn.shown && bytes > remaining(client.turn.shown, client_components)) ||
-        (turn_.shown && bytes > remaining(turn_.shown, shared_components))) return false;
-    client.turn.shown += bytes;
-    turn_.shown += bytes;
+    if ((client.shown && bytes > remaining(client.shown, client_components)) ||
+        (shown_ && bytes > remaining(shown_, shared_components))) return false;
+    client.shown += bytes;
+    shown_ += bytes;
     return true;
 }
 
@@ -194,13 +208,15 @@ bool Sessions::send_offers(ConnId id, Client& client, std::int32_t window, const
 
 void Sessions::end_turn() {
     for (auto& [_, client] : clients_) {
-        client.turn = {};
+        client.turn_work = 0;
+        client.shown = 0;
         // Whether the official count falls while the world is frozen has not
         // been recorded. It does here, so that a freeze does not end a slow
         // talk.
         if (client.chatter) --client.chatter;
     }
-    turn_ = {};
+    turn_work_ = 0;
+    shown_ = 0;
 }
 
 // Removing a player and its tickets cannot be refused. Keep the group in

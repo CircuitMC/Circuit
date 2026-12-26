@@ -4,6 +4,7 @@
 #include <circuit/gameplay/rng.hpp>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <map>
 #include <string>
 #include <vector>
@@ -421,6 +422,69 @@ CIRCUIT_TEST("command text of any script is echoed or ignored up to the packet's
             h.tick();
             require(h.engine->player(player)->slots[36].item == items::stone, "later input is accepted");
         }
+    }
+}
+
+CIRCUIT_TEST("a turn answers a limited number of suggestion requests and the next one starts anew") {
+    for (auto version : releases) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        const auto offers = h.packet("command_suggestions");
+        (void)h.selected({offers});
+        const auto ask = [&](std::size_t count, const std::string& text) {
+            for (std::size_t i = 0; i < count; ++i)
+                h.input(h.play("command_suggestion").varint(static_cast<std::int32_t>(i)).string(text, 32500).take());
+        };
+        const auto answered = [&] {
+            std::size_t full = 0;
+            for (const auto& bytes : h.selected({offers})) {
+                auto packet = protocol::open_packet(bytes).value();
+                for (int i = 0; i < 3; ++i) (void)packet.fields.varint().value();
+                full += packet.fields.varint().value() != 0;
+            }
+            return full;
+        };
+        // A fast typist or a held key makes one or two in a tick.
+        ask(8, "/gamemode ");
+        h.tick();
+        require(answered() == 8, "ordinary typing is answered");
+        ask(200, "/gamemode ");
+        h.give(36, items::stone);
+        h.tick();
+        const auto answers = answered();
+        require(answers >= 16 && answers <= 32, std::format("{} answers in one turn", answers));
+        h.tick();
+        require(!answered(), "the others got an empty answer and nothing later");
+        ask(1, "/gamemode ");
+        h.tick();
+        require(answered() == 1 && h.sessions.find(h.id), "the next turn answers again");
+        h.give(36, items::stone);
+        h.tick();
+        require(h.engine->player(player)->slots[36].item == items::stone, "later input is accepted");
+    }
+}
+
+CIRCUIT_TEST("suggestions follow nested parts of a command up to a fixed depth") {
+    for (auto version : releases) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        const auto offers = h.packet("command_suggestions");
+        const auto matches = [&](int parts) {
+            std::string text = "/execute ";
+            for (int i = 0; i < parts; ++i) text += "as @s ";
+            (void)h.selected({offers});
+            h.input(h.play("command_suggestion").varint(1).string(text + "ru", 32500).take());
+            h.tick();
+            const auto replies = h.selected({offers});
+            require(replies.size() == 1, "one answer");
+            auto packet = protocol::open_packet(replies[0]).value();
+            for (int i = 0; i < 3; ++i) (void)packet.fields.varint().value();
+            return packet.fields.varint().value();
+        };
+        require(matches(0) == 1 && matches(100) == 1, "run");
+        require(matches(5000) == 0, "too deep to follow");
     }
 }
 

@@ -146,21 +146,24 @@ CIRCUIT_TEST("queued suggestions share the existing HUD read limit and release e
         h.tick();
         h.selected({});
         h.command(R"(bossbar add sample "Bar")");
-        constexpr int capacity = 4096;
-        for (int n = 0; n <= capacity; ++n) ask(h, n, "/bossbar set ");
+        // A turn answers few suggestions. Reads of the scoreboard take the
+        // other slots.
+        constexpr int capacity = 4096, asked = 4;
+        for (int n = 0; n < capacity - asked; ++n) h.command("scoreboard objectives list");
+        for (int n = 0; n <= asked; ++n) ask(h, n, "/bossbar set ");
         h.command("scoreboard objectives list");
         h.sessions.process(h.network, h.out, *h.engine);
         h.out.flush();
         const std::vector filter{h.packet("command_suggestions"), h.packet("system_chat")};
         const auto overflow = h.selected(filter);
         const auto rejected = protocol::nbt::colored_text("Too many pending scoreboard requests", "red");
-        require(overflow == std::vector<Bytes>{h.wire.suggestions(capacity, 0, 0, {}), h.wire.system_chat(rejected)},
+        require(overflow == std::vector<Bytes>{h.wire.suggestions(asked, 0, 0, {}), h.wire.system_chat(rejected)},
                 "excess completions return an empty range, score reads keep their original rejection");
         h.tick();
         const auto packets = h.selected({h.packet("command_suggestions")});
         constexpr std::array<std::string_view, 1> expected{"minecraft:sample"};
-        require(packets.size() == capacity, "the existing limit is still usable");
-        for (int n = 0; n < capacity; ++n)
+        require(packets.size() == asked, "the existing limit is still usable");
+        for (int n = 0; n < asked; ++n)
             require(packets[n] == h.wire.suggestions(n, 13, 0, expected), "retained transaction order");
         ask(h, 9999, "/bossbar set ");
         h.sessions.process(h.network, h.out, *h.engine);
