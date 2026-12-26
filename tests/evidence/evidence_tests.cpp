@@ -57,13 +57,14 @@ std::string read_text(const fs::path& p) {
 // Scenarios whose drops come from loot tables run only with data packs.
 bool needs_data_packs(const Fixture& f) { return std::ranges::find(f.mechanisms, "loot") != f.mechanisms.end(); }
 
-void check_recording(const fs::path& path, const Fixture& f) {
+void check_recording(const fs::path& path, const Fixture& f,
+                     circuit::test::SelectedEngine engine = circuit::test::selected_engine()) {
     EngineRun run;
-    const auto r = evaluate_fixture(f, engine_executor(run.factory()));
+    const auto r = evaluate_fixture(f, engine_executor(run.factory(engine)));
     const bool missing_packs = r.outcome == Outcome::unsupported &&
                                r.detail == "the scenario's loot tables need the official data packs (--vanilla-jar)";
     require(needs_data_packs(f) ? missing_packs : r.outcome == Outcome::passed,
-            std::format("{}: {}", path.string(), r.detail));
+            std::format("{} {}: {}", engine.name, path.string(), r.detail));
     run.finish((path.parent_path().filename() / path.filename()).generic_string(), outcome_name(r.outcome));
 }
 
@@ -1878,7 +1879,7 @@ int main(int argc, char** argv) {
         for (const auto& entry : part_of(all, part, fixture_parts)) {
             const auto trace = parse(read_text(entry.path()));
             require_recorded_from_skeleton(fixtures, entry.path(), trace, version);
-            check_recording(entry.path(), trace);
+            for (const auto& engine : circuit::test::harness_engines()) check_recording(entry.path(), trace, engine);
         }
         if (part == 0) require(all.size() >= 20, std::format("{} target-version traces for {}", all.size(), version));
         });
