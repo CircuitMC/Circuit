@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "block_items.hpp"
 #include "block_output.hpp"
 #include "growth.hpp"
 #include "explorer_chart.hpp"
@@ -1044,8 +1045,10 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         if (held.item == items::resin_clump) return detail::hearts::resin(s) || block_replaceable(s);
         return held.item == items::sculk_vein && (detail::catalysts::vein(s) || block_replaceable(s));
     };
+    // Lichen, vines, petals and the like take one more of their kind.
+    const auto joins = [&](BlockState s) { return detail::growth::live(ctx) && detail::block_items::joins(block, s, c); };
     const bool extra_egg = held.item == items::turtle_egg && !c.sneaking && detail::nests::stack(clicked);
-    const bool replace = extra_egg || goes_into(ctx, clicked, held.item) || vein_target(clicked) || detail::doubles_slab(block, clicked, c, true) ||
+    const bool replace = extra_egg || goes_into(ctx, clicked, held.item) || vein_target(clicked) || joins(clicked) || detail::doubles_slab(block, clicked, c, true) ||
                          detail::snow_replaced(block, clicked, c.face, true) ||
                          (cake_or_candle && detail::cake::stacks(block, clicked, c));
     const auto target = replace ? c.pos : c.pos.relative(c.face);
@@ -1053,7 +1056,7 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
     if ((c.reach & bit) == 0) return std::unexpected(ErrorCode::out_of_reach);
     if (auto ok = check_loaded(ctx, target); !ok) return std::unexpected(ok.error());
     const auto here = ctx.block(target);
-    if (!goes_into(ctx, here, held.item) && !vein_target(here) &&
+    if (!goes_into(ctx, here, held.item) && !vein_target(here) && !joins(here) &&
         !(held.item == items::conduit && conduit::replaces_plant(here))
         && !(target == c.pos ? replace : detail::doubles_slab(block, here, c, false) ||
                                         detail::snow_replaced(block, here, c.face, false) ||
@@ -1090,11 +1093,12 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         editor_cell::kind(state) != editor_cell::Kind::none) &&
         !ctx.available_block_entity_order())
         return std::unexpected(ErrorCode::counter_overflow);
-    if (detail::has_collision(state) && (c.free & bit) == 0) return std::unexpected(ErrorCode::occupied);
+    const bool fan = state.is(BlockType::coral_fan) || state.is(BlockType::coral_wall_fan);
+    if (detail::has_collision(state) && !fan && (c.free & bit) == 0) return std::unexpected(ErrorCode::occupied);
     if (c.barred && (editor_cell::kind(state) != editor_cell::Kind::none || command_cell::mode(state)))
         return std::unexpected(ErrorCode::not_usable);
     // A tall flower needs room for its upper half, a bed for its head.
-    const auto second = detail::second_part(state, target);
+    const auto second = detail::second_part(ctx, state, target);
     if (second) {
         if (!in_world(ctx.world(), second->first)) return std::unexpected(ErrorCode::occupied);
         if (auto ok = check_loaded(ctx, second->first); !ok) return std::unexpected(ok.error());
@@ -1115,7 +1119,10 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
             if (--slot.count == 0) slot = {};
             detail::record_slot(ctx, inv, c.slot);
         }
-        if (second && second->first == target.relative(Direction::up)) clear_upper(ctx, second->first);
+        // A pitcher plant does not clear the cell of its upper half: put into
+        // tall grass it is gone with the grass (placement scenes).
+        const bool pitcher = detail::growth::live(ctx) && detail::growth::name_of(state) == "pitcher_plant";
+        if (second && second->first == target.relative(Direction::up) && !pitcher) clear_upper(ctx, second->first);
         with_entity(target, state);
         if (layers && ctx.block(target) == state) {
             if (auto* box = ctx.block_entity(target)) box->saved = *layers;
@@ -1145,7 +1152,8 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
             ctx.record(TraceKind::bell_sound, target, 1, c.player.hi, c.player.lo);
         if (pottery && ctx.block(target) == state) detail::pottery::install(ctx, target, *pottery);
         if (ctx.bundle().rules->id == contracts::portal_rules && detail::hooks::hook(state)) detail::hooks::link(ctx, target, state);
-        if (second) with_entity(second->first, second->second);
+        if (second && (!pitcher || ctx.block(target) == state)) with_entity(second->first, second->second);
+        if (detail::growth::live(ctx)) detail::block_items::raise_carpet(ctx, target);
     };
 }
 
@@ -1802,6 +1810,9 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
             if (slot && (full || (!held.empty() && detail::is_bookshelf_book(ctx, held.item))))
                 return [&ctx, c, slot] { (void)detail::use_bookshelf(ctx, ctx.player(c.player), c.pos, *slot, c.slot, c.survival); };
         }
+        // A light block answers the click itself: its level is an operator's
+        // to change, which is not implemented, and nothing is placed.
+        if (live && detail::growth::name_of(clicked) == "light") return std::unexpected(ErrorCode::not_usable);
         const auto reveal = [&ctx, player = c.player](BlockPos part) {
             const auto* box = ctx.peek_block_entity(part);
             if (!box || !box->loot) return;
@@ -1929,7 +1940,16 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
                                       state->is(BlockType::barrel) || state->is(BlockType::hopper) || state->is(BlockType::dispenser));
     if (current && !container && detail::has_block_payload(held.components)) return std::unexpected(ErrorCode::unsupported);
     if (!state && !held.empty())
-        if (const auto building = detail::building_block(ctx, held.item)) return plan_building(ctx, c, held, clicked, *building);
+        if (const auto building = detail::building_block(ctx, held.item)) {
+            auto put = plan_building(ctx, c, held, clicked, *building);
+            // A clicked redstone ore lights up, also under a sneaking player's click.
+            if (put && detail::growth::live(ctx) && detail::is_dark_ore(clicked))
+                return [&ctx, at = c.pos, clicked, put = std::move(*put)] {
+                    set_block(ctx, at, detail::growth::with(clicked, "lit", "true"));
+                    put();
+                };
+            return put;
+        }
     if (!state) return std::unexpected(ErrorCode::not_usable);
     // A single snow layer is replaced as air is (place_snow).
     const auto replaced = [&](BlockState s) { return goes_into(ctx, s, held.item) || detail::single_snow_layer(s); };
@@ -1941,7 +1961,11 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     if (auto ok = check_loaded(ctx, target); !ok) return std::unexpected(ok.error());
     if (!replaced(ctx.block(target))) return std::unexpected(ErrorCode::occupied);
     // The placed block must be able to stand where it goes.
-    if ((state->is(BlockType::lever) || state->is(BlockType::button)) && (replace || !detail::face_sturdy(ctx, clicked, c.face)))
+    if (current && (state->is(BlockType::lever) || state->is(BlockType::button) || state->is(BlockType::redstone_torch) ||
+                    state->is(BlockType::redstone_wall_torch))) {
+        state = detail::block_items::mounted(ctx, *state, c, target);
+        if (!state) return std::unexpected(ErrorCode::unsupported);
+    } else if ((state->is(BlockType::lever) || state->is(BlockType::button)) && (replace || !detail::face_sturdy(ctx, clicked, c.face)))
         return std::unexpected(ErrorCode::unsupported);
     if (!detail::can_survive(ctx, target, *state)) return std::unexpected(ErrorCode::unsupported);
     // A door needs room for its upper half.
@@ -2745,6 +2769,29 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseItem& c, const AvatarPoses
     if (!c.fish_bucket && ctx.bundle().rules->id == contracts::portal_rules &&
         equipment::on_use(inv->slots[c.slot], ctx.data()))
         return equip_player(ctx, live, *inv, admission);
+    // Lily pads and frogspawn go on the water in view.
+    const auto held = c.slot < contracts::player_slots ? inv->slots[c.slot] : ItemStack{};
+    static const auto pad = items::by_name("minecraft:lily_pad"), spawn = items::by_name("minecraft:frogspawn");
+    if (!held.empty() && (held.item == *pad || held.item == *spawn) && detail::growth::live(ctx)) {
+        const auto surface = detail::surface_in_view(ctx, live);
+        if (!surface || (c.guard && c.guard->covers(*surface)) ||
+            (a.game_mode == 2 && !adventure::can_place_on(ctx.bundle(), held, ctx.block(*surface), ctx.data())))
+            return std::unexpected(ErrorCode::not_usable);
+        const auto above = surface->relative(Direction::up);
+        if (auto ok = check_loaded(ctx, above); !ok) return std::unexpected(ok.error());
+        // A plant over the water is in the player's view before it. The ray
+        // knows only what collides, so any block there counts as in the way.
+        if (!ctx.block(above).is_air()) return std::unexpected(ErrorCode::occupied);
+        const auto block = registry::find_block(ctx.bundle().schema.content_release, held.item == *pad ? "lily_pad" : "frogspawn");
+        constexpr Direction facing[]{Direction::south, Direction::west, Direction::north, Direction::east};
+        const auto front = facing[static_cast<int>(std::floor(c.yaw / 90.0 + 0.5)) & 3];
+        // The player's own body can be in the way of a lily pad.
+        const bool clear = a.position.x + 0.3 <= above.x || a.position.x - 0.3 >= above.x + 1 || a.position.z + 0.3 <= above.z ||
+                           a.position.z - 0.3 >= above.z + 1 || a.position.y >= above.y + 0.09375 || live.eye.y + 0.18 <= above.y;
+        const contracts::PlayerUse use{c.player, c.slot, above, Direction::up, front, front, false, c.survival, 3,
+                                       static_cast<std::uint8_t>(clear ? 3 : 0), 0.5f, 0.0f, 0.5f, c.yaw};
+        return plan_building(ctx, use, held, ctx.block(above), *block);
+    }
     return detail::plan_use_item(ctx, live, admission);
 }
 

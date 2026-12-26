@@ -15,6 +15,7 @@ from pathlib import Path
 TOPIC = Path(__file__).parent / "topics" / "blocks"
 FACES = ("down", "up", "north", "south", "west", "east")
 FALLING = ("dragon_egg", "suspicious_gravel", "suspicious_sand")
+SEA_PLANTS = ("kelp", "seagrass")
 STEPS = ((0, -1, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1), (-1, 0, 0), (1, 0, 0))
 
 
@@ -36,6 +37,8 @@ def load(directory):
             item, scene = row["case"].split(": ", 1)
             if item in FALLING and "itself" in scene:
                 continue   # the block of the scene has fallen, or teleported, before or at the click
+            if item in SEA_PLANTS and scene == "by itself":
+                continue   # whether the water of the scene's own plant had fallen before the click was a race
             mode = "creative" if scene.endswith(", creative") else "survival"
             outcomes[item, scene.removesuffix(", creative"), mode] = row["value"]["left"], cells(row["value"]["cells"], item, scene)
     return version, scenes, blocks, counts, outcomes
@@ -91,7 +94,8 @@ def main(newer, older=None):
             step = STEPS[FACES.index(scene["face"])]
             cursor = scene.get("cursor", [.5 + part / 2 for part in step])
             how = "sneaking" if scene.get("sneak") else "item" if scene.get("item") else ""
-            around = ";".join(f"{place}={state}" for place, state in scene["cells"].items())
+            # The command that put a chorus plant down joined it to the end stone below; the test's does not.
+            around = ";".join(f"{place}={state}" + ("[down=true]" if state == "chorus_plant" else "") for place, state in scene["cells"].items())
             print(f"scene|{name}|{scene.get('yaw', 180)} {scene.get('pitch', 30)}|{how}|{scene['click']} {FACES.index(scene['face'])} "
                   f"{' '.join(f'{part:g}' for part in cursor)}|{around}|")
     for item in dict.fromkeys(key[0] for key in shown):

@@ -33,6 +33,7 @@
 #include <circuit/gameplay/survival.hpp>
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <stdexcept>
 #include <utility>
 
@@ -767,7 +768,11 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         const auto yaw = client.motion ? client.motion->yaw : p.yaw;
         const auto pitch = client.motion ? client.motion->pitch : p.pitch;
         const auto front = horizontal(yaw);
-        const auto look = pitch < -45 ? Direction::up : pitch > 45 ? Direction::down : front;
+        // The nearest direction to the view: up or down where the view climbs
+        // more than it goes along either horizontal axis.
+        const double turn = yaw * std::numbers::pi / 180, tilt = pitch * std::numbers::pi / 180;
+        const auto along = std::cos(tilt) * std::max(std::abs(std::sin(turn)), std::abs(std::cos(turn)));
+        const auto look = std::abs(std::sin(tilt)) <= along + 1e-7 ? front : tilt < 0 ? Direction::up : Direction::down;
         const auto mask = [](bool a, bool b) { return static_cast<std::uint8_t>((a ? 1 : 0) | (b ? 2 : 0)); };
         PlayerUse command{p.key(), use->hand ? offhand_slot : hand, at, face, front, look, p.sneaking, !creative,
                           mask(true, allowed(beside)), mask(free(at), free(beside)), cursor(use->cursor_x),

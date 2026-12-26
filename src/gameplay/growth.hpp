@@ -49,9 +49,13 @@ std::optional<bool> bone_meal(RuleContext& ctx, BlockPos pos, BlockState s);
 
 // ---- chorus.cpp ----
 bool chorus_supported(RuleContext& ctx, BlockPos pos, BlockState s);
+// A plant joined to what is around `pos`.
+BlockState chorus_plant_at(RuleContext& ctx, BlockPos pos);
 void chorus_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
 void chorus_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d);
 // ---- vine_spread.cpp ----
+// Whether a vine at `pos` holds on `side`.
+bool vine_holds(RuleContext& ctx, BlockPos pos, Direction side);
 void vine_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
 void vine_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d);
 // ---- saplings.cpp ----

@@ -144,13 +144,11 @@ bool cactus_hurts(RuleContext& ctx, EntityId id) {
     return hurt_item(ctx, id, hits);
 }
 
-namespace {
 bool keeps_farmland(BlockState above) {
     if (above.is(BlockType::moving_piston) || above.is(BlockType::fence_gate)) return true;
     const auto state = physics::registry_state_of(above);
     return !state || !registry::solid(*state);
 }
-} // namespace
 
 void farmland_shape_update(RuleContext& ctx, BlockPos pos, Direction d) {
     if (d == Direction::up && !keeps_farmland(ctx.block(pos.relative(d)))) schedule(ctx, TickList::block, pos, BlockType::other, 1, 0);

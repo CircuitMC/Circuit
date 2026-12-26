@@ -1,0 +1,65 @@
+# What a click with a block item puts into the world, as the official server answered a protocol client
+# (tools/probe/topics/blocks/placing_*.json; written by tools/probe/placement_fixture.py).
+# Java Edition 1.21.4: the outcomes that differ from scenes-1.21.8.txt. `skip`: no such item or block.
+item|leaf_litter
+skip|creative|||0-5
+skip|survival|||0-80 112-116 162-165
+item|cactus_flower
+skip|creative|||0-5
+skip|survival|||0-80 112-116
+item|tube_coral_fan
+skip|survival|||112-116
+item|dead_tube_coral_fan
+skip|survival|||112-116
+item|amethyst_cluster
+skip|survival|||112-116
+item|glow_lichen
+skip|survival|||112-116
+item|vine
+skip|survival|||112-116
+item|pointed_dripstone
+skip|survival|||112-116
+item|cocoa_beans
+skip|survival|||112-116
+item|tube_coral
+skip|survival|||112-116
+item|pale_moss_carpet
+skip|survival|||112-116
+item|pitcher_plant
+skip|survival|||112-116
+item|seagrass
+skip|survival|||112-116
+item|kelp
+skip|survival|||112-116
+item|lily_pad
+skip|survival|||112-116
+item|frogspawn
+skip|survival|||112-116
+item|brown_mushroom
+skip|survival|||112-116
+item|sugar_cane
+skip|survival|||112-116
+item|small_dripleaf
+skip|survival|||112-116
+item|chorus_plant
+skip|survival|||112-116
+item|chorus_flower
+skip|survival|||112-116
+item|cactus
+skip|survival|||112-116
+item|nether_wart
+skip|survival|||112-116
+item|sweet_berries
+skip|survival|||112-116
+item|wheat_seeds
+skip|survival|||112-116
+item|pumpkin_seeds
+skip|survival|||112-116
+item|carrot
+skip|survival|||112-116
+item|torchflower_seeds
+skip|survival|||112-116
+item|pitcher_pod
+skip|survival|||112-116
+item|wildflowers
+skip|survival|||0-51 162-165

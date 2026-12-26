@@ -7,6 +7,7 @@
 #include "bell.hpp"
 // Blocks that items place, as the server's placement used them since M4,
 // oriented by the player and the clicked face.
+#include "block_items.hpp"
 #include "growth.hpp"
 #include "internal.hpp"
 #include <format>
@@ -384,9 +385,11 @@ std::optional<std::uint32_t> building_block(RuleContext& ctx, std::uint16_t item
     if (!info) return std::nullopt;
     // Bamboo is planted as a bamboo shoot, glow berries as cave vines
     // (tests/fixtures/placement).
-    const auto name = item == items::string ? "tripwire" : info->name == "minecraft:bamboo" ? "bamboo_sapling"
+    const auto name = growth::live(ctx) ? block_items::block_name(info->name)
+                    : item == items::string ? "tripwire" : info->name == "minecraft:bamboo" ? "bamboo_sapling"
                     : info->name == "minecraft:glow_berries" ? "cave_vines" : info->name;
     const auto block = registry::find_block(ctx.bundle().schema.content_release, name);
+    if (growth::live(ctx)) return block && block_items::known(*block) ? block : std::nullopt;
     if (!block || !BlockState::decode(BlockState::registered(registry::block(*block).default_state).raw())) return std::nullopt;
     if (bulb::present(BlockState::registered(registry::block(*block).default_state)) ||
         cake::placeable(*block) || item == items::flower_pot || item == items::decorated_pot ||
@@ -405,10 +408,15 @@ std::optional<std::uint32_t> building_block(RuleContext& ctx, std::uint16_t item
     return block;
 }
 
-std::optional<std::pair<BlockPos, BlockState>> second_part(BlockState placed, BlockPos pos) {
+std::optional<std::pair<BlockPos, BlockState>> second_part(RuleContext& ctx, BlockState placed, BlockPos pos) {
     if (!placed.is(BlockType::other)) return std::nullopt;
     const auto block = registry::block_of(placed.registry_state());
     if (!block) return std::nullopt;
+    if (const auto n = registry::game_name(*block); growth::live(ctx) && (n == "small_dripleaf" || n == "pitcher_plant")) {
+        const auto up = pos.relative(Direction::up);
+        const bool wet = ctx.world().contains_y(up.y) && block_items::in_water(ctx.block(up));
+        return std::pair{up, with(placed, {{"half", "upper"}, {"waterlogged", wet ? "true" : "false"}})};
+    }
     if (building_kind(*block) == Building::tall) return std::pair{pos.relative(Direction::up), with(placed, {{"half", "upper"}})};
     if (building_kind(*block) == Building::bed) {
         const auto f = value_of(placed, "facing");
@@ -461,7 +469,7 @@ std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block,
     // Snow placed into snow is a layer more.
     if (registry::game_name(block) == "snow" && snow_replaced(block, here, c.face, false))
         return with(here, {{"layers", std::to_string(std::stoi(value_of(here, "layers")) + 1)}});
-    const std::string water = here == blocks::water_source() || (growth::live(ctx) && growth::sea_plant(here)) ? "true" : "false";
+    const std::string water = here == blocks::water_source() || (growth::live(ctx) && block_items::in_water(here)) ? "true" : "false";
     if (is_dried_ghast(s)) {
         if (ctx.bundle().protocol != 772 || ctx.bundle().rules->id != contracts::portal_rules) return std::nullopt;
         return with(s, {{"facing", std::string(name_of(contracts::opposite(c.horizontal)))}, {"waterlogged", water}});
@@ -491,9 +499,17 @@ std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block,
                         {"signal_fire", camp::hay(below) ? "true" : "false"}});
     }
     if (is_decorated_pot(s)) return with(s, {{"facing", std::string(name_of(c.horizontal))}, {"waterlogged", water}});
+    if (growth::live(ctx) && (building_kind(block) == Building::none || block_items::piled(block)))
+        return block_items::placed(ctx, block, c, target);
     const auto stays = [&](BlockState placed) -> std::optional<BlockState> {
-        if (supported_at(ctx, target, placed)) return placed;
+        if (supported_at(ctx, target, placed) && !growth::too_dark(ctx, target, placed)) return placed;
         return std::nullopt;
+    };
+    // Since the newest rules these hang on, or stand by, the first block in the
+    // player's view that holds them.
+    const auto by_view = [&](const auto& form) { return block_items::toward_support(ctx, c, target, form); };
+    const auto hanging_on = [&](BlockState wall, Direction d) {
+        return with(wall, {{"facing", std::string(name_of(contracts::opposite(d)))}, {"waterlogged", water}});
     };
     switch (building_kind(block)) {
     // Snowy under a snow layer, a snow block or powder snow.
@@ -505,6 +521,10 @@ std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block,
     }
     // A torch goes on the side of the clicked block, else stands.
     case Building::torch: {
+        if (growth::live(ctx)) {
+            const auto wall = growth::named(ctx, registry::block(block).name == "torch" ? "wall_torch" : "soul_wall_torch");
+            return by_view([&](Direction d) { return d == Direction::up ? std::nullopt : stays(contracts::is_horizontal(d) ? hanging_on(wall, d) : s); });
+        }
         if (contracts::is_horizontal(c.face)) {
             const auto wall = registry::find_block(ctx.bundle().schema.content_release,
                                                    registry::block(block).name == "torch" ? "wall_torch" : "soul_wall_torch");
@@ -520,12 +540,20 @@ std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block,
     case Building::lantern: {
         const auto standing = with(s, {{"hanging", "false"}, {"waterlogged", water}});
         const auto hanging = with(s, {{"hanging", "true"}, {"waterlogged", water}});
+        if (growth::live(ctx))
+            return by_view([&](Direction d) -> std::optional<BlockState> {
+                return contracts::is_horizontal(d) ? std::nullopt : stays(d == Direction::up ? hanging : standing);
+            });
         const auto first = c.face == Direction::down ? hanging : standing;
         if (const auto placed = stays(first)) return placed;
         return stays(first == hanging ? standing : hanging);
     }
     // A ladder hangs on the side of the clicked block.
     case Building::ladder:
+        if (growth::live(ctx))
+            return by_view([&](Direction d) -> std::optional<BlockState> {
+                return contracts::is_horizontal(d) ? stays(hanging_on(s, d)) : std::nullopt;
+            });
         if (!contracts::is_horizontal(c.face)) return std::nullopt;
         return stays(with(s, {{"facing", std::string(name_of(c.face))}, {"waterlogged", water}}));
     // Carpets, flowers and saplings rest on what is below; a tall flower's
@@ -543,7 +571,7 @@ std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block,
         // A vine is placed as a body where its kind grows on from it, else as
         // a head of a random age (a level-random draw); kelp alike, but only
         // into a water source (tests/fixtures/placement).
-        if (block_name == "kelp" && water != "true") return std::nullopt;
+        if (block_name == "kelp" && water != "true" && !(growth::live(ctx) && block_items::full_water(here))) return std::nullopt;
         if (block_name == "weeping_vines" || block_name == "twisting_vines" || block_name == "cave_vines" || block_name == "kelp") {
             const auto growth = block_name == "twisting_vines" || block_name == "kelp" ? Direction::up : Direction::down;
             const auto next = ctx.block(target.relative(growth));
@@ -562,6 +590,21 @@ std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block,
     // player; heads alike, but stand turned away from them.
     case Building::sign: case Building::head: {
         const bool sign = building_kind(block) == Building::sign;
+        if (growth::live(ctx)) {
+            const auto wall = wall_variant(ctx, registry::block(block).name);
+            const auto standing = with(s, {{"rotation", rotation_of(sign ? c.yaw + 180.0f : c.yaw)}, {"waterlogged", water}});
+            // A head stands anywhere and hangs on any block but one that is
+            // replaced (seen for air, and for snow of eight layers, which is not).
+            return by_view([&](Direction d) -> std::optional<BlockState> {
+                if (d == Direction::up || (contracts::is_horizontal(d) && !wall)) return std::nullopt;
+                if (d == Direction::down) return sign ? stays(standing) : std::optional(standing);
+                const auto hung = hanging_on(BlockState::registered(registry::block(*wall).default_state), d);
+                if (sign) return stays(hung);
+                const auto behind = ctx.block(target.relative(d));
+                const bool replaced = growth::name_of(behind) == "snow" ? single_snow_layer(behind) : block_replaceable(behind);
+                return replaced ? std::nullopt : std::optional(hung);
+            });
+        }
         if (contracts::is_horizontal(c.face))
             if (const auto wall = wall_variant(ctx, registry::block(block).name)) {
                 const auto hung = with(BlockState::registered(registry::block(*wall).default_state),

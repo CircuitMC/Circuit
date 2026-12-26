@@ -364,7 +364,7 @@ Evidence prerequisites: WG1 for weather by biome.
 
 ### BL4 Tools, attached plants, placement, loot corrections
 
-Tool uses on blocks; chorus, moss and nylium; the block items Circuit does not place as the official servers do (about 170); coral; flower pots; crops in darkness; loot of modeled blocks; doTileDrops; component reads in recipes, smithing and anvils; collision offsets.
+Tool uses on blocks; chorus, moss and nylium; coral; flower pots; crops in darkness; loot of modeled blocks; doTileDrops; component reads in recipes, smithing and anvils; collision offsets.
 
 Evidence prerequisites: CD2 for archaeology loot.
 
