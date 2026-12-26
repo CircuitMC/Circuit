@@ -82,6 +82,10 @@ class Client:
     def send(self, packet, **params):
         self.request(op="send", packet=packet, params=params)
 
+    def batch(self, *packets):
+        """Sends [packet, params] pairs back to back, before anything that arrives meanwhile is answered."""
+        self.request(op="batch", packets=list(packets))
+
     def rows(self, timeout=300):
         """[kind, packet, params] of everything up to now, including the effects of what this client sent."""
         self.server.marks += 1

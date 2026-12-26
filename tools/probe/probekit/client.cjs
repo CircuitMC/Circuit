@@ -70,6 +70,11 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
     if (request.op === 'send') {
       write('tx', request.packet, request.params)
       client.write(request.packet, request.params)
+    } else if (request.op === 'batch') { // nothing that arrives is answered in between
+      for (const [packet, params] of request.packets) {
+        write('tx', packet, params)
+        client.write(packet, params)
+      }
     } else if (request.op === 'raw') {
       client.writeRaw(Buffer.from(request.hex, 'hex'))
     } else if (request.op === 'settle') { // a question that the game thread answers after everything sent before it

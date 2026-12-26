@@ -208,7 +208,7 @@ bool valid(const PlayerAvatar& p) {
     if (!(p.stride.distance >= 0 && p.stride.distance < 0x1p30f) || std::signbit(p.stride.distance) ||
         p.stride.next < 1 || p.stride.next > static_cast<std::int32_t>(p.stride.distance) + 1) return false;
     const auto v = p.recent_motion;
-    if (!(v.x * v.x + v.y * v.y + v.z * v.z <= 100.0)) return false;
+    if (!(v.x * v.x + v.y * v.y + v.z * v.z <= player::widest_move * player::widest_move)) return false;
     if (p.glide) {
         const auto m = p.glide->motion;
         if (p.glide->wear_ticks >= 20 || !(m.x * m.x + m.y * m.y + m.z * m.z <= 100.0)) return false;
