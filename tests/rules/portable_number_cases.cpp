@@ -2,10 +2,18 @@
 // Results that must not depend on the compiler, its library or the processor.
 #include "../../src/gameplay/internal.hpp"
 #include "../support/check.hpp"
+#include <circuit/gameplay/rng.hpp>
 
 namespace {
 using namespace circuit::gameplay;
 using circuit::test::require;
+
+CIRCUIT_TEST("a text gives the same seed on every platform") {
+    require(text_seed("") == 0x553E93901E462A6EULL && text_seed("a") == 0x454DDEE488C1ED6BULL, "short texts");
+    require(text_seed("minecraft:iron_ingot_from_smelting_iron_ore") == 0x6BBF761438735D27ULL, "a recipe id");
+    require(text_seed("\xff\x80 bytes above 127") == 0xFB7EBDC5437DCE59ULL, "bytes count without a sign");
+    static_assert(text_seed("12345678") != text_seed("12345679"));
+}
 
 CIRCUIT_TEST("the experience of a furnace stays within an award for any recipe a pack can hold") {
     using detail::cooked_points;
