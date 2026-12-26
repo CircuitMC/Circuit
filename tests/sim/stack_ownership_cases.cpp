@@ -67,4 +67,33 @@ CIRCUIT_TEST("a departure right after a distant teleport drops the carried stack
         h.save(state);
     }
 }
+
+// The one drop that /give shows for a tick cannot be picked up by players,
+// but a hopper minecart takes it: both official servers double one item.
+CIRCUIT_TEST("a hopper minecart collects one item of what give shows, a hopper none") {
+    for (auto game : games) for (const std::uint16_t count : {std::uint16_t{1}, std::uint16_t{128}}) for (const bool cart : {true, false}) {
+        Host h(game, DimensionId::overworld);
+        const Vec3 feet{8.5, cart ? 64. : 63.6875, 8.5};
+        SummonEntity hopper{"minecraft:hopper_minecart", {8.5, 64.0625, 8.5}, {}};
+        hopper.cart.emplace().slots.resize(5);
+        if (cart) h.step({place({8, 63, 8}, h.part("stone")), place({8, 64, 8}, h.part("rail")), hopper});
+        else h.step({place({8, 63, 8}, h.part("hopper"))});
+        h.step({PlayerPresence{user, feet}, PlayerMode{user, 0}});
+        h.step();
+        h.step({PlayerGive{user, {items::diamond, 1}, count, 12983}});
+        require(!h.refused(), "accepted");
+        // The appearance is visible first; the cart takes it in its turn.
+        WorldDump state;
+        for (int i = 0; i < 4; ++i) state = h.saved_step();
+        int held = 0, collected = 0;
+        for (const auto& s : state.players.at(0).slots) held += s.count;
+        for (const auto& e : state.level(DimensionId::overworld).entities)
+            if (e.kind == EntityKind::minecart && e.minecart().load)
+                for (const auto& s : e.minecart().load->slots) collected += s.count;
+        for (const auto& [pos, be] : state.level(DimensionId::overworld).block_entities)
+            for (const auto& s : be.slots) collected += s.count;
+        require(held == count && collected == (cart ? 1 : 0) && Ground(state).items.empty(),
+                std::format("{} given above a {}: {} held, {} collected", count, cart ? "cart" : "hopper", held, collected));
+    }
+}
 } // namespace
