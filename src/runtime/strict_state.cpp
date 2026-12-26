@@ -94,13 +94,7 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
                     for (const auto& seat : e->vehicle_ride().read().seats)
                         if (seat.creature.value && !riders.emplace(seat.creature, e->id).second)
                             invalid("duplicate boat passenger");
-                if (auto* list = listed(e->kind)) list->insert(e->id);
-                if (e->kind == gameplay::EntityKind::boat) boats[c.pos].insert(e->id);
-                if (e->kind == gameplay::EntityKind::fishing_bobber &&
-                    !lines.emplace(e->fishing().owner, e->id).second) invalid("duplicate fishing line");
-                if (gameplay::indexed_actor(*e) && e->uuid != entity::Uuid{} &&
-                    !shooters.emplace(e->uuid, e->id).second) invalid("duplicate shooter identity");
-                if (e->kind == gameplay::EntityKind::ender_pearl) pearls.insert(e->id);
+                if (const auto* taken = enlist(*e)) invalid(taken);
             }
         }
     }
@@ -126,7 +120,7 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
             if (e->item_thrower()) invalid("item thrower without terrain");
             if (e->has_item_portal_state()) invalid("portal item without terrain");
             by_id.emplace(e->id, e.get());
-            if (e->kind == gameplay::EntityKind::ender_pearl) pearls.insert(e->id);
+            if (const auto* taken = enlist(*e)) invalid(taken);
         }
     for (const auto& event : events)
         if (!gameplay::in_world(shape, event.pos) || !store.record(chunk_of(event.pos))) invalid("event position");

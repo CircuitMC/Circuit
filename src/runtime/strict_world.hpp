@@ -69,6 +69,9 @@ struct StrictLevel {
     [[nodiscard]] std::vector<EntityId> in_cells(const std::set<EntityId>& ids, BlockPos low, BlockPos high) const;
     std::map<ChunkPos, std::set<EntityId>> boats; // by column, suspended ones too
     void drop_boat(ChunkPos pos, EntityId id);
+    // Enters an entity that is new to this level into the index of its kind
+    // and into those of owners and identities. Names an entry that is taken.
+    [[nodiscard]] const char* enlist(const Entity& e);
     std::map<PlayerKey, EntityId> lines;
     std::map<EntityId, EntityId> riders;
     std::map<entity::Uuid, EntityId> shooters; // potential projectile owners, including suspended columns

@@ -771,6 +771,43 @@ CIRCUIT_TEST("a boat returns to the level it was saved in when the same batch ta
     }
 }
 
+// Runs without a restart in between: a restored engine builds its indices anew.
+CIRCUIT_TEST("a boat that came back with its player carries items, unloads and loads again") {
+    for (auto game : games) for (bool herd : {false, true}) {
+        Ferry ferry(game);
+        auto& f = ferry.f;
+        if (herd) {
+            auto state = f.strict->dump();
+            const auto id = cow(state, {ferry.berth.x, ferry.berth.y + .1875, ferry.berth.z}, 6000).id;
+            std::ranges::find(state.level(level).entities, ferry.hull, &Entity::id)->vehicle_ride().edit().seats[1].creature = id;
+            f.open(state);
+            f.step();
+        }
+        ferry.leave();
+        f.step();
+        auto state = f.step({PlayerResume{player}});
+        const auto boat = [&]() -> const Entity& {
+            const auto it = std::ranges::find(state.level(level).entities, EntityKind::boat, &Entity::kind);
+            require(it != state.level(level).entities.end(), "the boat is there");
+            return *it;
+        };
+        require(state.players.front().avatar->vehicle == boat().id, "the player sits in it again");
+        state = f.step({PlayerBoat{player, boat().id, PlayerBoat::Action::leave},
+                        SpawnItem{{ferry.berth.x, 66., ferry.berth.z}, {}, {items::stone, 1}, 40}});
+        for (int i = 0; i < 30; ++i) state = f.step();
+        const auto item = std::ranges::find(state.level(level).entities, EntityKind::item, &Entity::kind);
+        require(item != state.level(level).entities.end() && item->position.y > 64.4, "the item lies on the boat");
+        const auto before = boat().id;
+        const auto who = boat().uuid;
+        f.step({RemoveTicket{11}, PlayerTransport{player, PlayerTransport::Mode::teleport, {1000.5, 80., 0.5}}});
+        for (int i = 0; i < 3; ++i) f.step();
+        state = f.step({ticket(11, {3, 0}, 1)});
+        for (int i = 0; i < 3; ++i) state = f.step();
+        require(boat().id != before && boat().uuid == who, "the same boat under a new number");
+        f.saved_step();
+    }
+}
+
 CIRCUIT_TEST("a command block that teleports a returning player leaves an empty boat") {
     for (auto game : games) for (auto where : {DimensionId::the_nether, DimensionId::overworld}) {
         Ferry ferry(game, [where](rt::BlockSource& source, const CommandMemory&) {
@@ -1088,5 +1125,25 @@ CIRCUIT_TEST("a player who disconnects on the back of a creature takes it along 
                         std::format("back on the {}", name));
             }
         }
+}
+
+CIRCUIT_TEST("a passenger that was hit just before the player left the boat comes back with them") {
+    for (auto game : games) {
+        Ferry ferry(game);
+        auto& f = ferry.f;
+        auto state = f.strict->dump();
+        const auto id = cow(state, {ferry.berth.x, ferry.berth.y + .1875, ferry.berth.z}, 0).id;
+        std::ranges::find(state.level(level).entities, ferry.hull, &Entity::id)->vehicle_ride().edit().seats[1].creature = id;
+        f.open(state);
+        f.step();
+        f.step({PlayerPresence{other, {56.5, 64., 10.5}}, PlayerMode{other, 0}});
+        state = f.step({PlayerAttackAnimal{other, id, 20}});
+        require(find(state, id)->animal_attacker().player, "the cow knows who hit it");
+        for (int i = 0; i < 20; ++i) f.step();
+        f.save(ferry.leave());
+        state = f.saved_step({PlayerResume{player}});
+        for (int i = 0; i < 3; ++i) state = f.saved_step();
+        require(state.level(level).entities.size() == 2 && state.players.front().avatar->vehicle.value, "all are aboard again");
+    }
 }
 } // namespace
