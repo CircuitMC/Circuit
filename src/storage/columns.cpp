@@ -118,7 +118,7 @@ bool visit_lists(auto& level, auto visit) {
 }
 
 Status store_column(Filesystem& fs, ColumnWrites& writes, const Path& root, const std::string& hash,
-                    const protocol::Bytes& bytes, std::set<std::string>* damaged) {
+                    const protocol::Bytes& bytes, std::set<std::string>* damaged, bool repair) {
     const auto name = column_name(hash);
     const auto path = root / name;
     if (fs.exists(path)) {
@@ -127,11 +127,19 @@ Status store_column(Filesystem& fs, ColumnWrites& writes, const Path& root, cons
         if (auto ok = writes.flush(); !ok) return ok;
         auto existing = fs.read_file(path);
         if (!existing) return std::unexpected(existing.error());
-        if (*existing == bytes) return {};
+        if (*existing == bytes) {
+            if (damaged) damaged->erase(name); // repaired since that was found
+            return {};
+        }
         // Replaying the fallback can produce the exact original bytes.
         // Keep the damaged copy for diagnosis before repairing its slot.
         const auto archive = root / ("damaged-" + name);
-        if (!damaged || !damaged->contains(name) || fs.exists(archive)) return std::unexpected("conflicting column " + name);
+        const bool known = damaged && damaged->contains(name);
+        // The name is the hash of the content, so a mismatch proves damage
+        // that nothing has reported yet. The world matters more than an
+        // earlier damaged copy.
+        const bool proven = damaged && repair && sha256_hex(*existing) != hash;
+        if (!proven && (!known || fs.exists(archive))) return std::unexpected("conflicting column " + name);
         if (auto ok = fs.rename(path, archive); !ok) return ok;
         damaged->erase(name);
     }
@@ -227,7 +235,8 @@ struct Payloads {
 
 std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& root, Checkpoint& c,
                                                    const ColumnIndex& previous, const std::set<ChunkKey>* dirty,
-                                                   std::set<std::string>* damaged, const std::optional<FlatColumns>& flat) {
+                                                   std::set<std::string>* damaged, const std::optional<FlatColumns>& flat,
+                                                   bool repair = false) {
     if (auto ok = check_ids(c.state); !ok) return std::unexpected(ok.error());
     Payloads result;
     ColumnWrites writes(fs);
@@ -338,7 +347,7 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
             if (const auto ok = decode_column(bytes, {level.dimension, pos}, format->base); !ok) return std::unexpected(ok.error());
             auto& hash = result.columns.at({level.dimension, pos});
             hash = sha256_hex(bytes);
-            if (auto ok = store_column(fs, writes, root, hash, bytes, damaged); !ok) return std::unexpected(ok.error());
+            if (auto ok = store_column(fs, writes, root, hash, bytes, damaged, repair); !ok) return std::unexpected(ok.error());
         }
         if ((result.residents && level.dimension == contracts::DimensionId::overworld) ||
             residents_before != result.secondary_state.entities)
@@ -373,8 +382,9 @@ Status prepare_column_files(Filesystem& fs, const Path& root, Checkpoint c, Colu
 
 std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path& root, std::uint64_t generation, Checkpoint c,
                                                     const ColumnIndex& previous, const std::set<ChunkKey>* dirty,
-                                                    std::set<std::string>& damaged, const std::optional<FlatColumns>& flat) {
-    auto files = write_payloads(fs, root, c, previous, dirty, &damaged, flat);
+                                                    std::set<std::string>& damaged, const std::optional<FlatColumns>& flat,
+                                                    bool repair) {
+    auto files = write_payloads(fs, root, c, previous, dirty, &damaged, flat, repair);
     if (!files) return std::unexpected(files.error());
     const auto header = encode_header(c, files->format);
     if (const auto ok = decode_header(header, {}); !ok) return std::unexpected(ok.error());
@@ -437,7 +447,8 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
 std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const Path& root, std::uint64_t generation,
                                                    std::span<const std::byte> bytes, std::int32_t format, ColumnIndex& columns,
                                                    bool& unsupported, std::set<std::string>& damaged,
-                                                   const TerrainLoader& terrain, const StructureLoader& structures) {
+                                                   const TerrainLoader& terrain, const StructureLoader& structures,
+                                                   const std::atomic<bool>* stop) {
     protocol::Reader r(bytes);
     const auto magic = r.raw(generation_magic.size());
     auto version = r.u8();
@@ -708,9 +719,11 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         const auto level = std::ranges::find(state.levels, key.dimension, &LevelDump::dimension);
         if (level == state.levels.end()) return std::unexpected("column without a level");
         const auto file = column_name(*hash);
+        if (stop && *stop) return std::unexpected("interrupted");
         auto data = fs.read_file(root / file);
         if (!data) {
             unsupported = false;
+            if (!fs.exists(root / file)) damaged.insert(file); // the next save writes it again
             return std::unexpected(data.error());
         }
         if (sha256_hex(*data) != *hash) {
@@ -738,7 +751,7 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     if (rows)
         if (auto ok = rows->restore(state.level(contracts::DimensionId::overworld), compact, columns,
                                     canopy ? &*canopy : nullptr, &orders,
-                                    assembled_cells ? &*assembled_cells : nullptr); !ok)
+                                    assembled_cells ? &*assembled_cells : nullptr, stop); !ok)
             return std::unexpected(ok.error());
     // Wait until the external index has passed its ordering checks.
     // Every saved coordinate must have exactly one owner, including
@@ -748,7 +761,7 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         auto profile = root_profile.secondary(dimension, std::move(entry.digests));
         if (!profile) return std::unexpected("missing secondary terrain");
         const auto* updates = entry.updates.ticks.empty() ? nullptr : &entry.updates;
-        if (auto ok = profile->restore(state.level(dimension), entry.chunks, columns, updates, &orders); !ok)
+        if (auto ok = profile->restore(state.level(dimension), entry.chunks, columns, updates, &orders, nullptr, stop); !ok)
             return std::unexpected(ok.error());
     }
     for (const auto& [dimension, records] : empty) {

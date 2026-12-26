@@ -19,6 +19,7 @@
 #include <circuit/gameplay/physics.hpp>
 #include <algorithm>
 #include <bit>
+#include <cstdlib>
 #include <cmath>
 #include <format>
 #include <fstream>
@@ -385,6 +386,25 @@ void check_items(const server::Wire& wire, const storage::Recovery& recovery, co
             contracts::visit([&](const auto& body) {
                 if constexpr (requires { body.stack.components; }) check(body.stack.components);
             }, command.body);
+}
+// Whether a second copy of this world fits into the free memory. The world is
+// part of what the process holds now; decoding and the terrain programs take
+// some more. A check that would push the server out of memory does more harm
+// than an unchecked save.
+bool room_for_copy() {
+#ifdef __linux__
+    const auto field = [](const char* file, std::string_view name) -> std::uint64_t {
+        std::ifstream in(file);
+        for (std::string line; std::getline(in, line);)
+            if (line.starts_with(name)) return std::strtoull(line.c_str() + name.size(), nullptr, 10); // KiB
+        return 0;
+    };
+    const auto held = field("/proc/self/status", "VmRSS:");
+    const auto free = field("/proc/meminfo", "MemAvailable:");
+    return !held || !free || held + (256 << 10) < free;
+#else
+    return true;
+#endif
 }
 void check_selection(const Config& config, const VersionBundle& bundle, const server::ServerData& data) {
     if (data.experiment() != config.builtin_pack || (data.packs && data.packs->builtin_experiment() != data.experiment()))
@@ -760,8 +780,47 @@ World World::open(const Config& config, Open mode, const server::ServerData* dat
     }
 }
 
+World::World(Probe, const Config& config, const server::ServerData& data)
+    : config_(config), launch_(config), bundle_(config_.bundle()), data_(&data), spawn_{0, config_.floor_y, 0}, probe_(true) {}
+
+storage::MakeGenerationCheck World::generation_check(const Config& config, const server::ServerData& data,
+                                                     std::shared_ptr<const server::ServerData> loaded) {
+    auto settings = config;
+    settings.world.clear(); // nothing here may touch the live directory
+    return [settings = std::move(settings), &data, loaded = std::move(loaded)] {
+        if (!room_for_copy()) throw std::bad_alloc();
+        const std::shared_ptr<World> probe(new World(Probe{}, settings, data));
+        return storage::GenerationCheck{
+            [probe](const auto& header) { return probe->recover_terrain(header); },
+            [probe](const auto& header) { return probe->recover_structures(header); },
+            [probe](storage::Checkpoint checkpoint) -> storage::Status {
+                storage::Recovery recovery;
+                recovery.checkpoint = std::move(checkpoint);
+                probe->restore(recovery, true);
+                return {};
+            }};
+    };
+}
+
+void World::report_checks() {
+    if (!directory_) return;
+    while (auto report = directory_->next_report()) {
+        if (!report->trusted)
+            std::cerr << std::format("world save: the save at tick {} {}: {}. A start would use {} and the log since then.\n",
+                                     report->tick, report->refused ? "cannot be used" : "was not checked", report->reason,
+                                     report->fallback);
+        checked_ = std::move(report);
+    }
+}
+
+void World::finish_check() {
+    if (directory_) directory_->finish_check();
+    report_checks();
+}
+
 World::World(const Config& config, Open mode, const server::ServerData* data, std::string_view refused)
-    : config_(config), bundle_(config_.bundle()), data_(data), spawn_{0, config_.floor_y, 0}, fell_back_(!refused.empty()) {
+    : config_(config), launch_(config), bundle_(config_.bundle()), data_(data), spawn_{0, config_.floor_y, 0},
+      fell_back_(!refused.empty()) {
     if (!config_.autosave || !config_.sync)
         throw std::invalid_argument("save and log sync intervals must be positive");
     const bool saved = !config_.world.empty() && fs_.exists(config_.world / "manifest");
@@ -778,7 +837,19 @@ World::World(const Config& config, Open mode, const server::ServerData* data, st
                                              [this](const auto& header) { return recover_structures(header); }, refused);
         if (!recovered) throw std::runtime_error(recovered.error());
         if (!*recovered) throw std::runtime_error("saved world disappeared during startup");
-        restore(**recovered, mode != Open::existing);
+        try {
+            restore(**recovered, mode != Open::existing);
+        } catch (const RefusedCheckpoint&) {
+            throw;
+        } catch (const std::bad_alloc&) {
+            throw;
+        } catch (const std::system_error&) {
+            throw;
+        } catch (const std::exception& e) {
+            // The program that wrote it could not open it either.
+            if ((*recovered)->unreadable) throw RefusedCheckpoint(e.what());
+            throw;
+        }
     } else {
         creating_ = directory_ != nullptr;
         if (config_.host_rules.hardcore) config_.difficulty = max_difficulty;
@@ -848,7 +919,7 @@ void World::restore(storage::Recovery& recovery, bool play) {
     extras_ = std::move(recovery.checkpoint.extras);
     // A world is made hardcore or not. The setting counts for a new one.
     const bool hard = recovery.checkpoint.state.host_rules.hardcore;
-    if (play && config_.host_rules.hardcore && !hard) std::cerr << "This world stays without hardcore, as it was made.\n";
+    if (play && !probe_ && config_.host_rules.hardcore && !hard) std::cerr << "This world stays without hardcore, as it was made.\n";
     config_.host_rules.hardcore = hard;
     if (hard) config_.difficulty = max_difficulty;
     std::uint64_t admission = 1;
@@ -1099,17 +1170,24 @@ void World::restore(storage::Recovery& recovery, bool play) {
             if (player.table_recipe >= 0 || player.cutter_recipe >= 0 || player.loom_pattern >= 0)
                 throw std::runtime_error("a saved open window requires the original data packs");
     }
-    check_items(server::Wire(bundle_.protocol, data_->components), recovery, data_->game.get());
+    const auto refuse = [&](std::string_view why) {
+        throw RefusedCheckpoint(std::format("the checkpoint at tick {} is refused: {}", recovery.checkpoint.state.time, why));
+    };
+    try {
+        check_items(server::Wire(bundle_.protocol, data_->components), recovery, data_->game.get());
+    } catch (const std::runtime_error& e) {
+        refuse(e.what());
+    }
     // A client using a minimal registry cannot switch layouts later.
     // Check even sleeping columns before accepting the first connection.
     for (const auto& level : recovery.checkpoint.state.levels) {
         for (const auto& column : level.chunks) {
             if (!column.biomes) continue;
-            if (habitat) throw std::runtime_error("unexpected stored biome in a fixed plains habitat");
+            if (habitat) refuse("unexpected stored biome in a fixed plains habitat");
             stored_biomes_ = true;
             for (const auto& key : column.biomes.palette())
                 if (!server::registry_index(data_->registries, "minecraft:worldgen/biome", key))
-                    throw std::runtime_error("unknown biome in stored column: " + key);
+                    refuse("unknown biome in stored column: " + key);
         }
     }
     // Read-only conversion of a checkpoint does not fabricate missing
@@ -1301,16 +1379,19 @@ void World::start() {
         if (*recovered) throw std::runtime_error("world created during startup");
     }
     const auto state = engine_->dump();
-    // The state that was refused may come out of the replay again. Saving it
-    // twice would remove the last generation that opens.
-    if (fell_back_) {
+    const bool upgrade = lifecycle_ == runtime::ChunkLifecycle::legacy;
+    // Generations that the log before them does not lead to, or that end the
+    // single-file layout. The next save has to be able to rely on them.
+    const bool again = upgrade || rejected_ || (directory_ && directory_->trusted_generation().starts_with("ckpt-"));
+    // The state that was refused may come out of the replay again. The world
+    // goes on: no save replaces the last good generation before one opens.
+    if (fell_back_ && again) {
         try {
             (void)runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
         } catch (const std::invalid_argument& e) {
             throw std::runtime_error(std::format("the replayed world cannot be saved: {}. No file was changed", e.what()));
         }
     }
-    const bool upgrade = lifecycle_ == runtime::ChunkLifecycle::legacy;
     if (upgrade) {
         lifecycle_ = runtime::ChunkLifecycle::live;
         engine_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
@@ -1329,13 +1410,19 @@ void World::start() {
     // WAL segment written with the new lifecycle.
     // Likewise after setting an input aside: no fallback may replay it.
     prepared_ = false;
-    const bool again = upgrade || rejected_;
+    if (directory_) directory_->check_generations(generation_check(launch_, *data_, loaded_));
     if (rejected_) {
         require(directory_->set_aside(rejected_->base, rejected_->input, rejected_->end, rejected_->reason));
         std::cerr << "world recovery: kept the input and the state before it as rejected-* in " << config_.world.string() << '\n';
         rejected_.reset();
     }
-    if (again) save(ticket_);
+    if (again && directory_) {
+        save(ticket_);
+        const bool opens = directory_->settle_fallback();
+        report_checks();
+        if (!opens)
+            throw std::runtime_error("the changed world does not open again: " + (checked_ ? checked_->reason : "no check was possible"));
+    }
     save(ticket_);
 }
 
@@ -1430,7 +1517,11 @@ void World::save(std::uint64_t next_ticket, SavePoint point, ForcedSaves selecti
         if (!warning.empty()) std::cerr << "Early column writes failed (" << warning << ")\n";
         require(std::move(status));
     };
-    if (replaced) publish(state);
+    if (replaced) {
+        publish(state);
+        (void)directory_->settle_fallback(); // a stopping server no longer ticks
+        report_checks();
+    }
     publish(std::move(state));
     changed_columns_ = false;
     stopped_ = point == SavePoint::shutdown;
@@ -1693,6 +1784,7 @@ void World::advance() {
         const auto& columns = engine_->persistence().columns;
         directory_->mark_dirty(input.tick, columns);
         if (!columns.empty()) changed_columns_ = true;
+        report_checks();
     }
 }
 

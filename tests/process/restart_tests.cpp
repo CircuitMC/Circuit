@@ -73,12 +73,13 @@ struct Temp {
 
 class Server {
 public:
-    Server(const Temp& directory, std::string_view version, std::vector<std::string> options, bool saved = true)
+    Server(const Temp& directory, std::string_view version, std::vector<std::string> options, bool saved = true,
+           std::string_view settings = {})
         : trigger_(directory.path / "fault") {
         const auto config = directory.path / "server.properties";
         std::ofstream(config) << "game-version=" << version
                               << "\nonline-mode=false\nport=0\ncompression-threshold=-1\npause-when-empty-seconds=0\n"
-                                 "allow-local-commands=true\nplayer-rules=v15\nentity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\n";
+                                 "allow-local-commands=true\nplayer-rules=v15\nentity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\n" << settings;
         std::vector<std::string> args{"circuit-server", "--serve", "--console", "--config", config.string()};
         if (saved) args.insert(args.end(), {"--world", (directory.path / "world").string()});
         args.insert(args.end(), options.begin(), options.end());
@@ -371,6 +372,38 @@ CIRCUIT_TEST("a restart removes the entity that fails and goes on") {
         // The console still reads the same input.
         server.command("stop");
         require(server.exit_status() == 0, "a clean stop:\n" + server.log());
+    }
+}
+
+CIRCUIT_TEST("a killed server comes back from the save before a damaged one") {
+    for (const auto version : versions) {
+        const Temp directory;
+        std::uint64_t last{};
+        {
+            Server server(directory, version, {}, true, "autosave-ticks=20\nlog-sync-ticks=1\n");
+            const auto up = server.serving();
+            Client player(up.port, version);
+            player.command("setblock 3 -59 3 minecraft:gold_block");
+            player.wait_for("commands.setblock.success");
+            // Killed right after a save, whether or not its check is done.
+            server.command("save-all");
+            const auto line = server.line("Saved at tick ");
+            last = std::stoull(line.substr(line.rfind(' ') + 1));
+        }
+        std::filesystem::path newest;
+        for (const auto& entry : std::filesystem::directory_iterator(directory.path / "world"))
+            if (entry.path().filename().string().starts_with("gen-")) newest = std::max(newest, entry.path());
+        std::ofstream(newest, std::ios::binary | std::ios::trunc) << "damaged";
+        Server again(directory, version, {});
+        (void)again.line("world recovery: ");
+        const auto up = again.serving();
+        require(up.tick >= last, std::format("resumed at {} after a save at {}", up.tick, last));
+        Client player(up.port, version);
+        player.command("execute if block 3 -59 3 minecraft:gold_block run say intact");
+        player.wait_for("intact");
+        again.stop();
+        require(again.exit_status() == 0, "a clean stop:\n" + again.log());
+        require(!again.log().contains("cannot be used"), again.log());
     }
 }
 
