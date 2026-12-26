@@ -126,6 +126,19 @@ class Client:
                   cursorY=cursor[1], cursorZ=cursor[2], insideBlock=False, worldBorderHit=False,
                   sequence=self.sequence)
 
+    def use(self, yaw, pitch, hand=0):
+        self.sequence += 1
+        self.send("use_item", hand=hand, sequence=self.sequence, rotation={"x": yaw, "y": pitch})
+
+    def look(self, yaw, pitch):
+        self.send("look", yaw=yaw, pitch=pitch, flags={"onGround": True, "hasHorizontalCollision": False})
+
+    def sneak(self, on):
+        if self.server.version.form("sneaking") == "player_input":
+            self.send("player_input", inputs={"shift": on})
+        else:
+            self.send("entity_action", entityId=self.entity, actionId="start_sneaking" if on else "stop_sneaking", jumpBoost=0)
+
     def quit(self):
         if self in self.server.clients:
             self.server.clients.remove(self)
