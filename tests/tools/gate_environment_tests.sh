@@ -37,6 +37,12 @@ expect "reports elsewhere" "1 FAIL|reports|0|CIRCUIT_BIOME_REPORTS_1_21_8 names 
 expect "no jar" "1 PASS|reports|0|the official reports of both versions are readable FAIL|jars|0|CIRCUIT_VANILLA_JAR_1_21_8 is not set" \
     "$(CIRCUIT_VANILLA_JAR_1_21_8='' inputs)"
 
+# Never start a worker for an empty selection or two writers of the same tree.
+for selection in ' ' $'\t\n' 'debug debug' 'asan unknown'; do
+    bash "$root/tools/gate/t2.sh" --tree "$work/absent" --work "$work/copies" --trees "$selection" >"$work/out" 2>&1
+    expect "reject invalid trees before looking up the checkout" "2 0" "$? $(grep -c 'not a directory' "$work/out")"
+done
+
 # A build that crashes a given number of times before it succeeds.
 cat >"$work/xmake" <<'EOF2'
 #!/usr/bin/env bash
