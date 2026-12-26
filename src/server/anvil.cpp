@@ -2019,6 +2019,7 @@ public:
         if (!fs::is_directory(source)) return std::unexpected(std::format("{} is not a world directory", source.string()));
         if (in_use(source / "session.lock"))
             return std::unexpected(source.string() + " is open in another program; stop that server or game first");
+        if (auto ok = check_folders(source, {}); !ok) return std::unexpected(ok.error());
         if (auto ok = read_level(source); !ok) return std::unexpected(ok.error());
         const bool storage_enabled = bundle_.rules && bundle_.rules->id == contracts::portal_rules;
         if (storage_enabled) {
@@ -2173,6 +2174,32 @@ private:
         return std::move(*stack);
     }
 
+    // Only a folder that is absent holds nothing. A link without a target, a
+    // file in its place or an unreadable one must not pass for an empty one.
+    std::expected<void, std::string> check_folders(const fs::path& dir, const fs::path& relative) {
+        try {
+            for (const std::string_view area : {"region", "entities", "poi", "data", "playerdata", "advancements", "stats"}) {
+                const auto path = dir / area;
+                if (!fs::exists(fs::symlink_status(path))) continue;
+                if (!fs::is_directory(path)) return std::unexpected("expected directory " + path.string());
+                const bool regions = area == "region" || area == "entities" || area == "poi";
+                for (const auto& file : fs::directory_iterator(path)) {
+                    const auto name = file.path().filename().string();
+                    if (regions) {
+                        if (region_coords(name) && !file.is_regular_file())
+                            return std::unexpected("expected region file " + file.path().string());
+                    } else if (!file.exists()) {
+                        const At at(*this, (relative / area / name).generic_string());
+                        unsupported("unreadable file", 1, "a link without a target");
+                    }
+                }
+            }
+            return {};
+        } catch (const fs::filesystem_error& e) {
+            return std::unexpected(std::format("cannot inspect {}: {}", dir.string(), e.what()));
+        }
+    }
+
     // Region coordinates, scheduled job keys and container indices
     // are local to one dimension. UUIDs, the chunk budget and generated
     // entity IDs stay shared across the complete import.
@@ -2182,16 +2209,7 @@ private:
         try {
             if (!fs::exists(fs::symlink_status(dir))) return {};
             if (!fs::is_directory(dir)) return std::unexpected("expected dimension directory " + dir.string());
-            for (const auto* area : {"region", "entities", "poi", "data"}) {
-                const auto path = dir / area;
-                if (!fs::exists(fs::symlink_status(path))) continue;
-                if (!fs::is_directory(path)) return std::unexpected("expected directory " + path.string());
-                if (std::string_view(area) == "data") continue;
-                for (const auto& file : fs::directory_iterator(path)) {
-                    if (!region_coords(file.path().filename().string())) continue;
-                    if (!file.is_regular_file()) return std::unexpected("expected region file " + file.path().string());
-                }
-            }
+            if (auto ok = check_folders(dir, relative); !ok) return ok;
             auto forced = read_forced_chunks(source, relative / "data" / "chunks.dat");
             if (!forced) return std::unexpected(forced.error());
             for (auto pos : *forced) report().other_forced.push_back({dimension, pos});

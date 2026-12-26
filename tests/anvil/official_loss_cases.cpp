@@ -495,4 +495,63 @@ CIRCUIT_TEST("an item keeps all but its unknown component") {
     named(read.report, "item component demo:glow");
     named(read.report, "item count 500");
 }
+
+// One block with its record in the corner of the column.
+void put_block(const World& w, const char* name, Tag properties, Tag record) {
+    record.set("x", Tag::int_(0));
+    record.set("y", Tag::int_(0));
+    record.set("z", Tag::int_(0));
+    std::vector<std::int64_t> cells(256);
+    cells[0] = 1;
+    const auto states = object({{"palette", list(TagType::compound, {object({{"Name", s("minecraft:air")}}),
+                                                                     object({{"Name", s(name)}, {"Properties", std::move(properties)}})})},
+                                {"data", Tag::long_array(std::move(cells))}});
+    auto column = w.column();
+    column.set("sections", list(TagType::compound, {object({{"Y", Tag::byte(0)}, {"block_states", states},
+                               {"biomes", object({{"palette", list(TagType::string, {s("minecraft:plains")})}})}})}));
+    column.set("block_entities", list(TagType::compound, {std::move(record)}));
+    column_fixture::write(w.root, column);
+}
+Tag stored(int slot, const char* id, int count) {
+    return object({{"Slot", Tag::byte(static_cast<std::int8_t>(slot))}, {"id", s(id)}, {"count", Tag::int_(count)}});
+}
+// The kinds of loss of the block itself; the column around it is not complete.
+std::vector<std::string> lost_of(const anvil::ImportReport& report, const std::string& kind) {
+    std::vector<std::string> out;
+    for (const auto& [name, count] : report.unsupported)
+        if (name.starts_with(kind + " ")) out.push_back(name);
+    return out;
+}
+const circuit::gameplay::BlockEntity& only_record(const anvil::ImportResult& read) {
+    const auto& records = read.state.level(circuit::contracts::DimensionId::overworld).block_entities;
+    require(records.size() == 1, all(read.report));
+    return records.front().second;
+}
+
+CIRCUIT_TEST("a folder of the world that is not a folder stops the import") {
+    for (const auto* area : {"region", "entities", "poi", "data", "playerdata"})
+        for (const bool link : {false, true}) {
+            const World w;
+            fs::remove_all(w.root / area);
+            if (link) fs::create_symlink(w.dir.root / "gone", w.root / area);
+            else saved_world::put(w.root / area, std::vector<std::byte>(3));
+            const auto read = anvil::import_world(w.root, w.bundle, options());
+            require(!read && read.error().contains(area), std::format("{} as a {}", area, link ? "broken link" : "file"));
+            // A link to a folder is that folder.
+            if (!link) continue;
+            fs::create_directories(w.dir.root / "gone");
+            require(anvil::import_world(w.root, w.bundle, options()).has_value(), "a good link");
+        }
+    const World w;
+    fs::remove_all(w.root / "region");
+    require(w.read().report.chunks == 0, "an absent folder holds nothing");
+    fs::create_directories(w.root / "entities");
+    fs::create_symlink(w.dir.root / "gone", w.root / "entities/r.0.0.mca");
+    const auto read = anvil::import_world(w.root, w.bundle, options());
+    require(!read && read.error().contains("r.0.0.mca"), "a region file that leads nowhere");
+    fs::remove(w.root / "entities/r.0.0.mca");
+    fs::create_directories(w.root / "data");
+    fs::create_symlink(w.dir.root / "gone", w.root / "data/map_0.dat");
+    named(w.read().report, "data/map_0.dat: unreadable file (a link without a target)");
+}
 } // namespace
