@@ -562,6 +562,32 @@ CIRCUIT_TEST("the last item of a container slot stays and the others are named")
         }
 }
 
+CIRCUIT_TEST("a furnace keeps its whole recipe history and names what it cannot keep") {
+    for (const auto* release : {"1.21.4", "1.21.8"}) {
+        const World w(release);
+        const auto facing = object({{"facing", s("north")}, {"lit", s("false")}});
+        const auto put = [&](Tag used, int total) {
+            put_block(w, "minecraft:furnace", facing, object({{"id", s("minecraft:furnace")}, {"RecipesUsed", std::move(used)},
+                                                              {"cooking_total_time", Tag::int_(total)}}));
+        };
+        const std::string nested = "demo:" + std::string(300, 'a') + "/glass";
+        put(object({{nested.c_str(), Tag::int_(4)}, {"stone", Tag::int_(2)}, {"minecraft:brick", Tag::byte(7)}}), 32767);
+        auto read = w.read();
+        require(only_record(read).recipes_used == std::vector<std::pair<std::string, std::int32_t>>{
+                    {nested, 4}, {"minecraft:brick", 7}, {"minecraft:stone", 2}}, "full names in order");
+        require(only_record(read).cook_total == 32767 && lost_of(read.report, "furnace").empty(), all(read.report));
+
+        put(object({{"stone", Tag::int_(2)}, {"minecraft:stone", Tag::int_(5)}, {"No Name", Tag::int_(3)},
+                    {"minecraft:glass", s("3")}, {"minecraft:brick", Tag::int_(-4)}}), 40000);
+        read = w.read();
+        require(only_record(read).recipes_used == std::vector<std::pair<std::string, std::int32_t>>{
+                    {"minecraft:stone", w.bundle.protocol == 769 ? 2 : 5}}, "one count for a recipe");
+        for (const auto* loss : {"two counts for minecraft:stone", "recipe No Name", "recipe minecraft:glass", "recipe minecraft:brick",
+                                 "furnace time (cooking_total_time -25536)"})
+            named(read.report, loss);
+    }
+}
+
 CIRCUIT_TEST("a folder of the world that is not a folder stops the import") {
     for (const auto* area : {"region", "entities", "poi", "data", "playerdata"})
         for (const bool link : {false, true}) {

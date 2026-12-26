@@ -3252,6 +3252,29 @@ private:
         return all;
     }
 
+    // How often a furnace used each recipe since its last experience was taken.
+    void read_recipes_used(const Tag& used, BlockEntity& out) {
+        if (used.type() != TagType::compound) return unsupported("furnace recipe history", 1, "not a compound");
+        std::map<std::string, std::int32_t> counts;
+        for (std::size_t k = 0; k < used.keys().size(); ++k) {
+            const auto& key = used.keys()[k];
+            const auto& n = used.items()[k];
+            const auto id = key.contains(':') ? key : "minecraft:" + key;
+            if (key.starts_with(':') || !protocol::valid_identifier(id) || !is_integral(n.type()) || n.integer() < 1 || n.integer() > INT32_MAX) {
+                unsupported("furnace recipe history", 1, "recipe " + key);
+                continue;
+            }
+            const auto count = static_cast<std::int32_t>(n.integer());
+            const auto [it, inserted] = counts.emplace(id, count);
+            if (inserted) continue;
+            // The same recipe with and without its namespace: 1.21.4 keeps the
+            // first count, 1.21.8 the last.
+            unsupported("furnace recipe history", 1, "two counts for " + id);
+            if (bundle_.protocol != 769) it->second = count;
+        }
+        out.recipes_used.assign(counts.begin(), counts.end());
+    }
+
     // A spawner as just placed, which draws nothing until it is given a kind.
     static bool empty_spawner(const Tag& be) {
         for (std::size_t i = 0; i < be.keys().size(); ++i) {
@@ -3699,13 +3722,14 @@ private:
             read_items(be, out, std::string(id.substr(10)));
             // Its times, and the recipes it cooked (the experience a player
             // takes) with their counts.
-            if (const auto* used = be.find("RecipesUsed"); used && used->type() == TagType::compound)
-                for (std::size_t k = 0; k < used->keys().size(); ++k)
-                    if (const auto& n = used->items()[k]; n.type() == TagType::int_ && n.integer() > 0)
-                        out.recipes_used.emplace_back(used->keys()[k], static_cast<std::int32_t>(n.integer()));
-            std::ranges::sort(out.recipes_used);
-            const auto time = [&](std::string_view key) {
-                return static_cast<std::int32_t>(std::clamp<std::int64_t>(integer(be, key).value_or(0), 0, 32767));
+            if (const auto* used = be.find("RecipesUsed")) read_recipes_used(*used, out);
+            // Shorts. An official server that cooks for longer than one holds
+            // saves a time below zero, from which the real one cannot be told.
+            const auto time = [&](std::string_view key) -> std::int32_t {
+                const auto value = static_cast<std::int16_t>(integer(be, key).value_or(0));
+                if (value >= 0) return value;
+                unsupported("furnace time", 1, std::format("{} {}", key, value));
+                return 0;
             };
             out.cook_time = time("cooking_time_spent");
             out.cook_total = time("cooking_total_time");
@@ -5363,6 +5387,15 @@ private:
             if (!be.valid_cooldown(bundle_.rules && contracts::has_player_rules(bundle_.rules->id)) ||
                 (be.cooldown < 0 && !at(pos).is(BlockType::hopper)))
                 return std::unexpected("invalid block entity cooldown");
+        for (const auto& [pos, be] : state_.block_entities) {
+            if (be.kind != BlockType::furnace) continue;
+            for (const auto& [name, value] : {std::pair{"cooking_time_spent", be.cook_time}, std::pair{"cooking_total_time", be.cook_total},
+                                              std::pair{"lit_time_remaining", be.lit_time}, std::pair{"lit_total_time", be.lit_total}})
+                if (!std::in_range<std::int16_t>(value))
+                    return std::unexpected(std::format("the furnace at {} {} {}{} has {} {}; the Anvil format holds at most 32767",
+                        pos.x, pos.y, pos.z, state_.dimension == contracts::DimensionId::overworld ? "" :
+                        std::format(" in {}", contracts::dimension_name(state_.dimension)), name, value));
+        }
         for (const auto& [list, tick] : state_.ticks) {
             if (tick.registry_target) {
                 if (!world_.entity_namespace || !gameplay::valid_tick_target(bundle_, list, tick) ||
