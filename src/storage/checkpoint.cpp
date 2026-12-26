@@ -4618,7 +4618,7 @@ bool decode_hostile_clocks(BodyReader& b, gameplay::Entity& e, auto& c, std::uin
     return e.contact.valid(e.frozen_ticks);
 }
 
-bool decode_creeper(BodyReader& b, gameplay::Entity& e, gameplay::CreeperPayload& c) {
+bool decode_creeper(BodyReader& b, gameplay::Entity& e, gameplay::CreeperPayload& c, entity::Uuid victim) {
     std::uint16_t flags{}, fuse{};
     if (!b.get(b.r.u16(), flags) || flags > 2047 || !b.get(b.r.u16(), fuse) ||
         !b.get(b.r.u16(), c.swell) || !b.get(b.r.u8(), c.explosion_radius)) return false;
@@ -4626,7 +4626,9 @@ bool decode_creeper(BodyReader& b, gameplay::Entity& e, gameplay::CreeperPayload
     c.ignited = flags & 256;
     c.swell_dir = flags & 512 ? 1 : -1;
     c.fuse = std::bit_cast<std::int16_t>(fuse);
-    return decode_hostile_clocks(b, e, c, flags, (flags & 1024) != 0) && c.valid();
+    if (!decode_hostile_clocks(b, e, c, flags, (flags & 1024) != 0)) return false;
+    c.activity.victim = victim;
+    return c.valid();
 }
 
 bool decode_warden(BodyReader& b, gameplay::WardenState& state) {
@@ -4966,11 +4968,13 @@ bool decode_ground_mob(BodyReader& b, gameplay::Entity& e, gameplay::GroundMobPa
     return decode_hostile_clocks(b, e, c, flags, (flags & 256) != 0) && c.valid(kind);
 }
 
-bool decode_spider(BodyReader& b, gameplay::Entity& e, gameplay::SpiderPayload& c, gameplay::EntityKind kind) {
+bool decode_spider(BodyReader& b, gameplay::Entity& e, gameplay::SpiderPayload& c, gameplay::EntityKind kind, entity::Uuid victim) {
     std::uint16_t flags{};
     if (!b.get(b.r.u16(), flags) || flags > 511) return false;
     c.climbing = flags & 128;
-    return decode_hostile_clocks(b, e, c, flags, (flags & 256) != 0) && c.valid(kind);
+    if (!decode_hostile_clocks(b, e, c, flags, (flags & 256) != 0)) return false;
+    c.activity.victim = victim;
+    return c.valid(kind);
 }
 
 bool decode_fish(BodyReader& b, gameplay::Entity& e, gameplay::FishPayload& f, contracts::FishSpecies species) {
@@ -5179,6 +5183,7 @@ bool decode_entity_list(BodyReader& b, gameplay::LevelDump& s, std::size_t limit
         }
         if (!b.stack(fields.stack) || !b.get(b.r.varint(), age) || !b.u64(e.last_tick) || !b.get(b.r.boolean(), e.on_ground)) return false;
         if (b.voices && !b.u64(e.voice)) return false;
+        // Clocks such as the time without sight are valid only together with it.
         entity::Uuid victim{};
         if (b.creature_targets && keeps_target(tag)) {
             bool present{};
@@ -5450,14 +5455,14 @@ bool decode_entity_list(BodyReader& b, gameplay::LevelDump& s, std::size_t limit
             fields.mob_type = tag;
         }
         if (tag == gameplay::EntityKind::spider || tag == gameplay::EntityKind::cave_spider) {
-            if (!marked || !e.seeded || !decode_spider(b, e, fields.spider.emplace(), tag)) {
+            if (!marked || !e.seeded || !decode_spider(b, e, fields.spider.emplace(), tag, victim)) {
                 b.error = "invalid or unmarked spider";
                 return false;
             }
             fields.spider_type = tag;
         }
         if (tag == gameplay::EntityKind::creeper &&
-            (!marked || !e.seeded || !decode_creeper(b, e, fields.creeper.emplace()))) {
+            (!marked || !e.seeded || !decode_creeper(b, e, fields.creeper.emplace(), victim))) {
             b.error = "invalid or unmarked creeper";
             return false;
         }

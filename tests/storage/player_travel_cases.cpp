@@ -122,7 +122,7 @@ CIRCUIT_TEST("player motion refuses a foreign spin weapon, stale timer, invalid 
             a.spin_slot = hotbar_first;
             a.spin_weapon = {items::trident, 1, 3};
             switch (k) {
-            case 0: a.recent_motion.x = 10.001; break;
+            case 0: a.recent_motion.x = 512.001; break;
             case 1: a.recent_motion.y = std::numeric_limits<double>::quiet_NaN(); break;
             case 2: a.recent_motion.z = std::numeric_limits<double>::infinity(); break;
             case 3: a.spin_ticks = 21; break;
@@ -311,6 +311,11 @@ CIRCUIT_TEST("saved sleep progress and the short wake interval have a canonical 
             WorldDirectory world(files, path, id, c.rules_id, world_id);
             const auto got = world.recover();
             require(got && *got && (**got).checkpoint == c, got ? "sleep progress survived" : got.error());
+        }
+        for (const auto& [x, fine] : {std::pair{-5.5, true}, {4.5, true}, {5.5, false}, {-12.5, false}}) {
+            auto other = a;
+            other.position.x = x;
+            require(gameplay::living::valid(other) == fine, "a sleeper lies in the bed or beside a vehicle near it");
         }
         a.sleep_timer = 101;
         require(!gameplay::living::valid(a), "only wake progress can exceed 100");

@@ -187,6 +187,8 @@ struct BlockEntity {
     contracts::editor::Record editor{};
     [[nodiscard]] bool valid_editor() const;
     [[nodiscard]] bool bound_inventory() const noexcept { return editor || heart || hive || treasure || trial || conduit || jukebox_ticks || pot_sherds || campfire || sign || sensor || shrieker || catalyst || gateway || program; }
+    // Whether the state of a block can hold this bound inventory or loot.
+    [[nodiscard]] bool bound_to(BlockState state) const;
     [[nodiscard]] bool bound_protocol(std::int32_t protocol) const {
         if (plan && !plan->fits(protocol)) return false;
         if (heart && !heart->valid()) return false;

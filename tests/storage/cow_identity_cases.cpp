@@ -49,7 +49,9 @@ CIRCUIT_TEST("birth preflight requires a representable next global ID for the en
     world.entity_namespace = entity::Uuid{30, 1};
     world.next_entity_id = 1;
     const entity::IdentityIndex index(world);
-    require(!index.can_birth({0}, 1) && !index.can_birth({1}, 0) && !index.can_birth({1}, 101), "invalid request");
+    require(!index.can_birth({0}, 1) && !index.can_birth({1}, 0), "invalid request");
+    require(index.can_birth({1}, 101) && index.can_birth({1}, 5000) && !index.can_birth({UINT64_MAX - 270}, 271),
+            "the load of a full cart and a large kill command");
     require(index.can_birth({1}, 5) && index.can_birth({UINT64_MAX - 100}, 100) &&
             !index.can_birth({UINT64_MAX - 99}, 100), "preflight the last complete 100-stack grant");
     require(!index.can_birth({UINT64_MAX}, 1) && !index.can_birth({UINT64_MAX - 1}, 2), "exhaustion");
