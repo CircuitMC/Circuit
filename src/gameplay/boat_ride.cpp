@@ -7,6 +7,7 @@
 #include "leash.hpp"
 #include "root_boat.hpp"
 #include "sensor.hpp"
+#include <circuit/gameplay/entity_clock.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/shifted_shapes.hpp>
 #include <circuit/gameplay/player.hpp>
@@ -711,7 +712,7 @@ void park(RuleContext& ctx, PlayerKey key, std::vector<Entity> group, const std:
         ride.paddles = 0;
         for (auto& seat : ride.seats)
             if (seat.creature.value) seat.creature = {2};
-    } else {
+    } else if (group.front().kind != EntityKind::pig) { // a pig keeps none of this
         auto& state = group.front().mob().edit_equipped();
         state.mate = {};
         state.courtship = state.jump = 0;
@@ -748,16 +749,20 @@ bool hold_root(TicketSet& tickets, ChunkPos column, DimensionId level, Tick now,
            tickets.add({free, column, 0, TicketType::post_teleport, 33, 1}, level, now, limits).has_value();
 }
 
-std::vector<Entity> resume_root(PlayerInventory& player, DimensionId host, std::uint64_t& next) {
+// A parked body comes back like one from its column: under a new number and
+// with clocks that count from there, those of its attackers included.
+void renew_parked(Entity& body, const VersionBundle& bundle, std::uint64_t& next) {
+    body.id = {next++};
+    restart_entity_clock(body, bundle);
+}
+
+std::vector<Entity> resume_root(PlayerInventory& player, DimensionId host, std::uint64_t& next, const VersionBundle& bundle) {
     auto group = std::exchange(player.saved_boat, {});
     if (group.empty()) return group;
     if (group.size() > UINT64_MAX - next) throw std::overflow_error("boat return exhausted");
     auto& avatar = player.avatar.value();
     auto& hull = group.front();
-    for (auto& e : group) {
-        e.id = {next++};
-        e.tick_count = 0;
-    }
+    for (auto& e : group) renew_parked(e, bundle, next);
     const bool mount = mounts::rideable(hull.kind);
     const bool attached = avatar.dimension == host && avatar.position == (mount ? mounts::seat(hull) : rider_feet(hull)) && !avatar.living.dead &&
         avatar.game_mode != 3 && !avatar.vehicle.value && !avatar.sleeping_at && !avatar.awaiting_credits;

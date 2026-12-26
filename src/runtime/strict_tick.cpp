@@ -705,10 +705,6 @@ void StrictWorld::publish_party(Party party, float turned, std::vector<Presence>
             gameplay::detail::travel::enter_level(e, dimension());
             gameplay::detail::order_mob(lv.players, lv.section_occupants(), e, e.position, true);
         }
-        if (auto* list = lv.listed(e.kind)) list->insert(e.id);
-        if (e.kind == gameplay::EntityKind::boat) lv.boats[chunk_of(block_of(e.position))].insert(e.id);
-        if (gameplay::indexed_actor(e) && e.uuid != entity::Uuid{} && !lv.shooters.emplace(e.uuid, e.id).second)
-            throw std::logic_error("strict: duplicate shooter identity");
         const auto id = e.id;
         publish_traveller(std::move(member));
         if (rider) bind_vehicle(id, lead);
@@ -802,7 +798,7 @@ void StrictWorld::publish_traveller(std::unique_ptr<Entity> item) {
     const auto target = chunk_of(block_of(e.position));
     if (!lv.store.generation(target)) throw std::logic_error("strict: missing portal landing");
     if (!lv.by_id.emplace(e.id, &e).second) throw std::logic_error("strict: duplicate traveller");
-    if (e.kind == gameplay::EntityKind::ender_pearl) lv.pearls.insert(e.id);
+    if (const auto* taken = lv.enlist(e)) throw std::logic_error(std::string("strict: ") + taken);
     lv.store.entities(target).push_back(std::move(item));
     lv.update_activity(target);
     appearances.emplace(std::pair{dimension(), e.id}, e);
@@ -945,7 +941,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
             if (!gameplay::detail::boats::hold_root(tickets, column, host, header.time, bundle().limits))
                 throw std::overflow_error("strict: no ticket for returning boat");
             level(host).tickets_changed = true;
-            for (auto& e : gameplay::detail::boats::resume_root(account, host, header.next_entity_id))
+            for (auto& e : gameplay::detail::boats::resume_root(account, host, header.next_entity_id, bundle()))
                 returning.emplace_back(host, std::move(e));
         }
         auto& saved = account.pearls;
@@ -976,8 +972,6 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
             } else if (e.kind != gameplay::EntityKind::ender_pearl) {
                 auto& host_level = active();
                 gameplay::detail::order_mob(host_level.players, host_level.section_occupants(), e, e.position, true);
-                if (gameplay::indexed_actor(e) && !host_level.shooters.emplace(e.uuid, e.id).second)
-                    throw std::logic_error("strict: duplicate passenger shooter");
             }
             publish_traveller(std::make_unique<Entity>(std::move(e)));
         }

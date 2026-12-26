@@ -1433,7 +1433,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
             const auto column = contracts::chunk_of(contracts::block_of(account.saved_boat.front().position));
             if (!gameplay::detail::boats::hold_root(tickets_, column, host, time_, bundle_.limits))
                 throw std::overflow_error("oracle: no ticket for returning boat");
-            for (auto& body : gameplay::detail::boats::resume_root(account, host, next_entity_id_))
+            for (auto& body : gameplay::detail::boats::resume_root(account, host, next_entity_id_, bundle_))
                 resumed[host].push_back(std::move(body));
         }
         auto& saved = account.pearls;
