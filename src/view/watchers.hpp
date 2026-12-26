@@ -58,6 +58,8 @@ public:
     // Tells the watchers of a column about its new biomes.
     void send_biomes(const runtime::Engine&, contracts::ChunkKey, net::Outbox&) const;
     [[nodiscard]] bool watching(net::ConnId id, contracts::ChunkKey key) const;
+    // Borrow until the next change to subscriptions.
+    [[nodiscard]] const std::set<net::ConnId>& audience(contracts::ChunkKey key) const;
     [[nodiscard]] std::vector<net::ConnId> watchers(contracts::ChunkKey key) const;
     [[nodiscard]] std::vector<net::ConnId> watchers(contracts::ChunkKey key, std::uint32_t generation) const;
 

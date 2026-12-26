@@ -151,10 +151,15 @@ bool ChunkWatchers::watching(ConnId id, ChunkKey key) const {
     return it != columns_.end() && it->second.generation && it->second.subscribers.contains(id);
 }
 
-std::vector<ConnId> ChunkWatchers::watchers(ChunkKey key) const {
+const std::set<ConnId>& ChunkWatchers::audience(ChunkKey key) const {
+    static const std::set<ConnId> empty;
     const auto it = columns_.find(key);
-    if (it == columns_.end() || !it->second.generation) return {};
-    return watchers(key, *it->second.generation);
+    return it == columns_.end() || !it->second.generation ? empty : it->second.subscribers;
+}
+
+std::vector<ConnId> ChunkWatchers::watchers(ChunkKey key) const {
+    const auto& ids = audience(key);
+    return {ids.begin(), ids.end()};
 }
 
 std::vector<ConnId> ChunkWatchers::watchers(ChunkKey key, std::uint32_t generation) const {
