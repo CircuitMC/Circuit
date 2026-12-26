@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/decorated_pot.hpp>
 #include "internal.hpp"
+#include "body_candidates.hpp"
 #include "cart.hpp"
 #include <circuit/gameplay/bonus_chest.hpp>
 #include "jukebox_use.hpp"
@@ -61,7 +62,7 @@ struct Inventory {
             ctx.block(pos).is_unloaded()) return {};
         const auto area = physics::Aabb{0, 0, 0, 1, 1, 1}.move(pos.x, pos.y, pos.z);
         std::vector<EntityId> options;
-        for (const auto id : entities_intersecting(ctx, area)) {
+        for (const auto id : fixed_bodies_intersecting(ctx, area)) {
             if (id == exclude) continue;
             const auto* e = ctx.peek_entity(id);
             if (e && cart::inventory(*e)) options.push_back(id);
@@ -288,7 +289,7 @@ bool reaches_hopper(BlockPos pos, const physics::Aabb& box) {
 bool pick_up(RuleContext& ctx, const Inventory& self, BlockPos pos) {
     const double x = pos.x, y = pos.y, z = pos.z;
     const physics::Aabb area{x, y + bowl_floor, z, x + 1.0, y + 2.0, z + 1.0};
-    for (const auto id : entities_intersecting(ctx, area)) {
+    for (const auto id : fixed_bodies_intersecting(ctx, area)) {
         const auto* e = ctx.peek_entity(id);
         if (e->kind != EntityKind::item || !reaches_hopper(pos, entity_box(*e))) continue;
         if (take_entity(ctx, self, id)) return true;

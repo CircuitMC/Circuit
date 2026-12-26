@@ -1202,6 +1202,11 @@ std::vector<EntityId> entities_intersecting(RuleContext& ctx, const physics::Aab
     return touching(ctx, body_candidates(ctx, low, high), area);
 }
 
+std::vector<EntityId> fixed_bodies_intersecting(RuleContext& ctx, const physics::Aabb& area) {
+    const auto [low, high] = body_cells(area);
+    return touching(ctx, ctx.entities_in_cells(low, high), area);
+}
+
 std::vector<EntityId> villagers_intersecting(RuleContext& ctx, const physics::Aabb& area) {
     const auto [low, high] = body_cells(area);
     return touching(ctx, ctx.villagers_in_cells(low, high), area);

@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/gameplay/context.hpp>
+#include <circuit/gameplay/physics.hpp>
 #include <algorithm>
 #include <vector>
 
 namespace circuit::gameplay::detail {
+
+// Only for searches restricted to kinds with ordinary feet-cell bounds.
+std::vector<EntityId> fixed_bodies_intersecting(RuleContext& ctx, const physics::Aabb& area);
 
 // A slime can span 66.04 blocks. Keep the original feet-cell filter for
 // fixed bodies and widen the search for size-bearing actors. The caller
