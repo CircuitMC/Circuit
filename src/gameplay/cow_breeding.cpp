@@ -911,6 +911,12 @@ struct MeleeTarget {
     std::uint8_t bane{};
     std::optional<DeathDrops> loot{};
     std::unique_ptr<detail::CreatureDrops> drops{};
+    // The blow on a victim of the sweep, without the reductions.
+    struct Sweep {
+        float amount{};
+        WeaponBonus bonus{};
+    };
+    std::optional<Sweep> sweep{};
 };
 
 using contracts::ErrorCode;
@@ -1087,6 +1093,7 @@ contracts::Result<MeleeGroup> prepare_group(RuleContext& ctx, const PlayerInvent
             auto next = melee_target(*other, attacker, amount, hit::secondary, ctx.bundle(), actor.position,
                                      ctx.data(), bonus);
             if (!next) return std::unexpected(next.error());
+            next->sweep = MeleeTarget::Sweep{amount, bonus};
             victims.push_back(std::move(*next));
         }
     }
@@ -1153,12 +1160,33 @@ contracts::Result<MeleeGroup> prepare_group(RuleContext& ctx, const PlayerInvent
     return MeleeGroup{std::move(victims), applied, drops, blow.bonus.reflected};
 }
 
-void commit_group(RuleContext& ctx, const PlayerInventory& attacker, std::uint64_t admission, const MeleeGroup& group) {
+// An earlier victim can change a later one after the preflight: its death
+// clears a seat, starts gossip and wakes the anger of its kind. Resolve the
+// same blow on the body as it is now, so that the prepared copy does not undo
+// that. The preflight reserved drops for its own outcome, so only an equal
+// outcome is applied.
+bool renew(RuleContext& ctx, const PlayerInventory& attacker, MeleeTarget& v) {
+    if (!v.sweep) return true;
+    const auto* live = ctx.peek_entity(v.event.target);
+    if (!live) return false;
+    auto next = melee_target(*live, attacker, v.sweep->amount, contracts::strike::secondary, ctx.bundle(),
+                             attacker.avatar->position, ctx.data(), v.sweep->bonus);
+    if (!next || next->event.flags != v.event.flags || next->event.after != v.event.after) return false;
+    v.body = std::move(next->body);
+    v.event = next->event;
+    return true;
+}
+
+void commit_group(RuleContext& ctx, const PlayerInventory& attacker, std::uint64_t admission, MeleeGroup& group) {
     namespace hit = contracts::strike;
     const auto& actor = *attacker.avatar;
-    const auto& victims = group.victims;
+    auto& victims = group.victims;
     const bool drops = group.drops;
-    for (const auto& v : victims) {
+    for (auto& v : victims) {
+        if (!renew(ctx, attacker, v)) {
+            v.event.flags = 0;
+            continue;
+        }
         const auto& e = v.event;
         const bool mite = v.body.kind == EntityKind::endermite;
         const bool zombie = v.body.undead_family();
@@ -1314,7 +1342,7 @@ contracts::Result<SweepCommit> sweep_mobs(RuleContext& ctx, const PlayerInventor
     auto group = prepare_group(ctx, attacker, nullptr, area, blow);
     if (!group) return std::unexpected(group.error());
     if (group->victims.empty()) return SweepCommit{};
-    return SweepCommit{[&ctx, &attacker, admission, hits = std::move(*group)] {
+    return SweepCommit{[&ctx, &attacker, admission, hits = std::move(*group)]() mutable {
         commit_group(ctx, attacker, admission, hits);
     }};
 }
