@@ -152,8 +152,11 @@ bool inside_boat(RuleContext& ctx, const physics::Aabb& box) {
 //   nearest of the cell's north, south, west, east and top faces (ties in
 //   that order) whose neighbor is not a full cube, or through the top when
 //   none is; never down.
+bool inside_shapes(RuleContext& ctx, const physics::Aabb& box) {
+    return !physics::colliders(box.deflate(1.0e-7), shapes(ctx)).empty();
+}
 bool inside_blocks(RuleContext& ctx, const physics::Aabb& box) {
-    return !physics::colliders(box.deflate(1.0e-7), shapes(ctx)).empty() || inside_boat(ctx, box);
+    return inside_shapes(ctx, box) || inside_boat(ctx, box);
 }
 
 // A moving block counts by all its parts: a retracting piston at the end of
@@ -996,8 +999,9 @@ void run_orb(RuleContext& ctx, EntityId id, Entity& e) {
     // Inside a block it does not fall on 1.21.8 (OrbMotion::settling).
     const auto box = detail::entity_box(e);
     // Of a boat it is enough to touch it, as when it rests on one
-    // (boats_over_items).
-    const auto in_or_on = [&](const physics::Aabb& b) { return inside_blocks(ctx, b) || inside_boat(ctx, b.inflate(2.0e-7, 2.0e-7, 2.0e-7)); };
+    // (boats_over_items). The larger box finds every boat that the orb is
+    // inside of, too.
+    const auto in_or_on = [&](const physics::Aabb& b) { return inside_shapes(ctx, b) || inside_boat(ctx, b.inflate(2.0e-7, 2.0e-7, 2.0e-7)); };
     const bool inside = in_or_on(box);
     if (live(ctx) && e.fall_distance > 0. && water_at(ctx, box).inside) e.fall_distance = 0.;
     if (eye_in_water(ctx, p)) {
@@ -1013,8 +1017,12 @@ void run_orb(RuleContext& ctx, EntityId id, Entity& e) {
     // in single precision.
     if (const auto cell = contracts::block_of(p); ctx.world().contains_y(cell.y) && is_lava(ctx.block(cell))) {
         auto r = detail::own_random(e);
-        const float dx = (r.next_float() - r.next_float()) * 0.2f;
-        const float dz = (r.next_float() - r.next_float()) * 0.2f;
+        const auto sideways = [&r] {
+            const float first = r.next_float();
+            return (first - r.next_float()) * 0.2f;
+        };
+        const float dx = sideways();
+        const float dz = sideways();
         v = {static_cast<double>(dx), static_cast<double>(0.2f), static_cast<double>(dz)};
         detail::keep_random(e, r);
     }

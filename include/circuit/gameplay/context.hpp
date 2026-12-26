@@ -399,6 +399,10 @@ public:
     // Load the landing search area in this level before reading or
     // changing its terrain. Like a pearl lease this may attach columns.
     virtual bool hold_gateway(ChunkPos) { return false; }
+    // Load the column in which the things of a dying or leaving player
+    // fall, until the next chunk stage unless another ticket keeps it.
+    // A teleport can precede the first ticket of its destination.
+    virtual bool hold_drops(ChunkPos) { return false; }
     // A pearl lands its owner in the current level. The position
     // belongs to the start of the flight turn that made contact.
     // Contexts without player travel decline the transfer.

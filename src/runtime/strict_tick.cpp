@@ -592,6 +592,18 @@ bool StrictWorld::hold_gateway(ChunkPos pos) {
     return chunk_generation(pos).has_value();
 }
 
+bool StrictWorld::hold_drops(ChunkPos pos) {
+    if (chunk_generation(pos)) return true;
+    if (!gameplay::detail::boats::hold_column(tickets, pos, dimension(), header.time, bundle().limits)) return false;
+    // Only this column: the other ticket changes of the tick wait for its
+    // chunk stage, which also raises this one where they reach it.
+    auto& lv = active();
+    lv.last_active = header.time;
+    lv.tickets_changed = true;
+    set_column_levels(pos, {33, 33}, false);
+    return true;
+}
+
 bool StrictWorld::hold_pearl(ChunkPos pos) {
     const auto prior = tickets.list();
     if (!tickets.hold_pearl(pos, dimension(), header.time, bundle().limits)) return false;

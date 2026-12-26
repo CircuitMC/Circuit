@@ -213,6 +213,13 @@ public:
         o_.apply_levels(dimension());
         return chunk_generation(pos).has_value();
     }
+    bool hold_drops(ChunkPos pos) override {
+        if (chunk_generation(pos)) return true;
+        if (!gameplay::detail::boats::hold_column(o_.tickets_, pos, dimension(), o_.time_, o_.bundle_.limits)) return false;
+        lv().last_active = o_.time_;
+        o_.set_column_levels(dimension(), pos, {33, 33}, false);
+        return true;
+    }
     bool hold_pearl(ChunkPos pos) override {
         if (!o_.tickets_.hold_pearl(pos, dimension(), o_.time_, o_.bundle_.limits)) return false;
         lv().last_active = o_.time_;
@@ -1041,7 +1048,7 @@ void Oracle::restore(const WorldDump& state) {
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(t.dimension)) || !tickets_.restore(t, bundle_.limits)) bad("ticket");
     const auto valid_stack = [](const contracts::ItemStack& s) {
         if (s.item == 0 && s.count == 0 && s.damage == 0 && s.components.empty()) return true;
-        return items::valid(s.item) && s.count >= 1 && s.count <= items::max_stack(s) && items::valid_damage(s);
+        return items::valid(s.item) && s.count >= 1 && s.count <= items::most_held(s) && items::valid_damage(s);
     };
     std::set<contracts::EntityId> customers;
     for (const auto& p : state.players) {

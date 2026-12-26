@@ -280,6 +280,11 @@ void drop_experience(RuleContext& ctx, BlockPos pos, BlockState destroyed, const
 // entity_spawn_position and entity_spawn_velocity with their exact values.
 void record_spawn(RuleContext& ctx, EntityId id, const Entity& e);
 // Only a direct player throw has a thrower. Death and automatic overflow use the default.
+// Whether what a dying or leaving player drops falls to the ground here. It
+// loads the column when nothing has yet: both official servers drop the things
+// of a player who dies or leaves in the tick of a distant teleport where the
+// teleport led (tools/probe items/stack_ownership).
+bool holds_drops(RuleContext& ctx, contracts::Vec3 at);
 void spawn_dropped(RuleContext& ctx, BlockPos cell, contracts::Vec3 position, contracts::Vec3 velocity, ItemStack stack,
                    std::uint16_t pickup_delay, contracts::PlayerKey thrower = {});
 // The block at `p`, or the block a moving piston there carries once its move
@@ -502,6 +507,9 @@ std::int32_t burn_time(std::uint16_t item);
 // The cooking time of an input; without a recipe 200, or 0 with `recipe_only`.
 std::int32_t cooking_time(RuleContext& ctx, BlockState furnace, const ItemStack& input, bool recipe_only = false);
 void furnace_input_set(RuleContext& ctx, BlockPos pos, const ItemStack& before);
+// The whole experience of `count` uses of a cooking recipe, and the rest
+// below 1 that comes with that chance.
+std::pair<std::int32_t, float> cooked_points(std::int32_t count, float experience) noexcept;
 // The experience of what a furnace cooked, given at a point (its recipes'
 // counts times their experience); and a player taking a furnace's result,
 // who gets it at their feet.

@@ -360,6 +360,7 @@ private:
     bool final_ids() const noexcept override { return true; }
     bool hold_pearl(ChunkPos pos) override;
     bool hold_gateway(ChunkPos pos) override;
+    bool hold_drops(ChunkPos pos) override;
     bool section_ticks_randomly(ChunkPos chunk, std::int32_t section) override;
     std::uint8_t difficulty() override { return header.difficulty; }
     bool command_blocks() const override { return header.command_blocks; }

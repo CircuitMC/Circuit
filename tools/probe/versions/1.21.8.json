@@ -27,6 +27,7 @@
   "forms": {
     "text_component": "snbt",
     "item": "components",
+    "sneaking": "player_input",
     "window_click_carried": "optional_hash"
   },
   "names": {
