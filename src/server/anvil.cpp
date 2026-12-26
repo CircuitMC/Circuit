@@ -2430,7 +2430,7 @@ private:
                 const auto& key = list->keys()[i];
                 const auto id = key.contains(':') ? key : "minecraft:" + key;
                 // An explicitly written namespace must be nonempty here.
-                if (id.size() > 256 || key.starts_with(':') || !protocol::valid_identifier(key))
+                if (key.starts_with(':') || !protocol::valid_identifier(id))
                     return fail(std::format("invalid sequence id \"{}\"", key));
                 const auto* source = list->items()[i].type() == TagType::compound
                                          ? child(list->items()[i], "source", TagType::long_array) : nullptr;

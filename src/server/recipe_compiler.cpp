@@ -385,6 +385,11 @@ RecipeCompilation compile_recipes(const data::DataPacks& packs, const contracts:
             out.refused.insert(id);
             if (out.invalid_ids.size() < 20) out.invalid_ids.push_back(std::format("{}: {}", id, reason));
         };
+        // A furnace saves the names of the recipes it cooked.
+        if (!protocol::valid_identifier(id)) {
+            fail("invalid identifier");
+            continue;
+        }
         const auto json = Json::parse(text);
         if (!json) {
             fail("invalid JSON");

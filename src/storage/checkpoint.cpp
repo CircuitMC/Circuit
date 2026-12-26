@@ -319,8 +319,10 @@ void encode_block_entities(Writer& w, const gameplay::LevelDump& l, detail::Chec
         w.raw(patch).prefixed_bytes(be.saved.bytes());
         w.i32(be.lit_time).i32(be.lit_total).i32(be.cook_time).i32(be.cook_total);
         w.u16(be.disabled).i32(be.crafting_ticks);
+        // Data packs name recipes and random sequences, in nested folders
+        // with names of any length that a packet can carry.
         w.varint(static_cast<std::int32_t>(be.recipes_used.size()));
-        for (const auto& [id, count] : be.recipes_used) w.string(id, 256).varint(count);
+        for (const auto& [id, count] : be.recipes_used) w.string(id, protocol::max_string_units).varint(count);
         w.varint(static_cast<std::int32_t>(be.viewers.size()));
         for (const auto& v : be.viewers) w.i64(static_cast<std::int64_t>(v.hi)).i64(static_cast<std::int64_t>(v.lo));
         w.u8(be.levels).u8(be.primary).u8(be.secondary).u8(be.beam ? 1 : 0);
@@ -3022,7 +3024,7 @@ void encode_level(Writer& w, const gameplay::LevelDump& l, detail::CheckpointFor
     w.i32(static_cast<std::int32_t>(l.random_tick));
     w.varint(static_cast<std::int32_t>(l.sequences.size()));
     for (const auto& [id, sequence] : l.sequences)
-        w.string(id, 256).i64(static_cast<std::int64_t>(sequence.low())).i64(static_cast<std::int64_t>(sequence.high()));
+        w.string(id, protocol::max_string_units).i64(static_cast<std::int64_t>(sequence.low())).i64(static_cast<std::int64_t>(sequence.high()));
     w.varint(static_cast<std::int32_t>(l.presences.size()));
     for (const auto& p : l.presences) {
         w.i64(static_cast<std::int64_t>(p.player.hi)).i64(static_cast<std::int64_t>(p.player.lo)).f64(p.position.x).f64(p.position.y)
@@ -4117,12 +4119,13 @@ bool decode_block_entities(BodyReader& b, gameplay::LevelDump& s) {
             if (be.disabled > 0x1FF || be.crafting_ticks < 0) return false;
         }
         if (b.base >= 39) {
-            std::int32_t recipes{};
-            if (!b.get(b.r.varint(), recipes) || recipes < 0 || recipes > 4096) return false;
-            for (std::int32_t k = 0; k < recipes; ++k) {
+            // A furnace that nobody empties remembers every recipe of the packs.
+            std::size_t recipes{};
+            if (!b.count(recipes, 2)) return false;
+            for (std::size_t k = 0; k < recipes; ++k) {
                 std::string id;
                 std::int32_t count{};
-                if (!b.get(b.r.string(256), id) || !b.get(b.r.varint(), count) || count < 1) return false;
+                if (!b.get(b.r.string(protocol::max_string_units), id) || !b.get(b.r.varint(), count) || count < 1) return false;
                 if (!be.recipes_used.empty() && be.recipes_used.back().first >= id) return false; // ascending, once each
                 be.recipes_used.emplace_back(std::move(id), count);
             }
@@ -6892,7 +6895,7 @@ bool decode_body(BodyReader& b, Checkpoint& c) {
                     for (std::size_t q = 0; q < sequences; ++q) {
                         std::string id;
                         std::int64_t low{}, high{};
-                        if (!b.get(b.r.string(256), id) || !b.get(b.r.i64(), low) || !b.get(b.r.i64(), high)) return false;
+                        if (!b.get(b.r.string(protocol::max_string_units), id) || !b.get(b.r.i64(), low) || !b.get(b.r.i64(), high)) return false;
                         if (id.empty() || (!l.sequences.empty() && l.sequences.back().first >= id)) {
                             b.error = "invalid random sequence";
                             return false;

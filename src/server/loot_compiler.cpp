@@ -40,6 +40,8 @@ public:
         // Rolls draw from the table's random sequence (random_sequence.hpp).
         if (const auto* sequence = j.string("random_sequence")) {
             t.sequence = with_namespace(*sequence);
+            if (sequence->starts_with(':') || !protocol::valid_identifier(t.sequence))
+                refuse("invalid random sequence");
             const auto digest = auth::md5(t.sequence);
             for (int half = 0; half < 2; ++half)
                 for (int i = 0; i < 8; ++i) t.sequence_hash[half] = t.sequence_hash[half] << 8 | digest[half * 8 + i];
