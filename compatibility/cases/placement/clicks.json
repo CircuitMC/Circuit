@@ -4,7 +4,7 @@
     "java-1.21.4",
     "java-1.21.8"
   ],
-  "location": "tests/fixtures/placement/scenes-*.txt, checked by tests/evidence/placement_cases.cpp on the engine and the oracle under circuit-reference-rules-v15; recorded by tools/probe/topics/blocks/placing_*",
+  "location": "tests/fixtures/placement/scenes-*.txt, checked by tests/evidence/placement_cases.cpp on the engine and the oracle under circuit-reference-rules-v15; recorded by tools/probe/topics/blocks/placing_*. Saving and breaking: tests/anvil/block_item_cases.cpp",
   "status": "passing",
-  "description": "What a player's click with 111 block items changes in the scenes chosen from 175, in survival and creative mode: supports present and absent, still, falling and flowing water, looks and faces, blocks of the same kind; the changed cells and the items left"
+  "description": "What a player's click with 111 block items changes in the scenes chosen from 175, in survival and creative mode: supports present and absent, still, falling and flowing water, looks and faces, blocks of the same kind; the changed cells and the items left. Every block item is also placed, saved in a checkpoint and an Anvil world, loaded and broken again"
 }
