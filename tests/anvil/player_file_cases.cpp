@@ -473,6 +473,46 @@ CIRCUIT_TEST("Anvil player files name malformed input under substitution and nev
     }
 }
 
+CIRCUIT_TEST("a parrot on a shoulder keeps its name, locator settings and portal cooldown") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (const bool visible : {false, true}) {
+        const Items items(game);
+        auto state = home(items);
+        auto& p = state.players.front();
+        auto label = Tag::compound();
+        label.set("color", Tag::string("green"));
+        label.set("text", Tag::string("Polly"));
+        circuit::protocol::Writer text;
+        nbt::write_network(text, label);
+        const auto name = ComponentPatch::make(items.bundle.protocol, {{5, text.take()}}, {}, {});
+        for (const unsigned side : {1u, 2u}) {
+            auto& bird = p.shoulders.emplace_back(EntityKind::parrot);
+            p.shoulder_mask |= side;
+            bird.assign_spawn_id({side});
+            bird.uuid = {41, 90 + side};
+            bird.position = p.avatar->position;
+            bird.mob().edit_equipped().profile.attributes = {GearAttribute::speed};
+            wildlife::as<wildlife::Parrot>(bird.mob().edit_equipped().profile).owner = key;
+            if (side == 1) continue;
+            require(bird.set_animal_name(name, visible), "a name tag");
+            bird.gateway_wait = 7;
+            if (items.bundle.protocol == 772) bird.locator.edit().icon = {"demo:purple", 255};
+        }
+        fixture::Directory temp;
+        const auto target = temp.root / "perched";
+        const auto written = anvil::export_world(state, items.bundle, target, output());
+        require(written.has_value(), written ? "" : written.error());
+        const auto file = read(target / "playerdata" / (uuid_text(key.hi, key.lo) + ".dat"));
+        require(file.find("ShoulderEntityRight")->find("CustomName") && !file.find("ShoulderEntityLeft")->find("CustomName"), "one has a name");
+        const auto restored = anvil::import_world(target, items.bundle, input());
+        require(restored.has_value(), restored ? "" : restored.error());
+        const auto& back = restored->state.players.front();
+        require(back.shoulder_mask == 3 && back.shoulders[0].animal_name().empty(), "both birds");
+        const auto& bird = back.shoulders[1];
+        require(bird.animal_name() == name && bird.animal_name_visible() == visible, "its name");
+        require(bird.gateway_wait == 7 && bird.locator.read() == p.shoulders[1].locator.read(), "and the rest beside its species");
+    }
+}
+
 // The probe storage/vehicle_return: the file lists the creature alone, and the
 // player who comes back sits in front of it, whoever boarded first.
 CIRCUIT_TEST("a player who left in a shared boat steers it after an import") {

@@ -1073,19 +1073,6 @@ private:
     std::unordered_map<std::string, std::optional<BlockState>> blocks_;
 };
 
-players::Items player_items(const Content& content) {
-    return {
-        [&](const Tag& item) { return content.stack(item); },
-        [&](const contracts::ItemStack& stack) -> std::expected<Tag, std::string> {
-            auto item = Tag::compound();
-            item.set("id", Tag::string(content.item_name(stack.item)));
-            item.set("count", Tag::int_(stack.count));
-            if (auto ok = content.set_components(item, stack); !ok) return std::unexpected(ok.error());
-            return item;
-        }
-    };
-}
-
 std::expected<protocol::Bytes, std::string> read_player(const fs::path& path, std::size_t max, bool compressed) {
     auto bytes = read_file(path, std::min<std::size_t>(max, std::numeric_limits<uInt>::max()));
     if (!bytes || !compressed) return bytes;
@@ -1225,6 +1212,31 @@ std::optional<gameplay::Entity> read_animal(const Content& content, const Tag& s
     auto actor = read_body(body);
     if (!actor || !actor->set_animal_name(std::move(text), visible != nullptr)) return {};
     return actor;
+}
+
+bool write_animal_name(const Content& content, Tag& out, const gameplay::Entity& actor) {
+    if (!actor.animal_name().empty()) {
+        auto name = saved_animal_name(content, actor.animal_name());
+        if (!name) return false;
+        out.set("CustomName", std::move(*name));
+    }
+    if (actor.animal_name_visible()) out.set("CustomNameVisible", Tag::boolean(true));
+    return true;
+}
+
+players::Items player_items(const Content& content) {
+    return {
+        [&](const Tag& item) { return content.stack(item); },
+        [&](const contracts::ItemStack& stack) -> std::expected<Tag, std::string> {
+            auto item = Tag::compound();
+            item.set("id", Tag::string(content.item_name(stack.item)));
+            item.set("count", Tag::int_(stack.count));
+            if (auto ok = content.set_components(item, stack); !ok) return std::unexpected(ok.error());
+            return item;
+        },
+        [&](const Tag& source, const players::Items::Body& body) { return read_animal(content, source, body); },
+        [&](Tag& out, const gameplay::Entity& actor) { return write_animal_name(content, out, actor); }
+    };
 }
 
 // ---- import -------------------------------------------------------------------
@@ -6484,12 +6496,7 @@ private:
                     }
                 } else if (e->fish_family()) fish::write(t, *e, bundle_);
                 else if (!livestock::write(t, *e, bundle_, living_stacks(content_))) ++refused_["animal equipment"];
-                if (!e->animal_name().empty()) {
-                    auto name = saved_animal_name(content_, e->animal_name());
-                    if (!name) ++refused_["animal name"];
-                    else t.set("CustomName", std::move(*name));
-                }
-                if (e->animal_name_visible()) t.set("CustomNameVisible", Tag::boolean(true));
+                if (!write_animal_name(content_, t, *e)) ++refused_["animal name"];
                 write_uuid();
                 publish(std::move(t));
                 ++report_.entities;
