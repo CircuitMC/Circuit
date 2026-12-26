@@ -454,6 +454,11 @@ public:
     // Final state plus the light sample described above. Missing or saved
     // columns have no snapshot.
     [[nodiscard]] virtual std::optional<ColumnSnapshot> column(contracts::ChunkKey key) const = 0;
+    // The same metadata, section count and light as column(). The block
+    // contents, biomes, entities and block entities may be omitted.
+    [[nodiscard]] virtual std::optional<ColumnSnapshot> column_light(contracts::ChunkKey key) const {
+        return column(key);
+    }
     // The generation of that snapshot, and whether there is one.
     [[nodiscard]] virtual std::optional<std::uint32_t> generation(contracts::ChunkKey key) const {
         const auto image = column(key);

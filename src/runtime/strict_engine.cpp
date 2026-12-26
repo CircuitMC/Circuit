@@ -388,7 +388,7 @@ public:
         return std::nullopt;
     }
 
-    std::optional<ColumnSnapshot> column(ChunkKey key) const override {
+    std::optional<ColumnSnapshot> column_light(ChunkKey key) const override {
         require_complete();
         const auto [id, c] = key;
         auto& store = world_.level(id).store;
@@ -398,11 +398,27 @@ public:
         ColumnSnapshot out;
         out.key = key;
         out.generation = generation->value;
-        out.biomes = store.record(c)->biomes;
         out.tick = time();
         const auto& shape = bundle_.shape(id);
         out.min_y = shape.min_y;
         out.sections.resize(shape.sections());
+        if (const auto old = store.start_generation(c); old && old->value == out.generation) {
+            out.light_tick = world_.previous.time;
+            auto& source = world_.light_source(id);
+            source.copy(c, out.light);
+            if (bundle_.rules->id == contracts::portal_rules) out.light_sections = source.coverage(c);
+        }
+        return out;
+    }
+
+    std::optional<ColumnSnapshot> column(ChunkKey key) const override {
+        auto column = column_light(key);
+        if (!column) return std::nullopt;
+        auto& out = *column;
+        const auto [id, c] = key;
+        auto& store = world_.level(id).store;
+        const auto& shape = bundle_.shape(id);
+        out.biomes = store.record(c)->biomes;
         for (int i = 0; i < shape.sections(); ++i) {
             const auto view = store.section(chunk_origin(c, out.min_y + i * 16));
             if (!view || !view->bits) continue;
@@ -421,13 +437,7 @@ public:
             std::ranges::sort(out.block_entities, {}, [](const auto& e) { return e.first; });
             std::ranges::sort(out.entities, {}, &Entity::id);
         }
-        if (const auto old = store.start_generation(c); old && old->value == out.generation) {
-            out.light_tick = world_.previous.time;
-            auto& source = world_.light_source(id);
-            source.copy(c, out.light);
-            if (bundle_.rules->id == contracts::portal_rules) out.light_sections = source.coverage(c);
-        }
-        return out;
+        return column;
     }
 
     std::optional<std::uint32_t> generation(ChunkKey key) const override {

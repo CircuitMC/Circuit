@@ -94,6 +94,9 @@ public:
     std::optional<runtime::ColumnSnapshot> column(contracts::ChunkKey key) const override {
         return read([&] { return e_.column(key); });
     }
+    std::optional<runtime::ColumnSnapshot> column_light(contracts::ChunkKey key) const override {
+        return read([&] { return e_.column_light(key); });
+    }
     std::optional<std::uint32_t> generation(contracts::ChunkKey key) const override {
         return read([&] { return e_.generation(key); });
     }
