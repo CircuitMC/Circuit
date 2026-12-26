@@ -42,6 +42,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     listener.rate_limit = static_cast<std::uint32_t>(config.rate_limit);
     listener.max_players = static_cast<std::uint32_t>(config.players);
     listener.max_connections = config.connections;
+    listener.max_waiting_per_address = config.waiting_per_address;
     listener.timeout = seconds(config.login_timeout);
     listener.offline_login = config.offline;
     std::shared_ptr<auth::ChatTrust> chat_trust;

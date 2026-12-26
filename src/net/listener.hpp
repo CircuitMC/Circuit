@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <expected>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -49,6 +50,9 @@ struct ListenerConfig {
     std::optional<std::uint16_t> reactor{};
     // Per listener, including status, login, configuration and play.
     std::size_t max_connections{256};
+    // Connections of one address (IPv6: one /64 network) that have not joined
+    // yet, once half of max_connections is in use. Zero disables the limit.
+    std::size_t max_waiting_per_address{};
     // Data loaded for this version, shared with simulation and view.
     // Omit it to use the bundle's public tables alone.
     std::shared_ptr<const server::ServerData> data{};
@@ -69,6 +73,10 @@ struct ListenerConfig {
     std::optional<std::uint16_t> query_port{};
     std::string query_map{"world"};
 };
+
+// The part of a numeric address that one client can be expected to hold: an
+// IPv4 address, or the /64 network of an IPv6 address.
+[[nodiscard]] std::string address_group(const std::string& address);
 
 // Start and stop on the owning reactor. Both calls are idempotent and
 // stop is final. The listener and its play host must outlive io.run().
@@ -94,7 +102,8 @@ private:
     void end_accept();
     pace::task<void> accept();
     struct Permit;
-    pace::task<void> connection(Permit permit, pace::tcp::stream socket, pace::deadline deadline);
+    struct Waiting;
+    pace::task<void> connection(Permit permit, Waiting waiting, pace::tcp::stream socket, pace::deadline deadline);
     pace::task<std::optional<JoinRequest>> negotiate(PacketStream& stream);
     struct Session;
     pace::task<void> play(std::shared_ptr<Session> session);
@@ -122,6 +131,8 @@ private:
     std::shared_ptr<Output> output_;
     const std::size_t capacity_;
     std::size_t available_;
+    const std::size_t waiting_limit_;
+    std::map<std::string, std::size_t> waiting_;
     std::chrono::milliseconds timeout_;
     bool status_;
     std::uint32_t rate_limit_;

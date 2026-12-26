@@ -6,6 +6,7 @@
 #include <circuit/contracts/version.hpp>
 #include <circuit/protocol/packets.hpp>
 #include <pace/runtime/operation.hpp>
+#include <arpa/inet.h>
 #include <array>
 #include <cmath>
 #include <format>
@@ -68,6 +69,17 @@ pace::task<void> pause_reader(pace::cancellation_token drained) {
 }
 } // namespace
 
+std::string address_group(const std::string& address) {
+    in6_addr six{};
+    if (inet_pton(AF_INET6, address.c_str(), &six) != 1) return address;
+    const auto* bytes = reinterpret_cast<const char*>(&six);
+    if (IN6_IS_ADDR_V4MAPPED(&six)) {
+        char four[INET_ADDRSTRLEN]{};
+        return inet_ntop(AF_INET, bytes + 12, four, sizeof four);
+    }
+    return std::string(bytes, 8);
+}
+
 // Reserve on the owning reactor before spawning, including tasks that
 // have yet to run. Play may move to a new coroutine after a read batch.
 struct Listener::Permit {
@@ -79,6 +91,27 @@ struct Listener::Permit {
         if (auto* count = std::exchange(remaining, nullptr)) ++*count;
     }
     std::size_t* remaining;
+};
+
+// Counts a connection of an address group from accept until it joins or ends.
+struct Listener::Waiting {
+    Waiting() = default;
+    Waiting(std::map<std::string, std::size_t>& groups, std::string group)
+        : groups(&groups), group(std::move(group)) { ++groups[this->group]; }
+    Waiting(Waiting&& other) noexcept : groups(std::exchange(other.groups, nullptr)), group(std::move(other.group)) {}
+    Waiting& operator=(Waiting&& other) noexcept {
+        std::swap(groups, other.groups);
+        std::swap(group, other.group);
+        return *this;
+    }
+    ~Waiting() { release(); }
+
+    void release() {
+        if (auto* all = std::exchange(groups, nullptr))
+            if (const auto it = all->find(group); !--it->second) all->erase(it);
+    }
+    std::map<std::string, std::size_t>* groups{};
+    std::string group;
 };
 
 struct Listener::Session {
@@ -97,7 +130,7 @@ Listener::Listener(pace::io_context& io, pace::tcp::endpoint endpoint, PlayHost&
     // One exclusive kernel listener per endpoint, even across processes.
     : ids_(config.reactor), listener_(io, std::move(endpoint), {.reuse_port = false}),
       host_(host), inbox_(dynamic_cast<BoundedInbox*>(&host)), capacity_(config.max_connections),
-      available_(capacity_), timeout_(config.timeout), status_(config.status), rate_limit_(config.rate_limit) {
+      available_(capacity_), waiting_limit_(config.max_waiting_per_address), timeout_(config.timeout), status_(config.status), rate_limit_(config.rate_limit) {
     const auto bundle = contracts::BundleRegistry::find(config.version);
     const auto* ids = bundle ? protocol::PacketIds::for_protocol((*bundle)->protocol) : nullptr;
     if (!ids) throw std::invalid_argument("no packet table for " + config.version);
@@ -202,12 +235,26 @@ pace::task<void> Listener::accept() {
             co_return;
         }
         if (!available_) continue; // refuse without reading or allocating a connection task
-        io.spawn(connection(Permit(available_), std::move(*socket), pace::deadline::after(timeout_)));
+        Waiting waiting;
+        if (waiting_limit_) {
+            std::string group;
+            try {
+                group = address_group(socket->remote_endpoint().address);
+            } catch (const std::system_error&) {
+                continue; // it has already gone
+            }
+            // While half the slots are free, a burst from one address is
+            // served, such as the players of a proxy after a restart.
+            const auto held = waiting_.find(group);
+            if (available_ <= capacity_ / 2 && held != waiting_.end() && held->second >= waiting_limit_) continue;
+            waiting = Waiting(waiting_, std::move(group));
+        }
+        io.spawn(connection(Permit(available_), std::move(waiting), std::move(*socket), pace::deadline::after(timeout_)));
     }
     if (!accepting_.token().cancelled()) io.spawn(accept());
 }
 
-pace::task<void> Listener::connection(Permit permit, pace::tcp::stream socket, pace::deadline deadline) {
+pace::task<void> Listener::connection(Permit permit, Waiting waiting, pace::tcp::stream socket, pace::deadline deadline) {
     PacketStream stream(std::move(socket));
     std::optional<JoinRequest> request;
     try {
@@ -242,6 +289,7 @@ pace::task<void> Listener::connection(Permit permit, pace::tcp::stream socket, p
     } else {
         host_.admit(std::move(*request));
     }
+    waiting.release();
     if (output_) co_await play(std::move(session));
     else finish(*session);
 }

@@ -714,6 +714,7 @@ game-rule.spawnChunkRadius=1
 | `enable-query` | `false` | Serve UDP Query on the game bind address. Full status includes the world directory name and consenting players |
 | `query.port` | `25565` | UDP Query port, independent of the TCP game port |
 | `max-players`, `max-connections` | 20, 256 | Players in play and total open sockets including login and status |
+| `max-logins-per-address` | 32 | Sockets of one address (IPv6: one /64 network) that have not joined yet, once half of `max-connections` is in use. Further ones are closed. Players in play do not count. `0` disables the limit, for example behind a proxy |
 | `compression-threshold` | 256 | Bytes before compression, or `-1` to disable |
 | `max-queued-bytes` | 16777216 | Output limit per connection |
 | `login-timeout`, `keep-alive-timeout` | 30, 30 | Seconds for login through configuration and for a keep-alive reply |
