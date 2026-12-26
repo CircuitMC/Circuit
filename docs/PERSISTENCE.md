@@ -282,7 +282,7 @@ A save that fails or that the encoder rejects leaves the manifest, the previous 
 
 The first save of a new world can be interrupted before a manifest exists. The next start creates the world again. A directory with no manifest that holds a later generation, or a log with input, is refused.
 
-A checkpoint can be readable and still hold a state that the engine does not accept. The server then opens the previous generation and replays the log, as for a damaged file, and says so. Before it saves, it checks that the engine accepts the replayed state. If not, startup fails and changes no file. The state of an ordinary save is not checked this way.
+A checkpoint can be readable and still hold a state that the engine does not accept. The server then opens the previous generation and replays the log, as for a damaged file, and says so. The replay can lead to the refused state again. The world then goes on, and the older generation with its log stays until a later save is proven. Only a start that has to replace both generations, after an upgrade or withdrawn input, checks the replayed state first; if the engine refuses it, startup fails and changes no file. Ordinary saves are read back after they are written, as described under "Proof" above.
 
 ### Input that cannot be executed
 
@@ -413,10 +413,19 @@ Each manifest replacement writes a temporary file, syncs it, renames it over `ma
 
 The server writes a checkpoint at startup, every `autosave-ticks` ticks and when it stops; the first and the last are written synchronously. One checkpoint is written at a time. If the previous one is still being written when the next is due, that autosave is skipped and the log keeps every input meanwhile. The evaluation in `docs/STORAGE_EVALUATION.md` at `pre-refactor` has the measurements behind this design and the choice of compression.
 
+**Proof.** A column checkpoint becomes the fallback only after it was read back. A helper thread of low priority opens the finished files, decodes them and runs every check of a start, including the construction of an engine. It never touches the live world, and the tick loop does not wait for it.
+- The previous checkpoint in the manifest changes only when a newer one is proven. The one proven before it takes the place then, with every log segment since. Any number of refused saves in a row changes nothing about that.
+- A save alone never retires the previous checkpoint. The new one reuses column files of the current one, and such a file may be damaged by then. The proof reads the reused files too.
+- The server logs a refused save, the reason and the checkpoint that a start would use. It also leaves `unreadable-<name>.txt` next to the file, so that a start does not mistake the file for the format of a newer program.
+- One check runs at a time. Of the saves during a check only the last is checked, afterwards. A check needs about as much memory as a second copy of the saved world. The server skips it when the free memory is not at least 256 MiB more than it holds itself.
+- A check that runs out of memory or meets a system error proves nothing and refuses nothing. A server that stops interrupts its check at the next column, or waits for the engine that is being built.
+- When files are damaged, the next save compares every column and writes the damaged ones again. A save that meets such a file before its check has reported does the same: the name of a column file is the hash of its content.
+
 ## Recovery
 
 At startup the server reads the manifest:
 1. **Checkpoint:** it loads the current checkpoint and checks its digest. If the current checkpoint is unreadable or damaged, it uses the previous one and replays the longer log; the log names this fallback.
+   A checkpoint that decodes but that the server refuses, such as one with an unknown item component or a scheduled tick stored twice, gives way to the previous one in the same manner.
 2. **Log replay:** it replays the log records after the checkpoint in order, up to the first incomplete or damaged record. A torn record at the end of a segment is expected after a crash and is discarded, with a log note. A later segment that a checkpoint started at the last complete record continues the history.
 3. **Fresh segment:** it writes a checkpoint of the recovered state before accepting players, so that new records never follow a discarded tail.
 
@@ -1029,6 +1038,8 @@ Marker 296 selects a world border that differs from the default. It requires v15
 The border moves with real time, also while ticks are frozen, so replay tag 304 records the milliseconds that passed and, after a command, the new border. The three dimensions share one border. Readers refuse the tag in another dimension and in any rule set before v15.
 
 Replay tag 311 records a middle click that moves stacks: the player, the hotbar slot, the row slot that holds the item, the empty row slot that takes the old stack in creative mode (255 for none), then the stack and the old stack as the click saw them. The engine refuses it for a dead player and when a slot holds something else. It requires v15.
+
+Replay tags 315 to 317 guard slot writes that were computed before the tick. A read is a player, a slot and the stack that the planner saw. Tag 315 holds the fields of tag 10, a byte that is 1 when a read follows, and the read. It covers body slots, ender storage (75 to 101) and the extra equipment of protocol 772 (106 and 107). The engine refuses it for a dead player, except in ender storage, and when the slot of the read no longer holds the stack. Wear does not count as a change. Tag 316 is tag 89 with a read and tag 317 is tag 303 with a read behind the operation; the read names the slot that the stack is a copy of. All three require v15. Older logs keep tags 10, 89, 127, 198 and 303, whose writes are unconditional.
 
 In `level.dat` the border uses the `Border` fields of `Data`, with the remaining time of a movement. As on the official servers, a missing field has its default, a center beyond 29,999,984 is moved there, and a target without a time is ignored. A negative diameter, which stops the official servers, is refused.
 

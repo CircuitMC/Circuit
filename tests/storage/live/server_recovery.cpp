@@ -620,9 +620,13 @@ CIRCUIT_TEST("scheduled saves use current columns and counters across manual sav
                     if (t == 29) w.commands().admit(place(second, blocks::redstone_block())).value();
                     w.advance();
                     w.save_if_due(1100 + t, true);
+                    w.finish_check(); // each save may become the fallback
                     if (t == 20) require(fs.read_file(manifest).value() == initial, "not before the first deadline");
                     if (t == 21) require(fs.read_file(manifest).value() != initial, "exact first cut");
-                    if (t == 32) w.save(1132);
+                    if (t == 32) {
+                        w.save(1132);
+                        w.finish_check();
+                    }
                     if (t == 33) w.commands().admit(place(first, blocks::air())).value();
                 }
                 expected = w.engine().dump();
@@ -1808,8 +1812,11 @@ CIRCUIT_TEST("Anvil forced chunks seed the clean stop selection and its fallback
             played.commands().admit(RemoveTicket{1000}).value();
             played.commands().admit(ticket(1001, {1, 0}, 0)).value();
             played.advance();
+            // The first becomes the fallback once both were read back.
             played.save(1002, World::SavePoint::checkpoint, false);
+            played.finish_check();
             played.save(1002, World::SavePoint::shutdown, false);
+            played.finish_check();
         }
         // A repeated final command restores the imported selection on 1.21.4.
         // The preceding checkpoint on 1.21.8 already has the replacement.
@@ -3290,9 +3297,11 @@ CIRCUIT_TEST("spatial spline terrain preserves an edited seam when later columns
                     state_at(snapshot, {4096, 149, 0}).is_air(), "adjacent reference column after restart");
             require(state_at(snapshot, west) == blocks::glass(), "regeneration preserves earlier changes");
             w.save(1102);
+            w.finish_check();
             require(terrain_files(c) == 2, "the fallback holds the loaded version while the current column sleeps");
             w.advance();
             w.save(1102);
+            w.finish_check();
             require(terrain_files(c) == 1, "only the modified column needs a file after checkpoint rotation");
         }
     }
@@ -3925,6 +3934,7 @@ CIRCUIT_TEST("uniform and weighted grove counts bind both the pack and a shared 
                 w.commands().admit(AddTicket{1201, chunk_of(root), 0, TicketType::unknown, 33}).value();
                 w.advance();
                 w.save(1202);
+                w.finish_check();
                 require(!state_at(w.engine().dump(), root).is_air() && terrain_files(c) == 2,
                         "the fallback retains the loaded copy of the changed column");
                 storage::PosixFilesystem fs;
@@ -3938,6 +3948,7 @@ CIRCUIT_TEST("uniform and weighted grove counts bind both the pack and a shared 
                     }), "both generations store the glass and neither stores the unedited source");
                 }
                 w.save(1202);
+                w.finish_check();
                 require(terrain_files(c) == 1, "identical checkpoints share the single modified body");
             }
             World reopened(c, World::Open::play);
@@ -4101,9 +4112,11 @@ CIRCUIT_TEST("a seeded blob pack keeps one edited column and never reuses a fanc
             w.advance();
             require(w.engine().block(level, edge) == blocks::glass(), "reloading the branch keeps the edited block");
             w.save(1003);
+            w.finish_check();
             require(terrain_files(c) == 2, "the fallback still owns the previous lifecycle of the edited branch");
             w.advance();
             w.save(1003);
+            w.finish_check();
             require(terrain_files(c) == 1, "after rotation only the edited branch occupies a column file");
         }
         damage_latest_generation(c.world);
@@ -4298,11 +4311,13 @@ CIRCUIT_TEST("Anvil tree packs retain an edited crown and grow its missing neigh
             require(state_at(state, root) == BlockState::registered(registry::block(log).default_state) &&
                     state_at(state, limb) == blocks::glass(), "new roots respect old edits");
             w.save(1102);
+            w.finish_check();
             // The fallback generation still references the sleeping copy
             // of the edited column, alongside its newly loaded revision.
             require(terrain_files(bare) == 2, "retain the previous and current edited column revisions");
             w.advance();
             w.save(1102);
+            w.finish_check();
             require(terrain_files(bare) == 1, "after rotation only the active edited crown needs a payload");
         }
         World w(bare, World::Open::existing);

@@ -107,6 +107,8 @@ std::optional<std::pair<BlockPos, BlockState>> second_part(BlockState placed, Bl
 bool has_collision(BlockState s);
 // Records a player slot (contracts::player_slots: the cursor) after a change.
 void record_slot(RuleContext& ctx, const PlayerInventory& inventory, std::uint8_t slot);
+// Whether a slot still holds the stack that a planned write was computed from.
+bool still_holds(RuleContext& ctx, const contracts::SlotRead& read);
 // Records a sound played at a block's center (sound_played), at `pitch`,
 // heard by the players near it but `except`, whose client plays it itself.
 void play_sound(RuleContext& ctx, BlockPos pos, contracts::SoundEvent sound, float pitch = 1.0f, contracts::PlayerKey except = {});

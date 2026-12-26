@@ -785,7 +785,8 @@ private:
     void arrive_camera(const Player&, const Player&, std::int32_t, net::Outbox&);
     void clear_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&, net::Outbox&);
     void refresh_result(net::ConnId, net::Outbox&);
-    void replace_slot(const Player&, std::uint8_t slot, const contracts::ItemStack&);
+    // `read` names what the new stack was computed from.
+    void replace_slot(const Player&, std::uint8_t slot, const contracts::ItemStack&, std::optional<contracts::SlotRead> read = {});
     void loot_command(Player&, std::string_view, std::span<const std::string_view>, net::Outbox&);
     void loot_reply(net::ConnId, const contracts::TraceRecord*, const runtime::Engine&,
                     std::optional<contracts::BlockPos>, net::Outbox&);

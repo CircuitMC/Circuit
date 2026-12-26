@@ -411,4 +411,66 @@ CIRCUIT_TEST("a checkpoint whose state the engine refuses gives way to the previ
         check_replay(c, data, good);
     });
 }
+
+CIRCUIT_TEST("saves that no start accepts leave the last good one in place, twice in a row and more") {
+    on_both([](const app::Config& c, const server::ServerData& data) {
+        WorldDump last;
+        {
+            World w(c, data, World::Open::play);
+            furnish(w);
+            w.save(1100);
+            w.finish_check();
+            require(w.checked() && w.checked()->trusted && w.checked()->tick == w.engine().time(), "a good save");
+            const auto good = w.checked()->name;
+            for (int i = 0; i < 3; ++i) {
+                w.commands().admit(place({6 + i, 1, 4}, blocks::glass())).value();
+                for (int k = 0; k < 5; ++k) w.advance();
+                w.save(1); // the number belongs to the start area: every start refuses it
+                w.finish_check();
+                require(w.checked()->refused && !w.checked()->trusted && w.checked()->tick == w.engine().time() &&
+                        w.checked()->fallback < w.checked()->name && files_of(c.world).contains(w.checked()->fallback) &&
+                        files_of(c.world).contains(good), "refused: " + w.checked()->reason);
+            }
+            w.advance();
+            last = w.engine().dump();
+        }
+        const auto before = files_of(c.world);
+        require(!startup_error(c, data).empty() && files_of(c.world) == before, "the newest save does not open");
+        {
+            const auto reader = World::open(c, World::Open::existing, &data);
+            require(reader.read_engine().dump() == last && files_of(c.world) == before, "the good one and the log lead to the last tick");
+        }
+        {
+            auto w = World::open(c, World::Open::play, &data);
+            require(w.engine().dump() == last && has_block(last, {8, 1, 4}), "nothing is lost");
+            for (int i = 0; i < 5; ++i) w.advance();
+            w.save(1100, World::SavePoint::shutdown);
+            last = w.engine().dump();
+        }
+        check_replay(c, data, last);
+        require(startup_error(c, data).empty(), "opens as usual again");
+    });
+}
+
+CIRCUIT_TEST("a world that ends while its save is checked opens from either save") {
+    on_both([](const app::Config& c, const server::ServerData& data) {
+        for (const bool stopped : {true, false}) {
+            WorldDump last;
+            {
+                auto w = World::open(c, World::Open::play, &data);
+                if (stopped) furnish(w);
+                w.save(1100);
+                w.advance();
+                w.save(1101, stopped ? World::SavePoint::shutdown : World::SavePoint::checkpoint);
+                last = w.engine().dump();
+            }
+            check_replay(c, data, last);
+            std::string newest;
+            for (const auto& [name, bytes] : files_of(c.world))
+                if (name.starts_with("gen-")) newest = std::max(newest, name);
+            std::ofstream(c.world / newest, std::ios::binary | std::ios::trunc) << "damaged";
+            check_replay(c, data, last);
+        }
+    });
+}
 } // namespace

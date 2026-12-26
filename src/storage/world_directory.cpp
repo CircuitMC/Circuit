@@ -12,6 +12,10 @@
 #include <sstream>
 #include <utility>
 #include <zlib.h>
+#ifdef __linux__
+#include <sys/resource.h>
+#include <unistd.h>
+#endif
 
 namespace circuit::storage {
 namespace {
@@ -165,6 +169,14 @@ std::optional<FileName> parse_name(std::string_view name, std::string_view prefi
 }
 std::optional<FileName> parse_checkpoint(std::string_view name) { return parse_name(name, name.starts_with("gen-") ? "gen-" : "ckpt-", ".bin"); }
 std::optional<FileName> parse_segment(std::string_view name) { return parse_name(name, "wal-", ".log"); }
+// The generation that an unreadable-*.txt names.
+std::optional<std::string_view> unreadable_subject(std::string_view name) {
+    constexpr std::string_view prefix = "unreadable-", suffix = ".txt";
+    if (!name.starts_with(prefix) || !name.ends_with(suffix) || name.size() <= prefix.size() + suffix.size()) return std::nullopt;
+    name.remove_prefix(prefix.size());
+    name.remove_suffix(suffix.size());
+    return parse_checkpoint(name) ? std::optional(name) : std::nullopt;
+}
 bool valid_sha(std::string_view s) {
     return s.size() == 64 && std::ranges::all_of(s, [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
 }
@@ -173,6 +185,7 @@ bool valid_sha(std::string_view s) {
 std::string checkpoint_name(std::uint64_t tick, std::uint64_t generation) {
     return std::format("ckpt-{:020}-{:010}.bin", tick, generation);
 }
+std::string unreadable_name(std::string_view generation) { return std::format("unreadable-{}.txt", generation); }
 std::string segment_name(std::uint64_t tick, std::uint64_t generation) {
     return std::format("wal-{:020}-{:010}.log", tick, generation);
 }
@@ -195,7 +208,7 @@ Status WorldDirectory::acquire() {
     return {};
 }
 
-Status WorldDirectory::write_manifest(const Manifest& m) {
+Status WorldDirectory::write_manifest(const Manifest& m) const {
     std::string text = std::format("circuit-world {}\nbundle {}\nrules {}\ncheckpoint {} {}\n",
                                    m.checkpoint.starts_with("gen-") ? 2 : 1, bundle_id_, rules_id_, m.checkpoint, m.checkpoint_sha);
     if (!m.previous.empty()) text += std::format("previous {} {}\n", m.previous, m.previous_sha);
@@ -311,7 +324,8 @@ std::expected<std::optional<WorldDirectory::Manifest>, std::string> WorldDirecto
 std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& name, const std::string& sha, bool& unsupported,
                                                            detail::ColumnIndex& columns, std::set<std::string>& damaged,
                                                            const TerrainLoader& terrain,
-                                                           const StructureLoader& structures) const {
+                                                           const StructureLoader& structures,
+                                                           const std::atomic<bool>* stop) const {
     columns.clear();
     const auto data = fs_.read_file(root_ / name);
     if (!data) return std::unexpected(data.error());
@@ -327,7 +341,7 @@ std::expected<Checkpoint, std::string> WorldDirectory::load(const std::string& n
     }
     const auto file = *parse_checkpoint(name);
     auto c = indexed ? detail::load_columns(fs_, root_, file.generation, *data, expected_namespace_ ? expected : detail::legacy_format,
-                                             columns, unsupported, damaged, terrain, structures)
+                                             columns, unsupported, damaged, terrain, structures, stop)
                      : detail::decode_header(*data, {}, true, &unsupported);
     if (c && c->state.entity_namespace != expected_namespace_) {
         unsupported = true;
@@ -528,6 +542,7 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover(
 std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_locked(
     const TerrainLoader& terrain, std::uint64_t sync_interval, const StructureLoader& structures, std::string_view refused) {
     const auto warning = finish_preparation();
+    cancel_check();
     if (auto ok = acquire(); !ok) return std::unexpected(ok.error());
     // Until recovery succeeds, neither an old writer nor a checkpoint may
     // replace a history whose last durable tick is unknown.
@@ -544,6 +559,8 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
         broken_ = false;
         generation_ = 0;
         columns_.clear();
+        trusted_.reset();
+        fallback_.reset();
         column_layout_ = false;
         manifest_.reset();
         last_tick_ = 0;
@@ -554,10 +571,12 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
     if (!warning.empty()) r.notes.push_back("column preparation failed: " + warning);
     std::set<std::string> damaged;
     // Never roll an explicitly upgraded world back to a legacy checkpoint.
+    // A generation that even its writer could not read is no upgrade.
     bool unsupported = false;
     detail::ColumnIndex columns;
+    const auto unreadable = [&](const std::string& name) { return fs_.exists(root_ / unreadable_name(name)); };
     auto base = load(m.checkpoint, m.checkpoint_sha, unsupported, columns, damaged, terrain, structures);
-    if (unsupported) return std::unexpected(base.error());
+    if (unsupported && !unreadable(m.checkpoint)) return std::unexpected(base.error());
     if (base && !refused.empty()) {
         base = std::unexpected(std::string(refused));
         columns = {};
@@ -618,6 +637,8 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
         manifest_->checkpoint = m.previous;
         manifest_->checkpoint_sha = m.previous_sha;
     }
+    trusted_ = fallback_ = Generation{manifest_->checkpoint, manifest_->checkpoint_sha, columns_};
+    r.unreadable = unreadable(manifest_->checkpoint);
     last_tick_ = tick;
     return std::optional<Recovery>{std::move(r)};
 }
@@ -776,6 +797,7 @@ Status WorldDirectory::finish_checkpoint(const PendingCheckpoint& pending, std::
             return ok;
         }
         manifest_ = next;
+        trusted_ = fallback_ = Generation{next.checkpoint, next.checkpoint_sha, {}};
         // Still under the lock: the next checkpoint must not start a segment
         // that this manifest does not name while the directory is cleaned.
         remove_unreferenced(next);
@@ -929,6 +951,9 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
     const auto tick = c.state.time;
     if (manifest_ && tick != last_tick_) return std::unexpected("column checkpoint does not match history");
     if (generation_ >= 9999999999ULL) return std::unexpected("storage generation exhausted");
+    collect_switch(true); // only one writer of the manifest
+    collect_check(false);
+    collect_switch(true);
     const auto serial = generation_ + 1;
     Manifest next;
     next.checkpoint = std::format("gen-{:020}-{:010}.bin", tick, serial);
@@ -963,8 +988,14 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
         }
     }
     if (manifest_) {
-        next.previous = manifest_->checkpoint;
-        next.previous_sha = manifest_->checkpoint_sha;
+        if (!make_check_) fallback_ = trusted_; // which is the current one then
+        // Not always the current checkpoint: that one may be unreadable or
+        // still wait for its check. A save alone retires no fallback, because
+        // both generations can share a column file that is damaged by now.
+        next.previous = fallback_->name;
+        next.previous_sha = fallback_->sha;
+        if (framed && !next.previous.starts_with("gen-"))
+            return std::unexpected("prefix logs need a trusted column generation first");
         const auto base = *parse_checkpoint(next.previous);
         for (const auto& s : manifest_->segments)
             if (parse_segment(s)->generation >= base.generation) next.segments.push_back(s);
@@ -974,8 +1005,9 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
     if (auto ok = sync_segment(); !ok) return ok;
     // A policy change requires a fresh comparison, including previously
     // unmodified columns which may now use a different representation.
-    const bool tracked = flat == last_flat_ && tracked_through_ == tick && manifest_ && tick > parse_checkpoint(next.previous)->tick;
-    auto staged = detail::stage_columns(fs_, root_, serial, std::move(c), columns_, tracked ? &dirty_ : nullptr, damaged_, flat);
+    const bool tracked = flat == last_flat_ && tracked_through_ == tick && manifest_ && tick > parse_checkpoint(manifest_->checkpoint)->tick;
+    auto staged = detail::stage_columns(fs_, root_, serial, std::move(c), columns_, tracked ? &dirty_ : nullptr, damaged_, flat,
+                                         static_cast<bool>(make_check_));
     if (!staged) return std::unexpected(staged.error());
     next.checkpoint_sha = sha256_hex(staged->bytes);
     const auto tmp = root_ / (next.checkpoint + ".tmp");
@@ -999,22 +1031,32 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
     last_tick_ = tick;
     tracked_through_ = tick;
     dirty_.clear();
-    // The previous generation is still a complete recovery point. A
-    // column may be shared by both indices, even after many checkpoints.
-    std::set<std::string> keep;
-    for (const auto& [_, hash] : columns_) keep.insert(detail::column_name(hash));
     columns_ = std::move(staged->columns);
     last_flat_ = std::move(flat);
-    for (const auto& [_, hash] : columns_) keep.insert(detail::column_name(hash));
-    remove_unreferenced(next, std::move(keep));
+    Generation written{next.checkpoint, next.checkpoint_sha, columns_};
+    if (!fallback_) fallback_ = written;
+    if (!make_check_ || !trusted_) trusted_ = written;
+    if (make_check_ && !check_) begin_check(written);
+    remove_unreferenced(*manifest_);
     return {};
 }
 
-void WorldDirectory::remove_unreferenced(const Manifest& m, std::set<std::string> keep) {
-    keep.insert(std::string(manifest_file));
-    keep.insert(m.checkpoint);
+void WorldDirectory::remove_unreferenced(const Manifest& m) {
+    std::set<std::string> keep{std::string(manifest_file), m.checkpoint};
     if (!m.previous.empty()) keep.insert(m.previous);
     keep.insert(m.segments.begin(), m.segments.end());
+    // A column can be shared by all of these, even after many checkpoints. A
+    // generation that was replaced while its check ran is not in the manifest.
+    // Once trusted it can become the next fallback, so its files stay as well.
+    const auto hold = [&](const detail::ColumnIndex& columns) {
+        for (const auto& [_, hash] : columns) keep.insert(detail::column_name(hash));
+    };
+    hold(columns_);
+    for (const auto* generation : {fallback_ ? &*fallback_ : nullptr, trusted_ ? &*trusted_ : nullptr, check_ ? &check_->generation : nullptr}) {
+        if (!generation) continue;
+        keep.insert(generation->name);
+        hold(generation->columns);
+    }
     const auto names = fs_.list(root_);
     if (!names) return;
     for (const auto& n : *names) {
@@ -1023,11 +1065,192 @@ void WorldDirectory::remove_unreferenced(const Manifest& m, std::set<std::string
         if (base.ends_with(".tmp")) base.remove_suffix(4);
         const bool column = column_layout_ && base.starts_with("col-") && base.ends_with(".bin") &&
                             base.size() == 72 && valid_sha(base.substr(4, 64));
-        if (!column && n != "manifest.tmp" && !parse_checkpoint(base) && !parse_segment(base)) continue;
+        const auto subject = unreadable_subject(base);
+        if (subject && keep.contains(std::string(*subject))) continue;
+        if (!column && n != "manifest.tmp" && !subject && !parse_checkpoint(base) && !parse_segment(base)) continue;
         // Files recovery found damaged stay for diagnosis under another name.
         if (damaged_.erase(n) > 0) (void)fs_.rename(root_ / n, root_ / ("damaged-" + n));
         else (void)fs_.remove(root_ / n);
     }
+}
+
+WorldDirectory::~WorldDirectory() { cancel_check(); }
+
+void WorldDirectory::check_generations(MakeGenerationCheck make) {
+    std::lock_guard lock(mutex_);
+    make_check_ = std::move(make);
+}
+
+// Runs on the helper thread. It reads one finished generation and the members
+// of this object that never change.
+WorldDirectory::CheckResult WorldDirectory::read_back(const Generation& generation, const MakeGenerationCheck& make,
+                                                      const std::atomic<bool>& stop) const {
+    CheckResult result;
+    const auto begin = std::chrono::steady_clock::now();
+    bool unsupported = false;
+    try {
+        const auto check = make();
+        detail::ColumnIndex columns;
+        auto checkpoint = load(generation.name, generation.sha, unsupported, columns, result.damaged, check.terrain,
+                               check.structures, &stop);
+        if (!checkpoint) {
+            result.status = std::unexpected(std::move(checkpoint.error()));
+            // A file that cannot be read now may be readable later.
+            result.refused = unsupported;
+            const auto file = root_ / generation.name;
+            const auto data = fs_.read_file(file);
+            if (!stop && (data ? sha256_hex(*data) != generation.sha : !fs_.exists(file))) result.damaged.insert(generation.name);
+        } else if (stop) {
+            result.status = std::unexpected("interrupted");
+        } else {
+            result.refused = true;
+            result.status = check.accept(std::move(*checkpoint));
+        }
+    } catch (const std::bad_alloc&) {
+        result.refused = false;
+        result.status = std::unexpected("not enough memory");
+    } catch (const std::system_error& error) {
+        result.refused = false;
+        result.status = std::unexpected(error.what());
+    } catch (const std::exception& error) {
+        result.refused = true;
+        result.status = std::unexpected(error.what());
+    }
+    if (result.status) result.refused = false;
+    // Tell a later start that this is no format of a newer program, before
+    // anything else can end this one.
+    if (result.refused && !stop) {
+        const auto path = root_ / unreadable_name(generation.name), tmp = Path(path.string() + ".tmp");
+        auto ok = fs_.write_file(tmp, bytes_of(result.status.error() + '\n'));
+        if (ok) ok = fs_.rename(tmp, path);
+        if (ok) ok = fs_.sync_directory(root_);
+        if (!ok) result.status = std::unexpected(std::format("{} (and cannot note it: {})", result.status.error(), ok.error()));
+    }
+    result.elapsed = std::chrono::steady_clock::now() - begin;
+    return result;
+}
+
+// Runs the work on a thread of its own with the POSIX backend and at once with
+// any other, which needs no thread safety. No future: no thread or memory now.
+template<class Work>
+auto WorldDirectory::launch(Work work) -> std::future<decltype(work())> {
+    try {
+        if (!dynamic_cast<PosixFilesystem*>(&fs_)) {
+            std::packaged_task<decltype(work())()> task(std::move(work));
+            auto result = task.get_future();
+            task();
+            return result;
+        }
+        return std::async(std::launch::async, [work = std::move(work)]() mutable {
+#ifdef __linux__
+            // Yield to the simulation where they share a processor.
+            (void)::setpriority(PRIO_PROCESS, static_cast<id_t>(::gettid()), 10);
+#endif
+            return work();
+        });
+    } catch (const std::exception&) {
+        return {};
+    }
+}
+
+void WorldDirectory::begin_check(const Generation& generation) {
+    auto stop = std::make_shared<std::atomic<bool>>(false);
+    auto result = launch([this, generation, make = make_check_, stop] { return read_back(generation, make, *stop); });
+    if (!result.valid()) return; // the next save tries again
+    check_.emplace(generation, std::move(stop), std::move(result));
+    collect_check(false);
+}
+
+// Under mutex_. Once the current generation was read back, the one trusted
+// before it can replace an older fallback.
+void WorldDirectory::collect_check(bool wait) {
+    collect_switch(wait);
+    if (!check_ || switch_) return;
+    if (!wait && check_->result.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+    auto done = std::move(*check_);
+    check_.reset();
+    auto result = done.result.get();
+    GenerationReport report{done.generation.name, parse_checkpoint(done.generation.name)->tick, result.status.has_value(),
+                            result.refused || !result.damaged.empty(), result.status ? "" : result.status.error(), {}, result.elapsed};
+    if (result.status) {
+        auto before = std::exchange(trusted_, std::move(done.generation));
+        if (manifest_ && !broken_ && !pending_ && manifest_->checkpoint == trusted_->name && before->name != fallback_->name &&
+            (!manifest_->prefix_from || before->name.starts_with("gen-")))
+            begin_switch(std::move(*before));
+    }
+    if (!result.damaged.empty()) {
+        // The live world still holds what the damaged files should. Compare
+        // every column at the next save, which repairs them.
+        damaged_.merge(result.damaged);
+        tracked_through_.reset();
+        dirty_.clear();
+    }
+    report.fallback = manifest_ && !manifest_->previous.empty() ? manifest_->previous : fallback_->name;
+    const bool newer = manifest_ && manifest_->checkpoint != report.name;
+    reports_.push_back(std::move(report));
+    // A generation that was saved meanwhile is the current one, so its files
+    // and its index are still at hand.
+    if (newer && make_check_ && !broken_ && !pending_ && manifest_->checkpoint.starts_with("gen-"))
+        begin_check({manifest_->checkpoint, manifest_->checkpoint_sha, columns_});
+    if (wait) collect_check(true);
+}
+
+// Names another fallback for the same history. The disk may be slow, so the
+// thread that ticks does not write this manifest.
+void WorldDirectory::begin_switch(Generation fallback) {
+    auto next = *manifest_;
+    next.previous = fallback.name;
+    next.previous_sha = fallback.sha;
+    const auto base = *parse_checkpoint(next.previous);
+    std::erase_if(next.segments, [&](const auto& s) { return parse_segment(s)->generation < base.generation; });
+    auto result = launch([this, next] { return write_manifest(next); });
+    if (!result.valid()) return;
+    switch_.emplace(std::move(next), std::move(fallback), std::move(result));
+    collect_switch(false);
+}
+
+void WorldDirectory::collect_switch(bool wait) {
+    if (!switch_) return;
+    if (!wait && switch_->result.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+    auto done = std::move(*switch_);
+    switch_.reset();
+    // After a failure either manifest may be visible. Both name this history,
+    // and all files of both stay until the next save.
+    if (!done.result.get()) return;
+    manifest_ = std::move(done.manifest);
+    fallback_ = std::move(done.fallback);
+    remove_unreferenced(*manifest_);
+}
+
+// Under mutex_, or in the destructor.
+void WorldDirectory::cancel_check() noexcept {
+    if (check_) *check_->stop = true;
+    if (check_) check_->result.wait();
+    if (switch_) switch_->result.wait();
+    check_.reset();
+    switch_.reset();
+}
+
+std::optional<GenerationReport> WorldDirectory::next_report() {
+    std::lock_guard lock(mutex_);
+    collect_check(false);
+    if (reports_.empty()) return std::nullopt;
+    auto report = std::move(reports_.front());
+    reports_.pop_front();
+    return report;
+}
+
+bool WorldDirectory::settle_fallback() {
+    std::lock_guard lock(mutex_);
+    collect_check(true);
+    if (!manifest_ || !trusted_ || trusted_->name != manifest_->checkpoint) return false;
+    fallback_ = trusted_;
+    return true;
+}
+
+void WorldDirectory::finish_check() {
+    std::lock_guard lock(mutex_);
+    collect_check(true);
 }
 
 Status WorldDirectory::append_prefix(const contracts::TickInput& input) {

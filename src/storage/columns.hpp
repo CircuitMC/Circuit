@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "checkpoint_format.hpp"
+#include <atomic>
 #include <circuit/storage/checkpoint.hpp>
 #include <circuit/storage/filesystem.hpp>
 #include <circuit/storage/world_directory.hpp>
@@ -36,16 +37,19 @@ Status prepare_column_files(Filesystem& fs, const Path& root, Checkpoint checkpo
                             std::optional<std::set<contracts::ChunkKey>> dirty, const std::optional<FlatColumns>& flat = {});
 
 // Stage immutable columns. The caller syncs the new directory entries and
-// publishes the index with the next segment in a single manifest switch.
+// publishes the index with the next segment in a single manifest switch. With
+// repair, a file whose content does not match its name is written again even
+// if no recovery or check has found it damaged.
 std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path& root, std::uint64_t generation,
                                                     Checkpoint checkpoint, const ColumnIndex& previous,
                                                     const std::set<contracts::ChunkKey>* dirty, std::set<std::string>& damaged,
-                                                    const std::optional<FlatColumns>& flat = {});
+                                                    const std::optional<FlatColumns>& flat = {}, bool repair = false);
 std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const Path& root, std::uint64_t generation,
                                                    std::span<const std::byte> bytes, std::int32_t format, ColumnIndex& columns,
                                                    bool& unsupported, std::set<std::string>& damaged,
                                                    const TerrainLoader& terrain = {},
-                                                   const StructureLoader& structures = {});
+                                                   const StructureLoader& structures = {},
+                                                   const std::atomic<bool>* stop = nullptr); // set: fail soon
 std::string column_name(std::string_view sha);
 
 } // namespace circuit::storage::detail
