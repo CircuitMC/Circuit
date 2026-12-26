@@ -230,4 +230,42 @@ CIRCUIT_TEST("a sealed container whose table fails opens empty and the engine ru
             h.save(state);
         }
 }
+
+CIRCUIT_TEST("full chest carts can be removed, one or many at a time") {
+    // Both official servers drop the whole load (probe commands/full_load).
+    // The engine once refused whatever could need more than a hundred items.
+    using namespace circuit::test::saved;
+    enum class How { command, creative, sealed, train };
+    for (auto game : saved::games) for (auto how : {How::command, How::creative, How::sealed, How::train}) {
+        Host h(game, DimensionId::overworld);
+        auto data = std::make_shared<GameData>();
+        data->reward_tables["lab:fickle"] = std::make_shared<Fickle>();
+        h.options.data = data;
+        auto state = h.step({PlayerPresence{user, {8.5, 65, 6.5}}, PlayerMode{user, 1}, SetGameRule{"doMobSpawning", 0}});
+        StoredPlacement kill{{8, 64, 8}, {8, 64, 8}, 0, false, {}, {}};
+        kill.return_only = true;
+        const int carts = how == How::train ? 5 : 1;
+        for (int i = 0; i < carts; ++i) {
+            auto& e = species::put(state, EntityKind::minecart, {8.5, 65., 8.5});
+            kill.actors.push_back({e.id, e.uuid.high, e.uuid.low, h.level});
+            CartData load;
+            load.type = CartType::chest;
+            load.slots.assign(27, how == How::sealed ? ItemStack{} : ItemStack{items::rail, 64});
+            if (how == How::sealed) load.loot = {DeferredLoot::Table::named, 0, "lab:fickle"};
+            e.vehicle_load() = CartRecord(std::move(load));
+        }
+        h.open(state);
+        const auto target = state.overworld().entities.front().id;
+        if (how == How::creative) state = h.step({PlayerCart{user, target, 0, true, 30}});
+        else state = h.step({kill});
+        require(!h.refused(), std::format("{} way {}: the removal is accepted", game, static_cast<int>(how)));
+        unsigned rails = 0;
+        for (const auto& e : state.overworld().entities) {
+            if (e.kind == EntityKind::item && e.item().stack.item == items::rail) rails += static_cast<unsigned>(e.item().stack.count);
+            require(e.kind != EntityKind::minecart, "no cart stays");
+        }
+        require(rails == (how == How::sealed ? 0u : 27u * 64u * static_cast<unsigned>(carts)), "the whole load falls out");
+        h.save(state);
+    }
+}
 } // namespace
