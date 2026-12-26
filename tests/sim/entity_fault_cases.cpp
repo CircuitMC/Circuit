@@ -1034,4 +1034,59 @@ CIRCUIT_TEST("ride refuses a spectator and a dead player, and wakes a sleeping o
             yard.f.saved_step();
         }
 }
+
+constexpr PlayerKey other{18, 20};
+
+CIRCUIT_TEST("a player who disconnects on the back of a creature takes it along and comes back on it") {
+    for (auto game : games)
+        for (int turn = 0; turn < 14; ++turn) {
+            const auto kind = std::array{EntityKind::pig, EntityKind::strider, EntityKind::horse, EntityKind::camel, EntityKind::donkey,
+                                         EntityKind::llama, EntityKind::happy_ghast}[static_cast<std::size_t>(turn / 2)];
+            const bool hit = turn % 2;
+            if (kind == EntityKind::happy_ghast && game == games[0]) continue;
+            Yard yard(game);
+            WorldDump state;
+            if (kind == EntityKind::pig) {
+                SpawnAnimal pig{.species = AnimalSpecies::pig, .position = {54.5, 64., 6.5}};
+                pig.pig.emplace().saddled = true;
+                state = yard.f.step({pig});
+            } else {
+                state = yard.f.step();
+                auto& mount = put(state, kind, {54.5, 64., 6.5});
+                mount.mob().persistent = mount.mob().no_ai = true;
+                if (auto* data = std::get_if<MountData>(&mount.mob().edit_equipped().profile.data)) data->tame = true;
+                auto& profile = mount.mob().edit_equipped().profile;
+                if (kind == EntityKind::strider) profile.at(GearSlot::saddle) = {items::saddle, 1};
+                if (kind == EntityKind::happy_ghast) profile.at(GearSlot::body) = {items::red_harness, 1};
+            }
+            const auto body = std::ranges::find(state.level(level).entities, kind, &Entity::kind);
+            require(body != state.level(level).entities.end(), "the mount is there");
+            const auto id = body->id;
+            const auto name = entity_kind_name(kind);
+            const auto who = body->uuid;
+            const auto target = actor(*body);
+            yard.f.open(state);
+            state = yard.f.saved_step({order(RideAction{person(), target})});
+            for (int i = 0; i < 3; ++i) state = yard.f.step();
+            require(yard.avatar(state).vehicle == id, std::format("seated on the {}", name));
+            if (hit) {
+                yard.f.saved_step({PlayerPresence{other, {56.5, 64., 6.5}}, PlayerMode{other, 0}});
+                yard.f.saved_step({PlayerAttackAnimal{other, id, 20}});
+                state = yard.f.step();
+                require(find(state, id)->animal_attacker().player, "it knows who hit it");
+            }
+            state = yard.f.saved_step({PlayerPresence{player, yard.avatar(state).position, false, false}});
+            require(state.level(level).entities.empty() && state.players.front().saved_boat.size() == 1 &&
+                    state.players.front().saved_boat.front().uuid == who, std::format("the {} waits with its rider", name));
+            for (const bool restart : {false, true}) {
+                yard.f.open(state);
+                if (restart) yard.f.saved_step();
+                auto back = yard.f.saved_step({PlayerResume{player}});
+                for (int i = 0; i < 2; ++i) back = yard.f.saved_step();
+                const auto& there = back.level(level).entities;
+                require(there.size() == 1 && there.front().uuid == who && yard.avatar(back).vehicle == there.front().id,
+                        std::format("back on the {}", name));
+            }
+        }
+}
 } // namespace

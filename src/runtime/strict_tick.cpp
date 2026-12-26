@@ -945,7 +945,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
             if (!gameplay::detail::boats::hold_root(tickets, column, host, header.time, bundle().limits))
                 throw std::overflow_error("strict: no ticket for returning boat");
             level(host).tickets_changed = true;
-            for (auto& e : gameplay::detail::boats::resume_root(account, host, header.next_entity_id))
+            for (auto& e : gameplay::detail::boats::resume_root(account, host, header.next_entity_id, bundle()))
                 returning.emplace_back(host, std::move(e));
         }
         auto& saved = account.pearls;
