@@ -1114,7 +1114,8 @@ CIRCUIT_TEST("both players hear an armor stand being placed") {
         h.input(h.play("use_item_on").varint(0).position({0, 0, 2}).varint(1).f32(.5f).f32(1.f).f32(.5f)
                  .boolean(false).boolean(false).varint(1).take());
         for (int i = 0; i < 2; ++i) h.tick();
-        const auto& bodies = h.engine->dump().overworld().entities;
+        const auto state = h.engine->dump();
+        const auto& bodies = state.overworld().entities;
         require(bodies.size() == 1 && bodies[0].kind == EntityKind::armor_stand && bodies[0].position == Vec3{.5, 1, 2.5}, "one stand");
         for (const bool peer : {false, true}) {
             const auto bytes = h.seen(peer);
