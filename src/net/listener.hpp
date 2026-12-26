@@ -16,6 +16,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <system_error>
 
 namespace circuit::server { struct ServerData; namespace access { class Book; } }
 
@@ -74,6 +75,8 @@ struct ListenerConfig {
     std::string query_map{"world"};
 };
 
+// Whether an accept error means that the listening socket itself is unusable.
+[[nodiscard]] bool ends_accepting(const std::error_code&);
 // The part of a numeric address that one client can be expected to hold: an
 // IPv4 address, or the /64 network of an IPv6 address.
 [[nodiscard]] std::string address_group(const std::string& address);

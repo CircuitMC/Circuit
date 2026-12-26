@@ -15,11 +15,25 @@
 #include <thread>
 #include <unistd.h>
 
-// Observe descriptor exhaustion and successful accepts on the target
-// port without replacing any socket operation.
+// Observe descriptor exhaustion and successful accepts on the target port.
+// `next_error` is reported once in place of an accept there.
 namespace {
 std::atomic<unsigned> exhausted{}, accepted{}, accepting{};
 std::atomic<in_port_t> watched_port{};
+std::atomic<int> next_error{};
+
+bool watched(int fd) {
+    const auto port = watched_port.load();
+    sockaddr_in local{};
+    socklen_t size = sizeof(local);
+    return port && getsockname(fd, reinterpret_cast<sockaddr*>(&local), &size) == 0 && local.sin_port == port;
+}
+
+bool fails_once(int fd) {
+    if (!next_error.load() || !watched(fd)) return false;
+    errno = next_error.exchange(0);
+    return true;
+}
 
 int observe_accept(int fd, int result) {
     const auto port = watched_port.load();
@@ -41,10 +55,12 @@ int observe_accept(int fd, int result) {
 extern "C" int __real_accept(int, sockaddr*, socklen_t*);
 extern "C" int __real_accept4(int, sockaddr*, socklen_t*, int);
 extern "C" int __wrap_accept(int fd, sockaddr* address, socklen_t* size) {
+    if (fails_once(fd)) return -1;
     ++accepting;
     return observe_accept(fd, __real_accept(fd, address, size));
 }
 extern "C" int __wrap_accept4(int fd, sockaddr* address, socklen_t* size, int flags) {
+    if (fails_once(fd)) return -1;
     ++accepting;
     return observe_accept(fd, __real_accept4(fd, address, size, flags));
 }
@@ -179,6 +195,30 @@ CIRCUIT_TEST("network server retries resource-limited accepts and can stop durin
         last.connect_under_pressure(server, 0, true);
         require(server.stop_requested() && !inbox.pending(), "backoff cancelled without any play traffic");
     }
+}
+
+CIRCUIT_TEST("an error of one queued connection does not end the listener") {
+    // Linux passes on the errors of the network, of a firewall and of a
+    // security module.
+    for (const int error : {ETIMEDOUT, EPERM, EACCES, EHOSTDOWN, EOPNOTSUPP, EIO, ECONNABORTED}) {
+        net::BoundedInbox inbox;
+        net::Server server(std::vector<Endpoint>(1), inbox, {});
+        watched_port = htons(server.endpoints().at(0).port);
+        next_error = error;
+        server.start();
+        Client client;
+        sockaddr_in peer{};
+        peer.sin_family = AF_INET;
+        peer.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        peer.sin_port = watched_port;
+        require(::connect(client.fd, reinterpret_cast<const sockaddr*>(&peer), sizeof(peer)) == 0, "queue a connection");
+        client.ping();
+        require(!next_error && !server.stop_requested(), "the error was reported and the listener went on");
+        watched_port = 0;
+        server.stop();
+    }
+    for (const int error : {EBADF, ENOTSOCK, EINVAL, EFAULT})
+        require(net::ends_accepting({error, std::system_category()}), "an unusable listener ends");
 }
 
 CIRCUIT_TEST("network server owns each port across processes and releases all endpoints on stop") {

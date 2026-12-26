@@ -21,17 +21,6 @@ using protocol::State;
 using protocol::Writer;
 using namespace std::chrono_literals;
 
-// Linux may report a queued client's network error at accept. Resource
-// pressure can also be temporary. Bad listener state still ends the loop.
-bool transient_accept(const std::error_code& code) {
-    using enum std::errc;
-    return code == interrupted || code == connection_aborted || code == connection_reset ||
-           code == network_down || code == network_unreachable || code == host_unreachable ||
-           code == network_reset || code == protocol_error || code == no_protocol_option ||
-           code == no_buffer_space || code == not_enough_memory || code == too_many_files_open ||
-           code == too_many_files_open_in_system || code == resource_unavailable_try_again;
-}
-
 // The simulation chooses the sample. Both releases show at most twelve
 // profiles. Omit the whole field if the published selection is invalid.
 std::string status_sample(const PlayerListing& listing) {
@@ -68,6 +57,14 @@ pace::task<void> pause_reader(pace::cancellation_token drained) {
     (co_await pace::this_task::cancellation()).throw_if_cancelled();
 }
 } // namespace
+
+// Linux reports a queued client's network error at accept, and which ones
+// depends on the network, a firewall or a security module. Resource pressure
+// is temporary as well. Only an unusable listener ends the loop.
+bool ends_accepting(const std::error_code& code) {
+    using enum std::errc;
+    return code == bad_file_descriptor || code == not_a_socket || code == invalid_argument || code == bad_address;
+}
 
 std::string address_group(const std::string& address) {
     in6_addr six{};
@@ -228,7 +225,7 @@ pace::task<void> Listener::accept() {
             socket.emplace(co_await listener_.accept());
         } catch (const std::system_error& e) {
             if (accepting_.token().cancelled() || io.stopped()) co_return;
-            if (!transient_accept(e.code())) throw;
+            if (ends_accepting(e.code())) throw;
             retry_ = io.call_after(25ms, [this] {
                 if (!accepting_.token().cancelled()) listener_.context().spawn(accept());
             });
