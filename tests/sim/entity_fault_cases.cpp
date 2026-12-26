@@ -1127,6 +1127,33 @@ CIRCUIT_TEST("a player who disconnects on the back of a creature takes it along 
         }
 }
 
+CIRCUIT_TEST("a mount that was on its way when its rider left makes no more of that way") {
+    for (auto game : games)
+        for (const auto kind : {EntityKind::strider, EntityKind::horse, EntityKind::camel, EntityKind::llama}) {
+            Yard yard(game);
+            auto state = yard.f.step();
+            auto& mount = put(state, kind, {54.5, 64., 6.5});
+            const auto id = mount.id;
+            mount.mob().persistent = true;
+            mount.tick_count = 500;
+            if (kind == EntityKind::strider) mount.mob().edit_equipped().profile.at(GearSlot::saddle) = {items::saddle, 1};
+            const auto target = actor(mount);
+            yard.f.open(state);
+            state = yard.f.saved_step({order(RideAction{person(), target})});
+            auto& body = *std::ranges::find(state.level(level).entities, id, &Entity::id);
+            require(body.set_ground_roam(GroundRoam{{58, 64, 6}, body.tick_count - 1}), "it is on its way");
+            yard.f.open(state);
+            state = yard.f.saved_step({PlayerPresence{player, yard.avatar(state).position, false, false}});
+            require(state.players.front().saved_boat.size() == 1, std::format("the {} waits with its rider", entity_kind_name(kind)));
+            // Its column is loaded, but does not run yet: no turn comes to its aid.
+            yard.f.saved_step({RemoveTicket{11}});
+            state = yard.f.saved_step({PlayerResume{player}});
+            yard.f.saved_step({ticket(11, {3, 0}, 1)});
+            for (int i = 0; i < 3; ++i) state = yard.f.saved_step();
+            require(state.level(level).entities.size() == 1, "it came back");
+        }
+}
+
 CIRCUIT_TEST("a passenger that was hit just before the player left the boat comes back with them") {
     for (auto game : games) {
         Ferry ferry(game);
