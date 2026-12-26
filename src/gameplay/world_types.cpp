@@ -157,7 +157,7 @@ bool BlockEntity::valid_treasure() const {
     if (!treasure) return true;
     if (!treasure->valid()) return false;
     const auto& stack = treasure->item;
-    if (!stack.empty() && (!items::valid(stack.item) || stack.count > items::max_stack(stack) ||
+    if (!stack.empty() && (!items::valid(stack.item) || stack.count > items::most_held(stack) ||
                            !items::valid_damage(stack))) return false;
     BlockEntity canonical{};
     canonical.kind = BlockType::other;
@@ -173,7 +173,7 @@ bool BlockEntity::valid_pot() const {
     const auto& stack = slots.front();
     if (stack.empty()) {
         if (stack != ItemStack{}) return false;
-    } else if (!items::valid(stack.item) || stack.count > items::max_stack(stack) ||
+    } else if (!items::valid(stack.item) || stack.count > items::most_held(stack) ||
                !items::valid_damage(stack)) return false;
     BlockEntity canonical{};
     canonical.kind = BlockType::other;
@@ -210,7 +210,7 @@ bool BlockEntity::valid_trial() const {
     if (!trial) return true;
     if (!trial.valid()) return false;
     const auto valid = [](const contracts::ItemStack& s) {
-        return items::valid(s.item) && s.count <= items::max_stack(s) && items::valid_damage(s);
+        return items::valid(s.item) && s.count <= items::most_held(s) && items::valid_damage(s);
     };
     if (const auto* vault = trial.vault()) {
         if ((!vault->key.empty() && !valid(vault->key)) || (!vault->display.empty() && !valid(vault->display)) ||
@@ -287,7 +287,7 @@ bool BlockEntity::valid_campfire() const {
     for (const auto& stack : slots) {
         if (stack.empty()) {
             if (stack != ItemStack{}) return false;
-        } else if (!items::valid(stack.item) || stack.count > items::max_stack(stack) ||
+        } else if (!items::valid(stack.item) || stack.count > items::most_held(stack) ||
                    !items::valid_damage(stack)) return false;
     }
     BlockEntity canonical{};
@@ -1213,7 +1213,7 @@ bool PlayerInventory::valid_merchant(const contracts::VersionBundle& bundle) con
         session.offer >= contracts::max_merchant_offers || session.hero > 256 || bundle.rules->id != contracts::portal_rules) return false;
     for (const auto& stack : session.payment) {
         if (stack == ItemStack{}) continue;
-        if (!items::valid(stack.item) || !stack.count || stack.count > items::max_stack(stack) ||
+        if (!items::valid(stack.item) || !stack.count || stack.count > items::most_held(stack) ||
             !items::valid_damage(stack) || (!stack.components.empty() && stack.components.protocol() != bundle.protocol))
             return false;
     }
@@ -1224,7 +1224,7 @@ bool PlayerInventory::valid_extra_equipment(const contracts::VersionBundle& bund
     for (const auto& stack : extra_equipment) {
         if (stack == ItemStack{}) continue;
         if (!avatar || bundle.protocol != 772 || bundle.rules->id != contracts::portal_rules ||
-            !items::valid(stack.item) || !stack.count || stack.count > items::max_stack(stack) ||
+            !items::valid(stack.item) || !stack.count || stack.count > items::most_held(stack) ||
             !items::valid_damage(stack) || (!stack.components.empty() && stack.components.protocol() != 772)) return false;
     }
     return true;
@@ -5074,7 +5074,7 @@ bool UndeadProfile::valid() const noexcept {
         if (!(chance >= 0 && chance <= 2) || std::signbit(chance)) return false;
         const auto& item = equipment[i];
         if (item == ItemStack{}) continue;
-        if (!items::valid(item.item) || item.empty() || item.count > items::max_stack(item) ||
+        if (!items::valid(item.item) || item.empty() || item.count > items::most_held(item) ||
             !items::valid_damage(item)) return false;
         if (!item.components.empty()) {
             const auto release = item.components.protocol();
@@ -5201,7 +5201,7 @@ bool CartData::valid() const {
     int protocol = name.empty() ? 0 : name.protocol();
     for (const auto& item : slots) {
         if (item == ItemStack{}) continue;
-        if (!items::valid(item.item) || item.empty() || item.count > items::max_stack(item) ||
+        if (!items::valid(item.item) || item.empty() || item.count > items::most_held(item) ||
             !items::valid_damage(item)) return false;
         if (item.components.empty()) continue;
         const int release = item.components.protocol();
@@ -5259,7 +5259,7 @@ bool Entity::supports_equipped(const contracts::VersionBundle& bundle) const noe
     if (kind == EntityKind::wandering_trader && !resident().compatible(bundle.protocol)) return false;
     const auto accepts = [&](const contracts::ItemStack& stack) {
         if (stack.empty()) return stack == contracts::ItemStack{};
-        return items::valid(stack.item) && stack.count <= items::max_stack(stack) &&
+        return items::valid(stack.item) && stack.count <= items::most_held(stack) &&
                items::valid_damage(stack) &&
                (stack.components.empty() || stack.components.protocol() == bundle.protocol);
     };
@@ -5300,7 +5300,7 @@ bool Entity::supports_exhibit(const contracts::VersionBundle& bundle) const noex
         if (!s || s->is_unloaded()) return false;
     }
     const auto& item = d.item;
-    return item.empty() || (items::valid(item.item) && items::valid_damage(item) && item.count <= items::max_stack(item) &&
+    return item.empty() || (items::valid(item.item) && items::valid_damage(item) && item.count <= items::most_held(item) &&
                             (item.components.empty() || item.components.protocol() == bundle.protocol));
 }
 
@@ -5317,7 +5317,7 @@ bool Entity::supports_hanging(const contracts::VersionBundle& bundle) const noex
         !pushed(velocity.x) || !pushed(velocity.y) || !pushed(velocity.z) || position != d.center(art) || !contracts::within_border(position)) return false;
     const auto& item = d.item;
     return item.empty() || (items::valid(item.item) && items::valid_damage(item) &&
-           item.count <= items::max_stack(item) && (item.components.empty() || item.components.protocol() == bundle.protocol));
+           item.count <= items::most_held(item) && (item.components.empty() || item.components.protocol() == bundle.protocol));
 }
 
 bool Entity::supports_eye(const contracts::VersionBundle& bundle) const noexcept {
@@ -5327,7 +5327,7 @@ bool Entity::supports_eye(const contracts::VersionBundle& bundle) const noexcept
     const auto& o = eye();
     const auto& item = o.item;
     return o.valid() && (item.empty() || (items::valid(item.item) && items::valid_damage(item) &&
-        item.count <= items::max_stack(item) && (item.components.empty() || item.components.protocol() == bundle.protocol)));
+        item.count <= items::most_held(item) && (item.components.empty() || item.components.protocol() == bundle.protocol)));
 }
 bool Entity::supports_ominous_item(const contracts::VersionBundle& bundle) const noexcept {
     if (kind != EntityKind::ominous_item_spawner) return true;
@@ -5336,7 +5336,7 @@ bool Entity::supports_ominous_item(const contracts::VersionBundle& bundle) const
     const auto& o = ominous_item();
     const auto& item = o.item;
     return o.valid() && (item.empty() || (items::valid(item.item) && items::valid_damage(item) &&
-        item.count <= items::max_stack(item) && (item.components.empty() || item.components.protocol() == bundle.protocol)));
+        item.count <= items::most_held(item) && (item.components.empty() || item.components.protocol() == bundle.protocol)));
 }
 
 bool Entity::supports_fireball(const contracts::VersionBundle& bundle) const noexcept {
@@ -5513,7 +5513,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     switch (e.kind) {
     case EntityKind::item: {
         const auto& it = e.item();
-        if (!items::valid(it.stack.item) || it.stack.count < 1 || it.stack.count > items::max_stack(it.stack)
+        if (!items::valid(it.stack.item) || it.stack.count < 1 || it.stack.count > items::most_held(it.stack)
             || !items::valid_damage(it.stack) || it.pickup_delay > item_pickup_never)
             return "entity stack";
         if (!it.rotation.finite()) return "item rotation";

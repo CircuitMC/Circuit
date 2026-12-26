@@ -96,4 +96,54 @@ CIRCUIT_TEST("a hopper minecart collects one item of what give shows, a hopper n
                 std::format("{} given above a {}: {} held, {} collected", count, cart ? "cart" : "hopper", held, collected));
     }
 }
+
+ComponentPatch limited(const VersionBundle& bundle, std::uint8_t limit) {
+    ComponentPatch::Typed typed;
+    typed.max_stack_size = limit;
+    std::vector<ComponentPatch::Added> added{{1, {std::byte{limit}}}};
+    return ComponentPatch::make(bundle.protocol, std::move(added), {}, typed);
+}
+
+CIRCUIT_TEST("copies of a map keep the whole count above the limit the map carries") {
+    for (auto game : games) for (const int limit : {1, 2}) {
+        Host h(game, DimensionId::overworld);
+        auto data = std::make_shared<GameData>();
+        data->special = {{recipes::Special::Kind::map_cloning, "minecraft:map_cloning"}};
+        h.options.data = data;
+        h.open(h.strict->dump());
+        const ItemStack map{items::filled_map, 1, 0, limited(h.bundle, static_cast<std::uint8_t>(limit))};
+        auto copies = map;
+        copies.count = static_cast<std::uint8_t>(limit + 1);
+        const auto lay = [&] {
+            h.step({near, PlayerMode{user, 0}});
+            std::vector<CommandBody> grid{SetPlayerSlot{user, 1, map}};
+            for (int k = 0; k < limit; ++k) grid.emplace_back(SetPlayerSlot{user, static_cast<std::uint8_t>(2 + k), {items::map, 1}});
+            const auto state = h.saved_step(std::move(grid));
+            require(state.players.at(0).slots[0] == copies, "the result");
+        };
+        const auto click = [&](int slot, int button, int mode) {
+            return h.saved_step({ContainerClick{user, std::nullopt, static_cast<std::int16_t>(slot), static_cast<std::uint8_t>(button),
+                                                static_cast<std::uint8_t>(mode), false, {8.5, 65, 2.5}, {}}});
+        };
+        // A number key moves them whole, and every state from here on loads.
+        lay();
+        auto state = click(0, 4, 2);
+        require(state.players.at(0).slots[40] == copies, "more than the limit in one slot");
+        // Lifted, laid down up to the limit, and thrown as one drop.
+        state = click(40, 0, 0);
+        require(state.players.at(0).cursor == copies, "on the cursor");
+        state = click(42, 0, 0);
+        auto rest = map, laid = map;
+        laid.count = static_cast<std::uint8_t>(limit);
+        require(state.players.at(0).slots[42] == laid && state.players.at(0).cursor == rest, "the slot takes up to the limit");
+        state = click(-999, 0, 0);
+        require(Ground(state).items == std::map<std::uint16_t, int>{{items::filled_map, 1}}, "the rest falls");
+        h.step({SetPlayerSlot{user, 40, {}}, SetPlayerSlot{user, 42, {}}});
+        // A shift-click places up to the limit and drops the rest.
+        lay();
+        state = click(0, 0, 1);
+        require(state.players.at(0).slots[44] == laid && Ground(state).items == std::map<std::uint16_t, int>{{items::filled_map, 2}},
+                "one slot takes up to the limit");
+    }
+}
 } // namespace

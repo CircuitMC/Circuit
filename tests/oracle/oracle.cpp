@@ -1048,7 +1048,7 @@ void Oracle::restore(const WorldDump& state) {
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(t.dimension)) || !tickets_.restore(t, bundle_.limits)) bad("ticket");
     const auto valid_stack = [](const contracts::ItemStack& s) {
         if (s.item == 0 && s.count == 0 && s.damage == 0 && s.components.empty()) return true;
-        return items::valid(s.item) && s.count >= 1 && s.count <= items::max_stack(s) && items::valid_damage(s);
+        return items::valid(s.item) && s.count >= 1 && s.count <= items::most_held(s) && items::valid_damage(s);
     };
     std::set<contracts::EntityId> customers;
     for (const auto& p : state.players) {

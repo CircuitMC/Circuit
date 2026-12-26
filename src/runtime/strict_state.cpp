@@ -27,7 +27,7 @@ bool valid_inventory(const PlayerInventory& p) {
     using namespace gameplay;
     const auto stack = [](const contracts::ItemStack& item) {
         if (!item.item) return !item.count && !item.damage && item.components.empty();
-        return items::valid(item.item) && item.count && item.count <= items::max_stack(item) && items::valid_damage(item);
+        return items::valid(item.item) && item.count && item.count <= items::most_held(item) && items::valid_damage(item);
     };
     const auto slots = [&](const auto& list) { return std::ranges::all_of(list, stack); };
     return stack(p.cursor) && slots(p.slots) && slots(p.table) && slots(p.cutter) && slots(p.smith) &&
