@@ -3,8 +3,8 @@
 #include "footsteps.hpp"
 #include <circuit/gameplay/ground_mob.hpp>
 #include "entity_bearing.hpp"
-#include "ground_path.hpp"
 #include "internal.hpp"
+#include "mount.hpp"
 #include <circuit/gameplay/animal_motion.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/sky.hpp>
@@ -16,55 +16,30 @@
 namespace circuit::gameplay::detail {
 namespace {
 using contracts::Vec3;
-animal::GroundView walking_surface(RuleContext& ctx, bool strider = false) {
-    using animal::GroundCell;
-    return {ctx.world(), [&ctx](contracts::ChunkPos chunk) { return ctx.chunk_generation(chunk).has_value(); },
-            [&ctx, strider](BlockPos p) {
-                const auto state = ctx.block(p);
-                if (state.is_unloaded()) return GroundCell::unknown;
-                if (state.is_air() || is_plate(state.type())) return GroundCell::open;
-                if (strider && is_lava_source(state)) return GroundCell::solid;
-                // A magma block has the right shape for a foothold but
-                // inflicts damage even when the block above is air.
-                if (state.is(BlockType::other)) {
-                    const auto block = registry::block_of(state.registry_state());
-                    if (block && registry::game_name(*block) == "magma_block")
-                        return strider ? GroundCell::solid : GroundCell::barrier;
-                }
-                const auto boxes = physics::collision_boxes(state, ctx.bundle().schema.content_release);
-                if (boxes.size() == 1) {
-                    const auto& b = boxes.front();
-                    if (b.min_x == 0 && b.min_y == 0 && b.min_z == 0 &&
-                        b.max_x == 1 && b.max_y == 1 && b.max_z == 1) return GroundCell::solid;
-                }
-                return GroundCell::barrier;
-            }};
+void set_trip(Entity& e, std::optional<GroundRoam> route) {
+    if (!e.set_ground_roam(route)) throw std::logic_error("invalid ground trip");
 }
 
-// A body at rest on the edge of a block has its center over the drop
-// beside it. Its route starts on the supported cell it overlaps most.
-BlockPos foothold(const animal::GroundView& map, const Entity& e, float width, BlockPos from) {
-    using animal::GroundCell;
-    const auto open = [&](BlockPos p) {
-        return map.world.contains_y(p.y) && contracts::within_border(p) && map.available(contracts::chunk_of(p)) &&
-               map.read(p) == GroundCell::open;
-    };
-    if (!e.on_ground || width > 1.f || !open({from.x, from.y - 1, from.z})) return from;
-    const double reach = static_cast<double>(width) * .5 - 1e-7;
-    auto best = from;
-    double nearest = 4.;
-    for (int x = -1; x <= 1; ++x) for (int z = -1; z <= 1; ++z) {
-        const BlockPos p{from.x + x, from.y, from.z + z}, below{p.x, p.y - 1, p.z};
-        const double dx = p.x + .5 - e.position.x, dz = p.z + .5 - e.position.z;
-        if (std::abs(dx) >= .5 + reach || std::abs(dz) >= .5 + reach || dx*dx + dz*dz >= nearest || !open(p) ||
-            !map.world.contains_y(below.y) || map.read(below) != GroundCell::solid) continue;
-        nearest = dx*dx + dz*dz;
-        best = p;
+bool sinks(EntityKind kind) noexcept {
+    switch (kind) {
+    case EntityKind::zombie: case EntityKind::husk: case EntityKind::zombie_villager: case EntityKind::zombified_piglin:
+    case EntityKind::skeleton: case EntityKind::stray: case EntityKind::bogged: case EntityKind::wither_skeleton:
+    case EntityKind::iron_golem: return true;
+    default: return false;
     }
-    return best;
 }
 
-AnimalMotionEffects thrust(RuleContext& ctx, const Entity& e, GroundWalker profile, float yaw, Vec3& speed) {
+// How deep a creature goes down at once. One that has a victim risks more, by
+// its health and the difficulty (nav_drops, husks of nine healths).
+int longest_drop(RuleContext& ctx, const Entity& e) {
+    if (!e.undead_family() || !e.undead().activity.hunting()) return 3;
+    const auto health = e.undead().health;
+    const auto spare = static_cast<int>(health - contracts::skeleton_max_health(skeleton_species(e.kind)) * .33f) -
+                       (3 - std::clamp<int>(ctx.difficulty(), 1, 3)) * 4;
+    return std::min(15, 3 + std::max(0, spare));
+}
+
+AnimalMotionEffects thrust(RuleContext& ctx, const Entity& e, GroundWalker profile, float yaw, Vec3& speed, bool wet = false) {
     const float angle = yaw * (std::numbers::pi_v<float> / 180.f);
     // At .25 speed, the two releases add .06125 and .0625. At
     // .23 speed, this same release distinction gives the observed
@@ -75,70 +50,199 @@ AnimalMotionEffects thrust(RuleContext& ctx, const Entity& e, GroundWalker profi
     const float forward = std::min(1.f, ctx.bundle().protocol == 769 ? attribute * .98f : attribute);
     // After takeoff the incoming walk input is retained. The reduced
     // acceleration remains a float before multiplying in double.
-    const double thrust = static_cast<double>(forward) * (e.on_ground ? attribute : .02f);
+    const double thrust = static_cast<double>(forward) * (e.on_ground && !wet ? attribute : .02f);
     speed.x -= thrust * table_sin(angle);
     speed.z += thrust * table_cos(angle);
     return effects;
 }
 } // namespace
 
-bool can_approach(RuleContext& ctx, BlockPos start, BlockPos goal, bool child) {
+namespace {
+bool submerged(RuleContext& ctx, const Entity& e) {
+    const auto at = contracts::block_of(e.position);
+    return ctx.world().contains_y(at.y) && holds_water_fluid(ctx.block(at));
+}
+
+bool shuns_fire(EntityKind kind) noexcept {
+    return kind == EntityKind::cow || kind == EntityKind::pig || kind == EntityKind::chicken || kind == EntityKind::sheep ||
+           kind == EntityKind::hoglin || kind == EntityKind::cat || mounts::mount(kind) ||
+           (wild_kind(kind) && kind != EntityKind::bat && kind != EntityKind::wandering_trader);
+}
+} // namespace
+
+float climbing_step(EntityKind kind) noexcept {
+    if (const auto* body = ground_mob_profile(kind)) return body->step_height;
+    return kind == EntityKind::drowned ? 1.f : .6f;
+}
+
+bool ground_climber(const Entity& e) noexcept {
+    if (animal_species(e.kind)) return e.animal().activity.walking() && !e.animal().injury.dead(e.kind);
+    return e.undead_family() ? e.undead().health > 0 : ground_mob_profile(e.kind) && e.hostile_mob().health > 0;
+}
+
+bool swims_up(EntityKind kind) noexcept {
+    return !sinks(kind) && kind != EntityKind::drowned && kind != EntityKind::enderman && kind != EntityKind::strider;
+}
+
+namespace {
+bool opens_doors(EntityKind kind) noexcept {
+    return kind == EntityKind::villager || kind == EntityKind::piglin || kind == EntityKind::piglin_brute;
+}
+} // namespace
+
+void open_ahead(RuleContext& ctx, const Entity& e, Vec3 feet) {
+    if (!opens_doors(e.kind)) return;
+    const auto trip = e.ground_roam();
+    if (!trip || !trip->heading) return;
+    const auto at = contracts::block_of(feet);
+    const int code = trip->heading - 1;
+    for (const auto p : {at, BlockPos{at.x + code % 3 - 1, at.y, at.z + code / 3 - 1}}) {
+        if (!ctx.world().contains_y(p.y)) continue;
+        const auto s = ctx.block(p);
+        if (!s.is(BlockType::door) || s.flag() || !opens_by_hand(s)) continue;
+        use_opening(ctx, p, s, contracts::Direction::south, {});
+        return;
+    }
+}
+
+PathBody path_body(RuleContext& ctx, const Entity& e, GroundWalker walker) {
+    PathBody b;
+    b.wide = static_cast<std::uint8_t>(std::clamp(static_cast<int>(walker.width) + 1, 1, 4));
+    b.tall = static_cast<std::uint8_t>(std::clamp(static_cast<int>(walker.height) + 1, 1, 5));
+    b.step = climbing_step(e.kind);
+    b.drop = b.water_drop = static_cast<std::uint8_t>(longest_drop(ctx, e));
+    b.floats = !sinks(e.kind);
+    b.travel = std::clamp(walker.follow, 1., 128.);
+    b.budget = static_cast<std::uint16_t>(std::clamp(b.travel * 16., 128., 768.));
+    b.cost = usual_costs();
+    b.near = usual_margins();
+    const auto cost = [&](PathMatter m, std::int8_t in, std::int8_t beside) {
+        b.cost[static_cast<std::size_t>(m)] = in;
+        b.near[static_cast<std::size_t>(m)] = beside;
+    };
+    // The kinds that shun fire do not cross it even where there is no other way.
+    if (shuns_fire(e.kind)) cost(PathMatter::fire, -1, 16);
+    switch (e.kind) {
+    case EntityKind::drowned:
+        b.floats = false;
+        cost(PathMatter::water, 0, ctx.bundle().protocol == 769 ? 8 : 0);
+        b.careless = ctx.bundle().protocol == 772;
+        break;
+    case EntityKind::enderman: cost(PathMatter::water, -1, 8); break;
+    case EntityKind::strider:
+        cost(PathMatter::fire, 0, 0);
+        cost(PathMatter::lava, 0, 0);
+        cost(PathMatter::water, -1, 8);
+        b.treads_lava = true;
+        break;
+    case EntityKind::wither_skeleton: cost(PathMatter::lava, 8, 0); break;
+    case EntityKind::fox: cost(PathMatter::thorns, 0, 0); break;
+    case EntityKind::goat: b.drop = 5; break; // but no deeper into water
+    default: break;
+    }
+    // One that can break doors plans through them on every difficulty (nav_doors).
+    b.opens_doors = opens_doors(e.kind) ||
+                    ((e.kind == EntityKind::zombie || e.kind == EntityKind::husk) && e.zombie().can_break_doors);
+    // Most kinds plan over powder snow and sink into it; wolves do not.
+    if (e.kind != EntityKind::wolf) b.treads_powder = true;
+    return b;
+}
+
+namespace {
+// The cell a creature stands in. On a shape that lifts it that is the one
+// above, and at the edge of a block the supported one it is over most.
+BlockPos standing(RuleContext& ctx, const PathBody& body, const Entity& e, double body_width) {
+    auto from = path_anchor(e.position, body.wide);
+    const auto lifted = [&](BlockPos p) {
+        if (!ctx.world().contains_y(p.y)) return false;
+        // Any of the cells below a wide body can lift it.
+        for (int x = 0; x < body.wide; ++x) for (int z = 0; z < body.wide; ++z) {
+            const auto c = path_cell(ctx.block({p.x + x, p.y, p.z + z}), ctx.bundle());
+            if (c.top >= low_shape && c.inside != PathMatter::clear && p.y + c.top / 16. <= e.position.y + 1.e-3) return true;
+        }
+        return false;
+    };
+    if (body.treads_lava && ctx.world().contains_y(from.y) && is_lava(ctx.block(from))) ++from.y;
+    else if (lifted(from)) ++from.y;
+    if (!e.on_ground || body.wide > 1 || foothold(ctx, body, from)) return from;
+    auto best = from;
+    double nearest = 4.;
+    for (int x = -1; x <= 1; ++x) for (int z = -1; z <= 1; ++z) for (int y = 0; y <= 1; ++y) {
+        const BlockPos p{from.x + x, from.y + y, from.z + z};
+        const double dx = p.x + .5 - e.position.x, dz = p.z + .5 - e.position.z, reach = .5 + body_width * .5 - 1e-7;
+        if (std::abs(dx) >= reach || std::abs(dz) >= reach || dx*dx + dz*dz >= nearest) continue;
+        const auto floor = foothold(ctx, body, p);
+        if (!floor || std::abs(*floor - e.position.y) > 1.e-3) continue;
+        nearest = dx*dx + dz*dz;
+        best = p;
+    }
+    return best;
+}
+
+// The cell from which a creature reaches a point: above what is there, or on
+// the floor below it.
+BlockPos landing(RuleContext& ctx, const PathBody& body, BlockPos goal) {
+    if (!ctx.world().contains_y(goal.y)) return goal;
+    if (body.treads_lava && is_lava(ctx.block(goal))) return {goal.x, goal.y + 1, goal.z};
+    const auto c = path_cell(ctx.block(goal), ctx.bundle());
+    if (c.inside == PathMatter::solid) return {goal.x, goal.y + 1, goal.z};
+    auto one = body;
+    one.wide = one.tall = 1;
+    for (int y = 0; y <= 4; ++y)
+        if (foothold(ctx, one, {goal.x, goal.y - y, goal.z})) return {goal.x, goal.y - y, goal.z};
+    return goal;
+}
+} // namespace
+
+bool can_approach(RuleContext& ctx, const Entity& e, BlockPos start, BlockPos goal, bool child) {
     const auto near = [&](BlockPos p) {
         const auto x = p.x-goal.x, y = p.y-goal.y, z = p.z-goal.z;
         return x*x + y*y + z*z <= 2;
     };
     if (near(start)) return true;
-    const animal::GroundLimits limits{{child ? .3f : .6f, child ? .975f : 1.95f}, 1, 3, 48, 512};
-    const auto path = animal::ground_path(walking_surface(ctx), limits, start, goal);
-    return !path.nodes.empty() && near(path.nodes.back());
+    const auto body = path_body(ctx, e, {child ? .3f : .6f, child ? .975f : 1.95f, 0.f, 48.});
+    return near(find_way(ctx, body, start, goal).cells.back());
 }
 
 bool steer_ground(RuleContext& ctx, Entity& e, GroundWalker profile, BlockPos goal,
                   std::uint8_t& heading, float& yaw, Vec3& speed, bool wall_pursuit) {
-    auto from = contracts::block_of(e.position);
-    const bool strider = e.kind == EntityKind::strider;
-    // The integral route uses the air cell over the lava source.
-    // Collision still uses the actual half-height support.
-    if (strider) {
-        if (ctx.world().contains_y(from.y) && is_lava(ctx.block(from))) ++from.y;
-        if (ctx.world().contains_y(goal.y) && ctx.chunk_generation(contracts::chunk_of(goal)) &&
-            is_lava(ctx.block(goal))) ++goal.y;
-    }
-    if (from == goal) {
-        heading = 0;
-        return false;
-    }
-    if (!e.on_ground && heading) {
+    const auto body = path_body(ctx, e, profile);
+    const bool wet = submerged(ctx, e);
+    if (!e.on_ground && !wet && heading) {
         thrust(ctx, e, profile, yaw, speed);
         return true;
     }
-    // Limit dry-ground routing to nearby, already loaded support.
-    const auto map = walking_surface(ctx, strider);
-    if (!strider) from = foothold(map, e, profile.width, from);
-    const auto radius = static_cast<std::uint8_t>(std::clamp(std::ceil(profile.follow), 1., 128.));
-    const animal::GroundLimits limits{{profile.width, profile.height}, 1, 3, radius, 384};
-    BlockPos step{};
-    if (from == goal) heading = 0;
-    if (heading) {
-        const auto code = heading - 1;
-        const auto ahead = animal::ground_step(map, limits, from, code % 3 - 1, code / 3 - 1);
-        if (ahead && ahead->y == from.y) step = *ahead;
-        else heading = 0;
+    const auto from = standing(ctx, body, e, profile.width);
+    BlockPos step = from;
+    double floor = e.position.y;
+    goal = landing(ctx, body, goal);
+    // A wide body arrives when the first of its cells is the goal's (nav_water).
+    if (goal == from) {
+        heading = 0;
+        // Counted to the cell of the goal, but still beside it.
+        const auto at = path_anchor(e.position, body.wide);
+        if (at.x == from.x && at.z == from.z) return false;
+    } else {
+        if (heading) {
+            const auto code = heading - 1;
+            if (const auto ahead = way_step(ctx, body, from, code % 3 - 1, code / 3 - 1)) step = *ahead;
+            else heading = 0;
+        }
+        if (!heading) {
+            const auto way = find_way(ctx, body, from, goal);
+            if (way.cells.size() < 2) {
+                if (!wall_pursuit || way.end == WayEnd::incomplete) return false;
+                // A spider can press against a wall while its target is
+                // above ground. This is a heading, never a teleport.
+                step = goal;
+            } else {
+                step = way.cells[1];
+                heading = static_cast<std::uint8_t>((step.z - from.z + 1) * 3 + step.x - from.x + 2);
+            }
+        }
+        floor = foothold(ctx, body, step).value_or(step.y);
     }
-    if (from == goal) step = goal;
-    else if (!heading) {
-        const auto path = animal::ground_path(map, limits, from, goal);
-        if (path.nodes.size() < 2) {
-            if (!wall_pursuit || path.end == animal::PathEnd::incomplete ||
-                path.end == animal::PathEnd::invalid) return false;
-            // A spider can press against a wall while its target is
-            // above ground. This is a heading, never a teleport.
-            step = goal;
-        } else step = path.nodes[1];
-        if (path.nodes.size() >= 2)
-            heading = static_cast<std::uint8_t>((step.z - from.z + 1) * 3 + step.x - from.x + 2);
-    }
-    const double dx = step.x + .5 - e.position.x, dz = step.z + .5 - e.position.z;
+    const double dx = path_middle(step.x, body.wide) - e.position.x, dz = path_middle(step.z, body.wide) - e.position.z;
     constexpr double degrees = 180.f / std::numbers::pi_v<float>;
     const auto desired = static_cast<float>(entity_bearing(dx, dz) * degrees) - 90.f;
     auto delta = std::fmod(desired - yaw, 360.f);
@@ -146,20 +250,45 @@ bool steer_ground(RuleContext& ctx, Entity& e, GroundWalker profile, BlockPos go
     if (delta < -180) delta += 360;
     yaw = std::fmod(yaw + std::clamp(delta, -90.f, 90.f), 360.f);
     if (yaw < 0) yaw += 360;
-    const auto effects = thrust(ctx, e, profile, yaw, speed);
-    if (e.on_ground && step.y > from.y && dx * dx + dz * dz < 1.) {
-        const auto* body = ground_mob_profile(e.kind);
-        if (!body || step.y - e.position.y > body->step_height) speed.y = effects.jump_velocity();
-    }
+    const auto effects = thrust(ctx, e, profile, yaw, speed, wet);
+    // It jumps for a cell that is higher than it can climb. A creature that
+    // climbs a whole block does not jump for the little more that a carpet on
+    // a block needs, and stays below (nav_shapes_tall). From the bottom of
+    // water it rises more slowly (nav_water).
+    if (e.on_ground && step.y - e.position.y > body.step && floor - e.position.y > body.step && dx * dx + dz * dz < 1.)
+        speed.y = wet ? speed.y + .3 : std::max(e.kind == EntityKind::rabbit ? .45 : 0., static_cast<double>(effects.jump_velocity()));
     return true;
+}
+
+void pursue_ground(RuleContext& ctx, Entity& e, GroundWalker walker, BlockPos goal, float& yaw, Vec3& speed, bool wall_pursuit) {
+    constexpr std::uint32_t pause = 20, longest = 100;
+    auto trip = e.ground_roam();
+    const auto now = e.tick_count;
+    const auto moved = [&] {
+        const double x = trip->goal.x - goal.x, y = trip->goal.y - goal.y, z = trip->goal.z - goal.z;
+        return x*x + y*y + z*z >= 4.;
+    };
+    if (trip && now - trip->started >= longest) trip.reset();
+    if (!trip || moved()) trip = GroundRoam{goal, now - pause, 0};
+    if (!trip->heading && now - trip->started < pause) return;
+    const auto before = trip->heading;
+    const bool on = steer_ground(ctx, e, walker, goal, trip->heading, yaw, speed, wall_pursuit);
+    if (!on) {
+        // No way, or no nearer one: look again in a second.
+        trip->heading = 0;
+        trip->started = now;
+    } else if (trip->heading != before) trip->started = now - pause;
+    if (trip != e.ground_roam()) set_trip(e, trip);
 }
 
 namespace {
 // Restrict searches to surfaces with clear headroom and live terrain.
 // Prefer the nearest reachable source on the first accessible ring.
-std::optional<BlockPos> shore(RuleContext& ctx, BlockPos from, GroundWalker body) {
-    const auto map = walking_surface(ctx, true);
-    const animal::GroundLimits limits{{body.width, body.height}, 1, 3, 16, 256};
+std::optional<BlockPos> shore(RuleContext& ctx, const Entity& e, BlockPos from, GroundWalker walker) {
+    auto body = path_body(ctx, e, walker);
+    body.travel = 16.;
+    body.budget = 256;
+    if (is_lava(ctx.block(from))) ++from.y;
     unsigned attempts = 0;
     for (int r = 1; r <= 8; ++r) {
         std::optional<BlockPos> best;
@@ -167,12 +296,11 @@ std::optional<BlockPos> shore(RuleContext& ctx, BlockPos from, GroundWalker body
         for (int x = -r; x <= r; ++x) for (int z = -r; z <= r; ++z) {
             if (std::max(std::abs(x), std::abs(z)) != r || x*x + z*z >= distance) continue;
             BlockPos p{from.x + x, from.y, from.z + z};
-            if (!contracts::within_border(p) || !map.available(contracts::chunk_of(p))) continue;
+            if (!contracts::within_border(p) || !ctx.chunk_generation(contracts::chunk_of(p))) continue;
             for (int offset : {0, -1, 1, -2, -3}) {
                 p.y = from.y + offset;
                 if (!ctx.world().contains_y(p.y - 1) || !ctx.world().contains_y(p.y + 1) ||
-                    !is_lava_source(ctx.block({p.x, p.y - 1, p.z})) || map.read(p) != animal::GroundCell::open ||
-                    (body.height > 1.f && map.read({p.x, p.y + 1, p.z}) != animal::GroundCell::open)) continue;
+                    !is_lava_source(ctx.block({p.x, p.y - 1, p.z})) || !foothold(ctx, body, p)) continue;
                 const auto cost = x*x + z*z + offset*offset;
                 if (cost >= distance) continue;
                 distance = cost;
@@ -180,16 +308,12 @@ std::optional<BlockPos> shore(RuleContext& ctx, BlockPos from, GroundWalker body
             }
         }
         if (best) {
-            const auto path = animal::ground_path(map, limits, from, *best);
-            if (path.nodes.size() > 1 && path.nodes.back() == *best) return best;
+            const auto way = find_way(ctx, body, from, *best);
+            if (way.end == WayEnd::reached) return best;
             if (++attempts == 3) break;
         }
     }
     return {};
-}
-
-void set_trip(Entity& e, std::optional<GroundRoam> route) {
-    if (!e.set_ground_roam(route)) throw std::logic_error("invalid ground trip");
 }
 } // namespace
 
@@ -220,7 +344,7 @@ void roam_ground(RuleContext& ctx, Entity& e, GroundWalker walker, float& yaw, f
         }
         if (!route && e.mob().equipped().shivering &&
             (e.tick_count + static_cast<std::uint32_t>(e.id.value)) % 40 == 20) {
-            if (auto target = shore(ctx, at, walker)) route = GroundRoam{*target, e.tick_count};
+            if (auto target = shore(ctx, e, at, walker)) route = GroundRoam{*target, e.tick_count};
         }
     }
     if (!route) {

@@ -67,9 +67,11 @@ bool loyal(EntityKind kind) {
 
 // Kinds attacked without a wound, among the 29 recorded. Snow golems were
 // attacked too, but they throw at monsters: whether anybody goes for one
-// that has thrown nothing is not settled.
+// that has thrown nothing is not settled. Spiders went for iron golems at
+// night in every recorded course (nav_shapes, nav_water).
 bool wanted(const Entity& hunter, const Entity& other) {
     using enum EntityKind;
+    if (hunter.kind == spider) return other.kind == iron_golem;
     if (!hunter.undead_family() || hunter.kind == zombified_piglin) return false;
     if (other.kind == iron_golem) return true;
     const bool hatchling = other.kind == turtle && other.on_ground && young_equipped(other);
@@ -180,7 +182,8 @@ std::optional<Vec3> hunt(RuleContext& ctx, Entity& source, const HostileProfile&
         // Archers look every fifth tick, which is a choice to save work: the
         // first arrow of a skeleton hit a golem 25 and 30 ticks after both
         // appeared, and the draw takes 20 of them.
-        if (!source.undead_family() || source.kind == EntityKind::zombified_piglin ||
+        if (source.kind == EntityKind::spider ? spider_bright(ctx, source).value_or(true) || (source.id.value + source.tick_count) % 5 :
+            !source.undead_family() || source.kind == EntityKind::zombified_piglin ||
             (source.skeleton_family() && (source.id.value + source.tick_count) % 5)) return {};
         for (const auto id : entities_intersecting(ctx, entity_box(source).inflate(profile.follow, 8., profile.follow))) {
             const auto* other = ctx.peek_entity(id);
