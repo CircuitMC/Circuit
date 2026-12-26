@@ -212,8 +212,9 @@ pace::task<void> Listener::connection(Permit permit, pace::tcp::stream socket, p
     std::optional<JoinRequest> request;
     try {
         request = co_await pace::with_options({.cancellation = accepting_.token(), .deadline = deadline}, negotiate(stream));
-    } catch (const std::system_error&) {
-        // Read/write failure, deadline or shutdown affects only this client.
+    } catch (const std::exception&) {
+        // A read or write failure, the deadline, shutdown or input that could
+        // not be processed affects only this client.
         co_return;
     }
     if (!request || accepting_.token().cancelled()) co_return;
@@ -271,7 +272,9 @@ pace::task<bool> Listener::read_batch(PacketStream& stream, ConnId id, PacketRat
         if (inbox_ && (!room.packets || !room.bytes)) {
             // Once either quota is full, stop before decoding or reading
             // another frame. TCP can then apply back pressure to this peer.
-            room = inbox_->room_for(id, 1);
+            const auto space = inbox_->room_for(id, 1);
+            if (!space) co_return false; // it has left
+            room = *space;
             if (room.drained.can_be_cancelled()) co_await pause_reader(room.drained);
         }
         auto packet = co_await stream.read();
@@ -287,7 +290,9 @@ pace::task<bool> Listener::read_batch(PacketStream& stream, ConnId id, PacketRat
             // Keep only this decoded packet until the current prefix is taken.
             if (packet->size() > room.bytes) {
                 if (packet->size() > inbox_->limits_.bytes) co_return false;
-                room = inbox_->room_for(id, packet->size());
+                const auto space = inbox_->room_for(id, packet->size());
+                if (!space) co_return false;
+                room = *space;
                 if (room.drained.can_be_cancelled()) co_await pause_reader(room.drained);
             }
             --room.packets;
@@ -304,12 +309,14 @@ pace::task<bool> Listener::read_batch(PacketStream& stream, ConnId id, PacketRat
 pace::task<void> Listener::play(std::shared_ptr<Session> session) {
     // Never move the socket while a write is outstanding. Each direction
     // schedules a fresh root after a bounded amount of synchronous work.
+    if (session->peer->closed()) co_return;
     bool more = false;
     try {
         more = co_await pace::with_cancellation(session->closing.token(),
                                                 read_batch(session->stream, session->peer->id(), session->rate));
-    } catch (const std::system_error&) {
-        // A cancelled or failed read ends only this connection.
+    } catch (const std::exception&) {
+        // A cancelled or failed read ends only this connection, and so does a
+        // packet that cannot be taken.
     }
     if (session->peer->closed()) co_return;
     auto& io = session->stream.socket().context();
@@ -331,23 +338,24 @@ pace::task<void> Listener::play(std::shared_ptr<Session> session) {
 pace::task<void> Listener::write(std::shared_ptr<Session> session) {
     if (session->peer->closed()) co_return;
     const auto id = session->peer->id();
-    auto batch = output_->next(id);
-    if (batch.count == 0) {
-        finish(*session);
-        co_return;
-    }
-    Bytes joined;
-    if (batch.count > 1) {
-        joined.reserve(batch.bytes);
-        for (std::size_t i = 0; i < batch.count; ++i) {
-            const auto& frame = *batch.frames[i];
-            joined.insert(joined.end(), frame.begin(), frame.end());
-        }
-    }
+    decltype(output_->next(id)) batch;
     try {
+        batch = output_->next(id);
+        if (batch.count == 0) {
+            finish(*session);
+            co_return;
+        }
+        Bytes joined;
+        if (batch.count > 1) {
+            joined.reserve(batch.bytes);
+            for (std::size_t i = 0; i < batch.count; ++i) {
+                const auto& frame = *batch.frames[i];
+                joined.insert(joined.end(), frame.begin(), frame.end());
+            }
+        }
         const auto& frames = batch.count == 1 ? *batch.frames.front() : joined;
         co_await pace::with_options({.cancellation = session->closing.token(), .deadline = batch.deadline}, session->stream.write(frames));
-    } catch (const std::system_error&) {
+    } catch (const std::exception&) {
         finish(*session);
         co_return;
     }
