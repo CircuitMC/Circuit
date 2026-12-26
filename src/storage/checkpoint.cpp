@@ -4105,7 +4105,7 @@ bool decode_block_entities(BodyReader& b, gameplay::LevelDump& s) {
             if (!patch || !b.r.raw(size - rest.size())) return false;
             be.components = std::move(*patch);
             protocol::Bytes saved;
-            if (!b.get(b.r.prefixed_bytes(1u << 21), saved)) return false;
+            if (!b.get(b.r.prefixed_bytes(gameplay::BlockEntity::max_saved_bytes), saved)) return false;
             be.saved = contracts::Blob(std::move(saved));
         }
         if (b.base >= 28) {

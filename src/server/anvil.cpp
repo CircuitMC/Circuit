@@ -3608,6 +3608,10 @@ private:
                 if (be.keys()[i] != "x" && be.keys()[i] != "y" && be.keys()[i] != "z") kept.set(be.keys()[i], be.items()[i]);
             protocol::Writer w;
             protocol::nbt::write_network(w, protocol::nbt::canonical(kept));
+            if (w.bytes().size() > BlockEntity::max_saved_bytes) {
+                unsupported("block entity " + id, 1, std::format("{} bytes of data", w.bytes().size()));
+                return {};
+            }
             out.kind = BlockType::other;
             out.saved = contracts::Blob(w.take());
             if (!block_entities_.emplace(pos, std::move(out)).second) return std::unexpected(std::format("{}: duplicate block entity", where));
@@ -6178,7 +6182,10 @@ private:
             // Saved data of a block without rules of its own, as imported, or
             // for one a player placed, what its type saves when just placed.
             protocol::Reader r(be.saved.bytes());
-            if (auto saved = protocol::nbt::read_network(r); saved && saved->type() == TagType::compound) {
+            if (!be.saved.empty()) {
+                auto saved = protocol::nbt::read_network(r, {.max_bytes = BlockEntity::max_saved_bytes});
+                if (!saved || saved->type() != TagType::compound)
+                    throw std::logic_error(std::format("cannot read the saved data of the block entity at {} {} {}", pos.x, pos.y, pos.z));
                 t = std::move(*saved);
             } else if (const auto state = at(pos); state.is(BlockType::other)) {
                 if (!gameplay::registry::block_entity_type(state.registry_state()).empty())

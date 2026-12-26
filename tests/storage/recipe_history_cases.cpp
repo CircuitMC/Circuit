@@ -79,4 +79,13 @@ CIRCUIT_TEST("saves hold every recipe that a furnace remembers") {
                      std::format("{} recipes", count));
         }
 }
+
+CIRCUIT_TEST("saves hold uninterpreted block entity data up to the size of a chunk") {
+    const auto block = BlockState::registered(registry::block(registry::find_block("1.21.8", "beehive").value()).default_state);
+    for (const std::size_t size : {std::size_t{1} << 21, (std::size_t{1} << 21) + 1, std::size_t{5} << 20}) {
+        BlockEntity box{BlockType::other, 0, {}, 0};
+        box.saved = Blob(std::vector<std::byte>(size, std::byte{7}));
+        survives(world("java-1.21.8", std::move(box), block), std::format("{} bytes", size));
+    }
+}
 } // namespace

@@ -63,4 +63,37 @@ CIRCUIT_TEST("a furnace time beyond a short refuses the export and names the fur
             require(!fs::exists(c.temp.root / "beyond") && !fs::exists(c.temp.root / "beyond.partial"), "nothing is left behind");
         }
 }
+
+CIRCUIT_TEST("large uninterpreted block entity data survives Anvil and damaged data refuses the export") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        Case c(version);
+        const auto id = circuit::gameplay::registry::find_block(c.bundle.schema.content_release, "spawner").value();
+        const auto block = BlockState::registered(circuit::gameplay::registry::block(id).default_state);
+        auto data = Tag::compound();
+        data.set("id", Tag::string("minecraft:mob_spawner"));
+        // More than the 2 MiB that a client takes at once.
+        data.set("demo", Tag::long_array(std::vector<std::int64_t>(400'000, 0x0123456789abcdef)));
+        circuit::protocol::Writer w;
+        nbt::write_network(w, nbt::canonical(data));
+        BlockEntity box{BlockType::other, 0, {}, 0};
+        box.saved = Blob(w.take());
+        c.put(block, box);
+        const auto target = c.temp.root / "large";
+        const auto written = c.save(target);
+        require(written.has_value(), written ? "" : written.error());
+        const auto read = c.load(target);
+        const auto& records = read.state.overworld().block_entities;
+        require(records.size() == 1 && records.front().second.saved == box.saved, "every byte");
+
+        box.saved = Blob({std::byte{10}, std::byte{99}});
+        c.put(block, box);
+        const auto refused = c.save(c.temp.root / "damaged");
+        require(!refused && refused.error().contains("3 -60 5"), refused ? "no defaults in place of data" : refused.error());
+        require(!fs::exists(c.temp.root / "damaged.partial"), "nothing is left behind");
+        // A block that a player placed has no data yet.
+        box.saved = {};
+        c.put(block, box);
+        require(c.save(c.temp.root / "placed").has_value(), "the defaults of a placed block");
+    }
+}
 } // namespace
