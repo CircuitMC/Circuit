@@ -235,8 +235,12 @@ bool valid(const PlayerAvatar& p) {
         const auto bed = *p.sleeping_at;
         if (p.dimension != contracts::DimensionId::overworld || p.game_mode == 3 || p.living.dead ||
             p.portal.end_entry || p.portal.nether_entry || p.sleep_timer > 100 ||
-            !contracts::within_border(bed) || bed.y < -64 || bed.y >= 320 ||
-            p.position != contracts::Vec3{bed.x + .5, bed.y + .6875, bed.z + .5}) return false;
+            !contracts::within_border(bed) || bed.y < -64 || bed.y >= 320) return false;
+        // On 1.21.8 a rider sleeps where they left the vehicle, a few blocks
+        // from the pillow (creatures/bed_from_vehicle).
+        constexpr double nearby = 8;
+        if (!(std::abs(p.position.x - (bed.x + .5)) <= nearby && std::abs(p.position.y - (bed.y + .6875)) <= nearby &&
+              std::abs(p.position.z - (bed.z + .5)) <= nearby)) return false;
     } else if (p.sleep_timer && (p.sleep_timer < 100 || p.sleep_timer >= 110)) {
         return false;
     }

@@ -312,6 +312,11 @@ CIRCUIT_TEST("saved sleep progress and the short wake interval have a canonical 
             const auto got = world.recover();
             require(got && *got && (**got).checkpoint == c, got ? "sleep progress survived" : got.error());
         }
+        for (const auto& [x, fine] : {std::pair{-5.5, true}, {4.5, true}, {5.5, false}, {-12.5, false}}) {
+            auto other = a;
+            other.position.x = x;
+            require(gameplay::living::valid(other) == fine, "a sleeper lies in the bed or beside a vehicle near it");
+        }
         a.sleep_timer = 101;
         require(!gameplay::living::valid(a), "only wake progress can exceed 100");
         a.sleeping_at.reset();
