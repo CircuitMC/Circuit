@@ -5,6 +5,7 @@
 #include <circuit/contracts/command_storage.hpp>
 #include <circuit/contracts/ids.hpp>
 #include <circuit/contracts/score.hpp>
+#include <circuit/contracts/slot_read.hpp>
 #include <circuit/contracts/world_operation.hpp>
 #include <algorithm>
 #include <bit>
@@ -194,6 +195,8 @@ struct StoredPlacement {
     std::optional<ActorEffect> effect{};
     // Tag 303. The origin is stored in from, like the other leaves.
     std::optional<WorldOperation> operation{};
+    // Tag 317. The player slot that an item given to other entities is a copy of.
+    std::optional<SlotRead> read{};
     [[nodiscard]] bool valid_actors() const noexcept;
 
     // Preserve the original diagonal for endpoint loading checks.
@@ -234,6 +237,7 @@ struct StoredPlacement {
     }
     [[nodiscard]] bool valid(DimensionId level) const noexcept {
         if (effect && (!effect->valid() || actors.empty())) return false;
+        if (read && (!operation || !std::holds_alternative<SetActorItem>(*operation))) return false;
         if (operation && (!valid_operation(*operation) || !actors.empty() || loot || summon || fill || spawner ||
                           program || state || !within_border(from) || from.y < -30'000'000 || from.y > 30'000'000)) return false;
         if (!actors.empty() && (loot || summon || fill || spawner || program || state || !within_border(from) ||

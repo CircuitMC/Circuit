@@ -1039,6 +1039,8 @@ The border moves with real time, also while ticks are frozen, so replay tag 304 
 
 Replay tag 311 records a middle click that moves stacks: the player, the hotbar slot, the row slot that holds the item, the empty row slot that takes the old stack in creative mode (255 for none), then the stack and the old stack as the click saw them. The engine refuses it for a dead player and when a slot holds something else. It requires v15.
 
+Replay tags 315 to 317 guard slot writes that were computed before the tick. A read is a player, a slot and the stack that the planner saw. Tag 315 holds the fields of tag 10, a byte that is 1 when a read follows, and the read. It covers body slots, ender storage (75 to 101) and the extra equipment of protocol 772 (106 and 107). The engine refuses it for a dead player, except in ender storage, and when the slot of the read no longer holds the stack. Wear does not count as a change. Tag 316 is tag 89 with a read and tag 317 is tag 303 with a read behind the operation; the read names the slot that the stack is a copy of. All three require v15. Older logs keep tags 10, 89, 127, 198 and 303, whose writes are unconditional.
+
 In `level.dat` the border uses the `Border` fields of `Data`, with the remaining time of a movement. As on the official servers, a missing field has its default, a center beyond 29,999,984 is moved there, and a target without a time is ignored. A negative diameter, which stops the official servers, is refused.
 
 ## Anvil import and export

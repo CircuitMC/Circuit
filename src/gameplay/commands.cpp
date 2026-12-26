@@ -411,6 +411,7 @@ Plan plan(RuleContext& ctx, const contracts::ResolveLoot& c) {
 }
 
 Plan plan(RuleContext& ctx, const contracts::InsertItem& c) {
+    if (c.read && !detail::still_holds(ctx, *c.read)) return std::unexpected(ErrorCode::not_usable);
     if (auto ok = check_loaded(ctx, c.pos); !ok) return std::unexpected(ok.error());
     const auto* be = ctx.peek_block_entity(c.pos);
     const bool deck = be && ctx.bundle().rules->id == contracts::portal_rules && jukebox_matches(ctx.block(c.pos), *be);
@@ -2071,6 +2072,12 @@ Plan plan(RuleContext& ctx, const contracts::PlayerGive& c, const AvatarPoses* p
 }
 
 Plan plan(RuleContext& ctx, const contracts::SetPlayerSlot& c) {
+    if (c.guarded) {
+        const auto* inv = ctx.peek_player(c.player);
+        if (!inv || !inv->avatar || (c.read && !detail::still_holds(ctx, *c.read)) ||
+            (!c.ender && (inv->avatar->living.dead || inv->avatar->awaiting_credits)))
+            return std::unexpected(ErrorCode::not_usable);
+    }
     if (c.ender) {
         const auto* inv = ctx.peek_player(c.player);
         if (ctx.bundle().rules->id != contracts::portal_rules || c.extra || !inv ||
@@ -2907,6 +2914,13 @@ void player_death(RuleContext& ctx, contracts::PlayerKey key, PlayerAvatar& a) {
     at.y += 1.32;
     detail::plan_death(ctx, {key, at}).value()();
     plan(ctx, contracts::LoseExperience{key, a.position, !absorbed && a.game_mode != 3}).value()();
+}
+
+bool detail::still_holds(RuleContext& ctx, const contracts::SlotRead& read) {
+    const auto* inv = ctx.peek_player(read.player);
+    if (!inv || !contracts::owned_slot(read.slot)) return false;
+    return read.still(read.slot >= contracts::extra_equipment_first ? inv->extra_equipment[read.slot - contracts::extra_equipment_first]
+                    : read.slot >= contracts::ender_first ? inv->ender[read.slot - contracts::ender_first] : inv->slots[read.slot]);
 }
 
 bool apply_spawnpoint(RuleContext& ctx, const contracts::SetPlayerSpawn& spawn, contracts::DimensionId level) {
