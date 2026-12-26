@@ -4674,7 +4674,7 @@ private:
                     const auto type = text(passenger, "id").value_or("");
                     if (!identity || passenger.find("Passengers") ||
                         (!livestock::kind(type) && !hostile_living::kind(type) && !village::kind(type) &&
-                         !undead::kind(type) && !equipped::kind(type)))
+                         !undead::kind(type) && !equipped::kind(type) && !(!is_boat && fish::kind(type))))
                         return std::unexpected("unsupported boat passenger");
                     entries.push_back({&passenger, out.uuid});
                 }
