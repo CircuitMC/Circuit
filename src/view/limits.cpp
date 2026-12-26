@@ -39,9 +39,13 @@ constexpr std::size_t tick_payload = 24u << 20;
 // A structure from a file can alone be larger than that.
 constexpr std::size_t structure_payload = 40u << 20;
 static_assert(contracts::editor::Template::max_bytes + (8u << 20) <= structure_payload);
-// Component bytes sent in window contents per turn. A frame holds at most
-// 2 MiB, and random data takes tens of milliseconds per MiB to compress.
+// Component bytes sent in window contents at once, and how many of them a turn
+// makes good again. A frame holds at most 2 MiB, and random data takes tens of
+// milliseconds per MiB to compress. An opened chest with a shulker box of
+// enchanted tools in each slot has about 100 KiB. A client that asks for more
+// all the time gets 1.25 MiB per second and costs a few milliseconds per turn.
 constexpr std::size_t client_components = 1u << 20, shared_components = 2u << 20;
+constexpr std::size_t client_refill = 64u << 10, shared_refill = 128u << 10;
 // Stacks this small are sent at once. Even a full window of them is far
 // below the limits above.
 constexpr std::size_t small_components = 1u << 10;
@@ -170,7 +174,7 @@ bool Sessions::reserve_edit(const EditEditor& edit) {
 
 bool Sessions::may_show(Client& client, std::size_t bytes) {
     if (bytes <= small_components) return true;
-    // The first large stack of a turn always fits, so each one arrives.
+    // The first large stack after a pause always fits, so each one arrives.
     if ((client.shown && bytes > remaining(client.shown, client_components)) ||
         (shown_ && bytes > remaining(shown_, shared_components))) return false;
     client.shown += bytes;
@@ -267,14 +271,14 @@ bool Sessions::send_offers(ConnId id, Client& client, std::int32_t window, const
 void Sessions::end_turn() {
     for (auto& [_, client] : clients_) {
         client.turn_work = 0;
-        client.shown = 0;
+        client.shown -= std::min(client.shown, client_refill);
         // Whether the official count falls while the world is frozen has not
         // been recorded. It does here, so that a freeze does not end a slow
         // talk.
         if (client.chatter) --client.chatter;
     }
     turn_work_ = 0;
-    shown_ = 0;
+    shown_ -= std::min(shown_, shared_refill);
 }
 
 // Removing a player and its tickets cannot be refused. Keep the group in

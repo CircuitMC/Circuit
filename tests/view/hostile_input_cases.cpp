@@ -242,7 +242,8 @@ CIRCUIT_TEST("an inventory larger than one frame is delivered in parts") {
                 });
             };
             int ticks = 0;
-            for (; ticks < 20 && !(ticks && complete()); ++ticks) {
+            // 5.4 MB at 64 KiB a turn, after the first MiB.
+            for (; ticks < 100 && !(ticks && complete()); ++ticks) {
                 h.tick();
                 const auto packets = h.selected(kinds);
                 std::size_t bytes{};
@@ -254,6 +255,36 @@ CIRCUIT_TEST("an inventory larger than one frame is delivered in parts") {
             h.tick();
             require(h.selected(kinds).empty(), "and is not repeated");
         }
+    }
+}
+
+CIRCUIT_TEST("large stacks that are asked for again and again are sent at a steady rate") {
+    for (auto version : releases) {
+        Host h(version, portal_rules);
+        h.join();
+        h.tick();
+        const auto large = bulky(h.bundle.protocol, 900'000);
+        h.tick({SetPlayerSlot{player, 20, {items::stone, 1, 0, large}}});
+        const std::vector<int> kinds{h.packet("container_set_content"), h.packet("container_set_slot")};
+        Shown shown;
+        std::size_t bytes{};
+        const auto turn = [&] {
+            h.tick();
+            const auto packets = h.selected(kinds);
+            for (const auto& p : packets) bytes += p.size();
+            shown.read(h, packets, 0);
+        };
+        for (int i = 0; i < 60; ++i) {
+            // An impossible slot: everything is sent again.
+            h.input(h.play("container_click").varint(0).varint(0).i16(500).i8(0).varint(0).varint(0).varint(0).take());
+            turn();
+        }
+        require(bytes < (1u << 20) + 60 * (64u << 10) + 900'000, std::format("{} bytes in 60 turns", bytes));
+        for (int i = 0; i < 20; ++i) turn();
+        require(shown.slots.at(20).components == large, "the stack still arrives");
+        bytes = 0;
+        for (int i = 0; i < 20; ++i) turn();
+        require(!bytes && h.sessions.find(h.id), "and is not repeated");
     }
 }
 

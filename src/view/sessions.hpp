@@ -588,7 +588,7 @@ private:
         // client shows the bare item until a later turn sends them.
         std::set<int> postponed{};
         std::size_t turn_work{}; // decoding work since the last tick
-        std::size_t shown{};     // component bytes sent since then
+        std::size_t shown{};     // component bytes sent lately, see limits.cpp
         std::uint32_t chatter{}; // what recent chat and commands add up to
         std::map<int, contracts::ItemStack> hidden_slots{};
         std::size_t grid_resends{};
