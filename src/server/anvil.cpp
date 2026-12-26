@@ -4996,7 +4996,8 @@ public:
         return out;
     }
 
-    std::expected<ExportReport, std::string> run(const fs::path& target) {
+    std::expected<ExportReport, std::string> run(const fs::path& requested) {
+        const auto target = export_destination(requested);
         if (world_.default_game_mode && (*world_.default_game_mode > 3 || !bundle_.rules || bundle_.rules->id != contracts::portal_rules))
             return std::unexpected("Anvil default game mode requires v15 and a value from 0 to 3");
         if (!world_.bossbars.empty() && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
@@ -7094,6 +7095,15 @@ static std::expected<ExportReport, std::string> export_generator(
     if (preset.has_dimensions() && !options.write_dimensions)
         return std::unexpected("multi-dimension preset requires dimension export");
     return export_checked(state, bundle, target, options, std::move(experiment), &preset);
+}
+
+fs::path export_destination(fs::path requested) {
+    while (!requested.has_filename() || requested.filename() == ".") {
+        const auto parent = requested.parent_path();
+        if (parent.empty() || parent == requested) break;
+        requested = parent;
+    }
+    return requested;
 }
 
 std::expected<ExportReport, std::string> export_pack_world(

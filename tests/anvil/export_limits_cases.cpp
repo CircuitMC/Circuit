@@ -96,4 +96,24 @@ CIRCUIT_TEST("large uninterpreted block entity data survives Anvil and damaged d
         require(c.save(c.temp.root / "placed").has_value(), "the defaults of a placed block");
     }
 }
+
+CIRCUIT_TEST("an export destination may end with a separator") {
+    Case c("java-1.21.8");
+    for (const auto* name : {"plain", "slash/", "slashes//", "dot/.", "new/deeper/"}) {
+        const auto target = c.temp.root / name;
+        const auto written = c.save(target);
+        require(written.has_value(), written ? "" : std::format("{}: {}", name, written.error()));
+        require(fs::exists(target / "level.dat"), name);
+        require(!c.save(target), "it exists now");
+        require(fs::exists(target / "level.dat"), "a refusal leaves it alone");
+    }
+    std::size_t count = 0;
+    for (const auto& entry : fs::directory_iterator(c.temp.root)) {
+        require(!entry.path().filename().string().contains("partial"), "no staging directory stays");
+        ++count;
+    }
+    require(count == 5, "one directory each");
+    for (const auto& [given, expected] : {std::pair{"a/b/", "a/b"}, {"a/b", "a/b"}, {"a//", "a"}, {"/", "/"}, {".", "."}, {"./", "."}, {"a/./", "a"}})
+        require(anvil::export_destination(given) == expected, given);
+}
 } // namespace

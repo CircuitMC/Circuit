@@ -1696,8 +1696,9 @@ void World::advance() {
     }
 }
 
-void check_export_paths(const fs::path& world, const fs::path& target) {
+void check_export_paths(const fs::path& world, const fs::path& requested) {
     if (world.empty()) throw std::invalid_argument("export requires --world");
+    const auto target = server::anvil::export_destination(requested);
     disjoint(world, target);
     if (fs::exists(fs::symlink_status(target)) || fs::exists(fs::symlink_status(target.string() + ".partial")))
         throw std::invalid_argument("export destination or staging path already exists");
@@ -1732,7 +1733,7 @@ server::anvil::ExportReport World::export_to(const std::filesystem::path& target
         throw std::runtime_error("Anvil cannot preserve the experimental passive spawning mode");
     check_export_paths(config_.world, target);
     server::anvil::ExportOptions out;
-    out.level_name = config_.world.filename().string();
+    out.level_name = server::anvil::export_destination(config_.world).filename().string();
     out.seed = config_.seed;
     out.floor_y = config_.floor_y;
     out.flat_biome = config_.flat_biome;

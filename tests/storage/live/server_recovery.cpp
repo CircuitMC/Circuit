@@ -1190,9 +1190,12 @@ CIRCUIT_TEST("a fixed biome survives recovery, journal-only terrain, a second sa
         }
         const auto target = temp.path / "export";
         {
-            World existing(c, data, World::Open::existing);
+            // Both directories as a shell completes them, with a separator.
+            auto completed = c;
+            completed.world /= "";
+            World existing(completed, data, World::Open::existing);
             require(existing.flat_biome() == c.flat_biome, "second checkpoint");
-            existing.export_to(target);
+            existing.export_to(target / "");
         }
         changed.world = temp.path / "refused";
         bool refused = false;
@@ -1201,6 +1204,7 @@ CIRCUIT_TEST("a fixed biome survives recovery, journal-only terrain, a second sa
         bare.world = temp.path / "import";
         const auto report = app::import_from(bare, data, target, false);
         require(report.flat_layers == c.flat_layers && report.flat_biome == c.flat_biome, "read the exported generator");
+        require(report.level_name == c.world.filename().string(), "the level has the name of its directory");
         World reader(bare, data, World::Open::existing);
         require(reader.flat_biome() == c.flat_biome, "imported without explicit configuration");
     }
