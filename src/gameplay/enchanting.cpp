@@ -79,7 +79,8 @@ std::int32_t bookshelves(RuleContext& ctx, const GameData& data, BlockPos table)
 // bookshelves for the third.
 std::int32_t offer_cost(LevelRandom& r, int slot, std::int32_t shelves) {
     const auto b = std::min(shelves, 15);
-    const auto base = r.next_int(8) + 1 + (b >> 1) + r.next_int(b + 1);
+    const auto low = r.next_int(8);
+    const auto base = low + 1 + (b >> 1) + r.next_int(b + 1);
     if (slot == 0) return std::max(base / 3, 1);
     if (slot == 1) return base * 2 / 3 + 1;
     return std::max(base, b * 2);
@@ -105,8 +106,10 @@ Levels selected(const GameData& data, Random& r, const ItemStack& item, std::int
                 std::span<const GameData::TableEnchantment> options) {
     Levels out;
     if (ench <= 0) return out;
-    cost += 1 + r.next_int(ench / 4 + 1) + r.next_int(ench / 4 + 1);
-    const float spread = (r.next_float() + r.next_float() - 1.0f) * 0.15f;
+    cost += 1 + r.next_int(ench / 4 + 1);
+    cost += r.next_int(ench / 4 + 1);
+    const float first = r.next_float();
+    const float spread = (first + r.next_float() - 1.0f) * 0.15f;
     const float varied = static_cast<float>(cost) + static_cast<float>(cost) * spread;
     cost = static_cast<std::int32_t>(std::clamp(std::floor(varied + 0.5f), 1.0f, 2147483520.0f));
     struct Candidate {

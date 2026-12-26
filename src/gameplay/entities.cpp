@@ -1013,8 +1013,12 @@ void run_orb(RuleContext& ctx, EntityId id, Entity& e) {
     // in single precision.
     if (const auto cell = contracts::block_of(p); ctx.world().contains_y(cell.y) && is_lava(ctx.block(cell))) {
         auto r = detail::own_random(e);
-        const float dx = (r.next_float() - r.next_float()) * 0.2f;
-        const float dz = (r.next_float() - r.next_float()) * 0.2f;
+        const auto sideways = [&r] {
+            const float first = r.next_float();
+            return (first - r.next_float()) * 0.2f;
+        };
+        const float dx = sideways();
+        const float dz = sideways();
         v = {static_cast<double>(dx), static_cast<double>(0.2f), static_cast<double>(dz)};
         detail::keep_random(e, r);
     }
