@@ -2220,7 +2220,8 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             const auto flags = static_cast<std::uint8_t>((e.wall().fire > 0 && e.tick_count > 1 ? 1 : 0) |
                                                         (d.invisible ? 32 : 0) | (d.glowing ? 64 : 0));
             const bool spawn = !c.visible;
-            if (!spawn && flags == c.coat && c.stack == d.item && c.value == d.rotation) return;
+            // A filled map can move to another cell without changing its metadata.
+            if (!spawn && c.position == e.position && flags == c.coat && c.stack == d.item && c.value == d.rotation) return;
             if (!c.number) c.number = number_for(observer,target);
             std::optional<server::WireStack> stack;
             if (spawn ? !d.item.empty() : c.stack != d.item) {

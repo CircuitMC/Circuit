@@ -1693,3 +1693,30 @@ CIRCUIT_TEST("item display replacements reach existing viewers including the emp
         }
     }
 }
+
+CIRCUIT_TEST("a tracked map frame follows its attachment site within a column") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        AnimalView s(bundle);
+        auto& frame = s.scene.entities.emplace_back(EntityKind::item_frame);
+        frame.id = first;
+        frame.uuid = saved;
+        auto& wall = frame.wall().object;
+        wall.cell = {2, 0, 1};
+        wall.face = Direction::south;
+        wall.item = {items::filled_map, 1};
+        frame.position = wall.center(false);
+        s.view.announce(world, frame, s.c.out, false);
+        const auto sites = [&] {
+            std::vector<BlockPos> result;
+            s.view.map_frames([&](auto, auto, BlockPos at, auto, const auto&) { result.push_back(at); });
+            return result;
+        };
+        require(sites() == std::vector<BlockPos>(2, wall.cell), "initial map site for both viewers");
+        wall.cell.x += 3;
+        frame.position = wall.center(false);
+        s.scene.changed({first});
+        s.view.publish(s.scene, s.c.out);
+        require(sites() == std::vector<BlockPos>(2, wall.cell), "unchanged map follows its new anchor");
+    }
+}
