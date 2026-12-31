@@ -333,7 +333,7 @@ private:
                                                                    std::string_view refused = {});
     Status sync_segment();
     std::string finish_preparation();
-    Status write_manifest(const Manifest& m) const;
+    Status write_manifest(const Manifest& m, const LiveWriter* live = nullptr) const;
     std::expected<std::optional<Manifest>, std::string> read_manifest() const;
     using Columns = std::shared_ptr<const std::map<contracts::ChunkKey, std::string>>;
     struct Generation {

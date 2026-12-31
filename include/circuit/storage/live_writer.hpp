@@ -29,9 +29,9 @@ public:
     [[nodiscard]] bool framed() const { return framed_; }
     // Every completed tick through this one survives a power loss.
     [[nodiscard]] std::uint64_t durable() const { return durable_; }
-    // Waits for a running log sync. Required before the directory is used
-    // directly, because a sync must never follow one that failed.
-    Status settle_log();
+    // Wait before using the directory directly. With wait=false, only
+    // report a finished sync (also while the world is paused).
+    Status settle_log(bool wait = true);
     struct Result {
         Status status;
         std::string warning;

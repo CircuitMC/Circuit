@@ -211,7 +211,7 @@ Status WorldDirectory::acquire() {
     return {};
 }
 
-Status WorldDirectory::write_manifest(const Manifest& m) const {
+Status WorldDirectory::write_manifest(const Manifest& m, const LiveWriter* live) const {
     std::string text = std::format("circuit-world {}\nbundle {}\nrules {}\ncheckpoint {} {}\n",
                                    m.checkpoint.starts_with("gen-") ? 2 : 1, bundle_id_, rules_id_, m.checkpoint, m.checkpoint_sha);
     if (!m.previous.empty()) text += std::format("previous {} {}\n", m.previous, m.previous_sha);
@@ -227,6 +227,9 @@ Status WorldDirectory::write_manifest(const Manifest& m) const {
     }
     const auto tmp = root_ / "manifest.tmp";
     if (auto ok = fs_.write_file(tmp, bytes_of(text)); !ok) return ok;
+    // The temporary file's sync can take long enough for a mirrored
+    // append or a background log sync to have failed in the meantime.
+    if (live && live->log_failed_) return std::unexpected("log failed while saving");
     if (auto ok = fs_.rename(tmp, root_ / manifest_file); !ok) return ok;
     return fs_.sync_directory(root_);
 }
@@ -1059,7 +1062,7 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
     if (auto ok = fs_.sync_directory(root_); !ok) return ok;
     // A log that failed since then can lack what the old one still holds.
     if (live && live->log_failed_) return std::unexpected("log failed while saving");
-    if (auto ok = write_manifest(next); !ok) {
+    if (auto ok = write_manifest(next, live); !ok) {
         broken_ = true;
         segment_.clear();
         return ok;

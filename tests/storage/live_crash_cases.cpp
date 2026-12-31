@@ -209,6 +209,38 @@ CIRCUIT_TEST("a manifest never names a log that failed before it was written") {
     }
 }
 
+CIRCUIT_TEST("a helper sync failure during the manifest write keeps the old log authoritative") {
+    struct Paused : MemoryFilesystem {
+        bool pause{};
+        std::binary_semaphore writing{0}, release{0};
+        Status write_file(const Path& file, std::span<const std::byte> bytes) override {
+            if (pause && file.filename() == "manifest.tmp") {
+                writing.release();
+                if (!release.try_acquire_for(60s)) throw std::runtime_error("the publisher did not resume");
+            }
+            return MemoryFilesystem::write_file(file, bytes);
+        }
+    } disk;
+    const auto id = versions[1];
+    auto dir = open_world(disk, id);
+    dir.checkpoint_columns(state(id, 0)).value();
+    LiveWriter writer(dir, 2);
+    writer.append(input(1), true).value();
+    const auto before = disk.read_file(root / "manifest").value();
+    disk.pause = true;
+    writer.start([id] { return state(id, 1); }).value();
+    require(disk.writing.try_acquire_for(60s), "writing the temporary manifest");
+    // Two appends, then the helper syncs first the old and then the new log.
+    disk.fail_sync_once(disk.operations() + 3);
+    writer.append(input(2), false).value();
+    const auto synced = writer.settle_log();
+    disk.release.release();
+    require(!synced && synced.error().contains("sync error"), "the helper reports the failed successor");
+    require(!writer.poll(60s).value().status && !dir.logging(), "the publication stops");
+    require(disk.read_file(root / "manifest").value() == before && reopened(disk.crashed(), id, 2) == 2,
+            "no rename after a known failure");
+}
+
 CIRCUIT_TEST("a save and an early write let go of the snapshot before they need the disk") {
     const auto id = versions[1];
     Steps disk;
@@ -340,6 +372,23 @@ CIRCUIT_TEST("syncs beside the ticks never leave more finished ticks at risk tha
         writer.settle_log().value();
         require(reopened(disk.killed(), id, interval) == now, "all of it");
     }
+}
+
+CIRCUIT_TEST("a paused owner can observe a failed log sync without appending or retrying") {
+    SlowDisk disk;
+    const auto id = versions[0];
+    auto dir = open_world(disk, id);
+    dir.checkpoint_columns(state(id, 0)).value();
+    LiveWriter writer(dir, 2);
+    disk.fail = true;
+    writer.append(input(1), false).value();
+    const auto deadline = std::chrono::steady_clock::now() + 10s;
+    Status status;
+    while ((status = writer.settle_log(false)) && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::sleep_for(1ms);
+    require(!status && status.error().contains("sync error"), "polling reports the original error");
+    require(!dir.logging() && !dir.checkpoint_columns(state(id, 1)) && disk.syncs == 1,
+            "even a direct shutdown save cannot retry the failed sync");
 }
 
 CIRCUIT_TEST("a slow log sync holds a tick only when the interval is used up") {

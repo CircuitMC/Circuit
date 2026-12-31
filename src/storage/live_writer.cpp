@@ -75,13 +75,23 @@ Status LiveWriter::collect_sync(bool wait) {
     if (!syncing_ || (!wait && syncing_->second.wait_for(std::chrono::seconds(0)) != std::future_status::ready)) return {};
     auto [tick, result] = std::move(*syncing_);
     syncing_.reset();
-    auto status = result.get();
+    Status status;
+    try {
+        status = result.get();
+    } catch (const std::exception& e) {
+        status = std::unexpected(e.what());
+    }
     if (status) durable_ = std::max(durable_, tick);
+    else if (!busy()) {
+        // During a save only poll() may retire the directory's cursor.
+        dir_.broken_ = true;
+        dir_.segment_.clear();
+    }
     return status;
 }
 
-Status LiveWriter::settle_log() try {
-    auto status = collect_sync(true);
+Status LiveWriter::settle_log(bool wait) try {
+    auto status = collect_sync(wait);
     if (!status) failed_ = true;
     else if (failed_) return std::unexpected("world writer stopped");
     return status;
@@ -223,7 +233,7 @@ Status LiveWriter::append(const contracts::TickInput& input, bool sync, bool pre
         // on a disk where one follows the other.
         const bool collect = tick - durable_ < interval_ && busy() &&
                              save_.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
-        if (!syncing_ && !collect && tick - durable_ >= (interval_ + 1) / 2) begin_sync(tick);
+        if (!syncing_ && !collect && tick - durable_ >= interval_ - interval_ / 2) begin_sync(tick);
         // Only when that sync covered too little, or there was none.
         if (tick - durable_ >= interval_) return collect_sync(true);
         return {};

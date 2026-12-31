@@ -281,7 +281,9 @@ Startup refuses the history without changing a file when any of the following ap
 
 These checks cannot distinguish a torn last ordinary record from corruption with the same bytes, or prove when a zeroed sector was lost if no later record establishes the bound. The note and retained log allow inspection in those cases.
 
-After a failed log sync the server never appends to that segment again. The kernel can discard the affected data and report the next sync as successful. The server stops, and the next start saves the recovered state as a new generation.
+The helper credits only the records present when the owner requested its sync. A later append can overlap the call without gaining a durability guarantee. A sync requested at tick 10, for example, can let tick 20 run with ticks 11 through 20 still at risk. If that sync is still running at tick 20, the simulation waits before executing the tick. Polling also collects a failure while the clock is paused. Shutdown waits for publication and the outstanding sync before it writes the final checkpoint.
+
+A failed log sync ends the writer. An append already in progress can finish. The server stops admitting ticks once it observes the error and never retries the sync, since the kernel can discard the affected data and report the next sync as successful. The publisher checks for log failure before writing the temporary manifest and again before rename. A failure during or after rename can leave either history authoritative. The next start saves the recovered state as a new generation.
 
 Until manifest replacement the old manifest remains authoritative. A failed rename or final directory sync can leave either manifest visible. Both histories stay on disk. The server stops with the error, and the next start replays the log. If the encoder also rejects the replayed state, startup fails without changing the manifest or the log. Keep the directory and start it with a build that can save the state.
 
@@ -484,7 +486,7 @@ With the v15 player rules the death screen survives a disconnect. The player his
 
 ## Failure handling
 
-A failed log write or required sync stops admission before running that input. The serving loop reports a failed publication, including a full disk or allocation failure, and exits unsuccessfully. It never retries a failed sync to claim durability. The next start recovers before opening a new log. Early preparation is advisory. Its failure is reported separately and the actual save validates or rewrites its files.
+A failed log write or synchronous barrier stops admission before running that input. A background sync can fail after ticks have run within the interval. The serving loop reports a failed publication, including a full disk or allocation failure, and exits unsuccessfully. It never retries a failed sync to claim durability. The next start recovers before opening a new log. Early preparation is advisory. Its failure is reported separately and the actual save validates or rewrites its files.
 
 ## Checkpoint format
 

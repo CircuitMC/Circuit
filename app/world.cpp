@@ -1560,7 +1560,11 @@ void World::saved(storage::LiveWriter::Result result) {
 }
 
 bool World::poll_save() {
-    if (!writer_ || !writer_->busy()) return true;
+    if (!writer_) return true;
+    if (!writer_->busy()) {
+        require(writer_->settle_log(false));
+        return true;
+    }
     auto result = writer_->poll();
     if (!result) return false;
     saved(std::move(*result));
