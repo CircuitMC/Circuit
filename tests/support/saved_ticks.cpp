@@ -119,6 +119,7 @@ public:
     const StructureProgram* structure_program(DimensionId level) const override { return engine_->structure_program(level); }
     const StructureOrigins& structure_origins(DimensionId level) const override { return engine_->structure_origins(level); }
     std::optional<ColumnSnapshot> column(ChunkKey key) const override { return engine_->column(key); }
+    std::optional<ColumnSnapshot> column_light(ChunkKey key) const override { return engine_->column_light(key); }
     std::optional<std::uint32_t> generation(ChunkKey key) const override { return engine_->generation(key); }
     std::optional<Motion> piston_motion_at_start(DimensionId level, BlockPos pos) const override {
         return engine_->piston_motion_at_start(level, pos);
@@ -143,6 +144,9 @@ public:
     std::optional<Entity> appearance(DimensionId level, EntityId id) const override { return engine_->appearance(level, id); }
     std::optional<Entity> entity(DimensionId level, EntityId id) const override { return engine_->entity(level, id); }
     std::pair<std::uint8_t, std::uint8_t> light(DimensionId level, BlockPos pos) const override { return engine_->light(level, pos); }
+    std::optional<std::vector<const Entity*>> entities_near(DimensionId level, BlockPos center, std::uint8_t radius) const override {
+        return engine_->entities_near(level, center, radius);
+    }
     bool visit_loaded_entities(DimensionId level, const std::function<void(const Entity&)>& visit) const override {
         return engine_->visit_loaded_entities(level, visit);
     }
