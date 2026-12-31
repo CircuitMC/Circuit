@@ -121,6 +121,39 @@ CIRCUIT_TEST("navigation above the saved trip range permits successful and faile
     }
 }
 
+CIRCUIT_TEST("navigation rechecks a villager's way through a door across a column boundary") {
+    using blocks::DoorKind;
+    struct Hall : Field {
+        using Field::Field;
+        int missing{-1};
+        BlockState load_block(BlockPos p) override {
+            if (chunk_of(p).x == missing) return BlockState::unloaded_sentinel();
+            return Field::load_block(p);
+        }
+    };
+    for (auto game : games) for (bool child : {false, true}) {
+        Hall hall(game);
+        Entity villager{EntityKind::villager};
+        const BlockPos start{15, 64, 4}, goal{19, 64, 4};
+        for (int x = start.x; x <= goal.x; ++x) hall.blocks[{x, 63, 4}] = blocks::stone();
+        const auto door = [&](DoorKind kind) {
+            for (int y : {64, 65}) hall.blocks[{16, y, 4}] = blocks::door(kind, Direction::east, y == 65);
+        };
+        const auto reachable = [&] { return can_approach(hall, villager, start, goal, child); };
+        door(DoorKind::oak);
+        require(reachable(), "through a wooden door");
+        hall.missing = 1;
+        require(!reachable(), "the doorway is no longer loaded");
+        hall.missing = 0;
+        require(!reachable(), "no first cell in an unloaded starting column");
+        hall.missing = -1;
+        door(DoorKind::iron);
+        require(!reachable(), "iron blocks the only way");
+        door(DoorKind::copper);
+        require(reachable(), "the copper door opens by hand");
+    }
+}
+
 CIRCUIT_TEST("navigation ends on entering bed and on the first turn of an already sleeping villager") {
     for (auto game : games) {
         const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);

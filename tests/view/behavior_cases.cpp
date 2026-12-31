@@ -190,6 +190,44 @@ struct Field : Scene {
     }
 };
 
+// Replay the bed corridors within earshot. Navigation records passage only.
+// Also check Circuit's two-half update and the sound from blocks/hearing.
+CIRCUIT_TEST("a villager on its way home after a restore opens both door halves with one sound") {
+    constexpr BlockPos corner{0, 0, 3}, lower{7, 1, 4}, upper{7, 2, 4};
+    for (auto version : releases) for (bool copper : {false, true}) {
+        Field h(version);
+        const auto& stage = script().stages.at(copper ? "doors/copper_closed/bed" : "doors/oak_closed_west/bed");
+        const auto& walker = script().bodies.at(copper ? "villager_baby" : "villager");
+        h.tick({SetDayTime{13000}, SetGameRule{"mobGriefing", 0}, ticket(100, {}, 1)});
+        std::vector<CommandBody> build;
+        for (const auto& text : stage.build) h.edit(build, shifted(text, corner));
+        h.tick(std::move(build));
+        const auto bottom = h.engine->block(level, lower).value(), top = h.engine->block(level, upper).value();
+        require(bottom.is(BlockType::door) && top.is(BlockType::door) && !bottom.flag() && !top.flag(), "closed at dusk");
+        const auto p = stage.from;
+        const auto id = h.summon(walker.kind, {corner.x + p.x, corner.y + p.y, corner.z + p.z}, placed(walker.data, corner));
+        require(id.value, "summon the resident");
+        bool restored{}, opened{}, passed{};
+        int heard{};
+        for (int tick = 0; tick < 1200 && !passed; ++tick) {
+            h.tick();
+            heard += h.look().heard(copper ? "minecraft:block.copper_door.open" : "minecraft:block.wooden_door.open");
+            const auto actor = h.engine->entity(level, id).value();
+            if (!restored && actor.position.x > 3.5 && actor.ground_roam()) {
+                h.rewrite([](WorldDump&) {});
+                restored = true;
+            }
+            if (!opened && h.engine->block(level, lower).value().flag()) {
+                require(restored && h.engine->block(level, lower).value() == bottom.with_flag(true) &&
+                        h.engine->block(level, upper).value() == top.with_flag(true), "only the open bits change");
+                opened = true;
+            }
+            passed = actor.position.x > 8.3;
+        }
+        require(passed && opened && heard == 1, "through the door with one opening sound for the spectator");
+    }
+}
+
 // Each try has a world of its own, so that no other one can change it.
 Trip walk(const char* version, const Try& t, const Stage* custom = nullptr) {
     constexpr BlockPos corner{48, 64, 48};
@@ -240,6 +278,28 @@ Trip walk(const char* version, const Try& t, const Stage* custom = nullptr) {
     return trip;
 }
 
+const Try& recorded_trial(const std::string& course) {
+    const auto prefix = "try " + course + " ";
+    const auto trial = std::ranges::find_if(script().tries, [&](const Try& t) { return t.line.starts_with(prefix); });
+    require(trial != script().tries.end(), "no course for " + course);
+    return *trial;
+}
+
+// Keep these short crossings in every run, independently of the one-in-forty
+// sample. The door along the wall tests the route without requiring a break.
+CIRCUIT_TEST("recorded door routes for breakers and piglins and the vindicator's trapdoor gap") {
+    for (const std::string course : {"doors/oak_along_closed zombie_breaker", "doors/oak_along_closed husk_breaker",
+                                     "doors/oak_closed_west piglin", "doors/copper_closed piglin_brute",
+                                     "shapes/gap_1_trapdoor_open/11 vindicator"}) {
+        const auto& trial = recorded_trial(course);
+        for (auto version : releases) {
+            const auto trip = walk(version, trial);
+            const auto& expected = trial.answer[std::string_view(version).ends_with("8")];
+            require(trip.answer == expected, std::format("{} {} recorded {}, here {}{}", version, course, expected, trip.answer, trip.note));
+        }
+    }
+}
+
 // The copies have different random draws. Ask the same question as the
 // probe (arrival, fall, or route), and require an observed outcome.
 void ways(const std::string& version) {
@@ -258,13 +318,7 @@ void ways(const std::string& version) {
             t.question = "far";
             t.a = 9.4;
             t.ticks = 160;
-        } else {
-            const auto found = std::ranges::find_if(script().tries, [&](const Try& entry) {
-                return entry.line.starts_with("try " + name + " ");
-            });
-            require(found != script().tries.end(), "no course for " + name);
-            t = *found;
-        }
+        } else t = recorded_trial(name);
         const auto trip = walk(("java-" + version).c_str(), t, snow.build.empty() ? nullptr : &snow);
         require(trip.answer != "missing", name + trip.note);
         const auto* copies = value.find("copies");

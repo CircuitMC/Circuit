@@ -221,7 +221,8 @@ bool can_approach(RuleContext& ctx, const Entity& e, BlockPos start, BlockPos go
     };
     if (near(start)) return true;
     const auto body = path_body(ctx, e, {child ? .3f : .6f, child ? .975f : 1.95f, 0.f, 48.});
-    return near(find_way(ctx, body, start, goal).cells.back());
+    const auto way = find_way(ctx, body, start, goal);
+    return !way.cells.empty() && near(way.cells.back());
 }
 
 bool steer_ground(RuleContext& ctx, Entity& e, GroundWalker profile, BlockPos goal,
