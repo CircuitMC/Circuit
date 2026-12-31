@@ -41,6 +41,29 @@ The recipe counts include the manual root. Only the newer pack uses
 three advancements. Baby flags and multi-victim arrows each affect two.
 Each remaining gap affects one, with two gaps in `bred_all_animals`.
 
+## Statistics
+
+The [gameplay cases](../tests/progress/statistic_event_cases.cpp) exercise
+one or more producers in every category. These are the paths to inspect
+when comparing an action with a new recording.
+
+| Category | Circuit events | Gameplay files |
+| --- | --- | --- |
+| `mined` | Successful survival harvest with an appropriate tool | `commands.cpp` |
+| `crafted` | Take the output of the player grid, crafting table or furnace | `menus.cpp` |
+| `used` | Tool and weapon use, shots, consumed stacks, map filling and banner pins | `commands.cpp`, `combat.cpp`, `cartography.cpp` and item handlers |
+| `broken` | Tool, weapon, rod or armor expends its last durability point on a supported path | `commands.cpp`, `player.cpp`, `bow.cpp`, `crossbow.cpp`, `fishing.cpp` |
+| `picked_up` | Quantity taken from an item entity | `commands.cpp` |
+| `dropped` | Quantity in an intentional throw | `drops.cpp` |
+| `killed` | Credited creature death by type | `statistics.hpp`, `cow_breeding.cpp`, `damage_command.cpp` |
+| `killed_by` | Lethal hit with a known source type | `player.cpp` |
+| `custom` | Clocks, damage, movement, mounts, interactions, trades, sleep, raids, deaths and other named actions | `statistics.hpp`, `player.cpp` and individual actions |
+
+The [registry and persistence cases](../tests/progress/recorded_progress_cases.cpp)
+check all 75 custom IDs on protocol 769 and 76 on 772, including explicit
+zero values. The player stores resource names. Only the statistics reply
+uses the version's numeric IDs. An unchanged second request has zero entries.
+
 ## Needs a recording
 
 Run the following scenes separately on **both** official versions, with a fresh
@@ -101,6 +124,12 @@ which actions increment them.
 * Breed cows and cats, catch a fish, trade, begin and win a raid. Compare
   melee, projectile and indirect deaths for a player and a pig, including
   absorption, resistance, a blocked hit and a totem rescue.
+* On Normal difficulty, deal 5 generic damage to a player. On successive
+  ticks summon a stationary pig two blocks ahead, kill it with 50 player
+  attack damage, summon a second pig three blocks ahead and run
+  `damage @s 100 minecraft:mob_attack by @e[type=pig,sort=furthest,limit=1]`.
+  Save command replies, target UUIDs, health and `killed_by`. Repeat with
+  25 ticks before the last command.
 * Walk, sprint, crouch, swim, climb, fall, glide and ride in straight runs
   of ten blocks, then in sub-block steps. Include a happy ghast on 772.
   Record a jump, bed entry, interrupted sleep, death screen, respawn,
