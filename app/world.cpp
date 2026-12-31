@@ -1864,6 +1864,8 @@ World::FrozenBatch World::frozen_batch() const {
 bool World::can_tick_frozen_players() const {
     return config_.player_rules && bundle_.rules->id == portal_rules && !prepared_ && !stopped_ && !deferred_ &&
            (!committed_ || baseline_) && pending_commands() < command_capacity / 2 &&
+           // Their turns must not pile up behind activation_waits().
+           !(writer_ && writer_->busy() && !writer_->framed()) &&
            frozen_batch() != FrozenBatch::defer;
 }
 
