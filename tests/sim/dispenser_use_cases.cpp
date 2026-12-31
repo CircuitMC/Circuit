@@ -615,6 +615,29 @@ CIRCUIT_TEST("a dispenser attaches a chest of the animal's width only to a tame 
     }
 }
 
+CIRCUIT_TEST("dispensed saddles and harnesses occupy separate mount slots across a restart") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool flying : {false, true}) {
+        Rack rack(version, surface);
+        if (flying && rack.bundle.protocol == 769) continue;
+        SpawnGroundMob mount{.species = flying ? GroundSpecies::happy_ghast : GroundSpecies::horse,
+                             .position = {flying ? 9.25 : 7.5, 10., 6.5}, .health = flying ? 20.f : 53.f,
+                             .no_ai = true, .no_gravity = true};
+        auto& profile = mount.equipment.emplace(EquipmentProfile::initial(mount.species));
+        if (!flying) std::get<MountData>(profile.data).tame = true;
+        const auto before = rack.step({mount});
+        const ItemStack piece{flying ? items::blue_harness : items::saddle, 1};
+        const auto world = run(rack, blocks::air(), piece);
+        require(world.overworld().entities.size() == 1 && slot(world, 0).empty(), "one debit without ejection");
+        rack.open(world);
+        const auto after = rack.step();
+        const auto& body = after.overworld().entities.front();
+        const auto& worn = body.mob().equipped().profile;
+        require(body.id == before.overworld().entities.front().id &&
+                worn.at(flying ? GearSlot::body : GearSlot::saddle) == piece &&
+                worn.at(flying ? GearSlot::saddle : GearSlot::body).empty(), "only the matching slot changed");
+    }
+}
+
 CIRCUIT_TEST("dispenser saddles a grown strider once in the versioned equipment slot") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool baby : {false, true}) {
         Rack rack(version, surface);
