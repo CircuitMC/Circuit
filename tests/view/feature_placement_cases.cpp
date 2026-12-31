@@ -428,6 +428,51 @@ std::string at_feature(int xz, int y) {
         R"(,"y_spread":0},{"type":"minecraft:biome"}])";
 }
 
+CIRCUIT_TEST("leaf distance cannot cross a rejected leaf in the neighbouring stone") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        Features pack;
+        slab(pack);
+        pack.place(9, "isolated_oak", R"({"type":"minecraft:tree","config":{
+            "trunk_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_log"}},
+            "dirt_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:dirt"}},
+            "foliage_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_leaves"}},
+            "trunk_placer":{"type":"minecraft:straight_trunk_placer","base_height":4,"height_rand_a":2,"height_rand_b":0},
+            "foliage_placer":{"type":"minecraft:blob_foliage_placer","height":3,"offset":0,"radius":2},
+            "minimum_size":{"type":"minecraft:two_layers_feature_size","limit":1,"lower_size":0,"upper_size":1},
+            "ignore_vines":true,"force_dirt":false,"decorators":[]}})",
+            R"([{"type":"minecraft:fixed_placement","positions":[[0,34,0]]},{"type":"minecraft:biome"}])");
+        const auto place = [&](std::string id, std::string block, int x) {
+            pack.place(9, id, R"({"type":"minecraft:simple_block","config":{"to_place":{
+                "type":"minecraft:simple_state_provider","state":{"Name":"minecraft:)" + block + R"("}}}})",
+                R"([{"type":"minecraft:fixed_placement","positions":[[)" + std::to_string(x) + ",26,8]]}]");
+        };
+        place("clear", "air", 15);
+        place("west", "oak_leaves", 15);
+        place("east", "oak_leaves", 16);
+        place("wood", "oak_log", 17);
+        pack.finish();
+        pack.save();
+        const auto files = data::DataPacks::load(b, {{}, {pack.root}}, {}).value();
+        const auto previous = server::read_spatial_preset(b, files, "lab:hollow", 41, true,
+            gameplay::ClimateTies::column, false, server::GeneratorRevision::revised).value();
+        const auto old = previous->palette()[previous->column({})[cell(15, 26, 8)]];
+        const auto saved = gameplay::registry::properties(*gameplay::physics::registry_state_of(old));
+        require(std::ranges::contains(saved, gameplay::registry::Property{"distance", "2"}), "revision 2 columns stay reproducible");
+        for (bool reverse : {false, true}) {
+            const auto terrain = server::read_spatial_preset(b, files, "lab:hollow", 41, true,
+                gameplay::ClimateTies::column, false, server::GeneratorRevision::latest).value();
+            const auto at = [&](int x) { return terrain->palette()[terrain->column({x / 16, 0})[cell(x, 26, 8)]]; };
+            if (reverse) (void)at(16);
+            const auto leaf = at(15);
+            require(name(leaf) == "oak_leaves" && name(at(16)) == "stone" && name(at(17)) == "oak_log",
+                    "the log is separated by stone");
+            const auto props = gameplay::registry::properties(*gameplay::physics::registry_state_of(leaf));
+            require(std::ranges::contains(props, gameplay::registry::Property{"distance", "7"}), "unsupported leaf");
+        }
+    }
+}
+
 CIRCUIT_TEST("End spike ring sizes use a separate shuffle and place exactly one crystal per center") {
     constexpr std::array<Chunk, 10> centers{{
         {42, 0}, {33, 24}, {12, 39}, {-13, 39}, {-34, 24}, {-42, -1}, {-34, -25}, {-13, -40}, {12, -40}, {33, -25}
