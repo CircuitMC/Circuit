@@ -42,8 +42,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     listener.motd = config.motd;
     if (config.enable_query) {
         listener.query_port = config.query_port;
-        const auto label = config.world.lexically_normal().filename().string();
-        if (!label.empty() && label != "." && label != "..") listener.query_map = label;
+        listener.query_map = config.query_map();
     }
     listener.status = config.status;
     listener.rate_limit = static_cast<std::uint32_t>(config.rate_limit);

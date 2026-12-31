@@ -105,6 +105,15 @@ CIRCUIT_TEST("a server properties file sets the server directory, the world belo
     require(fails([&] { (void)app::parse_config("white-list=false\nwhite-list=true\n", c); }), "but only once");
 }
 
+CIRCUIT_TEST("Query uses the last world directory even with a trailing separator") {
+    const Directory at;
+    at.put("enable-query=true\nlevel-name=places/survival/\n");
+    const auto c = app::PropertiesFile(at.file()).config();
+    require(c.enable_query && c.query_map() == "survival", "level-name");
+    require(app::parse_config("world-directory=other/Valley/.\n", c).query_map() == "Valley", "world override");
+    require(app::Config{}.query_map() == "world", "no world directory");
+}
+
 CIRCUIT_TEST("a new hardcore world is one from its first checkpoint") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const Directory at;
