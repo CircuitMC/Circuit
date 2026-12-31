@@ -572,6 +572,8 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         }
     }
     constexpr auto section_volume = 16 * 16 * 16;
+    std::optional<ChunkKey> last_column;
+    bool skip_column = false;
     protocol::Writer packet;
     for (const auto& change : blocks) {
         if (!projects(change.level)) continue;
@@ -579,6 +581,16 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         if (prefix_) {
             const auto sent = prefix_->blocks.find(at);
             if (sent != prefix_->blocks.end() && sent->second.state == change.state) continue;
+        }
+        // Newly delivered chunks already contain their final state. Leave
+        // deferred grazing and the grouping threshold for other chunks alone.
+        if (blocks.size() >= section_volume && bites.empty()) {
+            const ChunkKey column{change.level, chunk_of(change.pos)};
+            if (last_column != column) {
+                last_column = column;
+                skip_column = old(column).empty();
+            }
+            if (skip_column) continue;
         }
         if (spawners && gameplay::editor_cell::kind(change.state) != gameplay::editor_cell::Kind::none) editors[at] = false;
         if (spawners && gameplay::brushable(change.state)) excavations[at] = false;
