@@ -194,5 +194,70 @@ CIRCUIT_TEST("server properties describe a new world and leave a saved one alone
     normal.create_world(chosen);
     require(chosen.seed == 7 && chosen.explicit_floor && chosen.density_preset.empty(), "an explicit Circuit generator");
 }
+
+constexpr auto survival =
+    "player-rules=survival\nentity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\n"
+    "vanilla-server-jar=server.jar\nbiome-reports=generated/reports\n";
+
+CIRCUIT_TEST("survival defaults use v15 and preserve explicit properties in either order") {
+    const Directory at;
+    auto c = app::parse_config(survival);
+    c.world = at.path / "world";
+    require(c.bundle().rules->id == contracts::portal_rules && c.player_rules && c.use_v15 && !c.game_mode,
+            "the existing persistent survival rules");
+    require(c.density_preset.empty() && !c.spawn_monsters && !c.passive_spawning && !c.spawn_water_ambient &&
+            !c.generate_structures, "on recovery the saved generator and populations win");
+    c.apply_survival_defaults();
+    require(c.density_preset == "minecraft:normal" && c.generate_structures == true && c.spawn_monsters == true &&
+            c.passive_spawning == true && c.spawn_water_ambient == true, "a new world gets the built-in generator and populations");
+
+    at.put("level-type=amplified\nspawn-monsters=false\ngenerate-structures=false\nlevel-seed=27\n");
+    app::PropertiesFile file(at.file());
+    c = app::parse_config("spawn-water-ambient=false\n" + std::string(survival) +
+                          "experimental-passive-spawning=false\n", file.config());
+    file.create_world(c);
+    c.apply_survival_defaults();
+    require(c.bundle().rules->id == contracts::portal_rules && c.density_preset == "minecraft:amplified" &&
+            c.seed == 27 && c.generate_structures == false && c.spawn_monsters == false &&
+            c.spawn_water_ambient == false && c.passive_spawning == false, "both files override the preset");
+    c = app::parse_config(survival, file.config());
+    c.set("player-rules", "v15");
+    c.apply_survival_defaults();
+    require(c.use_v15 && c.density_preset.empty() && !c.spawn_monsters, "a command line override cancels the shortcut");
+}
+
+CIRCUIT_TEST("survival startup names missing inputs before writing any world files") {
+    const Directory at;
+    const auto rejected = [&](const app::Config& config, std::string_view wanted) {
+        std::string error;
+        try { (void)app::World::open(config, app::World::Open::prepare); }
+        catch (const std::exception& e) { error = e.what(); }
+        require(error.contains(wanted) && fs::is_empty(at.path), std::format("expected {} in '{}', empty world", wanted, error));
+    };
+    auto c = app::parse_config(survival);
+    rejected(c, "world-directory");
+    c.world = at.path;
+    auto missing = c;
+    missing.entity_namespace.reset();
+    rejected(missing, "entity-namespace");
+    missing = c;
+    missing.packs.vanilla_jar.clear();
+    rejected(missing, "vanilla-server-jar");
+    missing = c;
+    missing.packs.biome_reports.clear();
+    rejected(missing, "biome-reports");
+    missing = c;
+    missing.set("floor-y", "-61");
+    rejected(missing, "floor-y");
+    c.packs.vanilla_jar = at.path / "absent.jar";
+    rejected(c, "absent.jar");
+    const auto* jar = official_jar("CIRCUIT_VANILLA_JAR_1_21_8");
+    if (!jar) return;
+    c.packs.vanilla_jar = jar;
+    c.packs.biome_reports = at.path / "absent-reports";
+    rejected(c, "absent-reports");
+    c.packs.packs.push_back(at.path / "absent-pack");
+    rejected(c, "absent-pack");
+}
 } // namespace
 } // namespace circuit::test

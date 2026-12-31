@@ -891,6 +891,7 @@ World::World(const Config& config, Open mode, const server::ServerData* data, st
         }
     } else {
         creating_ = directory_ != nullptr;
+        config_.apply_survival_defaults();
         if (config_.host_rules.hardcore) config_.difficulty = max_difficulty;
         density_preset_.swap(config_.density_preset);
         if (bundle_.rules->id == portal_rules) revision_ = config_.newest_generator;
