@@ -28,8 +28,8 @@ Each mechanic counts once, as does each resource name. One placement test can co
 | Protocol | 769 | 772 |
 | Entity kinds for this release | 121 | 122 |
 | Entity registry names accounted for | 149 | 151 |
-| Navigation answers matching the recording | 2249 | 2248 |
-| Navigation answers marked different | 77 | 76 |
+| Navigation answers matching the recording | 2250 | 2249 |
+| Navigation answers marked different | 76 | 75 |
 | Unstable navigation answers excluded | 21 | 23 |
 | Village groups with differences / groups checked | 0 / 6 | 0 / 6 |
 | Named village differences | 0 | 0 |

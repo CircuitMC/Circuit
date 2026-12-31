@@ -1,8 +1,8 @@
 {
   "java-1.21.4": {
     "navigation": {
-      "count": 77,
-      "sha256": "3125ab1801515ed9ccd2335997f4d4756ee606f4fbb254d7cdd942381842918e"
+      "count": 76,
+      "sha256": "d2bac635c49ecf762125749e206e822d3ef9529a8c35e1fe08a9413e27d9a6bd"
     },
     "commands": {
       "count": 247,
@@ -39,8 +39,8 @@
   },
   "java-1.21.8": {
     "navigation": {
-      "count": 76,
-      "sha256": "45b69d5984d50e6ac334968eca50e29200eeeb65ce08cf37266090eacb3ca544"
+      "count": 75,
+      "sha256": "b24efff5bb058f045d10a2f86235cfaa1e1c70611bf707273eea024d8d544b10"
     },
     "commands": {
       "count": 263,
