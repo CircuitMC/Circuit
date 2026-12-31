@@ -1210,6 +1210,40 @@ CIRCUIT_TEST("a player who comes back on something and leaves it at once leaves 
             require(bodies == 1, "one body: " + subject);
         }
 }
+
+// Recorded on both official servers (storage/vehicle_return): whoever boards
+// first, the player is the first passenger, and still is after a return.
+CIRCUIT_TEST("a player sits in front of a creature that was in the boat first") {
+    for (auto game : games) for (const bool first : {false, true}) {
+        Yard yard(game);
+        auto& f = yard.f;
+        auto state = f.step({SummonEntity{"minecraft:oak_boat", {54.5, 64., 6.5}, {}},
+                             SpawnAnimal{.species = AnimalSpecies::cow, .position = {52.5, 64., 6.5}}});
+        const auto body = [&](EntityKind kind) { return *std::ranges::find(state.level(level).entities, kind, &Entity::kind); };
+        const auto hull = body(EntityKind::boat), animal = body(EntityKind::cow);
+        const auto mount = [&](BoundActor who) { state = f.saved_step({order(RideAction{who, actor(hull)})}); };
+        if (first) mount(actor(animal));
+        mount(person());
+        if (!first) mount(actor(animal));
+        const auto seated = [&](std::string_view when) {
+            const auto boat = body(EntityKind::boat);
+            const auto& seats = boat.boat().ride.read().seats;
+            require(seats[0].player == player && seats[1].creature == body(EntityKind::cow).id, when);
+        };
+        seated("on boarding");
+        state = f.saved_step({PlayerPresence{player, yard.avatar(state).position, false, false}});
+        require(state.players.front().saved_boat.size() == 2, "both wait with the player");
+        if (first) { // as an earlier version kept them
+            auto& seats = state.players.front().saved_boat.front().boat().ride.edit().seats;
+            std::swap(seats[0], seats[1]);
+            f.open(state);
+        }
+        state = f.saved_step({PlayerResume{player}});
+        for (int i = 0; i < 2; ++i) state = f.saved_step();
+        seated("after a return");
+    }
+}
+
 CIRCUIT_TEST("a passenger that was hit just before the player left the boat comes back with them") {
     for (auto game : games) {
         Ferry ferry(game);

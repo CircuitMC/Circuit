@@ -202,7 +202,6 @@ void unseat(RuleContext& ctx, Entity& boat, std::size_t i, bool dismount) {
     if (!i) {
         if (boat.kind == EntityKind::boat) steer(ctx, boat, 0);
         else boat.minecart().input = 0;
-        seats[0] = seats[1];
     }
     boat.vehicle_ride().edit().vacate(i);
     const auto cell = block_of(boat.position);
@@ -358,7 +357,9 @@ Plan seat_user(RuleContext& ctx, EntityId id, PlayerKey key) {
         auto& actor = *ctx.player(key).avatar;
         actor.clear_motion();
         actor.vehicle = id;
-        boat.vehicle_ride().edit().seats[index].player = key;
+        auto& seats = boat.vehicle_ride().edit().seats;
+        seats[index].player = key;
+        if (seats[0].creature.value) std::swap(seats[0], seats[1]); // a player sits in front of it (storage/vehicle_return)
         sync(ctx, boat);
         ctx.record(TraceKind::boat_board, block_of(boat.position), id.value, key.hi, key.lo);
     };
@@ -540,20 +541,10 @@ Plan interact(RuleContext& ctx, const PlayerBoat& c) {
             if (!hull->boat().chest()) return std::unexpected(ErrorCode::not_usable);
             return cart::open(ctx, c.player, c.target);
         }
-        const auto index = static_cast<std::size_t>(ride.seats[0].occupied());
         if (a.vehicle.value || a.game_mode == 3 || ride.submerged >= 60 ||
-            rider_feet(*hull).y < -4096 || rider_feet(*hull).y > 4096 ||
-            (index && (rail || hull->boat().chest())) || ride.seats[index].occupied())
+            rider_feet(*hull).y < -4096 || rider_feet(*hull).y > 4096)
             return std::unexpected(ErrorCode::not_usable);
-        return [&ctx, c, index] {
-            auto& boat = *ctx.entity(c.target);
-            auto& actor = *ctx.player(c.player).avatar;
-            actor.clear_motion();
-            actor.vehicle = c.target;
-            boat.vehicle_ride().edit().seats[index].player = c.player;
-            sync(ctx, boat);
-            ctx.record(TraceKind::boat_board, block_of(boat.position), c.target.value, c.player.hi, c.player.lo);
-        };
+        return seat_user(ctx, c.target, c.player);
     }
     if (a.vehicle != c.target) return std::unexpected(ErrorCode::not_usable);
     if (c.action == Action::leave) return [&ctx, c] { detach(ctx, c.player, true); };
@@ -789,7 +780,7 @@ std::vector<Entity> resume_root(PlayerInventory& player, DimensionId host, std::
         if (seat.creature.value) seat.creature = group.at(1).id;
         if (!attached && seat.player == player.player) seat = {};
     }
-    if (!seats[0].occupied()) std::swap(seats[0], seats[1]);
+    if (!seats[0].occupied() || (seats[0].creature.value && seats[1].player != PlayerKey{})) std::swap(seats[0], seats[1]);
     return group;
 }
 
