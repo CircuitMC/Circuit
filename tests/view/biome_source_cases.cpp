@@ -336,6 +336,27 @@ CIRCUIT_TEST("End biome sources include the central rim and compare unrounded er
     }
 }
 
+CIRCUIT_TEST("End biome windows repeat each island centre at all heights across eviction") {
+    for (auto id : releases) {
+        auto b = **contracts::BundleRegistry::select_for_simulation(id);
+        b.world = b.shape(contracts::DimensionId::the_end);
+        const auto packs = data::DataPacks::load(b, {}, {}).value();
+        const auto router = substitute(channels, R"("erosion":0)", R"("erosion":{"type":"minecraft:end_islands"})");
+        const auto source = server::compile_biomes(b, packs, Json::parse(R"({"type":"minecraft:the_end"})").value(),
+                                                   Json::parse(router).value(), 41, 4, 8).value();
+        for (const ChunkPos p : {ChunkPos{190, -7}, ChunkPos{254, -7}, ChunkPos{190, -7}}) {
+            const auto window = source.window(p);
+            for (int z = 0; z < 6; ++z) for (int x = 0; x < 6; ++x) {
+                const ChunkPos owner{p.x + (x == 5) - (x == 0), p.z + (z == 5) - (z == 0)};
+                const auto slot = source.field->cell(owner, 0);
+                require(source.field->column(owner) == gameplay::BiomeField::Cells(1024, slot), "owner column");
+                for (int y = 0; y < 64; ++y)
+                    require(window[(y * 6 + z) * 6 + x] == slot, "each quart uses its own centre");
+            }
+        }
+    }
+}
+
 CIRCUIT_TEST("End biome sources take a vertical sample at the centre of each signed chunk") {
     constexpr std::array points{ChunkPos{190, 0}, ChunkPos{-524, -1}, ChunkPos{250000, 0}, ChunkPos{-250000, 1}};
     // Saved quart layers from both releases, with opposite visit order.
