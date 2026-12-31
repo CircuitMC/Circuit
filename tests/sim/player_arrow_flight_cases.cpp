@@ -60,6 +60,26 @@ struct Range {
     }
 };
 
+CIRCUIT_TEST("bow release refuses an exhausted entity sequence before spending the last arrow or breaking the bow") {
+    constexpr PlayerKey archer{18, 24};
+    const ItemStack bow{items::bow, 1, 383}, arrow{items::arrow, 1};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Range range(game);
+        auto state = range.step({PlayerPresence{archer, {1.5, 64, 1.5}}, PlayerMode{archer, 0},
+                                 SetPlayerSlot{archer, hotbar_first, bow}, SetPlayerSlot{archer, offhand_slot, arrow}});
+        state.next_entity_id = UINT64_MAX;
+        range.open(state);
+        state = range.step({PlayerBow{archer, hotbar_first, 20, 0, 0, 4198}});
+        const auto& slots = state.players.at(0).slots;
+        const auto& events = range.strict->events();
+        require(state.next_entity_id == UINT64_MAX && state.level(level).entities.empty() &&
+                slots[hotbar_first] == bow && slots[offhand_slot] == arrow &&
+                of_kind(events, TraceKind::command_rejected).size() == 1 &&
+                of_kind(events, TraceKind::arrow_shot_sound).empty() && of_kind(events, TraceKind::player_bow_broken).empty(),
+                "no identity, wear, ammunition cost or release feedback");
+    }
+}
+
 CIRCUIT_TEST("a covered player arrow keeps piercing and releases with the measured version velocity") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) for (const bool flying : {false, true}) {
         Range range(game);

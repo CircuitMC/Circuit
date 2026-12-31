@@ -307,6 +307,7 @@ contracts::Result<std::function<void()>> plan_bow(RuleContext& ctx, const contra
     const float t = std::min<unsigned>(bow.ticks, 20) / 20.0f;
     const float charge = (t * t + 2.0f * t) / 3.0f;
     if (charge < 0.1f) return std::unexpected(ErrorCode::not_usable);
+    if (!ctx.final_ids() || !ctx.can_spawn_linked(1)) return std::unexpected(ErrorCode::not_usable);
 
     const auto pose = poses->get(bow.player).pose.id();
     auto at = a.position;
