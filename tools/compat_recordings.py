@@ -102,8 +102,14 @@ def exchanges(root, release):
     tests = (root / "tests/view/world_operation_cases.cpp").read_text()
     names = {f"{name}-{release}" for name in re.findall(r'\bboth\("([\w-]+)"', tests)}
     names.update(name for name in re.findall(r'replay\(server, "([\w.-]+)"\)', tests) if name.endswith("-" + release))
+    talks = (root / "tests/view/recorded_talk_cases.cpp").read_text()
+    names.update(f"{name}-{release}" for name in re.findall(r'\btalk\("([\w-]+)"', talks))
     directory = root / "tests/fixtures/commands"
-    others = {"echo", "tree", "suggestions", "schedule-level"}
+    # Conversations about data packs that no test replays yet. Remove a name with its replay.
+    waiting = {"talk_broken", "talk_packs"}
+    if waiting & {name.removesuffix("-" + release) for name in names}:
+        raise ValueError(f"{release}: a replayed conversation is still listed as waiting")
+    others = waiting | {"echo", "tree", "suggestions", "schedule-level"}
     files = {p.stem for p in directory.glob(f"*-{release}.txt") if p.stem.removesuffix("-" + release) not in others}
     if not names or names != files:
         raise ValueError(f"{release}: command replays and files differ: {sorted(names ^ files)}")
@@ -122,7 +128,7 @@ def exchanges(root, release):
         ordinal = 0
         lines = (directory / (name + ".txt")).read_text().splitlines()
         for number, line in enumerate(lines, 1):
-            if not line or line[0] in "#<=.!":
+            if not line or line[0] in "#<=.!$":  # "$" writes a file of a pack
                 continue
             if line[0] in "->~*@^":
                 ordinal += 1

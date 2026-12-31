@@ -4,13 +4,9 @@
       "count": 122,
       "sha256": "145a84acae8d74e912320aad07fef8fc0b3f5cc48872cfc75963a0c95d77a974"
     },
-    "villages": {
-      "count": 1,
-      "sha256": "3d26176953e79652e8c33b5e2acb10a1b29cb94947fbce2feedce8a467df4d92"
-    },
     "commands": {
-      "count": 204,
-      "sha256": "f109784d60a556e28631c4758831ec65b2bbbfceb1a97da285a469b70c44a262"
+      "count": 247,
+      "sha256": "9b4504fe5d30d80a205d46109fc94a8199c87b39b9814a0157c727c93bd9ed3a"
     },
     "stores": {
       "count": 1,
@@ -46,13 +42,9 @@
       "count": 120,
       "sha256": "626068f684c0fd5ca6a83969518ed669280f9c93d9356b69b61965649fb78d5c"
     },
-    "villages": {
-      "count": 1,
-      "sha256": "3d26176953e79652e8c33b5e2acb10a1b29cb94947fbce2feedce8a467df4d92"
-    },
     "commands": {
-      "count": 225,
-      "sha256": "2f83c1d9549ee115c154dc9b85795a00cfcc8a5358b75eb907a973c507371f26"
+      "count": 263,
+      "sha256": "83d078774c60a308b8edbda77db0ad5cd31d1b5d66a2b366915d63ab30ea0757"
     },
     "stores": {
       "count": 1,
