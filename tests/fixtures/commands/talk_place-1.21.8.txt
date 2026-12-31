@@ -748,7 +748,7 @@
 ~ kill @e[tag=room]
 # place without the right
 $ lab/function:lab/go.mcfunction "place feature lab:block 9 -60 9\nreturn run place template lab:room 12 -60 12\n"
-- reload
+> reload
 = 1 0
 < {translate:"commands.reload.success"}
 . 3

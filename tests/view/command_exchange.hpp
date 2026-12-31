@@ -406,7 +406,8 @@ inline void replay(Server& server, const std::string& name) {
         const auto text = lines[i].substr(2);
         ++i;
         if (kind == '$') {
-            if (server.edit_pack) server.edit_pack(text);
+            require(bool(server.edit_pack), "fixture requires editable packs");
+            server.edit_pack(text);
             continue;
         }
         if (std::string_view("->~*@^").contains(kind)) ++ordinal; // names the command in a report
