@@ -2320,14 +2320,10 @@ bool vulnerable(RuleContext& ctx, const Entity& e, const NamedWound& wound, floa
     }
     if (e.undead_family() || e.has_ground_body())
         if (detail::contact_defense(ctx.data(), e, wound.kind, wound.source).immune) return false;
-    if (e.has_ground_body()) {
-        const auto& c = e.hostile_mob();
-        return c.health && !c.invulnerable && !(e.kind == EntityKind::warden && e.mob().warden.read().buried()) &&
-               !(c.protected_hit() && amount <= c.activity.last_hit);
-    }
+    if (e.has_ground_body()) return detail::hostile_impact(e, amount).has_value();
     if (e.undead_family()) {
         const auto& u = e.undead();
-        return u.health && !(u.protected_hit() && amount <= u.activity.last_hit);
+        return u.health && !u.invulnerable && !(u.protected_hit() && amount <= u.activity.last_hit);
     }
     const bool mite = e.kind == EntityKind::endermite;
     if (!(mite ? e.endermite().health : e.animal_health())) return false;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../sim/species_scene.hpp"
 #include <circuit/contracts/animal_health.hpp>
+#include <circuit/contracts/world_operation.hpp>
 
 namespace {
 using namespace circuit::test;
@@ -55,6 +56,42 @@ CIRCUIT_TEST("a landing wound replaces an imported hurt display") {
         const auto* now = entity_in(state, id);
         require(now && now->on_ground && now->animal().injury.landed &&
                 now->animal().injury.hurt_time == 10 && !now->animal().restored_hurt, "only the fresh wound remains");
+        scene.save(state);
+    }
+}
+
+CommandBody harm(const Entity& body, float amount) {
+    StoredPlacement action{{1, 64, 1}, {1, 64, 1}, 0, false, {}, {}};
+    action.return_only = true;
+    DamageAction hit{{body.id, body.uuid.high, body.uuid.low, level}, amount, "minecraft:mob_attack"};
+    hit.direct = hit.cause = BoundActor{{}, visitor.hi, visitor.lo, level};
+    action.operation = std::move(hit);
+    return action;
+}
+
+CIRCUIT_TEST("a refused command wound has no source, push or player credit") {
+    for (const auto game : games) for (const auto kind : {EntityKind::zombie, EntityKind::skeleton,
+                                                         EntityKind::wither, EntityKind::armadillo}) {
+        Scene scene(game);
+        auto state = scene.with_player();
+        auto& body = put(state, kind, {56.5, 64., 10.}, 42, true);
+        const auto id = body.id;
+        if (body.undead_family()) body.undead().invulnerable = true;
+        else if (kind == EntityKind::wither) {
+            body.mob().health = 100.f;
+            std::get<WitherData>(body.mob().edit_equipped().profile.data).invulnerable = 100;
+        } else {
+            body.mob().health = 12.f;
+            wildlife::as<wildlife::Armadillo>(body.mob().edit_equipped().profile).state = 2;
+            body.mob().hurt_time = 6;
+            body.mob().activity.last_hit = 1.f;
+        }
+        scene.save(state);
+        state = scene.step({harm(body, 2.f)});
+        const auto* now = entity_in(state, id);
+        require(now && of_kind(scene.strict->events(), TraceKind::command_wound).empty(), "no announced source");
+        require(now->velocity == Vec3{} && !now->animal_attacker().present() &&
+                !(now->undead_family() ? now->undead().player_credit : now->mob().player_credit), "no hit side effects");
         scene.save(state);
     }
 }

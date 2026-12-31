@@ -3,10 +3,12 @@
 #include "creature_defense.hpp"
 #include "blast_impact.hpp"
 #include <circuit/gameplay/context.hpp>
+#include <optional>
 
 namespace circuit::gameplay::detail {
 
 void ground_reaction(Entity& body, contracts::PlayerKey target, bool call);
+[[nodiscard]] std::optional<float> hostile_impact(const Entity&, float amount, bool bypass = false, bool kill = false);
 [[nodiscard]] bool wound_hostile_mob(Entity& copy, float amount, bool credited, bool bypass = false,
                                      bool armored = true, bool magical = false, bool kill = false, CreatureDefense defense = {});
 [[nodiscard]] bool hit_hostile_mob(RuleContext&, const Entity&, const Entity& projectile, contracts::PlayerKey,

@@ -112,27 +112,34 @@ void ground_reaction(Entity& body, contracts::PlayerKey target, bool call) {
     m.activity.unseen = m.activity.search_delay = m.activity.waypoint = 0;
 }
 
+// The command has to decide before it announces a hit or credits its
+// author. A curled armadillo can accept a fresh hit worth zero.
+std::optional<float> hostile_impact(const Entity& body, float amount, bool bypass, bool kill) {
+    const auto& c = body.hostile_mob();
+    if (!c.health || (c.invulnerable && !bypass) || !std::isfinite(amount) || amount < 0) return {};
+    if (!kill && (creaking::bound(body) || body.kind == EntityKind::armor_stand ||
+                  (body.kind == EntityKind::warden && body.mob().warden.read().buried()))) return {};
+    if (body.kind == EntityKind::wither && !kill &&
+        std::get<contracts::WitherData>(body.mob().equipped().profile.data).invulnerable) return {};
+    if (!kill && armadillos::curled(body)) amount = std::max(0.f, (amount - 1.f) * .5f);
+    if (c.protected_hit() && amount <= c.activity.last_hit) return {};
+    return amount;
+}
+
 bool wound_hostile_mob(Entity& body, float amount, bool credited, bool bypass, bool armored,
                        bool magical, bool kill, CreatureDefense defense) {
-    if (defense.immune || (!kill && creaking::bound(body))) return false;
+    if (defense.immune) return false;
+    const auto impact = hostile_impact(body, amount, bypass, kill);
+    if (!impact) return false;
+    amount = *impact;
     armored = defense.armor.value_or(armored);
-    if (!kill && armadillos::curled(body) && std::isfinite(amount) && amount >= 0.f)
-        amount = std::max(0.f,(amount - 1.f) * .5f);
     auto& c = body.hostile_mob();
-    if (!c.health || (!kill && body.kind == EntityKind::warden && body.mob().warden.read().buried()) || (c.invulnerable && !bypass) || !std::isfinite(amount) || amount < 0 ||
-        (c.protected_hit() && amount <= c.activity.last_hit)) return false;
-    if (body.kind == EntityKind::wither && !kill &&
-        std::get<contracts::WitherData>(body.mob().equipped().profile.data).invulnerable) return false;
     if (body.kind == EntityKind::enderman) body.mob().enderman.restored_hurt = 0;
     if (body.fire_mob()) body.mob().edit_airborne().restored_hurt = 0;
     if (body.kind == EntityKind::witch) body.mob().edit_witch().restored_hurt = 0;
     if (body.kind == EntityKind::breeze) body.mob().edit_breeze().restored_hurt = 0;
     if (body.kind == EntityKind::villager) body.edit_resident().restored_hurt = 0;
-    if (equipped_kind(body.kind)) {
-        auto& a = body.mob().edit_equipped();
-        a.restored_hurt = 0;
-        if (body.kind == EntityKind::armor_stand && !kill) return false;
-    }
+    if (equipped_kind(body.kind)) body.mob().edit_equipped().restored_hurt = 0;
     if (body.kind == EntityKind::cat) body.mob().edit_cat().restored_hurt = 0;
     auto points = amount - c.activity.last_hit;
     if (!kill && body.kind == EntityKind::wolf) {
