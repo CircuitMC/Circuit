@@ -112,7 +112,6 @@ def run(context):
     context.case("offers of a child", lambda: price(*plain, extra=",Age:-24000"))
     context.case("no offers", lambda: price(profession="none", level=1, xp=0))
     context.case("nitwit", lambda: price(profession="nitwit", level=1, xp=0))
-    context.case("offers after a blow", lambda: struck())
 
     def struck():
         who = villager(*plain)
@@ -123,6 +122,7 @@ def run(context):
         if window is not None:
             alice.close(window)
         return {"seen": seen, "after": state(who)}
+    context.case("offers after a blow", struck)
 
     def trade(*entries, pay=("paper 64",), clicks=((2, 0, 0),), offer=0, after=(1, 20, 39, 40, 41, 60, 100), stay=0, hero=None, **setting):
         """`clicks` in the window are (slot, button, mode); `stay`: ticks before the window closes; `after`: ticks after that."""

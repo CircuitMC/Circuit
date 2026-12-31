@@ -1,0 +1,35 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "How long villagers panic, when they call a golem and whom an angry golem follows",
+  "families": [
+    "V28"
+  ],
+  "needs": [
+    "client",
+    "ticks"
+  ],
+  "requires": [],
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -48,
+      -48,
+      207,
+      79
+    ],
+    "properties": {
+      "difficulty": "normal"
+    }
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "patrol_spawning": false,
+    "trader_spawning": false,
+    "insomnia": false,
+    "random_tick_speed": 0
+  },
+  "minutes": 12
+}
