@@ -306,7 +306,7 @@ private:
     void hide(Observer&, Candidate&, net::Outbox&);
     // Whether the viewer has room for the item data of an entity now. If not,
     // the entity is tried again in a later turn.
-    [[nodiscard]] static bool may_show(Observer&, const Candidate&, const gameplay::Entity&);
+    [[nodiscard]] bool may_show(Observer&, const Candidate&, const gameplay::Entity&) const;
     Fault fault_{};
     using Slot = std::pair<std::uint16_t, std::uint32_t>;
     static Slot slot(net::ConnId id) { return {id.reactor, id.slot}; }

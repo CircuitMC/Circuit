@@ -394,7 +394,7 @@ void EntityView::clear(Observer& observer) {
     observer.waiting.clear();
 }
 
-bool EntityView::may_show(Observer& observer, const Candidate& c, const Entity& e) {
+bool EntityView::may_show(Observer& observer, const Candidate& c, const Entity& e) const {
     std::size_t bytes = 0;
     const auto add = [&](const ItemStack& stack) {
         const auto size = stack.components.value_bytes();
@@ -404,16 +404,26 @@ bool EntityView::may_show(Observer& observer, const Candidate& c, const Entity& 
     const auto held = [&](const ItemStack& stack) {
         if (!c.visible || c.stack != stack) add(stack);
     };
+    const auto gear = [&](const auto& slots, const auto* previous) {
+        // The first turn repeats equipped pieces. Protocol 769 shows a saddle as a flag.
+        const bool repeat = c.walk && e.tick_count && !c.walk->gear_active;
+        const auto limit = std::min<std::size_t>(slots.size(), wire_.protocol() == 769 ? 7 : 8);
+        for (std::size_t i = 0; i < limit; ++i)
+            if (!slots[i].components.empty() && (!previous || repeat || slots[i] != (*previous)[i])) add(slots[i]);
+    };
     if (e.kind == EntityKind::item) held(e.item().stack);
     else if (e.hanging()) held(e.wall().object.item);
-    else if (!c.visible) {
-        if (e.exhibition()) add(e.exhibit().object.item);
-        else if (e.kind == EntityKind::ominous_item_spawner) add(e.ominous_item().item);
+    else if (e.exhibition()) held(e.exhibit().object.item);
+    else if (e.kind == EntityKind::pig && wire_.protocol() == 772) held(e.animal().pig.read().saddle);
+    else if (e.undead_family()) {
+        const auto& loadout = e.undead().loadout;
+        if (loadout.present()) gear(loadout.get().equipment, c.walk ? &c.walk->gear.get().equipment : nullptr);
+    } else if (gameplay::equipped_kind(e.kind)) {
+        gear(e.mob().equipped().profile.gear, c.walk && c.walk->equipped ? &c.walk->equipped->slots : nullptr);
+    } else if (!c.visible) {
+        if (e.kind == EntityKind::ominous_item_spawner) add(e.ominous_item().item);
         else if (e.kind == EntityKind::firework_rocket) add(e.rocket().projectile);
         else if (const auto* shot = player_throw(e)) add(shot->projectile);
-        else if (e.undead_family()) for (const auto& piece : e.undead().loadout.get().equipment) add(piece);
-        else if (contracts::equipped_species(ground_species(e.kind)))
-            for (const auto& piece : e.mob().equipped().profile.gear) add(piece);
     }
     const auto& name = e.animal_name();
     if (!c.visible || !c.name ? !name.empty() : c.name->text != name) bytes += name.value_bytes();
