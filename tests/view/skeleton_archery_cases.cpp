@@ -24,7 +24,8 @@ WorldDump range(const char* version, EntityKind kind, float health) {
     actor.seeded = actor.on_ground = true;
     actor.position = {.5, 0., 7.5};
     actor.tick_count = 1;
-    actor.skeleton().persistent = true;
+    if (kind == EntityKind::piglin) actor.mob().persistent = true;
+    else actor.skeleton().persistent = true;
     return state;
 }
 
@@ -79,6 +80,36 @@ CIRCUIT_TEST("skeleton bow release preserves the shooting hand, launch owner and
 
 bool contains(const Bytes& bytes, std::string_view word) {
     return std::ranges::search(bytes, std::as_bytes(std::span(word))).begin() != bytes.end();
+}
+
+CIRCUIT_TEST("lethal arrows name the piglin or wither skeleton on the death screen and in chat") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (auto kind : {EntityKind::piglin, EntityKind::wither_skeleton}) {
+        auto scene = range(version, kind, 1);
+        auto& entities = scene.level(level).entities;
+        const bool piglin = kind == EntityKind::piglin;
+        if (piglin) entities.front().mob().no_ai = true;
+        else entities.front().skeleton().no_ai = true;
+        auto& arrow = entities.emplace_back(EntityKind::arrow);
+        arrow.assign_spawn_id({scene.next_entity_id++});
+        arrow.uuid = {99, 2};
+        arrow.position = {.5, .5, 4.25};
+        arrow.velocity = {0, 0, -2};
+        auto& shot = arrow.arrow().shot.emplace();
+        shot.set_mob_owner({99, 1});
+        shot.weapon = {piglin ? items::crossbow : items::bow, 1};
+        shot.pickup_disabled = shot.has_origin = true;
+        Host h(version, portal_rules, &scene, 0, false, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick();
+        h.selected({});
+        h.tick({PlayerMove{player, spawn, 0.f, 0.f, true}});
+        const auto name = piglin ? "entity.minecraft.piglin" : "entity.minecraft.wither_skeleton";
+        const auto uuid = protocol::Uuid{99, 1}.text();
+        const auto packets = h.selected({h.packet("player_combat_kill"), h.packet("system_chat")});
+        require(std::ranges::count_if(packets, [&](const auto& packet) {
+            return contains(packet, "death.attack.arrow") && contains(packet, name) && contains(packet, uuid);
+        }) == 2, "both messages carry the shooter's translated name and UUID");
+    }
 }
 
 CIRCUIT_TEST("skeleton arrow attribution distinguishes a tracked stray from a stale shooter on lethal hits") {
