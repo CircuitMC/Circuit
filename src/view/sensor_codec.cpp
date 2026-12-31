@@ -7,6 +7,7 @@
 #include <bit>
 #include <cmath>
 #include <stdexcept>
+#include <utility>
 
 namespace circuit::server {
 namespace {
@@ -27,12 +28,16 @@ gameplay::BlockState sensor_state(std::uint64_t value, bool tendril = false) {
 
 Bytes Wire::trial_sound(const TraceRecord& e, std::int64_t seed) const {
     if (e.kind == TraceKind::ominous_item_appears || e.kind == TraceKind::ominous_item_ready) {
-        if (!trial_event::item(e) || !valid_pos(e.pos)) throw std::invalid_argument("invalid ominous item sound");
         const bool ready = e.kind == TraceKind::ominous_item_ready;
+        // Sound coordinates use signed eighths of a block, even when the
+        // holder is outside the range of a packed block position.
+        const auto y = std::int64_t(e.pos.y) * 8 + 4;
+        const bool position = ready ? within_border(e.pos) && std::in_range<std::int32_t>(y) : valid_pos(e.pos);
+        if (!trial_event::item(e) || !position) throw std::invalid_argument("invalid ominous item sound");
         const auto pitch = ready ? 1.f : std::bit_cast<float>(static_cast<std::uint32_t>(e.b));
         const auto holder = (protocol_ == 772 ? 725 : 704) + (ready ? 0 : 2);
         protocol::Writer w;
-        w.varint(holder).varint(ready ? 6 : 4).i32(e.pos.x * 8 + 4).i32(e.pos.y * 8 + 4)
+        w.varint(holder).varint(ready ? 6 : 4).i32(e.pos.x * 8 + 4).i32(static_cast<std::int32_t>(y))
             .i32(e.pos.z * 8 + 4).f32(1.f).f32(pitch).i64(seed);
         return packet(id_->sound, w);
     }
