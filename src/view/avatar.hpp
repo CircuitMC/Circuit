@@ -86,6 +86,13 @@ struct AvatarView {
     std::optional<float> completion_health;
     std::optional<protocol::Bytes> respawn_attributes;
     std::int32_t forced_pose{};
+    // Match AvatarPoses::sample at the start of the turn. The pose sent
+    // to observers can lag behind the collision box by one update.
+    [[nodiscard]] std::int32_t movement_pose(bool sneaking) const {
+        if (previous && previous->spin_ticks) return 4;
+        if (previous && previous->glide) return 1;
+        return gameplay::player::Pose{forced_pose, sneaking}.id();
+    }
     double impact_y{-0.0784};
     std::vector<std::pair<std::uint8_t, server::WireStack>> changed_equipment, pending_wear;
     bool swapped{};

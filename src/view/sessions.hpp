@@ -588,7 +588,7 @@ private:
         // them at the end of the turn.
         struct Departure {
             contracts::Vec3 position;
-            bool on_ground{};
+            bool on_ground{}, landed{};
         };
         std::optional<Departure> departure{};
         std::vector<server::intent::Move> withheld{};

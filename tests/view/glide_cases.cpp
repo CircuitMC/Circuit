@@ -162,6 +162,39 @@ CIRCUIT_TEST("glide feedback takes off and boosts within one input batch") {
     }
 }
 
+CIRCUIT_TEST("glide movement accepts a burst through a one-block gap in a single turn") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Glider h(version);
+        h.airborne();
+        h.request();
+        h.tick({place({1, 1, 0}, blocks::stone())});
+        require(h.engine->player(player)->avatar->glide.has_value(), "airborne before the low ceiling");
+        for (double x : {1.5, 2.5})
+            h.input(h.play("move_player_pos").f64(x).f64(.25).f64(.5).u8(0).take());
+        h.tick();
+        require(h.engine->player(player)->avatar->position == Vec3{2.5, .25, .5} &&
+                h.selected({h.packet("player_position")}).empty(), "both moves fit the gliding body");
+    }
+}
+
+CIRCUIT_TEST("glide movement loses the longer step on landing within a burst") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Glider h(version);
+        h.airborne();
+        h.request();
+        h.tick();
+        require(h.engine->player(player)->avatar->glide.has_value(), "airborne before the landing");
+        h.input(h.play("move_player_pos").f64(.5).f64(0).f64(.5).u8(1).take());
+        for (double x : {.75, 12.75, 1.5})
+            h.input(h.play("move_player_pos").f64(x).f64(.25).f64(.5).u8(0).take());
+        h.tick();
+        const Vec3 last{.75, .25, .5};
+        require(!h.engine->player(player)->avatar->glide && h.engine->player(player)->avatar->position == last &&
+                h.selected({h.packet("player_position")}) == std::vector<Bytes>{h.wire.player_position(2, last, 0, 0)},
+                "the twelve-block move stops the burst at the preceding jump");
+    }
+}
+
 CIRCUIT_TEST("glide feedback rejects a grounded attempt with one flag refresh and no firework") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Glider h(version);

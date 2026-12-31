@@ -758,7 +758,10 @@ void Sessions::report_move(Player& p, const server::intent::Move& move, const ru
         auto from = *avatar;
         from.position = c.departure->position;
         from.on_ground = c.departure->on_ground;
-        const gameplay::player::Pose pose{c.avatar->forced_pose, c.avatar->sneak_submitted};
+        // Landing closes the wings for the distance check immediately.
+        // The collision box stays the one sampled before the first move.
+        if (c.departure->landed) from.glide.reset();
+        const auto pose = c.avatar->movement_pose(c.avatar->sneak_submitted);
         const auto shapes = [&](BlockPos at) -> std::span<const gameplay::registry::Box> {
             if (!within_border(at) || !bundle_.shape(p.dimension).contains_y(at.y)) return {};
             const auto state = engine.block(p.dimension, at);
@@ -769,10 +772,11 @@ void Sessions::report_move(Player& p, const server::intent::Move& move, const ru
         // The engine refuses a move into an unloaded column by itself.
         const auto feet = block_of(c.motion->position);
         const bool loaded = within_border(feet) && engine.block(p.dimension, {feet.x, bundle_.shape(p.dimension).min_y, feet.z});
-        if (!loaded || gameplay::player::refuses(from, c.motion->position, pose.id(), shapes, furthest)) c.withheld.push_back(move);
+        if (!loaded || gameplay::player::refuses(from, c.motion->position, pose, shapes, furthest)) c.withheld.push_back(move);
     } else if (!c.withheld.empty()) c.withheld.push_back(move);
     if (!c.withheld.empty()) return;
-    c.departure = c.motion ? Client::Departure{c.motion->position, c.motion->on_ground}
+    const bool landed = c.motion && (c.motion->on_ground || (c.departure && c.departure->landed));
+    c.departure = c.motion ? Client::Departure{c.motion->position, c.motion->on_ground, landed}
                            : Client::Departure{p.position, avatar && avatar->on_ground};
     request_move(p, move, true);
 }
@@ -807,8 +811,8 @@ void Sessions::request_move(Player& p, const server::intent::Move& move, bool re
     } else submit(commands_, p.dimension, {request});
     c.motion = request;
     if (reported && c.avatar) {
-        const gameplay::player::Pose pose{c.avatar->forced_pose, c.avatar->sneak_submitted};
-        reports_.push_back({commands_.next_admission() - 1, p.id, request.position, pose.id(),
+        const auto pose = c.avatar->movement_pose(c.avatar->sneak_submitted);
+        reports_.push_back({commands_.next_admission() - 1, p.id, request.position, pose,
                             !config_.allow_flight && survival_like(p.profile.game_mode)});
     }
 }
