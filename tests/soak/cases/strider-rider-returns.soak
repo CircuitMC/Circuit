@@ -2,7 +2,6 @@
 version java-1.21.4
 seed 1012
 every 1
-expect encode: invalid ground mob history
 Alice join
 wait 1
 Alice op summon strider 5.5 -60 12.5 {Saddle:1b}

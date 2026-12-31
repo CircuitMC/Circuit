@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../gameplay/block_ray.hpp"
 #include "../gameplay/arrow_target.hpp"
+#include "../gameplay/internal.hpp"
 #include "sessions.hpp"
 #include <set>
 #include "command_echo.hpp"
@@ -1004,6 +1005,7 @@ bool Sessions::pickup(ConnId id, const gameplay::Entity& entity) {
     const bool orb = entity.kind == gameplay::EntityKind::experience_orb;
     const bool arrow = entity.kind == gameplay::EntityKind::arrow;
     const bool spear = entity.kind == gameplay::EntityKind::trident;
+    const auto selected = static_cast<std::uint8_t>(hotbar_first + p->held);
     if (arrow || spear) {
         if (bundle_.rules->id != portal_rules || config_.chunk_projection != ChunkProjection::current) return false;
         if (spear) {
@@ -1026,11 +1028,17 @@ bool Sessions::pickup(ConnId id, const gameplay::Entity& entity) {
         const double width = orb ? 0.5 : 0.25;
         if (std::abs(pos.x - p->position.x) >= 1.3 + width / 2 || std::abs(pos.z - p->position.z) >= 1.3 + width / 2 ||
             pos.y + width <= p->position.y - 0.5 || pos.y >= p->position.y + 2.3) return false;
+        // A queued pickup reserves the drop for this turn. Leave it for
+        // the next viewer if even a partial insertion cannot fit.
+        if (!orb && p->profile.game_mode != 1) {
+            gameplay::PlayerInventory inventory{};
+            inventory.slots = c.items;
+            if (!gameplay::detail::player_has_room(inventory, entity.item().stack, selected)) return false;
+        }
     }
     Action action{id, {}, entity.id, orb || arrow || spear ? 1 : entity.item().stack.count};
     action.orb = orb;
-    admit(PickUp{p->key(), entity.id, static_cast<std::uint8_t>(hotbar_first + p->held), p->profile.game_mode == 1},
-          std::move(action));
+    admit(PickUp{p->key(), entity.id, selected, p->profile.game_mode == 1}, std::move(action));
     return true;
 }
 

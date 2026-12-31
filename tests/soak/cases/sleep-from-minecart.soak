@@ -2,7 +2,6 @@
 version java-1.21.8
 seed 17
 every 1
-expect encode: invalid checkpoint players
 Alice join
 wait 2
 Alice op summon minecart 8.5 -60 9.5

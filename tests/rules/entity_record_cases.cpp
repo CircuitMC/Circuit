@@ -416,7 +416,7 @@ CIRCUIT_TEST("breeding damage and death preserve each species limit and the obse
         const auto later = digest(state);
         life.death_time = 19;
         require(later != first && digest(state) != later, "last visible turn is distinct");
-        for (AnimalInjury bad : {AnimalInjury{0, 1, 0}, {1, 1, 0}, {hp, 0, 0}, {hp, 10, 1}, {hp, 9, 2},
+        for (AnimalInjury bad : {AnimalInjury{0, 10, 0}, {1, 1, 1}, {hp, 0, 0}, {hp, 10, 1}, {hp, 9, 2},
                                  {hp, 0, 20}, {99, 9, 1}}) {
             copy.animal().injury = bad;
             require(entity_payload_fault(copy).has_value() && !e.restore_fields(kind, copy.fields()),
@@ -4896,6 +4896,9 @@ struct TimerContext final : circuit::test::rules::RuleStub {
     int touches{};
 
     Tick now() const override { return time; }
+    std::optional<circuit::contracts::Generation> chunk_generation(circuit::contracts::ChunkPos) override {
+        return circuit::contracts::Generation{1};
+    }
     const Entity* peek_entity(EntityId id) override { return id == animal.id ? &animal : nullptr; }
     Entity* entity(EntityId id) override {
         ++touches;

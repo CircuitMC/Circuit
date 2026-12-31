@@ -43,6 +43,7 @@ struct Tally {
     std::map<std::string, std::uint64_t> verbs, refused_verbs, kinds, commands, rejected, windows, kicks, replies;
     std::map<std::string, std::uint64_t> riders; // "rider on vehicle"
     std::map<std::string, std::uint64_t> blocks; // kinds of block entities
+    std::map<std::string, std::uint64_t> records; // of the runtime's turns, by kind
     std::map<std::string, std::uint64_t> spent; // microseconds, by the kinds of failures it looked for
     std::map<std::string, std::uint64_t> mismatches; // that the sessions reported, by signature
     std::uint64_t ticks{}, checks{}, restarts{}, runs{};

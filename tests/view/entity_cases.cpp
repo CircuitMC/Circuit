@@ -1663,3 +1663,207 @@ CIRCUIT_TEST("animal effect profile exposes the stored body and head angles befo
         s.both({});
     }
 }
+
+CIRCUIT_TEST("item display replacements reach existing viewers including the empty stack") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        AnimalView s(bundle);
+        auto& e = s.scene.entities.emplace_back(EntityKind::item_display);
+        e.id = first;
+        e.uuid = saved;
+        e.position = {2.5, 0, 1.5};
+        auto& object = e.exhibit().object;
+        object.flags = Exhibit::glowing;
+        s.view.announce(world, e, s.c.out, false);
+        require(!s.c.take(a).empty() && !s.c.take(b).empty(), "both viewers track the empty display");
+        for (const auto& item : {ItemStack{items::diamond, 5}, ItemStack{items::stone, 5}, ItemStack{}}) {
+            object.item = item;
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            protocol::Writer update;
+            update.varint(s.c.packet("set_entity_data")).varint(3).u8(23).varint(7).varint(item.count);
+            if (!item.empty()) {
+                const auto tables = protocol::ContentTables::for_protocol(bundle.protocol);
+                update.varint(tables->item_id(items::info(item.item)->name).value()).varint(0).varint(0);
+            }
+            s.both({update.u8(255).take()});
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both({});
+        }
+    }
+}
+
+namespace {
+Entity map_frame() {
+    Entity frame(EntityKind::item_frame);
+    frame.id = first;
+    frame.uuid = saved;
+    auto& wall = frame.wall().object;
+    wall.cell = {2, 0, 1};
+    wall.face = Direction::south;
+    wall.item = {items::filled_map, 1};
+    frame.position = wall.center(false);
+    return frame;
+}
+} // namespace
+
+CIRCUIT_TEST("teleporting a display updates existing viewers independently of its contents") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        for (auto kind : {EntityKind::block_display, EntityKind::item_display}) {
+            AnimalView s(bundle);
+            auto& e = s.scene.entities.emplace_back(kind);
+            e.id = first;
+            e.uuid = saved;
+            e.position = {2.5, 0, 1.5};
+            auto& object = e.exhibit().object;
+            object.yaw = 30;
+            object.pitch = -15;
+            s.view.announce(world, e, s.c.out, false);
+            require(!s.c.take(a).empty() && !s.c.take(b).empty(), "both viewers track the display");
+            e.position.x += 3;
+            e.on_ground = true;
+            object.flags |= Exhibit::grounded;
+            if (kind == EntityKind::item_display) object.item = {items::stone, 1};
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            const auto position = s.c.wire.entity_position(3, e.position, object.yaw, object.pitch, true);
+            for (auto viewer : {a, b}) {
+                const auto frames = s.c.take(viewer);
+                require(std::ranges::count(frames, position) == 1, "the original display moves exactly once");
+                const auto metadata = std::ranges::count_if(frames, [&](const auto& frame) {
+                    return protocol::open_packet(frame)->id == s.c.packet("set_entity_data");
+                });
+                require(metadata == (kind == EntityKind::item_display), "only changed contents need metadata");
+            }
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both({});
+        }
+    }
+}
+
+CIRCUIT_TEST("teleporting a hanging entity updates the tracked center without another spawn") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        for (auto kind : {EntityKind::item_frame, EntityKind::painting}) {
+            AnimalView s(bundle);
+            auto& e = s.scene.entities.emplace_back(kind);
+            e.id = first;
+            e.uuid = saved;
+            auto& wall = e.wall().object;
+            wall.cell = {2, 0, 1};
+            wall.face = Direction::east;
+            e.position = wall.center(kind == EntityKind::painting);
+            s.view.announce(world, e, s.c.out, false);
+            require(!s.c.take(a).empty() && !s.c.take(b).empty(), "both viewers track the wall object");
+            wall.cell.z += 3;
+            e.position = wall.center(kind == EntityKind::painting);
+            e.on_ground = true;
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both({s.c.wire.entity_position(3, e.position, wall.yaw(), wall.pitch(), true)});
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both({});
+        }
+    }
+}
+
+CIRCUIT_TEST("a tracked map frame follows its attachment site within a column") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        AnimalView s(bundle);
+        auto& frame = s.scene.entities.emplace_back(map_frame());
+        auto& wall = frame.wall().object;
+        s.view.announce(world, frame, s.c.out, false);
+        const auto sites = [&] {
+            std::vector<BlockPos> result;
+            s.view.map_frames([&](auto, auto, BlockPos at, auto, const auto&) { result.push_back(at); });
+            return result;
+        };
+        require(sites() == std::vector<BlockPos>(2, wall.cell), "initial map site for both viewers");
+        wall.cell.x += 3;
+        frame.position = wall.center(false);
+        s.scene.changed({first});
+        s.view.publish(s.scene, s.c.out);
+        require(sites() == std::vector<BlockPos>(2, wall.cell), "unchanged map follows its new anchor");
+    }
+}
+
+CIRCUIT_TEST("stationary animal rotation updates the body and head without a movement step") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        AnimalView s(bundle);
+        auto& e = s.scene.entities.emplace_back(active_species(bundle).back().animal(0));
+        s.view.announce(world, e, s.c.out, false);
+        require(!s.c.take(a).empty() && !s.c.take(b).empty(), "both viewers track the pig");
+        const auto turn = [&](float yaw, float pitch) {
+            auto traits = e.animal_traits();
+            traits.yaw = yaw;
+            traits.pitch = pitch;
+            require(e.set_animal_traits(traits), "apply a rotation without moving");
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+        };
+        const auto rotation = [&](float yaw, float pitch) {
+            return protocol::Writer().varint(s.c.packet("move_entity_rot")).varint(3)
+                .angle(yaw).angle(pitch).boolean(e.on_ground).take();
+        };
+        turn(10, 20);
+        s.both({rotation(10, 20), s.c.wire.head_rotation(3, 10)});
+        turn(10.1f, 20.1f);
+        s.both({});
+        turn(10, 25);
+        s.both({rotation(10, 25)});
+        turn(0, 0);
+        s.both({rotation(0, 0), s.c.wire.head_rotation(3, 0)});
+    }
+}
+
+CIRCUIT_TEST("retiring a filled map frame releases its site before the target is reused") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        AnimalView s(bundle);
+        const auto frame = map_frame();
+        s.view.announce(world, frame, s.c.out, false);
+        int visits{};
+        const auto count = [&](auto, auto, auto, auto, const auto&) { ++visits; };
+        s.view.map_frames(count);
+        require(visits == 2, "both viewers see a map at this site");
+        require(!s.view.retire({world, first}, s.c.out, {}), "whole frame removed");
+        auto drop = item(first, 2.5);
+        drop.item().stack = frame.wall().object.item;
+        s.view.announce(world, drop, s.c.out, false);
+        s.view.map_frames(count);
+        require(visits == 2, "a later loose map cannot inherit the retired frame's site");
+    }
+}
+
+CIRCUIT_TEST("armadillo metadata ignores scute time but publishes a changed state") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        AnimalView s(bundle);
+        auto& e = s.scene.entities.emplace_back(EntityKind::armadillo);
+        e.id = first;
+        e.uuid = saved;
+        e.position = {2.5, 0, 1.5};
+        auto& animal = wildlife::as<wildlife::Armadillo>(e.mob().edit_equipped().profile);
+        s.view.announce(world, e, s.c.out, false);
+        require(!s.c.take(a).empty() && !s.c.take(b).empty(), "both viewers track an adult");
+        const auto tick = [&] {
+            --animal.scute_time;
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+        };
+        tick();
+        s.both({});
+        animal.state = 1;
+        tick();
+        s.both({protocol::Writer().varint(s.c.packet("set_entity_data")).varint(3)
+            .u8(17).varint(bundle.protocol == 769 ? 28 : 32).varint(1).u8(255).take()});
+        tick();
+        s.both({});
+    }
+}

@@ -157,7 +157,7 @@ bool cold(const Entity& e) {
     const auto live = [](const auto& m) {
         return m.head_yaw != m.yaw || m.activity != gameplay::HostileActivity{};
     };
-    return v.stock_day || v.golem_delay || v.panic || v.breeding || v.assignment || v.promotion || v.refusal ||
+    return v.stock_day || v.panic || v.breeding || v.assignment || v.promotion || v.refusal ||
            v.skipped_jobs || v.gift_delay || v.released_work || v.returning_home ||
            (e.kind == EntityKind::villager ? live(e.mob()) : live(e.zombie()));
 }
@@ -170,10 +170,10 @@ bool write(Tag& out, const Entity& e, const VersionBundle& bundle, DimensionId l
         auto item = stacks.save(stack);
         if (!item || stacks.load(*item) != stack) return {};
         return item;
-    });
+    }, true);
 }
 
-bool project(Tag& out, const Entity& e, const VersionBundle& bundle, const ItemWriter& save) {
+bool project(Tag& out, const Entity& e, const VersionBundle& bundle, const ItemWriter& save, bool region) {
     if (!save || !e.village_family() || !e.matches_kind() || !e.supports_village(bundle) ||
         !e.supports_zombie(bundle) || !std::in_range<std::int16_t>(e.air) ||
         !write_profile(out, e, save)) return false;
@@ -200,7 +200,7 @@ bool project(Tag& out, const Entity& e, const VersionBundle& bundle, const ItemW
         living_nbt::write_body(out, z, v, z.restored_hurt);
         out.set("CanPickUpLoot", Tag::boolean(z.can_pick_up_loot));
         write_entity_tags(out, e.projectile_tags());
-        if (!write_gear(out, z.loadout.get(), bundle.protocol, save)) return false;
+        if (!write_gear(out, z.loadout.get(), bundle.protocol, save, region)) return false;
     }
     out.set("attributes", attributes(e, bundle.protocol));
     return living_nbt::write_life(out, e);

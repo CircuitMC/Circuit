@@ -1,0 +1,16 @@
+# A breeze sends the snowball back to the snow golem that threw it.
+version java-1.21.8
+seed 17
+every 20
+Alice join
+wait 2
+Alice op gamerule doMobSpawning false
+Alice op gamemode creative Alice
+Alice op time set midnight
+Alice op difficulty normal
+Alice op summon snow_golem 8.5 -60 9.5
+Alice op effect give @e[type=snow_golem] regeneration 1000 9
+Alice op summon breeze 7.5 -60 9.5
+wait 1
+Alice op damage @e[type=breeze,limit=1] 1 minecraft:mob_attack by @e[type=snow_golem,limit=1]
+wait 60

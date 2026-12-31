@@ -447,7 +447,7 @@ void advance_effects(Entity& body, ArrowTurn& turn) {
                                     it->id == 6 ? contracts::animal_arrow_event::instant_damage : 0U;
                 wound.landed = false;
                 apply_health(body, hp - detail::animal_damage(body, harm - prior), std::min(limit, harm));
-                turn.magic = {hp, body.animal_health(), prior != 0, source | detail::resistance_flag(body)};
+                turn.magic = {hp, body.animal_health(), prior != 0, source};
                 if (!prior) wound.hurt_time = 10;
                 detail::remember_impact(body, harm);
                 p.activity.cancel();
@@ -652,7 +652,7 @@ publish_turn(RuleContext& ctx, const Entity& self, contracts::Vec3 start, CowUpd
         const auto& old = *ctx.peek_entity(id);
         const auto report = [&](TraceKind kind, ArrowTurn::Loss change) {
             if (!change.before) return;
-            detail::arrow_sound_origin(ctx, old, start, change.after == 0, change.guarded, change.source);
+            detail::arrow_sound_origin(ctx, old, start, {1.f, change.before, change.after, change.guarded}, change.source);
             ctx.record(kind, contracts::block_of(start), id.value,
                        contracts::encode_animal_health(change.after), contracts::encode_animal_health(change.before));
         };
@@ -661,7 +661,7 @@ publish_turn(RuleContext& ctx, const Entity& self, contracts::Vec3 start, CowUpd
         const auto after = self.animal_health();
         const bool landing = landing_distance > 0;
         const bool resisted = landing && self.on_ground && old.fall_distance > 0 &&
-                              after == before && detail::resistance_flag(self);
+                              detail::resisted(self, before, after);
         if ((after < before || resisted) && !effects.magic.before) {
             ctx.record(landing ? TraceKind::animal_fall_hurt : TraceKind::animal_void_hurt,
                        contracts::block_of(landing ? self.position : start), id.value,
@@ -1026,7 +1026,7 @@ contracts::Result<MeleeTarget> melee_target(const Entity& target, const PlayerIn
         animal.timers.grazing = 0;
     }
     event.flags |= hit::hit;
-    if (detail::resistance_flag(target)) event.flags |= hit::resisted;
+    if (detail::resisted(target, event.before, event.after)) event.flags |= hit::resisted;
     event.flags |= static_cast<std::uint64_t>(damage::damage_indicators(event.before - event.after)) << 32;
     if (!event.after) event.flags |= hit::killed;
     const auto yaw = actor.yaw * std::numbers::pi / 180;
@@ -1405,7 +1405,7 @@ bool zero_contact(RuleContext& ctx, const Entity& projectile, const Entity& targ
     live.velocity = body.velocity;
     live.own_random = body.own_random;
     const auto health = contracts::encode_animal_health(body.animal_health());
-    detail::arrow_sound_origin(ctx, body, body.position, false, false);
+    detail::arrow_sound_origin(ctx, body, body.position, {0.f, body.animal_health(), body.animal_health()});
     detail::record_indirect_source(ctx, projectile, impact, owner);
     ctx.record(projectile.kind == EntityKind::firework_rocket ? TraceKind::animal_arrow_hurt : TraceKind::animal_snowball_hit,
                contracts::block_of(body.position), id.value, health, health);
@@ -1437,7 +1437,6 @@ bool apply_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, c
     auto& wound = p.injury;
     const float limit = static_cast<float>(AnimalInjury::maximum(body.kind));
     const auto before = body.animal_health();
-    const auto resistance = detail::resistance_flag(body);
     // A stronger second arrow adds only the difference during the
     // original window. It starts neither a new countdown nor a new push.
     const float prior = wound.hurt_time ? detail::prior_impact(body) : 0.f;
@@ -1504,7 +1503,7 @@ bool apply_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, c
     detail::assign_attacker(active, body.animal_attacker());
     active.velocity = body.velocity;
     active.own_random = body.own_random;
-    detail::arrow_sound_origin(ctx, body, body.position, wound.dead(body.kind), protected_hit, resistance, &projectile);
+    detail::arrow_sound_origin(ctx, body, body.position, {damage, before, body.animal_health(), protected_hit}, 0, &projectile);
     detail::record_mob_or_projectile(ctx, body, projectile, impact, owner, shot && shot->piercing(), blast);
     ctx.record(detail::magic_impact(projectile) ? TraceKind::animal_splash_hurt : TraceKind::animal_arrow_hurt,
                contracts::block_of(body.position), id.value,
@@ -1668,7 +1667,8 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
     std::vector<const Entity*> herd;
     std::size_t count{};
     if (self.animal().timers.in_love > 0 || brain.target != entity::Uuid{}) {
-        // The controlled fixtures include separations up to eight blocks.
+        // The controlled fixtures include separations up to eight blocks. A
+        // blow may already have lifted this body from the height of the others.
         // Query only loaded columns. Retain exact encounter order when a
         // larger group outgrows the allocation-free two-peer buffer.
         const auto p = contracts::block_of(start);
@@ -1676,7 +1676,7 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
             if (candidate == id) continue;
             const auto* other = ctx.peek_entity(candidate);
             if (!other || other->kind != self.kind || other->returns ||
-                other->animal().activity.walking() || other->position.y != start.y) continue;
+                other->animal().activity.walking() || other->position.y != self.position.y) continue;
             // A stationary summon may have a positive love counter while
             // growing or cooling down. Its own turn resolves that state.
             if (other->animal().injury.dead(other->kind) || other->animal().timers.age ||
@@ -2144,32 +2144,35 @@ pursue(RuleContext& ctx, Entity self, std::uint64_t slot, contracts::Tick starte
 // prevents damage. Its impact follows the ordinary opening burn tick.
 void check_cauldron(RuleContext& ctx, EntityId id, contracts::Vec3 opening) {
     const auto& moved = *ctx.peek_entity(id);
-    if (moved.kind == EntityKind::zombified_piglin || moved.kind == EntityKind::magma_cube ||
-        moved.kind == EntityKind::warden) return;
+    if (immune_to_fire(moved.kind)) return;
     const bool mite = moved.kind == EntityKind::endermite;
-    const auto timer = [mite](auto& e) -> auto& {
-        if (e.has_ground_body()) return e.hostile_mob().activity.arrow_fire;
-        if (e.undead_family()) return e.undead().activity.arrow_fire;
-        return mite ? e.endermite().activity.arrow_fire : e.animal().timers.arrow_fire;
+    const auto visit = [mite](auto& e, auto&& use) {
+        if (e.fish_family()) use(e.fish().fire); // idle at 0 or -1
+        else if (e.has_ground_body()) use(e.hostile_mob().activity.arrow_fire);
+        else if (e.undead_family()) use(e.undead().activity.arrow_fire);
+        else if (mite) use(e.endermite().activity.arrow_fire);
+        else use(e.animal().timers.arrow_fire);
     };
-    const auto contact = detail::cauldron_contact(ctx, detail::entity_box(moved), timer(moved) != 0, true, opening);
+    bool burning{};
+    visit(moved, [&](const auto& fire) { burning = fire > 0; });
+    const auto contact = detail::cauldron_contact(ctx, detail::entity_box(moved), burning, true, opening);
     if (!contact.in_lava && !contact.extinguished) return;
     auto& active = *ctx.entity(id);
-    auto& fire = timer(active);
     if (contact.extinguished) {
-        fire = 0;
+        burning = false;
+        visit(active, [](auto& fire) { fire = 0; });
         using contracts::cauldron_event::Action;
         const auto what = animal_species(active.kind) ? Action::neutral_extinguished : Action::hostile_extinguished;
         ctx.record(TraceKind::cauldron_contact, contracts::block_of(active.position), id.value, 0,
                    contracts::cauldron_event::payload(what, active.position));
     }
     if (!contact.in_lava) return;
-    if (!fire) {
+    if (!burning) {
         using contracts::cauldron_event::Action;
         ctx.record(TraceKind::cauldron_contact, contracts::block_of(active.position), id.value, 0,
                    contracts::cauldron_event::payload(Action::creature_ignited, active.position));
     }
-    fire = std::max<std::uint16_t>(fire, 300);
+    visit(active, [](auto& fire) { if (fire < 300) fire = 300; });
     note_ignition(active);
     lava_hurt(ctx, id);
 }
@@ -2180,6 +2183,10 @@ void expose(RuleContext& ctx, EntityId id, TraceKind type, float points, bool he
         const auto& list = ctx.peek_entity(id)->animal_effects();
         static const auto immune = effects::id("fire_resistance").value();
         if (std::ranges::find(list, immune, &effects::Effect::id) != list.end()) return;
+    }
+    if (ctx.peek_entity(id)->fish_family()) {
+        detail::expose_fish(ctx, id, type, points, source);
+        return;
     }
     if (ctx.peek_entity(id)->has_ground_body()) {
         detail::expose_hostile_mob(ctx, id, type, points, source);
@@ -2244,7 +2251,7 @@ void expose(RuleContext& ctx, EntityId id, TraceKind type, float points, bool he
         active.animal() = body.animal();
         publish_animal_extra(active, body);
     }
-    detail::arrow_sound_origin(ctx, body, body.position, !after, window != 0, detail::resistance_flag(body) | source);
+    detail::arrow_sound_origin(ctx, body, body.position, {points, hp, after, window != 0}, source);
     ctx.record(type, contracts::block_of(body.position), id.value,
                contracts::encode_animal_health(after), contracts::encode_animal_health(hp));
     if (loot) emit_drops(ctx, body, body.position, *loot);
@@ -2261,7 +2268,7 @@ void hit_environment(RuleContext& ctx, EntityId id, contracts::animal_arrow_even
     const bool flame = cause == Environment::in_fire || cause == Environment::campfire;
     const auto kind = ctx.peek_entity(id)->kind;
     const bool sensitive = cause == Environment::freeze &&
-                           (kind == EntityKind::magma_cube || kind == EntityKind::blaze);
+                           (kind == EntityKind::magma_cube || kind == EntityKind::blaze || kind == EntityKind::strider);
     const auto points = cause == Environment::lightning_bolt || sensitive ? 5.f :
         cause == Environment::drown || (flame && soul) ? 2.f : 1.f;
     expose(ctx, id, TraceKind::animal_environment_hurt, points, flame || cause == Environment::hot_floor,
@@ -2341,8 +2348,7 @@ bool vulnerable(RuleContext& ctx, const Entity& e, const NamedWound& wound, floa
 }
 
 void wound(RuleContext& ctx, EntityId id, const NamedWound& wound, float amount) {
-    if (ctx.peek_entity(id)->fish_family()) detail::expose_fish(ctx, id, wound.kind, amount, wound.source);
-    else expose(ctx, id, wound.kind, amount, wound.heat, wound.source);
+    expose(ctx, id, wound.kind, amount, wound.heat, wound.source);
 }
 
 namespace {

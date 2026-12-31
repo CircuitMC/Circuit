@@ -71,8 +71,8 @@ using contracts::Vec3;
 constexpr double gravity = 0.04;
 constexpr double item_size = 0.25;
 
-// A full cube: what entities collide with in unloaded chunks (they do not
-// enter them). Above and below the world there is nothing.
+// A full cube: what entities collide with in unloaded chunks at any height
+// (they do not enter them). Above and below the others there is nothing.
 constexpr registry::Box full_cube{0.0, 0.0, 0.0, 1.0, 1.0, 1.0};
 
 bool live(const RuleContext& ctx) { return ctx.bundle().rules->id == contracts::portal_rules; }
@@ -99,7 +99,8 @@ auto shapes(RuleContext& ctx, std::optional<double> strider_feet = {}, const reg
     // All callers consume the span before asking for the next cell.
     return [&ctx, strider_feet, snow, mover, walker_feet, moving = std::vector<registry::Box>{}]
            (contracts::BlockPos p) mutable -> std::span<const registry::Box> {
-        if (!ctx.world().contains_y(p.y)) return {};
+        if (!ctx.world().contains_y(p.y))
+            return ctx.chunk_generation(contracts::chunk_of(p)) ? std::span<const registry::Box>{} : std::span{&full_cube, 1};
         const auto s = ctx.block(p);
         if (s.is_unloaded()) return {&full_cube, 1};
         // Only an exposed lava source can catch a strider descending

@@ -139,13 +139,20 @@ inline void record_mob_or_projectile(RuleContext& ctx, const Entity& target, con
     record_indirect_source(ctx, source, impact, owner, piercing);
 }
 
+// The outcome of a contact that was accepted: the points asked for and the
+// health on both sides of them.
+struct Outcome {
+    float points{}, before{}, after{};
+    bool guarded{}; // it added to a hit of the same window
+};
+
 // A wet hurt sound uses the body in the water at this instant, not
 // the eye or the final position reported at the end of the turn.
 [[nodiscard]] bool submerged_drowned(RuleContext&, const Entity&);
 
 // Capture the actual point of contact. A later turn may displace or
 // remove the animal before the frame reaches an observer.
-inline void arrow_sound_origin(RuleContext& ctx, const Entity& body, contracts::Vec3 at, bool lethal, bool protected_hit,
+inline void arrow_sound_origin(RuleContext& ctx, const Entity& body, contracts::Vec3 at, Outcome wound,
                         std::uint32_t source = 0, const Entity* attacker = nullptr) {
     namespace cue = contracts::animal_arrow_event;
     // The damage command already recorded a type that has no flag here.
@@ -180,12 +187,12 @@ inline void arrow_sound_origin(RuleContext& ctx, const Entity& body, contracts::
                        (undead_variant(body.kind) ?
                             contracts::animal_arrow_event::variant_flags(body.kind == EntityKind::wither_skeleton) :
                             contracts::animal_arrow_event::skeleton_flags(skeleton_species(body.kind))) |
-                       (zombie ? resistance_flag(body) : 0U) |
+                       (wound.points > 0.f ? resistance_flag(body, wound.before, wound.after) : 0U) |
                        (body.kind == EntityKind::zombified_piglin ? contracts::animal_arrow_event::zombified_piglin : 0U) |
                        (body.kind == EntityKind::drowned ? contracts::animal_arrow_event::drowned : 0U) |
                        (submerged_drowned(ctx, body) ? contracts::animal_arrow_event::submerged : 0U) |
-                       (lethal ? 256U : 0U) | (young ? 512U : 0U) |
-                       (protected_hit ? 1024U : 0U) | source;
+                       (!wound.after ? 256U : 0U) | (young ? 512U : 0U) |
+                       (wound.guarded ? 1024U : 0U) | source;
     ctx.record(TraceKind::animal_arrow_sound, contracts::block_of(at), body.id.value,
                pair(eighths(at.x), eighths(at.z)), pair(eighths(at.y), flags));
 }

@@ -954,7 +954,13 @@ server::Wire::EquippedData tracked_equipment(const Entity& e, int protocol) {
     server::Wire::EquippedData d;
     d.species = ground_species(e.kind);
     d.young = p.young();
-    if (const auto* wild = std::get_if<contracts::wildlife::Data>(&p.data)) d.wildlife = *wild;
+    if (const auto* wild = std::get_if<contracts::wildlife::Data>(&p.data)) {
+        // Only the armadillo's state is visible. Its scute and behavior
+        // timers can change every tick without changing field 17.
+        if (const auto* shell = std::get_if<wildlife::Armadillo>(wild))
+            d.wildlife = wildlife::Armadillo{shell->state};
+        else d.wildlife = *wild;
+    }
     if (const auto* w = std::get_if<contracts::WitherData>(&p.data)) d.invulnerable_ticks = w->invulnerable;
     if (const auto* g = std::get_if<contracts::SnowGolemData>(&p.data)) d.pumpkin = g->pumpkin;
     if (const auto* s = std::get_if<contracts::ShulkerData>(&p.data)) {
@@ -2200,16 +2206,31 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         if (e.kind == EntityKind::end_crystal)
             return display_crystal(observer, c, e, out, born, family);
         if (e.exhibition()) {
-            if (e.kind == EntityKind::marker || c.visible) return;
+            if (e.kind == EntityKind::marker) return;
             const auto viewer = observer.id;
+            const auto& d = e.exhibit().object;
+            if (c.visible && c.position != e.position) {
+                out.send(viewer, wire_.entity_position(c.number, e.position, d.yaw, d.pitch, e.on_ground));
+                c.position = e.position;
+                c.grounded = e.on_ground;
+            }
+            if (c.visible && c.stack == d.item) return;
             const Target target{observer.camera.dimension,e.id};
             if (!c.number) c.number = number_for(observer,target);
             const auto key = gameplay::exhibit_type(e.kind);
-            const auto& d = e.exhibit().object;
-            const auto type = tables_.entity_type(gameplay::entity_kind_name(e.kind)).value();
             std::optional<server::WireStack> stack;
             if (!d.item.empty())
                 stack.emplace(tables_.item_id(mapping_.item_name(d.item.item)).value(),d.item.count,d.item.damage,d.item.components);
+            if (c.visible) {
+                // An empty stack explicitly clears field 23.
+                Exhibit delta;
+                delta.item = d.item;
+                if (!stack) stack.emplace();
+                out.send(viewer, wire_.exhibit_metadata(c.number, key, delta, stack, 0));
+                c.stack = d.item;
+                return;
+            }
+            const auto type = tables_.entity_type(gameplay::entity_kind_name(e.kind)).value();
             int block_id{};
             if (e.kind == EntityKind::block_display && d.state) {
                 if (!falling_blocks_) falling_blocks_.emplace(tables_,mapping_);
@@ -2229,6 +2250,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             c.visible = true;
             c.position = e.position;
             c.grounded = e.on_ground;
+            c.stack = d.item;
             observer.visible.emplace(c.number,e.id);
             return;
         }
@@ -2241,7 +2263,10 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             const auto flags = static_cast<std::uint8_t>((e.wall().fire > 0 && e.tick_count > 1 ? 1 : 0) |
                                                         (d.invisible ? 32 : 0) | (d.glowing ? 64 : 0));
             const bool spawn = !c.visible;
-            if (!spawn && flags == c.coat && c.stack == d.item && c.value == d.rotation) return;
+            // A filled map can move to another cell without changing its metadata.
+            if (!spawn && c.position != e.position)
+                out.send(viewer, wire_.entity_position(c.number, e.position, d.yaw(), d.pitch(), e.on_ground));
+            else if (!spawn && flags == c.coat && c.stack == d.item && c.value == d.rotation) return;
             if (!c.number) c.number = number_for(observer,target);
             std::optional<server::WireStack> stack;
             if (spawn ? !d.item.empty() : c.stack != d.item) {
@@ -2391,6 +2416,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     const bool pig = portal_view_ && e.kind == EntityKind::pig;
     const bool moving = walking || (pig && e.animal().pig.read().rider != PlayerKey{}) || (portal_view_ && species &&
                                     e.animal().activity.origin == gameplay::animal::BreedOrigin::born);
+    bool sent_angles = spawn;
     if (spawn) {
         if (!c.number) {
             const Target target{observer.camera.dimension, e.id};
@@ -2502,8 +2528,23 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             if (dy != 0 || e.on_ground != c.grounded)
                 out.send(to, vertical_move(wire_, c.number, static_cast<std::int16_t>(dy), e.on_ground));
         } else {
-            out.send(to, wire_.entity_position(c.number, e.position, 0, 0, e.on_ground));
+            out.send(to, wire_.entity_position(c.number, e.position, traits.yaw, traits.pitch, e.on_ground));
+            sent_angles = true;
         }
+    }
+    // A command can turn a stationary adult, including back to zero.
+    // Keep the default orientation implicit until the first turn.
+    if (portal_view_ && species && !moving && (traits.angles() || c.walk)) {
+        if (!c.walk) c.walk = std::make_unique<Walk>();
+        auto& walk = *c.walk;
+        if (!sent_angles && (packed_angle(traits.yaw) != packed_angle(walk.yaw) ||
+                             packed_angle(traits.pitch) != packed_angle(walk.pitch)))
+            out.send(to, packet(wire_, "move_entity_rot").varint(c.number)
+                             .angle(traits.yaw).angle(traits.pitch).boolean(e.on_ground).take());
+        if (!spawn && packed_angle(traits.yaw) != packed_angle(walk.head))
+            out.send(to, wire_.head_rotation(c.number, traits.yaw));
+        walk.yaw = walk.head = traits.yaw;
+        walk.pitch = traits.pitch;
     }
     if (!displaced) {
         c.position = e.position;

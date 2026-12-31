@@ -376,9 +376,9 @@ void check_items(const server::Wire& wire, const storage::Recovery& recovery, co
             if (shot.projectile.empty()) continue;
             check(shot.projectile.components);
             if (!game || !game->arrow_effects_of) throw std::runtime_error("saved arrow requires its ammunition decoder");
-            const auto decoded = game->arrow_effects_of(shot.projectile);
-            if (!decoded || (decoded->intangible && !shot.creative_only))
-                throw std::runtime_error("invalid saved arrow components or pickup rights");
+            // What it carries need not be ammunition, nor agree with who may
+            // pick it up: a dispenser, a charged crossbow and a summon launch
+            // any stack, and the rules then give it no effect.
         }
     }
     for (const auto& player : state.players) {

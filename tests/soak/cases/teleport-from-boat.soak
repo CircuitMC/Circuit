@@ -2,7 +2,6 @@
 version java-1.21.8
 seed 3185
 every 20
-expect publish: unexpected teleport command group
 Alice join
 wait 2
 Alice op summon oak_boat 8.5 -60 9.5

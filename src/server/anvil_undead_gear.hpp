@@ -8,7 +8,8 @@ using protocol::nbt::Tag;
 using protocol::nbt::TagType;
 inline constexpr std::array slots{"mainhand", "offhand", "feet", "legs", "chest", "head"};
 
-inline bool write_gear(Tag& out, const gameplay::UndeadProfile& gear, int protocol, const decltype(projectiles::Projection::item)& save) {
+inline bool write_gear(Tag& out, const gameplay::UndeadProfile& gear, int protocol,
+                       const decltype(projectiles::Projection::item)& save, bool region) {
     Tag equipment = Tag::compound(), chances = Tag::compound();
     for (std::size_t i = 0; i < slots.size(); ++i) {
         auto stack = Tag::compound();
@@ -34,7 +35,10 @@ inline bool write_gear(Tag& out, const gameplay::UndeadProfile& gear, int protoc
             }
         } else {
             if (!held.empty()) equipment.set(slots[i], std::move(stack));
-            if (chance != (held.empty() ? 0.f : .085f)) chances.set(slots[i], Tag::float_(chance));
+            // The upgraded world omits .085 even on empty slots, but
+            // writes an explicit zero there. Keep both in region files.
+            if (chance != (!region && held.empty() ? 0.f : .085f))
+                chances.set(slots[i], Tag::float_(chance));
         }
     }
     if (protocol == 772) {
@@ -64,8 +68,8 @@ inline bool gear_fields(const Tag& source, gameplay::UndeadProfile& gear, int pr
             if (!stack || stack->empty()) return false;
             gear.equipment[i] = std::move(*stack);
         }
-        gear.drop_chances[i] = chance ? static_cast<float>(chance->real()) :
-                               gear.equipment[i].empty() ? 0.f : .085f;
+        if (chance && chance->type() != TagType::float_) return false;
+        gear.drop_chances[i] = chance ? static_cast<float>(chance->real()) : .085f;
     }
     return gear.valid();
 }

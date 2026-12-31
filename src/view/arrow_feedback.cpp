@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <bit>
 #include <cmath>
+#include <format>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -103,6 +104,13 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
         group = group.subspan(1);
     }
     const auto& location = group.front();
+    // Name the records: one kind of fault must not cover for another.
+    const auto invalid = [&](std::string_view what) {
+        auto text = std::format("{}:", what);
+        for (const auto& record : group.first(std::min<std::size_t>(group.size(), 3)))
+            text += std::format(" {}", kind_name(record.kind));
+        return std::logic_error(text + std::format(", victim {:#x}", static_cast<std::uint32_t>(location.c) & ~1024U));
+    };
     const auto flags = static_cast<std::uint32_t>(location.c);
     const auto species = static_cast<AnimalSpecies>(flags & 255U);
     const auto death = (flags & 256U) != 0;
@@ -122,7 +130,7 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
     if ((!crystal && !core && key.phase != Phase::entities && key.phase != Phase::commands && key.phase != Phase::block_ticks) || !location.a || (hostile ? (young && !zombie && !coded_species(ground)) : species < AnimalSpecies::chicken) ||
         species > AnimalSpecies::pig || group.size() < 2 || !adjacent(group[1]) ||
         !animal_arrow_event::valid_source(group[1].kind, flags))
-        throw std::logic_error("invalid animal injury origin");
+        throw invalid("invalid animal injury origin");
     const bool wind = wind_event::source(group[1].kind);
     const bool ball = wind || fireball_event::source(group[1].kind);
     const bool jaw = group[1].kind == fang_strike || group[1].kind == fang_hurt;
@@ -151,24 +159,15 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
                    ((direct->kind == drowned_trident_source || skeleton || golem || direct->kind == witch_splash_source ||
                      direct->kind == fang_strike) && direct->b) ||
                    (direct->kind == fang_hurt && !(direct->a || direct->b)) ||
-                   ((direct->kind == witch_splash_source || direct->kind == fang_strike || golem) &&
-                    (direct->a == direct->c || direct->a == location.a)) ||
-                   (splash ? group[2].kind != animal_splash_hurt :
-                    slime_species(ground) ? group[2].kind != slime_projectile_hurt :
-                    ground == GroundSpecies::iron_golem ? group[2].kind != iron_golem_projectile_hurt :
-                    (coded_species(ground) || airborne_species(ground) || resident_species(ground) || ground == GroundSpecies::breeze) ? strike::ground_species(group[2].kind) != ground :
-                    ground == GroundSpecies::warden ? group[2].kind != warden_projectile_hurt :
-                    ground == GroundSpecies::enderman ? group[2].kind != enderman_projectile_hurt :
-                    ground == GroundSpecies::silverfish ? group[2].kind != silverfish_projectile_hurt :
-                    spider ? group[2].kind != spider_projectile_hurt :
-                    fish != FishSpecies::none ? group[2].kind != fish_projectile_hurt :
-                    animal_arrow_event::is_variant(flags) ? group[2].kind != undead_variant_projectile_hurt :
-                    zombie ? group[2].kind != hostile_projectile_hurt :
-                    hostile ? group[2].kind != endermite_projectile_hurt :
-                           group[2].kind != animal_arrow_hurt && (ball || fireworks || trident || skeleton || blast || group[2].kind != animal_snowball_hit))))
-        throw std::logic_error("invalid animal projectile source");
-    // A resisted arrow and a thrown egg can both leave health
-    // unchanged. Only the thrown contact has a separate impact tail.
+                   ((direct->kind == witch_splash_source || direct->kind == fang_strike || golem) && direct->a == direct->c) ||
+                   // A breeze can send a snowball back to the golem that threw it.
+                   ((direct->kind == witch_splash_source || direct->kind == fang_strike) && direct->a == location.a) ||
+                   (splash ? group[2].kind != animal_splash_hurt : contact ? false :
+                    !contact_wound(flags, group[2].kind) &&
+                        (hostile || ball || fireworks || trident || skeleton || blast || group[2].kind != animal_snowball_hit))))
+        throw invalid("invalid animal projectile source");
+    // An arrow and a thrown egg can both leave health unchanged.
+    // Only the thrown contact has a separate impact tail.
     const bool resisted = flags & animal_arrow_event::resisted;
     // A snowball hurts a blaze. Drops from a lethal contact may
     // intervene before the burst, always under the same projectile root.
@@ -187,16 +186,19 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
         }
     }
     const bool thrown = direct && !snow && !ball && !splash && !fireworks && !trident && !skeleton && !sting && !contact && !blast &&
-        (hostile ? !resisted && group[2].b == group[2].c : group[2].kind == animal_snowball_hit);
+        (hostile ? !resisted && group[2].b == group[2].c && (golem || (group.size() > 3 &&
+             (group[3].kind == snowball_hit || group[3].kind == egg_hit || group[3].kind == egg_hatched ||
+              group[3].kind == pearl_hit) && group[3].key.phase == key.phase && group[3].key.root == key.root)) :
+             group[2].kind == animal_snowball_hit);
     if (thrown) {
         if (piercing || resisted || guarded || death || group.size() < 4 || !adjacent(group[3]))
-            throw std::logic_error("invalid projectile contact");
+            throw invalid("invalid projectile contact");
         const auto tail = group.subspan(3);
         const auto& hit = tail.front().kind == egg_hatched ? tail[hatch_impact(tail, bundle_.protocol)] : tail.front();
         // Pearl impacts carry the owner's UUID instead of a target category.
         const bool linked = hit.kind == pearl_hit ? hit.b == direct->a && hit.c == direct->b :
             (hit.kind == snowball_hit || hit.kind == egg_hit) && std::uint32_t(hit.c) == 1;
-        if (!linked || hit.a != key.root) throw std::logic_error("unlinked projectile contact");
+        if (!linked || hit.a != key.root) throw invalid("unlinked projectile contact");
     }
     const auto& wound = group[direct ? 2 : 1];
     const auto read_health = [&](std::uint64_t encoded) {
@@ -219,15 +221,14 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
         (key.phase == Phase::entities && !commanded() && (lightning ? !key.root || key.root == wound.a : !core && !direct && key.root != wound.a)) ||
         !before || !after || !*before || *after > *before || (fish != FishSpecies::none && *before > 3) ||
         (spider && *before > (animal_arrow_event::is_cave_spider(flags) ? 12.f : 16.f)) ||
-        // A rocket at exactly five blocks can deliver a zero-damage hit.
         (snow && *before - *after > 3.00001f) ||
-        // The shell of a rolled armadillo or the armor of a wolf can take the
-        // whole wound, and the excess over a protected one can be too small
-        // for the health to show.
-        (thrown || resisted ? *after != *before : !fireworks && !guarded && ground != GroundSpecies::armadillo &&
-                                                  ground != GroundSpecies::wolf && *after == *before) ||
+        // A wound may cost no health: a rolled armadillo and the armor of a
+        // wolf take it whole, a rocket at exactly five blocks asks for none,
+        // and the excess over a protected one can be too small to show.
+        // These two always cost none.
+        ((thrown || resisted) && *after != *before) ||
         death != (*after == 0))
-        throw std::logic_error("invalid arrow wound");
+        throw invalid("invalid arrow wound");
     const auto environmental = [&] {
         using enum animal_arrow_event::Environment;
         switch (animal_arrow_event::environment(flags)) {
@@ -259,7 +260,9 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
             (direct->a || direct->b ? "minecraft:fireball" : "minecraft:unattributed_fireball")) :
         (crystal || cart) && !direct->b && !direct->c ? "minecraft:explosion" :
                       blast ? "minecraft:player_explosion" :
-        contact && direct->c ? "minecraft:sonic_boom" :
+        contact && direct->c == mob_contact::sonic ? "minecraft:sonic_boom" :
+        contact && direct->c == mob_contact::beam ? "minecraft:indirect_magic" :
+        contact && mob_contact::spikes(*direct) ? "minecraft:thorns" :
         sting || contact ? "minecraft:mob_attack" : trident ? "minecraft:trident" : fireworks ? "minecraft:fireworks" :
         jaw && direct->kind == fang_strike && !direct->a ? "minecraft:magic" :
         splash ? "minecraft:indirect_magic" : thrown || snow ? "minecraft:thrown" : direct ? "minecraft:arrow" :

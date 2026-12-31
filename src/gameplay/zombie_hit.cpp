@@ -77,7 +77,7 @@ bool hit_zombie(RuleContext& ctx, const Entity& target, const Entity& projectile
     apply_undead_wound(active, body);
     active.velocity = body.velocity;
     active.own_random = body.own_random;
-    arrow_sound_origin(ctx, body, body.position, !z.health, !fresh, 0, &projectile);
+    arrow_sound_origin(ctx, body, body.position, {amount, hp, z.health, !fresh}, 0, &projectile);
     record_mob_or_projectile(ctx, body, projectile, impact, owner, piercing, blast);
     ctx.record(splash ? TraceKind::animal_splash_hurt :
                body.kind == EntityKind::zombie_villager ? TraceKind::zombie_villager_hurt :

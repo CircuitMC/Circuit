@@ -4925,7 +4925,9 @@ int main() {
         require(drops[1] == just(items::bookshelf, 1), "with silk touch: the bookshelf");
         require(drops[2].empty(), "coal ore by hand: nothing");
         require(drops[3] == just(items::coal, 1), "with a pickaxe: coal");
-        require(drops[4].empty(), "with fortune: nothing yet (a random bonus)");
+        // Fortune II: one coal times max(1, a roll of 0 to 3), drawn from the level as the table names no sequence.
+        require(drops[4].size() == 1 && drops[4][0].item == items::coal && drops[4][0].count >= 1 && drops[4][0].count <= 3,
+                "with fortune: one to three pieces of coal");
         require(drops[5] == just(items::oak_slab, 2) && drops[6] == just(items::oak_slab, 1), "slabs: two when double");
         require(drops[7] == (std::vector<ItemStack>{{items::clay_ball, 64}, {items::clay_ball, 36}}), "a hundred split by the stack size");
         require(drops[8].empty(), "no table: nothing");

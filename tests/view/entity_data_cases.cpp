@@ -26,8 +26,7 @@ Tag complete(std::string_view kind, std::string_view data, int protocol) {
 // data that their own rules do not know is refused. The loader itself gives
 // frames and paintings their place, which this case leaves out.
 constexpr std::string_view unread =
-    " area_effect_cloud cave_spider creeper enderman eye_of_ender glow_item_frame iron_golem item item_frame leash_knot lightning_bolt magma_cube painting silverfish slime"
-    " spider warden";
+    " area_effect_cloud glow_item_frame item item_frame leash_knot lightning_bolt painting";
 
 CIRCUIT_TEST("summoned kinds load their default data and write it back") {
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
@@ -55,7 +54,7 @@ CIRCUIT_TEST("summoned kinds load their default data and write it back") {
                 }
         }
         std::string expected(unread);
-        if (bundle.protocol == 769) expected.insert(expected.find(" enderman"), " end_crystal");
+        if (bundle.protocol == 769) expected.insert(expected.find(" glow_item_frame"), " end_crystal");
         require(refused == expected, std::format("{}: refused{}", version, refused));
         // Bodies in flight are written with the fire timer of their first tick,
         // and two of them without fields that have their default.

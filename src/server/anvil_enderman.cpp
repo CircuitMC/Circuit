@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "anvil_enderman.hpp"
+#include "anvil_actor_body.hpp"
 #include "anvil_animals.hpp"
 #include "anvil_effects.hpp"
 #include "anvil_living_fields.hpp"
 #include "anvil_tags.hpp"
+#include <circuit/gameplay/ground_mob.hpp>
 #include "enderman_data.hpp"
 #include "cat_data.hpp"
 #include <circuit/gameplay/entity_height.hpp>
@@ -137,6 +139,132 @@ bool read_resident(const Tag& source, Entity& e) {
     return true;
 }
 
+// These species have the common hostile body, with no separate clock
+// for a surviving wound or the legacy cooled Fire value.
+struct GroundFire { bool cooled{}; };
+
+Tag slime_attributes(const Entity& e, int protocol) {
+    const auto body = gameplay::ground_body(e);
+    auto list = Tag::list(TagType::compound);
+    const auto add = [&](const char* name, double base) {
+        list.push(saved_effects::attribute(name, base, Tag::list(TagType::end)));
+    };
+    if (e.kind == EntityKind::magma_cube) add("armor", 3. * e.mob().slime.size);
+    if (protocol == 769) add("max_health", body.health);
+    else add("attack_damage", body.attack);
+    add("movement_speed", body.speed);
+    if (protocol == 769) add("attack_damage", body.attack);
+    else add("max_health", body.health);
+    return list;
+}
+
+void write_ground(Tag& out, const Entity& e, int protocol) {
+    const auto& m = e.hostile_mob();
+    living_nbt::write_body(out, m, GroundFire{}, 0);
+    out.set("CanPickUpLoot", Tag::boolean(false));
+    out.set("Brain", Tag::compound()).set("memories", Tag::compound());
+    write_entity_tags(out, m.tags);
+    out.set("attributes", e.slime_family() ? slime_attributes(e, protocol) : Tag::list(TagType::end));
+    if (protocol == 769) {
+        living_nbt::empty_slots(out, "Hand", 2, 0.f);
+        living_nbt::empty_slots(out, "Armor", 4, 0.f);
+    }
+    if (e.kind == EntityKind::creeper) {
+        const auto& c = e.creeper();
+        out.set("Fuse", Tag::short_(c.fuse));
+        out.set("ExplosionRadius", Tag::byte(static_cast<std::int8_t>(c.explosion_radius)));
+        out.set("ignited", Tag::boolean(c.ignited));
+        if (protocol == 772 || c.powered) out.set("powered", Tag::boolean(c.powered));
+    } else if (e.slime_family()) {
+        out.set("Size", Tag::int_(e.mob().slime.size - 1));
+        out.set("wasOnGround", Tag::boolean(e.mob().slime.was_on_ground));
+    } else if (e.kind == EntityKind::iron_golem) {
+        out.set("AngerTime", Tag::int_(0));
+        out.set("PlayerCreated", Tag::boolean(e.mob().player_created));
+    } else if (e.kind == EntityKind::warden) {
+        auto& listener = out.set("listener", Tag::compound());
+        listener.set("event_delay", Tag::int_(0));
+        listener.set("selector", Tag::compound()).set("tick", Tag::long_(-1));
+        auto& suspects = out.set("anger", Tag::compound()).set("suspects", Tag::list(TagType::end));
+        for (const auto& suspect : e.mob().warden.read().suspects) {
+            auto& row = suspects.push(Tag::compound());
+            row.set("uuid", player({suspect.uuid.high, suspect.uuid.low}));
+            row.set("anger", Tag::int_(suspect.anger));
+        }
+    }
+    living_nbt::write_life(out, e); // fault() checked the effects
+}
+
+bool read_ground(const Tag& source, Entity& e, const VersionBundle& bundle, DimensionId level) {
+    auto& m = e.hostile_mob();
+    GroundFire fire;
+    std::uint8_t restored{};
+    living_nbt::read_body(source, m, fire, restored);
+    if (restored || fire.cooled) return false;
+    if (const auto* list = source.find("Tags")) {
+        auto tags = read_entity_tags(*list);
+        if (!tags) return false;
+        m.tags = std::move(*tags);
+    }
+    const auto number = [&](std::string_view key) {
+        const auto* field = source.find(key);
+        return field ? field->integer() : 0;
+    };
+    if (e.kind == EntityKind::creeper) {
+        auto& c = e.creeper();
+        c.fuse = static_cast<std::int16_t>(number("Fuse"));
+        c.explosion_radius = static_cast<std::uint8_t>(number("ExplosionRadius"));
+        c.ignited = number("ignited") != 0;
+        c.powered = number("powered") != 0;
+    } else if (e.slime_family()) {
+        const auto size = number("Size");
+        if (size < 0 || size > 126) return false;
+        e.mob().slime.size = static_cast<std::uint8_t>(size + 1);
+        e.mob().slime.was_on_ground = number("wasOnGround") != 0;
+    } else if (e.kind == EntityKind::iron_golem) {
+        e.mob().player_created = number("PlayerCreated") != 0;
+    } else if (e.kind == EntityKind::warden) {
+        const auto* anger = source.find("anger");
+        const auto* list = anger ? anger->find("suspects") : nullptr;
+        if (!list || list->type() != TagType::list || list->items().size() > 65535) return false;
+        auto& suspects = e.mob().warden.edit().suspects;
+        for (const auto& entry : list->items()) {
+            const auto* id = entry.find("uuid");
+            const auto* value = entry.find("anger");
+            if (!id || !value) return false;
+            const auto key = livestock::read_cause(*id);
+            if (!key) return false;
+            suspects.push_back({{key->hi, key->lo}, static_cast<std::uint8_t>(value->integer())});
+        }
+    }
+    if (!living_nbt::read_life(source, e, bundle) || fault(e, bundle, level)) return false;
+    auto expected = Tag::compound();
+    write_ground(expected, e, bundle.protocol);
+    if (e.slime_family()) {
+        // The two 1.21.8 recordings enumerate the same bases in different orders.
+        const auto* list = source.find("attributes");
+        if (!list || !saved_effects::same_record(*list, *expected.find("attributes"))) return false;
+        expected.set("attributes", *list);
+    }
+    return living_nbt::matches(source, std::move(expected), e, bundle);
+}
+
+bool cold_ground(const Entity& e) {
+    const auto& m = e.hostile_mob();
+    auto temporary = m.activity;
+    temporary.arrow_fire = 0;
+    if (m.head_yaw != m.yaw || m.spawn_guard || temporary != gameplay::HostileActivity{} ||
+        e.ground_roam() || e.animal_attacker().live_769) return true;
+    if (e.spider_family()) return e.spider().climbing;
+    if (e.kind == EntityKind::creeper) return e.creeper().swell || e.creeper().swell_dir != -1;
+    const auto& g = e.mob();
+    if (g.victim != entity::Uuid{} || g.wake_ticks || g.slime.turn_delay || g.slime.jump_delay) return true;
+    if (e.kind != EntityKind::warden) return false;
+    auto local = g.warden.read();
+    local.suspects.clear();
+    return local != gameplay::WardenState{};
+}
+
 bool effects(const Tag& source, Entity& actor) {
     const auto* active = source.find("active_effects");
     if (!active) return true;
@@ -153,6 +281,8 @@ bool effects(const Tag& source, Entity& actor) {
 } // namespace
 
 std::optional<EntityKind> kind(std::string_view id) noexcept {
+    for (const auto k : ground_kinds)
+        if (gameplay::entity_kind_name(k) == id) return k;
     if (id == "minecraft:cat") return EntityKind::cat;
     if (id == "minecraft:breeze") return EntityKind::breeze;
     if (id == "minecraft:witch") return EntityKind::witch;
@@ -175,12 +305,19 @@ std::optional<std::string_view> fault(const Entity& e, const VersionBundle& bund
         return "position or fall distance";
     if (!std::in_range<std::int16_t>(e.air) || e.contact.present() || e.frozen_ticks < 0)
         return "air or contact state";
-    const auto& m = e.mob();
-    if (e.kind == EntityKind::witch && m.witch().drinking()) return "witch holding a potion";
+    const auto& m = e.hostile_mob();
+    if (ground(e.kind)) {
+        if (m.follow_bonus) return "unrecorded follow range";
+        if (m.health && m.hurt_time) return "active damage guard";
+        if (e.kind == EntityKind::iron_golem && e.mob().anger_time) return "angry iron golem";
+        if (e.kind == EntityKind::warden && e.mob().warden.read().pending) return "pending warden vibration";
+    }
+    if (e.kind == EntityKind::witch && e.mob().witch().drinking()) return "witch holding a potion";
     if ((e.kind == EntityKind::enderman && m.head_yaw != m.yaw) || std::abs(m.yaw) >= 360.f) return "independent head or rotation";
     if (!e.supports_animal_attacker(bundle) || (m.player_credit && !e.animal_attacker().player))
         return "unrepresentable attacker";
-    if (!m.enderman.carried.is_air() && !block_record(m.enderman.carried, bundle.schema.content_release))
+    if (e.kind == EntityKind::enderman && !e.mob().enderman.carried.is_air() &&
+        !block_record(e.mob().enderman.carried, bundle.schema.content_release))
         return "unavailable carried block";
     for (const auto& effect : e.animal_effects())
         if (!livestock::effect_record(effect)) return "unsupported effect";
@@ -188,6 +325,7 @@ std::optional<std::string_view> fault(const Entity& e, const VersionBundle& bund
 }
 
 bool cold(const Entity& e) {
+    if (ground(e.kind)) return cold_ground(e);
     const auto& m = e.mob();
     if (e.kind == EntityKind::breeze && (m.breeze().sliding || m.head_yaw != m.yaw)) return true;
     if (resident(e.kind) && m.head_yaw != m.yaw) return true;
@@ -208,6 +346,7 @@ bool cold(const Entity& e) {
 }
 
 void write(Tag& out, const Entity& e, const VersionBundle& bundle) {
+    if (ground(e.kind)) return write_ground(out, e, bundle.protocol);
     const auto& m = e.mob();
     auto angles = Tag::list(TagType::float_);
     angles.push(Tag::float_(m.yaw));
@@ -264,7 +403,12 @@ void write(Tag& out, const Entity& e, const VersionBundle& bundle) {
         const auto order = first ? living_nbt::AttributeOrder::movement_first : living_nbt::AttributeOrder::follow_first;
         out.set("attributes", living_nbt::attributes(m.follow_bonus, speed, 24., order));
     } else if (resident(e.kind)) write_resident(out, e);
-    else out.set("attributes", living_nbt::attributes(m.follow_bonus, .3f, 64., bundle.protocol));
+    else if (!e.tick_count && !m.follow_bonus) {
+        // Both releases save freshly summoned endermen before materializing
+        // the movement base or cooling the initial fire counter.
+        out.set("attributes", Tag::list(TagType::end));
+        if (!m.activity.arrow_fire) out.set("Fire", Tag::short_(0));
+    } else out.set("attributes", living_nbt::attributes(m.follow_bonus, .3f, 64., bundle.protocol));
     write_entity_tags(out, m.tags);
     if (!e.animal_effects().empty()) {
         auto active = Tag::list(TagType::compound);
@@ -280,6 +424,13 @@ void write(Tag& out, const Entity& e, const VersionBundle& bundle) {
 std::optional<Entity> read(const Tag& source, EntityKind species, entity::Uuid uuid, contracts::EntityId id,
                            contracts::ChunkPos slot,
                            const VersionBundle& bundle, DimensionId level, std::string_view& reason) {
+    if (ground(species)) {
+        reason = "invalid or unsupported ground mob fields";
+        if (source.type() != TagType::compound || source.keys().size() > 48) return {};
+        auto body = living_nbt::frame(source, species, uuid, id, slot, bundle, level);
+        if (!body || !read_ground(source, *body, bundle, level)) return {};
+        return body;
+    }
     const bool visitor = species == EntityKind::enderman;
     const bool hut = resident(species);
     const bool breeze = species == EntityKind::breeze;
@@ -375,6 +526,11 @@ std::optional<Entity> read(const Tag& source, EntityKind species, entity::Uuid u
     }
     auto expected = Tag::compound();
     write(expected, *body, bundle);
+    if (visitor && !m.follow_bonus && !fields->items().empty()) {
+        // A previously active enderman has the same native defaults.
+        expected.set("attributes", living_nbt::attributes({}, .3f, 64., bundle.protocol));
+        if (!m.activity.arrow_fire && bundle.protocol == 769) expected.set("Fire", Tag::short_(-1));
+    }
     reason = hut ? "unknown, missing or incompatible witch or cat fields" :
              visitor ? "unknown, missing or incompatible enderman fields" :
                        "unknown, missing or incompatible breeze or flying monster fields";

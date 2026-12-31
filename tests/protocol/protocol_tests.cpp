@@ -687,6 +687,19 @@ int main() {
             round_trip(name, Tag::string(R"({"bold":true,"color":"blue","text":"Blue"})"));
             round_trip(name, Tag::string(R"({"extra":[" there"],"text":"Hi"})"));
             round_trip(name, Tag::string(R"("测试 \"title\" \\")"));
+            round_trip(name, Tag::string(R"({"clickEvent":{"action":"open_url","value":"https://example.org/a"},"text":"u"})"));
+            round_trip(name, Tag::string(R"({"hoverEvent":{"action":"show_text","contents":{"color":"gold","text":"tip"}},"text":"h"})"));
+            round_trip(name, Tag::string(R"({"hoverEvent":{"action":"show_entity","contents":{"id":[1,131075,262144,5],"name":"Pig","type":"minecraft:pig"}},"text":"e"})"));
+            round_trip(name, Tag::string(R"({"hoverEvent":{"action":"show_item","contents":{"components":{"minecraft:damage":1,"minecraft:max_damage":9,"minecraft:max_stack_size":1},"count":2,"id":"minecraft:stick"}},"text":"i"})"));
+            round_trip(name, Tag::string(R"({"shadow_color":-65536,"text":"S"})"));
+            round_trip(name, Tag::string(R"({"fallback":"fb","translate":"commands.give.success.single","with":["1","x",5]})"));
+            for (const auto* broken : {R"({"clickEvent":{"action":"open_url","value":"x","extra":1},"text":"u"})",
+                                       R"({"clickEvent":{"action":"open_file","value":"x"},"text":"u"})",
+                                       R"({"hoverEvent":{"action":"show_text","contents":{"unknown":1,"text":"tip"}},"text":"h"})",
+                                       R"({"hoverEvent":{"action":"show_item","contents":{"components":{"demo:unknown":1},"id":"minecraft:stick"}},"text":"i"})",
+                                       R"({"hoverEvent":{"action":"show_entity","contents":{"id":[1,2],"type":"minecraft:pig"}},"text":"e"})",
+                                       R"({"shadow_color":3.5,"text":"S"})", R"({"text":"x","extra":[1]})"})
+                require(!codec.from_save(type, Tag::string(broken), ctx), "no partial event or lossy number");
             require(!codec.from_save(type, Tag::string("Probe"), ctx), "unquoted text");
             require(!codec.from_save(type, Tag::string(R"({"text":7})"), ctx), "invalid text");
             require(!codec.from_save(type, Tag::string(R"({"text":"lost","unknown":1})"), ctx), "unsupported text structure");

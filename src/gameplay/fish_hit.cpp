@@ -79,8 +79,7 @@ bool wound(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
     assign_attacker(active, body.animal_attacker());
     active.velocity = body.velocity;
     active.own_random = body.own_random;
-    if (amount > 0) source |= resistance_flag(body);
-    arrow_sound_origin(ctx, body, body.position, !f.health, guarded, source, projectile);
+    arrow_sound_origin(ctx, body, body.position, {amount, before, f.health, guarded}, source, projectile);
     if (projectile) {
         const bool pierced = projectile->kind == EntityKind::arrow && projectile->arrow().shot &&
                              projectile->arrow().shot->piercing();

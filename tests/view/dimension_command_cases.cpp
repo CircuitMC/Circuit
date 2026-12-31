@@ -177,6 +177,31 @@ CIRCUIT_TEST("a named destination uses its dimension even when the source and de
     }
 }
 
+CIRCUIT_TEST("dimension transfer publishes the accepted creative flight state") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool flying : {false, true}) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        h.input(h.play("player_abilities").u8(flying ? 2 : 0).take());
+        h.tick();
+        h.selected({});
+        h.command("execute in the_nether run tp @s 0.5 64 0.5");
+        h.tick();
+        require(h.sessions.find(h.id)->dimension == nether, "the player arrived in the Nether");
+        require(h.selected({h.packet("player_abilities")}) ==
+                std::vector<Bytes>{h.wire.player_abilities(flying ? 0x0f : 0x0d, .05f, .1f)},
+                "the active flight bit follows the accepted input");
+        h.confirm(2);
+        h.tick();
+        h.input(h.play("player_command").varint(1).varint(h.bundle.protocol == 769 ? 8 : 6).varint(0).take());
+        h.sessions.process(h.network, h.out, *h.engine);
+        const bool glide = std::ranges::any_of(h.queue.drain(), [](const auto& command) {
+            return contracts::holds_alternative<PlayerGlide>(command.body);
+        });
+        require(glide == !flying, "only active flight prevents a glide request");
+    }
+}
+
 CIRCUIT_TEST("a preceding death cancels a dimension command without leaving the camera or its tickets behind") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, portal_rules, nullptr, 0, true);

@@ -1,0 +1,29 @@
+# A player shoots a wolf whose armor takes the arrow whole.
+version java-1.21.8
+seed 17
+every 20
+Alice join
+wait 2
+Alice op gamerule doMobSpawning false
+Alice op gamemode creative Alice
+Alice op time set midnight
+Alice op tp Alice 8.5 -60 8.5
+wait 2
+Alice op summon wolf 8.5 -60 14.5 {NoAI:1b,equipment:{body:{id:"minecraft:wolf_armor",count:1}}}
+Alice op give Alice arrow 64
+Alice op item replace entity Alice weapon.mainhand with bow
+wait 5
+Alice look 0 9
+Alice use 0 0 9
+wait 25
+Alice release
+wait 20
+Alice look 0 10
+Alice use 0 0 10
+wait 6
+Alice release
+wait 20
+Alice hit wolf 0
+wait 15
+Alice op execute as @e[type=wolf] at @s run tp @s ~ ~9 ~
+wait 40

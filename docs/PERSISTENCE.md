@@ -836,7 +836,7 @@ Marker 94 requires v15, base 55, animals (58) and arrow wounds (91). It extends 
 
 Marker 93 preserves ammunition carried by a player arrow. It requires marker 90 in the same snapshot or column. Bit 4 of a shot's flags appends one item stack after the enchantment levels. An unmodified ordinary arrow omits the flag and the stack. A spectral arrow, a tipped arrow or an ordinary arrow with components has count one and no damage. A shot without a permitted stack, a stack from a different protocol or a marker without ammunition is invalid. Removing the last such arrow restores the earlier layout.
 
-A player arrow's carried stack is independent of the legacy entity stack. Opening a live world validates its protocol components and requires an ammunition decoder before WAL replay. An intangible arrow must also have restricted pickup. Losing a potion in the ground clears the stack and preserves the pickup flag. The last such arrow can therefore return its column to the older representation. A physical server start is represented by the ordered LevelsStarted input. Reopening a replay checkpoint alone cannot restart the embedded potion timer.
+A player arrow's carried stack is independent of the legacy entity stack. Opening a live world validates its protocol components and requires an ammunition decoder before WAL replay. The stack need not be ammunition, and an intangible one does not imply restricted pickup, since dispensers, charged crossbows and summons launch any stack. Losing a potion in the ground clears the stack and preserves the pickup flag. The last such arrow can therefore return its column to the older representation. A physical server start is represented by the ordered LevelsStarted input. Reopening a replay checkpoint alone cannot restart the embedded potion timer.
 
 Marker 92 preserves ongoing fire after a flaming arrow hit. It requires v15, base 55 and a layout with animal injuries (74, 76, 78, 79 or 94). Append one unsigned byte to each injury record after the optional landing and arrow loss bytes. Values 1 through 100 count remaining active turns and require positive cumulative damage. Zero denotes an unlit body. Marker 91 retains its own meaning and remains present while the latest injury is an arrow wound. A later landing can replace that wound without extinguishing the animal. When the last timer clears, omit marker 92 and all its bytes.
 
@@ -862,7 +862,7 @@ Marker 78 adds walking sheep and chickens in v15. It requires marker 58 and the 
 
 Marker 76 preserves injuries on walking cows in v15. It requires 69, 63 and 58 on base 55. If a walking cow has an injury or falls below the Overworld floor (Y = -64), every walking cow in that stream carries the three injury bytes after its steering fields. This also protects the descent before the first damage tick from old readers. The format of a healthy, in-bounds walking cow alongside an injured newborn in an older stream remains unchanged. Markers 76 and 74 apply independently, both to a full snapshot and to each column.
 
-Marker 74 requires v15, base 55, marker 58 and at least one of 63, 71 or 72. Use it only when a naturally born animal has nonzero void damage. It appends three unsigned bytes to each origin-2 activity record in that stream. They store damage already taken, remaining hurt time and elapsed death time. A lethal hit starts at death time 1. No record persists at 20. A healthy sibling in the same stream carries three zero bytes. Stationary and controlled adults have no injury fields. The original bytes return after the last affected record disappears.
+Marker 74 requires v15, base 55, marker 58 and at least one of 63, 71 or 72. Use it only when a naturally born animal carries an injury. It appends three unsigned bytes to each origin-2 activity record in that stream. They store damage already taken, remaining hurt time and elapsed death time. Each hit of the void takes four points, and healing in between leaves any loss below the maximum, also none while the hurt time still runs. A lethal hit starts at death time 1. No record persists at 20. A healthy sibling in the same stream carries three zero bytes. Stationary and controlled adults have no injury fields. The original bytes return after the last affected record disappears.
 
 Marker 73 requires v15 and marker 62. It distinguishes Nether item entry and cooldown from End portal state.
 
@@ -1148,6 +1148,11 @@ The selected game version determines the block palette, item table, component co
 | An unknown biome | Plains in its cells; the other biomes of the section are kept |
 | An unknown property or property value of a known block | The default value; the other properties are kept |
 | An unknown item component, or an item count outside 1 to 99 | The item without the component, or one item |
+| A zombie with a custom health maximum, loot override and visual fire | Keep its body, wounds, effects and equipment. Report the overrides, any reduction to 20 health and any effect modifiers Circuit has to apply |
+| A player with a saved pearl, custom health maximum and extra speed modifier | Keep the player, inventory, progress and supported vehicle. Report the omitted pearl and each change to health and speed |
+| A bow arrow stuck in a block with piercing and custom damage | Keep the owner, weapon, ammunition and impact record. Report the reset to zero piercing and base damage 2 |
+| Individual items on creatures inside a spawner | Keep the supported spawn plan, including its equipment loot table. Report the fields omitted from each creature |
+| A chest minecart with a custom display block | Keep the cart and cargo. Report the display fields |
 | A second entity with the same UUID in one dimension | It is left out. Those that it carries stand at their places |
 | An entity without a UUID, with the UUID of a player, or with one used in another dimension | A new UUID, the same in every import into the same namespace |
 | A parrot on a shoulder or a saved pearl with a UUID in use | A new UUID |
@@ -1162,6 +1167,10 @@ The selected game version determines the block palette, item table, component co
 A mob whose record holds one unknown field is kept without that field, unless the record has more than 128 fields. Mobs over a chunk that cannot be read are left out, and named: Circuit cannot hold them until their chunk is generated, as the official servers do. World border settings, `hardcore` and `DifficultyLocked` in `level.dat` are named, and are not applied. A data pack that the world selects is a remark in the output: select it in the server configuration too. A source that a running game still holds, size limits, an unreadable `level.dat` without a usable `level.dat_old`, a level from another release and a generator that needs an explicit selection still stop every import.
 
 **Folders.** Only a folder that is absent counts as empty. The import stops at a `region`, `entities`, `poi`, `data`, `playerdata`, `advancements` or `stats` that is a file or a link without a target, and at such a region file.
+
+**Undead equipment.** An empty slot can still have a drop chance. Java Edition 1.21.4 stores the hand and armor chances in lists. In 1.21.8 an omitted chance means 0.085, including on empty slots. A zero in `drop_chances` survives a round trip as an explicit zero.
+
+**Locks and unopened loot.** The name of a sealed barrel survives alongside its loot table and seed. Circuit keeps a chest or beacon lock that names a single item and writes it back as `lock`. **Circuit does not enforce the lock during play.** The import notes identify those blocks.
 
 **Seats.** A player file does not tell who sat in front in a shared boat. The player comes back to the front seat, as on the official servers.
 

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <format>
 
 namespace circuit::server::anvil::undead {
 using namespace contracts;
@@ -147,6 +148,75 @@ bool compatible(const Entity& e, const VersionBundle& bundle, DimensionId level)
 }
 } // namespace
 
+// A custom maximum can coexist with an ordinary body, wounds and gear.
+// Keep the latter even if the native twenty-point body cannot keep the
+// former. The caller checks the entire result again before using it.
+std::optional<Tag> repair_zombie(const Tag& source, int protocol, std::vector<std::string>& losses) {
+    const auto* fields = source.find("attributes");
+    if (!fields || fields->type() != TagType::list || fields->element() != TagType::compound ||
+        fields->items().size() > names.size() || source.keys().size() > 64) return {};
+    auto out = Tag::compound();
+    for (std::size_t i = 0; i < source.keys().size(); ++i) {
+        const auto& key = source.keys()[i];
+        if (key == "DeathLootTable" || key == "DeathLootTableSeed" || key == "HasVisualFire")
+            losses.push_back("field " + key);
+        else out.set(key, source.items()[i]);
+    }
+
+    // The recorded summoned zombie has active effects without their
+    // modifiers. Circuit always applies those modifiers. Use exactly the
+    // same values as an export and report each binding that changes.
+    Entity body{EntityKind::zombie};
+    if (const auto* active = source.find("active_effects")) {
+        if (active->type() != TagType::list || active->element() != TagType::compound ||
+            active->items().size() > gameplay::effects::count) return {};
+        std::vector<gameplay::effects::Effect> effects;
+        for (const auto& entry : active->items()) {
+            auto effect = saved_effects::read_levels(entry);
+            if (!effect || !living_nbt::same(entry, saved_effects::save_levels(*effect))) return {};
+            effects.push_back(std::move(*effect));
+        }
+        std::ranges::sort(effects, {}, &gameplay::effects::Effect::id);
+        if (!body.set_splash_effects(std::move(effects))) return {};
+        auto& sorted = out.set("active_effects", Tag::list(TagType::compound));
+        for (const auto& effect : body.animal_effects()) sorted.push(saved_effects::save_levels(effect));
+    }
+    const auto bound = attributes(body, protocol);
+    auto& kept = out.set("attributes", Tag::list(TagType::end));
+    bool maximum{}, damage{};
+    for (auto entry : fields->items()) {
+        const auto* key = entry.find("id");
+        if (!key || key->type() != TagType::string) return {};
+        if (key->text() == "minecraft:max_health") {
+            if (maximum) return {};
+            maximum = true;
+            losses.emplace_back("attribute minecraft:max_health");
+            continue;
+        }
+        if (key->text() == names[attack]) damage = true;
+        if (!entry.find("modifiers"))
+            for (const auto& field : bound.items())
+                if (*key == *field.find("id") && field.find("modifiers")) {
+                    losses.push_back("effect modifiers applied to " + key->text());
+                    entry.set("modifiers", *field.find("modifiers"));
+                    break;
+                }
+        kept.push(std::move(entry));
+    }
+    if (!damage)
+        for (const auto& field : bound.items())
+            if (field.find("id")->text() == names[attack]) {
+                kept.push(field);
+                losses.emplace_back("effect modifiers applied to minecraft:attack_damage");
+            }
+    const auto* hp = source.find("Health");
+    if (maximum && hp && hp->type() == TagType::float_ && std::isfinite(hp->real()) && hp->real() > 20.) {
+        out.set("Health", Tag::float_(20.f));
+        losses.push_back(std::format("field Health ({} limited to 20)", hp->real()));
+    }
+    return out;
+}
+
 bool cold(const Entity& e) {
     const auto& body = e.undead();
     if (body.spawn_guard || body.head_yaw != body.yaw || body.activity != gameplay::HostileActivity{} ||
@@ -168,10 +238,10 @@ bool write(Tag& out, const Entity& e, const VersionBundle& bundle, DimensionId l
         auto item = stacks.save(stack);
         if (!item || stacks.load(*item) != stack) return {};
         return item;
-    });
+    }, true);
 }
 
-bool project(Tag& out, const Entity& e, const VersionBundle& bundle, const ItemWriter& save) {
+bool project(Tag& out, const Entity& e, const VersionBundle& bundle, const ItemWriter& save, bool region) {
     if (!e.undead_family() || e.village_family() || !e.matches_kind() || !e.supports_skeleton(bundle) ||
         !e.supports_zombie(bundle) || !std::in_range<std::int16_t>(e.air)) return false;
     const auto& body = e.undead();
@@ -194,7 +264,7 @@ bool project(Tag& out, const Entity& e, const VersionBundle& bundle, const ItemW
         if (p.anger_time) out.set("AngryAt", livestock::cause(p.angry_at));
     }
     out.set("attributes", attributes(e, bundle.protocol));
-    return living_nbt::write_gear(out, body.loadout.get(), bundle.protocol, save) && living_nbt::write_life(out, e);
+    return living_nbt::write_gear(out, body.loadout.get(), bundle.protocol, save, region) && living_nbt::write_life(out, e);
 }
 
 std::optional<Entity> read(const Tag& source, EntityKind species, entity::Uuid uuid, EntityId id,

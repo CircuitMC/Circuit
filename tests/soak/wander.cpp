@@ -88,6 +88,8 @@ Wanderer::Wanderer(std::uint64_t seed) : random_(seed * 0x9E3779B97F4A7C15u + 1)
     for (int n = between(1, 5); n > 0; --n) cast_.push_back(pick(living_));
     if (chance(50)) cast_.emplace_back(any({"horse", "donkey", "llama", "camel", "pig", "strider", "skeleton_horse", "oak_boat", "minecart", "parrot",
                                             "wolf", "villager", "happy_ghast"}));
+    if (chance(35)) // they swim, dive and fly to where they want to be
+        for (int n = between(1, 3); n > 0; --n) cast_.emplace_back(any({"turtle", "frog", "axolotl", "drowned", "bee", "dolphin", "tadpole", "cod", "parrot", "allay"}));
     if (old_) std::erase(cast_, "happy_ghast");
     if (cast_.empty()) cast_.emplace_back("horse");
     focus_ = cast_.back();
@@ -264,6 +266,12 @@ bool Wanderer::mount_up(const Rig& rig) {
     return true;
 }
 
+std::string Wanderer::hurting_block() {
+    return std::string(any({"lava_cauldron", "water_cauldron[level=3]", "powder_snow_cauldron[level=3]", "fire", "soul_fire", "campfire",
+        "soul_campfire", "magma_block", "lava", "cactus", "sweet_berry_bush[age=3]", "powder_snow", "wither_rose",
+        "pointed_dripstone[vertical_direction=up]", "cobweb", "water"}));
+}
+
 std::string Wanderer::device(int x, int z) {
     const int y = ground;
     const auto at = std::format("{} {} {}", x, y, z);
@@ -295,6 +303,7 @@ std::string Wanderer::device(int x, int z) {
     case 23: return std::format("fill {} {} {} {} {} {} hay_block", x, y, z, x + 1, y, z);
     case 24: return std::format("fill {} {} {} {} {} {} air", x, y - 4, z, x + 1, y - 1, z + 1);
     case 25: return std::format("fill {} {} {} {} {} {} bubble_column", x, y - 1, z, x + 1, y + 2, z);
+    case 26: return std::format("setblock {} {}", at, hurting_block());
     default: return std::format("setblock {} {}", at, any({"stone", "oak_door[half=lower]", "oak_trapdoor", "ladder", "scaffolding", "oak_fence_gate", "soul_sand", "obsidian", "iron_bars", "oak_stairs"}));
     }
 }
@@ -310,6 +319,19 @@ void Wanderer::prologue() {
     if (chance(20)) op(std::format("weather {}", any({"rain", "thunder"})));
     if (chance(30)) op("gamerule randomTickSpeed 100");
     if (chance(30)) op(std::format("difficulty {}", any({"easy", "hard"})));
+    if (chance(25)) { // a deep basin with a way in
+        op("fill 2 -60 2 8 -56 8 glass hollow");
+        op("fill 3 -59 3 7 -56 7 water");
+        if (chance(60)) op("fill 9 -60 4 10 -57 5 oak_stairs[facing=west]");
+        if (chance(50)) op("fill 5 -59 4 5 -58 7 stone");
+    }
+    if (chance(25)) { // walls with a gate and a step
+        op("fill 9 -60 1 9 -60 13 oak_fence");
+        op(std::format("setblock 9 -60 {} oak_fence_gate[facing=east,open=true]", between(2, 12)));
+        op("fill 11 -60 1 11 -59 13 stone");
+        op(std::format("fill 11 -59 {0} 11 -59 {0} air", between(2, 12)));
+        if (chance(50)) op(std::format("setblock 10 -60 {} {}", between(2, 12), any({"cactus", "powder_snow", "honey_block", "lava", "white_carpet", "oak_slab"})));
+    }
     for (int n = between(0, 5); n > 0; --n) {
         const int x = between(1, 13), z = between(1, 13);
         op(device(x, z));
@@ -590,9 +612,13 @@ void Wanderer::choose(const Rig& rig) {
     }
     case wound: {
         const auto victim = selector();
-        if (chance(35)) op("kill " + victim);
-        else if (chance(70)) op(std::format("damage {} {} {}", victim, any({"0.5", "1", "4", "30"}), any({"minecraft:magic", "minecraft:explosion", "minecraft:on_fire", "minecraft:fall", "minecraft:cactus", "minecraft:freeze", "minecraft:drown"})));
-        else op(std::format("damage {} {} {} by {}", victim, any({"0.5", "1", "4", "30"}), any({"minecraft:player_attack", "minecraft:mob_attack", "minecraft:arrow", "minecraft:thorns", "minecraft:explosion", "minecraft:trident"}),
+        if (chance(35)) { // by what stands in its place
+            if (chance(15)) op(std::format("execute at {} run summon lightning_bolt ~ ~ ~", victim));
+            else op(std::format("execute at {} run setblock ~ ~{} ~ {}", victim, chance(85) ? "" : "-1", hurting_block()));
+        } else if (chance(35)) op("kill " + victim);
+        else if (chance(70)) op(std::format("damage {} {} {}", victim, any({"0.5", "1", "4", "30"}), any({"minecraft:magic", "minecraft:explosion", "minecraft:on_fire", "minecraft:fall", "minecraft:cactus", "minecraft:freeze", "minecraft:drown",
+            "minecraft:in_fire", "minecraft:lava", "minecraft:hot_floor", "minecraft:campfire", "minecraft:lightning_bolt", "minecraft:wither", "minecraft:starve", "minecraft:dry_out", "minecraft:in_wall", "minecraft:sweet_berry_bush", "minecraft:sonic_boom", "minecraft:stalagmite"})));
+        else op(std::format("damage {} {} {} by {}", victim, any({"0.5", "1", "4", "30"}), any({"minecraft:player_attack", "minecraft:mob_attack", "minecraft:arrow", "minecraft:thorns", "minecraft:explosion", "minecraft:trident", "minecraft:indirect_magic", "minecraft:mob_projectile"}),
                             chance(60) ? player_ : selector()));
         rest(4);
         break;
