@@ -1777,3 +1777,30 @@ CIRCUIT_TEST("retiring a filled map frame releases its site before the target is
         require(visits == 2, "a later loose map cannot inherit the retired frame's site");
     }
 }
+
+CIRCUIT_TEST("armadillo metadata ignores scute time but publishes a changed state") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        AnimalView s(bundle);
+        auto& e = s.scene.entities.emplace_back(EntityKind::armadillo);
+        e.id = first;
+        e.uuid = saved;
+        e.position = {2.5, 0, 1.5};
+        auto& animal = wildlife::as<wildlife::Armadillo>(e.mob().edit_equipped().profile);
+        s.view.announce(world, e, s.c.out, false);
+        require(!s.c.take(a).empty() && !s.c.take(b).empty(), "both viewers track an adult");
+        const auto tick = [&] {
+            --animal.scute_time;
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+        };
+        tick();
+        s.both({});
+        animal.state = 1;
+        tick();
+        s.both({protocol::Writer().varint(s.c.packet("set_entity_data")).varint(3)
+            .u8(17).varint(bundle.protocol == 769 ? 28 : 32).varint(1).u8(255).take()});
+        tick();
+        s.both({});
+    }
+}

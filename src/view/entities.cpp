@@ -922,7 +922,13 @@ server::Wire::EquippedData tracked_equipment(const Entity& e, int protocol) {
     server::Wire::EquippedData d;
     d.species = ground_species(e.kind);
     d.young = p.young();
-    if (const auto* wild = std::get_if<contracts::wildlife::Data>(&p.data)) d.wildlife = *wild;
+    if (const auto* wild = std::get_if<contracts::wildlife::Data>(&p.data)) {
+        // Only the armadillo's state is visible. Its scute and behavior
+        // timers can change every tick without changing field 17.
+        if (const auto* shell = std::get_if<wildlife::Armadillo>(wild))
+            d.wildlife = wildlife::Armadillo{shell->state};
+        else d.wildlife = *wild;
+    }
     if (const auto* w = std::get_if<contracts::WitherData>(&p.data)) d.invulnerable_ticks = w->invulnerable;
     if (const auto* g = std::get_if<contracts::SnowGolemData>(&p.data)) d.pumpkin = g->pumpkin;
     if (const auto* s = std::get_if<contracts::ShulkerData>(&p.data)) {
