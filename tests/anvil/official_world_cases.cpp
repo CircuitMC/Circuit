@@ -51,6 +51,28 @@ CIRCUIT_TEST("the End fight of each official release reads and is written in its
     }
 }
 
+CIRCUIT_TEST("a filled map keeps the defaults each official release writes") {
+    using circuit::protocol::nbt::canonical;
+    for (const std::string release : {"1.21.4", "1.21.8"}) {
+        const auto& bundle = bundle_of(release);
+        const auto source = saved_world::directory(release);
+        Directory dir;
+        const auto world = dir.root / "world", copy = dir.root / "copy";
+        saved_world::save(world / "level.dat", bare_level(bundle, "Time", Tag::long_(0)));
+        for (const auto* file : {"data/idcounts.dat", "data/map_0.dat"})
+            saved_world::put(world / file, saved_world::bytes(source / file));
+        const auto read = anvil::import_world(world, bundle);
+        require(read.has_value(), read ? "" : read.error());
+        require(read->state.last_map_id == 0 && read->state.maps.size() == 1, "the first map");
+        const auto& map = read->state.maps.front();
+        require(!map.scale && !map.locked && map.tracking_position && !map.unlimited_tracking, "ordinary tracking");
+        const auto out = anvil::export_world(read->state, bundle, copy);
+        require(out.has_value(), out ? "" : out.error());
+        for (const auto* file : {"data/idcounts.dat", "data/map_0.dat"})
+            require(canonical(saved_world::load(copy / file)) == canonical(saved_world::load(source / file)), file);
+    }
+}
+
 CIRCUIT_TEST("a level without raids reads as each official release saves it") {
     for (const std::string release : {"1.21.4", "1.21.8"}) {
         const auto& bundle = bundle_of(release);

@@ -5853,7 +5853,7 @@ private:
             root.set("DataVersion", Tag::int_(bundle_.data_version));
             if (auto ok = write_data(dir / "data" / "scoreboard.dat", root); !ok) return ok;
         }
-        // Maps as the official servers save them, defaults left out.
+        // Only 1.21.8 omits the default scale and tracking and lock flags.
         if (world_.last_map_id >= 0) {
             auto counts = Tag::compound();
             counts.set("map", Tag::int_(world_.last_map_id));
@@ -5862,17 +5862,18 @@ private:
             root.set("DataVersion", Tag::int_(bundle_.data_version));
             if (auto ok = write_data(dir / "data" / "idcounts.dat", root); !ok) return ok;
         }
+        const bool legacy_maps = bundle_.data_version == 4189;
         for (const auto& map : world_.maps) {
             auto data = Tag::compound();
             data.set("xCenter", Tag::int_(map.x_center));
             data.set("zCenter", Tag::int_(map.z_center));
             data.set("dimension", Tag::string(std::string(contracts::dimension_name(map.dimension))));
-            if (map.scale != 0) data.set("scale", Tag::byte(static_cast<std::int8_t>(map.scale)));
-            if (map.locked) data.set("locked", Tag::boolean(true));
-            if (!map.tracking_position) data.set("trackingPosition", Tag::boolean(false));
-            if (map.unlimited_tracking) data.set("unlimitedTracking", Tag::boolean(true));
+            if (legacy_maps || map.scale != 0) data.set("scale", Tag::byte(static_cast<std::int8_t>(map.scale)));
+            if (legacy_maps || map.locked) data.set("locked", Tag::boolean(map.locked));
+            if (legacy_maps || !map.tracking_position) data.set("trackingPosition", Tag::boolean(map.tracking_position));
+            if (legacy_maps || map.unlimited_tracking) data.set("unlimitedTracking", Tag::boolean(map.unlimited_tracking));
             if (!map.valid_markers()) return std::unexpected("invalid map attachments");
-            if (!map.banners.empty() || bundle_.data_version == 4189) {
+            if (legacy_maps || !map.banners.empty()) {
                 auto list = Tag::list(TagType::compound);
                 for (const auto& pin : map.banners) {
                     auto entry = Tag::compound();
@@ -5888,7 +5889,7 @@ private:
                 }
                 data.set("banners", std::move(list));
             }
-            if (!map.frames.empty() || bundle_.data_version == 4189) {
+            if (legacy_maps || !map.frames.empty()) {
                 auto list = Tag::list(TagType::compound);
                 for (const auto& frame : map.frames) {
                     auto entry = Tag::compound();
