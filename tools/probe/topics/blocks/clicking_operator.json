@@ -1,0 +1,70 @@
+{
+ "schema": "circuit-probe-1",
+ "families": ["V11", "V14", "V16", "V24"],
+ "needs": ["client"],
+ "requires": ["tick_command"],
+ "minutes": 2,
+ "seed": 0,
+ "samples": 1,
+ "world": {"load": [-16, -16, 31, 31]},
+ "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "random_tick_speed": 0},
+ "title": "What a click of an operator does to the blocks reserved for operators",
+ "defaults": {
+  "tick_rate": 200,
+  "around": 3,
+  "hunger_ticks": 40,
+  "states": {},
+  "with": {},
+  "floors": {"grass_block": [], "farmland[moisture=7]": [], "soul_sand": [], "warped_nylium": [], "netherrack": [], "sand": [], "end_stone": [], "mycelium": []},
+  "excluded": [],
+  "groups": {},
+  "kinds": {},
+  "items": {},
+  "operator": true
+ },
+ "cases": [
+  {
+   "name": "0",
+   "items": ["hand", "light", "stick", "stone", "pig_spawn_egg"],
+   "blocks": [
+    "light[level=0]", "light[level=1]", "light[level=14]", "light[level=15]", "light[level=15,waterlogged=true]", "command_block", "repeating_command_block",
+    "chain_command_block", "structure_block[mode=save]", "structure_block[mode=load]", "jigsaw", "test_block", "test_instance_block", "spawner"
+   ],
+   "mode": "creative"
+  },
+  {
+   "name": "1",
+   "items": ["hand", "light", "stick", "stone", "pig_spawn_egg"],
+   "blocks": [
+    "light[level=0]", "light[level=1]", "light[level=14]", "light[level=15]", "light[level=15,waterlogged=true]", "command_block", "repeating_command_block",
+    "chain_command_block", "structure_block[mode=save]", "structure_block[mode=load]", "jigsaw", "test_block", "test_instance_block", "spawner"
+   ],
+   "mode": "survival"
+  },
+  {
+   "name": "2",
+   "items": ["hand", "light", "stick", "stone", "pig_spawn_egg"],
+   "blocks": [
+    "light[level=0]", "light[level=1]", "light[level=14]", "light[level=15]", "light[level=15,waterlogged=true]", "command_block", "repeating_command_block",
+    "chain_command_block", "structure_block[mode=save]", "structure_block[mode=load]", "jigsaw", "test_block", "test_instance_block", "spawner"
+   ],
+   "mode": "adventure"
+  },
+  {
+   "name": "3",
+   "items": ["hand", "light", "stick", "stone", "pig_spawn_egg"],
+   "blocks": [
+    "light[level=0]", "light[level=1]", "light[level=14]", "light[level=15]", "light[level=15,waterlogged=true]", "command_block", "repeating_command_block",
+    "chain_command_block", "structure_block[mode=save]", "structure_block[mode=load]", "jigsaw", "test_block", "test_instance_block", "spawner"
+   ],
+   "mode": "spectator"
+  },
+  {
+   "name": "4",
+   "items": ["hand", "light", "stone"],
+   "blocks": ["light[level=0]", "light[level=1]", "command_block", "structure_block[mode=save]"],
+   "mode": "creative",
+   "sneak": true
+  }
+ ]
+}

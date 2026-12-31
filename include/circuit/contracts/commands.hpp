@@ -697,7 +697,8 @@ inline constexpr std::uint8_t extra_equipment_slots = 2; // body, saddle
 // counts them (minecraft.wiki "Anvil").
 inline constexpr std::size_t max_item_name = 50;
 
-// A creative player sets a slot of their inventory (an empty stack clears it).
+// A creative player or a command sets a slot of an inventory (an empty stack
+// clears it). The number after the last slot is the cursor, for /clear.
 struct SetPlayerSlot {
     PlayerKey player;
     std::uint8_t slot{};

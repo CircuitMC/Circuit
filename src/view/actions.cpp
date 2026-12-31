@@ -82,6 +82,14 @@ Direction horizontal(float yaw) {
     constexpr Direction facing[]{Direction::south, Direction::west, Direction::north, Direction::east};
     return facing[static_cast<int>(std::floor(yaw / 90.0 + 0.5)) & 3];
 }
+
+// The nearest direction to the view: up or down where the view climbs more
+// than it goes along either horizontal axis.
+Direction nearest(float yaw, float pitch) {
+    const double turn = yaw * std::numbers::pi / 180, tilt = pitch * std::numbers::pi / 180;
+    const auto along = std::cos(tilt) * std::max(std::abs(std::sin(turn)), std::abs(std::cos(turn)));
+    return std::abs(std::sin(tilt)) <= along + 1e-7 ? horizontal(yaw) : tilt < 0 ? Direction::up : Direction::down;
+}
 } // namespace
 
 void Sessions::relocate(const Player& p, std::optional<ChunkKey> next) {
@@ -727,7 +735,9 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             if (valid) correct(engine, out, id, beside);
             return;
         }
-        if (client.avatar && creative && permission(p) >= 2 && bundle_.rules->id == portal_rules &&
+        // A sneaking operator who holds something uses that instead.
+        const bool uses_block = !p.sneaking || (client.tool(hand).empty() && client.tool(offhand_slot).empty());
+        if (client.avatar && creative && uses_block && permission(p) >= 2 && bundle_.rules->id == portal_rules &&
             config_.chunk_projection == ChunkProjection::current) {
             const auto cell = engine.block_entity(level, at);
             if (cell && *cell && (**cell).program) {
@@ -768,11 +778,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         const auto yaw = client.motion ? client.motion->yaw : p.yaw;
         const auto pitch = client.motion ? client.motion->pitch : p.pitch;
         const auto front = horizontal(yaw);
-        // The nearest direction to the view: up or down where the view climbs
-        // more than it goes along either horizontal axis.
-        const double turn = yaw * std::numbers::pi / 180, tilt = pitch * std::numbers::pi / 180;
-        const auto along = std::cos(tilt) * std::max(std::abs(std::sin(turn)), std::abs(std::cos(turn)));
-        const auto look = std::abs(std::sin(tilt)) <= along + 1e-7 ? front : tilt < 0 ? Direction::up : Direction::down;
+        const auto look = nearest(yaw, pitch);
         const auto mask = [](bool a, bool b) { return static_cast<std::uint8_t>((a ? 1 : 0) | (b ? 2 : 0)); };
         PlayerUse command{p.key(), use->hand ? offhand_slot : hand, at, face, front, look, p.sneaking, !creative,
                           mask(true, allowed(beside)), mask(free(at), free(beside)), cursor(use->cursor_x),
@@ -1074,8 +1080,7 @@ void Sessions::brush_turn(const Player& p, const runtime::Engine& engine) {
     const auto yaw = std::fmod(client.motion ? client.motion->yaw : p.yaw, 360.f);
     const auto pitch = client.motion ? client.motion->pitch : p.pitch;
     const auto front = horizontal(yaw);
-    const auto look = pitch < -45 ? Direction::up : pitch > 45 ? Direction::down : front;
-    PlayerUse stroke{p.key(), use.slot, hit->pos, hit->face, front, look, p.sneaking, p.profile.game_mode != 1,
+    PlayerUse stroke{p.key(), use.slot, hit->pos, hit->face, front, nearest(yaw, pitch), p.sneaking, p.profile.game_mode != 1,
                      1, 0, hit->cursor_x, hit->cursor_y, hit->cursor_z, yaw};
     stroke.brush_only = true;
     a.use->last_brush = use.left;

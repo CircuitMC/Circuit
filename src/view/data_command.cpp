@@ -373,7 +373,8 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
     if (modern) root.set("components", Tag::compound());
     root.set("x", Tag::int_(pos.x));
     root.set("y", Tag::int_(pos.y));
-    root.set("Items", std::move(list));
+    // An empty shulker box has no list, unlike the other containers.
+    if (box.kind != gameplay::BlockType::shulker_box || !list.items().empty()) root.set("Items", std::move(list));
     root.set("z", Tag::int_(pos.z));
     root.set("id", Tag::string(std::string(id)));
     if (box.kind == gameplay::BlockType::hopper) root.set("TransferCooldown", Tag::int_(box.cooldown));

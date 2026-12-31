@@ -721,7 +721,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 const auto found = online_.find({key.hi, key.lo});
                 if (found == online_.end()) return false;
                 const auto& target = players_.at(found->second);
-                if (!current_roster(target) || clients_.at(target.id).window) return false;
+                if (!current_roster(target)) return false;
                 auto inventory = command_inventory(target, engine);
                 if (!inventory) return false;
                 result = std::move(*inventory);
@@ -771,9 +771,9 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 const auto found = online_.find({key.hi, key.lo});
                 if (found == online_.end()) return {};
                 const auto& target = players_.at(found->second);
-                if (!current_roster(target) || clients_.at(target.id).window) return {};
+                if (!current_roster(target)) return {};
                 const auto inventory = command_inventory(target, engine);
-                if (!inventory || inventory->drag_stage || inventory->viewing) return {};
+                if (!inventory) return {};
                 return range.count(*inventory, target.held, filter);
             };
         }
@@ -840,10 +840,10 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     if (found == online_.end()) return {};
                     const auto& target = players_.at(found->second);
                     const auto& client = clients_.at(target.id);
-                    if (!current_roster(target) || client.window || client.moving || client.correction ||
+                    if (!current_roster(target) || client.moving || client.correction ||
                         client.awaiting_resume || target.awaiting_position) return {};
                     const auto inventory = command_inventory(target, engine);
-                    if (!inventory || inventory->drag_stage || inventory->viewing) return {};
+                    if (!inventory) return {};
                     return player_data_source(*inventory, target.held, true, field, tables_, wire_);
                 };
             if (reward || entity_data_commands(*config_.command_help))

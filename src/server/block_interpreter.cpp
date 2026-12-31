@@ -599,7 +599,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     };
     caller.inspect = [&](PlayerKey player, const ItemSlots& slots, const ItemMatcher& match) -> std::optional<int> {
         const auto* inv = world.peek_player(player);
-        if (!inv || !inv->avatar || inv->drag_stage || inv->viewing) return {};
+        if (!inv || !inv->avatar) return {};
         return slots.count(*inv, inv->avatar->held, match);
     };
     view::StorageView documents;

@@ -1,0 +1,333 @@
+# What /setblock makes of each block's default state, as tools/probe/setting_fixture.py writes it.
+1.21.8,1.21.4	between its kind	acacia_button	acacia_button[face=wall,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	acacia_fence	acacia_fence[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=acacia_fence[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=acacia_fence[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	acacia_sapling	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	allium	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	andesite_wall	andesite_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=andesite_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=andesite_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	attached_melon_stem	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	attached_pumpkin_stem	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	azalea	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	azure_bluet	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	bamboo	air	
+1.21.8,1.21.4	between its kind	bamboo_button	bamboo_button[face=wall,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	bamboo_fence	bamboo_fence[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=bamboo_fence[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=bamboo_fence[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	bamboo_sapling	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	beetroots	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	big_dripleaf_stem	air	
+1.21.8,1.21.4	between its kind	birch_button	birch_button[face=wall,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	birch_fence	birch_fence[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=birch_fence[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=birch_fence[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	birch_sapling	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	black_carpet	black_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	black_stained_glass_pane	black_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=black_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=black_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	blackstone_wall	blackstone_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=blackstone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=blackstone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	blue_carpet	blue_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	blue_orchid	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	blue_stained_glass_pane	blue_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=blue_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=blue_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	brick_wall	brick_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=brick_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	brown_carpet	brown_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	brown_mushroom	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	brown_mushroom_block	brown_mushroom_block[down=true,east=false,north=false,south=true,up=true,west=true]	0 0 -1=brown_mushroom_block[down=true,east=true,north=true,south=false,up=true,west=true];1 0 0=brown_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=false]
+1.21.8,1.21.4	between its kind	brown_stained_glass_pane	brown_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=brown_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=brown_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8	between its kind	bush	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	cactus	air	
+1.21.8	between its kind	cactus_flower	cactus_flower	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	carrots	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	cave_vines	air	
+1.21.8,1.21.4	between its kind	cave_vines_plant	air	
+1.21.8,1.21.4	between its kind	cherry_button	cherry_button[face=wall,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	cherry_fence	cherry_fence[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=cherry_fence[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=cherry_fence[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	cherry_sapling	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	chorus_flower	air	
+1.21.8,1.21.4	between its kind	chorus_plant	air	
+1.21.8,1.21.4	between its kind	closed_eyeblossom	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	cobbled_deepslate_wall	cobbled_deepslate_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=cobbled_deepslate_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=cobbled_deepslate_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	cobblestone_wall	cobblestone_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	comparator	comparator[facing=north,mode=compare,powered=false]	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	cornflower	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	crimson_button	crimson_button[face=wall,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	crimson_fence	crimson_fence[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=crimson_fence[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=crimson_fence[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	crimson_fungus	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	crimson_roots	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	cyan_carpet	cyan_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	cyan_stained_glass_pane	cyan_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=cyan_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=cyan_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	dandelion	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	dark_oak_button	dark_oak_button[face=wall,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	dark_oak_fence	dark_oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=dark_oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=dark_oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	dark_oak_sapling	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	dead_bush	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	deepslate_brick_wall	deepslate_brick_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=deepslate_brick_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=deepslate_brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	deepslate_tile_wall	deepslate_tile_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=deepslate_tile_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=deepslate_tile_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	diorite_wall	diorite_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=diorite_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=diorite_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	end_stone_brick_wall	end_stone_brick_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=end_stone_brick_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=end_stone_brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	fern	air	0 0 -1=air;1 0 0=air
+1.21.8	between its kind	firefly_bush	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	flowering_azalea	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	frogspawn	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	glass_pane	glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	glow_lichen	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	granite_wall	granite_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=granite_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=granite_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	gray_carpet	gray_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	gray_stained_glass_pane	gray_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=gray_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	green_carpet	green_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	green_stained_glass_pane	green_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=green_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=green_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	iron_bars	iron_bars[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=iron_bars[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=iron_bars[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	jungle_button	jungle_button[face=wall,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	jungle_fence	jungle_fence[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=jungle_fence[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=jungle_fence[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	jungle_sapling	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	kelp_plant	kelp	
+1.21.8,1.21.4	between its kind	ladder	ladder[facing=north,waterlogged=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	large_fern	air	0 0 -1=air;1 0 0=air
+1.21.8	between its kind	leaf_litter	leaf_litter[facing=north,segment_amount=1]	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	lever	lever[face=wall,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	light_blue_carpet	light_blue_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	light_blue_stained_glass_pane	light_blue_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=light_blue_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=light_blue_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	light_gray_carpet	light_gray_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	light_gray_stained_glass_pane	light_gray_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=light_gray_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=light_gray_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	lilac	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	lily_of_the_valley	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	lily_pad	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	lime_carpet	lime_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	lime_stained_glass_pane	lime_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=lime_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=lime_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	magenta_carpet	magenta_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	magenta_stained_glass_pane	magenta_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=magenta_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=magenta_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	mangrove_button	mangrove_button[face=wall,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	mangrove_fence	mangrove_fence[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=mangrove_fence[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=mangrove_fence[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	mangrove_propagule	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	melon_stem	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	moss_carpet	moss_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	mossy_cobblestone_wall	mossy_cobblestone_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=mossy_cobblestone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=mossy_cobblestone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	mossy_stone_brick_wall	mossy_stone_brick_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=mossy_stone_brick_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=mossy_stone_brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	mud_brick_wall	mud_brick_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=mud_brick_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=mud_brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	mushroom_stem	mushroom_stem[down=true,east=false,north=false,south=true,up=true,west=true]	0 0 -1=mushroom_stem[down=true,east=true,north=true,south=false,up=true,west=true];1 0 0=mushroom_stem[down=true,east=true,north=true,south=true,up=true,west=false]
+1.21.8,1.21.4	between its kind	nether_brick_fence	nether_brick_fence[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=nether_brick_fence[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=nether_brick_fence[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	nether_brick_wall	nether_brick_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=nether_brick_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=nether_brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	nether_sprouts	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	nether_wart	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	note_block	note_block[instrument=basedrum,note=0,powered=false]	
+1.21.8,1.21.4	between its kind	oak_button	oak_button[face=wall,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	oak_fence	oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	oak_sapling	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	open_eyeblossom	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	orange_carpet	orange_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	orange_stained_glass_pane	orange_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=orange_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=orange_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	orange_tulip	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	oxeye_daisy	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	pale_hanging_moss	air	
+1.21.8,1.21.4	between its kind	pale_moss_carpet	pale_moss_carpet[bottom=true,east=none,north=none,south=none,west=none]	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	pale_oak_button	pale_oak_button[face=wall,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	pale_oak_fence	pale_oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=pale_oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=pale_oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	pale_oak_sapling	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	peony	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	pink_carpet	pink_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	pink_petals	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	pink_stained_glass_pane	pink_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=pink_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=pink_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	pink_tulip	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	piston_head	piston_head[facing=north,short=false,type=normal]	0 0 -1=air
+1.21.8,1.21.4	between its kind	pitcher_crop	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	pitcher_plant	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	polished_blackstone_brick_wall	polished_blackstone_brick_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=polished_blackstone_brick_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=polished_blackstone_brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	polished_blackstone_button	polished_blackstone_button[face=wall,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	polished_blackstone_wall	polished_blackstone_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=polished_blackstone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=polished_blackstone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	polished_deepslate_wall	polished_deepslate_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=polished_deepslate_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=polished_deepslate_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	polished_tuff_wall	polished_tuff_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=polished_tuff_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=polished_tuff_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	poppy	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	potatoes	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	prismarine_wall	prismarine_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=prismarine_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=prismarine_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	pumpkin_stem	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	purple_carpet	purple_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	purple_stained_glass_pane	purple_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=purple_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=purple_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	rail	rail[shape=north_east,waterlogged=false]	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	red_carpet	red_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	red_mushroom	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	red_mushroom_block	red_mushroom_block[down=true,east=false,north=false,south=true,up=true,west=true]	0 0 -1=red_mushroom_block[down=true,east=true,north=true,south=false,up=true,west=true];1 0 0=red_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=false]
+1.21.8,1.21.4	between its kind	red_nether_brick_wall	red_nether_brick_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=red_nether_brick_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=red_nether_brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	red_sandstone_wall	red_sandstone_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=red_sandstone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=red_sandstone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	red_stained_glass_pane	red_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=red_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=red_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	red_tulip	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	redstone_wall_torch	redstone_wall_torch[facing=north,lit=true]	0 0 -1=air
+1.21.8,1.21.4	between its kind	repeater	repeater[delay=1,facing=north,locked=false,powered=false]	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	resin_brick_wall	resin_brick_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=resin_brick_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=resin_brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	resin_clump	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	rose_bush	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	sandstone_wall	sandstone_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=sandstone_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=sandstone_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	scaffolding	scaffolding[bottom=false,distance=0,waterlogged=false]	
+1.21.8,1.21.4	between its kind	sculk_vein	air	0 0 -1=air;1 0 0=air
+1.21.8	between its kind	short_dry_grass	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	short_grass	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	small_dripleaf	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	snow	snow[layers=1]	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	soul_fire	air	
+1.21.8,1.21.4	between its kind	soul_wall_torch	soul_wall_torch[facing=north]	0 0 -1=air
+1.21.8,1.21.4	between its kind	spruce_button	spruce_button[face=wall,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	spruce_fence	spruce_fence[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=spruce_fence[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=spruce_fence[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	spruce_sapling	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	stone_brick_wall	stone_brick_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=stone_brick_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=stone_brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	stone_button	stone_button[face=wall,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	sugar_cane	air	
+1.21.8,1.21.4	between its kind	sunflower	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	sweet_berry_bush	air	0 0 -1=air;1 0 0=air
+1.21.8	between its kind	tall_dry_grass	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	tall_grass	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	torchflower	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	torchflower_crop	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	tripwire	tripwire[attached=false,disarmed=false,east=true,north=true,powered=false,south=false,west=false]	0 0 -1=tripwire[attached=false,disarmed=false,east=false,north=false,powered=false,south=true,west=false];1 0 0=tripwire[attached=false,disarmed=false,east=false,north=false,powered=false,south=false,west=true]
+1.21.8,1.21.4	between its kind	tripwire_hook	tripwire_hook[attached=false,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	tuff_brick_wall	tuff_brick_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=tuff_brick_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=tuff_brick_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	tuff_wall	tuff_wall[east=low,north=low,south=none,up=true,waterlogged=false,west=none]	0 0 -1=tuff_wall[east=none,north=none,south=low,up=true,waterlogged=false,west=none];1 0 0=tuff_wall[east=none,north=none,south=none,up=true,waterlogged=false,west=low]
+1.21.8,1.21.4	between its kind	twisting_vines_plant	twisting_vines	
+1.21.8,1.21.4	between its kind	vine	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	wall_torch	wall_torch[facing=north]	0 0 -1=air
+1.21.8,1.21.4	between its kind	warped_button	warped_button[face=wall,facing=north,powered=false]	0 0 -1=air
+1.21.8,1.21.4	between its kind	warped_fence	warped_fence[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=warped_fence[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=warped_fence[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	warped_fungus	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	warped_roots	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	weeping_vines	air	
+1.21.8,1.21.4	between its kind	weeping_vines_plant	air	
+1.21.8,1.21.4	between its kind	wheat	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	white_carpet	white_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	white_stained_glass_pane	white_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=white_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=white_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	between its kind	white_tulip	air	0 0 -1=air;1 0 0=air
+1.21.8	between its kind	wildflowers	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	wither_rose	air	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	yellow_carpet	yellow_carpet	0 0 -1=air;1 0 0=air
+1.21.8,1.21.4	between its kind	yellow_stained_glass_pane	yellow_stained_glass_pane[east=true,north=true,south=false,waterlogged=false,west=false]	0 0 -1=yellow_stained_glass_pane[east=false,north=false,south=true,waterlogged=false,west=false];1 0 0=yellow_stained_glass_pane[east=false,north=false,south=false,waterlogged=false,west=true]
+1.21.8,1.21.4	in stone	acacia_fence	acacia_fence[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	andesite_wall	andesite_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	bamboo	air	
+1.21.8,1.21.4	in stone	bamboo_fence	bamboo_fence[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	big_dripleaf_stem	air	
+1.21.8,1.21.4	in stone	birch_fence	birch_fence[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	black_stained_glass_pane	black_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	blackstone_wall	blackstone_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	blue_stained_glass_pane	blue_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	brick_wall	brick_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	brown_stained_glass_pane	brown_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	cactus	air	
+1.21.8,1.21.4	in stone	cave_vines_plant	cave_vines[berries=false]	
+1.21.8,1.21.4	in stone	cherry_fence	cherry_fence[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	chorus_flower	air	
+1.21.8,1.21.4	in stone	chorus_plant	air	
+1.21.8,1.21.4	in stone	cobbled_deepslate_wall	cobbled_deepslate_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	cobblestone_wall	cobblestone_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	crimson_fence	crimson_fence[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	cyan_stained_glass_pane	cyan_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	dark_oak_fence	dark_oak_fence[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	deepslate_brick_wall	deepslate_brick_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	deepslate_tile_wall	deepslate_tile_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	diorite_wall	diorite_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	dirt_path	dirt	
+1.21.8,1.21.4	in stone	end_stone_brick_wall	end_stone_brick_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	farmland	dirt	
+1.21.8,1.21.4	in stone	glass_pane	glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	granite_wall	granite_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	gray_stained_glass_pane	gray_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	green_stained_glass_pane	green_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	iron_bars	iron_bars[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	jungle_fence	jungle_fence[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	kelp_plant	kelp	
+1.21.8,1.21.4	in stone	light_blue_stained_glass_pane	light_blue_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	light_gray_stained_glass_pane	light_gray_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	lime_stained_glass_pane	lime_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	magenta_stained_glass_pane	magenta_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	mangrove_fence	mangrove_fence[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	mossy_cobblestone_wall	mossy_cobblestone_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	mossy_stone_brick_wall	mossy_stone_brick_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	mud_brick_wall	mud_brick_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	nether_brick_fence	nether_brick_fence[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	nether_brick_wall	nether_brick_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	note_block	note_block[instrument=basedrum,note=0,powered=false]	
+1.21.8,1.21.4	in stone	oak_fence	oak_fence[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	orange_stained_glass_pane	orange_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	pale_moss_carpet	pale_moss_carpet[bottom=true,east=low,north=low,south=low,west=low]	
+1.21.8,1.21.4	in stone	pale_oak_fence	pale_oak_fence[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	pink_stained_glass_pane	pink_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	polished_blackstone_brick_wall	polished_blackstone_brick_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	polished_blackstone_wall	polished_blackstone_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	polished_deepslate_wall	polished_deepslate_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	polished_tuff_wall	polished_tuff_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	prismarine_wall	prismarine_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	purple_stained_glass_pane	purple_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	red_nether_brick_wall	red_nether_brick_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	red_sandstone_wall	red_sandstone_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	red_stained_glass_pane	red_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	resin_brick_wall	resin_brick_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	sandstone_wall	sandstone_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	scaffolding	scaffolding[bottom=false,distance=0,waterlogged=false]	
+1.21.8,1.21.4	in stone	soul_fire	air	
+1.21.8,1.21.4	in stone	spruce_fence	spruce_fence[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	stone_brick_wall	stone_brick_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	sugar_cane	air	
+1.21.8,1.21.4	in stone	tuff_brick_wall	tuff_brick_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	tuff_wall	tuff_wall[east=tall,north=tall,south=tall,up=false,waterlogged=false,west=tall]	
+1.21.8,1.21.4	in stone	twisting_vines_plant	twisting_vines	
+1.21.8,1.21.4	in stone	warped_fence	warped_fence[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	weeping_vines_plant	weeping_vines	
+1.21.8,1.21.4	in stone	white_stained_glass_pane	white_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	in stone	yellow_stained_glass_pane	yellow_stained_glass_pane[east=true,north=true,south=true,waterlogged=false,west=true]	
+1.21.8,1.21.4	on dirt	big_dripleaf_stem	air	
+1.21.8,1.21.4	on dirt	cactus	air	
+1.21.8,1.21.4	on dirt	cave_vines	air	
+1.21.8,1.21.4	on dirt	cave_vines_plant	air	
+1.21.8,1.21.4	on dirt	chorus_flower	air	
+1.21.8,1.21.4	on dirt	chorus_plant	air	
+1.21.8,1.21.4	on dirt	kelp_plant	kelp	
+1.21.8,1.21.4	on dirt	pale_hanging_moss	air	
+1.21.8,1.21.4	on dirt	scaffolding	scaffolding[bottom=false,distance=0,waterlogged=false]	
+1.21.8,1.21.4	on dirt	soul_fire	air	
+1.21.8,1.21.4	on dirt	sugar_cane	air	
+1.21.8,1.21.4	on dirt	twisting_vines_plant	twisting_vines	
+1.21.8,1.21.4	on dirt	weeping_vines	air	
+1.21.8,1.21.4	on dirt	weeping_vines_plant	air	
+1.21.8,1.21.4	on end stone	bamboo	air	
+1.21.8,1.21.4	on end stone	big_dripleaf_stem	air	
+1.21.8,1.21.4	on end stone	cactus	air	
+1.21.8,1.21.4	on end stone	cave_vines	air	
+1.21.8,1.21.4	on end stone	cave_vines_plant	air	
+1.21.8,1.21.4	on end stone	chorus_plant	chorus_plant[down=true,east=false,north=false,south=false,up=false,west=false]	
+1.21.8,1.21.4	on end stone	kelp_plant	kelp	
+1.21.8,1.21.4	on end stone	note_block	note_block[instrument=basedrum,note=0,powered=false]	
+1.21.8,1.21.4	on end stone	pale_hanging_moss	air	
+1.21.8,1.21.4	on end stone	scaffolding	scaffolding[bottom=false,distance=0,waterlogged=false]	
+1.21.8,1.21.4	on end stone	soul_fire	air	
+1.21.8,1.21.4	on end stone	sugar_cane	air	
+1.21.8,1.21.4	on end stone	twisting_vines_plant	twisting_vines	
+1.21.8,1.21.4	on end stone	weeping_vines	air	
+1.21.8,1.21.4	on end stone	weeping_vines_plant	air	
+1.21.8,1.21.4	on stone	bamboo	air	
+1.21.8,1.21.4	on stone	big_dripleaf_stem	air	
+1.21.8,1.21.4	on stone	cactus	air	
+1.21.8,1.21.4	on stone	cave_vines	air	
+1.21.8,1.21.4	on stone	cave_vines_plant	air	
+1.21.8,1.21.4	on stone	chorus_flower	air	
+1.21.8,1.21.4	on stone	chorus_plant	air	
+1.21.8,1.21.4	on stone	kelp_plant	kelp	
+1.21.8,1.21.4	on stone	note_block	note_block[instrument=basedrum,note=0,powered=false]	
+1.21.8,1.21.4	on stone	pale_hanging_moss	air	
+1.21.8,1.21.4	on stone	scaffolding	scaffolding[bottom=false,distance=0,waterlogged=false]	
+1.21.8,1.21.4	on stone	soul_fire	air	
+1.21.8,1.21.4	on stone	sugar_cane	air	
+1.21.8,1.21.4	on stone	twisting_vines_plant	twisting_vines	
+1.21.8,1.21.4	on stone	weeping_vines	air	
+1.21.8,1.21.4	on stone	weeping_vines_plant	air	
+1.21.8,1.21.4	under stone	activator_rail	air	
+1.21.8,1.21.4	under stone	bamboo	air	
+1.21.8,1.21.4	under stone	big_dripleaf_stem	air	
+1.21.8,1.21.4	under stone	cactus	air	
+1.21.8,1.21.4	under stone	cave_vines_plant	cave_vines[berries=false]	
+1.21.8,1.21.4	under stone	chorus_flower	air	
+1.21.8,1.21.4	under stone	chorus_plant	air	
+1.21.8,1.21.4	under stone	detector_rail	air	
+1.21.8,1.21.4	under stone	dirt_path	dirt	
+1.21.8,1.21.4	under stone	farmland	dirt	
+1.21.8,1.21.4	under stone	fire	air	
+1.21.8,1.21.4	under stone	kelp	water[level=0]	
+1.21.8,1.21.4	under stone	kelp_plant	kelp	
+1.21.8,1.21.4	under stone	pointed_dripstone	air	
+1.21.8,1.21.4	under stone	powered_rail	air	
+1.21.8,1.21.4	under stone	redstone_wire	air	
+1.21.8,1.21.4	under stone	scaffolding	air	
+1.21.8,1.21.4	under stone	soul_fire	air	
+1.21.8,1.21.4	under stone	sugar_cane	air	
+1.21.8,1.21.4	under stone	twisting_vines	air	
+1.21.8,1.21.4	under stone	twisting_vines_plant	twisting_vines	
+1.21.8,1.21.4	under stone	weeping_vines_plant	weeping_vines	

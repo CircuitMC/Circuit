@@ -1,0 +1,25 @@
+{
+ "schema": "circuit-probe-1",
+ "title": "What /setblock makes of a block's default state among other blocks",
+ "families": ["V11", "V30"],
+ "needs": ["client"],
+ "requires": ["tick_command"],
+ "minutes": 10,
+ "seed": 0,
+ "samples": 1,
+ "world": {"load": [-16, -16, 31, 31]},
+ "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "random_tick_speed": 0},
+ "defaults": {
+  "tick_rate": 200,
+  "excluded": ["cave_air", "void_air", "air"],
+  "scenes": {
+   "on stone": {"0 -1 0": "stone"},
+   "in stone": {"0 -1 0": "stone", "0 1 0": "stone", "0 0 -1": "stone", "0 0 1": "stone", "-1 0 0": "stone", "1 0 0": "stone"},
+   "on end stone": {"0 -1 0": "end_stone"},
+   "on dirt": {"0 -1 0": "dirt"},
+   "between its kind": {"0 -1 0": "stone", "0 0 -1": "$own", "1 0 0": "$own"},
+   "under stone": {"0 1 0": "stone"},
+   "in water": {"0 -1 0": "stone", "0 0 -1": "water", "0 0 -2": "stone", "-1 0 -1": "stone", "1 0 -1": "stone", "0 -1 -1": "stone"}
+  }
+ }
+}

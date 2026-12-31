@@ -1,0 +1,53 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Item commands on a player who has a menu open, holds a stack on the cursor or fills the crafting grid",
+  "families": ["V21", "V25"],
+  "needs": ["client"],
+  "requires": ["tick_command"],
+  "minutes": 5,
+  "seed": 0,
+  "samples": 1,
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false},
+  "defaults": {
+    "commands": {
+      "count": "clear alice dirt 0",
+      "part": "clear alice dirt 2",
+      "all": "clear alice dirt",
+      "most": "clear alice dirt 9",
+      "give": "give alice apple 2",
+      "replace": "item replace entity alice hotbar.3 with stick 4",
+      "copy": "item replace entity alice hotbar.4 from entity alice hotbar.1",
+      "read": "data get entity alice SelectedItem",
+      "test": "execute if items entity alice hotbar.* dirt",
+      "everything": "clear alice"
+    }
+  },
+  "cases": [
+    {"name": "no menu"},
+    {"name": "cursor", "clicks": [[36, 0]]},
+    {"name": "crafting grid", "clicks": [[36, 0], [1, 1]]},
+    {"name": "crafting table", "block": "crafting_table", "clicks": [[37, 0], [1, 1]]},
+    {"name": "chest", "block": "chest", "clicks": [[54, 0], [3, 1]]},
+    {"name": "ender chest", "block": "ender_chest", "clicks": [[54, 0], [3, 1]]},
+    {"name": "barrel", "block": "barrel", "clicks": [[54, 0], [3, 1]]},
+    {"name": "shulker box", "block": "shulker_box", "clicks": [[54, 0], [3, 1]]},
+    {"name": "hopper", "block": "hopper", "clicks": [[32, 0], [3, 1]]},
+    {"name": "hopper, nothing moved", "block": "hopper"},
+    {"name": "dispenser", "block": "dispenser", "clicks": [[36, 0], [3, 1]]},
+    {"name": "dropper", "block": "dropper", "clicks": [[36, 0], [3, 1]]},
+    {"name": "crafter", "block": "crafter", "clicks": [[36, 0], [3, 1]]},
+    {"name": "furnace", "block": "furnace", "clicks": [[30, 0], [0, 1]]},
+    {"name": "blast furnace", "block": "blast_furnace", "clicks": [[30, 0], [0, 1]]},
+    {"name": "smoker", "block": "smoker", "clicks": [[30, 0], [0, 1]]},
+    {"name": "brewing stand", "block": "brewing_stand", "clicks": [[32, 0]]},
+    {"name": "anvil", "block": "anvil", "clicks": [[30, 0], [0, 1]]},
+    {"name": "enchanting table", "block": "enchanting_table", "clicks": [[29, 0], [0, 1]]},
+    {"name": "grindstone", "block": "grindstone", "clicks": [[30, 0]]},
+    {"name": "stonecutter", "block": "stonecutter", "clicks": [[29, 0], [0, 1]]},
+    {"name": "loom", "block": "loom", "clicks": [[31, 0]]},
+    {"name": "smithing table", "block": "smithing_table", "clicks": [[31, 0]]},
+    {"name": "cartography table", "block": "cartography_table", "clicks": [[30, 0]]},
+    {"name": "beacon", "block": "beacon", "clicks": [[28, 0]]},
+    {"name": "lectern", "block": "lectern[has_book=true]{Book:{id:\"minecraft:written_book\",count:1,components:{\"minecraft:written_book_content\":{title:\"t\",author:\"a\",pages:[\"p\"]}}}}"}
+  ]
+}

@@ -60,8 +60,8 @@ void Sessions::data_storage(Player& sender, std::string_view text, std::span<con
         auto* player = command_target(sender, target);
         if (!player || !current_roster(*player)) return fail("argument.entity.notfound.entity");
         const auto inventory = command_inventory(*player, engine);
+        if (!inventory) return unavailable();
         const auto& client = clients_.at(player->id);
-        if (!inventory || client.window || inventory->drag_stage || inventory->viewing) return unavailable();
         const bool settled = entity_reads_ready(source, commands_) && !client.moving &&
                              !client.correction && !player->awaiting_position;
         auto root = player_data_source(*inventory, player->held, settled, key, tables_, wire_);

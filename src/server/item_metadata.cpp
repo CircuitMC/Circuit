@@ -194,6 +194,11 @@ bool firework(std::string_view key) {
     return key == "fireworks" || key == "firework_explosion";
 }
 
+// What the world wrote into an item: its book, map or lodestone.
+static bool recorded(std::string_view key) {
+    return key == "written_book_content" || key == "writable_book_content" || key == "map_id" || key == "lodestone_tracker";
+}
+
 bool accepts(std::string_view key) {
     return text(key) || entity_data(key) || firework(key) || fish_variant(key) ||
            key == "item_model" || key == "tooltip_style" || key == "rarity" ||
@@ -201,7 +206,7 @@ bool accepts(std::string_view key) {
            key == "max_stack_size" || key == "max_damage" || key == "block_state" || key == "bees" ||
            key == "pot_decorations" ||
            key == "food" || has_actions(key) || key == "ominous_bottle_amplifier" ||
-           key == "potion_duration_scale" || key == "damage_resistant";
+           key == "potion_duration_scale" || key == "damage_resistant" || recorded(key);
 }
 
 bool has_default(std::uint16_t item, std::string_view key, std::int32_t version) {
@@ -306,7 +311,7 @@ std::optional<Bytes> encode(const ComponentCodec& codec, std::uint16_t type, con
         const auto name = raw.text().contains(':') ? raw.text() : "minecraft:" + raw.text();
         if (!valid_identifier(name)) return {};
         value = Tag::string(name);
-    } else if (key == "glider" || key == "rarity" || fish_variant(key)) {
+    } else if (key == "glider" || key == "rarity" || fish_variant(key) || recorded(key)) {
         value = raw;
     } else {
         const auto n = integer(raw);

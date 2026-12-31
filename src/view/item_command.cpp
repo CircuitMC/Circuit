@@ -327,6 +327,8 @@ void Sessions::replace_slot(const Player& player, std::uint8_t slot, const ItemS
             change.changes.push_back({slot, old, stack});
         }
         old = stack;
+    } else if (slot == player_slots) {
+        if (config_.tool_seed) clients_.at(player.id).hands(admission).cursor = stack;
     } else if (!ender && config_.tool_seed) {
         auto& client = clients_.at(player.id);
         client.hands(admission).slots[slot] = stack;
@@ -377,21 +379,13 @@ void Sessions::clear_command(Player& sender, std::string_view text, Fields args,
         if (!current_roster(player)) return fail({translated("argument.entity.notfound.player")});
         const auto inventory = command_inventory(player, engine);
         if (!inventory) return unavailable("Player inventory is not yet available.");
-        if (inventory->drag_stage || inventory->viewing || clients_.at(id).window ||
-            !inventory->cursor.empty() || std::any_of(inventory->slots.begin(), inventory->slots.begin() + 5,
-                                                     [](const auto& item) { return !item.empty(); }))
-            return unavailable("Close the inventory and empty the crafting grid first.");
         selected.push_back(id);
 
-        // A positive limit applies separately to every target. Inventory
-        // order starts with the hotbar, unlike the player's menu slots.
+        // A positive limit applies separately to every target.
         int remaining = filter->limit;
-        const bool extra = modern && avatars() && bundle_.rules->id == portal_rules;
-        for (int slot = 0; slot <= (extra ? 42 : 40); ++slot) {
-            const auto index = static_cast<std::uint8_t>(slot < 9 ? hotbar_first + slot :
-                                slot < 36 ? slot : slot < 40 ? 44 - slot :
-                                slot == 40 ? offhand_slot : extra_equipment_first + slot - 41);
-            const auto& stack = slot > 40 ? inventory->extra_equipment[slot - 41] : inventory->slots[index];
+        const bool newest = bundle_.rules->id == portal_rules;
+        for (const auto index : cleared_slots(modern && avatars() && newest, newest)) {
+            const auto& stack = cleared_stack(*inventory, index);
             if (!filter->matcher.matches(stack)) continue;
             if (!filter->limit) {
                 total += stack.count;
@@ -566,8 +560,7 @@ void Sessions::give_command(Player& sender, std::string_view text, Fields args,
         if (!current_roster(player)) return missing();
         if (stack.empty()) continue;
         auto inventory = command_inventory(player, engine);
-        if (!inventory || player.held >= 9 || clients_.at(id).window || inventory->viewing ||
-            inventory->drag_stage || !inventory->cursor.empty() || inventory->avatar->sleeping_at ||
+        if (!inventory || player.held >= 9 || inventory->avatar->sleeping_at ||
             inventory->avatar->dimension != player.dimension)
             return refuse("Player inventory is not yet available.");
         if (!commands_.can_admit(grants.size() + 1)) return refuse("Command queue is full.");
@@ -666,7 +659,7 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
             if (!player || !current_roster(*player)) return fail({translated("argument.entity.notfound.entity")});
             const auto inventory = command_inventory(*player, engine);
             const auto& client = clients_.at(player->id);
-            if (!inventory || client.window || inventory->drag_stage || inventory->viewing)
+            if (!inventory)
                 return unavailable("Player inventory is not yet available.");
             // Movement can be pending while slots are already safe to read.
             // Never combine the predicted position with a published avatar.
@@ -695,7 +688,7 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
     }
     const auto ready = [&](const Player& player) {
         const auto& client = clients_.at(player.id);
-        return !client.window && !client.transfer && !client.awaiting_resume && client.avatar &&
+        return !client.transfer && !client.awaiting_resume && client.avatar &&
                !client.avatar->pending_death && !client.avatar->respawning && player.held < 9;
     };
     const auto busy = [&] { return unavailable("Player inventory is not yet available."); };
@@ -726,7 +719,7 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
         if (!source || !current_roster(*source)) return missing();
         if (!ready(*source)) return busy();
         const auto inv = command_inventory(*source, engine);
-        if (!inv || inv->drag_stage || inv->viewing) return busy();
+        if (!inv) return busy();
         const int id = request->origin.number;
         const auto* value = request->origin.read(*inv, source->held);
         if (!value) return fail({numeric_arguments("commands.item.source.no_such_slot", {id}, modern)});
