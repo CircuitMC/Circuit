@@ -3731,14 +3731,17 @@ CIRCUIT_TEST("server recovery validates carried arrow components before acceptin
         const auto manifest = fs.read_file(c.world / "manifest").value();
         data.game.reset();
         require(refuses_start([&] { World w(c, data, World::Open::play); }), "no decoder for a carried potion");
-        auto unsupported = std::make_shared<GameData>();
-        unsupported->arrow_effects_of = [](const ItemStack&) -> std::optional<GameData::ArrowEffects> { return {}; };
-        data.game = unsupported;
-        require(refuses_start([&] { World w(c, data, World::Open::play); }), "invalid ammunition payload");
-        unsupported->arrow_effects_of = [](const ItemStack&) -> std::optional<GameData::ArrowEffects> {
-            return GameData::ArrowEffects{{}, {}, true};
-        };
-        require(refuses_start([&] { World w(c, data, World::Open::play); }), "inconsistent pickup flag");
+        // An arrow keeps a stack without effects, and an intangible one that
+        // a player may pick up; the rules launch both.
+        for (const bool intangible : {false, true}) {
+            auto other = std::make_shared<GameData>();
+            other->arrow_effects_of = [intangible](const ItemStack&) {
+                return intangible ? std::optional{GameData::ArrowEffects{{}, {}, true}} : std::nullopt;
+            };
+            data.game = other;
+            const auto opened = World(c, data, World::Open::existing).engine().dump();
+            require(opened == expected, "the world opens with an unusual load");
+        }
         require(fs.read_file(c.world / "manifest").value() == manifest, "failed recovery did not publish a new world");
         data.game = game;
         World recovered(c, data, World::Open::existing);
