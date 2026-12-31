@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "column_fixture.hpp"
+#include "saved_world.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/server/anvil.hpp>
@@ -11,6 +12,104 @@ namespace fixture = circuit::test::column_fixture;
 namespace anvil = circuit::server::anvil;
 using fixture::Tag;
 constexpr circuit::entity::Uuid space{72, 54};
+
+Tag recorded_cage(const VersionBundle& bundle, int x, int z) {
+    const auto column = fixture::read(saved_world::directory(bundle.schema.content_release), "region", static_cast<unsigned>(x / 16));
+    const auto& boxes = column.find("block_entities")->items();
+    const auto cage = std::ranges::find_if(boxes, [&](const Tag& tag) {
+        return tag.find("x")->integer() == x && tag.find("y")->integer() == -60 && tag.find("z")->integer() == z;
+    });
+    require(cage != boxes.end(), "recorded cage");
+    return *cage;
+}
+
+CIRCUIT_TEST("ordinary spawner light limits keep the recorded scalar and release-specific pair") {
+    const auto block = registry_block("spawner");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto cage = recorded_cage(bundle, 5, 13);
+        const auto& limits = *cage.find("SpawnData")->find("custom_spawn_rules");
+        // Omit only the unsupported inventory slots. Use the original
+        // limits for a strict import, without the substitution path.
+        std::vector<std::string> lost;
+        auto saved = circuit::server::without_spawn_gear(cage, lost).value();
+        auto data = *saved.find("SpawnData");
+        data.set("custom_spawn_rules", limits);
+        saved.set("SpawnData", data);
+        const auto read = anvil::read_block_data(bundle, {}, block, saved);
+        require(read && read->plan && read->plan->current.light == cage_plan::LightRule{3, 3, 0, 7},
+                "strict import of the recorded limits");
+        const auto written = anvil::write_block_data(bundle, {}, block, *read);
+        require(written && *written->find("SpawnData")->find("custom_spawn_rules") == limits,
+                "both the values and their tag types survive export");
+        saved.set("SpawnData", circuit::server::spawner_candidate(read->plan->current));
+        require(anvil::read_block_data(bundle, {}, block, saved) == read, "older Circuit compound limits still load");
+        saved.set("Delay", Tag::int_(50));
+        require(!anvil::read_block_data(bundle, {}, block, saved), "the clock still requires shorts");
+    }
+}
+
+CIRCUIT_TEST("a fixed spawner candidate with custom data survives an empty alternatives list") {
+    const auto block = registry_block("spawner");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        BlockEntity cage;
+        cage.kind = BlockType::other;
+        cage.spawner.emplace(SpawnerMob::zombie);
+        cage_plan::Plan fixed;
+        fixed.current.creature.id = "minecraft:zombie";
+        fixed.current.creature.no_ai = true;
+        cage.plan = cage_plan::Record(fixed);
+        const auto written = anvil::write_block_data(bundle, {}, block, cage).value();
+        const auto empty = recorded_cage(bundle, 5, 10);
+        require(*written.find("SpawnPotentials") == *empty.find("SpawnPotentials"), "same empty list as on disk");
+        require(anvil::read_block_data(bundle, {}, block, written) == cage, "keep the fixed choice and NoAI");
+    }
+}
+
+CIRCUIT_TEST("a structure template round trips a configured spawner without the chunk packing flag") {
+    const auto block = registry_block("spawner");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        BlockEntity cage;
+        cage.kind = BlockType::other;
+        cage.spawner.emplace(SpawnerMob::breeze);
+        cage.spawner->delay = 37;
+        auto tag = anvil::write_block_data(bundle, {}, block, cage).value();
+        require(!tag.find("keepPacked") && !tag.find("x"), "template omits chunk fields");
+        require(anvil::read_block_data(bundle, {}, block, tag) == cage, "species and delay survive placement");
+        tag.set("keepPacked", Tag::byte(1));
+        require(!anvil::read_block_data(bundle, {}, block, tag), "an explicit packed record stays unsupported");
+    }
+}
+
+CIRCUIT_TEST("substitution keeps the trial when an inline ominous choice carries individual gear") {
+    const auto block = registry_block("trial_spawner");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto cage = recorded_cage(bundle, 25, 13);
+        std::vector<std::string> lost;
+        auto copy = circuit::server::without_spawn_gear(cage, lost).value();
+        const auto baseline = circuit::server::read_trial_cell(bundle, copy, block).value();
+        auto expected = *baseline.trial.spawner();
+        require(expected.players.size() == 1 && expected.spawned == 2 && expected.cooldown == 99 &&
+                std::holds_alternative<std::string>(expected.ominous), "history and named profile retained");
+
+        // Put the same recorded zombie in the other profile, leaving
+        // only the gear in the ominous choice to be removed.
+        copy.set("ominous_config", *cage.find("normal_config"));
+        expected.ominous = expected.normal;
+        require(!circuit::server::read_trial_cell(bundle, copy, block), "strict mode still refuses individual slots");
+        lost.clear();
+        const auto fixed = circuit::server::without_spawn_gear(copy, lost);
+        require(fixed && lost.size() == (bundle.protocol == 769 ? 2u : 1u) &&
+                std::ranges::all_of(lost, [](const auto& field) {
+                    return field.starts_with("ominous_config.spawn_potentials[0].data.entity.") && field.ends_with(" of minecraft:zombie");
+                }), "report only the individual gear fields");
+        const auto kept = circuit::server::read_trial_cell(bundle, *fixed, block);
+        require(kept && kept->trial == trial::Record(expected), "preserve the encounter and both profiles");
+    }
+}
 
 CIRCUIT_TEST("trial Anvil state preserves visible histories and clears only the private replay guards") {
     constexpr BlockPos pos{7, 74, 3};

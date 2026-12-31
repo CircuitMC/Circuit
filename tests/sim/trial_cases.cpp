@@ -21,9 +21,9 @@ struct PairReward final : RewardTable {
 };
 
 struct Chamber : dispenser::Rack {
-    explicit Chamber(const char* game) : Rack(game, DimensionId::overworld) {
+    explicit Chamber(const char* game, const char* table = "lab:pair") : Rack(game, DimensionId::overworld) {
         auto data = std::make_shared<GameData>();
-        data->reward_tables["lab:pair"] = std::make_shared<PairReward>();
+        data->reward_tables[table] = std::make_shared<PairReward>();
         options.data = data;
         open(strict->dump());
     }
@@ -105,6 +105,69 @@ CIRCUIT_TEST("vault denial, single debit, saved payout order and viewer exclusio
         rack.step();
         require(rack.sounds() == std::vector{Sound::vault_close} && rack.state().phase == Mode::inactive &&
                 rack.data().vault()->rewarded == std::vector{alice}, "already rewarded viewer cannot reopen");
+    }
+}
+
+CIRCUIT_TEST("the ominous block flag alone leaves a bare vault keyed to the ordinary trial key") {
+    // The six 1.21.8 vault uses in clicks.txt. The drops vary, so use
+    // a fixed table and check the relation of the display to the queue.
+    for (bool ominous : {false, true}) for (auto item : {items::trial_key, items::ominous_trial_key, items::dirt}) {
+        Chamber rack("java-1.21.8", "minecraft:chests/trial_chambers/reward");
+        auto set = rack.make("vault", {});
+        set.state = trial_cell::update(registry_block("vault"), Mode::inactive, ominous).raw();
+        const ItemStack hand{item, 1};
+        rack.step({PlayerPresence{alice, {7.5, 64, 10.5}}, PlayerMode{alice, 0}, set,
+                   SetPlayerSlot{alice, hotbar_first, hand}});
+        PlayerUse use{alice, hotbar_first, center, Direction::south, Direction::north, Direction::north, false, true, 3, 3};
+        use.vault_key_only = true;
+        rack.step({use});
+        const auto saved = *rack.data().vault();
+        const auto held = rack.strict->player(alice)->slots[hotbar_first];
+        require(rack.state().ominous == ominous && saved.key == ItemStack{items::trial_key, 1}, "flag and key are independent");
+        if (item == items::trial_key) {
+            require(held.empty() && rack.sounds() == std::vector{Sound::unlock} && rack.state().phase == Mode::unlocking &&
+                    saved.rewarded == std::vector{alice} && saved.connected.empty() && !saved.pending.empty() &&
+                    saved.total == static_cast<int>(saved.pending.size()) && saved.display == saved.pending.back(),
+                    "consume the key, reserve the drops and show the last stack");
+        } else {
+            require(held == hand && rack.sounds() == std::vector{Sound::bad_key} && rack.state().phase == Mode::active &&
+                    saved.rewarded.empty() && saved.pending.empty() && saved.connected == std::vector{alice} && !saved.display.empty(),
+                    "keep the hand, connection and preview on denial");
+        }
+    }
+}
+
+CIRCUIT_TEST("a large pending vault stack survives ejection and restore when its display copy cannot fit") {
+    for (auto version : games) {
+        Chamber rack(version);
+        // custom_data containing a 512 KiB byte array. Two copies with
+        // their headers exceed the vault's one MiB component budget.
+        std::vector<std::byte> bytes{std::byte{10}, std::byte{7}, std::byte{0}, std::byte{1}, std::byte{'x'},
+                                     std::byte{0}, std::byte{8}, std::byte{0}, std::byte{0}};
+        bytes.resize(bytes.size() + (1u << 19) + 1);
+        const ItemStack prize{items::egg, 1, 0, ComponentPatch::make(rack.bundle.protocol, {{0, std::move(bytes)}}, {}, {})};
+        trial::Vault box;
+        box.key = {items::trial_key, 1};
+        box.rewarded = {alice};
+        box.display = {items::arrow, 1};
+        box.pending = {prize, box.display};
+        box.total = 2;
+        auto set = rack.make("vault", trial::Record(box));
+        set.state = trial_cell::update(registry_block("vault"), Mode::ejecting, false).raw();
+        const auto after = rack.step({set});
+        const auto record = rack.data();
+        require(record.valid(rack.bundle.protocol) && record.vault()->display.empty() &&
+                record.vault()->pending == std::vector{prize} && record.vault()->rewarded == std::vector{alice},
+                "only the oversized display copy is omitted");
+        require(trial::decode(trial::encode(record), true) == record, "payout still fits the saved record");
+        rack.open(after);
+        rack.before(record.vault()->resumes);
+        const auto paid = rack.step();
+        const auto drops = rack.records(TraceKind::entity_spawned);
+        require(drops.size() == 1 && rack.data().vault()->pending.empty(), "one remaining reward");
+        const auto& bodies = paid.overworld().entities;
+        const auto child = std::ranges::find(bodies, EntityId{drops.front().a}, &Entity::id);
+        require(child != bodies.end() && child->item().stack == prize, "all item components survive");
     }
 }
 

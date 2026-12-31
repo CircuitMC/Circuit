@@ -2504,7 +2504,11 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case ominous_item_appears:
         case ominous_item_launch: {
             if (!current_projection) break;
-            if (!contracts::trial_event::item(e) || !gameplay::in_world(bundle_.shape(e.dimension), e.pos))
+            // A cage creates its holder among blocks. A summoned holder
+            // can warn and release at any legal entity height.
+            const auto& shape = bundle_.shape(e.dimension);
+            if (!contracts::trial_event::item(e) || !within_border(e.pos) ||
+                !(e.kind == ominous_item_appears ? shape.contains_y(e.pos.y) : gameplay::entity_level(bundle_, shape, e.pos.y)))
                 throw std::logic_error("invalid ominous item cue");
             const auto adjacent = [&](std::size_t first, std::size_t last) {
                 if (last >= events.size()) return false;
@@ -2530,7 +2534,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 throw std::logic_error("unpaired ominous launch sound");
             if (e.kind == ominous_item_launch)
                 send(nearby({e.pos.x + .5, e.pos.y + .5, e.pos.z + .5}, 64, e.dimension),
-                     wire_.level_event(static_cast<int>(e.b), wire_pos(e.pos), static_cast<int>(e.c)));
+                     wire_.level_event(static_cast<int>(e.b), protocol::folded(wire_pos(e.pos)), static_cast<int>(e.c)));
             else
                 send(nearby({e.pos.x + .5, e.pos.y + .5, e.pos.z + .5}, 16, e.dimension),
                      wire_.trial_sound(e, static_cast<std::int64_t>(sound_seed_++)));

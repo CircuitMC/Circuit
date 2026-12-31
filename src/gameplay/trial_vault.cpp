@@ -173,6 +173,11 @@ void tick_vault(RuleContext& ctx, BlockPos pos, BlockState state) {
             }
         }
     }
+    // The display is a second copy in the saved record. After one
+    // ejection the next copy can exceed the component budget even
+    // though the original reservation fit. Keep the payout intact.
+    if (!next.display.components.empty() && next.display != old.display && !Record(next).valid(ctx.bundle().protocol))
+        next.display = {};
     const bool visible = next.display != old.display || next.connected != old.connected;
     const auto block = phase == mode.phase ? state : trial_cell::update(state, phase, mode.ominous);
     if (block != state || next != old) apply(ctx, pos, block, Record(std::move(next)), visible);

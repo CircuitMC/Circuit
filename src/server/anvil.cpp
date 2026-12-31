@@ -1713,7 +1713,7 @@ std::expected<void, std::string> check_level_experiment(
 // alternatives. A cage without a plan has the same single entry in both
 // places. A payload with data that no candidate keeps is refused.
 Tag spawner_tag(BlockPos pos, const contracts::PassiveSpawner& cage, const contracts::cage_plan::Record& plan,
-                const contracts::VersionBundle& bundle) {
+                const contracts::VersionBundle& bundle, bool old_limits = false) {
     auto subject = Tag::compound();
     subject.set("id", Tag::string(std::string(gameplay::entity_kind_name(gameplay::spawner_kind(cage).value()))));
     auto data = Tag::compound();
@@ -1738,11 +1738,14 @@ Tag spawner_tag(BlockPos pos, const contracts::PassiveSpawner& cage, const contr
     tag.set("RequiredPlayerRange", Tag::short_(cage.activation_range));
     tag.set("SpawnRange", Tag::short_(cage.spawn_range));
     if (plan) {
-        data = spawner_candidate(plan->current);
-        options = Tag::list(TagType::compound);
+        const auto protocol = old_limits ? 0 : bundle.protocol;
+        data = spawner_candidate(plan->current, protocol);
+        // NBT writes every empty list with the end type. Use the same
+        // type when comparing the saved record on the next import.
+        options = Tag::list(plan->potentials.empty() ? TagType::end : TagType::compound);
         for (const auto& row : plan->potentials) {
             auto entry = Tag::compound();
-            entry.set("data", spawner_candidate(row.data));
+            entry.set("data", spawner_candidate(row.data, protocol));
             entry.set("weight", Tag::int_(static_cast<std::int32_t>(row.weight)));
             options.push(std::move(entry));
         }
@@ -1766,7 +1769,9 @@ std::optional<contracts::PassiveSpawner> read_spawner(const Tag& be, BlockPos po
         !field("MaxSpawnDelay", cage.max_delay) || !field("SpawnCount", cage.count) ||
         !field("MaxNearbyEntities", cage.nearby) || !field("RequiredPlayerRange", cage.activation_range) ||
         !field("SpawnRange", cage.spawn_range) || !cage.valid()) return {};
-    if (nbt::canonical(be) != nbt::canonical(spawner_tag(pos, cage, plan, bundle))) return {};
+    const auto saved = nbt::canonical(be);
+    if (saved != nbt::canonical(spawner_tag(pos, cage, plan, bundle)) &&
+        (!plan || saved != nbt::canonical(spawner_tag(pos, cage, plan, bundle, true)))) return {};
     return cage;
 }
 
@@ -2010,6 +2015,9 @@ public:
     std::expected<BlockEntity, std::string> contents(Tag saved, BlockState state) {
         const BlockPos pos{};
         for (const auto* key : {"x", "y", "z"}) saved.set(key, Tag::int_(0));
+        // Structure templates omit the chunk's packing flag. The cage
+        // reader compares the full chunk record, including that flag.
+        if (gameplay::is_passive_spawner(state) && !saved.find("keepPacked")) saved.set("keepPacked", Tag::byte(0));
         result_.state.level(dimension_).blocks.push_back({pos, state.raw()});
         if (auto ok = read_block_entity(contracts::chunk_of(pos), saved, "structure"); !ok) return std::unexpected(ok.error());
         if (!report().unsupported.empty()) return std::unexpected("unsupported " + report().unsupported.begin()->first);

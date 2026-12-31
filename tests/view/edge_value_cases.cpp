@@ -75,6 +75,26 @@ CIRCUIT_TEST("an ominous item spawner shows the count of its stack and drops one
     }
 }
 
+CIRCUIT_TEST("summoned ominous items warn and launch above the build limit") {
+    for (auto version : releases) for (const int y : {330, 3000}) {
+        Scene h(version);
+        h.stand({3.5, double(y), 5.5});
+        h.drain();
+        h.run(std::format("summon ominous_item_spawner 5.5 {} 5.5 {{item:{{id:\"minecraft:arrow\",count:1}},spawn_item_after_ticks:40}}", y));
+        for (int i = 0; i < 5; ++i) h.tick();
+        const auto cues = h.look();
+        const auto warning = std::ranges::find(cues.sounds, "minecraft:block.trial_spawner.about_to_spawn_item", &Scene::Cue::name);
+        require(warning != cues.sounds.end() && warning->at == Vec3{5.5, y + .5, 5.5}, "sound keeps the holder's height");
+        for (int i = 0; i < 35; ++i) h.tick();
+        const auto frames = h.selected({h.packet("level_event")});
+        const auto at = packed({5, y == 330 ? 330 : -1096, 5});
+        require(std::ranges::count_if(frames, [&](const auto& frame) {
+            auto fields = protocol::open_packet(frame).value().fields;
+            return fields.i32().value() == 3021 && holds(frame, at);
+        }) == 1 && h.bodies(EntityKind::arrow).size() == 1, "one launch at the packed height");
+    }
+}
+
 CIRCUIT_TEST("bad omen above the build limit turns a trial spawner ominous") {
     for (auto version : releases) {
         Scene h(version, 0);
