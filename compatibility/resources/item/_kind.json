@@ -2,7 +2,7 @@
   "defaults": {
     "impl": "data_only",
     "evidence": "none",
-    "note": "In the item registry with its stack size and durability: stored, moved, thrown and picked up, with no other use"
+    "note": "Partial includes recorded block placement, food, equipment and spawn egg handling. Storage alone counts as data."
   },
   "classification": [
     [

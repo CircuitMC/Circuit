@@ -1,7 +1,8 @@
 {
   "defaults": {
     "impl": "missing",
-    "evidence": "none"
+    "evidence": "none",
+    "note": "Partial includes a root in the tested command tree. A root can lack branches or answer differently."
   },
   "classification": [
     [

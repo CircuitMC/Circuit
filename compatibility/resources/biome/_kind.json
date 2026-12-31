@@ -2,7 +2,7 @@
   "defaults": {
     "impl": "data_only",
     "evidence": "none",
-    "note": "Sent in the biome registry; no world uses it"
+    "note": "The server synchronizes biome names. Selection and generation depend on the world preset."
   },
   "classification": [
     [

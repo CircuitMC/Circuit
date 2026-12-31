@@ -24,9 +24,8 @@ Circuit implements and what evidence supports each claim. Its inputs:
   tests/fixtures/machines*/              reference traces compared on the live
                                          rules (cases machine/<name>, with
                                          @<experiment> where one was on)
-  src/server/                            packets whose layouts the code references
-                                         (data_only: no server sends or reads them
-                                         until the player view returns)
+  src/, include/circuit/                 entity descriptors, protocol and gameplay tables
+  tests/fixtures/, tests/view/           placement results, command declarations and known differences
 
 Commands:
 
@@ -55,6 +54,7 @@ import sys
 from collections import Counter, defaultdict
 
 import compat_recordings
+import compat_sources
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 COMPAT = os.path.join(ROOT, "compatibility")
@@ -337,17 +337,28 @@ def trace_cases(bundles):
 
 def referenced_packets(directory=None):
     """Packet names the server code looks up, as state/bound/name, in every
-    source file below src/server."""
+    server, view and network source file."""
     out = set()
-    for base, dirs, files in os.walk(directory or os.path.join(ROOT, "src", "server")):
+    if directory is None:
+        return set().union(*(referenced_packets(os.path.join(ROOT, "src", part)) for part in ("server", "view", "net")))
+    for base, dirs, files in os.walk(directory):
         dirs.sort()
         for name in sorted(files):
             if not name.endswith(".cpp"):
                 continue
-            text = read_text(os.path.join(base, name))
-            for short, state, packet in re.findall(r"\b(cb|sb)\(State::(\w+), \"(\w+)\"\)", text):
+            text = re.sub(r"//.*", "", read_text(os.path.join(base, name)))
+            for state, bound, packet in re.findall(r'\bid\((?:protocol::)?State::(\w+), (?:protocol::)?Bound::(\w+), "(\w+)"\)', text):
+                out.add(f"{state}/{bound}/{packet}")
+            for expr in re.findall(r'\bpacket\(wire_?, ([^()]+)\)', text):
+                for packet in re.findall(r'"(\w+)"', expr):
+                    out.add(f"play/clientbound/{packet}")
+            for packet, state in re.findall(r'\.(server_links|transfer)\((?:protocol::)?State::(\w+),', text):
+                out.add(f"{state}/clientbound/{packet}")
+            if name == "score_wire.cpp":
+                out.update("play/clientbound/" + n for n in re.findall(r'\bplay\("(\w+)"\)', text))
+            for short, state, packet in re.findall(r"\b(cb|sb)\((?:protocol::)?State::(\w+), \"(\w+)\"\)", text):
                 out.add(f"{state}/{'clientbound' if short == 'cb' else 'serverbound'}/{packet}")
-            for bound, state, packet in re.findall(r"\b(serverbound|clientbound)\(State::(\w+), \"(\w+)\"\)", text):
+            for bound, state, packet in re.findall(r"\b(serverbound|clientbound)\((?:protocol::)?State::(\w+), \"(\w+)\"\)", text):
                 out.add(f"{state}/{bound}/{packet}")
     return out
 
@@ -405,10 +416,12 @@ def read_inputs(compat=None):
     families_doc = {"schema": index["schema"], "versions": bundles, "families": families, "classification": classification,
                     "inventories_unknown": src.load("families/_inventories_unknown.json", ("inventories",))["inventories"]}
     manifests = {b: load(src.path("versions", f"{b}.json")) for b in bundles}
+    inventories = {b: load(src.path("inventory", f"{b}.json")) for b in bundles}
     try:
+        sources = compat_sources.collect(ROOT, manifests, inventories)
         recordings = {b: compat_recordings.collect(ROOT, m) for b, m in manifests.items()}
-    except (ValueError, OSError, IndexError) as error:
-        raise Failure(f"recordings: {error}") from error
+    except (ValueError, OSError, IndexError, KeyError) as error:
+        raise Failure(f"compatibility inputs: {error}") from error
     return {
         "families": families_doc,
         "resources": {"schema": resources_index["schema"], "defaults": defaults, "overrides": overrides},
@@ -417,7 +430,8 @@ def read_inputs(compat=None):
         "manifests": manifests,
         "recordings": recordings,
         "differences": src.load("differences.json"),
-        "inventories": {b: load(src.path("inventory", f"{b}.json")) for b in bundles},
+        "inventories": inventories,
+        "sources": sources,
         "source_errors": src.errors(),
     }
 
@@ -501,15 +515,22 @@ def build(inputs):
                                   "reason": f"not in {manifests[b]['release']}", "cases": []}
                     continue
                 spec = {**defaults, **override}
-                if kind == "packet":
-                    # Since the restructuring src/server holds packet layouts
-                    # but no server: a referenced packet has its layout and
-                    # no behavior. The player view (package VIEW1) brings the
-                    # sending and reading back, and with it "partial".
-                    if name in REFERENCED and "impl" not in override:
-                        spec["impl"] = "data_only"
-                rec = {"impl": per_version(spec["impl"], bundles)[b], "evidence": per_version(spec.get("evidence", "none"), bundles)[b]}
+                source = inputs["sources"][b]
+                placed = name in source["placements"].get(kind, ())
+                present_in_code = (name in source.get(kind, ()) or placed or
+                                   (kind == "entity" and name in source["actors"]) or
+                                   (kind == "packet" and name in REFERENCED) or
+                                   (kind == "command" and name in inputs["recordings"][b]["declared"]))
+                implementation = per_version(spec["impl"], bundles)[b]
+                if present_in_code and implementation in ("missing", "data_only"):
+                    implementation = "partial"
+                rec = {"impl": implementation, "evidence": per_version(spec.get("evidence", "none"), bundles)[b]}
+                if kind == "entity" and name in source["actors"]:
+                    rec["entity_kind"] = source["actors"][name]
                 linked = list(spec.get("cases", []))
+                if placed:
+                    linked.append("placement/official_items")
+                    rec["evidence"] = "compared"
                 if kind == "block":
                     linked += sorted(trace_blocks.get((b, name), ()))
                 rec["cases"] = sorted({c for c in linked if b in cases.get(c, {}).get("versions", [b])})

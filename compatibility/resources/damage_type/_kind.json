@@ -2,7 +2,7 @@
   "defaults": {
     "impl": "data_only",
     "evidence": "none",
-    "note": "Sent in the damage-type registry"
+    "note": "A named damage source in the player rules does not establish every cause or consequence."
   },
   "classification": [
     [

@@ -2,7 +2,7 @@
   "defaults": {
     "impl": "data_only",
     "evidence": "none",
-    "note": "A registry state without rules of its own: represented, stored, sent, imported and exported; solid when it has a collision shape, a redstone conductor as both official servers report, moved, destroyed or left in place by pistons as the official servers do, with no drops; flowing water and lava go into it where both official servers let them (water drops it, lava does not)"
+    "note": "Partial includes blocks placed in at least one recorded context under the live rules. This does not cover all states or interactions."
   },
   "classification": [
     [

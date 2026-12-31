@@ -1,7 +1,8 @@
 {
   "defaults": {
     "impl": "missing",
-    "evidence": "none"
+    "evidence": "none",
+    "note": "A tick descriptor and client type establish representation. Commands, behavior and tracking need their own tests. Markers stay on the server."
   },
   "classification": [
     [

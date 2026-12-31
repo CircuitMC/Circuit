@@ -12,6 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
 import compat_ledger  # noqa: E402
+import compat_sources  # noqa: E402
 import official_inventory  # noqa: E402
 import vanilla_coverage as coverage  # noqa: E402
 
@@ -248,9 +249,37 @@ class LedgerValidation(Mutations):
 
     def test_version_only_names_are_not_applicable_elsewhere(self):
         ledger, _, _ = compat_ledger.produce(copy.deepcopy(INPUTS))
-        ghast = next(f for f in ledger["features"] if f["id"] == "entity/minecraft:happy_ghast")
-        self.assertEqual(ghast["versions"]["java-1.21.4"]["impl"], "not_applicable")
-        self.assertEqual(ghast["versions"]["java-1.21.8"]["impl"], "missing")
+        # Use a root excluded by the command table as the negative control.
+        command = next(f for f in ledger["features"] if f["id"] == "command/minecraft:test")
+        self.assertEqual(command["versions"]["java-1.21.4"]["impl"], "not_applicable")
+        self.assertEqual(command["versions"]["java-1.21.8"]["impl"], "missing")
+
+    def test_client_appearances_follow_the_protocol(self):
+        ledger, _, errors = compat_ledger.produce(INPUTS)
+        self.assertEqual(errors, [])
+        entities = {f["name"]: f["versions"] for f in ledger["features"] if f["kind"] == "entity"}
+        old, new = ledger["versions"]
+        self.assertEqual(entities["happy_ghast"][old]["impl"], "not_applicable")
+        self.assertEqual(entities["happy_ghast"][new]["impl"], "partial")
+        self.assertEqual(entities["potion"][old]["entity_kind"], "splash")
+        self.assertEqual(entities["lingering_potion"][new]["entity_kind"], "splash")
+        self.assertEqual(entities["potion"][new]["impl"], "not_applicable")
+        for bundle in (old, new):
+            self.assertEqual(entities["tnt"][bundle]["entity_kind"], "primed_tnt")
+            self.assertEqual(entities["bamboo_chest_raft"][bundle]["entity_kind"], "boat")
+            self.assertEqual(entities["hopper_minecart"][bundle]["entity_kind"], "minecart")
+            self.assertEqual(entities["spectral_arrow"][bundle]["entity_kind"], "arrow")
+            self.assertIsNone(entities["player"][bundle]["entity_kind"])
+            self.assertIsNone(entities["leash_knot"][bundle]["entity_kind"])
+
+    def test_missing_client_appearance(self):
+        root = compat_sources.Path(compat_ledger.ROOT)
+        descriptors = compat_sources.entity_descriptors(root)
+        descriptors["cow"] = ["no_such_type"]
+        for bundle, manifest in INPUTS["manifests"].items():
+            with self.assertRaisesRegex(ValueError, "cow.*client appearance"):
+                compat_sources.appearances(root, manifest["protocol"], descriptors,
+                                           INPUTS["inventories"][bundle]["kinds"]["entity"]["names"])
 
     def test_profile_observation_isolation(self):
         case = "observation/profiles/redstone_experiments/selection"

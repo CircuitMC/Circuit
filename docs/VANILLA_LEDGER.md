@@ -33,34 +33,34 @@ Feature counts per implementation state, then the number of features with compar
 | V03 Item and entity components and registries | C1, C5, C6 | 6 | 0 / 1 | 2 / 3 | 0 / 0 | 2 / 2 | 2 / 0 | 2 / 4 |
 | V04 Data and resource-pack negotiation | C1, C9, C10 | 6 | 0 / 0 | 6 / 6 | 0 / 0 | 0 / 0 | 0 / 0 | 5 / 5 |
 | V05 Dimensions, tickets and chunk lifecycle | C2 | 8 | 0 / 0 | 6 / 6 | 0 / 0 | 2 / 2 | 0 / 0 | 4 / 4 |
-| V06 Lighting and environmental state | C2, C3, C7 | 7 | 0 / 0 | 5 / 5 | 0 / 0 | 2 / 2 | 0 / 0 | 5 / 5 |
+| V06 Lighting and environmental state | C2, C3, C7 | 7 | 0 / 0 | 6 / 6 | 0 / 0 | 1 / 1 | 0 / 0 | 5 / 5 |
 | V07 RNG and global event order | C0, C2, C4 | 7 | 4 / 4 | 3 / 3 | 0 / 0 | 0 / 0 | 0 / 0 | 7 / 7 |
 | V08 Terrain and biomes | C7 | 70 | 0 / 0 | 3 / 3 | 64 / 64 | 3 / 3 | 0 / 0 | 1 / 1 |
 | V09 Structures and decoration | C7, C5 | 6 | 0 / 0 | 0 / 0 | 0 / 0 | 6 / 6 | 0 / 0 | 0 / 0 |
-| V10 Portals and dimension travel | C7 | 43 | 0 / 0 | 20 / 20 | 23 / 23 | 0 / 0 | 0 / 0 | 20 / 20 |
-| V11 Common building blocks | C5 | 1347 | 0 / 0 | 340 / 340 | 1007 / 1007 | 0 / 0 | 0 / 0 | 131 / 131 |
-| V12 Fluids, fire and falling blocks | C3, C5 | 83 | 0 / 0 | 37 / 37 | 46 / 46 | 0 / 0 | 0 / 0 | 22 / 22 |
-| V13 Crops, growth and ecology | C5 | 320 | 0 / 0 | 113 / 118 | 193 / 202 | 0 / 0 | 14 / 0 | 113 / 118 |
-| V14 Redstone sources and signal consumers | C4, C5 | 139 | 7 / 7 | 98 / 98 | 33 / 33 | 1 / 1 | 0 / 0 | 40 / 42 |
-| V15 Pistons and moving structures | C3, C4 | 16 | 2 / 2 | 14 / 14 | 0 / 0 | 0 / 0 | 0 / 0 | 12 / 12 |
-| V16 Automation and storage blocks | C4, C5 | 67 | 3 / 3 | 60 / 60 | 4 / 4 | 0 / 0 | 0 / 0 | 61 / 61 |
-| V17 TNT and explosions | C3, C4 | 11 | 0 / 1 | 8 / 8 | 0 / 0 | 2 / 2 | 1 / 0 | 8 / 9 |
+| V10 Portals and dimension travel | C7 | 43 | 0 / 0 | 40 / 40 | 3 / 3 | 0 / 0 | 0 / 0 | 40 / 40 |
+| V11 Common building blocks | C5 | 1347 | 0 / 0 | 1305 / 1305 | 42 / 42 | 0 / 0 | 0 / 0 | 1305 / 1305 |
+| V12 Fluids, fire and falling blocks | C3, C5 | 83 | 0 / 0 | 79 / 79 | 4 / 4 | 0 / 0 | 0 / 0 | 79 / 79 |
+| V13 Crops, growth and ecology | C5 | 320 | 0 / 0 | 272 / 286 | 34 / 34 | 0 / 0 | 14 / 0 | 272 / 286 |
+| V14 Redstone sources and signal consumers | C4, C5 | 139 | 7 / 7 | 131 / 131 | 0 / 0 | 1 / 1 | 0 / 0 | 138 / 138 |
+| V15 Pistons and moving structures | C3, C4 | 16 | 2 / 2 | 14 / 14 | 0 / 0 | 0 / 0 | 0 / 0 | 16 / 16 |
+| V16 Automation and storage blocks | C4, C5 | 67 | 3 / 3 | 64 / 64 | 0 / 0 | 0 / 0 | 0 / 0 | 67 / 67 |
+| V17 TNT and explosions | C3, C4 | 11 | 0 / 1 | 9 / 9 | 0 / 0 | 1 / 1 | 1 / 0 | 8 / 9 |
 | V18 Technical machines and vanilla quirks | C4, C6, C7 | 6 | 0 / 0 | 5 / 5 | 0 / 0 | 1 / 1 | 0 / 0 | 5 / 5 |
-| V19 General entity lifecycle | C3 | 18 | 0 / 0 | 5 / 5 | 0 / 0 | 13 / 13 | 0 / 0 | 5 / 5 |
+| V19 General entity lifecycle | C3 | 18 | 0 / 0 | 17 / 17 | 0 / 0 | 1 / 1 | 0 / 0 | 5 / 5 |
 | V20 Item entities and experience | C3, C6 | 7 | 2 / 2 | 5 / 5 | 0 / 0 | 0 / 0 | 0 / 0 | 7 / 7 |
-| V21 Projectiles, vehicles and mounts | C3, C6 | 109 | 0 / 0 | 17 / 17 | 38 / 56 | 33 / 35 | 21 / 1 | 8 / 8 |
-| V22 Movement and player modes | C6 | 9 | 0 / 0 | 5 / 5 | 0 / 0 | 4 / 4 | 0 / 0 | 5 / 5 |
-| V23 Combat, attributes and effects | C6 | 219 | 0 / 0 | 3 / 3 | 59 / 59 | 154 / 157 | 3 / 0 | 3 / 3 |
-| V24 Food, equipment and item use | C5, C6 | 143 | 0 / 0 | 8 / 8 | 64 / 66 | 69 / 69 | 2 / 0 | 8 / 8 |
-| V25 Menus, recipes and production | C5 | 195 | 4 / 4 | 18 / 18 | 168 / 168 | 5 / 5 | 0 / 0 | 20 / 21 |
-| V26 Mob AI and navigation | C8 | 94 | 0 / 0 | 3 / 3 | 12 / 14 | 76 / 77 | 3 / 0 | 3 / 3 |
-| V27 Spawning and farms | C8 | 104 | 0 / 0 | 3 / 3 | 99 / 100 | 1 / 1 | 1 / 0 | 2 / 2 |
-| V28 Villages, raids and trading | C8 | 15 | 0 / 0 | 0 / 0 | 0 / 0 | 15 / 15 | 0 / 0 | 0 / 0 |
-| V29 Bosses and progression | C8 | 11 | 0 / 0 | 0 / 0 | 4 / 4 | 7 / 7 | 0 / 0 | 0 / 0 |
+| V21 Projectiles, vehicles and mounts | C3, C6 | 109 | 0 / 0 | 49 / 50 | 38 / 56 | 1 / 2 | 21 / 1 | 8 / 8 |
+| V22 Movement and player modes | C6 | 9 | 0 / 0 | 6 / 6 | 0 / 0 | 3 / 3 | 0 / 0 | 5 / 5 |
+| V23 Combat, attributes and effects | C6 | 219 | 0 / 0 | 190 / 190 | 10 / 10 | 16 / 19 | 3 / 0 | 3 / 3 |
+| V24 Food, equipment and item use | C5, C6 | 143 | 0 / 0 | 78 / 78 | 57 / 59 | 6 / 6 | 2 / 0 | 11 / 11 |
+| V25 Menus, recipes and production | C5 | 195 | 4 / 4 | 50 / 50 | 138 / 138 | 3 / 3 | 0 / 0 | 51 / 51 |
+| V26 Mob AI and navigation | C8 | 94 | 0 / 0 | 85 / 88 | 2 / 2 | 4 / 4 | 3 / 0 | 13 / 15 |
+| V27 Spawning and farms | C8 | 104 | 0 / 0 | 101 / 102 | 1 / 1 | 1 / 1 | 1 / 0 | 20 / 20 |
+| V28 Villages, raids and trading | C8 | 15 | 0 / 0 | 9 / 9 | 0 / 0 | 6 / 6 | 0 / 0 | 0 / 0 |
+| V29 Bosses and progression | C8 | 11 | 0 / 0 | 8 / 8 | 0 / 0 | 3 / 3 | 0 / 0 | 4 / 4 |
 | V30 Data-pack execution | C1, C5, C9 | 8 | 0 / 0 | 1 / 1 | 0 / 0 | 6 / 7 | 1 / 0 | 0 / 0 |
-| V31 Commands and administration | C9 | 117 | 0 / 0 | 3 / 3 | 16 / 20 | 90 / 94 | 8 / 0 | 3 / 3 |
-| V32 Client-visible world state | C10 | 288 | 0 / 0 | 6 / 6 | 107 / 109 | 168 / 172 | 7 / 1 | 6 / 6 |
-| V33 Communication and connection lifecycle | C10 | 85 | 0 / 0 | 4 / 4 | 17 / 20 | 56 / 61 | 8 / 0 | 4 / 4 |
+| V31 Commands and administration | C9 | 117 | 0 / 0 | 89 / 92 | 10 / 14 | 10 / 11 | 8 / 0 | 9 / 9 |
+| V32 Client-visible world state | C10 | 288 | 0 / 0 | 249 / 252 | 0 / 0 | 32 / 35 | 7 / 1 | 6 / 6 |
+| V33 Communication and connection lifecycle | C10 | 85 | 0 / 0 | 44 / 47 | 0 / 0 | 33 / 38 | 8 / 0 | 4 / 4 |
 | V34 Save compatibility | C11 | 6 | 1 / 1 | 2 / 2 | 0 / 0 | 2 / 2 | 1 / 1 | 2 / 2 |
 | V35 Version-specific gameplay and optional profiles | C12 | 6 | 0 / 0 | 0 / 0 | 1 / 3 | 3 / 3 | 2 / 0 | 0 / 0 |
 | V36 Integration, endurance and operating limits | C12 | 6 | 0 / 0 | 1 / 1 | 0 / 0 | 5 / 5 | 0 / 0 | 0 / 0 |
@@ -71,17 +71,17 @@ One feature per name. Inventories marked approximate come from a minecraft-data 
 
 | Kind | Source | Count | Implemented | Partial | Data only | Missing |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| block | minecraft-data pc/1.21.4/blocks.json / minecraft-data pc/1.21.8/blocks.json | 1095 / 1105 | 4 / 4 | 515 / 520 | 576 / 581 | 0 / 0 |
-| item | minecraft-data pc/1.21.4/items.json / minecraft-data pc/1.21.8/items.json | 1384 / 1415 | 0 / 0 | 142 / 142 | 1141 / 1172 | 101 / 101 |
-| entity | minecraft-data pc/1.21.4/entities.json / minecraft-data pc/1.21.8/entities.json | 149 / 151 | 0 / 0 | 17 / 17 | 0 / 0 | 132 / 134 |
-| effect | minecraft-data pc/1.21.4/effects.json / minecraft-data pc/1.21.8/effects.json | 39 / 39 | 0 / 0 | 0 / 0 | 0 / 0 | 39 / 39 |
-| enchantment | approximate: minecraft-data pc/1.21.1/enchantments.json / minecraft-data pc/1.21.8/enchantments.json | 42 / 42 | 0 / 0 | 0 / 0 | 0 / 0 | 42 / 42 |
-| attribute | approximate: minecraft-data pc/1.21.3/attributes.json / minecraft-data pc/1.21.8/attributes.json | 32 / 35 | 0 / 0 | 0 / 0 | 0 / 0 | 32 / 35 |
-| damage_type | src/server/registries.cpp (minecraft.wiki "Damage type") / src/server/registries.cpp (minecraft.wiki "Damage type") | 49 / 49 | 0 / 0 | 0 / 0 | 49 / 49 | 0 / 0 |
+| block | minecraft-data pc/1.21.4/blocks.json / minecraft-data pc/1.21.8/blocks.json | 1095 / 1105 | 4 / 4 | 1014 / 1022 | 77 / 79 | 0 / 0 |
+| item | minecraft-data pc/1.21.4/items.json / minecraft-data pc/1.21.8/items.json | 1384 / 1415 | 0 / 0 | 1122 / 1131 | 262 / 284 | 0 / 0 |
+| entity | minecraft-data pc/1.21.4/entities.json / minecraft-data pc/1.21.8/entities.json | 149 / 151 | 0 / 0 | 149 / 151 | 0 / 0 | 0 / 0 |
+| effect | minecraft-data pc/1.21.4/effects.json / minecraft-data pc/1.21.8/effects.json | 39 / 39 | 0 / 0 | 39 / 39 | 0 / 0 | 0 / 0 |
+| enchantment | approximate: minecraft-data pc/1.21.1/enchantments.json / minecraft-data pc/1.21.8/enchantments.json | 42 / 42 | 0 / 0 | 42 / 42 | 0 / 0 | 0 / 0 |
+| attribute | approximate: minecraft-data pc/1.21.3/attributes.json / minecraft-data pc/1.21.8/attributes.json | 32 / 35 | 0 / 0 | 21 / 21 | 0 / 0 | 11 / 14 |
+| damage_type | src/server/registries.cpp (minecraft.wiki "Damage type") / src/server/registries.cpp (minecraft.wiki "Damage type") | 49 / 49 | 0 / 0 | 49 / 49 | 0 / 0 | 0 / 0 |
 | biome | minecraft-data pc/1.21.4/biomes.json / minecraft-data pc/1.21.8/biomes.json | 65 / 65 | 0 / 0 | 1 / 1 | 64 / 64 | 0 / 0 |
-| particle | minecraft-data pc/1.21.4/particles.json / minecraft-data pc/1.21.8/particles.json | 112 / 114 | 0 / 0 | 0 / 0 | 0 / 0 | 112 / 114 |
-| command | approximate: minecraft-data pc/1.20.5/commands.json + official commands.json / approximate: minecraft-data pc/1.21.6/commands.json | 84 / 88 | 0 / 0 | 1 / 1 | 0 / 0 | 83 / 87 |
-| packet | src/protocol/packets_769.cpp (minecraft.wiki protocol tables) / src/protocol/packets_772.cpp (minecraft.wiki protocol tables) | 234 / 244 | 0 / 0 | 5 / 5 | 124 / 129 | 105 / 110 |
+| particle | minecraft-data pc/1.21.4/particles.json / minecraft-data pc/1.21.8/particles.json | 112 / 114 | 0 / 0 | 99 / 100 | 0 / 0 | 13 / 14 |
+| command | approximate: minecraft-data pc/1.20.5/commands.json + official commands.json / approximate: minecraft-data pc/1.21.6/commands.json | 84 / 88 | 0 / 0 | 81 / 84 | 0 / 0 | 3 / 4 |
+| packet | src/protocol/packets_769.cpp (minecraft.wiki protocol tables) / src/protocol/packets_772.cpp (minecraft.wiki protocol tables) | 234 / 244 | 0 / 0 | 189 / 194 | 0 / 0 | 45 / 50 |
 | block_state | minecraft-data pc/1.21.4/blocks.json / minecraft-data pc/1.21.8/blocks.json | 27866 / 27946 | — | — | — | — |
 | sound_event | minecraft-data pc/1.21.4/sounds.json / minecraft-data pc/1.21.8/sounds.json | 1651 / 1728 | — | — | — | — |
 | recipe | minecraft-data pc/1.21.4/recipes.json / minecraft-data pc/1.21.8/recipes.json | 1557 / 1607 | — | — | — | — |
