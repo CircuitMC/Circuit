@@ -23,6 +23,9 @@ set_warnings("allextra")
 -- bit of positions and velocities would depend on it.
 add_cxflags("-ffp-contract=off", {force = true})
 set_policy("build.fence", true)
+-- The key of the object cache does not cover the precompiled headers, so a
+-- change inside one could restore an object compiled against the old text.
+set_policy("build.ccache", false)
 
 -- Function names and line numbers are enough for back traces and sanitizer
 -- reports. Descriptions of types and variables make debug builds many
