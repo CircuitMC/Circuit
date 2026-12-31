@@ -380,6 +380,27 @@ CIRCUIT_TEST("a player in creative mode places both blocks") {
     }
 }
 
+CIRCUIT_TEST("a structure block keeps its author with command blocks off and no data packs") {
+    for (const auto id : versions) {
+        avatar::Host h(id, portal_rules, nullptr, 1, true, {}, false, 2, false, rt::server_engine_factory(),
+                       std::numeric_limits<std::size_t>::max(), circuit::view::ChunkProjection::current, {}, {}, {}, {},
+                       [](circuit::view::Sessions::Config& c) {
+                           c.template_file = [](std::string_view) { return ed::TemplateHandle{}; };
+                       });
+        h.join();
+        h.tick();
+        const auto item = items::by_name("minecraft:structure_block").value();
+        h.tick({place({0, 0, 1}, blocks::stone()), SetPlayerSlot{avatar::player, hotbar_first, {item, 1}}});
+        h.tick();
+        h.input(h.play("use_item_on").varint(0).position({0, 0, 1}).varint(1)
+            .f32(.5f).f32(1.f).f32(.5f).boolean(false).boolean(false).varint(1).take());
+        h.tick();
+        const auto cell = h.engine->block_entity(DimensionId::overworld, {0, 1, 1});
+        require(cell && *cell && (**cell).editor.structure() && (**cell).editor.structure()->author == "Alice",
+                "the placed block names the operator");
+    }
+}
+
 CIRCUIT_TEST("structure files keep a structure and stay below the world") {
     namespace fs = std::filesystem;
     const live::Directory dir;
