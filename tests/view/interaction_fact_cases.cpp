@@ -121,16 +121,32 @@ CIRCUIT_TEST("recorded interactions with a lead on a zombie or creeper differ be
     }
 }
 
+SpawnGroundMob still_creature(GroundSpecies species) {
+    SpawnGroundMob mob{.species = species, .position = target, .no_ai = true, .no_gravity = true, .silent = true};
+    if (equipped_species(species)) mob.equipment = EquipmentProfile::initial(species);
+    mob.health = mob.equipment ? mob.equipment->maximum(species) : ground_max_health(species);
+    return mob;
+}
+
+CIRCUIT_TEST("wild wolves accept beef and an adult panda accepts a second bamboo") {
+    for (auto game : games) {
+        const Clicks clicks(game);
+        const PlayerUseAnimal use{visitor, {1}, 0, true};
+        const auto wolf = still_creature(GroundSpecies::wolf);
+        clicks.check("beef on wild wolf", "minecraft:wolf", wolf, {items::beef, 4}, use);
+        clicks.check("cooked_beef on wild wolf", "minecraft:wolf", wolf, {items::cooked_beef, 4}, use);
+
+        clicks.check("feed panda", "minecraft:panda", still_creature(GroundSpecies::panda), {items::bamboo, 4}, use);
+    }
+}
+
 CIRCUIT_TEST("matching collar dye counts as an item interaction only on the owner's cat") {
     for (auto game : games) {
         const Clicks clicks(game);
         const PlayerUseAnimal use{visitor, {1}, 0, true};
         const ItemStack dye{items::red_dye, 4};
-        SpawnGroundMob cat{.species = GroundSpecies::cat, .position = target, .health = 10.f,
-                           .no_ai = true, .no_gravity = true, .silent = true};
-        SpawnGroundMob wolf{.species = GroundSpecies::wolf, .position = target,
-                            .no_ai = true, .no_gravity = true, .silent = true};
-        wolf.equipment = EquipmentProfile::initial(wolf.species);
+        auto cat = still_creature(GroundSpecies::cat);
+        auto wolf = still_creature(GroundSpecies::wolf);
         clicks.check("red_dye on wild cat", "minecraft:cat", cat, dye, use);
         clicks.check("red_dye on wild wolf", "minecraft:wolf", wolf, dye, use);
         cat.cat.owner = visitor;

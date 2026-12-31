@@ -162,6 +162,13 @@ Plan interact(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& actor, s
         p.love_cause = key;
         status = 18;
         sound = true;
+    } else if (!p.age && ((kind == EntityKind::panda && p.love && held.item == items::bamboo) ||
+               (wolf && wolf->owner == PlayerKey{} && !wolf->anger && !p.love &&
+                (held.item == items::beef || held.item == items::cooked_beef)))) {
+        // interaction_items records the meal, but no change to courtship is known.
+        return [&ctx, key, slot, creative] {
+            if (!creative) take(ctx, key, slot, 0);
+        };
     } else if ((wolf && wolf->owner == key) || (parrot && parrot->owner == key && actor.on_ground)) {
         auto& sitting = wolf ? wolf->sitting : parrot->sitting;
         sitting = !sitting;
