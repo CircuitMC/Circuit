@@ -129,7 +129,7 @@ std::expected<void, std::string> write_file(const fs::path& p, std::span<const s
     return {};
 }
 
-enum class NbtFile { general, forced_chunks, raids, random_sequences, flat_biomes, level, scoreboard, command_storage, player };
+enum class NbtFile { general, forced_chunks, raids, random_sequences, flat_biomes, level, scoreboard, command_storage, player, map };
 
 // Strict readers require one complete stream. Player files and chunks.dat
 // require gzip. Other imports also accept zlib.
@@ -182,7 +182,7 @@ std::expected<Tag, std::string> parse_nbt(std::span<const std::byte> data, std::
     protocol::Reader r(data);
     std::string name;
     const bool unique = file == NbtFile::random_sequences || file == NbtFile::flat_biomes || file == NbtFile::level ||
-                        file == NbtFile::scoreboard || file == NbtFile::raids || unique_entity_keys;
+                        file == NbtFile::scoreboard || file == NbtFile::raids || file == NbtFile::map || unique_entity_keys;
     auto tag = nbt::read_named(r, name, {.max_depth = max_nbt_depth, .max_bytes = max_bytes, .reject_duplicate_keys = unique});
     if (!tag || tag->type() != TagType::compound || (file != NbtFile::general && r.remaining())) return std::unexpected("malformed NBT");
     return std::move(*tag);
@@ -2503,9 +2503,9 @@ private:
         const auto root_of = [&](const fs::path& file) -> std::expected<std::optional<Tag>, std::string> {
             auto data = read_file(file, max_level_bytes);
             if (!data) return std::unexpected(data.error());
-            auto raw = inflate_any(*data, max_level_bytes);
+            auto raw = inflate_any(*data, max_level_bytes, NbtFile::map);
             if (!raw) return std::unexpected(raw.error());
-            auto root = parse_nbt(*raw, max_level_bytes);
+            auto root = parse_nbt(*raw, max_level_bytes, NbtFile::map);
             if (!root) return std::unexpected(root.error());
             const auto version = integer(*root, "DataVersion");
             if (version != bundle_.data_version) {
@@ -2518,12 +2518,13 @@ private:
         const auto counter = [&](const fs::path& file) -> std::expected<void, std::string> {
             auto root = root_of(file);
             if (!root) return std::unexpected(root.error());
-            if (*root)
-                if (const auto* d = child(**root, "data", TagType::compound))
-                    if (const auto last = integer(*d, "map")) {
-                        if (*last < -1 || *last > INT32_MAX) return std::unexpected("invalid map id");
-                        result_.state.last_map_id = static_cast<std::int32_t>(*last);
-                    }
+            if (!*root) return {};
+            const auto* d = child(**root, "data", TagType::compound);
+            if (!d) return std::unexpected("no data compound");
+            if (!d->find("map")) return {};
+            const auto last = integer(*d, "map");
+            if (!last || *last < -1 || *last > INT32_MAX) return std::unexpected("invalid map id");
+            result_.state.last_map_id = static_cast<std::int32_t>(*last);
             return {};
         };
         if (const auto file = dir / "idcounts.dat"; fs::exists(file))
@@ -2550,6 +2551,10 @@ private:
             if (!x || !z || *x < INT32_MIN || *x > INT32_MAX || *z < INT32_MIN || *z > INT32_MAX) return fail("no center");
             map.x_center = static_cast<std::int32_t>(*x);
             map.z_center = static_cast<std::int32_t>(*z);
+            // Defaults apply to absent fields. A damaged value must not
+            // silently change a map's scale, tracking or pixels.
+            for (const auto* key : {"scale", "locked", "trackingPosition", "unlimitedTracking"})
+                if (d->find(key) && !integer(*d, key)) return fail(std::format("invalid {}", key));
             const auto scale = integer(*d, "scale").value_or(0);
             if (scale < 0 || scale > gameplay::max_map_scale) return fail("invalid scale");
             map.scale = static_cast<std::uint8_t>(scale);
@@ -2563,7 +2568,8 @@ private:
             map.locked = integer(*d, "locked").value_or(0) != 0;
             map.tracking_position = integer(*d, "trackingPosition").value_or(1) != 0;
             map.unlimited_tracking = integer(*d, "unlimitedTracking").value_or(0) != 0;
-            if (const auto* colors = child(*d, "colors", TagType::byte_array)) {
+            if (const auto* colors = d->find("colors")) {
+                if (colors->type() != TagType::byte_array) return fail("invalid colors");
                 if (colors->array().size() != gameplay::map_pixels) return fail("colors are not 128 by 128");
                 for (std::size_t k = 0; k < gameplay::map_pixels; ++k) map.colors[k] = static_cast<std::uint8_t>(colors->array()[k]);
             }

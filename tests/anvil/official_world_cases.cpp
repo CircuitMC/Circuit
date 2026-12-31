@@ -73,6 +73,38 @@ CIRCUIT_TEST("a filled map keeps the defaults each official release writes") {
     }
 }
 
+CIRCUIT_TEST("damaged map files are reported separately from the surviving map") {
+    for (const std::string release : {"1.21.4", "1.21.8"}) {
+        const auto& bundle = bundle_of(release);
+        const auto source = saved_world::directory(release);
+        Directory dir;
+        const auto world = dir.root / "world";
+        saved_world::save(world / "level.dat", bare_level(bundle, "Time", Tag::long_(0)));
+        auto bytes = saved_world::bytes(source / "data/map_0.dat");
+        saved_world::put(world / "data/map_0.dat", bytes);
+        bytes.push_back(std::byte{});
+        saved_world::put(world / "data/map_1.dat", bytes);
+        const auto damage = [&](const char* file, const char* key, const char* target) {
+            auto root = saved_world::load(source / "data" / file);
+            auto data = *root.find("data");
+            data.set(key, Tag::string("broken"));
+            root.set("data", std::move(data));
+            saved_world::save(world / "data" / target, root);
+        };
+        damage("map_0.dat", "colors", "map_2.dat");
+        damage("map_0.dat", "scale", "map_3.dat");
+        damage("map_0.dat", "trackingPosition", "map_4.dat");
+        damage("idcounts.dat", "map", "idcounts.dat");
+        require(!anvil::import_world(world, bundle), "strict import refuses damage");
+        const auto read = anvil::import_world(world, bundle, {.unsupported = anvil::Unsupported::substitute}).value();
+        require(read.state.maps.size() == 1 && read.state.maps.front().id == 0 && read.state.last_map_id == 0,
+                "only the recorded map survives");
+        require(read.report.unsupported.at("unreadable file") == 5, "count each broken file");
+        for (const auto* name : {"idcounts.dat", "map_1.dat", "map_2.dat", "map_3.dat", "map_4.dat"})
+            require(column_fixture::names(read.report, name, "unreadable file"), name);
+    }
+}
+
 CIRCUIT_TEST("an End raid clock alone requires dimension conversion") {
     for (const std::string release : {"1.21.4", "1.21.8"}) {
         const auto& bundle = bundle_of(release);
