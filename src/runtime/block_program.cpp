@@ -44,6 +44,10 @@ BlockSource::Result BlockProgramState::apply(const Command& command) {
     // Journal admissions fit in a signed long. Scheduled roots follow
     // them and share the same relative order across the HUD streams.
     const std::uint64_t sequence = (std::uint64_t{1} << 63) + scores.size() + storage.size() + placements.size() + boss_updates.size();
+    if (const auto* bar = contracts::get_if<BossMutation>(&body)) {
+        const auto& entry = boss_updates.emplace_back(sequence, *bar, bars.apply(*bar));
+        return {bool(entry.result), 0};
+    }
     if (const auto* score = contracts::get_if<ScoreMutation>(&body)) {
         auto& entry = scores.emplace_back(sequence, *score, board.apply(*score));
         if (entry.result) entry.profiles = gameplay::score_events::labels(ctx, board, *score);

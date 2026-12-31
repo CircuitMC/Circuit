@@ -135,4 +135,31 @@ CIRCUIT_TEST("program commands play sounds at the source and project a minimum t
                 contains(sounds.back().packet, "commands.playsound.success.multiple"), "shared sound and operator reply");
     }
 }
+
+CIRCUIT_TEST("program commands stage bossbar changes, visible reads and ordered membership") {
+    Pack pack;
+    pack.add("bars", "bossbar add p:level \"Level\"\nbossbar set p:level value 17\n"
+                     "execute as Bob run bossbar set p:level players @s\n"
+                     "return run bossbar get p:level value");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        const auto state = m.step({m.run("execute store result score value out run function p:bars")});
+        const auto entries = state.bossbars.image().entries;
+        require(result(state) == 17 && entries.size() == 1 && entries.front().second.value == 17 &&
+                entries.front().second.players == std::vector{bob}, "read after three changes, resolved from the frame");
+        require(m.strict->boss_updates().size() == 3 &&
+                std::ranges::equal(m.strict->boss_updates(), m.oracle->boss_updates()), "same ordered boss bar receipts");
+        m.kept("boss bars changed by a function");
+        require(!impulse(m, "bossbar set p:level value 17").success && m.strict->boss_updates().empty(),
+                "unchanged value fails without writing");
+        m.step({place(cell, blocks::air())});
+        require(impulse(m, "bossbar set p:level players @a[distance=..2]").success == 1 &&
+                m.strict->dump().bossbars.image().entries.front().second.players == std::vector{alice},
+                "distance from the command block");
+        m.step({place(cell, blocks::air())});
+        require(impulse(m, "bossbar remove p:level").success == 1 && m.strict->dump().bossbars.empty(),
+                "removing the last bar clears the snapshot");
+    }
+}
 } // namespace

@@ -9,6 +9,7 @@
 #include "../view/inventory_line.hpp"
 #include "../view/command_point.hpp"
 #include "../view/program_effect.hpp"
+#include "../view/bossbar.hpp"
 #include <circuit/gameplay/actor_items.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include "../view/data_command.hpp"
@@ -876,6 +877,11 @@ using StorageAction = std::shared_ptr<const StorageOperation>;
 using CallInput = std::variant<protocol::nbt::Tag, DataRead>;
 using MacroLine = std::shared_ptr<const function_macro::Line>;
 
+struct BarLine {
+    std::variant<view::BossRead, BossMutation> command;
+    std::string target{};
+};
+
 struct EffectLine { std::string text; };
 
 struct BlockLine {
@@ -1009,7 +1015,7 @@ struct Locate {
 struct Step {
     std::vector<Modifier> modifiers;
     std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine, TeamLine,
-                 DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, EffectLine, BlockLine,
+                 DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, std::shared_ptr<const BarLine>, EffectLine, BlockLine,
                  std::shared_ptr<const OperationLine>> action;
     std::shared_ptr<const CallInput> arguments{};
 };
@@ -1521,6 +1527,32 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             step.action = BlockLine{std::make_shared<const std::string>(text.substr(args.front().data() - text.data()))};
             return step;
         }
+    }
+    if (args.front() == "bossbar") {
+        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 || args.size() < 2)
+            return std::unexpected("expected a v15 boss bar command");
+        auto tail = text.substr(args.front().data() - text.data());
+        BarLine line;
+        if (args[1] == "list" || args[1] == "get") {
+            auto read = view::boss_read(true, bundle.protocol, tail);
+            if (!read) return std::unexpected("invalid boss bar query");
+            line.command = std::move(*read);
+        } else {
+            if (std::ranges::any_of(step.modifiers, needs_number))
+                return std::unexpected("unknown numeric result for a boss bar change");
+            // Keep only the selector unresolved. An omitted audience is
+            // already a valid write that clears the membership.
+            if (args.size() == 5 && args[1] == "set" && args[3] == "players") {
+                if (!valid_execution_target(args[4], true)) return std::unexpected("invalid boss bar audience");
+                line.target = args[4];
+                tail = tail.substr(0, args[3].data() + args[3].size() - tail.data());
+            }
+            auto write = view::boss_write(true, bundle.protocol, tail, {}, {});
+            if (!write) return std::unexpected("invalid boss bar change");
+            line.command = std::move(*write);
+        }
+        step.action = std::make_shared<const BarLine>(std::move(line));
+        return step;
     }
     if (args.front() == "stopsound" || args.front() == "particle" || args.front() == "playsound") {
         const auto tail = text.substr(args.front().data() - text.data());
@@ -5328,6 +5360,90 @@ struct Plan {
         return deliver(frame, true, count);
     }
 
+    std::optional<gameplay::BossBars> bars{};
+    std::size_t bar_writes{}, bar_members{};
+    text::Budget feedback_budget{};
+
+    std::expected<void, std::string> bar_action(const BarLine& line, const Frame& frame, bool top, bool fork) {
+        if (!authorized_actor() || !source.bars || !source.allow_operations)
+            return std::unexpected("Boss bars unavailable.");
+        if (!bars) {
+            if (!queue.all_pending([](auto, const CommandBody& body, auto) {
+                    return !contracts::holds_alternative<BossMutation>(body);
+                })) return std::unexpected("Wait for earlier boss bar changes.");
+            bars.emplace(*source.bars);
+        }
+        const bool modern = source.bundle.protocol == 772;
+        const bool visible = top || fork;
+        if (top) report.reply = Reply::group;
+        using protocol::nbt::Tag;
+        std::vector<Tag> names;
+        const auto label = [&](const CommandPlayer& player) {
+            names.push_back(view::player_label(source.scores, {player.key.hi, player.key.lo}, std::string(player.name), modern));
+        };
+        const auto answer = [&](Tag reply) {
+            if (!feedback_budget.spend(reply)) return false;
+            report.feedback.push_back(std::move(reply));
+            return true;
+        };
+        if (const auto* read = std::get_if<view::BossRead>(&line.command)) {
+            const auto* bar = bars->find(read->id);
+            using Field = view::BossRead::Field;
+            const bool success = bar || read->field == Field::list;
+            auto value = static_cast<std::int32_t>(bars->entries().size());
+            if (bar) {
+                if (read->field == Field::players) {
+                    value = 0;
+                    if (source.sender.online.size() > max_source_modifiers - inventory_work)
+                        return std::unexpected("Too many boss bar queries.");
+                    inventory_work += source.sender.online.size();
+                    for (const auto& player : source.sender.online)
+                        if (std::ranges::binary_search(bar->players, player.key)) {
+                            ++value;
+                            if (visible) label(player);
+                        }
+                } else value = read->field == Field::value ? bar->value :
+                               read->field == Field::maximum ? bar->maximum : bar->visible;
+            }
+            if ((top || (fork && success)) && !answer(view::boss_query(*read, *bars, bars->order(), modern, names)))
+                return std::unexpected("Boss bar output too large.");
+            return deliver(frame, success, success ? value : 0);
+        }
+        auto change = std::get<BossMutation>(line.command);
+        if (!line.target.empty()) {
+            if (source.sender.online.size() > max_source_modifiers - inventory_work)
+                return std::unexpected("Too many boss bar selections.");
+            inventory_work += source.sender.online.size();
+            const auto selected = player_group(frame, line.target);
+            if (!selected) return std::unexpected(selected.error());
+            if (selected->empty() && !line.target.starts_with('@'))
+                return refuse({"argument.entity.notfound.player"}, frame, top, fork);
+            if (selected->size() > max_boss_players || selected->size() > 8192 - bar_members)
+                return std::unexpected("Too many boss bar recipients.");
+            bar_members += selected->size();
+            auto& members = std::get<BossMutation::Players>(change.write).members;
+            for (const auto* player : *selected) {
+                members.push_back(player->key);
+                if (visible) label(*player);
+            }
+            std::ranges::sort(members);
+        }
+        std::optional<gameplay::BossBar> removed;
+        if (visible && std::holds_alternative<BossMutation::Remove>(change.write))
+            if (const auto* bar = bars->find(change.id)) removed = *bar;
+        const auto result = bars->apply(change);
+        if (!result) {
+            if (top && !answer(view::boss_failure(result.error(), change, modern)))
+                return std::unexpected("Boss bar output too large.");
+            return deliver(frame, false, 0);
+        }
+        if (visible && !answer(view::boss_success(change, removed ? *removed : *bars->find(change.id), modern, names)))
+            return std::unexpected("Boss bar output too large.");
+        if (++bar_writes > 4096 || !queue_body(DimensionId::overworld, std::move(change)))
+            return std::unexpected("Too many boss bar writes.");
+        return deliver(frame, true, 0);
+    }
+
     std::expected<void, std::string> effect_action(const EffectLine& line, const Frame& frame, bool top, bool fork) {
         if (!authorized_actor() || !source.allow_effects || !source.message_wire ||
             source.sender.online.size() > max_source_modifiers - inventory_work)
@@ -5372,6 +5488,8 @@ struct Plan {
             return spawnpoint_action(*spawn, frame, top, fork);
         if (const auto* setting = std::get_if<Setting>(&step.action))
             return setting_action(*setting, frame, top && !fork);
+        if (const auto* bar = std::get_if<std::shared_ptr<const BarLine>>(&step.action))
+            return bar_action(**bar, frame, top, fork);
         if (const auto* effect = std::get_if<EffectLine>(&step.action))
             return effect_action(*effect, frame, top, fork);
         if (const auto* call = std::get_if<BlockLine>(&step.action)) {

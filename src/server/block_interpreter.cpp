@@ -566,6 +566,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     CommandSource caller{pos, world.bundle(), data.fingerprint(), source.rules, engine, source.day_time,
                          queue.next_admission(), false, world.dimension(), &source.scores, {true, {}, roster.players}};
     caller.block_source = true;
+    caller.bars = &source.bars;
     if (metered) caller.work = &source.work;
     caller.start = from.start;
     caller.split_call = [&](std::string_view name) { return script.splits(name) != nullptr; };
@@ -741,7 +742,15 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     // writes. Messages retain execution order, even under nested forks.
     if (!source.effects.append_messages(std::move(planned->notifications)))
         return reply(source, memory, 0, "Too many messages");
-    for (const auto& line : planned->feedback) report(line);
+    for (const auto& line : planned->feedback) {
+        const auto* key = line.find("translate");
+        if (key && view::broadcast_reply(key->text())) report(line);
+        else if (!quiet) {
+            last = line;
+            if (source.player != PlayerKey{} && rule("sendCommandFeedback"))
+                (void)source.effects.send({.audience = {source.player}, .packet = wire().system_chat(line)});
+        }
+    }
     const auto writes = queue.drain();
     std::size_t applied{};
     auto successes = static_cast<std::int32_t>(planned->block_tests);
