@@ -42,6 +42,43 @@ CIRCUIT_TEST("the v15 snapshot keeps the closed tick's structures, darkness and 
     }
 }
 
+CIRCUIT_TEST("a snapshot owns every editable heart, hive and statistics group before publication") {
+    for (const auto* id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        WorldDump initial;
+        initial.entity_namespace = circuit::entity::Uuid{61, 59};
+        initial.next_entity_id = 1;
+        auto& level = initial.level(DimensionId::overworld);
+        level.chunks.push_back({{}, 1, ChunkLevel::unloaded, 34, 34});
+        const auto add = [&](BlockPos pos, std::string_view name) -> BlockEntity& {
+            const auto block = registry::find_block(bundle.schema.content_release, name).value();
+            level.blocks.emplace_back(pos, BlockState::registered(registry::block(block).default_state).raw());
+            auto& be = level.block_entities.emplace_back(pos, BlockEntity{}).second;
+            be.kind = BlockType::other;
+            be.order = level.next_block_entity_order++;
+            return be;
+        };
+        add({0, 64, 0}, "creaking_heart").heart.edit().check = 3;
+        add({1, 64, 0}, "beehive").hive.edit().bees.emplace_back().ticks = 7;
+        auto& player = initial.players.emplace_back();
+        player.player = {4, 2};
+        require(player.statistics.set(bundle.protocol, StatisticKind::custom, "minecraft:deaths", 0) &&
+                player.statistics.set(bundle.protocol, StatisticKind::mined, "minecraft:stone", 11), "two categories");
+        auto engine = runtime::server_engine_factory()(bundle, 7, {}, &initial);
+        const auto live = engine->dump();
+        const auto saved = std::async(std::launch::async, runtime::snapshot(*engine)).get();
+        require(live == saved && saved.players.size() == 1 && saved.overworld().block_entities.size() == 2,
+                "identical records including an explicit zero");
+        const auto& a = live.overworld().block_entities;
+        const auto& b = saved.overworld().block_entities;
+        require(&*a[0].second.heart != &*b[0].second.heart && &*a[1].second.hive != &*b[1].second.hive,
+                "independent block entities");
+        for (const auto kind : {StatisticKind::custom, StatisticKind::mined})
+            require(&live.players.front().statistics.group(kind) != &saved.players.front().statistics.group(kind),
+                    "independent category");
+    }
+}
+
 CIRCUIT_TEST("a packed snapshot outlives the world and expands to the oracle's bytes") {
     for (const auto* id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_simulation(id);

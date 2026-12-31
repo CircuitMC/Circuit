@@ -435,6 +435,24 @@ WorldDump StrictWorld::dump() const {
 Snapshot StrictWorld::snapshot() const {
     PackedLevels packed;
     auto out = capture(&packed);
+    // These records edit in place once the last other owner goes away.
+    // Reference counts do not synchronize a publisher's last read with
+    // that edit. Detach on the simulation thread, before handing them off.
+    for (auto& level : out.levels)
+        for (auto& [pos, block] : level.block_entities) {
+            if (block.heart) block.heart.edit();
+            if (block.hive) block.hive.edit();
+        }
+    for (auto& player : out.players) {
+        if (player.statistics.empty()) continue;
+        contracts::Statistics copy;
+        for (unsigned i = 0; i < contracts::Statistics::groups; ++i) {
+            const auto kind = static_cast<contracts::StatisticKind>(i);
+            for (const auto& [name, value] : player.statistics.group(kind))
+                if (!copy.set(bundle().protocol, kind, name, value)) invalid("snapshot statistics");
+        }
+        player.statistics = std::move(copy);
+    }
     return [out = std::move(out), packed = std::move(packed)]() mutable {
         for (auto& entry : out.levels) packed[std::to_underlying(entry.dimension)](entry);
         canonicalize_snapshot(out);
