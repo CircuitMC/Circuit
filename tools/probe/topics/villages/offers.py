@@ -41,7 +41,7 @@ def run(context, jobs=JOBS, biomes=("plains",), times=60):
                               for key in components if key not in LIVE)
                 names.append(f"{role} {stack['id'].removeprefix('minecraft:')}" + (f" {rest}" if rest else ""))
                 counts.append(stack["count"])
-            key = "; ".join(names) + f"; uses {offer['maxUses']}, xp {offer['xp']}, price {round(offer['priceMultiplier'], 3)}" + ("" if offer.get("rewardExp", 1) else ", no experience")
+            key = "; ".join(names) + f"; uses {offer.get('maxUses', 'absent')}, xp {offer.get('xp', 'absent')}, price {round(offer.get('priceMultiplier', 0), 3)}" + ("" if offer.get("rewardExp", 1) else ", no experience")
             row = found.setdefault(key, [0, *([[count, count] if count else None for count in counts]), {}])
             row[0] += 1
             for at, count in enumerate(counts):
