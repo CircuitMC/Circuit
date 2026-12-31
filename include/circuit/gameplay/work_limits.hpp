@@ -12,7 +12,7 @@ namespace circuit::gameplay {
 // Circuit capacities, separate from the versions' argument ranges in
 // game_rule_range. Even an unpowered loop of chain blocks walks every link.
 constexpr std::int32_t rule_work_limit(std::string_view name) noexcept {
-    if (name == "randomTickSpeed") return 1'000'000;
+    if (name == "randomTickSpeed") return 250'000;
     if (name == "maxCommandChainLength") return 65'536;
     return INT32_MAX;
 }

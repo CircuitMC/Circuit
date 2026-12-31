@@ -342,7 +342,7 @@ int main(int argc, char** argv) {
                                  "mechanisms random_ticks\narea 0 0 0 15 3 15\nticks 4\nchunks observed\nload none\n";
         for (const auto* prefix : {"", "at 1 command "}) {
             const auto inputs = fixture_inputs(parse(head + prefix + "gamerule randomTickSpeed 2147483647\n"));
-            require(!inputs && inputs.error().contains("randomTickSpeed") && inputs.error().contains("1000000"),
+            require(!inputs && inputs.error().contains("randomTickSpeed") && inputs.error().contains("250000"),
                     "refuse before running a tick and name the maximum");
         }
     });

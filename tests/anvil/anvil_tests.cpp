@@ -3128,7 +3128,7 @@ int main() {
             const auto dir = hand_made_world(root / "rule-work", {{{0, 0}, good}},
                                              with_rules({{"randomTickSpeed", "2147483647"}, {"maxCommandChainLength", "65537"}}, 0));
             const auto r = anvil::import_world(dir, bundle());
-            require(r && r->state.game_rules.at("randomTickSpeed") == 1'000'000 &&
+            require(r && r->state.game_rules.at("randomTickSpeed") == 250'000 &&
                     !r->state.game_rules.contains("maxCommandChainLength") &&
                     std::ranges::count_if(r->report.notes, [](const auto& n) { return n.contains("Circuit limits"); }) == 2,
                     "the import reports both work limits and omits a value capped at its default");

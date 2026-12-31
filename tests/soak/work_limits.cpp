@@ -65,11 +65,11 @@ CIRCUIT_TEST("work limits leave random ticks active at the maximum accepted spee
         strict->advance(setup);
         oracle->advance(setup);
         const auto before = strict->dump().overworld().random_tick;
-        const std::vector<Command> commands{{5, SetGameRule{"randomTickSpeed", 1'000'000}}};
+        const std::vector<Command> commands{{5, SetGameRule{"randomTickSpeed", 250'000}}};
         strict->advance(commands);
         oracle->advance(commands);
         const auto after = strict->dump();
-        require(after.game_rules.at("randomTickSpeed") == 1'000'000 && before != after.overworld().random_tick,
+        require(after.game_rules.at("randomTickSpeed") == 250'000 && before != after.overworld().random_tick,
                 "the accepted tick consumed random positions");
         require(after == oracle->dump() && strict->trace() == oracle->trace() && strict->changes() == oracle->changes(),
                 "both engines made the same picks");
@@ -163,7 +163,7 @@ CIRCUIT_TEST("work limits recover old checkpoints and unapplied journals on both
             const auto state = world.engine().dump();
             require(state.host_rules.chain == HostRules::default_chain &&
                     game_rule_value(b, state.game_rules, "maxCommandChainLength") == 65536 &&
-                    game_rule_value(b, state.game_rules, "randomTickSpeed") == (logged ? 3 : 1'000'000),
+                    game_rule_value(b, state.game_rules, "randomTickSpeed") == (logged ? 3 : 250'000),
                     "cap the saved values and ignore refused writes");
             require(state.time == (logged ? 2u : 1u) && state.game_rules.contains("keepInventory") == logged,
                     "replay the rest of the same tick exactly once");
