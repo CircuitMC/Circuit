@@ -554,6 +554,42 @@ CIRCUIT_TEST("Anvil player files name malformed input under substitution and nev
     }
 }
 
+CIRCUIT_TEST("substituting the last custom movement modifier keeps the player without a speed effect") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(game);
+        fixture::Directory temp;
+        const auto world = temp.root / "world";
+        auto state = home(items);
+        auto& living = state.players.front().avatar->living;
+        living.effects.clear();
+        living.absorption = 0;
+        anvil::export_world(state, items.bundle, world, output()).value();
+        const auto file = world / "playerdata" / (uuid_text(key.hi, key.lo) + ".dat");
+        auto body = read(file);
+        auto attributes = Tag::list(TagType::compound);
+        for (auto field : body.find("attributes")->items()) {
+            if (field.find("id")->text() == "minecraft:movement_speed") {
+                auto change = Tag::compound(), changes = Tag::list(TagType::compound);
+                change.set("id", Tag::string("ev:x"));
+                change.set("operation", Tag::string("add_value"));
+                change.set("amount", Tag::double_(.1));
+                changes.push(std::move(change));
+                field.set("modifiers", std::move(changes));
+            }
+            attributes.push(std::move(field));
+        }
+        body.set("attributes", std::move(attributes));
+        replace(file, body);
+        auto options = input();
+        require(!anvil::import_world(world, items.bundle, options), "custom speed requires substitution");
+        options.unsupported = anvil::Unsupported::substitute;
+        const auto recovered = anvil::import_world(world, items.bundle, options).value();
+        require(recovered.state.players == state.players && recovered.report.losses.size() == 1 &&
+                recovered.report.losses.front().kind == "player minecraft:movement_speed modifier ev:x",
+                "only the custom modifier was lost");
+    }
+}
+
 CIRCUIT_TEST("player byte limits stop substitution and charge shared progress once during backup recovery") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         const Items items(game);

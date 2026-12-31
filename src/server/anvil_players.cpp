@@ -94,7 +94,14 @@ bool ordinary_attributes(protocol::nbt::Tag& body, std::vector<std::string>& los
                         losses.push_back("minecraft:movement_speed modifier " + id->text());
                     else vanilla.push(change);
                 }
-                field.set("modifiers", std::move(vanilla));
+                if (vanilla.items().empty() && !changes->items().empty()) {
+                    // An attribute without modifiers omits the list. Keep
+                    // every other field for the normal attribute checks.
+                    auto plain = Tag::compound();
+                    for (std::size_t i = 0; i < field.keys().size(); ++i)
+                        if (field.keys()[i] != "modifiers") plain.set(field.keys()[i], field.items()[i]);
+                    field = std::move(plain);
+                } else field.set("modifiers", std::move(vanilla));
             }
         }
         kept.push(std::move(field));
