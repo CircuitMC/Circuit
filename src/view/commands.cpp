@@ -708,6 +708,14 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         }
         if (source.spoken)
             source.read_session = [&](std::string_view query, server::CommandSource::Replies* replies) -> std::optional<std::int32_t> {
+                if (query == "help" || query.starts_with("help ")) {
+                    const auto& filtered = config_.permission_help.at(permission(sender));
+                    const auto& help = filtered ? filtered : config_.command_help;
+                    auto lines = command_usage(*help, query.size() > 4 ? query.substr(5) : std::string_view{});
+                    if (!lines) return {};
+                    if (replies) for (auto& line : *lines) replies->push_back(protocol::nbt::Tag::string(std::move(line)));
+                    return static_cast<std::int32_t>(lines->size());
+                }
                 if (query == "seed") {
                     if (!config_.local_seed) return {};
                     if (replies) replies->push_back(command_feedback::seed_reply(*config_.local_seed, bundle_.protocol == 772));

@@ -194,4 +194,19 @@ CIRCUIT_TEST("program commands keep the seed private and return the world's low 
                 "the seed is retained by the block without an operator echo");
     }
 }
+
+CIRCUIT_TEST("program commands read help from the command tree of their permission level") {
+    Pack pack;
+    pack.add("usage", "execute store success score value out run help weather");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        require(result(m.step({m.run("function p:usage")})) == 1, "weather is visible to a function");
+        const auto usage = impulse(m, "help time query");
+        require(usage.success == 1 && !usage.output.empty() && m.strict->block_effects().messages.empty(),
+                "a private usage line in the command memory");
+        m.step({place(cell, blocks::air())});
+        require(!impulse(m, "help ban").success, "no help for administrator commands");
+    }
+}
 } // namespace

@@ -1425,6 +1425,7 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
         return step;
     }
     if ((args.front() == "seed" && args.size() == 1) ||
+        (args.front() == "help" && !std::ranges::any_of(step.modifiers, needs_number)) ||
         (args.front() == "list" && (args.size() == 1 || (args.size() == 2 && args[1] == "uuids")))) {
         if (!bundle.rules || bundle.rules->id != portal_rules) return std::unexpected("expected a v15 session query");
         step.action = SessionRead{std::string(text.substr(args.front().data() - text.data()))};
@@ -5606,7 +5607,12 @@ struct Plan {
         }
         if (const auto* read = std::get_if<SessionRead>(&step.action)) {
             if (!authorized_actor() || !source.read_session) return std::unexpected("This query has no session to answer it.");
+            const auto before = report.feedback.size();
             const auto value = source.read_session(read->text, top || fork ? &report.feedback : nullptr);
+            for (std::size_t i = before; i < report.feedback.size(); ++i)
+                if (!feedback_budget.spend(report.feedback[i])) return std::unexpected("Query output too large.");
+            if (!value && (read->text == "help" || read->text.starts_with("help ")))
+                return refuse({"commands.help.failed"}, frame, top, fork);
             if (!value) return std::unexpected("This query is disabled.");
             if (top) report.reply = Reply::group;
             return deliver(frame, true, *value);

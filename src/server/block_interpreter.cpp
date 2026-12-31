@@ -381,6 +381,7 @@ namespace {
 struct Codecs {
     std::optional<Wire> wire;
     std::optional<BlockPalette> palette;
+    std::shared_ptr<const view::CommandHelp> help;
     std::set<std::string, std::less<>> roots; // of the commands a block may use
 };
 
@@ -567,7 +568,25 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     CommandSource caller{pos, world.bundle(), data.fingerprint(), source.rules, engine, source.day_time,
                          queue.next_admission(), false, world.dimension(), &source.scores, {true, {}, roster.players}};
     caller.block_source = true;
+    const auto menu = [&]() -> const view::CommandHelp& {
+        if (!codecs.help) {
+            view::ExtraCommands all;
+            all.effects = all.spawnpoint = all.recipes = all.spectate = all.attributes = all.items = all.clear = true;
+            all.default_mode = all.give = all.data = all.advancements = all.loot = all.locate = all.teams = true;
+            all.dialogs = all.waypoints = all.operations = true;
+            all.permission = 2;
+            codecs.help = view::operator_menu(world.bundle(), 2, true, true, all).help;
+            for (const auto child : codecs.help->nodes.front().children) codecs.roots.insert(codecs.help->nodes.at(child).name);
+        }
+        return *codecs.help;
+    };
     caller.read_session = [&](std::string_view query, CommandSource::Replies* replies) -> std::optional<std::int32_t> {
+        if (query == "help" || query.starts_with("help ")) {
+            auto lines = view::command_usage(menu(), query.size() > 4 ? query.substr(5) : std::string_view{});
+            if (!lines) return {};
+            if (replies) for (auto& line : *lines) replies->push_back(Tag::string(std::move(line)));
+            return static_cast<std::int32_t>(lines->size());
+        }
         if (query != "seed") return {};
         const auto seed = static_cast<std::int64_t>(world.end_seed());
         if (replies) replies->push_back(view::command_feedback::seed_reply(seed, modern));
@@ -690,15 +709,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
             script.cut = true;
             if (!from.script) return exhausted(0);
         }
-        if (codecs.roots.empty()) {
-            view::ExtraCommands all;
-            all.effects = all.spawnpoint = all.recipes = all.spectate = all.attributes = all.items = all.clear = true;
-            all.default_mode = all.give = all.data = all.advancements = all.loot = all.locate = all.teams = true;
-            all.dialogs = all.waypoints = all.operations = true;
-            all.permission = 2;
-            const auto menu = view::operator_menu(world.bundle(), 2, true, true, all).help;
-            for (const auto child : menu->nodes.front().children) codecs.roots.insert(menu->nodes.at(child).name);
-        }
+        (void)menu();
         std::optional<CommandError> why;
         if (!codecs.roots.contains(words.front())) why = CommandError{translated("command.unknown.command"), 0};
         else if (const auto id = Script::called(words); !id.empty() && !data.functions.known(Script::named(id)))
