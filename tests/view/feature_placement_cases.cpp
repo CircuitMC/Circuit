@@ -611,6 +611,22 @@ CIRCUIT_TEST("cave profiles preserve measured shell sizes, lake banks and multif
     }
 }
 
+CIRCUIT_TEST("weeping vines keep the saved palette order even without a roof") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        Features pack;
+        pack.place(9, "hanging", R"({"type":"minecraft:weeping_vines","config":{}})", at_feature(7, 202));
+        pack.finish();
+        const auto terrain = pack.make(b).value();
+        const auto palette = terrain->palette();
+        const auto first = std::ranges::find(palette, "weeping_vines_plant", name);
+        const auto wart = std::ranges::find(palette, "nether_wart_block", name);
+        require(wart != palette.end() && wart - first == 11, "plant, default tip, nine ages, then wart");
+        require(std::ranges::all_of(first + 1, wart, [](auto v) { return name(v) == "weeping_vines"; }),
+                "all tip states precede the wart");
+    }
+}
+
 CIRCUIT_TEST("nether roof growth and replacement blobs retain the observed center and extents") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& b = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
