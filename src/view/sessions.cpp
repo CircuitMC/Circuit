@@ -549,7 +549,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
             out.send(peer, basic && !current_roster(other) ? basic : joined);
     };
     if (synchronize) {
-        out.send(id, wire_.player_abilities(mode == 3 ? 7 : mode == 1 ? 0x0d : 0, 0.05f, 0.1f));
+        out.send(id, wire_.player_abilities(ability_flags(mode), 0.05f, 0.1f));
         out.send(id, wire_.set_held_slot(p.held));
         // The listener may have negotiated the original tags before a reload.
         if (packs_changed_ && request.registry_layout == net::RegistryLayout::standard)
@@ -893,7 +893,7 @@ bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, 
     p.pitch = target_pitch;
     out.send(p.id, wire_.player_position(++c.teleport, p.position, yaw, pitch, flags));
     view_.send_center(p.id, out);
-    out.send(p.id, wire_.player_abilities(avatar.game_mode == 3 ? 7 : avatar.game_mode == 1 ? 0x0d : 0, .05f, .1f));
+    out.send(p.id, wire_.player_abilities(ability_flags(avatar.game_mode, a.flying), .05f, .1f));
     const auto base = block_of(a.spawn ? world_home(*a.spawn, engine).feet : p.position);
     const auto sky = engine.globals();
     send_respawn_level(wire_, p.id, {{base.x, base.y, base.z}, config_.spawn_angle, static_cast<std::int64_t>(engine.time()),

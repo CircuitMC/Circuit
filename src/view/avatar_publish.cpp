@@ -436,7 +436,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         client.correction = client.awaiting_resume = true;
         client.motion.reset();
         p.yaw = p.pitch = 0;
-        out.send(p.id, wire_.player_abilities(avatar.game_mode == 1 ? 0x0d : avatar.game_mode == 3 ? 7 : 0, 0.05f, 0.1f));
+        out.send(p.id, wire_.player_abilities(ability_flags(avatar.game_mode), 0.05f, 0.1f));
         auto j = player_level(bundle_, config_, dimension_type_, p, &avatar);
         if (credits) j.keep_data = 1;
         out.send(p.id, wire_.respawn(j));
