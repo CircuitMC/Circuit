@@ -493,7 +493,7 @@ A walking creature plans over whole cells but over the real shapes in them (`src
 
 Carpets raise a supported floor by a sixteenth of a block. A walker plans no crossing on a carpet alone over a pit.
 
-- **Room:** a body takes floor(width) + 1 columns and floor(height) + 1 rows of cells. A diagonal step needs both cells beside it at the same level.
+- **Room:** a body takes floor(width) + 1 columns and floor(height) + 1 rows of cells. A diagonal step needs both cells beside it at the same level. A body more than one cell wide on the ground beside a step plans from the top of that step.
 - **Floors:** a shape of half a block or more fills its cell and is stood on in the cell above; a lower one is walked over within its own cell. Fences, walls and closed gates stop a body and cannot be climbed.
 - **Climbing:** a creature goes up one cell at a time. It jumps when the cell is higher than its step height, and so a creature that climbs a whole block (iron golem, turtle, drowned) stays below a carpet on one. Scaffolding only holds what stands on top of it.
 - **Falling:** three cells at once, five for a goat onto land; an attacker with a target adds what its health and the difficulty allow, up to 14. The first water below ends a drop, also for creatures that sink in it. At its own height a creature crosses a gap narrower than its step without falling in.

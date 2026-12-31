@@ -178,7 +178,13 @@ BlockPos standing(RuleContext& ctx, const PathBody& body, const Entity& e, doubl
     };
     if (body.treads_lava && ctx.world().contains_y(from.y) && is_lava(ctx.block(from))) ++from.y;
     else if (lifted(from)) ++from.y;
-    if (!e.on_ground || body.wide > 1 || foothold(ctx, body, from)) return from;
+    if (!e.on_ground || foothold(ctx, body, from)) return from;
+    // The cells of a wide body reach over the step beside it. It plans from
+    // the top of that step (nav_steps slab_then_full_slab, turtles).
+    if (body.wide > 1) {
+        const BlockPos above{from.x, from.y + 1, from.z};
+        return foothold(ctx, body, above) ? above : from;
+    }
     auto best = from;
     double nearest = 4.;
     for (int x = -1; x <= 1; ++x) for (int z = -1; z <= 1; ++z) for (int y = 0; y <= 1; ++y) {
