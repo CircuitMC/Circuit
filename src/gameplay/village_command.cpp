@@ -189,6 +189,10 @@ VillagePlan plan_visit(RuleContext& ctx, const contracts::PlayerVisit& c) {
     return [&ctx, c, next = std::move(next), pitch, refuse] {
         *ctx.entity(c.target) = next;
         if (refuse) {
+            // An unemployed adult still counts as a conversation (progress/statistics).
+            if (next.kind == EntityKind::villager && next.resident().age >= 0 &&
+                next.resident().profile.data.job == contracts::Profession::none)
+                statistics::award(ctx, ctx.player(c.player), "minecraft:talked_to_villager");
             if (!next.mob().silent) projectile_sound(ctx, TraceKind::villager_talk, c.target, next.position, -pitch);
             return;
         }

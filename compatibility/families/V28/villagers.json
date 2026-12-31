@@ -17,6 +17,6 @@
     "tests/view/settlement_cases.cpp"
   ],
   "deviations": [
-    "A hero receives no gift. Bell range, later gossip intervals, panic duration and golem anger after leaving a village need recordings."
+    "Hero gifts still differ in the 1.21.4 distance and column unload probes. Bell range, later gossip intervals, panic duration and golem anger after leaving a village need recordings."
   ]
 }

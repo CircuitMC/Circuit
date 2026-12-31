@@ -138,7 +138,6 @@ sneak
 sprint
 the last map of a creative player
 throw a crafted stack
-use air on villager
 use armor_stand 2 on stone
 use bell
 use bone_meal 3 on wheat

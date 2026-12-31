@@ -249,6 +249,22 @@ CIRCUIT_TEST("a workstation has one owner and removing it releases an inexperien
     }
 }
 
+CIRCUIT_TEST("talking to an unemployed adult counts without opening a merchant screen") {
+    for (auto game : games) {
+        Field field(game);
+        auto initial = field.step({PlayerPresence{player, feet}, PlayerMode{player, 0},
+                                   place({56,63,8}, blocks::stone()), place({56,63,9}, blocks::stone())});
+        auto& seller = Field::resident(initial, {56.5,64.,9.5});
+        seller.mob().no_ai = seller.mob().silent = true;
+        field.open(initial);
+        const auto after = field.step({PlayerVisit{player, seller.id, 0}});
+        const auto& customer = after.players.front();
+        require(!customer.merchant.read().open() && after.overworld().entities.front().resident().refusal &&
+                customer.statistics.get(StatisticKind::custom, "minecraft:talked_to_villager") == 1,
+                "one conversation even when there is nothing to sell");
+    }
+}
+
 CIRCUIT_TEST("a merchant reserves payment once, sells once, closes and rejects stale actions") {
     for (auto game : games) {
         Field field(game);
