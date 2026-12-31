@@ -4,6 +4,7 @@
 #include "../../src/view/command_node.hpp"
 #include "../support/check.hpp"
 #include <circuit/contracts/version.hpp>
+#include <algorithm>
 #include <format>
 #include <fstream>
 #include <set>
@@ -36,9 +37,33 @@ std::string digest(std::string_view text) {
     return std::format("{:016x}", h);
 }
 
+CIRCUIT_TEST("pack commands and the item and place branches match the recorded declarations") {
+    for (const std::string version : {"1.21.4", "1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::find("java-" + version);
+        std::ifstream file(std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/tree-" + version + ".txt");
+        std::size_t checked{};
+        for (std::string line; std::getline(file, line);) {
+            std::istringstream in(line);
+            int level{};
+            std::string name, hash;
+            if (!(in >> level >> name >> hash) ||
+                (name != "reload" && name != "datapack" && name != "item" && name != "place")) continue;
+            // Only the level-four tree of 1.21.8 includes datapack create.
+            if (name == "datapack" && version == "1.21.8" && level == 4) continue;
+            const auto nodes = view::recorded_tree(bundle, {.packs = true, .permission = static_cast<std::uint8_t>(level)});
+            const auto& roots = nodes.front().children;
+            const auto root = std::ranges::find_if(roots, [&](auto i) { return nodes[i].name == name; });
+            require(root != roots.end() && digest(describe(nodes, *root)) == hash,
+                    std::format("{} level {}: {}", version, level, name));
+            ++checked;
+        }
+        require(checked == (version == "1.21.8" ? 11u : 12u), "all complete branches");
+    }
+}
+
 CIRCUIT_TEST("every permission level sees the official command declarations") {
     // Absent roots, and roots without one of their branches (docs/SERVER.md).
-    const std::set<std::string, std::less<>> absent{"datapack", "reload", "test"}, partial{"debug", "item", "place"};
+    const std::set<std::string, std::less<>> absent{"test"}, partial{"datapack", "debug"};
     for (const auto* version : {"1.21.4", "1.21.8"}) {
         const auto& bundle = **contracts::BundleRegistry::find(std::string("java-") + version);
         std::ifstream file(std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/tree-" + version + ".txt");
@@ -55,7 +80,7 @@ CIRCUIT_TEST("every permission level sees the official command declarations") {
         require(levels.size() == 4, "levels");
         levels[0] = levels[1];
         for (const auto& [level, expected] : levels) {
-            const auto nodes = view::recorded_tree(bundle, {.recipes = true, .loot = true, .permission = static_cast<std::uint8_t>(level)});
+            const auto nodes = view::recorded_tree(bundle, {.recipes = true, .loot = true, .packs = true, .permission = static_cast<std::uint8_t>(level)});
             const auto& roots = nodes.front().children;
             std::string got, want;
             for (const auto root : roots) got += nodes.at(root).name + " ";

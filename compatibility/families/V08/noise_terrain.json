@@ -4,6 +4,15 @@
   "packages": [
     "WG6"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "compared",
+  "note": "Noise and density functions produce terrain columns. A local check of noise arithmetic cannot establish equal chunks for the same seed.",
+  "sources": [
+    "src/server/terrain_noise.cpp",
+    "src/server/density.cpp",
+    "tests/view/terrain_noise_cases.cpp"
+  ],
+  "cases": [
+    "terrain/frozen_columns"
+  ]
 }

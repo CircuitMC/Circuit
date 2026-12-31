@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/settlement_cases.cpp, villagers restock, with CIRCUIT_BEHAVIOR=all",
+  "status": "passing",
+  "description": "Both releases recorded a farmer with a wheat offer at 0, 1, 3 and 16 uses. The comparison checks demand changes, the second refill interval and the absence of a third during the observed work period."
+}

@@ -79,11 +79,13 @@ CIRCUIT_TEST("a fall that a summon begins can go on without leaving what a world
     on_both([](World& w) {
         std::string failures;
         const auto clean = w.strict->dump();
+        std::size_t summoned = 0;
         for (const std::string_view kind : {"zombie", "cow", "pig", "cod", "horse", "item", "skeleton_horse", "villager", "minecart", "oak_boat",
                                             "tnt", "falling_block", "arrow", "endermite", "tropical_fish", "slime", "trident"})
             for (const double height : {0., 1000., 131072., 135423., 135424., 135425., 135551.9, 135552., 135553., 1e30}) {
                 try {
                     w.step({w.run(std::format("summon {} 8.5 110 8.5 {{{}}}", kind, w.fall(height)))});
+                    if (w.strict->dump().overworld().entities.size() > clean.overworld().entities.size()) ++summoned;
                     w.kept(std::format("{} fell {}", kind, height), 2);
                     for (int i = 0; i < 6; ++i) w.step();
                     w.kept(std::format("{} fell {} and more", kind, height), 1);
@@ -93,6 +95,7 @@ CIRCUIT_TEST("a fall that a summon begins can go on without leaving what a world
                 w.restore(clean);
             }
         require(failures.empty(), failures);
+        require(summoned > 0, std::format("{}: no successful falling summons", w.bundle.id));
     });
 }
 
@@ -171,6 +174,7 @@ CIRCUIT_TEST("what a region holds in the Overworld it holds in the other dimensi
             require(there->size() == given, std::format("{} of {} entities return in {}", there->size(), given, place));
         }
         if (!everything) return;
+        std::size_t returned = 0;
         for (std::uint8_t i = 1; i < circuit::gameplay::entity_kind_count; ++i) {
             const auto kind = static_cast<EntityKind>(i);
             const std::string name(circuit::gameplay::entity_kind_name(kind));
@@ -186,6 +190,7 @@ CIRCUIT_TEST("what a region holds in the Overworld it holds in the other dimensi
                         if (level == DimensionId::overworld) {
                             home = there;
                             if (!home) break;
+                            ++returned;
                             continue;
                         }
                         if (!there) failures += std::format("{}: {}\n", label, there.error());
@@ -198,6 +203,7 @@ CIRCUIT_TEST("what a region holds in the Overworld it holds in the other dimensi
             }
         }
         require(failures.empty(), failures);
+        require(returned > 0, std::format("{}: no summoned entity returned from its region", w.bundle.id));
     });
 }
 

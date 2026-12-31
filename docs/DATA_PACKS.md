@@ -158,23 +158,33 @@ The server uses this converter for a selected experiment. A report alone cannot 
 - **Block tools:** the `mineable/*` and `needs_*_tool` block tags give the effective tool and harvest tier of blocks without rules of their own. A block that needs a tool of another kind (a sword or shears) keeps that from the public data.
   - With the official packs, 44 blocks of 1.21.4 and 2 of 1.21.8 get another tool or tier than the public data gave. Most are plants, which the official tags put in `mineable/axe`; the crafter needs a stone pickaxe.
 - **Block loot:** blocks without rules of their own drop from their loot tables (`data/<namespace>/loot_table/blocks/`) when the tool harvests them; wheat drops from its table too. A wall torch, sign, hanging sign, banner or head uses the table of the standing one. Circuit compiles (`gameplay/loot.hpp`):
-  - pools with a constant number of rolls, without bonus rolls;
-  - item, alternatives, group, sequence and empty entries;
+  - constant, uniform and binomial rolls, with bonus rolls scaled by luck;
+  - weighted item and empty entries with optional quality, alternatives, groups and sequences;
   - the conditions `survives_explosion`, `block_state_property`, `match_tool` (items, item tags and enchantment levels), `random_chance`, `table_bonus` (a chance for each enchantment level), `location_check` (the block at an offset, as the other half of a tall plant), `entity_properties` of the block's breaker without a predicate (a player, or an explosion's primed TNT, broke it: snow and chorus flowers), `any_of`, `all_of` and `inverted`;
   - the functions `set_count` with constant, uniform and binomial numbers, `limit_count`, `explosion_decay`, and `apply_bonus` with the `ore_drops`, `uniform_bonus_count` and `binomial_with_bonus_count` formulas.
 
-  Random numbers come from the table's random sequence (`random_sequence`), as on the official servers: one Xoroshiro128++ generator per sequence id, started from the world seed and the MD5 of the id when first used (minecraft.wiki "Random sequence"), and drawn in the order the table lists its parts. The sequences are world state: checkpoints keep them, and an Anvil import or export reads and writes `data/random_sequences.dat`.
+  A pool checks its conditions before evaluating rolls. Each roll expands the eligible entries in declaration order. The effective weight is `floor(weight + quality * luck)`. Only positive weights participate. One candidate wins without a draw. Several candidates share one bounded integer draw. Functions run on a selected stack in entry, pool and table order. With explosion decay enabled, `survives_explosion` tests once when reached and `explosion_decay` tests each unit.
 
-  Numbers far beyond any stack are refused too: more than 65,536 in a count, 1,024 rolls or a negative bonus parameter. A break that would still give more than 4,096 stacks drops nothing.
+  A named table draws from its saved Xoroshiro128++ sequence. Checkpoints and Anvil worlds keep these sequences. Unnamed tables draw from the level. An unresolved roll publishes no stacks or draws. A break can emit at most 4,096 stacks and each block pool can roll at most 1,024 times.
 
-  A table with any other part is not used, and its block drops nothing; the report counts them by reason. With the official packs, 887 of the 952 block tables of 1.21.8 are used, and 879 of 944 in 1.21.4. The others copy components (`copy_components`, as shulker boxes and banners do) or block states (`copy_state`), or name dynamic contents. A compiled table whose roll chooses between weighted entries drops nothing either; no block table of either version has one. Other modeled blocks keep their fixed drops.
+  To survey the official resources, run the debug `content_tests` with the two official jars configured. Set `CIRCUIT_TEST_FILTER='official loot inventory'`, `CIRCUIT_REQUIRE_JARS=1` and `CIRCUIT_LOOT_REPORT` to an output path. The test writes one tab-separated row per release and resource, including features and a reason. The totals count each feature once per table. A complete table compiled and ran in the sampled contexts. Partial includes special event rules, missing context and failed rolls. A refused table has no usable program. The survey measures coverage. Official observations are tracked separately in the compatibility ledger.
+
+  With the live rules, the survey counts resources once even when several blocks use the same table. These counts include the modeled blocks. The loader's block diagnostic counts wall aliases separately and excludes most modeled blocks.
+
+  | Official resources | Complete | Partial | Refused |
+  | --- | ---: | ---: | ---: |
+  | 1.21.4 | 917 | 318 | 2 |
+  | 1.21.8 | 925 | 319 | 2 |
+
+  The largest missing block function is `copy_components` (49 tables per release). The enchanting table and player head are refused. Other affected blocks have dedicated rules. Both bee blocks also use `copy_state`, and the decorated pot uses a `dynamic` entry for sherds. Every non-block resource compiled. A successful sample does not establish parity for every branch or caller.
+
 - **Other loot and item modifiers:** the tables that commands, containers, fishing, archaeology and similar rules roll accept the 40 functions of 1.21.4 and 1.21.8, the 19 conditions and the six number providers. A roll fails as a whole, without giving anything, when it needs something Circuit cannot supply. These cases remain:
   - command storage, block entity data and entity data, which `storage` numbers, `copy_custom_data` and `copy_components` read, because no rule hands them to a roll yet;
   - scores, outside the tables that `/loot` and advancement rewards roll;
   - text with a selector, score, NBT reference, click event or hover event in `set_name` and `set_lore`;
   - a component predicate other than `damage`, `enchantments`, `stored_enchantments`, `potion_contents`, `custom_data`, `jukebox_playable` and `trim`.
 
-  Mobs with built-in drops do not read their loot table yet, so a pack that replaces such a table changes nothing.
+  Built-in deaths use species rules. The live rules roll an entity table when a pack replaces it, with the attacker's Looting level and player credit kept separately.
 - **Recipes:** every recipe is checked against the target version's format (minecraft.wiki "Recipe") and item registry:
   - crafting (shaped, shapeless, transmute and the special types);
   - smelting, blasting, smoking and campfire cooking;
@@ -185,7 +195,7 @@ The server uses this converter for a selected experiment. A report alone cannot 
 
 An advancement whose title, description or icon carries text or a name that clients cannot read is skipped, and so is a recipe that names a malformed tag in the recipe book.
 
-Both consumers were compared with the official servers of both versions. In a 48-step crafting scenario the windows were identical. Of 23 blocks broken with various tools, the 19 whose tables are deterministic dropped the same items. Three recorded traces break grasses, ferns, dead bushes, sweet berry bushes, wheat and other plants with random loot, and two more have a player break ores, amethyst clusters, glowstone, melons, sea lanterns, every kind of leaves, gravel and gilded blackstone with tools of fortune 0 to 3, silk touch, shears or a bare hand: with the official packs, every drop and every draw matches both versions, and the sequences the official servers saved equal Circuit's. The observations are kept as test fixtures in `tests/fixtures/crafting/` and `tests/fixtures/loot/`; `server_tests` replays them when the official jars are given (`CIRCUIT_VANILLA_JAR_1_21_8`, `CIRCUIT_VANILLA_JAR_1_21_4`).
+Both consumers were compared with the official servers of both versions. In a 48-step crafting scenario the windows were identical. Of 23 blocks broken with various tools, the 19 whose tables are deterministic dropped the same items. Three recorded traces break grasses, ferns, dead bushes, sweet berry bushes, wheat and other plants with random loot, and two more have a player break ores, amethyst clusters, glowstone, melons, sea lanterns, every kind of leaves, gravel and gilded blackstone with tools of fortune 0 to 3, silk touch, shears or a bare hand: with the official packs, every drop and every draw matches both versions, and the sequences the official servers saved equal Circuit's. The observations are kept as test fixtures in `tests/fixtures/crafting/` and `tests/fixtures/loot/`; `content_tests` replays them when the official jars are given (`CIRCUIT_VANILLA_JAR_1_21_8`, `CIRCUIT_VANILLA_JAR_1_21_4`).
 
 ## The world's data
 
@@ -194,3 +204,11 @@ The rules read the loaded data, so a world records the fingerprint of the data i
 - **No log:** the data may change, and the world takes the new fingerprint.
 
 Without data packs the fingerprint is `none`.
+
+### A change while the server runs
+
+In a v15 world with ordinary flat terrain, a level 2 operator can use `/reload` to read the selected files again. Circuit checks the new definitions and the saved items, builds a replacement engine from the last completed tick and prepares the client updates before switching. A failed check leaves the previous definitions in use. A storage failure during checkpoint publication is fatal, as for other saves.
+
+The server retains command storage and scheduled calls. The calls resolve against the new functions. A nonempty `#minecraft:load` is due on the next turn through the scheduler. Recipe and advancement progress follows names across the change. The server refuses a change while a selected recipe or loom pattern still depends on an old list position, or if synchronized registry IDs would change.
+
+The log starts a new segment at the change. Both the checkpoint and its fallback use the new fingerprint before any more ticks run. A selection different from the launch order is stored as external pack names in `packs-data-<fingerprint>.txt` next to the manifest. Keep the configured paths and these lists with the world. The list does not contain the pack files. If you edit them again while a log needs replay, restore the files matching the last successful change before restarting.

@@ -89,8 +89,10 @@ xmake run evidence_tests    # trace fixtures, content mapping, recordings, targe
 xmake run protocol_tests    # wire codec, NBT, framing limits, packet and content tables
 xmake run data_tests        # data pack loading, precedence and archives
 xmake run content_tests     # data compilers, registries, block palette, login cryptography
+xmake run progress_tests    # advancements, recipes and player statistics
 xmake run storage_tests     # checkpoints, the input log, crash and I/O-error injection
 xmake run anvil_tests       # Anvil import and export, unsupported-content policies
+xmake run soak_tests        # random play on a saved world; its search is described in tests/soak/README.md
 ```
 
 `CIRCUIT_ENGINE` selects the engine under test for simulation, evidence, data-pack replay, storage and Anvil round trips through [one factory](../tests/support/engine_under_test.hpp). `strict` is the default and is required by the full gate. Individual programs can use `oracle` for diagnosis. An unknown name fails. Reference runs and recordings use the oracle independently. For both versions, `simulation_tests` checks traces, states and change feeds every tick across 41 fixed scenarios with four restores each, plus 64 random seeds. The storage and Anvil scenario matrix covers 1.21.8.

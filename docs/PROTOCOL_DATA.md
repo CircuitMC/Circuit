@@ -28,6 +28,36 @@ Numeric protocol data is compiled from public documentation, and every table nam
 
 The real client exercised the rest with the first generation's server.
 
+## Inventory click predictions
+
+The client sends the menu and state IDs, the click, its predicted changes by menu slot, and its predicted cursor. The server applies the click to its own inventory. A stale state or an unreadable list requests the complete menu. With a current state, a wrong or unknown stack needs just its slot or cursor packet. A cursor correction leaves the state ID alone. A crafting input also causes result packets, even for a correct prediction (see [the grid counts](../compatibility/cases/client/own_grid_counts.json)).
+
+- **769** sends the whole stack. Circuit compares the decoded item, count, damage and canonical component patch.
+- **772** sends a presence flag and, for a present stack, the item ID, count, added (type ID, 32-bit hash) pairs and removed type IDs. Circuit compares plain stacks and removal sets exactly, independent of type order. Repeated or unknown removal IDs make that stack unknown.
+
+### Added values on 772 — needs a recording
+
+The [official stacks](../tests/fixtures/components/java-1.21.8.tsv) give the bytes of server replies. The [window probe](../tools/probe/probekit/client.py) sends empty predictions. Neither establishes a single added-value hash, including for zero-byte values or damage. Circuit's internal 64-bit fingerprint covers a whole patch. Using it here could suppress a necessary correction. All additions below therefore make the individual prediction unknown. IDs follow [the 772 schema](../src/protocol/component_schema.cpp).
+
+| IDs | Component names in order |
+| --- | --- |
+| 0–7 | `custom_data`, `max_stack_size`, `max_damage`, `damage`, `unbreakable`, `custom_name`, `item_name`, `item_model` |
+| 8–15 | `lore`, `rarity`, `enchantments`, `can_place_on`, `can_break`, `attribute_modifiers`, `custom_model_data`, `tooltip_display` |
+| 16–23 | `repair_cost`, `creative_slot_lock`, `enchantment_glint_override`, `intangible_projectile`, `food`, `consumable`, `use_remainder`, `use_cooldown` |
+| 24–31 | `damage_resistant`, `tool`, `weapon`, `enchantable`, `equippable`, `repairable`, `glider`, `tooltip_style` |
+| 32–39 | `death_protection`, `blocks_attacks`, `stored_enchantments`, `dyed_color`, `map_color`, `map_id`, `map_decorations`, `map_post_processing` |
+| 40–47 | `charged_projectiles`, `bundle_contents`, `potion_contents`, `potion_duration_scale`, `suspicious_stew_effects`, `writable_book_content`, `written_book_content`, `trim` |
+| 48–55 | `debug_stick_state`, `entity_data`, `bucket_entity_data`, `block_entity_data`, `instrument`, `provides_trim_material`, `ominous_bottle_amplifier`, `jukebox_playable` |
+| 56–63 | `provides_banner_patterns`, `recipes`, `lodestone_tracker`, `firework_explosion`, `fireworks`, `profile`, `note_block_sound`, `banner_patterns` |
+| 64–71 | `base_color`, `pot_decorations`, `container`, `block_state`, `bees`, `lock`, `container_loot`, `break_sound` |
+| 72–79 | `villager/variant`, `wolf/variant`, `wolf/sound_variant`, `wolf/collar`, `fox/variant`, `salmon/size`, `parrot/variant`, `tropical_fish/pattern` |
+| 80–87 | `tropical_fish/base_color`, `tropical_fish/pattern_color`, `mooshroom/variant`, `rabbit/variant`, `pig/variant`, `cow/variant`, `chicken/variant`, `frog/variant` |
+| 88–95 | `horse/variant`, `painting/variant`, `llama/variant`, `axolotl/variant`, `cat/variant`, `cat/collar`, `sheep/color`, `shulker/color` |
+
+Record a 1.21.8 client on a fresh official server. For each stack in the official stacks file, put it in inventory slot 9, leave slot 10 and the cursor empty, then left-click 9 and 10 using the current state. Repeat through an empty single chest, from slot 27 to 0. Keep the original stack bytes, both raw serverbound clicks and the replies through a subsequent command response. Repeat from the same setup with one bit of one hash changed, separately on the cursor and on the destination. Include a plain tool and one with only `!attribute_modifiers` and `!tool` as controls.
+
+Also try one added type at a time, including `creative_slot_lock`, `map_post_processing` and `shulker/color` missing from the file. Record any refused stacks. Vary integer values across 127 and 128, use both plain and styled non-ASCII names, reverse compound key and registry entry order, and change one nested item in a bundle. Keep the synchronized registry order and repeat after reconnecting.
+
 ## Checking the block state reports
 
 Circuit builds its internal registry and protocol tables from public data. A separate test compares them with the block states in each official server's data report. The checked-in observations contain only counts and hashes. They cover names, property assignments, defaults and numeric state IDs. Block placement, collision shapes, light and other gameplay rules need separate tests.

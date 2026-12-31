@@ -122,7 +122,10 @@ bool save(RuleContext& ctx, BlockPos pos, const Structure& s, bool file) {
     if (s.name.empty() || !library || (file && !library->writable(s.name))) return false;
     auto made = collect(ctx, {pos.x + s.offset.x, pos.y + s.offset.y, pos.z + s.offset.z}, s.size, !s.ignore_entities);
     if (!made) return false;
-    return library->store(s.name, std::make_shared<const Template>(std::move(*made)));
+    const auto value = std::make_shared<const Template>(std::move(*made));
+    if (!library->store(s.name, value)) return false;
+    if (file) ctx.structure_saved(s.name, value);
+    return true;
 }
 
 void load(RuleContext& ctx, BlockPos pos, const Structure& s, const Template& t) {
@@ -173,21 +176,24 @@ void generate(RuleContext& ctx, BlockPos pos, BlockState state, const contracts:
     const JigsawRequest request{.pool = jigsaw.pool, .target = jigsaw.target, .depth = edit.levels,
                                 .pos = pos.relative(front(state)), .keep_jigsaws = edit.keep_jigsaws};
     const auto made = ctx.random_draws([&](LevelRandom& random) { return generator->jigsaw(ctx.dimension(), request, window, random); });
-    if (!made) return;
+    if (made) apply_generated(ctx, *made);
+}
+} // namespace
+
+void apply_generated(RuleContext& ctx, const GeneratedPlacement& made) {
     std::vector<BlockPos> cells;
-    for (const auto& b : made->blocks)
+    for (const auto& b : made.blocks)
         if (overwrite(ctx, {b.pos, b.state, b.object.get()})) cells.push_back(b.pos);
     settle(ctx, cells);
-    for (const auto& turn : made->turns) {
+    for (const auto& turn : made.turns) {
         const auto live = ctx.block(turn.pos);
         if (live.is_unloaded() || live.is_air()) continue;
         if (!turn.delay) detail::notify_single(ctx, turn.pos, turn.pos);
         else detail::schedule(ctx, turn.fluid ? TickList::fluid : TickList::block, turn.pos, live.type(), static_cast<std::uint32_t>(std::max(0, *turn.delay)), 0);
     }
-    if (!made->residents.empty() && ctx.can_spawn_linked(static_cast<unsigned>(made->residents.size())))
-        for (const auto& e : made->residents) detail::record_spawn(ctx, ctx.spawn_entity(*e), *e);
+    if (!made.residents.empty() && ctx.can_spawn_linked(static_cast<unsigned>(made.residents.size())))
+        for (const auto& e : made.residents) detail::record_spawn(ctx, ctx.spawn_entity(*e), *e);
 }
-} // namespace
 
 std::optional<Template> collect(RuleContext& ctx, BlockPos low, BlockPos size, bool actors) {
     Template out;
@@ -250,7 +256,10 @@ std::optional<Template> collect(RuleContext& ctx, BlockPos low, BlockPos size, b
 void build(RuleContext& ctx, const Template& t, const Placing& p) {
     auto seed = p.seed;
     if (!seed && (p.integrity < 1 || t.palettes.size() > 1))
-        seed = ctx.random_draws([](LevelRandom& r) { return static_cast<std::int64_t>(static_cast<std::uint64_t>(static_cast<std::uint32_t>(r.next_int())) << 32 | static_cast<std::uint32_t>(r.next_int())); });
+        seed = ctx.random_draws([](LevelRandom& r) {
+            const std::uint64_t high = static_cast<std::uint32_t>(r.next_int());
+            return static_cast<std::int64_t>(high << 32 | static_cast<std::uint32_t>(r.next_int()));
+        });
     LevelRandom random(seed);
     const auto choice = t.palettes.empty() ? 0 : random.next_int(static_cast<std::int32_t>(t.palettes.size()));
     std::vector<BlockState> states;

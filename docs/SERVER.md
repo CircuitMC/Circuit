@@ -40,6 +40,39 @@ The startup line prints the bound address, port and recovered tick. The default 
 
 Use `--game-version java-1.21.4` and a separate world directory for 1.21.4. Circuit rejects a world with a different bundle, rule set or persistent entity namespace.
 
+### Fresh survival world
+
+Use `player-rules=survival` in a Circuit configuration file to create a generated world with persistent players on either release. The bare command above keeps the stone floor because it needs no external files or persistent identity.
+
+Use the official server jar for the release you intend to play. In an empty directory outside the world, generate that release's biome reports once.
+
+```bash
+java -DbundlerMainClass=net.minecraft.data.Main -jar /path/to/server.jar --reports
+```
+
+Save the following as `survival.properties` outside the world. Replace the example UUID with a new lower-case UUID for this world and set the two data paths. The reports path ends at `generated/reports`. The world directory must be empty or absent.
+
+```properties
+game-version=java-1.21.8
+world-directory=worlds/survival-1.21.8
+entity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540
+vanilla-server-jar=/path/to/server.jar
+biome-reports=/path/to/generated/reports
+player-rules=survival
+```
+
+```bash
+"$server" --serve --config survival.properties
+```
+
+For 1.21.4, use `game-version=java-1.21.4`, its own jar and reports, a different world directory and a new UUID. For an isolated loopback test you can add `--offline`. Keep the same login mode, UUID, release and data files on restart. Circuit checks the jar, both biome reports and any named `data-pack` paths before writing the first save. If a required file is missing, correct the path and repeat the command. No extra pack is needed for this example.
+
+The shortcut selects the existing [v15 player rules](#persistent-player-trial). Players keep their positions, inventory, health, hunger and progress between logins. Death and respawn follow the world's rules. The jar supplies recipes, loot tables and advancements. Try breaking an oak log by hand, picking it up and crafting planks. Only supported drops, recipes and advancement triggers run. Daylight, weather, natural healing and drops use the regular game rules.
+
+For a new world the shortcut supplies `level-type=minecraft:normal`, `generate-structures=true`, `spawn-monsters=true`, `spawn-water-ambient=true` and `experimental-passive-spawning=true`. Explicit settings take precedence, including the world settings read from [server.properties](#official-serverproperties). You can choose `minecraft:large_biomes` or `minecraft:amplified`, change the seed, or disable individual spawning categories. A [bonus chest](#starting-chest) disables the structure default. If you set both explicitly, choose one. For flat or custom terrain use `player-rules=v15` and select the generator separately.
+
+On restart the saved world supplies the generator and spawning choices you omitted. The shortcut cannot upgrade another rule set or change a saved generator. Keep the configuration with the world's backups.
+
 ## Local console
 
 `--serve --console` reads commands from standard input. A terminal or pipe works. This option is independent of the network setting `allow-local-commands`. The default server leaves standard input alone.
@@ -70,7 +103,7 @@ Under `player-rules=v15`, [scoreboard writes](#scoreboards) can also open or joi
 
 An existing player can unlock crafting recipes from the active data packs during a freeze. The server keeps these unlocks when the world resumes. Removing recipes waits for a world step.
 
-These player turns require enough queue space for the entire group. An unsupported world command such as a container click holds the pending group and all later actions until the next advance. Earlier groups stay committed. A large backlog pauses input consumption until a step or resume, so clients can time out.
+These player turns require enough queue space for the entire group. An unsupported world command such as a container click holds the pending group and all later actions until the next advance. Earlier groups stay committed. A frozen world with half of its queue full refuses every further action of a player until a step or resume. Keepalives, logouts and the `tick`, `save-*` and `stop` commands of operators still work.
 
 A save normally writes the last completed tick. Once an interaction has opened the next tick, the console reports that the save is deferred. Use `tick step` or `tick unfreeze` to finish that tick and wait for the saved tick number. Persistent worlds log each committed group before sending the inventory updates. Shutdown drains pending commands and disconnects and can advance the clock.
 
@@ -170,14 +203,18 @@ With `player-rules=v15` and local commands, players, functions and command block
 | `clone` | Both areas must be loaded and fit the block budget of a command. Pending block ticks are not copied. |
 | `fillbiome` | At most 256 biomes in a filter. Flat worlds with the fixed plains habitat refuse it. |
 | `spreadplayers` | Loaded columns only, and other entities stay in their dimension. All searches of a tick share a budget of about four million distance tests and block reads. A search that uses it up fails like one that finds no places, and one that cannot start reports a limit. A player who died in the same tick is counted but not moved. |
-| `setblock`, `fill` | Every state, mode and filter, with `strict` on 1.21.8. Contents such as chest items or sign text are refused, except the data of command blocks and comparators, and with `setblock` of structure and jigsaw blocks. |
+| `setblock`, `fill` | Every state, mode and filter, with `strict` on 1.21.8. Contents such as chest items or sign text are refused, except the data of command blocks and comparators, and with `setblock` of structure and jigsaw blocks. A `strict` placement over a jukebox or structure block is refused when the kept contents would not fit the new state. |
 | `tp`, `rotate` | Players and other entities, also into another dimension. Other entities need loaded chunks there. A command that would leave an entity or a passenger that the world cannot keep is refused as a whole. An item forgets a portal that it touched. Passengers stay aboard a vehicle that a command moves. |
 | `summon` | Kinds that official servers summon, except area effect clouds. The data starts from the fields that official servers fill in, accepts other numeric types and ignores unknown fields. At most 65,535 bytes of data and 64 entities with all passengers, below a height of 4,096 blocks. A fall distance above 135,424 blocks is refused, and falling entities count up to there. Data that Circuit cannot keep is refused with a message, for example `NoGravity` on primed TNT and falling blocks. So are passengers that it cannot seat, such as riders of an entity that rides itself or of a young horse. The `Owner` of an arrow, trident, splash potion or snowball must be known to the world: a player for a trident that can be picked up, and an entity otherwise. An arrow needs its `weapon` as well. `RaidId` is dropped, as on official servers, unless that raid exists; then the summon is refused. Frames and paintings hang where they are summoned, whatever block their data names. Creepers, spiders, silverfish, slimes, magma cubes, endermen, iron golems, wardens, eyes of ender, leash knots and lightning accept only the fields listed for them elsewhere on this page, and no passengers. |
 | `item replace entity` | Hands and armor of undead and other mobs that keep equipment, horse saddles and armor, the chests and loads of donkeys, mules and llamas, what villagers carry, minecarts and boats with chests, hopper minecarts, item frames, item displays and dropped items. A filled map in a frame, the hands of villagers, saddles of undead mobs and the crafting slots of players are refused. Players and other entities need separate commands. |
 
 `worldborder` works for players with local commands or operator level 2, and not yet from the console, inside `execute`, functions or command blocks. The border is saved in checkpoints and in `level.dat`.
 
-`debug start`, `debug stop`, `perf`, `jfr` and, on 1.21.8, `version` work for players and not inside `execute` or functions. `perf` writes no report file, and `jfr` always reports that it could not start because there is no Java virtual machine. `debug function`, `place feature`, `place jigsaw`, `place structure`, `reload`, `datapack`, `test` and `item modify` are not available. The server leaves them out of the command list.
+`debug start`, `debug stop`, `perf`, `jfr` and, on 1.21.8, `version` work for players and not inside `execute` or functions. `perf` writes no report file, and `jfr` always reports that it could not start because there is no Java virtual machine. `debug function`, `datapack create` and `test` remain unavailable.
+
+On a v15 server with data packs, level 2 operators can use `/datapack list` with optional `enabled` or `available`. The external packs are the directories and archives supplied with `--data-pack`. Use distinct file names. For example, `/datapack disable "file/example.zip"` removes one and `/datapack enable "file/example.zip" after "file/base"` puts it after another. You can also use `before`, `first` or `last`. The verified base jar stays first. At least one pack must remain active.
+
+Use `/reload` to read the selected packs again. Changes require ordinary flat terrain, saving enabled and a completed tick. See [how a change is saved](DATA_PACKS.md#a-change-while-the-server-runs). These are direct player commands with Circuit status messages. They do not supply function results.
 
 Target selectors accept all options of the target version. A predicate option supports entity property conditions on the type and combinations of them. Text components in `tellraw` and `title` can contain selectors, scores and NBT. The dynamic parts of one command share a budget of about 500 reads, 65,536 parts and 4 MiB of text for all receivers; official servers have no such limit. A text that no packet can hold is replaced by a notice, also in `title`, where official servers disconnect the receivers. In names of teams, objectives and boss bars they cannot, and `show_item` and `show_entity` hover events are not available in typed text.
 
@@ -391,7 +428,7 @@ By default, the server list also shows a shuffled sample of up to 12 players. On
 
 A join or departure refreshes the sample at the end of the batch. Otherwise the server refreshes it about every five seconds. If you turn off listings in the client, your previous entry can remain visible until the next refresh.
 
-The server limits what one connection can ask of it. Item data in creative actions may be up to 1 MiB per stack and nest up to a fixed depth, and very large or complex item data is accepted at a limited rate that all connections share. Beyond these limits the change is refused and the client's inventory is corrected. The same happens to an item with text that clients cannot read, where the official servers close the connection, and to one with an enchantment level outside 1 to 255. An enchantment that a client lists more than once counts once, with its last level. Click or hover events that name an item or dialog that cannot be checked are left out of the text, and a selector with options is kept as plain text. A banner keeps up to 256 pattern layers and 1 MiB of data, and a larger one cannot be placed. Items can put up to 4,096 marks of their own on one map, and further ones are not shown. When the names of the banners on a map take more than 64 KiB, those above 1 KiB are not shown. A player has at most 256 item cooldown groups running at once, and a use that would start another has no cooldown. A block entity with more than 128 KiB of data for the client, or one beyond the first 1 MiB of its chunk, is shown without that data. A broken shulker box keeps its contents at any size, unless they are nested too deeply for an item; then they drop beside the empty box. Items with large data reach the owner's inventory over several ticks. Other players see worn or dropped items with more than 64 KiB of data without that data. If too many actions are waiting for the next tick, for example during a long freeze, the server ignores further ones or closes the connection that sent them. A connection that reads too slowly, or that would need a packet larger than the protocol allows, is closed as well.
+The server limits what one connection can ask of it. Item data in creative actions may be up to 1 MiB per stack and nest up to a fixed depth, and very large or complex item data is accepted at a limited rate that all connections share. Beyond these limits the change is refused and the client's inventory is corrected. The same happens to an item with text that clients cannot read, where the official servers close the connection, and to one with an enchantment level outside 1 to 255. An enchantment that a client lists more than once counts once, with its last level. Click or hover events that name an item or dialog that cannot be checked are left out of the text, and a selector with options is kept as plain text. A banner keeps up to 256 pattern layers and 1 MiB of data, and a larger one cannot be placed. Items can put up to 4,096 marks of their own on one map, and further ones are not shown. When the names of the banners on a map take more than 64 KiB, those above 1 KiB are not shown. A player has at most 256 item cooldown groups running at once, and a use that would start another has no cooldown. A block entity with more than 128 KiB of data for the client, or one beyond the first 1 MiB of its chunk, is shown without that data. A broken shulker box keeps its contents at any size, unless they are nested too deeply for an item; then they drop beside the empty box. Items with more than 1 KiB of data reach the owner's inventory over several ticks when they add up to more than 1 MiB, and from then on at 1.25 MiB per second. Using an item, and each click or typed name in a crafting window or another workstation, reads the data of the items again and counts towards the same rate as accepting it: the largest item can be used once per tick, one of 16 KiB 64 times. One client gets answers to at most 32 command suggestion requests per tick and all clients together to 64. Suggestions follow a command through up to 512 nested parts. Other players see worn, dropped, framed or displayed items with more than 64 KiB of data without that data. When the entities around a player carry more than 4 MiB of item data and names, those with more than 1 KiB appear over several ticks, at 1.25 MiB per second. If too many actions are waiting for the next tick, for example during a long freeze, the server ignores further ones or closes the connection that sent them. A connection that reads too slowly, or that would need a packet larger than the protocol allows, is closed as well.
 
 When the published count reaches the limit, the server sends a translated full-server message during login, before negotiating compression. This applies even when reconnecting with the same name. If multiple players finish joining together, the simulation checks capacity again before admitting each player.
 
@@ -404,6 +441,8 @@ With local commands and player rules enabled, `/clear` empties your personal inv
 On a live v15 server with local commands disabled, offline players receive an unknown command response for supported operator roots such as `/clear` and `/function`. The server does not resolve their targets or run their functions.
 
 In v15 the same filter works with `/clear` and `execute if items` or `execute unless items`, including conditions in functions. For example, `/clear @s stick[custom_data={stamp:9}] 0` counts sticks with exactly that custom data. Use `custom_data~{stamp:9}` to allow additional fields, or `execute if items block 11 -60 6 container.* *[!custom_data] run setblock 1 2 3 stone` to test for an unmarked stack. Filter by component presence, exact value or negation for `custom_data`, `damage`, `potion_contents`, `suspicious_stew_effects`, `enchantments`, `unbreakable`, `intangible_projectile`, `trim`, `dyed_color`, `banner_patterns`, `base_color`, `instrument`, `use_cooldown`, `container`, `bundle_contents`, `charged_projectiles` and `use_remainder`. Exact values use the version's item argument syntax. Combine up to 16 comma-separated conditions, all of which must match. An exact stack count counts as one condition. A partial match accepts nested compounds and scalar values, excluding lists and arrays. Alternatives, ranges and other component types are unsupported.
+
+With v15, use `/item modify entity @s hotbar.0 demo:polish` or `/item modify block 9 -60 9 container.0 demo:polish` to apply `data/demo/item_modifier/polish.json` to an occupied slot. Equipment slots use the same targets as `item replace entity`. The loot compiler also accepts inline JSON and the short form `{function:"set_count",count:7}`. The current command path declines programs that need random draws or unavailable context. Use separate calls for player and nonplayer targets and for equipment changes with different resulting stacks. Replies for empty slots, failures and multiple targets are incomplete.
 
 With local commands and player rules enabled, use `/item replace entity Bob hotbar.0 with minecraft:stick 3` or `/item replace entity @a weapon.offhand from entity Bob hotbar.0`. Target online players by name or player selector. Slots include `hotbar.0` to `hotbar.8`, `inventory.0` to `inventory.26`, `container.0` to `container.35`, both hands and the four armor slots. Use `air` to empty a slot. The count defaults to one and cannot exceed the item's stack limit. Player copies read one player's committed stack. The source may also be `enderchest.0` to `enderchest.26`. Close any open container first. Earlier rule sets accept plain items only. In v15, assign personal ender slots with /item replace entity Bob enderchest.0 with apple 3. The last slot is enderchest.26. Loot modifiers and cursor writes are unsupported. The table above lists what other entities accept.
 
@@ -473,7 +512,7 @@ For a named stack, use `/give Bob stone[custom_name='{"text":"Title","color":"bl
 
 Both versions accept `item_model`, `tooltip_style`, `rarity`, `repair_cost`, `enchantment_glint_override` and `glider` as item data. Exact `/clear` filters can match inherited values. For example, `stone[rarity=common]` matches ordinary stone. Use `stone[!rarity]` to test for an absent component. Under v15 a glider works in its matching equipment slot. See [Gliding](#gliding).
 
-Use `/give Bob diamond_pickaxe[!max_damage,max_stack_size=8] 8` for stackable tools without a wear limit. Stack sizes range from 1 to 99. Removing `max_stack_size` leaves a limit of one. A positive `max_damage` requires a stack limit of one. For example, `diamond_pickaxe[damage=1800,max_damage=1840]` supplies both values. An item needs both a wear limit and a damage value to wear out. Removing `damage` with `!damage` disables wear. Setting `max_damage` on ordinary stone does not supply `damage`. Use `stone[max_stack_size=1,max_damage=20,damage=0]` to supply both.
+Use `/give Bob diamond_pickaxe[!max_damage,max_stack_size=8] 8` for stackable tools without a wear limit. Stack sizes range from 1 to 99. Copying a map or a book that carries its own `max_stack_size` can make more than that limit. As on both official servers, a number key moves the whole result into one slot, and the stack is saved and loaded with its count. Clicks fill a slot up to the limit only. Removing `max_stack_size` leaves a limit of one. A positive `max_damage` requires a stack limit of one. For example, `diamond_pickaxe[damage=1800,max_damage=1840]` supplies both values. An item needs both a wear limit and a damage value to wear out. Removing `damage` with `!damage` disables wear. Setting `max_damage` on ordinary stone does not supply `damage`. Use `stone[max_stack_size=1,max_damage=20,damage=0]` to supply both.
 
 Commands and exact item filters use the raw damage, a nonnegative Int. The wear counter uses the smaller of the raw value and the wear limit, or zero without a limit. For example, `bow[damage=385]` has a counter of 384 and still matches `bow[damage=385]`. The counter must fit in 16 bits. Wear rules support limits up to 65,535.
 
@@ -553,7 +592,7 @@ With a loaded recipe book, use `/recipe give <players> <id>` or `/recipe take <p
 
 With player rules v15 and the data packs loaded, use `/advancement grant <players> only <advancement> [criterion]` to award missing criteria. Use `revoke` to clear progress. Replace `only` with `from` for the selected node and its descendants, `until` for the node and its ancestors, or `through` for both directions. Use `everything` without a node to address the whole book. A criterion can be named only with `only`.
 
-The server remembers which criteria each player earned and when, along with recipe highlights and the open and filter settings of the four recipe books. A completion can grant experience, unlock recipes, roll named loot tables and run a data pack function. Functions run in the player’s context using the supported function command set. The function identifier comes from the active advancement definition. This does not enable player commands. If an advancement reward does not fit in the inventory, the remaining stacks fall at the player’s feet with pickup reserved for that player. Revocation leaves earlier rewards with the player. Earning the advancement again can grant the rewards again. The client receives the visible part of the tree and subsequent changes. Automatic progress depends on the gameplay events and condition types implemented by the server. A definition in a data pack alone does not guarantee that its trigger can fire.
+The server remembers which criteria each player earned and when, along with recipe highlights and the open and filter settings of the four recipe books. A completion can grant experience, unlock recipes, roll named loot tables and run a data pack function. Functions run in the player’s context using the supported function command set. The function identifier comes from the active advancement definition. This does not enable player commands. If an advancement reward does not fit in the inventory, the remaining stacks fall at the player’s feet with pickup reserved for that player. Revocation leaves earlier rewards with the player. Earning the advancement again can grant the rewards again. The client receives the visible part of the tree and subsequent changes. Automatic progress depends on the gameplay events and condition types implemented by the server. A definition in a data pack alone does not guarantee that its trigger can fire. The [criterion audit](ADVANCEMENTS.md) lists the event source and known missing facts for each official criterion.
 
 Under v15 with local commands enabled and compatible tables loaded, use `/loot give <players> loot <table>`, `/loot spawn <x> <y> <z> loot <table>` or `/loot insert <x> <y> <z> loot <table>`. The give form rolls once and distributes a copy to each selected player in the same dimension. Insertion addresses the physical chest or barrel. A double chest has two independently addressable halves. Command feedback counts the stacks accepted. A partial player insertion keeps the items that fit, but only a whole stack contributes to the result. In a chest, even a full compatible slot counts as a match. An incompatible full chest returns zero stacks and still succeeds.
 
@@ -673,6 +712,8 @@ The same local v15 command path can summon unsaddled pigs in the Overworld. On a
 
 In Java 1.21.8 you can add `variant:"minecraft:cold"`, `variant:"minecraft:warm"` or `variant:"minecraft:temperate"` to the cow, pig and chicken commands above. For example, use `/summon pig 4 0 4 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b,variant:"minecraft:cold"}` to summon a stationary cold pig. Omitting the field in these commands gives the temperate form, even in a desert or snowy plains. Players see the chosen variant when they join a saved world. Leave the field out in Java 1.21.4.
 
+On v15, `/place feature <id>`, `/place jigsaw <pool> <target> <depth>` and `/place structure <id>` run in the live level. Follow the arguments with three coordinates or use the source position. Depth ranges from 1 to 20. A direct command or a plain function line can request an entry supported by the active generator in loaded columns. Jigsaws and structures require a compatible structure program. The generator leaves unsupported entries alone. These branches do not yet provide the official replies or stored results.
+
 Use `/place template demo:hut ~ ~ ~ clockwise_90 left_right` with local commands enabled to place `data/demo/structure/hut.nbt` from a configured data pack. Without coordinates the origin is the sender's block position. After the coordinates, choose `none`, `clockwise_90`, `180` or `counterclockwise_90`, then optionally `none`, `left_right` or `front_back`. Placement mirrors before rotating about the origin. Only full integrity is supported.
 
 Supply a gzip-compressed NBT structure for the world's data version with one palette, no entities and no block entity data. The supported set includes stone, cobblestone, planks, wool and logs with an explicit axis. Omitted cells and `structure_void` preserve existing blocks. Explicit air clears them. Circuit checks the entire transformed footprint before queuing writes, so even a gap that extends into an unreadable column can prevent placement. A queue confirmation reports the number of writes requested.
@@ -714,6 +755,7 @@ game-rule.spawnChunkRadius=1
 | `enable-query` | `false` | Serve UDP Query on the game bind address. Full status includes the world directory name and consenting players |
 | `query.port` | `25565` | UDP Query port, independent of the TCP game port |
 | `max-players`, `max-connections` | 20, 256 | Players in play and total open sockets including login and status |
+| `max-logins-per-address` | 32 | Sockets of one address (IPv6: one /64 network) that have not joined yet, once half of `max-connections` is in use. Further ones are closed. Players in play do not count. `0` disables the limit, for example behind a proxy |
 | `compression-threshold` | 256 | Bytes before compression, or `-1` to disable |
 | `max-queued-bytes` | 16777216 | Output limit per connection |
 | `login-timeout`, `keep-alive-timeout` | 30, 30 | Seconds for login through configuration and for a keep-alive reply |
@@ -737,7 +779,7 @@ game-rule.spawnChunkRadius=1
 | `experimental-passive-spawning` | false | Enable [experimental animal groups](#experimental-plains-animals) at world creation |
 | `omit-pristine-columns` | false | Omit exact terrain matches and, with v15, literal empty columns or exact custom terrain in the Nether and End |
 | `entity-namespace` | Unset | Persistent identity UUID, equivalent to `--entity-namespace` |
-| `player-rules` | `false` | Set to `true` (v14) or `v15` to save player state and validate movement. Requires `entity-namespace` |
+| `player-rules` | `false` | Set to `true` (v14), `v15` or [`survival`](#fresh-survival-world) (v15 with generated world defaults) to save player state and validate movement. Requires `entity-namespace` |
 | `bug-report-link` | Empty | HTTP(S) address shown in the client server links menu |
 | `accepts-transfers` | `false` | Allow inbound transfers through the regular login and admission checks |
 | `white-list` | Saved value or `false` | Require a listed UUID or operator at login |
@@ -1315,7 +1357,7 @@ When converting worlds to or from Anvil, use the same game release, the v15 rule
 
 Under v15, dropped items can cross ordinary End portals in either direction. An item moves on its next eligible turn. A crash and log replay preserve a pending transfer. A normal stop cancels a pending transfer and keeps an active cooldown. Returning items use the saved world spawn. Players can also traverse ordinary Nether and End portals under v15. The first return from the End waits for the credits response. Mobs, boats, minecarts and projectiles travel through all three kinds of portal, and riders, seated players among them, and leads go along. See [Simulation](SIMULATION.md) for the exact rules and what stays behind. Natural End terrain remains unsupported.
 
-Under v15 a player can bind a bed in the overworld during the day or at night. Both halves select the pillow. A daytime interaction also gives the sleep warning. At night a sleeper occupies both halves of the bed until leaving, losing the bed, dying or disconnecting. The sleep count excludes spectators. Once enough players have completed 100 ticks of sleep, they wake together. The `playersSleepingPercentage` rule sets the threshold. A frozen daylight cycle preserves the current time. Weather clearing follows `doWeatherCycle`.
+Under v15 a player can bind a bed in the overworld during the day or at night. Both halves select the pillow. A daytime interaction also gives the sleep warning. A rider who lies down leaves the vehicle or mount. On 1.21.8 they sleep where they got off, on 1.21.4 in the bed. At night a sleeper occupies both halves of the bed until leaving, losing the bed, dying or disconnecting. The sleep count excludes spectators. Once enough players have completed 100 ticks of sleep, they wake together. The `playersSleepingPercentage` rule sets the threshold. A frozen daylight cycle preserves the current time. Weather clearing follows `doWeatherCycle`.
 
 In the Nether, use glowstone to add up to four charges to a respawn anchor. Use the charged anchor without adding fuel to bind it. A successful death respawn consumes one charge. Returning from the End can use the point without spending a charge. If the point is missing, empty or blocked, the player loses the binding and falls back to the world spawn. Forced points may be in midair. Circuit requires the destination and its loading margin to fit the world border and the player's height to fit the movement limits.
 
@@ -1495,6 +1537,8 @@ With v15 and the current chunk projection, equip elytra in your chest slot, jump
 
 A glider needs at least two durability points left to open. Water and Levitation prevent takeoff. Landing or removing the last working glider closes the wings. In survival, every 20 gliding ticks one equipped glider is selected for wear. Custom gear such as `/give Bob iron_chestplate[glider={}]` also works. Removing the component with `elytra[!glider]` disables flight.
 
+A teleport through the air, or into another dimension, does not end a glide. Positions that a client sends before it has heard of a command that moved its player are ignored.
+
 Circuit uses the positions received from the client and predicts how much horizontal speed a collision will cost. A fast impact can hurt you through armor, even with `fallDamage` disabled. Resistance reduces the damage.
 
 During a freeze, gliding and equipment wear use the player clock when the pending inputs can be committed. A boost rocket can attach immediately. Its motion and fuse wait for the next world tick. Circuit checkpoints retain the attachment. After an Anvil transfer the rocket flies independently.
@@ -1651,7 +1695,7 @@ With v15 rules, mount a bell on a solid base, under a block with center support,
 
 Use the main hand on the lower part of a bell, at a height up to 0.8124 blocks from its base. On a floor stand, strike along the facing axis. On a wall bracket, strike across it. A hanging bell accepts either horizontal axis. Projectiles follow the same rule. Power rings a bell on a rising edge, in its facing direction. A newly placed bell samples power on a neighbor notification.
 
-Each strike sounds within 32 blocks. Hits on the same side share a pending swing. During a freeze, ringing and placement on supported plain surfaces can commit immediately. The swing waits for the block event phase. Raid resonance and villager behavior are outside this interaction.
+Each strike sounds within 32 blocks. Hits on the same side share a pending swing. During a freeze, ringing and placement on supported plain surfaces can commit immediately. The swing waits for the block event phase. A [villager](SIMULATION.md#villagers-under-v15) that hears its meeting bell heads for its remembered bed. Raid resonance is outside this interaction.
 
 ### Sponges
 
@@ -1823,7 +1867,7 @@ A disturbed silverfish can call others from infested blocks within ten blocks ho
 
 To build a golem, place four iron blocks in an upright T and add a carved pumpkin or jack o'lantern on top of the center. Leave both spaces above the arms and both spaces below them empty. A golem built this way defends against nearby monsters and ignores player provocation. A golem without `PlayerCreated` can retaliate against a player. Golems avoid attacking creepers. Use an iron ingot in either hand to restore up to 25 health, to a maximum of 100. With mob loot on, a golem can drop three to five iron ingots and up to two poppies.
 
-Village population checks, villager reputation and flower offering are outside this scope.
+Five calm [villagers](SIMULATION.md#villagers-under-v15) who slept recently can call a golem when they talk. Flower offering is outside this scope.
 
 ### Summoning spiders
 

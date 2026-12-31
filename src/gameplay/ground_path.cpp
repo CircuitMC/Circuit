@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "ground_path.hpp"
+#include "recent_paths.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -98,7 +99,7 @@ std::optional<BlockPos> ground_step(const GroundView& map, GroundLimits rules, B
     return step;
 }
 
-GroundPath ground_path(const GroundView& map, GroundLimits rules, BlockPos start, BlockPos goal) {
+static GroundPath search(const GroundView& map, GroundLimits rules, BlockPos start, BlockPos goal) {
     auto proposal = survey(map, rules, start, goal);
     if (!proposal) return {};
     auto& terrain = *proposal;
@@ -163,5 +164,18 @@ GroundPath ground_path(const GroundView& map, GroundLimits rules, BlockPos start
     }
     std::ranges::reverse(result.nodes);
     return result;
+}
+
+GroundPath ground_path(const GroundView& map, GroundLimits rules, BlockPos start, BlockPos goal) {
+    if (!map.context || !map.read || !map.available) return search(map, rules, start, goal);
+    const auto profile = std::tuple{rules.body.width, rules.body.height, rules.climb, rules.drop,
+                                    rules.radius, rules.budget, rules.travel};
+    thread_local detail::RecentPaths<decltype(profile), GroundCell, GroundPath> recent;
+    const auto read = [&](BlockPos p) {
+        return map.available(contracts::chunk_of(p)) ? map.read(p) : GroundCell::unknown;
+    };
+    return recent.find(*map.context, profile, start, goal, read, [&](auto observe) {
+        return search({map.world, [](contracts::ChunkPos) { return true; }, observe}, rules, start, goal);
+    }, map.rough);
 }
 } // namespace circuit::gameplay::animal

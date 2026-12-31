@@ -78,6 +78,11 @@ public:
         }
     }
     void player(PlayerKey k) { put(k.hi); put(k.lo); }
+    void read(const SlotRead& value) {
+        player(value.player);
+        put(value.slot);
+        stack(value.stack);
+    }
     std::vector<std::byte> out;
     std::optional<std::size_t> remaining;
     bool too_large{};
@@ -151,6 +156,7 @@ public:
     [[nodiscard]] bool levels() const { return levels_; }
     [[nodiscard]] bool current_encoding() const { return components_ && levels_ && doubles_; }
     bool player(PlayerKey& k) { return get(k.hi) && get(k.lo); }
+    bool read(SlotRead& value) { return player(value.player) && get(value.slot) && stack(value.stack); }
     bool bytes(std::size_t n, std::string& s) {
         if (in_.size() - at_ < n) return false;
         s.assign(reinterpret_cast<const char*>(in_.data() + at_), n);
@@ -332,7 +338,7 @@ std::uint16_t tag_of(const CommandBody& body) {
     if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->barred) return 308;
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->plan) return 305;
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->heart) return 297;
-    if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->hive) return 292;
+    if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->hive) return set->hive->has_extra() ? 324 : 292;
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->treasure) return 255;
     if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->brush_only) return 254;
     if (const auto* edit = contracts::get_if<ScoreMutation>(&body)) {
@@ -349,7 +355,7 @@ std::uint16_t tag_of(const CommandBody& body) {
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->program) return 169;
     if (const auto* edit = contracts::get_if<EditCommandBlock>(&body)) return edit->cart.value ? 194 : 170;
     if (const auto* place = contracts::get_if<StoredPlacement>(&body))
-        return place->operation ? 303 : place->effect ? 211 : !place->actors.empty() ? 210 : place->summon ? 209 : place->loot ? 199 : place->writes_block_data() ? 197 : place->program ? 171 : place->conditional() ? 124 : 122;
+        return place->read ? 317 : place->operation ? 303 : place->effect ? 211 : !place->actors.empty() ? 210 : place->summon ? 209 : place->loot ? 199 : place->writes_block_data() ? 197 : place->program ? 171 : place->conditional() ? 124 : 122;
     if (contracts::holds_alternative<PlayerFishing>(body)) return 123;
     if (contracts::holds_alternative<PlayerMove>(body)) return 49;
     if (const auto* mode = contracts::get_if<PlayerMode>(&body)) return mode->forced ? 84 : mode->adventure ? 82 : 50;
@@ -384,7 +390,7 @@ std::uint16_t tag_of(const CommandBody& body) {
     if (contracts::holds_alternative<PlayerHitBlock>(body)) return 312;
     if (contracts::holds_alternative<LootGrant>(body)) return 143;
     if (contracts::holds_alternative<ResolveLoot>(body)) return 135;
-    if (const auto* item = contracts::get_if<InsertItem>(&body)) return item->replace ? 89 : 2;
+    if (const auto* item = contracts::get_if<InsertItem>(&body)) return item->read ? 316 : item->replace ? 89 : 2;
     if (contracts::holds_alternative<PlayerGive>(body)) return 87;
     if (contracts::holds_alternative<PlayerShield>(body)) return 86;
     if (contracts::holds_alternative<PlayerSnowball>(body)) return 91;
@@ -565,7 +571,7 @@ std::uint16_t tag_of(const CommandBody& body) {
     if (contracts::holds_alternative<AddTicket>(body)) return 16;
     if (const auto* presence = contracts::get_if<PlayerPresence>(&body)) return presence->held != 0 ? 36 : 17;
     if (contracts::holds_alternative<LevelsStarted>(body)) return 18;
-    if (const auto* set = contracts::get_if<SetPlayerSlot>(&body)) return set->ender ? 198 : set->extra ? 127 : 10;
+    if (const auto* set = contracts::get_if<SetPlayerSlot>(&body)) return set->guarded ? 315 : set->ender ? 198 : set->extra ? 127 : 10;
     if (contracts::holds_alternative<PickUp>(body)) return 11;
     if (const auto* action = contracts::get_if<DropItem>(&body)) return action->bundle_index == -1 ? 12 : 102;
     if (const auto* action = contracts::get_if<ContainerClick>(&body)) return action->bundle_index == -1 ? 13 : 101;
@@ -1095,6 +1101,7 @@ void encode_placement(Writer& w, const StoredPlacement& body) {
             std::vector<std::byte> bytes;
             write_operation(bytes, *body.operation);
             w.raw(bytes);
+            if (body.read) w.read(*body.read);
         } else if (!body.actors.empty()) {
             w.put(static_cast<std::uint16_t>(body.actors.size()));
             for (const auto& actor : body.actors) {
@@ -1166,7 +1173,7 @@ void encode_placement(Writer& w, const StoredPlacement& body) {
     }
 }
 
-bool decode_placement(Reader& r, Command& command, bool conditional, bool program = false, bool blocks = false, bool loot = false, bool summon = false, bool actors = false, bool effect = false, bool operation = false) {
+bool decode_placement(Reader& r, Command& command, bool conditional, bool program = false, bool blocks = false, bool loot = false, bool summon = false, bool actors = false, bool effect = false, bool operation = false, bool read = false) {
     const auto text = [&](std::string& value, std::size_t limit, bool empty = false) {
         std::uint16_t size{};
         return r.get(size) && (size || empty) && size <= limit && r.bytes(size, value);
@@ -1176,7 +1183,7 @@ bool decode_placement(Reader& r, Command& command, bool conditional, bool progra
     if (!r.pos(body.from)) return false;
     if (loot || summon || actors || operation) {
         if (operation) {
-            if (!r.operation(body.operation)) return false;
+            if (!r.operation(body.operation) || (read && !r.read(body.read.emplace()))) return false;
         } else if (actors) {
             std::uint16_t n{};
             if (!r.get(n) || !n || n > StoredPlacement::max_targets) return false;
@@ -1445,6 +1452,7 @@ void encode_command(Writer& w, const Command& c) {
             w.pos(body.pos);
             w.put(body.slot);
             w.stack(body.stack);
+            if (body.read) w.read(*body.read);
         } else if constexpr (std::is_same_v<T, SpawnZombie> || std::is_same_v<T, SpawnSkeleton>) {
             std::uint8_t species_flags{};
             if constexpr (std::is_same_v<T, SpawnSkeleton>) {
@@ -1846,6 +1854,10 @@ void encode_command(Writer& w, const Command& c) {
             w.player(body.player);
             w.put(body.slot);
             w.stack(body.stack);
+            if (body.guarded) {
+                w.put(static_cast<std::uint8_t>(body.read.has_value()));
+                if (body.read) w.read(*body.read);
+            }
         } else if constexpr (std::is_same_v<T, PickUp>) {
             w.player(body.player);
             w.put(body.entity.value);
@@ -2917,7 +2929,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
     case 171: return decode_placement(r, c, false, true);
     case 197: return decode_placement(r, c, false, false, true);
     case 199: return decode_placement(r, c, false, false, false, true);
-    case 303: return decode_placement(r, c, false, false, false, false, false, false, false, true);
+    case 303: case 317: return decode_placement(r, c, false, false, false, false, false, false, false, true, tag == 317);
     case 211: return decode_placement(r, c, false, false, false, false, false, true, true);
     case 210: return decode_placement(r, c, false, false, false, false, false, true);
     case 209: return decode_placement(r, c, false, false, false, false, true);
@@ -2932,7 +2944,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
         c.body = std::move(change);
         return valid_extension(c);
     }
-    case 0: case 62: case 81: case 125: case 169: case 176: case 177: case 255: case 292: case 297: case 305: case 308: {
+    case 0: case 62: case 81: case 125: case 169: case 176: case 177: case 255: case 292: case 297: case 305: case 308: case 324: {
         // Tag 308 is shared: 0 places a block with its fields, 1 is an edit,
         // 2 an edit with a template from a file and 3 a use of a block by a
         // player who may not place blocks reserved for operators.
@@ -2989,7 +3001,8 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
                 !r.read_plan(b.plan)) return false;
         }
         if (tag == 308 && !r.read_editor(b.editor)) return false;
-        if (tag == 292 && !r.read_hive(b.hive)) return false;
+        // Tag 324 holds a bee with a name or another field that 292 lacks.
+        if ((tag == 292 || tag == 324) && (!r.read_hive(b.hive) || b.hive->has_extra() != (tag == 324))) return false;
         if (tag == 297) {
             auto& link = b.heart.edit();
             if (!r.get(link.high) || !r.get(link.low)) return false;
@@ -3096,10 +3109,11 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
         return valid_extension(c);
     }
     case 2:
-    case 89: {
+    case 89: case 316: {
         InsertItem b;
         if (!r.pos(b.pos) || !r.get(b.slot) || !r.stack(b.stack)) return false;
-        b.replace = tag == 89;
+        b.replace = tag != 2;
+        if (tag == 316 && !r.read(b.read.emplace())) return false;
         c.body = std::move(b);
         return valid_extension(c);
     }
@@ -3177,6 +3191,17 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
         if (!r.get(b.ticket) || !r.get(b.center.x) || !r.get(b.center.z) || !r.get(b.radius) || !r.get(load_radius)) return false;
         c.body = b;
         return true;
+    }
+    case 315: {
+        SetPlayerSlot b;
+        std::uint8_t read{};
+        if (!r.player(b.player) || !r.get(b.slot) || !r.stack(b.stack) || !r.get(read) || read > 1 ||
+            (read && !r.read(b.read.emplace()))) return false;
+        b.guarded = true;
+        b.extra = b.slot >= extra_equipment_first;
+        b.ender = b.slot >= ender_first && b.slot < ender_first + ender_slots;
+        c.body = std::move(b);
+        return valid_extension(c);
     }
     case 10: case 127: case 198: {
         SetPlayerSlot b;
@@ -3879,6 +3904,13 @@ std::vector<std::byte> encode_tick_input(const TickInput& input) {
     Writer w;
     write_tick(w, input);
     return std::move(w.out);
+}
+
+std::size_t encoded_size(const CommandBody& body, DimensionId dimension) {
+    Writer counter;
+    counter.remaining = SIZE_MAX;
+    encode_command(counter, {0, body, dimension});
+    return SIZE_MAX - *counter.remaining;
 }
 
 Result<std::vector<std::byte>> encode_tick_input(const TickInput& input, const ReplayLimits& limits) {

@@ -50,7 +50,7 @@ public:
     PlayerInventory& player(contracts::PlayerKey) override { unused(); }
     const MapData* peek_map(std::int32_t) override { unused(); }
     MapData* map(std::int32_t) override { unused(); }
-    std::vector<std::int32_t> map_ids() override { unused(); }
+    std::vector<std::int32_t> held_maps() override { unused(); }
     std::int32_t add_map(MapData) override { unused(); }
     std::int32_t last_map_id() override { unused(); }
     std::vector<Presence> presences() override { unused(); }

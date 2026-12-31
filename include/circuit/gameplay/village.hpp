@@ -30,6 +30,10 @@ struct VillageState {
     std::int32_t age{}, forced_age{}, curing{-1};
     contracts::PlayerKey healer{};
     std::uint16_t golem_delay{}, panic{}, breeding{}, assignment{};
+    // A failed search resumes after the jobs already tried. A remembered
+    // workstation can outlive its reservation when the block is replaced.
+    std::uint8_t skipped_jobs{};
+    bool released_work{}, returning_home{};
     std::uint8_t food{}, restocks{}, promotion{}, refusal{}, restored_hurt{};
     bool can_pick_up{}, speed_attribute{}, cooled{}, sleeping{}, empty_offers{}, empty_gossips{};
     // Attribute order in a native list is observable even for equal values.

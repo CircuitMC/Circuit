@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/fixtures/commands/life-1.21.4.txt and life-1.21.8.txt via tests/view/world_operation_cases.cpp",
+  "status": "passing",
+  "description": "Both official servers convert a zombie villager summoned with ConversionTime 5. After 20 ticks the replacement villager has the two tags added before the change."
+}

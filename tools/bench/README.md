@@ -1,5 +1,23 @@
 # Engine benchmarks
 
+## Navigation work
+
+Build `xmake build path_bench` in release mode and run
+`build/linux/x86_64/release/path_bench`. Each row counts 64 turns or
+queries after one warmup, on one simulation thread. The pen has no section
+cursor, so `reads` counts every block probe. `columns` counts explicit
+column availability checks. Allocation counts use the resource collector
+below. Compare the same row in alternating builds and check its result
+digest before comparing work.
+
+- `food` follows wheat behind an unbroken wall.
+- `wall` keeps a spider pushing toward an unreachable target.
+- `steps` checks a floor and one edge on level ground.
+- `repeat` finds the same partial path up to a wall. `fresh` moves both
+  endpoints one cell along the wall each time.
+
+## Whole worlds
+
 `engine_bench` measures one simulation thread with a full trace and no
 data packs. The Python runners default to `--engine oracle`. Pass
 `--engine strict` to all three runners for a strict series. Direct binary

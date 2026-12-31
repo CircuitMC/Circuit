@@ -6,10 +6,15 @@
   ],
   "impl": {
     "java-1.21.4": "not_applicable",
-    "java-1.21.8": "missing"
+    "java-1.21.8": "partial"
   },
   "evidence": "none",
   "absent_reason": {
     "java-1.21.4": "introduced in 1.21.6"
-  }
+  },
+  "note": "The newer protocol supports selected dialog definitions and actions.",
+  "sources": [
+    "src/server/dialog.cpp",
+    "src/server/dialog_pack.cpp"
+  ]
 }

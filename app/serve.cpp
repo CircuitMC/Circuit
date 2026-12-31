@@ -5,6 +5,7 @@
 #include <format>
 #include <set>
 #include "../src/server/access.hpp"
+#include "../src/server/pack_reload.hpp"
 #include "console.hpp"
 #include "server_properties.hpp"
 #include "tick_clock.hpp"
@@ -26,7 +27,7 @@
 
 namespace circuit::app {
 
-void serve(const Config& config, bool read_console, PropertiesFile* properties) {
+void serve(const Config& config, bool read_console, PropertiesFile* properties, std::string console_input) {
     using namespace std::chrono;
     using view::Sessions;
     const auto& bundle = config.bundle();
@@ -42,6 +43,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     listener.rate_limit = static_cast<std::uint32_t>(config.rate_limit);
     listener.max_players = static_cast<std::uint32_t>(config.players);
     listener.max_connections = config.connections;
+    listener.max_waiting_per_address = config.waiting_per_address;
     listener.timeout = seconds(config.login_timeout);
     listener.offline_login = config.offline;
     std::shared_ptr<auth::ChatTrust> chat_trust;
@@ -91,7 +93,8 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     access->settle();
     warn();
     if (properties) if (const auto status = properties->save(); !status) std::cerr << status.error() << '\n';
-    auto& engine = world.engine();
+    bool saving = true;
+    const bool reloadable = config.use_v15 && listener.data && listener.data->packs && listener.data->experiment().empty();
     const auto menu_for = [&](std::uint8_t level) {
         return view::operator_menu(bundle, world.difficulty(), config.player_rules, true,
             {.effects = true, .spawnpoint = true,
@@ -100,7 +103,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
              .player_data = true, .storage = true, .entity_data = true, .advancements = true,
              .loot = listener.data && listener.data->game && !listener.data->game->reward_tables.empty(), .locate = true, .teams = true,
              .criteria = true, .minecart_improvements = listener.data && listener.data->experiment() == "minecart_improvements", .dialogs = true, .waypoints = true,
-             .transfer = true, .administration = true, .operations = true, .permission = level});
+             .transfer = true, .administration = true, .operations = true, .packs = reloadable, .permission = level});
     };
     const auto menu = menu_for(4);
     Sessions::Config options{
@@ -175,6 +178,15 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         return true;
     };
     options.template_file = [&world](std::string_view name) { return world.template_file(name); };
+    if (reloadable) {
+        options.pack_catalogue = server::pack_names(config.packs);
+        options.reload = [&](const auto& names, auto ticket, const auto& prepare) -> storage::Status {
+            if (!saving) return std::unexpected("Reload needs a checkpoint.");
+            auto status = world.reload(names, ticket, prepare);
+            if (!status) std::cerr << "Data pack reload failed. " << status.error() << '\n';
+            return status;
+        };
+    }
     Sessions sessions(bundle, std::move(options), world.commands());
     sessions.restore(world.session_state());
     const auto publish_listing = [&] {
@@ -196,12 +208,14 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     };
     // A fault while the server stops ends the program: nobody asked it to run on.
     bool stopping = false;
+    Console console(read_console ? STDIN_FILENO : -1, std::move(console_input));
     const auto simulate = [&](auto&& run) {
         try {
             return run();
         } catch (const std::exception&) {
             if (!world.fault()) throw;
-            throw SimulationFault(*world.fault(), config.contain_faults && !config.world.empty() && !stopping && !server.stop_requested());
+            throw SimulationFault(*world.fault(), config.contain_faults && !config.world.empty() && !stopping && !server.stop_requested(),
+                                  console.unread());
         }
     };
     const auto advance = [&] {
@@ -219,9 +233,8 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     server.start();
     const auto& bound = server.endpoints().front();
     std::cout << "Serving " << bundle.id << (config.offline ? " strict offline at " : " strict online at ") << bound.address << ":" << bound.port
-              << " tick " << engine.time() << std::endl;
+              << " tick " << world.engine().time() << std::endl;
     bool delayed_save = false;
-    bool saving = true;
     std::set<net::ConnId> delayed_replies;
     const auto save_names = [&] {
         if (const auto status = access->save_names(); !status) std::cerr << status.error() << '\n';
@@ -230,7 +243,6 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         world.save(sessions.next_ticket(), World::SavePoint::checkpoint, sessions.forced_chunk_saves());
         save_names();
     };
-    Console console(read_console ? STDIN_FILENO : -1);
     TickControl control;
     using Notice = Sessions::TickNotice;
     const auto notify = [&](Notice notice) {
@@ -247,7 +259,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         switch (command.kind) {
         case ConsoleCommand::stop: return false;
         case ConsoleCommand::query:
-            std::cout << "Tick " << engine.time() << ", players " << sessions.size();
+            std::cout << "Tick " << world.engine().time() << ", players " << sessions.size();
             if (report_clock) {
                 const auto state = control.sprinting() ? "sprinting" : control.frozen() ? "frozen" : "running";
                 const auto stats = times.report();
@@ -261,7 +273,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
             std::cout << "Seed: [" << world.seed() << "]" << std::endl;
             break;
         case ConsoleCommand::game_time:
-            std::cout << "The time is " << engine.time() % INT32_MAX << std::endl;
+            std::cout << "The time is " << world.engine().time() % INT32_MAX << std::endl;
             break;
         case ConsoleCommand::freeze:
         case ConsoleCommand::unfreeze:
@@ -286,7 +298,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
                 notify(Notice::state);
                 sprint_work = {};
                 sprint_ticks = 0;
-                std::cout << "Sprinting from tick " << engine.time() << std::endl;
+                std::cout << "Sprinting from tick " << world.engine().time() << std::endl;
             } else {
                 std::cout << "Invalid sprint duration" << std::endl;
             }
@@ -294,7 +306,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         case ConsoleCommand::cancel_sprint:
             if (control.cancel_sprint()) {
                 notify(Notice::state);
-                std::cout << "Sprint stopped at tick " << engine.time() << std::endl;
+                std::cout << "Sprint stopped at tick " << world.engine().time() << std::endl;
             } else std::cout << "No sprint in progress" << std::endl;
             break;
         case ConsoleCommand::rate:
@@ -316,7 +328,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
                 std::cout << "Save deferred until the next completed tick" << std::endl;
             } else {
                 checkpoint();
-                std::cout << "Saved at tick " << engine.time() << std::endl;
+                std::cout << "Saved at tick " << world.engine().time() << std::endl;
             }
             break;
         case ConsoleCommand::admin:
@@ -408,16 +420,15 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         }
         return true;
     };
-    std::optional<ConsoleCommand> deferred;
     const auto poll_console = [&] {
         // A short batch of controls can replace or cancel a request before
         // the first step. Keep a single nonblocking read and cap work even
         // with a regular file as input. Save and stop retain their own turns.
         for (int i = 0; i < 16; ++i) {
-            const auto command = deferred ? std::exchange(deferred, std::nullopt) : console.next(i == 0);
+            const auto command = console.next(i == 0);
             if (!command) break;
             if (i && !command->clock()) {
-                deferred = command;
+                console.defer(*command);
                 break;
             }
             if (!handle(*command)) return false;
@@ -483,9 +494,13 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         const auto work_start = Clock::now();
         next = next_tick(next, work_start, control.period());
         // An extended freeze can accumulate many prefixes. Leave room for
-        // a final batch and let the bounded inbox apply backpressure until
-        // the next real advance. Never advance merely to free queue space.
-        if (!prepared && !backlogged && world.pending_commands() < World::command_capacity / 2) take();
+        // a final batch and refuse what players do until the next real
+        // advance. Never advance merely to free queue space. Operators must
+        // still reach the clock, or nothing ever frees it. A clock that runs
+        // makes room in this very turn, so its input can wait for the next.
+        const bool full = world.pending_commands() >= World::command_capacity / 2;
+        sessions.strain(full && control.frozen());
+        if (!prepared && (!full || control.frozen())) take();
         const auto now = Sessions::Clock::now();
         if (sessions.size()) active = now;
         const bool run = control.should_run(world.pending_commands() || config.pause_seconds <= 0 ||
@@ -499,10 +514,10 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
                 for (const auto id : delayed_replies)
                     sessions.control_reply(id, view::command_feedback::translated("commands.save.success"), *out);
                 delayed_replies.clear();
-                std::cout << "Saved at tick " << engine.time() << std::endl;
+                std::cout << "Saved at tick " << world.engine().time() << std::endl;
             } else if (saving) world.save_if_due(sessions.next_ticket(), sessions.forced_chunk_saves());
             // Commands find offline players by this file, also after a crash.
-            if (engine.time() % config.autosave == 0) save_names();
+            if (world.engine().time() % config.autosave == 0) save_names();
         } else if (control.frozen()) {
             sessions.prepare_frozen();
             if (world.can_tick_frozen_players()) sessions.prepare_frozen_players(world.read_engine());
@@ -511,6 +526,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         }
         backlogged = !run && world.pending_commands() >= World::command_capacity / 2;
         sessions.publish(world.read_engine(), *out);
+        sessions.apply_pack_request(*out);
         // Publishing can retire a player. Sample after both phases, even while paused.
         publish_listing();
         out->flush();
@@ -524,12 +540,12 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
             const bool stepping = control.frozen() && control.remaining();
             const auto done = control.completed();
             if (stepping) notify(Notice::none);
-            if (done == TickControl::Done::step) std::cout << "Stepped to tick " << engine.time() << std::endl;
+            if (done == TickControl::Done::step) std::cout << "Stepped to tick " << world.engine().time() << std::endl;
             if (done == TickControl::Done::sprint) {
                 notify(Notice::state);
                 out->flush();
                 const auto average = duration<double, std::milli>(sprint_work).count() / sprint_ticks;
-                std::cout << "Sprint complete at tick " << engine.time() << ", ticks " << sprint_ticks
+                std::cout << "Sprint complete at tick " << world.engine().time() << ", ticks " << sprint_ticks
                           << ", average ms " << average << std::endl;
             }
         }
@@ -541,15 +557,18 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     stopping = true;
     server.stop();
     if (backlogged) advance();
+    sessions.strain(false);
     take();
     if (sessions.size() || inbox.pending()) throw std::logic_error("undrained play sessions after shutdown");
     publish_listing();
     // One more tick records what still waits, also the time that the border
     // moved during a pause or a freeze without players.
     if (world.pending_commands() || sessions.border_waits()) advance();
+    // Those that found no room follow in ticks of their own.
+    while (sessions.departures_wait()) advance();
     world.save(sessions.next_ticket(), World::SavePoint::shutdown, sessions.forced_chunk_saves());
     save_names();
-    std::cout << "Stopped at tick " << engine.time() << std::endl;
+    std::cout << "Stopped at tick " << world.engine().time() << std::endl;
 }
 
 } // namespace circuit::app

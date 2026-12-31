@@ -107,6 +107,7 @@ StructureBirth StructureProgram::settle(const contracts::VersionBundle& bundle, 
         }
         if (admitted(*plan)) return true;
         if (reason.empty()) reason = "no room for the origins of its structures";
+        if (stage && !proposal(pos, *stage)) return false;
         // The neighbours keep their records as they are.
         plan->origins.clear();
         plan->adjustments.clear();
@@ -119,6 +120,8 @@ StructureBirth StructureProgram::settle(const contracts::VersionBundle& bundle, 
     if (auto plan = stage ? resume(pos, *stage, existing) : column(pos, existing); taken(plan)) return told(std::move(*plan));
     if (!stage)
         if (auto plan = column_apart(pos, existing); taken(plan)) return told(std::move(*plan));
+    if (stage && !proposal(pos, *stage))
+        throw std::runtime_error("cannot discard unfinished column: " + reason);
     StructureBirth plain;
     if (stage) plain.index = stage->structures();
     if (!admitted(plain)) throw std::runtime_error(reason);

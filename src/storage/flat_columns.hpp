@@ -71,7 +71,8 @@ public:
                                bool store_residents = false, std::vector<std::uint64_t>* orders = nullptr) const;
     Status restore(gameplay::LevelDump& level, const std::vector<gameplay::LevelDump::Chunk>& records,
                    ColumnIndex& owners, const LeafOverlay* leaves = nullptr,
-                   GeneratedOrders* orders = nullptr, const StructureCells* structures = nullptr) const;
+                   GeneratedOrders* orders = nullptr, const StructureCells* structures = nullptr,
+                   const std::atomic<bool>* stop = nullptr) const;
 
 private:
     struct Platform {

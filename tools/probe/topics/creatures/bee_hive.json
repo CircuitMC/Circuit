@@ -1,0 +1,367 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What a bee keeps in its nest and brings out again",
+  "families": [
+    "V21"
+  ],
+  "needs": [
+    "console"
+  ],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false
+  },
+  "ask": [],
+  "cases": [
+    {
+      "name": "plain",
+      "requires": [],
+      "setup": [
+        "?kill @e[type=!player]",
+        "?setblock 0 -60 0 air",
+        "time set 18000",
+        "setblock 0 -60 0 bee_nest[facing=north]",
+        "summon bee 0.5 -59.4 -0.3 {Tags:[\"b\"],HasNectar:1b,hive_pos:[I;0,-60,0],PersistenceRequired:1b,Age:0}"
+      ],
+      "advance": 60,
+      "ask": [
+        "execute if entity @e[type=bee]",
+        "data get block 0 -60 0",
+        "time set 1000",
+        "setblock 0 -60 0 air destroy",
+        "execute as @e[type=bee] run data get entity @s CustomName",
+        "execute as @e[type=bee] run data get entity @s CustomNameVisible",
+        "execute as @e[type=bee] run data get entity @s active_effects",
+        "execute as @e[type=bee] run data get entity @s Tags",
+        "execute as @e[type=bee] run data get entity @s attributes",
+        "execute as @e[type=bee] run data get entity @s"
+      ]
+    },
+    {
+      "name": "named",
+      "requires": [],
+      "setup": [
+        "?kill @e[type=!player]",
+        "?setblock 0 -60 0 air",
+        "time set 18000",
+        "setblock 0 -60 0 bee_nest[facing=north]",
+        "summon bee 0.5 -59.4 -0.3 {Tags:[\"b\"],HasNectar:1b,hive_pos:[I;0,-60,0],PersistenceRequired:1b,CustomName:${text:Buzz}}"
+      ],
+      "advance": 60,
+      "ask": [
+        "execute if entity @e[type=bee]",
+        "data get block 0 -60 0",
+        "time set 1000",
+        "setblock 0 -60 0 air destroy",
+        "execute as @e[type=bee] run data get entity @s CustomName",
+        "execute as @e[type=bee] run data get entity @s CustomNameVisible",
+        "execute as @e[type=bee] run data get entity @s active_effects",
+        "execute as @e[type=bee] run data get entity @s Tags",
+        "execute as @e[type=bee] run data get entity @s attributes",
+        "execute as @e[type=bee] run data get entity @s"
+      ]
+    },
+    {
+      "name": "named and visible",
+      "requires": [],
+      "setup": [
+        "?kill @e[type=!player]",
+        "?setblock 0 -60 0 air",
+        "time set 18000",
+        "setblock 0 -60 0 bee_nest[facing=north]",
+        "summon bee 0.5 -59.4 -0.3 {Tags:[\"b\"],HasNectar:1b,hive_pos:[I;0,-60,0],PersistenceRequired:1b,CustomName:${text:Buzz},CustomNameVisible:1b}"
+      ],
+      "advance": 60,
+      "ask": [
+        "execute if entity @e[type=bee]",
+        "data get block 0 -60 0",
+        "time set 1000",
+        "setblock 0 -60 0 air destroy",
+        "execute as @e[type=bee] run data get entity @s CustomName",
+        "execute as @e[type=bee] run data get entity @s CustomNameVisible",
+        "execute as @e[type=bee] run data get entity @s active_effects",
+        "execute as @e[type=bee] run data get entity @s Tags",
+        "execute as @e[type=bee] run data get entity @s attributes",
+        "execute as @e[type=bee] run data get entity @s"
+      ]
+    },
+    {
+      "name": "effects",
+      "requires": [],
+      "setup": [
+        "?kill @e[type=!player]",
+        "?setblock 0 -60 0 air",
+        "time set 18000",
+        "setblock 0 -60 0 bee_nest[facing=north]",
+        "summon bee 0.5 -59.4 -0.3 {Tags:[\"b\"],HasNectar:1b,hive_pos:[I;0,-60,0],PersistenceRequired:1b,active_effects:[{id:\"minecraft:regeneration\",amplifier:1b,duration:4000,show_particles:0b}]}"
+      ],
+      "advance": 60,
+      "ask": [
+        "execute if entity @e[type=bee]",
+        "data get block 0 -60 0",
+        "time set 1000",
+        "setblock 0 -60 0 air destroy",
+        "execute as @e[type=bee] run data get entity @s CustomName",
+        "execute as @e[type=bee] run data get entity @s CustomNameVisible",
+        "execute as @e[type=bee] run data get entity @s active_effects",
+        "execute as @e[type=bee] run data get entity @s Tags",
+        "execute as @e[type=bee] run data get entity @s attributes",
+        "execute as @e[type=bee] run data get entity @s"
+      ]
+    },
+    {
+      "name": "on fire",
+      "requires": [],
+      "setup": [
+        "?kill @e[type=!player]",
+        "?setblock 0 -60 0 air",
+        "time set 18000",
+        "setblock 0 -60 0 bee_nest[facing=north]",
+        "summon bee 0.5 -59.4 -0.3 {Tags:[\"b\"],HasNectar:1b,hive_pos:[I;0,-60,0],PersistenceRequired:1b,Fire:200s}"
+      ],
+      "advance": 60,
+      "ask": [
+        "execute if entity @e[type=bee]",
+        "data get block 0 -60 0",
+        "time set 1000",
+        "setblock 0 -60 0 air destroy",
+        "execute as @e[type=bee] run data get entity @s CustomName",
+        "execute as @e[type=bee] run data get entity @s CustomNameVisible",
+        "execute as @e[type=bee] run data get entity @s active_effects",
+        "execute as @e[type=bee] run data get entity @s Tags",
+        "execute as @e[type=bee] run data get entity @s attributes",
+        "execute as @e[type=bee] run data get entity @s"
+      ]
+    },
+    {
+      "name": "frozen",
+      "requires": [],
+      "setup": [
+        "?kill @e[type=!player]",
+        "?setblock 0 -60 0 air",
+        "time set 18000",
+        "setblock 0 -60 0 bee_nest[facing=north]",
+        "summon bee 0.5 -59.4 -0.3 {Tags:[\"b\"],HasNectar:1b,hive_pos:[I;0,-60,0],PersistenceRequired:1b,TicksFrozen:100}"
+      ],
+      "advance": 60,
+      "ask": [
+        "execute if entity @e[type=bee]",
+        "data get block 0 -60 0",
+        "time set 1000",
+        "setblock 0 -60 0 air destroy",
+        "execute as @e[type=bee] run data get entity @s CustomName",
+        "execute as @e[type=bee] run data get entity @s CustomNameVisible",
+        "execute as @e[type=bee] run data get entity @s active_effects",
+        "execute as @e[type=bee] run data get entity @s Tags",
+        "execute as @e[type=bee] run data get entity @s attributes",
+        "execute as @e[type=bee] run data get entity @s"
+      ]
+    },
+    {
+      "name": "glowing",
+      "requires": [],
+      "setup": [
+        "?kill @e[type=!player]",
+        "?setblock 0 -60 0 air",
+        "time set 18000",
+        "setblock 0 -60 0 bee_nest[facing=north]",
+        "summon bee 0.5 -59.4 -0.3 {Tags:[\"b\"],HasNectar:1b,hive_pos:[I;0,-60,0],PersistenceRequired:1b,Glowing:1b}"
+      ],
+      "advance": 60,
+      "ask": [
+        "execute if entity @e[type=bee]",
+        "data get block 0 -60 0",
+        "time set 1000",
+        "setblock 0 -60 0 air destroy",
+        "execute as @e[type=bee] run data get entity @s CustomName",
+        "execute as @e[type=bee] run data get entity @s CustomNameVisible",
+        "execute as @e[type=bee] run data get entity @s active_effects",
+        "execute as @e[type=bee] run data get entity @s Tags",
+        "execute as @e[type=bee] run data get entity @s attributes",
+        "execute as @e[type=bee] run data get entity @s"
+      ]
+    },
+    {
+      "name": "absorption",
+      "requires": [],
+      "setup": [
+        "?kill @e[type=!player]",
+        "?setblock 0 -60 0 air",
+        "time set 18000",
+        "setblock 0 -60 0 bee_nest[facing=north]",
+        "summon bee 0.5 -59.4 -0.3 {Tags:[\"b\"],HasNectar:1b,hive_pos:[I;0,-60,0],PersistenceRequired:1b,AbsorptionAmount:2f,attributes:[{id:\"minecraft:max_absorption\",base:4d}]}"
+      ],
+      "advance": 60,
+      "ask": [
+        "execute if entity @e[type=bee]",
+        "data get block 0 -60 0",
+        "time set 1000",
+        "setblock 0 -60 0 air destroy",
+        "execute as @e[type=bee] run data get entity @s CustomName",
+        "execute as @e[type=bee] run data get entity @s CustomNameVisible",
+        "execute as @e[type=bee] run data get entity @s active_effects",
+        "execute as @e[type=bee] run data get entity @s Tags",
+        "execute as @e[type=bee] run data get entity @s attributes",
+        "execute as @e[type=bee] run data get entity @s"
+      ]
+    },
+    {
+      "name": "scaled",
+      "requires": [],
+      "setup": [
+        "?kill @e[type=!player]",
+        "?setblock 0 -60 0 air",
+        "time set 18000",
+        "setblock 0 -60 0 bee_nest[facing=north]",
+        "summon bee 0.5 -59.4 -0.3 {Tags:[\"b\"],HasNectar:1b,hive_pos:[I;0,-60,0],PersistenceRequired:1b,attributes:[{id:\"minecraft:scale\",base:2d}]}"
+      ],
+      "advance": 60,
+      "ask": [
+        "execute if entity @e[type=bee]",
+        "data get block 0 -60 0",
+        "time set 1000",
+        "setblock 0 -60 0 air destroy",
+        "execute as @e[type=bee] run data get entity @s CustomName",
+        "execute as @e[type=bee] run data get entity @s CustomNameVisible",
+        "execute as @e[type=bee] run data get entity @s active_effects",
+        "execute as @e[type=bee] run data get entity @s Tags",
+        "execute as @e[type=bee] run data get entity @s attributes",
+        "execute as @e[type=bee] run data get entity @s"
+      ]
+    },
+    {
+      "name": "released: plain",
+      "requires": [],
+      "setup": [
+        "?kill @e[type=!player]",
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -60 -1 air",
+        "time set 1000",
+        "setblock 0 -60 0 bee_nest[facing=north]{bees:[{entity_data:{id:\"minecraft:bee\",Tags:[\"b\"],Age:0},min_ticks_in_hive:5,ticks_in_hive:0}]}"
+      ],
+      "advance": 30,
+      "ask": [
+        "data get block 0 -60 0 bees",
+        "execute as @e[type=bee] run data get entity @s CustomName",
+        "execute as @e[type=bee] run data get entity @s CustomNameVisible",
+        "execute as @e[type=bee] run data get entity @s active_effects",
+        "execute as @e[type=bee] run data get entity @s Tags",
+        "execute as @e[type=bee] run data get entity @s attributes",
+        "execute as @e[type=bee] run data get entity @s TicksFrozen",
+        "execute as @e[type=bee] run data get entity @s Glowing",
+        "execute as @e[type=bee] run data get entity @s AbsorptionAmount",
+        "execute as @e[type=bee] run data get entity @s PersistenceRequired"
+      ]
+    },
+    {
+      "name": "released: named",
+      "requires": [],
+      "setup": [
+        "?kill @e[type=!player]",
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -60 -1 air",
+        "time set 1000",
+        "setblock 0 -60 0 bee_nest[facing=north]{bees:[{entity_data:{id:\"minecraft:bee\",Tags:[\"b\"],CustomName:${text:Buzz},CustomNameVisible:1b},min_ticks_in_hive:5,ticks_in_hive:0}]}"
+      ],
+      "advance": 30,
+      "ask": [
+        "data get block 0 -60 0 bees",
+        "execute as @e[type=bee] run data get entity @s CustomName",
+        "execute as @e[type=bee] run data get entity @s CustomNameVisible",
+        "execute as @e[type=bee] run data get entity @s active_effects",
+        "execute as @e[type=bee] run data get entity @s Tags",
+        "execute as @e[type=bee] run data get entity @s attributes",
+        "execute as @e[type=bee] run data get entity @s TicksFrozen",
+        "execute as @e[type=bee] run data get entity @s Glowing",
+        "execute as @e[type=bee] run data get entity @s AbsorptionAmount",
+        "execute as @e[type=bee] run data get entity @s PersistenceRequired"
+      ]
+    },
+    {
+      "name": "released: effects",
+      "requires": [],
+      "setup": [
+        "?kill @e[type=!player]",
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -60 -1 air",
+        "time set 1000",
+        "setblock 0 -60 0 bee_nest[facing=north]{bees:[{entity_data:{id:\"minecraft:bee\",Tags:[\"b\"],active_effects:[{id:\"minecraft:regeneration\",amplifier:1b,duration:4000,show_particles:0b}]},min_ticks_in_hive:5,ticks_in_hive:0}]}"
+      ],
+      "advance": 30,
+      "ask": [
+        "data get block 0 -60 0 bees",
+        "execute as @e[type=bee] run data get entity @s CustomName",
+        "execute as @e[type=bee] run data get entity @s CustomNameVisible",
+        "execute as @e[type=bee] run data get entity @s active_effects",
+        "execute as @e[type=bee] run data get entity @s Tags",
+        "execute as @e[type=bee] run data get entity @s attributes",
+        "execute as @e[type=bee] run data get entity @s TicksFrozen",
+        "execute as @e[type=bee] run data get entity @s Glowing",
+        "execute as @e[type=bee] run data get entity @s AbsorptionAmount",
+        "execute as @e[type=bee] run data get entity @s PersistenceRequired"
+      ]
+    },
+    {
+      "name": "released: frozen and glowing",
+      "requires": [],
+      "setup": [
+        "?kill @e[type=!player]",
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -60 -1 air",
+        "time set 1000",
+        "setblock 0 -60 0 bee_nest[facing=north]{bees:[{entity_data:{id:\"minecraft:bee\",Tags:[\"b\"],TicksFrozen:100,Glowing:1b},min_ticks_in_hive:5,ticks_in_hive:0}]}"
+      ],
+      "advance": 30,
+      "ask": [
+        "data get block 0 -60 0 bees",
+        "execute as @e[type=bee] run data get entity @s CustomName",
+        "execute as @e[type=bee] run data get entity @s CustomNameVisible",
+        "execute as @e[type=bee] run data get entity @s active_effects",
+        "execute as @e[type=bee] run data get entity @s Tags",
+        "execute as @e[type=bee] run data get entity @s attributes",
+        "execute as @e[type=bee] run data get entity @s TicksFrozen",
+        "execute as @e[type=bee] run data get entity @s Glowing",
+        "execute as @e[type=bee] run data get entity @s AbsorptionAmount",
+        "execute as @e[type=bee] run data get entity @s PersistenceRequired"
+      ]
+    },
+    {
+      "name": "released: absorption",
+      "requires": [],
+      "setup": [
+        "?kill @e[type=!player]",
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -60 -1 air",
+        "time set 1000",
+        "setblock 0 -60 0 bee_nest[facing=north]{bees:[{entity_data:{id:\"minecraft:bee\",Tags:[\"b\"],AbsorptionAmount:2f,attributes:[{id:\"minecraft:max_absorption\",base:4d}]},min_ticks_in_hive:5,ticks_in_hive:0}]}"
+      ],
+      "advance": 30,
+      "ask": [
+        "data get block 0 -60 0 bees",
+        "execute as @e[type=bee] run data get entity @s CustomName",
+        "execute as @e[type=bee] run data get entity @s CustomNameVisible",
+        "execute as @e[type=bee] run data get entity @s active_effects",
+        "execute as @e[type=bee] run data get entity @s Tags",
+        "execute as @e[type=bee] run data get entity @s attributes",
+        "execute as @e[type=bee] run data get entity @s TicksFrozen",
+        "execute as @e[type=bee] run data get entity @s Glowing",
+        "execute as @e[type=bee] run data get entity @s AbsorptionAmount",
+        "execute as @e[type=bee] run data get entity @s PersistenceRequired"
+      ]
+    }
+  ]
+}

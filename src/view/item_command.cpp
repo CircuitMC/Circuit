@@ -138,7 +138,7 @@ std::expected<Quantity, CommandError> read_item(std::string_view text, std::size
 
 std::expected<Replacement, CommandError> parse(std::string_view text, Fields args, bool modern,
                                                const protocol::ContentTables& tables, const server::Wire* wire,
-                                               bool allow_blocks, bool allow_target) {
+                                               bool allow_blocks, bool allow_target, bool modifiers = false) {
     const auto at = [&](std::size_t index) -> std::size_t {
         return index < args.size() ? args[index].data() - text.data() : text.size();
     };
@@ -150,7 +150,8 @@ std::expected<Replacement, CommandError> parse(std::string_view text, Fields arg
         return std::unexpected(CommandError{translated("slot.unknown", strings({args[index]})),
                                             at(index) + args[index].size()});
     };
-    if (args.size() <= 1 || args[1] != "replace") return unexpected(1);
+    const bool modify = modifiers && args.size() > 1 && args[1] == "modify";
+    if (args.size() <= 1 || (!modify && args[1] != "replace")) return unexpected(1);
     if (args.size() <= 2) return unexpected(2);
     const bool block = allow_target && args[2] == "block";
     if (!block && args[2] != "entity") return unexpected(2);
@@ -168,6 +169,11 @@ std::expected<Replacement, CommandError> parse(std::string_view text, Fields arg
     // the original text when producing parse diagnostics.
     args = args.subspan(index + 1);
     if (args.empty()) return unexpected(0);
+    if (modify) {
+        if (block && !allow_blocks) return unexpected(0);
+        request.modifier = text.substr(at(0));
+        return request;
+    }
     if (args[0] == "from") {
         if (allow_blocks && args.size() > 1 && args[1] == "block") {
             if (args.size() <= 5) return unexpected(args.size());
@@ -291,7 +297,7 @@ std::optional<Replacement> replacement_line(std::string_view line, Fields args, 
                                             bool read_container, bool write_container) {
     const auto* tables = protocol::ContentTables::for_protocol(wire.protocol());
     if (!tables) return {};
-    auto parsed = parse(line, args, wire.protocol() == 772, *tables, &wire, read_container, write_container);
+    auto parsed = parse(line, args, wire.protocol() == 772, *tables, &wire, read_container, write_container, true);
     if (!parsed) return {};
     return std::move(*parsed);
 }
@@ -313,10 +319,13 @@ std::optional<InventoryLine> inventory_line(std::string_view line, const server:
     return {};
 }
 
-void Sessions::replace_slot(const Player& player, std::uint8_t slot, const ItemStack& stack) {
+void Sessions::replace_slot(const Player& player, std::uint8_t slot, const ItemStack& stack, std::optional<SlotRead> read) {
     const bool extra = slot >= extra_equipment_first;
     const bool ender = slot >= ender_first && slot < ender_first + ender_slots;
-    const auto admission = commands_.admit(SetPlayerSlot{player.key(), slot, stack, extra, ender}, player.dimension).value();
+    const bool guarded = bundle_.rules->id == portal_rules;
+    if (!guarded) read.reset();
+    const auto admission = commands_.admit(SetPlayerSlot{player.key(), slot, stack, extra, ender, guarded, std::move(read)},
+                                           player.dimension).value();
     actions_.emplace(admission, Action{.id = player.id, .replace_slot = slot});
     if (extra) {
         auto& client = clients_.at(player.id);
@@ -364,7 +373,7 @@ void Sessions::clear_command(Player& sender, std::string_view text, Fields args,
     struct Change {
         net::ConnId id;
         std::uint8_t index;
-        ItemStack stack;
+        ItemStack stack, old;
     };
     std::vector<Change> changes;
     std::vector<net::ConnId> selected;
@@ -401,7 +410,7 @@ void Sessions::clear_command(Player& sender, std::string_view text, Fields args,
             const auto take = std::min<int>(remaining, stack.count);
             auto next = stack.count == take ? ItemStack{} : stack;
             if (!next.empty()) next.count -= take;
-            changes.push_back({id, index, std::move(next)});
+            changes.push_back({id, index, std::move(next), stack});
             total += take;
             remaining -= take;
             if (!remaining) break;
@@ -438,7 +447,14 @@ void Sessions::clear_command(Player& sender, std::string_view text, Fields args,
         return;
     }
     const auto start = commands_.next_admission();
-    for (const auto& change : changes) replace_slot(players_.at(change.id), change.index, change.stack);
+    for (auto& change : changes) {
+        const auto& player = players_.at(change.id);
+        std::optional<SlotRead> read;
+        // Without room in the log for the old stack the player only has to live.
+        if (reserve_payload(change.old.components.value_bytes()))
+            read = SlotRead{player.key(), change.index, std::move(change.old)};
+        replace_slot(player, change.index, change.stack, std::move(read));
+    }
     PlayerNotice notice{start, commands_.next_admission() - 1, sender.id, std::move(reply), PlayerNotice::Kind::clear};
     notice.results = std::move(selected);
     player_notices_.push_back(std::move(notice));
@@ -715,6 +731,7 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
     // the same slot occurs on both sides.
     auto& stack = request->stack;
     std::optional<ResolveLoot> opens;
+    std::optional<SlotRead> read;
     if (!request->block.empty()) {
         const auto slot = request->origin.number;
         auto copied = server::resolve_container_slot(request->block, slot, context, commands_, false);
@@ -731,6 +748,8 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
         const auto* value = request->origin.read(*inv, source->held);
         if (!value) return fail({numeric_arguments("commands.item.source.no_such_slot", {id}, modern)});
         stack = *value;
+        if (bundle_.rules->id == portal_rules)
+            read = SlotRead{source->key(), *request->origin.index(source->held), stack.empty() ? ItemStack{} : stack};
     }
     if (!request->source.empty() || !request->block.empty()) {
         if (stack.empty()) stack = {};
@@ -755,7 +774,7 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
         arguments.push(item_label(stack, modern, tables_, wire));
         auto reply = wire_.system_chat(translated("commands.item.block.set.success", std::move(arguments)));
         const auto first = commands_.next_admission();
-        const InsertItem write{pos, static_cast<std::uint8_t>(slot), stack, true};
+        const InsertItem write{pos, static_cast<std::uint8_t>(slot), stack, true, read};
         if (opens && opens->pos != pos) {
             // The source read and the destination assignment are one
             // admission group. A same-chest write opens its own source.
@@ -765,7 +784,7 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
                 return unavailable("Cannot queue the container change.");
             commands_ = std::move(staged);
         } else {
-            if (!reserve_payload(bytes)) return unavailable("Command queue is full.");
+            if (!reserve_payload(bytes, read ? 2 : 1)) return unavailable("Command queue is full.");
             if (!commands_.admit(write, sender.dimension)) return unavailable("Cannot queue the container change.");
         }
         player_notices_.push_back({first, commands_.next_admission() - 1, sender.id, std::move(reply), PlayerNotice::Kind::item});
@@ -788,7 +807,7 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
         arguments.push(wrapped(Tag::int_(slot.number)));
         return fail({translated("commands.item.target.no_changed.known_item", std::move(arguments))});
     }
-    if (!commands_.can_admit(targets.size() + opens.has_value()) || !reserve_payload(bytes, targets.size()))
+    if (!commands_.can_admit(targets.size() + opens.has_value()) || !reserve_payload(bytes, targets.size() * (read ? 2 : 1)))
         return unavailable("Command queue is full.");
     arguments.push(single ? display_name(player(targets.front()), modern) :
                             wrapped(Tag::int_(static_cast<int>(targets.size()))));
@@ -801,7 +820,7 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
     if (opens && !commands_.admit(*opens, sender.dimension)) return unavailable("Cannot open the source inventory.");
     for (const auto key : targets) {
         const auto& target = player(key);
-        replace_slot(target, *slot.index(target.held), stack);
+        replace_slot(target, *slot.index(target.held), stack, read);
     }
     player_notices_.push_back({first, commands_.next_admission() - 1, sender.id,
                                wire_.system_chat(reply), PlayerNotice::Kind::item});

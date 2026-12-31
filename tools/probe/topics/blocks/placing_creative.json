@@ -1,0 +1,88 @@
+{
+ "schema": "circuit-probe-1",
+ "title": "What a click with a block item puts into the world: the same items in creative mode",
+ "families": ["V11"],
+ "needs": ["client"],
+ "requires": ["tick_command"],
+ "minutes": 5,
+ "seed": 0,
+ "samples": 1,
+ "world": {"load": [-16, -16, 31, 31]},
+ "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "random_tick_speed": 0},
+ "defaults": {
+  "tick_rate": 200,
+  "counts": {},
+  "blocks": {
+   "sweet_berries": "sweet_berry_bush",
+   "glow_berries": "cave_vines",
+   "cocoa_beans": "cocoa",
+   "pumpkin_seeds": "pumpkin_stem",
+   "melon_seeds": "melon_stem",
+   "carrot": "carrots",
+   "potato": "potatoes",
+   "torchflower_seeds": "torchflower_crop",
+   "pitcher_pod": "pitcher_crop",
+   "beetroot_seeds": "beetroots",
+   "wheat_seeds": "wheat",
+   "tube_coral": "tube_coral[waterlogged=false]",
+   "tube_coral_fan": "tube_coral_fan[waterlogged=false]",
+   "brain_coral": "brain_coral[waterlogged=false]",
+   "brain_coral_fan": "brain_coral_fan[waterlogged=false]",
+   "bubble_coral": "bubble_coral[waterlogged=false]",
+   "bubble_coral_fan": "bubble_coral_fan[waterlogged=false]",
+   "fire_coral": "fire_coral[waterlogged=false]",
+   "fire_coral_fan": "fire_coral_fan[waterlogged=false]",
+   "horn_coral": "horn_coral[waterlogged=false]",
+   "horn_coral_fan": "horn_coral_fan[waterlogged=false]",
+   "dead_tube_coral": "dead_tube_coral[waterlogged=false]",
+   "dead_tube_coral_fan": "dead_tube_coral_fan[waterlogged=false]",
+   "dead_brain_coral": "dead_brain_coral[waterlogged=false]",
+   "dead_brain_coral_fan": "dead_brain_coral_fan[waterlogged=false]",
+   "dead_bubble_coral": "dead_bubble_coral[waterlogged=false]",
+   "dead_bubble_coral_fan": "dead_bubble_coral_fan[waterlogged=false]",
+   "dead_fire_coral": "dead_fire_coral[waterlogged=false]",
+   "dead_fire_coral_fan": "dead_fire_coral_fan[waterlogged=false]",
+   "dead_horn_coral": "dead_horn_coral[waterlogged=false]",
+   "dead_horn_coral_fan": "dead_horn_coral_fan[waterlogged=false]",
+   "bamboo": "bamboo_sapling"
+  },
+  "items": {
+   "whole blocks": [
+    "oak_leaves", "copper_grate", "brown_mushroom_block", "mushroom_stem", "redstone_ore", "light", "barrier",
+    "structure_void", "spawner", "trial_spawner", "vault", "heavy_core", "dragon_egg", "respawn_anchor", "cauldron",
+    "farmland", "dirt_path", "cobweb", "mangrove_roots", "suspicious_sand"],
+   "their kin": [
+    "spruce_leaves", "birch_leaves", "jungle_leaves", "acacia_leaves", "cherry_leaves", "dark_oak_leaves",
+    "pale_oak_leaves", "mangrove_leaves", "azalea_leaves", "flowering_azalea_leaves", "brain_coral", "bubble_coral",
+    "fire_coral", "horn_coral", "dead_tube_coral", "dead_brain_coral", "dead_bubble_coral", "dead_fire_coral",
+    "dead_horn_coral", "brain_coral_fan", "bubble_coral_fan", "fire_coral_fan", "horn_coral_fan",
+    "dead_brain_coral_fan", "dead_bubble_coral_fan", "dead_fire_coral_fan", "dead_horn_coral_fan",
+    "exposed_copper_grate", "weathered_copper_grate", "oxidized_copper_grate", "waxed_copper_grate",
+    "waxed_exposed_copper_grate", "waxed_weathered_copper_grate", "waxed_oxidized_copper_grate",
+    "small_amethyst_bud", "medium_amethyst_bud", "large_amethyst_bud", "red_mushroom_block",
+    "deepslate_redstone_ore", "suspicious_gravel", "red_mushroom", "beetroot_seeds", "potato", "melon_seeds"],
+   "plants": [
+    "leaf_litter", "cactus_flower", "pale_moss_carpet", "pitcher_plant", "seagrass", "kelp", "lily_pad", "frogspawn",
+    "brown_mushroom", "sugar_cane", "small_dripleaf", "chorus_plant", "chorus_flower", "cactus", "nether_wart",
+    "sweet_berries", "wheat_seeds", "pumpkin_seeds", "carrot", "torchflower_seeds", "pitcher_pod"],
+   "on faces": [
+    "tube_coral_fan", "dead_tube_coral_fan", "amethyst_cluster", "glow_lichen", "vine", "pointed_dripstone",
+    "cocoa_beans", "tube_coral"]
+  },
+  "groups": {
+   "few": [
+    "floor north", "floor in water", "side south", "ceiling north", "in short grass", "on itself"]
+  },
+  "scenes": {
+   "floor north": {"cells": {"0 -1 0": "stone"}, "click": "0 -1 0", "face": "up", "yaw": 180},
+   "ceiling north": {"cells": {"0 1 0": "stone"}, "click": "0 1 0", "face": "down", "yaw": 180, "pitch": -60},
+   "side south": {"cells": {"0 0 -1": "stone"}, "click": "0 0 -1", "face": "south", "yaw": 180, "pitch": 10},
+   "floor in water": {"cells": {"0 -1 0": "stone", "-1 0 0": "oak_fence", "1 0 0": "oak_fence", "0 0 -1": "oak_fence", "0 0 1": "oak_fence", "0 0 0": "water"}, "click": "0 -1 0", "face": "up"},
+   "in short grass": {"cells": {"0 -1 0": "grass_block", "0 0 0": "short_grass"}, "click": "0 0 0", "face": "up"},
+   "on itself": {"cells": {"0 -1 0": "stone", "0 0 0": "$own"}, "click": "0 0 0", "face": "up"}
+  }
+ },
+ "cases": [
+  {"name": "creative", "items": ["whole blocks", "their kin", "plants", "on faces"], "scenes": ["few"], "modes": ["creative"]}
+ ]
+}

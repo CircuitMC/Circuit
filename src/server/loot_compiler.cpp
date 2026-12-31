@@ -15,7 +15,7 @@ namespace {
 using auth::Json;
 namespace loot = gameplay::loot;
 
-// A table outside the deterministic subset; the reason names the part.
+// A table outside the supported subset; the reason names the part.
 struct Refused {
     std::string reason;
 };
@@ -40,6 +40,8 @@ public:
         // Rolls draw from the table's random sequence (random_sequence.hpp).
         if (const auto* sequence = j.string("random_sequence")) {
             t.sequence = with_namespace(*sequence);
+            if (sequence->starts_with(':') || !protocol::valid_identifier(t.sequence))
+                refuse("invalid random sequence");
             const auto digest = auth::md5(t.sequence);
             for (int half = 0; half < 2; ++half)
                 for (int i = 0; i < 8; ++i) t.sequence_hash[half] = t.sequence_hash[half] << 8 | digest[half * 8 + i];
@@ -121,9 +123,10 @@ private:
     loot::Pool pool(const Json& j) {
         const auto* rolls = j.find("rolls");
         if (!rolls) refuse("pool without rolls");
-        if (const auto* bonus = j.find("bonus_rolls"); bonus && constant(*bonus, "bonus rolls") != 0.0) refuse("bonus rolls");
         loot::Pool p;
-        p.rolls = std::lround(bounded(constant(*rolls, "rolls"), "rolls", 1024));
+        p.rolls = number(*rolls, "rolls");
+        if (p.rolls.kind == loot::Number::Kind::constant) bounded(p.rolls.value, "rolls", 1024);
+        if (const auto* bonus = j.find("bonus_rolls")) p.bonus_rolls = number(*bonus, "bonus rolls");
         for (const auto& e : array(j, "entries")) p.entries.push_back(entry(e));
         p.conditions = conditions(j);
         p.functions = functions(j);
@@ -150,6 +153,20 @@ private:
             for (const auto& c : array(j, "children")) e.children.push_back(entry(c));
         } else {
             refuse(std::format("entry {}", *type));
+        }
+        const auto integer = [&](std::string_view key, int fallback, int min) {
+            const auto* v = j.find(key);
+            if (!v) return fallback;
+            const auto n = v->as_number();
+            if (v->kind() != Json::Kind::number || !(n >= min && n <= 1'000'000) || std::trunc(n) != n)
+                refuse(std::format("invalid entry {}", key));
+            return static_cast<int>(n);
+        };
+        if (e.kind == loot::Entry::Kind::item || e.kind == loot::Entry::Kind::empty) {
+            e.weight = integer("weight", 1, 1);
+            e.quality = integer("quality", 0, -1'000'000);
+        } else if (j.find("weight") || j.find("quality") || !e.functions.empty()) {
+            refuse("weight, quality or functions on a composite");
         }
         return e;
     }
@@ -397,12 +414,14 @@ LootCompilation compile_block_loot(const data::DataPacks& packs, const contracts
         const auto json = Json::parse(it->second);
         if (!json) {
             ++out.refused["invalid JSON"];
+            out.refusals_by_block.emplace(b, "invalid JSON");
             continue;
         }
         try {
             out.tables.emplace(b, compiler.table(*json, "minecraft:" + name));
         } catch (const Refused& r) {
             ++out.refused[r.reason];
+            out.refusals_by_block.emplace(b, r.reason);
         }
     }
     return out;

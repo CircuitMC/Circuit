@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/game_data.hpp>
 #include <set>
+#include "../../src/gameplay/generated_column.hpp"
 #include "../../src/gameplay/boat.hpp"
 #include "../../src/gameplay/wall_mount.hpp"
 #include "../../src/gameplay/village_site.hpp"
@@ -160,6 +161,9 @@ public:
     }
     const gameplay::TemplateHost* template_host() const noexcept override { return o_.template_host_.get(); }
     contracts::editor::TemplateLibrary* templates() noexcept override { return &o_.templates_; }
+    void structure_saved(const std::string& name, contracts::editor::TemplateHandle value) override {
+        o_.block_effects_.structures.push_back({name, std::move(value)});
+    }
     std::string_view biome_at(BlockPos pos) const override {
         return o_.biome_at(dimension(), pos);
     }
@@ -213,6 +217,13 @@ public:
         o_.apply_levels(dimension());
         return chunk_generation(pos).has_value();
     }
+    bool hold_drops(ChunkPos pos) override {
+        if (chunk_generation(pos)) return true;
+        if (!gameplay::detail::boats::hold_column(o_.tickets_, pos, dimension(), o_.time_, o_.bundle_.limits)) return false;
+        lv().last_active = o_.time_;
+        o_.set_column_levels(dimension(), pos, {33, 33}, false);
+        return true;
+    }
     bool hold_pearl(ChunkPos pos) override {
         if (!o_.tickets_.hold_pearl(pos, dimension(), o_.time_, o_.bundle_.limits)) return false;
         lv().last_active = o_.time_;
@@ -233,7 +244,7 @@ public:
         return {*this, o_.interpreter_, o_.game_rules_, o_.day_time_, o_.weather_,
             o_.batch_->weather, o_.difficulty_, o_.default_game_mode_, o_.world_spawn_, o_.scoreboard_, o_.command_store_,
             o_.placement_budget_, o_.store_number_, o_.score_updates_, o_.storage_updates_, o_.placement_updates_,
-            o_.boss_updates_.size(), o_.block_effects_, o_.function_budget_, o_.batch_->poses, o_.batch_->hands};
+            o_.tickets_, [](contracts::DimensionId) {}, o_.bossbars_, o_.boss_updates_, o_.block_effects_, o_.function_budget_, o_.batch_->poses, o_.batch_->hands};
     }
     gameplay::command_cell::Reply run_command_block(BlockPos pos, const contracts::CommandMemory& memory, EntityId vehicle) override {
         return command_program().run(pos, memory, vehicle);
@@ -470,10 +481,11 @@ public:
         const auto it = o_.maps_.find(id);
         return it == o_.maps_.end() ? nullptr : &it->second;
     }
-    std::vector<std::int32_t> map_ids() override {
+    std::vector<std::int32_t> held_maps() override {
         if (phase_ != Phase::commands) throw std::logic_error("oracle: maps outside the command phase");
         std::vector<std::int32_t> ids;
-        for (const auto& [id, m] : o_.maps_) ids.push_back(id);
+        for (const auto& [id, m] : o_.maps_)
+            if (!m.holders.empty()) ids.push_back(id);
         return ids;
     }
     std::int32_t player_pose(contracts::PlayerKey key) const override {
@@ -716,6 +728,7 @@ Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const
         throw std::invalid_argument("oracle: mismatched spatial generator");
     for (const auto level : contracts::level_order) {
         const auto* field = spatial_ ? spatial_->select(level) : nullptr;
+        if (field) field->check_loot(data_.get());
         if (field && field->structures() && field->structures().get() != structure_program(level))
             throw std::invalid_argument("oracle: missing or replaced structure stage");
         if (const auto* pass = structure_program(level); pass &&
@@ -844,8 +857,8 @@ void Oracle::restore(const WorldDump& state) {
     if (!valid_weather(state.weather)) bad("weather");
     weather_ = state.weather;
     sequence_settings_ = state.sequence_settings;
-    // As the last tick computed it, from the day time before it advanced.
-    sky_darken_ = sky_darken(weather_, day_time_ - (game_rule_value(bundle_, game_rules_, "doDaylightCycle") != 0 ? 1 : 0));
+    if (state.darkness && (!extended_players || *state.darkness > 11)) bad("darkness");
+    sky_darken_ = state.darkness.value_or(usual_darkness());
     std::optional<DimensionId> previous;
     std::set<EntityId> entity_ids; // over all levels, present or returning
     for (const auto& l : state.levels) {
@@ -1041,7 +1054,7 @@ void Oracle::restore(const WorldDump& state) {
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(t.dimension)) || !tickets_.restore(t, bundle_.limits)) bad("ticket");
     const auto valid_stack = [](const contracts::ItemStack& s) {
         if (s.item == 0 && s.count == 0 && s.damage == 0 && s.components.empty()) return true;
-        return items::valid(s.item) && s.count >= 1 && s.count <= items::max_stack(s) && items::valid_damage(s);
+        return items::valid(s.item) && s.count >= 1 && s.count <= items::most_held(s) && items::valid_damage(s);
     };
     std::set<contracts::EntityId> customers;
     for (const auto& p : state.players) {
@@ -1221,7 +1234,7 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
     if (!batch_ && time_ == UINT64_MAX) throw std::overflow_error("oracle: time exhausted");
     failed_ = true;
     if (!batch_) start();
-    auto& [weather_rng, poses, ignitions, hands, root, returning, cut_lines] = *batch_;
+    auto& [weather_rng, poses, ignitions, hands, root, returning, strays, cut_lines] = *batch_;
     for (std::size_t i = 0; i < commands.size(); ++i) {
         const auto& c = commands[i];
         ctx_->use_level(c.dimension);
@@ -1248,8 +1261,14 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
         } else if (const auto* move = contracts::get_if<contracts::PlayerTransport>(&c.body)) {
             if (!ctx_->transport_player(*move, c.dimension)) ticket_result = std::unexpected(contracts::ErrorCode::not_usable);
         } else if (gameplay::avatar_input(c.body)) {
+            if (auto stray = gameplay::detail::boats::left_behind(*ctx_, c.body, returning)) strays.push_back(std::move(*stray));
             const auto check = gameplay::detail::check_pearl_return(*ctx_, c.body, next_entity_id_);
             auto parked = gameplay::detail::boats::parking(*ctx_, c.body);
+            if (const auto from = check ? gameplay::departure(*ctx_, c.body) : std::nullopt) {
+                ctx_->use_level(*from);
+                gameplay::depart(*ctx_, contracts::get<contracts::PlayerPresence>(c.body).player);
+                ctx_->use_level(c.dimension);
+            }
             const auto presence = check ? gameplay::apply_avatar(*ctx_, c.body, poses, hands) :
                                           contracts::Result<contracts::PlayerPresence>(std::unexpected(check.error()));
             if (!presence) ticket_result = std::unexpected(presence.error());
@@ -1427,15 +1446,17 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         ++day_time_;
     }
     std::map<DimensionId, std::vector<Entity>> resumed;
+    const auto bring_back = [&](DimensionId host, std::vector<Entity> group) {
+        const auto column = contracts::chunk_of(contracts::block_of(group.front().position));
+        if (!gameplay::detail::boats::hold_root(tickets_, column, host, time_, bundle_.limits))
+            throw std::overflow_error("oracle: no ticket for returning boat");
+        for (auto& body : gameplay::detail::boats::resume_root(std::move(group), next_entity_id_, bundle_))
+            resumed[host].push_back(std::move(body));
+    };
+    for (auto& stray : batch_->strays) bring_back(stray.host, std::move(stray.group));
     for (const auto& [key, host] : batch_->pearl_returns) {
         auto& account = players_.at(key);
-        if (!account.saved_boat.empty()) {
-            const auto column = contracts::chunk_of(contracts::block_of(account.saved_boat.front().position));
-            if (!gameplay::detail::boats::hold_root(tickets_, column, host, time_, bundle_.limits))
-                throw std::overflow_error("oracle: no ticket for returning boat");
-            for (auto& body : gameplay::detail::boats::resume_root(account, host, next_entity_id_))
-                resumed[host].push_back(std::move(body));
-        }
+        if (!account.saved_boat.empty()) bring_back(host, std::exchange(account.saved_boat, {}));
         auto& saved = account.pearls;
         for (const auto& p : saved) {
             if (next_entity_id_ == UINT64_MAX || !gameplay::detail::hold_returning_pearl(tickets_, p, time_, bundle_.limits))
@@ -1465,7 +1486,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
             auto& lv = at(level);
             lv.last_active = time_;
             for (auto& e : queue->second) {
-                gameplay::detail::boats::recheck_root(*ctx_, e);
+                gameplay::detail::boats::seat_returned(*ctx_, e);
                 if (!e.is_vehicle() && e.kind != EntityKind::ender_pearl)
                     gameplay::detail::order_mob(lv.presences, lv.section_occupants(), e, e.position, true);
                 if (!lv.entities.emplace(e.id, e).second) throw std::logic_error("oracle: duplicate pearl");
@@ -1663,7 +1684,7 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
             throw std::runtime_error("unfinished structure column requires its generation stage");
         contracts::Generation generation{};
         Tick resumes{};
-        const Terrain* created{};
+        std::optional<gameplay::GeneratedColumn> created;
         std::optional<gameplay::StructureBirth> structures;
         auto pending_size = lv.pending_bytes;
         if (const auto* pass = structure_program(level); pass && !lv.chunks.contains(c)) {
@@ -1693,6 +1714,7 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
                     stage == lv.pending_structures.end() ? nullptr : &stage->second, existing, partial,
                     [&](const auto& birth) { return room(birth).has_value(); }));
             }
+            gameplay::check_structure_loot(data_.get(), *structures);
             const auto size = room(*structures);
             if (!size) throw std::runtime_error("structure origin budget or ownership");
             pending_size = *size;
@@ -1710,10 +1732,9 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
             for (auto& [id, e] : lv.entities)
                 if (contracts::chunk_of(contracts::block_of(e.position)) == c) e.returns = time_ + gameplay::entity_return;
         } else if (const auto* profile = spatial_ ? spatial_->select(level) : nullptr) {
-            created = profile;
-            Terrain::FluidUpdates updates;
-            const auto cells = profile->column(c, &updates);
-            auto objects = profile->initial_blocks(c, cells);
+            created.emplace(*profile, c, *ctx_);
+            auto& objects = created->objects;
+            const auto& cells = created->cells;
             if (objects.size() > UINT64_MAX - lv.next_block_entity_order)
                 throw std::overflow_error("oracle: exhausted generated block entity order");
             for (auto& [p, box] : objects) {
@@ -1722,7 +1743,7 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
                     throw std::logic_error("oracle: generated block entity collision");
             }
             const auto states = profile->palette();
-            for (const auto& update : updates) {
+            for (const auto& update : created->fluids) {
                 const auto type = update.state.type();
                 const Tick delay = update.delay ? *update.delay : type == BlockType::water ? 5 : level == DimensionId::the_nether &&
                                    bundle_.rules->id == contracts::portal_rules ? 10 : 30;
@@ -1806,7 +1827,7 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
         arriving = {generation, want, levels, 0, resumes, arriving.biomes, arriving.inhabited_time, arriving.structures};
         ++lv.light_version;
         ctx_->record(TraceKind::chunk_loaded, origin, generation.value, static_cast<std::uint64_t>(want), 0);
-        if (created) created->install_entities(*ctx_, c);
+        if (created) Terrain::install_entities(*ctx_, created->residents);
         if (structures) structures->install_residents(*ctx_);
         if (created && native_plains_habitat_) gameplay::animal::first_animals(*ctx_, c, seed_);
     } else if (want == ChunkLevel::unloaded) {
@@ -2284,6 +2305,12 @@ void Oracle::run_block_entities(DimensionId level) {
     }
 }
 
+// As a tick computes it, from the day time before it advances. Commands of
+// blocks and functions run after that and can change what it follows from.
+std::uint8_t Oracle::usual_darkness() const {
+    return sky_darken(weather_, day_time_ - (game_rule_value(bundle_, game_rules_, "doDaylightCycle") != 0 ? 1 : 0));
+}
+
 WorldDump Oracle::dump() const {
     WorldDump d;
     d.time = time_;
@@ -2296,6 +2323,7 @@ WorldDump Oracle::dump() const {
     d.command_storage = StorageSnapshot(command_store_.image());
     d.templates = templates_;
     d.day_time = day_time_;
+    if (sky_darken_ != usual_darkness()) d.darkness = sky_darken_;
     d.difficulty = difficulty_;
     d.command_blocks = command_blocks_;
     d.forced_modes = forced_modes_;

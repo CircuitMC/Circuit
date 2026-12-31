@@ -8,6 +8,8 @@
 #include <optional>
 #include <vector>
 
+namespace circuit::gameplay { class RuleContext; }
+
 namespace circuit::gameplay::animal {
 
 // Immutable for a query. Neither callback may load or generate a column.
@@ -18,6 +20,9 @@ struct GroundView {
     contracts::WorldShape world;
     std::function<bool(contracts::ChunkPos)> available;
     std::function<GroundCell(contracts::BlockPos)> read;
+    // The moving animal's view also reports rough ground to its caller.
+    const RuleContext* context{};
+    bool* rough{};
 };
 
 struct GroundLimits {

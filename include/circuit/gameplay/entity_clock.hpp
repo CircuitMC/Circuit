@@ -12,6 +12,14 @@ inline void save_moving_block(BlockEntity& e, const contracts::VersionBundle& bu
     if (e.kind == BlockType::moving_piston && e.progress && bundle.rules->id == contracts::portal_rules) --e.progress;
 }
 
+// Both a returning column and a player bringing back a vehicle give
+// the actor a new clock. Its old route is timed against the previous one.
+inline void restart_navigation_clock(Entity& e) {
+    e.tick_count = 0;
+    if (e.ground_roam() && !e.set_ground_roam({}))
+        throw std::logic_error("invalid ground route on entity return");
+}
+
 // A real column return recreates the actor with age zero. Checkpoint
 // recovery alone never passes through this transition. In 772 the
 // player reference retains its remaining ticks, whereas the saved age
@@ -20,14 +28,12 @@ inline void save_moving_block(BlockEntity& e, const contracts::VersionBundle& bu
 inline void restart_entity_clock(Entity& e, const contracts::VersionBundle& bundle) {
     auto source = e.animal_attacker();
     const auto age = e.tick_count;
-    e.tick_count = 0;
+    restart_navigation_clock(e);
     e.voice = 0;
     if (e.kind == EntityKind::pig && e.animal().pig.read().boost) {
         auto& ride = e.animal().pig.edit();
         ride.boost = ride.remaining = 0;
     }
-    if (e.ground_roam() && !e.set_ground_roam({}))
-        throw std::logic_error("invalid ground route on entity return");
     // Age and radius persist, but the set of already exposed bodies
     // belongs to the old incarnation of this cloud.
     if (e.kind == EntityKind::area_effect_cloud) e.area_cloud().victims.clear();
@@ -124,6 +130,8 @@ inline void restart_entity_clock(Entity& e, const contracts::VersionBundle& bund
             v.stop_courtship();
             v.stock_day.reset();
             v.panic = v.golem_delay = v.assignment = 0;
+            v.skipped_jobs = 0;
+            v.returning_home = false;
             v.promotion = v.refusal = 0;
         }
         if (e.kind == EntityKind::cat) {

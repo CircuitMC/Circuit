@@ -4,6 +4,11 @@
   "packages": [
     "PL1"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Cooldowns can use the item's name or a shared group across hands.",
+  "sources": [
+    "src/view/instrument_use.cpp",
+    "tests/view/instrument_cases.cpp"
+  ]
 }

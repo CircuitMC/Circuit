@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/fixtures/loot/modifiers-*.tsv, checked by tests/view/item_modifier_cases.cpp",
+  "status": "passing",
+  "description": "Recorded item modifier results and refusals. The horn check accepts a reachable instrument from the tag."
+}

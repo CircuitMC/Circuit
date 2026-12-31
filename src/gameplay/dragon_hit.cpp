@@ -88,7 +88,8 @@ bool damage_dragon(RuleContext& ctx, EntityId target, float amount, bool head, D
         const auto p = entity->position;
         const auto eighths = [](double x) { return static_cast<std::uint32_t>(static_cast<std::int32_t>(x * 8)); };
         auto rng = own_random(*entity);
-        const float pitch = 1.f + (rng.next_float() - rng.next_float()) * .2f;
+        const float first = rng.next_float();
+        const float pitch = 1.f + (first - rng.next_float()) * .2f;
         keep_random(*entity, rng);
         ctx.record(TraceKind::dragon_sound, contracts::block_of(p), d.health <= 0 ? 1 : 0,
                    (std::uint64_t{eighths(p.x)} << 32) | eighths(p.y),

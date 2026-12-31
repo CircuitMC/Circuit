@@ -495,4 +495,32 @@ CIRCUIT_TEST("enderman Anvil preserves carried blocks, wound clocks and anger ac
     }
 }
 
+
+CIRCUIT_TEST("Anvil keeps a fish in the minecart that carries it") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"})
+        for (const auto kind : {EntityKind::cod, EntityKind::salmon, EntityKind::tropical_fish, EntityKind::pufferfish}) {
+            const Items data(version);
+            auto state = pool();
+            const auto fish = fish_in(state, kind).uuid;
+            auto& cart = state.level(DimensionId::overworld).entities.emplace_back(EntityKind::minecart);
+            cart.assign_spawn_id({state.next_entity_id++});
+            cart.uuid = {66, 4};
+            cart.last_tick = state.time;
+            cart.position = {6.5, -53, 2.5};
+            cart.vehicle_ride().edit().seats[0].creature = {1};
+            const storage::Checkpoint c{version, std::string(portal_rules), 0, state, {}};
+            require(storage::decode_checkpoint(storage::encode_checkpoint(c)) == c, "a state the server itself saves");
+            fixture::Directory dir;
+            const auto target = dir.root / "cart";
+            const auto written = anvil::export_world(state, data.bundle, target, fish_output);
+            require(written && written->entities == 2, written ? "two bodies" : written.error());
+            const auto read = anvil::import_world(target, data.bundle, {.entity_namespace = fish_space});
+            require(read.has_value(), read ? "" : read.error());
+            const auto& back = read->state.overworld().entities;
+            const auto hull = std::ranges::find(back, EntityKind::minecart, &Entity::kind);
+            require(back.size() == 2 && hull != back.end(), "both are back");
+            const auto rider = std::ranges::find(back, hull->vehicle_ride().read().seats[0].creature, &Entity::id);
+            require(rider != back.end() && rider->uuid == fish && rider->kind == kind, "the fish still rides");
+        }
+}
 } // namespace

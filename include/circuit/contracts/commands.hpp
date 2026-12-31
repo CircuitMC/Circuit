@@ -20,6 +20,7 @@
 #include <circuit/contracts/errors.hpp>
 #include <circuit/contracts/ids.hpp>
 #include <circuit/contracts/score.hpp>
+#include <circuit/contracts/slot_read.hpp>
 #include <circuit/contracts/text.hpp>
 #include <circuit/contracts/stored_placement.hpp>
 #include <circuit/contracts/bossbar.hpp>
@@ -62,7 +63,7 @@ struct SetBlock {
     CommandRecord program{};
     trial::Record trial{}; // tags 176 and 177, operator placement only
     Brushable treasure{}; // Extended tag 255, no active excavation.
-    apiary::Record hive{}; // Extended tag 292.
+    apiary::Record hive{}; // Extended tag 292, or 324 when a bee has a name or effects.
     HeartRecord heart{}; // Extended tag 297.
     cage_plan::Record plan{}; // Extended tag 305, only with a spawner.
     editor::Record editor{}; // Extended tag 308.
@@ -88,6 +89,8 @@ struct InsertItem {
     ItemStack stack;
     // Tag 89 assigns the slot, including an empty stack. Tag 2 still adds.
     bool replace{};
+    // Tag 316: the player slot that an assigned stack is a copy of.
+    std::optional<SlotRead> read{};
     bool operator==(const InsertItem&) const = default;
 };
 struct SpawnItem {
@@ -697,6 +700,15 @@ inline constexpr std::uint8_t extra_equipment_slots = 2; // body, saddle
 // counts them (minecraft.wiki "Anvil").
 inline constexpr std::size_t max_item_name = 50;
 
+[[nodiscard]] constexpr bool owned_slot(std::uint8_t slot) noexcept {
+    return slot < player_slots || (slot >= ender_first && slot < ender_first + ender_slots) ||
+           (slot >= extra_equipment_first && slot < extra_equipment_first + extra_equipment_slots);
+}
+
+[[nodiscard]] inline bool valid_read(const SlotRead& read) noexcept {
+    return read.player != PlayerKey{} && owned_slot(read.slot) && (!read.stack.empty() || read.stack == ItemStack{});
+}
+
 // A creative player sets a slot of their inventory (an empty stack clears it).
 struct SetPlayerSlot {
     PlayerKey player;
@@ -704,6 +716,10 @@ struct SetPlayerSlot {
     ItemStack stack;
     bool extra{}; // tag 127, body and saddle only
     bool ender{}; // tag 198, personal ender storage only
+    // Tag 315: refused for a dead player, whose stacks already lie on the
+    // ground, and when `read` no longer holds. Ender storage outlives a death.
+    bool guarded{};
+    std::optional<SlotRead> read{};
     bool operator==(const SetPlayerSlot&) const = default;
 };
 
@@ -1724,13 +1740,13 @@ struct Command {
     if (contracts::holds_alternative<PlayerWake>(body) || contracts::holds_alternative<SetPlayerSpawn>(body)) return true;
     if (const auto* mode = contracts::get_if<PlayerMode>(&body)) return mode->adventure || mode->forced;
     if (const auto* key = contracts::get_if<PlayerSneak>(&body)) return !key->held;
-    if (const auto* item = contracts::get_if<InsertItem>(&body)) return item->replace;
+    if (const auto* item = contracts::get_if<InsertItem>(&body)) return item->replace || item->read;
     if (const auto* item = contracts::get_if<SpawnItem>(&body)) return item->command_summon || item->no_gravity;
     if (const auto* set = contracts::get_if<SetBlock>(&body)) return set->command_placement || set->spawner || set->program || set->trial || set->treasure || set->hive || set->heart || set->editor;
     if (const auto* click = contracts::get_if<ContainerClick>(&body)) return click->cart.value || click->bundle_index != -1;
     if (const auto* drop = contracts::get_if<DropItem>(&body)) return drop->bundle_index != -1;
     if (const auto* eat = contracts::get_if<ConsumeItem>(&body)) return eat->resolved;
-    if (const auto* set = contracts::get_if<SetPlayerSlot>(&body)) return set->extra || set->ender;
+    if (const auto* set = contracts::get_if<SetPlayerSlot>(&body)) return set->extra || set->ender || set->guarded || set->read;
     if (const auto* item = contracts::get_if<PlayerUseItem>(&body)) return item->trace_view || item->fish_bucket || item->extra || item->guard;
     if (const auto* use = contracts::get_if<PlayerUse>(&body)) return use->restricted() || use->cart_item != CartItem::standard || use->cooling || use->wear_stream.has_value();
     if (const auto* mine = contracts::get_if<PlayerBreak>(&body)) return mine->wear_stream.has_value();
@@ -1783,9 +1799,10 @@ struct Command {
     if (const auto* hit = contracts::get_if<PlayerHitBlock>(&body)) return level && hit->valid();
     if (const auto* loot = contracts::get_if<ResolveLoot>(&body))
         return level && within_border(loot->pos) && loot->expected_seed != 0;
+    if (const auto* item = contracts::get_if<InsertItem>(&body); item && item->read && !item->replace) return false;
     if (const auto* item = contracts::get_if<InsertItem>(&body); item && item->replace) {
         // One addressed block, even when two halves share a menu.
-        return level && within_border(item->pos) && item->slot < 27 &&
+        return level && within_border(item->pos) && item->slot < 27 && (!item->read || valid_read(*item->read)) &&
                (item->stack.empty() ? item->stack == ItemStack{} : item->stack.count <= max_stack_size);
     }
     if (const auto* give = contracts::get_if<PlayerGive>(&body))
@@ -1864,6 +1881,12 @@ struct Command {
                !item->stack.empty() && item->stack.count <= 64 && !item->stack.damage && item->stack.components.empty() &&
                item->pickup_delay <= 32767 && item->age >= -32768 && item->age <= 32767;
     }
+    if (const auto* set = contracts::get_if<SetPlayerSlot>(&body);
+        set && (set->guarded || set->read) &&
+        (!set->guarded || set->player == PlayerKey{} || (set->extra && set->ender) || !owned_slot(set->slot) ||
+         set->ender != (set->slot >= ender_first && set->slot < ender_first + ender_slots) ||
+         set->extra != (set->slot >= extra_equipment_first) || (set->stack.empty() && set->stack != ItemStack{}) ||
+         (set->read && !valid_read(*set->read)))) return false;
     if (const auto* set = contracts::get_if<SetPlayerSlot>(&body); set && set->ender) {
         return level && !set->extra && set->player != PlayerKey{} && set->slot >= ender_first &&
                set->slot < ender_first + ender_slots && (!set->stack.empty() || set->stack == ItemStack{});
@@ -2215,6 +2238,7 @@ struct Command {
             bundle_id != (fish->name.protocol() == 769 ? "java-1.21.4" : "java-1.21.8")) return false;
     }
     const bool extra_slots = rules == portal_rules && (bundle_id.empty() || bundle_id == "java-1.21.8");
+    if (const auto* set = contracts::get_if<SetPlayerSlot>(&command.body); set && set->guarded && rules != portal_rules) return false;
     if (const auto* set = contracts::get_if<SetPlayerSlot>(&command.body); set && set->extra && !extra_slots) return false;
     if (const auto* set = contracts::get_if<SetPlayerSlot>(&command.body); set && set->ender) {
         if (rules != portal_rules) return false;
@@ -2317,6 +2341,12 @@ public:
         for (const auto& [id, entry] : pending_)
             if (!accept(id, entry.first, entry.second)) return false;
         return true;
+    }
+    // Reads what has been admitted from `first` on, in the same order.
+    template<class Visit>
+    void visit_from(std::uint64_t first, Visit&& visit) const {
+        for (auto it = pending_.lower_bound(first); it != pending_.end(); ++it)
+            visit(it->first, it->second.first, it->second.second);
     }
     std::vector<Command> drain() {
         std::vector<Command> out;

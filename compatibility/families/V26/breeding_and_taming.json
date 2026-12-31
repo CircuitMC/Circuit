@@ -4,7 +4,12 @@
   "packages": [
     "MB2"
   ],
-  "impl": "missing",
+  "impl": "partial",
   "evidence": "none",
-  "note": "Explicit feeding can update growth and love timers for stationary animals. Pairing, offspring, taming and conversions remain unsupported."
+  "note": "Feeding, pairing and owner interactions exist for selected species.",
+  "sources": [
+    "src/gameplay/cow_breeding.cpp",
+    "src/gameplay/mount_court.cpp",
+    "src/gameplay/companions.cpp"
+  ]
 }

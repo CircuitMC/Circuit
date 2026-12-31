@@ -241,6 +241,7 @@ contracts::Result<std::function<void()>> plan_trident(
     t.pitch = arrow_angle(std::hypot(v.x, v.z), v.y);
     const auto dv = a.recent_motion;
     spear.velocity = {v.x + dv.x, v.y + (a.on_ground ? 0 : dv.y), v.z + dv.z};
+    if (!valid_velocity(spear.velocity)) return std::unexpected(ErrorCode::out_of_bounds);
     keep_random(spear, random);
     return [&ctx, action, hand, creative, spear, origin = a.position] {
         const auto id = ctx.spawn_entity(spear);

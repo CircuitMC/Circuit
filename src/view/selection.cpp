@@ -4,6 +4,7 @@
 #include "command_feedback.hpp"
 #include "data_command.hpp"
 #include "message_text.hpp"
+#include "named_message.hpp"
 #include "player_label.hpp"
 #include "operation_feedback.hpp"
 #include "../server/command_reader.hpp"
@@ -113,6 +114,29 @@ std::vector<contracts::PlayerKey> Sessions::audience(const Player& sender, std::
 std::expected<std::optional<Tag>, server::CommandFailure> Sessions::named_message(const Player& sender, std::string_view text,
                                                                                 std::size_t start) const {
     const bool modern = bundle_.protocol == 772;
+    return expand_message(text, start, tables_, [&](std::string_view token, const server::selector::Selector& parsed)
+            -> std::optional<std::vector<Tag>> {
+        const auto found = selected(sender, token, parsed);
+        if (!found) return {};
+        std::vector<Tag> names;
+        for (const auto& who : *found) {
+            std::optional<Tag> name;
+            if (!who.id.value) {
+                const auto player = online_.find({who.uuid.high, who.uuid.low});
+                if (player != online_.end()) name = display_name(players_.at(player->second), modern);
+            } else if (const auto entity = selecting_->entity(who.dimension, who.id)) {
+                name = data_entity_name(*entity, tables_);
+                if (name && scores_) name = entity_label(&scores_->board(), {who.uuid.high, who.uuid.low}, std::move(*name));
+            }
+            if (!name) return {};
+            names.push_back(std::move(*name));
+        }
+        return names;
+    });
+}
+
+std::expected<std::optional<Tag>, server::CommandFailure>
+expand_message(std::string_view text, std::size_t start, const protocol::ContentTables& tables, const MessageNames& resolve) {
     const auto body = text.substr(start);
     std::vector<Tag> pieces;
     std::string_view prefix;
@@ -125,7 +149,7 @@ std::expected<std::optional<Tag>, server::CommandFailure> Sessions::named_messag
             continue;
         }
         std::size_t size{};
-        const auto parsed = server::selector::read(body.substr(at), tables_, size);
+        const auto parsed = server::selector::read(body.substr(at), tables, size);
         if (!parsed) {
             const auto& fault = parsed.error();
             server::CommandFailure failure{fault.key, {}, fault.whole ? 0 : start + at + fault.offset};
@@ -133,22 +157,13 @@ std::expected<std::optional<Tag>, server::CommandFailure> Sessions::named_messag
             if (!fault.expected.empty()) failure.arguments.emplace_back(fault.expected);
             return std::unexpected(std::move(failure));
         }
-        const auto found = selected(sender, body.substr(at, size), *parsed);
+        auto found = resolve(body.substr(at, size), *parsed);
         if (!found) return std::unexpected(server::CommandFailure{"command.unknown.argument", {}, start + at});
         if (!any) prefix = body.substr(0, at);
         else if (at > cursor) pieces.push_back(Tag::string(std::string(body.substr(cursor, at - cursor))));
         any = true;
         std::vector<Tag> names;
-        for (const auto& who : *found) {
-            std::optional<Tag> name;
-            if (!who.id.value) {
-                const auto player = online_.find({who.uuid.high, who.uuid.low});
-                if (player != online_.end()) name = display_name(players_.at(player->second), modern);
-            } else if (const auto entity = selecting_->entity(who.dimension, who.id)) {
-                name = data_entity_name(*entity, tables_);
-                if (name && scores_) name = entity_label(&scores_->board(), {who.uuid.high, who.uuid.low}, std::move(*name));
-            }
-            if (!name) return std::unexpected(server::CommandFailure{"command.unknown.argument", {}, start + at});
+        for (auto& name : *found) {
             if (!names.empty()) {
                 auto separator = Tag::compound();
                 separator.set("color", Tag::string("gray"));
@@ -156,11 +171,11 @@ std::expected<std::optional<Tag>, server::CommandFailure> Sessions::named_messag
                 names.push_back(std::move(separator));
             }
             protocol::Writer encoded;
-            protocol::nbt::write_network(encoded, *name);
+            protocol::nbt::write_network(encoded, name);
             bytes += encoded.size();
             if (bytes > protocol::FrameLimits{}.max_frame / 2)
                 return std::unexpected(server::CommandFailure{"Message too large.", {}, {}});
-            names.push_back(std::move(*name));
+            names.push_back(std::move(name));
         }
         if (names.empty()) pieces.push_back(Tag::string(""));
         else if (names.size() == 1) pieces.push_back(std::move(names.front()));

@@ -9,5 +9,10 @@
   "cases": [
     "collision/block_entities"
   ],
-  "note": "Block entities of blocks without rules of their own keep their saved data through checkpoints and Anvil interchange; one a player places starts empty and is written out as the official defaults of its type (every block's checked); nothing interprets the data, and clients do not receive it"
+  "note": "Block entities retain typed state, including sign text, container items and campfire contents. Client reporting depends on the type.",
+  "sources": [
+    "src/server/sign_data.cpp",
+    "src/view/campfire_data.cpp",
+    "tests/view/container_data_cases.cpp"
+  ]
 }

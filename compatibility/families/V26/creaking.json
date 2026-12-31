@@ -4,7 +4,11 @@
   "packages": [
     "MB3"
   ],
-  "impl": "missing",
+  "impl": "partial",
   "evidence": "none",
-  "note": "Present in both releases"
+  "note": "Creakings and pale oak hearts have linked behavior in both releases.",
+  "sources": [
+    "src/gameplay/creaking.cpp",
+    "src/gameplay/pale_heart.cpp"
+  ]
 }

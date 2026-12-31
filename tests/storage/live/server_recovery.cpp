@@ -7,6 +7,7 @@
 #include "../../support/check.hpp"
 #include "../../support/density_pack.hpp"
 #include "../../support/spatial_jigsaw.hpp"
+#include "../../support/structure_fixture.hpp"
 #include "../../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/codec.hpp>
@@ -620,9 +621,13 @@ CIRCUIT_TEST("scheduled saves use current columns and counters across manual sav
                     if (t == 29) w.commands().admit(place(second, blocks::redstone_block())).value();
                     w.advance();
                     w.save_if_due(1100 + t, true);
+                    w.finish_check(); // each save may become the fallback
                     if (t == 20) require(fs.read_file(manifest).value() == initial, "not before the first deadline");
                     if (t == 21) require(fs.read_file(manifest).value() != initial, "exact first cut");
-                    if (t == 32) w.save(1132);
+                    if (t == 32) {
+                        w.save(1132);
+                        w.finish_check();
+                    }
                     if (t == 33) w.commands().admit(place(first, blocks::air())).value();
                 }
                 expected = w.engine().dump();
@@ -1004,9 +1009,11 @@ CIRCUIT_TEST("layer metadata is bounded and cannot silently replace a legacy flo
 }
 
 CIRCUIT_TEST("the saved force-load selection is independent in each dimension and never replaces the live journal") {
-    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool clean : {false, true}) {
+    // Without local commands, operators from the access lists do the same.
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool clean : {false, true}) for (bool local : {false, true}) {
         Temp temp;
-        auto c = app::parse_config("allow-local-commands=true\nonline-mode=false\ngame-rule.spawnChunkRadius=0\nlog-sync-ticks=1\n");
+        auto c = app::parse_config("online-mode=false\ngame-rule.spawnChunkRadius=0\nlog-sync-ticks=1\n");
+        c.allow_local_commands = local;
         c.version = game;
         c.set("entity-namespace", ns);
         c.set("player-rules", "v15");
@@ -1190,9 +1197,12 @@ CIRCUIT_TEST("a fixed biome survives recovery, journal-only terrain, a second sa
         }
         const auto target = temp.path / "export";
         {
-            World existing(c, data, World::Open::existing);
+            // Both directories as a shell completes them, with a separator.
+            auto completed = c;
+            completed.world /= "";
+            World existing(completed, data, World::Open::existing);
             require(existing.flat_biome() == c.flat_biome, "second checkpoint");
-            existing.export_to(target);
+            existing.export_to(target / "");
         }
         changed.world = temp.path / "refused";
         bool refused = false;
@@ -1201,6 +1211,7 @@ CIRCUIT_TEST("a fixed biome survives recovery, journal-only terrain, a second sa
         bare.world = temp.path / "import";
         const auto report = app::import_from(bare, data, target, false);
         require(report.flat_layers == c.flat_layers && report.flat_biome == c.flat_biome, "read the exported generator");
+        require(report.level_name == c.world.filename().string(), "the level has the name of its directory");
         World reader(bare, data, World::Open::existing);
         require(reader.flat_biome() == c.flat_biome, "imported without explicit configuration");
     }
@@ -1804,8 +1815,11 @@ CIRCUIT_TEST("Anvil forced chunks seed the clean stop selection and its fallback
             played.commands().admit(RemoveTicket{1000}).value();
             played.commands().admit(ticket(1001, {1, 0}, 0)).value();
             played.advance();
+            // The first becomes the fallback once both were read back.
             played.save(1002, World::SavePoint::checkpoint, false);
+            played.finish_check();
             played.save(1002, World::SavePoint::shutdown, false);
+            played.finish_check();
         }
         // A repeated final command restores the imported selection on 1.21.4.
         // The preceding checkpoint on 1.21.8 already has the replacement.
@@ -2063,6 +2077,50 @@ CIRCUIT_TEST("structure prefix replay retains disabled overrides and rejects inv
         require(encoded.size() > prefix.size() && std::ranges::equal(prefix, std::span(encoded).first(prefix.size())) &&
                 !recovered.inputs.empty(), "old modes keep both their original bytes and a journal tail");
     }
+}
+
+void retained_work(bool structures) {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        test::jigsaw::spatial(pack, bundle);
+        auto c = app::parse_config(std::string("entity-namespace=") + ns +
+            "\nplayer-rules=v15\nlevel-type=lab:hollow\nlevel-seed=543209\ngame-rule.spawnChunkRadius=0\n"
+            "omit-pristine-columns=false\nlog-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
+        c.generate_structures = structures;
+        c.version = game;
+        c.world = tmp.path;
+        const auto data = app::load_world_data(c);
+        { World w(c, *data, World::Open::play); }
+        storage::PosixFilesystem fs;
+        constexpr ChunkPos pos{2, 1};
+        using namespace structure_fixture;
+        auto root = unfinished(bundle, pos);
+        root.set("structures", index(pos, false));
+        root.set("Status", Tag::string("minecraft:initialize_light"));
+        root.set("fluid_ticks", Tag::list(TagType::compound)).push(Tag::compound());
+        const auto original = PendingStructureColumn::read(bundle, level, pos, bytes(root)).value();
+        {
+            storage::WorldDirectory dir(fs, c.world, game, std::string(portal_rules), c.entity_namespace);
+            auto saved = dir.recover().value().value().checkpoint;
+            saved.state.level(level).pending_structures.emplace(pos, original);
+            dir.checkpoint_columns(std::move(saved)).value();
+        }
+        const auto manifest = fs.read_file(c.world / "manifest").value();
+        require(refuses_start([&] { World w(c, *data, World::Open::prepare); }), "cannot resume the saved tick");
+        World read(c, *data, World::Open::existing);
+        require(read.engine().dump().overworld().pending_structures.at(pos) == original &&
+                fs.read_file(c.world / "manifest").value() == manifest, "conversion still sees the original work");
+    }
+}
+
+CIRCUIT_TEST("live structure activation refuses retained queues before the first ticket") {
+    retained_work(true);
+}
+
+CIRCUIT_TEST("live activation without a structure program refuses pending columns") {
+    retained_work(false);
 }
 
 CIRCUIT_TEST("spatial structure origins cross saves and Anvil before their first live activation") {
@@ -3286,9 +3344,11 @@ CIRCUIT_TEST("spatial spline terrain preserves an edited seam when later columns
                     state_at(snapshot, {4096, 149, 0}).is_air(), "adjacent reference column after restart");
             require(state_at(snapshot, west) == blocks::glass(), "regeneration preserves earlier changes");
             w.save(1102);
+            w.finish_check();
             require(terrain_files(c) == 2, "the fallback holds the loaded version while the current column sleeps");
             w.advance();
             w.save(1102);
+            w.finish_check();
             require(terrain_files(c) == 1, "only the modified column needs a file after checkpoint rotation");
         }
     }
@@ -3921,6 +3981,7 @@ CIRCUIT_TEST("uniform and weighted grove counts bind both the pack and a shared 
                 w.commands().admit(AddTicket{1201, chunk_of(root), 0, TicketType::unknown, 33}).value();
                 w.advance();
                 w.save(1202);
+                w.finish_check();
                 require(!state_at(w.engine().dump(), root).is_air() && terrain_files(c) == 2,
                         "the fallback retains the loaded copy of the changed column");
                 storage::PosixFilesystem fs;
@@ -3934,6 +3995,7 @@ CIRCUIT_TEST("uniform and weighted grove counts bind both the pack and a shared 
                     }), "both generations store the glass and neither stores the unedited source");
                 }
                 w.save(1202);
+                w.finish_check();
                 require(terrain_files(c) == 1, "identical checkpoints share the single modified body");
             }
             World reopened(c, World::Open::play);
@@ -4097,9 +4159,11 @@ CIRCUIT_TEST("a seeded blob pack keeps one edited column and never reuses a fanc
             w.advance();
             require(w.engine().block(level, edge) == blocks::glass(), "reloading the branch keeps the edited block");
             w.save(1003);
+            w.finish_check();
             require(terrain_files(c) == 2, "the fallback still owns the previous lifecycle of the edited branch");
             w.advance();
             w.save(1003);
+            w.finish_check();
             require(terrain_files(c) == 1, "after rotation only the edited branch occupies a column file");
         }
         damage_latest_generation(c.world);
@@ -4294,11 +4358,13 @@ CIRCUIT_TEST("Anvil tree packs retain an edited crown and grow its missing neigh
             require(state_at(state, root) == BlockState::registered(registry::block(log).default_state) &&
                     state_at(state, limb) == blocks::glass(), "new roots respect old edits");
             w.save(1102);
+            w.finish_check();
             // The fallback generation still references the sleeping copy
             // of the edited column, alongside its newly loaded revision.
             require(terrain_files(bare) == 2, "retain the previous and current edited column revisions");
             w.advance();
             w.save(1102);
+            w.finish_check();
             require(terrain_files(bare) == 1, "after rotation only the active edited crown needs a payload");
         }
         World w(bare, World::Open::existing);

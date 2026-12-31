@@ -3,16 +3,24 @@
 #include "engine_under_test.hpp"
 #include <format>
 #include <iostream>
+#include <vector>
 
 namespace circuit::test {
+
+// A diagnostic oracle-only run already has its reference executor.
+inline std::vector<SelectedEngine> harness_engines() {
+    std::vector<SelectedEngine> engines{selected_engine()};
+    if (engines.front().name != "oracle") engines.push_back({"oracle", oracle::oracle_engine_factory()});
+    return engines;
+}
 
 // One matrix entry. Capture the inputs at the selected engine factory, not
 // from the case name. A fixture can be rejected before it reaches the engine.
 // Keep the run alive for all uses of its factory, including restores.
 class EngineRun {
 public:
-    runtime::EngineFactory factory() & {
-        return [this, selected = selected_engine()](const contracts::VersionBundle& bundle, std::uint64_t seed,
+    runtime::EngineFactory factory(SelectedEngine selected = selected_engine()) & {
+        return [this, selected = std::move(selected)](const contracts::VersionBundle& bundle, std::uint64_t seed,
                                                    const runtime::EngineOptions& options, const gameplay::WorldDump* state) {
             auto engine = selected.make(bundle, seed, options, state);
             if (!engine) throw std::runtime_error("the selected engine returned no world");

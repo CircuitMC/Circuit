@@ -6,7 +6,12 @@
     "CD1",
     "CD5"
   ],
-  "impl": "missing",
+  "impl": "partial",
   "evidence": "none",
-  "note": "Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with VIEW1. First generation: Circuit's own configuration file; no vanilla files"
+  "note": "Server properties, access lists and administrative commands have live handlers.",
+  "sources": [
+    "src/server/properties.cpp",
+    "src/view/administration.cpp",
+    "tests/view/administration_cases.cpp"
+  ]
 }

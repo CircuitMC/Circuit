@@ -11,7 +11,7 @@ namespace circuit::runtime::detail {
 using namespace contracts;
 gameplay::command_cell::Reply BlockProgramState::run(BlockPos pos, const CommandMemory& memory, EntityId vehicle) {
     if (!interpreter) throw std::logic_error("enabled command block requires the command interpreter");
-    BlockSource source{ctx, pos, rules, board, store, day, effects, work, [this](const Command& cmd) { return apply(cmd); }, vehicle};
+    BlockSource source{ctx, pos, rules, board, bars, tickets, store, day, effects, work, [this](const Command& cmd) { return apply(cmd); }, vehicle};
     return interpreter(source, memory);
 }
 
@@ -20,7 +20,7 @@ void BlockProgramState::run_function(BlockPos spawn, const gameplay::FunctionSch
     CommandMemory memory;
     memory.command = std::string("function ") + (entry.tag ? "#" : "") + entry.id;
     memory.track = false;
-    BlockSource source{ctx, spawn, rules, board, store, day, effects, work, [this](const Command& cmd) { return apply(cmd); }, {}, true};
+    BlockSource source{ctx, spawn, rules, board, bars, tickets, store, day, effects, work, [this](const Command& cmd) { return apply(cmd); }, {}, true};
     (void)interpreter(source, memory);
 }
 
@@ -33,7 +33,7 @@ void BlockProgramState::run_command(const RunCommand& command) {
     CommandMemory memory;
     memory.command = command.text;
     memory.track = false;
-    BlockSource source{ctx, block_of(at), rules, board, store, day, effects, work, [this](const Command& cmd) { return apply(cmd); },
+    BlockSource source{ctx, block_of(at), rules, board, bars, tickets, store, day, effects, work, [this](const Command& cmd) { return apply(cmd); },
                        {}, false, command.player};
     (void)interpreter(source, memory);
 }
@@ -43,7 +43,21 @@ BlockSource::Result BlockProgramState::apply(const Command& command) {
     if (!supports_extension(command, portal_rules, ctx.bundle().id)) return {};
     // Journal admissions fit in a signed long. Scheduled roots follow
     // them and share the same relative order across the HUD streams.
-    const std::uint64_t sequence = (std::uint64_t{1} << 63) + scores.size() + storage.size() + placements.size() + bars;
+    const std::uint64_t sequence = (std::uint64_t{1} << 63) + scores.size() + storage.size() + placements.size() + boss_updates.size();
+    if (const auto* add = contracts::get_if<AddTicket>(&body)) {
+        if (!tickets.add(*add, command.dimension, ctx.now(), ctx.bundle().limits)) return {};
+        tickets_changed(command.dimension);
+        return {true, 1};
+    }
+    if (const auto* remove = contracts::get_if<RemoveTicket>(&body)) {
+        if (!tickets.remove(remove->ticket)) return {};
+        tickets_changed(command.dimension);
+        return {true, 1};
+    }
+    if (const auto* bar = contracts::get_if<BossMutation>(&body)) {
+        const auto& entry = boss_updates.emplace_back(sequence, *bar, bars.apply(*bar));
+        return {bool(entry.result), 0};
+    }
     if (const auto* score = contracts::get_if<ScoreMutation>(&body)) {
         auto& entry = scores.emplace_back(sequence, *score, board.apply(*score));
         if (entry.result) entry.profiles = gameplay::score_events::labels(ctx, board, *score);

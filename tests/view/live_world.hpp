@@ -53,12 +53,16 @@ struct Live {
     std::string console{}; // what the console was told
     bool operators{true};  // whether everyone has the rights of an operator, from the next restart on
 
-    Live(const char* version, const char* jar, const DensityPack* pack = nullptr)
-        : config(app::parse_config("player-rules=v15\nentity-namespace=6514614b-38ea-4024-b27d-e4754881f540\n"
-                                   "seed=41\ngame-rule.spawnChunkRadius=0\nlog-sync-ticks=1000\n")),
-          packets(version, portal_rules, nullptr, 1) {
+protected:
+    Live(const char* version, app::Config settings) : config(std::move(settings)), packets(version, portal_rules, nullptr, 1) {
         config.version = version;
         config.world = dir.path;
+    }
+
+public:
+    Live(const char* version, const char* jar, const DensityPack* pack = nullptr)
+        : Live(version, app::parse_config("player-rules=v15\nentity-namespace=6514614b-38ea-4024-b27d-e4754881f540\n"
+                                         "seed=41\ngame-rule.spawnChunkRadius=0\nlog-sync-ticks=1000\n")) {
         config.omit_pristine_columns = true;
         config.command_blocks = true;
         if (jar) config.packs.vanilla_jar = jar;
@@ -78,6 +82,9 @@ struct Live {
         options.command_blocks = true;
         options.command_help = menu.help;
         options.console_reply = [this](std::string_view text) { console += std::string(text) + "\n"; };
+        attach(std::move(options));
+    }
+    void attach(view::Sessions::Config options) {
         sessions = std::make_unique<view::Sessions>(config.bundle(), options, world->commands());
         sessions->restore(world->session_state());
         network = std::make_unique<MemoryNetwork>();

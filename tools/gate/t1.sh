@@ -80,8 +80,10 @@ run_scenarios() {
     fi
     work=$CIRCUIT_WORK/t1
     out=$work/out
-    rm -rf "$out"
-    mkdir -p "$out" || return 1
+    if ! rm -rf "$out" || ! mkdir -p "$out"; then
+        gate_record NOT-RUN scenarios 0 "cannot prepare $out"
+        return 1
+    fi
     # A copy, so that a later build cannot replace the server under a running probe.
     server=$work/circuit-server
     if ! cp "$binary/circuit-server" "$server.new" || ! mv "$server.new" "$server"; then
@@ -94,7 +96,10 @@ run_scenarios() {
         if [[ -n ${!given:-} ]]; then
             configs+=(--config "${version//_/.}=${!given}")
         else
-            printf 'game-version=java-%s\nvanilla-server-jar=%s\n' "${version//_/.}" "${!jar}" >"$work/$version.properties"
+            if ! printf 'game-version=java-%s\nvanilla-server-jar=%s\n' "${version//_/.}" "${!jar}" >"$work/$version.properties"; then
+                gate_record NOT-RUN scenarios 0 "cannot write $work/$version.properties"
+                return 1
+            fi
             configs+=(--config "${version//_/.}=$work/$version.properties")
         fi
     done
@@ -114,8 +119,9 @@ run_scenarios() {
     fi
 }
 
+scenarios=0
 if ((${#selection[@]})); then
-    run_scenarios
+    run_scenarios || scenarios=$?
 elif ((${#clients[@]} == 0)); then
     echo "no client scenario named: the gate is the lane check alone"
 fi
@@ -134,3 +140,4 @@ if ((${#clients[@]})); then
 fi
 
 gate_summary "T1 lane step gate in $tree: $(($(gate_now) - started)) s"
+exit $(( $? != 0 || scenarios != 0 ))

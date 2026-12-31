@@ -266,7 +266,7 @@
     {
       "id": "BL4",
       "title": "Tools, attached plants, placement, loot corrections",
-      "content": "Tool uses on blocks; chorus, moss and nylium; the block items Circuit does not place as the official servers do (about 170); coral; flower pots; crops in darkness; loot of modeled blocks; doTileDrops; component reads in recipes, smithing and anvils; collision offsets.",
+      "content": "Tool uses on blocks; chorus, moss and nylium; coral; flower pots; crops in darkness; loot of modeled blocks; doTileDrops; component reads in recipes, smithing and anvils; collision offsets.",
       "size": "L",
       "hard": [],
       "evidence": [

@@ -8,6 +8,7 @@
 #include "../server/access_command.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/protocol/nbt_text.hpp>
+#include <circuit/contracts/replay.hpp>
 #include <circuit/gameplay/campfire.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/gameplay/spawn_eggs.hpp>
@@ -34,6 +35,7 @@
 #include <circuit/gameplay/survival.hpp>
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <stdexcept>
 #include <utility>
 
@@ -57,7 +59,7 @@ bool hidden_command(std::string_view root, bool portal, ChunkProjection projecti
     static constexpr std::string_view operators[]{
         "bossbar", "function", "return", "seed", "difficulty", "forceload", "gamerule", "scoreboard", "team", "time", "weather",
         "spawnpoint", "rotate", "tp", "teleport", "place", "setblock", "fill", "summon", "xp", "experience",
-        "effect", "kill", "playsound", "stopsound", "particle", "say"};
+        "effect", "kill", "playsound", "stopsound", "particle", "say", "reload", "datapack"};
     return std::ranges::contains(previous, root) ||
            (portal && std::ranges::contains(extended, root)) ||
            (portal && projection == ChunkProjection::current && std::ranges::contains(operators, root));
@@ -527,7 +529,9 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         Action action{id};
         action.creative_slot = {slot, stack(item)};
         const auto admission = commands_.next_admission();
-        admit(SetPlayerSlot{p.key(), static_cast<std::uint8_t>(slot), item}, std::move(action));
+        SetPlayerSlot write{p.key(), static_cast<std::uint8_t>(slot), item};
+        write.guarded = bundle_.rules->id == portal_rules;
+        admit(std::move(write), std::move(action));
         if (config_.tool_seed) {
             const auto size = gameplay::items::max_stack(item);
             const auto limit = gameplay::items::max_damage(item);
@@ -649,6 +653,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             return;
         }
         if (edit.valid()) {
+            if (!reserve_payload(edit.command.size())) {
+                out.send(id, wire_.system_chat(protocol::nbt::colored_text("Command queue is full.", "red")));
+                return;
+            }
             Action action{id};
             if (!edit.command.empty()) action.command_edit = edit.command;
             admit(std::move(edit), std::move(action));
@@ -711,7 +719,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         // can still authorize submission while world ticks are frozen.
         if (client.avatar && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
             PlayerSignUpdate update{p.key(), block(text->pos), text->front, text->lines};
-            if (update.valid()) admit(std::move(update), {id});
+            if (update.valid() && reserve_payload(encoded_size(update, p.dimension))) admit(std::move(update), {id});
         }
         return;
     } else if (const auto* use = std::get_if<input::UseOn>(&intent)) {
@@ -768,7 +776,11 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         const auto yaw = client.motion ? client.motion->yaw : p.yaw;
         const auto pitch = client.motion ? client.motion->pitch : p.pitch;
         const auto front = horizontal(yaw);
-        const auto look = pitch < -45 ? Direction::up : pitch > 45 ? Direction::down : front;
+        // The nearest direction to the view: up or down where the view climbs
+        // more than it goes along either horizontal axis.
+        const double turn = yaw * std::numbers::pi / 180, tilt = pitch * std::numbers::pi / 180;
+        const auto along = std::cos(tilt) * std::max(std::abs(std::sin(turn)), std::abs(std::cos(turn)));
+        const auto look = std::abs(std::sin(tilt)) <= along + 1e-7 ? front : tilt < 0 ? Direction::up : Direction::down;
         const auto mask = [](bool a, bool b) { return static_cast<std::uint8_t>((a ? 1 : 0) | (b ? 2 : 0)); };
         PlayerUse command{p.key(), use->hand ? offhand_slot : hand, at, face, front, look, p.sneaking, !creative,
                           mask(true, allowed(beside)), mask(free(at), free(beside)), cursor(use->cursor_x),
@@ -1123,6 +1135,22 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
                 if (stage != request->stage) dug_.push_back({id, at, stage});
                 request.reset();
             }
+        }
+        if (!commands_.can_admit(1)) continue;
+        // The largest pickup reach is just over 1.55 blocks horizontally.
+        // Keep the visible network order when only part of the queue is free.
+        const auto center = block_of({p.position.x, 0, p.position.z});
+        if (const auto nearby = engine.entities_near(level, center, 2)) {
+            using Candidate = std::pair<std::int32_t, const gameplay::Entity*>;
+            std::vector<Candidate> visible;
+            for (const auto* e : *nearby)
+                if (const auto number = view_.network_id(id, {level, e->id})) visible.emplace_back(*number, e);
+            std::ranges::sort(visible, {}, &Candidate::first);
+            for (const auto& [number, e] : visible) {
+                if (!commands_.can_admit(1)) break;
+                if (!taken.contains({level, e->id}) && pickup(id, *e)) taken.emplace(level, e->id);
+            }
+            continue;
         }
         for (auto entity : view_.visible(id)) {
             if (!commands_.can_admit(1)) break;

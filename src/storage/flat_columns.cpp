@@ -926,7 +926,8 @@ bool FlatRows::matches(const LevelDump& column, std::size_t count, std::string* 
 }
 
 Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& records, ColumnIndex& owners,
-                         const LeafOverlay* leaves, GeneratedOrders* orders, const StructureCells* structures) const {
+                         const LeafOverlay* leaves, GeneratedOrders* orders, const StructureCells* structures,
+                         const std::atomic<bool>* stop) const {
     if (structures && (dimension_ != DimensionId::overworld || kind() != Kind::rows || rows_.empty() || leaves))
         return std::unexpected("incompatible structure baseline");
     if (leaves && (dimension_ != DimensionId::overworld || (!grove_ && tree_.empty() && (!terrain_ || !terrain_->has_trees())))) {
@@ -954,6 +955,7 @@ Status FlatRows::restore(LevelDump& level, const std::vector<LevelDump::Chunk>& 
         if (digests_.size() != records.size()) return std::unexpected("incomplete spatial terrain index");
         for (std::size_t i = 0; i < records.size(); ++i) {
             const auto pos = records[i].pos;
+            if (stop && *stop) return std::unexpected("interrupted");
             try {
                 const auto cells = terrain_->column(pos);
                 auto boxes = terrain_->initial_blocks(pos, cells);

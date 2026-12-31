@@ -19,9 +19,11 @@ namespace circuit::app {
 // The simulation thread owns the directory lock, engine and command queue.
 // Startup and shutdown publish column generations. Each tick logs its input before
 // advancing, including empty ticks. Exports replay the log without saving.
+// A helper thread opens each saved generation again like a start would. Only
+// one that opened may replace the last good one and end the log behind it.
 class World {
 public:
-    // The checkpoint decodes, but its state is not valid for the engine.
+    // The checkpoint decodes, but a start cannot use its state.
     struct RefusedCheckpoint : std::invalid_argument {
         using std::invalid_argument::invalid_argument;
     };
@@ -33,8 +35,12 @@ public:
     // An embedded owner may supply data that outlives this world.
     World(const Config& config, const server::ServerData& data, Open mode);
     [[nodiscard]] std::shared_ptr<const server::ServerData> loaded_data() const { return loaded_; }
-    // Like the constructor. If the engine refuses the state of the current
-    // checkpoint, it opens the previous generation and replays the log.
+    // Only between published ticks. A successful reload replaces the engine.
+    using PreparePacks = std::function<storage::Status(std::shared_ptr<const server::ServerData>)>;
+    [[nodiscard]] storage::Status reload(const std::vector<std::string>& selection, std::uint64_t next_ticket,
+                                          const PreparePacks& prepare = {});
+    // Like the constructor. If the state of the current checkpoint is
+    // refused, it opens the last good generation and replays the log.
     [[nodiscard]] static World open(const Config& config, Open mode, const server::ServerData* data = nullptr);
     void start();
     runtime::Engine& engine() { return *engine_; }
@@ -106,11 +112,64 @@ public:
     void save(std::uint64_t next_ticket, SavePoint point = SavePoint::checkpoint, bool save_forced_chunks = true) {
         save(next_ticket, point, ForcedSaves{save_forced_chunks, true, true});
     }
+    // The last finished check of a saved generation, if any. Each is also
+    // reported on the error stream if it failed.
+    [[nodiscard]] const std::optional<storage::GenerationReport>& checked() const noexcept { return checked_; }
+    // Waits for a running check. The serving loop never does.
+    void finish_check();
+    // Answers, when set, whether a check may take the memory of a second world.
+    // For tests; set it only while no check runs.
+    static inline std::function<bool()> room_for_check{};
+    // What a start with these settings demands of a saved generation. The
+    // data has to outlive the check when `loaded` is null.
+    [[nodiscard]] static storage::MakeGenerationCheck generation_check(const Config& config, const server::ServerData& data,
+                                                                       std::shared_ptr<const server::ServerData> loaded = {}) {
+        return generation_check(config, data, std::move(loaded), {}, {});
+    }
     server::anvil::ExportReport export_to(const std::filesystem::path& target,
                                            std::optional<contracts::PlayerKey> local_player = {}) const;
 
 private:
     World(const Config& config, Open mode, const server::ServerData* data, std::string_view refused = {});
+    // Opens a generation that was read already, without a directory.
+    struct Probe {};
+    World(Probe, const Config& config, const server::ServerData& data);
+    // Everything that decides what a spatial terrain is.
+    struct Recipe {
+        std::string preset;
+        std::uint64_t seed{};
+        bool definitions{}, staged{}, cached{};
+        gameplay::ClimateTies ties{};
+        server::GeneratorRevision revision{};
+        bool operator==(const Recipe&) const = default;
+    };
+    [[nodiscard]] std::expected<gameplay::Terrain::Handle, std::string> read_terrain(Recipe recipe);
+    // The immutable generators of a live world. A check that arrives at the
+    // same settings uses them instead of compiling them again.
+    struct Generators {
+        std::uint64_t seed{};
+        Recipe recipe;
+        gameplay::Terrain::Handle terrain;
+        gameplay::StructureSettings structures;
+        gameplay::FlatLayers layers;
+        std::string biome;
+        server::GeneratorRevision revision{};
+        gameplay::StructurePrograms programs;
+        gameplay::WorldGenerator::Handle generator;
+        gameplay::TemplateHost::Handle templates;
+    };
+    [[nodiscard]] std::shared_ptr<const Generators> generators() const;
+    // During a start the world that was read back takes the place of the one
+    // in memory. Set and read only while no check runs.
+    struct Handover {
+        bool wanted{};
+        std::unique_ptr<runtime::Engine> engine;
+    };
+    static storage::MakeGenerationCheck generation_check(const Config& config, const server::ServerData& data,
+                                                         std::shared_ptr<const server::ServerData> loaded,
+                                                         std::shared_ptr<const Generators> shared,
+                                                         std::shared_ptr<Handover> handover);
+    void report_checks();
     enum class FrozenBatch { defer, stage, apply };
     [[nodiscard]] FrozenBatch frozen_batch() const;
     AppliedCommands apply_staged(std::uint64_t next_ticket, bool frozen);
@@ -127,6 +186,7 @@ private:
     std::optional<storage::FlatColumns> column_template() const;
 
     Config config_;
+    const Config launch_; // as given: a restart starts from the same
     const contracts::VersionBundle& bundle_;
     std::shared_ptr<const server::ServerData> loaded_;
     std::optional<gameplay::FlatTree> flat_tree_{};
@@ -149,10 +209,10 @@ private:
     // Shared by every engine of this world, made with the first one.
     mutable gameplay::WorldGenerator::Handle generator_{};
     mutable gameplay::TemplateHost::Handle template_host_{};
-    void keep_templates();
-    void note_saves(const std::vector<contracts::Command>&);
-    // The names of the save buttons pressed since the last tick, by admission.
-    std::map<std::uint64_t, std::string> saves_;
+    void keep_templates(const std::vector<runtime::SavedStructure>&);
+    // Of the last replayed tick. Its files may be missing: they are written
+    // after the tick, and every earlier tick was followed by another one.
+    std::vector<runtime::SavedStructure> replayed_saves_;
     std::string density_preset_;
     gameplay::Terrain::Handle terrain_;
     bool stored_biomes_{};
@@ -181,7 +241,11 @@ private:
     };
     std::optional<Rejected> rejected_;
     std::optional<std::string> fault_;
-    bool fell_back_{};
+    bool fell_back_{}, probe_{};
+    Recipe recipe_; // of terrain_
+    std::shared_ptr<const Generators> shared_;
+    const std::atomic<bool>* interrupt_{};
+    std::optional<storage::GenerationReport> checked_;
 };
 
 [[nodiscard]] std::shared_ptr<const server::ServerData> load_world_data(const Config& config);

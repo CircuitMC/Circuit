@@ -1,7 +1,8 @@
 {
   "defaults": {
     "impl": "missing",
-    "evidence": "none"
+    "evidence": "none",
+    "note": "The simple particle command supports a versioned list of particles without options."
   },
   "classification": [
     [

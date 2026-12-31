@@ -50,6 +50,7 @@
 #include "animal_internal.hpp"
 #include "fall.hpp"
 #include <circuit/gameplay/attributes.hpp>
+#include "ground_walk.hpp"
 #include "internal.hpp"
 #include "statistics.hpp"
 #include "zombie.hpp"
@@ -895,6 +896,7 @@ bool remember(CowActivity& brain, const CowMotion& motion) {
     return remember_waypoint(brain.waypoint_code, motion) && brain.valid_steering(motion.position);
 }
 
+void drift(RuleContext&, Entity&);
 void coast_adult(RuleContext&, Entity&);
 std::expected<CowSteering, CowError>
 pursue(RuleContext&, Entity, std::uint64_t slot, contracts::Tick started, CowSteering, const ArrowTurn&);
@@ -911,6 +913,12 @@ struct MeleeTarget {
     std::uint8_t bane{};
     std::optional<DeathDrops> loot{};
     std::unique_ptr<detail::CreatureDrops> drops{};
+    // The blow on a victim of the sweep, without the reductions.
+    struct Sweep {
+        float amount{};
+        WeaponBonus bonus{};
+    };
+    std::optional<Sweep> sweep{};
 };
 
 using contracts::ErrorCode;
@@ -1087,6 +1095,7 @@ contracts::Result<MeleeGroup> prepare_group(RuleContext& ctx, const PlayerInvent
             auto next = melee_target(*other, attacker, amount, hit::secondary, ctx.bundle(), actor.position,
                                      ctx.data(), bonus);
             if (!next) return std::unexpected(next.error());
+            next->sweep = MeleeTarget::Sweep{amount, bonus};
             victims.push_back(std::move(*next));
         }
     }
@@ -1153,12 +1162,33 @@ contracts::Result<MeleeGroup> prepare_group(RuleContext& ctx, const PlayerInvent
     return MeleeGroup{std::move(victims), applied, drops, blow.bonus.reflected};
 }
 
-void commit_group(RuleContext& ctx, const PlayerInventory& attacker, std::uint64_t admission, const MeleeGroup& group) {
+// An earlier victim can change a later one after the preflight: its death
+// clears a seat, starts gossip and wakes the anger of its kind. Resolve the
+// same blow on the body as it is now, so that the prepared copy does not undo
+// that. The preflight reserved drops for its own outcome, so only an equal
+// outcome is applied.
+bool renew(RuleContext& ctx, const PlayerInventory& attacker, MeleeTarget& v) {
+    if (!v.sweep) return true;
+    const auto* live = ctx.peek_entity(v.event.target);
+    if (!live) return false;
+    auto next = melee_target(*live, attacker, v.sweep->amount, contracts::strike::secondary, ctx.bundle(),
+                             attacker.avatar->position, ctx.data(), v.sweep->bonus);
+    if (!next || next->event.flags != v.event.flags || next->event.after != v.event.after) return false;
+    v.body = std::move(next->body);
+    v.event = next->event;
+    return true;
+}
+
+void commit_group(RuleContext& ctx, const PlayerInventory& attacker, std::uint64_t admission, MeleeGroup& group) {
     namespace hit = contracts::strike;
     const auto& actor = *attacker.avatar;
-    const auto& victims = group.victims;
+    auto& victims = group.victims;
     const bool drops = group.drops;
-    for (const auto& v : victims) {
+    for (auto& v : victims) {
+        if (!renew(ctx, attacker, v)) {
+            v.event.flags = 0;
+            continue;
+        }
         const auto& e = v.event;
         const bool mite = v.body.kind == EntityKind::endermite;
         const bool zombie = v.body.undead_family();
@@ -1314,7 +1344,7 @@ contracts::Result<SweepCommit> sweep_mobs(RuleContext& ctx, const PlayerInventor
     auto group = prepare_group(ctx, attacker, nullptr, area, blow);
     if (!group) return std::unexpected(group.error());
     if (group->victims.empty()) return SweepCommit{};
-    return SweepCommit{[&ctx, &attacker, admission, hits = std::move(*group)] {
+    return SweepCommit{[&ctx, &attacker, admission, hits = std::move(*group)]() mutable {
         commit_group(ctx, attacker, admission, hits);
     }};
 }
@@ -1684,23 +1714,28 @@ bool dry_surface(BlockState state) noexcept {
     return name == "dirt" || name == "grass_block";
 }
 
-GroundView terrain_at(RuleContext& ctx, bool moving = false) {
+// `rough` tells whether something else than air and plain cubes was read: the
+// calibrated walk knows neither its shape nor what it costs.
+GroundView terrain_at(RuleContext& ctx, bool moving = false, bool* rough = nullptr) {
     return {ctx.world(), [&ctx](contracts::ChunkPos p) { return ctx.chunk_generation(p).has_value(); },
-            [&ctx, moving](contracts::BlockPos p) {
+            [&ctx, moving, rough](contracts::BlockPos p) {
                 const auto state = ctx.block(p);
                 if (state.is_unloaded()) return GroundCell::unknown;
                 if (moving && state.is(BlockType::other) && ctx.bundle().rules->id == contracts::portal_rules) {
                     if (const auto block = registry::block_of(state.registry_state())) {
                         const auto name = registry::game_name(*block);
-                        if (name == "sweet_berry_bush" || name == "powder_snow" || name == "cobweb")
+                        if (name == "sweet_berry_bush" || name == "powder_snow" || name == "cobweb") {
+                            if (rough) *rough = true;
                             return GroundCell::open;
+                        }
                     }
                 }
                 if (state.is_air() || (ctx.bundle().rules->id == contracts::portal_rules && detail::is_plate(state.type())))
                     return GroundCell::open;
                 if (dry_surface(state)) return GroundCell::solid;
+                if (rough) *rough = true;
                 return GroundCell::barrier;
-            }};
+            }, moving ? &ctx : nullptr, rough};
 }
 
 std::expected<void, CowError> support_at(const GroundView& terrain, contracts::Vec3 position,
@@ -1724,6 +1759,45 @@ void apply_motion(RuleContext& ctx, Entity& body, const CowMotion& move) {
     }
 }
 
+// Momentum, gravity and water over the real shapes of blocks.
+void drift(RuleContext& ctx, Entity& body) {
+    const auto start = body.position;
+    const auto size = *dimensions(*animal_species(body.kind), 0);
+    const auto water = detail::water_at(ctx, detail::entity_box(body));
+    auto& v = body.velocity;
+    for (auto* part : {&v.x, &v.y, &v.z})
+        if (std::abs(*part) < .003) *part = 0;
+    if (water.inside) {
+        v = {v.x + water.push.x, v.y + water.push.y, v.z + water.push.z};
+        if (water.depth > .4) v.y += .04;
+    }
+    const auto under = contracts::block_of({start.x, start.y - .5000001, start.z});
+    const float drag = body.on_ground && ctx.world().contains_y(under.y) ? .91f * detail::slipperiness(ctx.block(under)) : .91f;
+    contracts::Vec3 moved;
+    const auto step = creature_displacement(std::exchange(body.contact.drag, CreatureDrag::none), v);
+    body.on_ground = detail::move_entity(ctx, body.position, v, step, size.width, size.height, &body, &moved);
+    if (body.on_ground || water.inside) body.fall_distance = 0;
+    else if (moved.y < 0) {
+        body.fall_distance = longer_fall(body.fall_distance, static_cast<float>(-moved.y));
+        if (ctx.bundle().rules->falls == contracts::FallDistance::before_landing)
+            body.fall_distance = static_cast<float>(body.fall_distance);
+    }
+    const double gravity = body.animal().no_gravity ? 0. : .08;
+    if (water.inside) {
+        v = {v.x * .8f, v.y * .8f - gravity / 16., v.z * .8f};
+        if (std::abs(step.x - moved.x) > 1.e-7 || std::abs(step.z - moved.z) > 1.e-7) {
+            const auto& p = body.position;
+            if (!detail::in_blocks(ctx, physics::box_at({p.x + step.x, p.y + .6, p.z + step.z}, size.width, size.height))) v.y = .3;
+        }
+    } else v = {v.x * drag, (v.y - gravity) * .98f, v.z * drag};
+    if (body.kind == EntityKind::chicken && !body.on_ground && v.y < 0) v.y *= .6;
+    // Without a known column at its new place it stays where it was.
+    if (contracts::within_border(body.position) && valid_animal_height(body, ctx.bundle(), ctx.world()) &&
+        ctx.chunk_generation(contracts::chunk_of(contracts::block_of(body.position)))) return;
+    body.position = start;
+    v = {};
+}
+
 void coast_adult(RuleContext& ctx, Entity& self) {
     // A missing floor stops a pursuit, not gravity. Unsupported material
     // or an unknown swept column still prevents speculative movement.
@@ -1731,6 +1805,24 @@ void coast_adult(RuleContext& ctx, Entity& self) {
                            {}, {}, self.animal().no_gravity, self.contact.drag};
     const auto move = coast_cow(terrain_at(ctx, true), motion, *animal_species(self.kind));
     if (move) apply_motion(ctx, self, *move);
+    else if (move.error() == NavigationError::unsupported) drift(ctx, self);
+}
+
+float usual_speed(EntityKind kind) noexcept {
+    return kind == EntityKind::cow ? .2f : kind == EntityKind::sheep ? .23f : .25f;
+}
+
+// The walk over whatever is not a plain cube, with the way of the other
+// walkers. Its next cell is kept in the same byte.
+void walk_on_shapes(RuleContext& ctx, Entity& self, contracts::Vec3 goal, float factor, std::uint8_t& waypoint, float& yaw) {
+    const auto size = *dimensions(*animal_species(self.kind), 0);
+    const auto cell = detail::path_anchor(self.position, 1);
+    // The byte only describes a cell at a whole height: in the air and on low
+    // shapes it plans again.
+    (void)detail::steer_ground(ctx, self, {size.width, size.height, usual_speed(self.kind) * factor, 16.},
+                               contracts::block_of(goal), waypoint, yaw, self.velocity);
+    drift(ctx, self);
+    if (detail::path_anchor(self.position, 1) != cell || !CowActivity::valid_waypoint(self.position, waypoint)) waypoint = 0;
 }
 
 std::optional<contracts::Vec3> food_source(RuleContext& ctx, EntityKind kind, contracts::Vec3 feet) {
@@ -1738,15 +1830,12 @@ std::optional<contracts::Vec3> food_source(RuleContext& ctx, EntityKind kind, co
         return !stack.empty() && !stack.damage && stack.components.empty() &&
                detail::breeding_food(kind, stack.item) && stack.count <= items::max_stack(stack);
     };
-    const auto step = food_step_height(*animal_species(kind));
     // Presence order is by key, which also resolves exact distance ties.
     std::optional<contracts::Vec3> nearest;
     double best = 64;
     for (const auto& seen : ctx.presences()) {
-        if (seen.spectator || seen.held > 8 || !contracts::within_border(seen.position) ||
-            seen.position.y != std::floor(seen.position.y)) continue;
+        if (seen.spectator || seen.held > 8 || !contracts::within_border(seen.position)) continue;
         const double dy = seen.position.y - feet.y;
-        if (std::abs(dy) > step) continue;
         const double dx = seen.position.x - feet.x, dz = seen.position.z - feet.z;
         const double distance = dx * dx + dy * dy + dz * dz;
         if (distance > best || (nearest && distance == best)) continue;
@@ -1781,7 +1870,7 @@ bool approach_food(RuleContext& ctx, Entity& self, AnimalPayload& next, bool dec
     const auto species = *animal_species(self.kind);
     // Only an established pursuit may steer in flight. A newly spawned
     // actor or one that lost the target must first find support again.
-    if ((!self.on_ground || feet.y != std::floor(feet.y)) && (!f.active || !food_step_height(species))) {
+    if (!self.on_ground && !f.active) {
         f = {};
         return false;
     }
@@ -1803,15 +1892,19 @@ bool approach_food(RuleContext& ctx, Entity& self, AnimalPayload& next, bool dec
         goal.z = waypoint->z + .5;
     } else return false;
     const auto input = ctx.bundle().protocol == 769 ? WalkingInput::damped : WalkingInput::direct;
-    const auto terrain = terrain_at(ctx, true);
+    bool rough = false;
+    const auto terrain = terrain_at(ctx, true, &rough);
     const CowMotion motion{feet, self.velocity, self.on_ground, next.activity.yaw, waypoint,
                            AnimalMotionEffects::read(self.animal_effects(), self.animal_effect_profile().detached,
                                                      self.contact.frost_modifier ? self.frozen_ticks : 0),
                            self.animal().no_gravity, self.contact.drag};
     const auto move = follow_food(terrain, motion, goal, input, species);
-    if (!move || !has_walking_floor(terrain, move->position, species)) {
-        f = {};
-        return false;
+    if (!move || rough || !has_walking_floor(terrain, move->position, species)) {
+        const float factor = self.kind == EntityKind::cow ? 1.25f : self.kind == EntityKind::pig ? 1.2f :
+                             self.kind == EntityKind::sheep ? 1.1f : 1.f;
+        walk_on_shapes(ctx, self, goal, factor, f.waypoint, next.activity.yaw);
+        f.active = true;
+        return true;
     }
     if (!remember_waypoint(f.waypoint, *move)) {
         f = {};
@@ -1820,6 +1913,53 @@ bool approach_food(RuleContext& ctx, Entity& self, AnimalPayload& next, bool dec
     f.active = true;
     next.activity.yaw = move->yaw;
     apply_motion(ctx, self, *move);
+    return true;
+}
+
+// Courtship where the calibrated walk over plain cubes does not apply. False
+// without a mate, before or now: then the turn is free for something else.
+std::expected<bool, CowError>
+court_on_shapes(RuleContext& ctx, Entity self, std::uint64_t slot, contracts::Tick started, const ArrowTurn& effects) {
+    auto& activity = self.animal().activity;
+    if (self.last_tick <= started) activity.restart();
+    const auto start = self.position;
+    const auto at = contracts::block_of(start);
+    std::vector<const Entity*> others;
+    std::vector<Cow> peers;
+    for (const auto key : ctx.entities_in_cells({at.x - 8, at.y - 5, at.z - 8}, {at.x + 8, at.y + 5, at.z + 8})) {
+        const auto* other = key == self.id ? nullptr : ctx.peek_entity(key);
+        if (!other || other->kind != self.kind || other->returns || other->animal().injury.dead(other->kind) ||
+            other->animal().timers.age || other->animal().timers.in_love <= 0) continue;
+        // As in the calibrated walk, a commanded body is no mate to walk to.
+        if (other->animal().activity.origin != CowOrigin::stationary && !other->animal().activity.walking()) continue;
+        peers.push_back(pose(*other));
+        // The pairing compares distances in the plane.
+        peers.back().position.y = start.y;
+        others.push_back(other);
+    }
+    CowUpdate next{self.animal(), self.own_random};
+    std::optional<Courtship> prior;
+    if (activity.target != entity::Uuid{}) prior = Courtship{activity.target, activity.elapsed};
+    CowTurn turn{evaluate(next.after.activity, slot), ctx.game_rule("doMobLoot") != 0};
+    const auto mate = [&](entity::Uuid id) {
+        const auto found = std::ranges::find(others, id, [](const Entity* e) { return e->uuid; });
+        return found == others.end() ? nullptr : *found;
+    };
+    if (prior)
+        if (const auto* other = mate(prior->target); other && std::abs(other->position.y - start.y) > 1.) turn.evaluate = false;
+    const auto pairing = pair_herd(pose(self), peers, prior, turn);
+    if (!pairing) return std::unexpected(CowError::invalid);
+    next.after.food_follow = {};
+    const auto finished = finish_turn(next, others, *pairing, ctx.data());
+    if (!finished) return std::unexpected(finished.error());
+    auto& brain = next.after.activity;
+    if (!prior && brain.target == entity::Uuid{}) return false;
+    if (const auto* other = mate(brain.target)) {
+        auto waypoint = prior && prior->target == brain.target ? activity.waypoint_code : std::uint8_t{};
+        walk_on_shapes(ctx, self, other->position, 1.f, waypoint, brain.yaw);
+        brain.waypoint_code = waypoint;
+    } else coast_adult(ctx, self);
+    if (const auto done = commit_turn(ctx, self, start, next, effects); !done) return std::unexpected(done.error());
     return true;
 }
 
@@ -1854,6 +1994,9 @@ advance_walking_adult(RuleContext& ctx, Entity self, std::uint64_t slot, contrac
             // records and exhausted identities are never idle turns.
             if (active.error() != CowError::unsupported && active.error() != CowError::unavailable)
                 return std::unexpected(active.error());
+            const auto courted = court_on_shapes(ctx, self, slot, started, effects);
+            if (!courted) return std::unexpected(courted.error());
+            if (*courted) return {};
         }
     }
 
@@ -1898,7 +2041,8 @@ pursue(RuleContext& ctx, Entity self, std::uint64_t slot, contracts::Tick starte
         activity.restart();
         steering.waypoint.reset();
     }
-    const auto terrain = terrain_at(ctx, true);
+    bool rough = false;
+    const auto terrain = terrain_at(ctx, true, &rough);
     const auto species = *animal_species(self.kind);
     if (!has_walking_floor(terrain, self.position, species)) return std::unexpected(CowError::unavailable);
     const auto start = contracts::block_of(self.position);
@@ -1942,6 +2086,8 @@ pursue(RuleContext& ctx, Entity self, std::uint64_t slot, contracts::Tick starte
         return std::unexpected(move.error() == NavigationError::unavailable ? CowError::unavailable : CowError::unsupported);
     }
     if (!move->path || move->path == PathEnd::incomplete) return std::unexpected(CowError::unavailable);
+    // Where plain cubes leave no whole way, the real shapes may.
+    if (persistent && (rough || *move->path == PathEnd::blocked)) return std::unexpected(CowError::unsupported);
     if (*move->path == PathEnd::exhausted ||
         (move->motion.position.y != self.position.y &&
          (!persistent || self.kind != EntityKind::cow || peers.size() != 1 || !peers.front().timers.no_ai)))

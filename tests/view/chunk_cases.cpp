@@ -235,6 +235,7 @@ CIRCUIT_TEST("a chunk sent without its light gets it in the next tick, although 
     // be used.
     struct Dark final : view::recovery::Reads {
         using Reads::Reads;
+        std::optional<runtime::ColumnSnapshot> column_light(ChunkKey key) const override { return column(key); }
         std::optional<runtime::ColumnSnapshot> column(ChunkKey key) const override {
             auto image = Reads::column(key);
             image->light.clear();

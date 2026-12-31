@@ -393,6 +393,20 @@ CIRCUIT_TEST("inventory commands give in portions, count without deleting and cl
     }
 }
 
+CIRCUIT_TEST("item modify in a chain replays the slot read, the new stack and its saved components") {
+    for (auto id : versions) {
+        Machine m(id);
+        m.step({PlayerPresence{alice, {2.5, 7., 3.5}}, PlayerMode{alice, 1}, BindPlayerName{alice, "Alice"}});
+        m.step({m.cell(start, R"(command_block[facing=east]{auto:1b,Command:"item replace entity Alice hotbar.0 with stick"})"),
+                m.cell(link, R"(chain_command_block[facing=east]{auto:1b,Command:'item modify entity Alice hotbar.0 {function:"set_count",count:7}'})"),
+                m.cell(tail, R"(chain_command_block[facing=east]{auto:1b,Command:'item modify entity Alice hotbar.0 {"function":"minecraft:set_custom_data","tag":"{a:1}"}'})")});
+        const auto stack = m.strict->player(alice)->slots[hotbar_first];
+        require(stack.count == 7 && stack.components.value_bytes() > 0, "both modifiers applied in order");
+        m.save();
+        require(m.strict->player(alice)->slots[hotbar_first] == stack, "the modified stack survives recovery");
+    }
+}
+
 CIRCUIT_TEST("a chain copies block contents into personal storage and recovers the exact stack") {
     for (auto id : versions) {
         Machine m(id);

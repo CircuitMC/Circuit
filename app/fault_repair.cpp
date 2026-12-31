@@ -114,8 +114,9 @@ std::expected<std::string, std::string> remove_entity(WorldDump& state, const un
         if (!e.is_vehicle()) continue;
         for (std::size_t i = 0; i < e.vehicle_ride().read().seats.size(); ++i) {
             if (e.vehicle_ride().read().seats[i].creature != id) continue;
-            e.vehicle_ride().edit().seats[i].creature = {};
+            e.vehicle_ride().edit().vacate(i);
             text += "; released from its seat in " + entity_name(e, where);
+            break;
         }
     }
     for (auto& p : state.players)

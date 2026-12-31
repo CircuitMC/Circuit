@@ -8,6 +8,12 @@
     "MB3",
     "MB5"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Creepers and explosive minecarts have their own triggers and explosion handling.",
+  "sources": [
+    "src/gameplay/creeper.cpp",
+    "src/gameplay/cart_explosive.cpp",
+    "tests/sim/blast_cases.cpp"
+  ]
 }

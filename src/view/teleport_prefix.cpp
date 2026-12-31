@@ -13,7 +13,8 @@ bool Sessions::teleport_ready(const Player& p) const {
         c.window || c.dragging || c.digging || c.hit || !c.acknowledgements.empty() || c.pending_hands ||
         c.avatar->use || c.avatar->fruit || c.avatar->respawning || c.avatar->pending_death) return false;
     const auto& old = *c.avatar->previous;
-    return !old.living.dead && !old.awaiting_credits && old.dimension == p.dimension && old.game_mode == p.profile.game_mode &&
+    // Getting up and getting off change more than the player.
+    return !old.living.dead && !old.awaiting_credits && !old.sleeping_at && !old.vehicle.value && old.dimension == p.dimension && old.game_mode == p.profile.game_mode &&
            old.held == p.held && std::fmod(old.yaw, 360.f) == p.yaw && old.pitch == p.pitch;
 }
 
@@ -78,32 +79,43 @@ bool Sessions::teleport_group(std::span<const Command> admitted) const {
     return !tickets && count == actions_.size() && next == commands_.next_admission();
 }
 
+// The world has already moved on. Whatever differs from a plain relocation
+// is left to the publication of the closed tick, which shows the new state.
 void Sessions::commit_teleports(std::span<const Command> admitted, const runtime::CommandPrefix& receipt,
                                 net::Outbox& out) {
+    const auto wrong = [&](const char* what) {
+        const std::logic_error error(what);
+        if (!recover(error, "an early teleport")) throw error;
+    };
     if (admitted.empty() || commands_.size() || !teleport_group(admitted) ||
-        receipt.target != *published_ + 1 || receipt.first_root || receipt.events.size() != admitted.size() ||
-        !receipt.slots.empty() || !receipt.scores.empty() || !receipt.bossbars.empty() ||
-        !receipt.command_storage.empty())
-        throw std::logic_error("unexpected teleport command group");
+        receipt.target != *published_ + 1 || receipt.first_root)
+        return wrong("unexpected teleport command group");
 
-    // A ticket or presence refusal falls back to the normal closed tick.
     // No recipient can see a success before the entire verdict is known.
-    bool accepted = true;
-    for (std::size_t i = 0; i < admitted.size(); ++i) {
-        const auto& e = receipt.events[i];
-        if (e.key != OrderKey{receipt.target, Phase::commands, i, 0} || e.dimension != admitted[i].dimension ||
-            e.pos != BlockPos{} || e.a != admitted[i].admission || e.c ||
+    bool accepted = true, plain = receipt.slots.empty() && receipt.scores.empty() && receipt.bossbars.empty() &&
+                                  receipt.command_storage.empty();
+    std::size_t verdicts{};
+    for (const auto& e : receipt.events) {
+        // A relocation can have consequences, as for a player who slept.
+        if (e.key.seq && verdicts && e.key.tick == receipt.target && e.key.phase == Phase::commands && e.key.root == verdicts - 1) {
+            plain = false;
+            continue;
+        }
+        const auto i = verdicts++;
+        if (i >= admitted.size() || e.key != OrderKey{receipt.target, Phase::commands, i, 0} ||
+            e.dimension != admitted[i].dimension || e.pos != BlockPos{} || e.a != admitted[i].admission || e.c ||
             (e.kind != TraceKind::command_rejected && (e.kind != TraceKind::command_applied || e.b)))
-            throw std::logic_error("invalid teleport verdict");
+            return wrong("invalid teleport verdict");
         accepted &= e.kind == TraceKind::command_applied;
     }
+    if (verdicts != admitted.size()) return wrong("missing teleport verdict");
+    if (!accepted || !plain) return;
     auto& closed = prefix_.emplace();
     closed.target = receipt.target;
     closed.admission = admitted.back().admission;
     closed.roots = admitted.size();
     closed.records = receipt.events.size();
     closed.last = receipt.events.back();
-    if (!accepted) return;
 
     for (const auto& [_, action] : actions_) {
         auto& p = players_.at(action.id);

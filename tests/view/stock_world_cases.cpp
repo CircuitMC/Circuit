@@ -3,6 +3,7 @@
 #include "../../src/server/server_data.hpp"
 #include "../../src/server/world_generator.hpp"
 #include "../support/density_pack.hpp"
+#include "survival_day.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/physics.hpp>
@@ -368,5 +369,20 @@ CIRCUIT_TEST("the amplified preset of 1.21.4 loads with its features and structu
 CIRCUIT_TEST("the amplified preset of 1.21.8 loads with its features and structures") {
     stock("minecraft:amplified", false);
 }
+
+void first_day(bool older) {
+    const auto* version = older ? "java-1.21.4" : "java-1.21.8";
+    const auto* jar = live::jar_of(version);
+    const auto* reports = official_reports(older ? "CIRCUIT_BIOME_REPORTS_1_21_4" : "CIRCUIT_BIOME_REPORTS_1_21_8");
+    if (!jar || !reports) return;
+    live::FirstDay day(version, jar, reports, older ? earlier.root : newer.root);
+    day.harvest();
+    day.workshop();
+    day.meal();
+    day.night();
+    day.reopen();
+}
+
+CIRCUIT_TEST("first survival day through the server loop (1.21.4)") { first_day(true); }
 } // namespace
 } // namespace circuit::test

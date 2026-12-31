@@ -202,7 +202,8 @@ struct Server {
     view::Suggestions offer{-1, -1, {}};
 
     explicit Server(const char* version, std::shared_ptr<const server::ServerData> data = {},
-                    std::shared_ptr<server::access::Book> access = {}, bool hardcore = false)
+                    std::shared_ptr<server::access::Book> access = {}, bool hardcore = false,
+                    std::function<void(view::Sessions::Config&)> setup = {})
         : bundle(**BundleRegistry::select_for_replay(version, portal_rules)),
           sessions(bundle, [&] {
               view::Sessions::Config config{4, 2, 1, 64, 1000, [](const auto&) { return Vec3{0.5, 0, 0.5}; }, 0};
@@ -214,6 +215,7 @@ struct Server {
               all.default_mode = all.give = all.block_source = all.block_target = all.data = all.player_data = true;
               all.storage = all.entity_data = all.advancements = all.loot = all.locate = all.teams = all.criteria = true;
               all.dialogs = all.waypoints = all.transfer = all.administration = all.operations = true;
+              all.packs = bool(setup);
               config.command_help = view::operator_menu(bundle, 2, true, true, all).help;
               for (std::uint8_t level = 0; level < 5; ++level) {
                   all.permission = level;
@@ -226,6 +228,7 @@ struct Server {
               config.command_blocks = true;
               config.local_seed = 1;
               config.max_players = 20;
+              if (setup) setup(config);
               return config;
           }(), queue), wire(bundle.protocol) {
         WorldDump initial{};
@@ -417,10 +420,16 @@ inline void replay(Server& server, const std::string& name) {
                     server.network.receive(server.id, server.play("chat_command").string(reset, 32767).take());
                 server.tick();
                 (void)server.messages();
+                require(server.score("s", "zS") == -99 && server.score("r", "zR") == -99,
+                        std::format("{} #{}: cannot initialize both store scores", name, ordinal));
             }
             actual = server.command(store ? "execute store result score r zR store success score s zS run " + text : text);
-            if (stored == "-") stored.clear();
-            else if (store) found = std::format("{} {}", server.score("s", "zS").value_or(-99), server.score("r", "zR").value_or(-99));
+            if (store) {
+                const auto success = server.score("s", "zS"), result = server.score("r", "zR");
+                if (stored == "-" && success == -99 && result == -99) found = "-";
+                else if (success && result) found = std::format("{} {}", *success, *result);
+                else found = "missing score";
+            }
         }
         const auto collect = [&] { while (i < lines.size() && lines[i][0] == '<') expected.push_back(lines[i++].substr(2)); };
         collect();
@@ -481,10 +490,14 @@ inline void replay(Server& server, const std::string& name) {
         for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, settle_line);
         ++compared;
         const bool same = expected == actual && stored == found;
-        if (gap) {
-            // A known gap. Its line changes back once the answer agrees.
+        // Open on both releases. With sendCommandFeedback off the recording
+        // shows the roll but marks its stores untouched. Check the reply and
+        // the exact discrepancy until the scores can be recorded separately.
+        const bool open_roll = (name == "clone2-1.21.4" || name == "clone2-1.21.8") && ordinal == 100 &&
+                               text == "random roll 1..2 t:q" && stored == "-";
+        if (gap || open_roll) {
             if (same) failures += std::format("\n#{} no longer a gap: {}", ordinal, text), ++failed;
-            continue;
+            if (gap || same || (expected == actual && found == "1 1")) continue;
         }
         if (same) continue;
         ++failed;

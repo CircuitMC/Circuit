@@ -5,6 +5,16 @@
     "WG2",
     "WG8"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "compared",
+  "note": "Feature placement includes vegetation, ores and underground features. The placed-feature recordings cover specific sites.",
+  "sources": [
+    "src/server/feature_order.cpp",
+    "src/server/feature_trees.cpp",
+    "tests/view/feature_placement_cases.cpp"
+  ],
+  "cases": [
+    "growth/placed_features",
+    "terrain/default_features"
+  ]
 }

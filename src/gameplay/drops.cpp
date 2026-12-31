@@ -94,9 +94,9 @@ std::optional<ItemStack> own_item(BlockState s) {
     }
 }
 // Drops of a block by its loot table, when the data packs have one the rules
-// evaluate (nullopt otherwise). Rolls draw from the table's random sequence;
-// one that needs a weighted choice drops nothing.
-std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos, BlockState s, const ItemStack& tool, bool by_entity) {
+// evaluate (nullopt otherwise).
+std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos, BlockState s, const ItemStack& tool,
+                                                   bool by_entity, ExplosionDecay* decay) {
     const auto* data = ctx.data();
     const auto state = data ? physics::registry_state_of(s) : std::nullopt;
     const auto block = state ? registry::block_of(*state) : std::nullopt;
@@ -105,7 +105,16 @@ std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos
     loot::BreakContext context{registry::properties(*state), tool,
                                [&](std::uint32_t enchantment) { return data->enchantment_level ? data->enchantment_level(tool, enchantment) : 0L; },
                                nullptr, {}, by_entity};
+    LevelRandom level;
     if (!table->second.sequence.empty()) context.random = &ctx.random_sequence(table->second.sequence, table->second.sequence_hash);
+    else {
+        level = ctx.preview_level_random();
+        context.level_random = &level;
+    }
+    if (decay) {
+        context.explosion_radius = decay->radius;
+        decay->handled = true;
+    }
     // The block at an offset is the one named, with the properties given.
     context.location = [&](const loot::Condition& c) {
         const auto there = physics::registry_state_of(ctx.block({pos.x + c.dx, pos.y + c.dy, pos.z + c.dz}));
@@ -116,15 +125,17 @@ std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos
         });
     };
     auto drops = loot::drops(table->second, context);
+    if (context.level_random && level.draws() != ctx.preview_level_random().draws())
+        ctx.random_draws([&](LevelRandom& state) { state = level; return true; });
     return drops ? std::move(*drops) : std::vector<ItemStack>{};
 }
 } // namespace
 
 std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState destroyed, const ItemStack& tool, bool exploded,
-                                   bool by_entity) {
+                                   bool by_entity, ExplosionDecay* decay) {
     // Wheat drops by its loot table when the data packs give one.
     if (destroyed.is(BlockType::wheat))
-        if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity)) return std::move(*drops);
+        if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, decay)) return std::move(*drops);
     if (destroyed.is(BlockType::wheat)) {
         std::vector<ItemStack> out;
         if (destroyed.level() >= 7) out.push_back({items::wheat, 1});
@@ -155,7 +166,7 @@ std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState de
             return pottery::drops(ctx, pos, destroyed);
         const auto candles = ctx.bundle().rules->id == contracts::portal_rules ? cake::candles(destroyed) : std::nullopt;
         if (candles && !ctx.game_rule("doTileDrops")) return {};
-        if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity)) return std::move(*drops);
+        if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, decay)) return std::move(*drops);
         if (candles) return {*candles};
         if (ctx.bundle().rules->id == contracts::portal_rules && ctx.game_rule("doTileDrops")) {
             if (hooks::strand(destroyed)) return {{items::string, 1}};
@@ -208,7 +219,7 @@ std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState de
     }
     // An ender chest drops by its loot table (itself with Silk Touch, else obsidian).
     if (destroyed.is(BlockType::ender_chest) || destroyed.is(BlockType::chiseled_bookshelf))
-        if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity)) return std::move(*drops);
+        if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, decay)) return std::move(*drops);
     // A composter with bone meal ready drops it after itself (composter_break).
     if (composter_ready(destroyed)) return {{items::composter, 1}, {items::bone_meal, 1}};
     if (const auto item = own_item(destroyed)) return {*item};
@@ -254,8 +265,12 @@ void drop_experience(RuleContext& ctx, BlockPos pos, BlockState destroyed, const
     const auto it = std::ranges::find(ranges, name, &Range::block);
     if (it == ranges.end()) return;
     std::int32_t amount = it->low;
-    if (it->block == "spawner") amount = 15 + ctx.random_int(15) + ctx.random_int(15);
-    else if (it->high > it->low) amount = it->low + ctx.random_int(it->high - it->low + 1);
+    if (it->block == "spawner") {
+        amount = 15 + ctx.random_int(15);
+        amount += ctx.random_int(15);
+    } else if (it->high > it->low) {
+        amount = it->low + ctx.random_int(it->high - it->low + 1);
+    }
     // Silk Touch sets it to 0 (an enchantment's block_experience effect).
     if (const auto* data = ctx.data(); data && data->enchantment_level && !tool.empty())
         for (const auto& [enchantment, value] : data->block_experience_set)
@@ -299,6 +314,16 @@ void drop_contents(RuleContext& ctx, BlockPos pos, const std::vector<ItemStack>&
             record_spawn(ctx, ctx.spawn_entity(e), e);
         }
     }
+}
+
+bool holds_drops(RuleContext& ctx, contracts::Vec3 at) {
+    if (!contracts::within_border(at)) return false;
+    const auto column = contracts::chunk_of(contracts::block_of(at));
+    // Above the ceiling and below the floor the items drop too. The rule
+    // sets before v15 lose them there.
+    if (ctx.bundle().rules->id != contracts::portal_rules)
+        return ctx.chunk_generation(column).has_value() && ctx.world().contains_position_y(at.y);
+    return ctx.chunk_generation(column).has_value() || ctx.hold_drops(column);
 }
 
 void spawn_dropped(RuleContext& ctx, BlockPos cell, contracts::Vec3 position, contracts::Vec3 velocity, ItemStack stack,

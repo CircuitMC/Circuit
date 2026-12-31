@@ -56,6 +56,10 @@ void StartLight::refresh(DimensionId id, const ChangeFeed& changes, const Column
         edited.insert(chunk_of(edit.pos));
         // The solver needs the world immediately after this one edit.
         const auto before = block(edit.pos);
+        // Re-share the final column below. Until then the solver sees
+        // identical light properties without detaching a packed section.
+        if (before.is(BlockType::redstone_wire) && edit.state.is(BlockType::redstone_wire) &&
+            gameplay::light_info(before) == gameplay::light_info(edit.state)) continue;
         blocks_.write(edit.pos, edit.state, [] {});
         if (field_.has(chunk_of(edit.pos))) field_.change(edit.pos, before, *this);
     }
@@ -347,6 +351,28 @@ public:
         if (auto* e = world_.level(id).find(key)) return *e;
         return std::nullopt;
     }
+    std::optional<std::vector<const Entity*>> entities_near(DimensionId id, BlockPos center,
+                                                            std::uint8_t radius) const override {
+        require_complete();
+        if (!contracts::within_border(center) || !contracts::valid_dimension(static_cast<std::uint8_t>(id)))
+            return std::nullopt;
+        auto& store = world_.level(id).store;
+        const BlockPos low{center.x - radius, 0, center.z - radius}, high{center.x + radius, 0, center.z + radius};
+        const auto first = chunk_of(low), last = chunk_of(high);
+        std::vector<const Entity*> found;
+        for (int x = first.x; x <= last.x; ++x)
+            for (int z = first.z; z <= last.z; ++z) {
+                if (!store.generation({x, z})) continue;
+                const auto* column = store.payload({x, z});
+                if (!column) continue;
+                for (const auto& e : column->entities) {
+                    if (e->returns) continue;
+                    const auto p = block_of(e->position);
+                    if (p.x >= low.x && p.x <= high.x && p.z >= low.z && p.z <= high.z) found.push_back(e.get());
+                }
+            }
+        return found;
+    }
     bool visit_loaded_entities(DimensionId id, const std::function<void(const Entity&)>& visit) const override {
         require_complete();
         if (!visit || !contracts::valid_dimension(static_cast<std::uint8_t>(id))) return false;
@@ -388,7 +414,7 @@ public:
         return std::nullopt;
     }
 
-    std::optional<ColumnSnapshot> column(ChunkKey key) const override {
+    std::optional<ColumnSnapshot> column_light(ChunkKey key) const override {
         require_complete();
         const auto [id, c] = key;
         auto& store = world_.level(id).store;
@@ -398,11 +424,27 @@ public:
         ColumnSnapshot out;
         out.key = key;
         out.generation = generation->value;
-        out.biomes = store.record(c)->biomes;
         out.tick = time();
         const auto& shape = bundle_.shape(id);
         out.min_y = shape.min_y;
         out.sections.resize(shape.sections());
+        if (const auto old = store.start_generation(c); old && old->value == out.generation) {
+            out.light_tick = world_.previous.time;
+            auto& source = world_.light_source(id);
+            source.copy(c, out.light);
+            if (bundle_.rules->id == contracts::portal_rules) out.light_sections = source.coverage(c);
+        }
+        return out;
+    }
+
+    std::optional<ColumnSnapshot> column(ChunkKey key) const override {
+        auto column = column_light(key);
+        if (!column) return std::nullopt;
+        auto& out = *column;
+        const auto [id, c] = key;
+        auto& store = world_.level(id).store;
+        const auto& shape = bundle_.shape(id);
+        out.biomes = store.record(c)->biomes;
         for (int i = 0; i < shape.sections(); ++i) {
             const auto view = store.section(chunk_origin(c, out.min_y + i * 16));
             if (!view || !view->bits) continue;
@@ -421,13 +463,7 @@ public:
             std::ranges::sort(out.block_entities, {}, [](const auto& e) { return e.first; });
             std::ranges::sort(out.entities, {}, &Entity::id);
         }
-        if (const auto old = store.start_generation(c); old && old->value == out.generation) {
-            out.light_tick = world_.previous.time;
-            auto& source = world_.light_source(id);
-            source.copy(c, out.light);
-            if (bundle_.rules->id == contracts::portal_rules) out.light_sections = source.coverage(c);
-        }
-        return out;
+        return column;
     }
 
     std::optional<std::uint32_t> generation(ChunkKey key) const override {

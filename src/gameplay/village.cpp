@@ -10,6 +10,8 @@ bool valid_stack(const contracts::ItemStack& s) {
 } // namespace
 
 bool VillageState::valid(bool zombie) const noexcept {
+    if ((released_work && !work) || (returning_home && !home) ||
+        (skipped_jobs && (zombie || work || potential_job || (skipped_jobs != 5 && skipped_jobs != 10)))) return false;
     if (!profile.valid() || inventory.size() > 8 || gossips.size() > 256 ||
         (empty_offers && !profile.offers.empty()) || (empty_gossips && !gossips.empty())) return false;
     for (const auto& offer : profile.offers)

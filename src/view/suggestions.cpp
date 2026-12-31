@@ -133,7 +133,8 @@ public:
 
     Suggestions run() {
         const std::size_t begin = text_.starts_with('/') ? 1 : 0;
-        const auto place = walk(0, begin, {});
+        const auto place = walk(0, begin, source_.permitted.empty() ? nowhere : 0);
+        if (cut_) return {};
         std::vector<std::pair<std::size_t, Suggestion>> found;
         const auto rest = text_.substr(place.start);
         const auto exact = [&](std::size_t start, std::vector<Suggestion> options) {
@@ -177,10 +178,20 @@ private:
     };
     using Hints = std::pair<std::size_t, std::vector<Suggestion>>; // offset in the argument
 
+    // A request can hold thousands of nested `execute` parts. Nobody completes
+    // a command this deep, and following one costs time and stack.
+    static constexpr std::size_t max_depth = 512, max_visits = 4096;
+    // No position in the caller's own tree: the whole tree is theirs.
+    static constexpr std::int32_t nowhere = -1;
+
     std::span<const Node> tree_;
     View text_;
     const SuggestionSource& source_;
     bool modern_;
+    Path path_{};             // the arguments before the place being read
+    std::size_t visits_{};
+    bool cut_{};              // the request nests too deeply
+    mutable std::vector<std::string> entity_types_{};
 
     static std::size_t units(View text) {
         std::size_t n{};
@@ -204,8 +215,13 @@ private:
 
     // The deepest place the request reaches, chosen as the servers do: a
     // branch that reads everything, else one without an error, else the first.
-    Place walk(std::int32_t id, std::size_t pos, Path path) const {
+    // `own` is the same node in the caller's own tree, or `nowhere`.
+    Place walk(std::int32_t id, std::size_t pos, std::int32_t own) {
         const auto& children = tree_[id].children;
+        if (path_.size() >= max_depth || ++visits_ > max_visits) {
+            cut_ = true;
+            return {id, pos, false, true, {}};
+        }
         const auto rest = text_.substr(pos);
         const auto word = rest.substr(0, word_end(rest));
         std::vector<std::int32_t> candidates;
@@ -218,7 +234,8 @@ private:
         bool failed{};
         for (const auto child : candidates) {
             const auto& node = tree_[child];
-            if (!allowed(path, child)) {
+            const auto permitted = own == nowhere ? std::optional(nowhere) : allowed(own, node);
+            if (!permitted) {
                 failed = true;
                 continue;
             }
@@ -227,38 +244,29 @@ private:
                 failed = true;
                 continue;
             }
-            Place place{id, pos, true, false, path};
+            Place place{id, pos, true, false, {}};
             if (length < rest.size()) {
-                auto next = path;
-                next.emplace_back(child, rest.substr(0, length));
+                path_.emplace_back(child, rest.substr(0, length));
                 const auto target = node.redirect >= 0 ? node.redirect : child;
-                place = walk(target, pos + length + 1, std::move(next));
-            }
+                place = walk(target, pos + length + 1, *permitted);
+                path_.pop_back();
+            } else place.path = path_;
             const auto rank = [](const Place& p) { return p.complete * 2 + !p.failed; };
             if (!best || rank(place) > rank(*best)) best = std::move(place);
         }
         if (best) return std::move(*best);
-        return {id, pos, false, failed || candidates.empty() ? !children.empty() : false, std::move(path)};
+        return {id, pos, false, failed || candidates.empty() ? !children.empty() : false, path_};
     }
 
-    // Whether the caller's own tree has the child behind these nodes. The
-    // official servers name commands a player may not use, but suggest
-    // nothing for their arguments.
-    bool allowed(const Path& path, std::int32_t child) const {
-        const auto own = source_.permitted;
-        if (own.empty()) return true;
-        std::int32_t at = 0;
-        const auto step = [&](const Node& wanted) {
-            for (const auto next : own[at].children)
-                if (own[next].name == wanted.name && kind(own[next]) == kind(wanted)) {
-                    at = own[next].redirect >= 0 ? own[next].redirect : next;
-                    return true;
-                }
-            return false;
-        };
-        for (const auto& [id, text] : path)
-            if (!step(tree_[id])) return false;
-        return step(tree_[child]);
+    // The caller's own node for this one, a child of the node `own`, or
+    // nothing when it is not theirs. The official servers name commands a
+    // player may not use, but suggest nothing for their arguments.
+    std::optional<std::int32_t> allowed(std::int32_t own, const Node& wanted) const {
+        const auto tree = source_.permitted;
+        for (const auto next : tree[own].children)
+            if (tree[next].name == wanted.name && kind(tree[next]) == kind(wanted))
+                return tree[next].redirect >= 0 ? tree[next].redirect : next;
+        return {};
     }
 
     static std::optional<double> number(View s) {
@@ -465,6 +473,14 @@ private:
         }
         return out;
     }
+    // A selector can name many types, and each is looked up.
+    const std::vector<std::string>& entity_types() const {
+        if (entity_types_.empty()) {
+            entity_types_ = registry_names("entity_type");
+            std::ranges::sort(entity_types_);
+        }
+        return entity_types_;
+    }
     std::vector<std::string> tag_names(View registry) const {
         std::vector<std::string> out;
         if (!source_.data || !source_.data->packs) return out;
@@ -608,12 +624,11 @@ private:
             const bool at_end = pos >= s.size();
             const bool free = key == "tag" || key == "nbt" || key == "predicate";
             if (key == "type" || key == "gamemode" || key == "sort") {
-                std::vector<std::string> options;
-                if (key == "type") options = registry_names("entity_type");
-                else if (key == "sort") options = {"nearest", "furthest", "random", "arbitrary"};
-                else options = {"survival", "creative", "adventure", "spectator"};
+                static const std::vector<std::string> orders{"nearest", "furthest", "random", "arbitrary"},
+                                                      modes{"survival", "creative", "adventure", "spectator"};
+                const auto& options = key == "type" ? entity_types() : key == "sort" ? orders : modes;
                 const bool tag = key == "type" && value.starts_with('#');
-                const bool known = key == "type" ? !value.empty() && (tag || std::ranges::contains(options, qualified(value))) :
+                const bool known = key == "type" ? !value.empty() && (tag || std::ranges::binary_search(options, qualified(value))) :
                                                    std::ranges::contains(options, value);
                 if (!known) {
                     if (!at_end) return result;
@@ -885,6 +900,9 @@ private:
             if (command == "pardon-ip") return live(NameList::addresses);
             if (command == "tag") return live(NameList::entity_tags, argument(path, tree_, "targets"));
             if (command == "schedule") return live(NameList::scheduled);
+            if (command == "datapack")
+                return live(node.name == "name" && !argument(path, tree_, "enable").empty()
+                    ? NameList::available_packs : NameList::enabled_packs);
             if (command == "advancement") return requirements(argument(path, tree_, "advancement"));
         }
         return {};

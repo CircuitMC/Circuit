@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/fixtures/items/attributes-*.tsv, checked by tests/view/item_modifier_cases.cpp",
+  "status": "passing",
+  "description": "Default equipment attribute modifiers from the official reports."
+}

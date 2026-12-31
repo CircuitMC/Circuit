@@ -57,13 +57,14 @@ std::string read_text(const fs::path& p) {
 // Scenarios whose drops come from loot tables run only with data packs.
 bool needs_data_packs(const Fixture& f) { return std::ranges::find(f.mechanisms, "loot") != f.mechanisms.end(); }
 
-void check_recording(const fs::path& path, const Fixture& f) {
+void check_recording(const fs::path& path, const Fixture& f,
+                     circuit::test::SelectedEngine engine = circuit::test::selected_engine()) {
     EngineRun run;
-    const auto r = evaluate_fixture(f, engine_executor(run.factory()));
+    const auto r = evaluate_fixture(f, engine_executor(run.factory(engine)));
     const bool missing_packs = r.outcome == Outcome::unsupported &&
                                r.detail == "the scenario's loot tables need the official data packs (--vanilla-jar)";
     require(needs_data_packs(f) ? missing_packs : r.outcome == Outcome::passed,
-            std::format("{}: {}", path.string(), r.detail));
+            std::format("{} {}: {}", engine.name, path.string(), r.detail));
     run.finish((path.parent_path().filename() / path.filename()).generic_string(), outcome_name(r.outcome));
 }
 
@@ -131,21 +132,35 @@ void require_recorded_from_skeleton(const fs::path& fixtures, const fs::path& pa
             break;
         }
     require(!origin.empty(), std::format("{}: no skeleton", path.string()));
-    const auto skeleton = parse(read_text(origin));
-    auto actions = [](const Fixture& f) {
-        std::vector<std::tuple<Tick, int, BlockPos, std::string, int, std::string, int, Vec3d, Vec3d>> out;
-        for (const auto& a : f.actions)
-            out.emplace_back(a.tick, static_cast<int>(a.kind), a.pos, a.state, a.slot, a.item, a.count, a.position, a.velocity);
+    auto skeleton = parse(read_text(origin));
+    // This game rule first exists on the newer release.
+    if (version == "1.21.4" && skeleton.game_version == "1.21.8")
+        std::erase_if(skeleton.gamerules, [](const auto& r) { return r.first == "allowFireTicksAwayFromPlayer"; });
+    const auto same_action = [](Action a, Action b) {
+        a.line = b.line = 0;
+        return a == b;
+    };
+    // Probes may be written in another order. Keep duplicates and ignore
+    // the answers supplied by a recording.
+    const auto requests = [](const Fixture& f) {
+        std::vector<std::tuple<Tick, BlockPos, int>> out;
+        for (const auto& p : f.block_probes) out.emplace_back(p.tick, p.pos, -1);
+        for (const auto& p : f.light_probes) out.emplace_back(p.tick, p.pos, -2);
+        for (const auto& p : f.slot_probes) out.emplace_back(p.tick, p.pos, p.slot);
+        std::ranges::sort(out);
         return out;
     };
     require(trace.format == skeleton.format && trace.observe_entities == skeleton.observe_entities
                 && trace.observe_chunks == skeleton.observe_chunks && trace.observe_rng == skeleton.observe_rng
-                && trace.dimension == skeleton.dimension,
+                && trace.dimension == skeleton.dimension && trace.tolerance == skeleton.tolerance
+                && trace.load_area == skeleton.load_area && trace.observe_window == skeleton.observe_window
+                && requests(trace) == requests(skeleton),
             std::format("{}: recorded with other observations than its skeleton", path.string()));
     require(trace.title == skeleton.title && trace.area_min == skeleton.area_min && trace.area_max == skeleton.area_max
                 && trace.ticks == skeleton.ticks && trace.changes == skeleton.changes
                 && trace.random_tick_speed == skeleton.random_tick_speed
-                && trace.neighbor_update_limit == skeleton.neighbor_update_limit && actions(trace) == actions(skeleton),
+                && trace.neighbor_update_limit == skeleton.neighbor_update_limit && trace.gamerules == skeleton.gamerules
+                && trace.mechanisms == skeleton.mechanisms && std::ranges::equal(trace.actions, skeleton.actions, same_action),
             std::format("{}: recorded from a different scenario; re-record it", path.string()));
 }
 } // namespace
@@ -153,6 +168,27 @@ void require_recorded_from_skeleton(const fs::path& fixtures, const fs::path& pa
 int main(int argc, char** argv) {
     circuit::test::Suite suite("evidence_tests");
     const fs::path fixtures = argc > 1 ? fs::path(argv[1]) : fs::path("tests/fixtures");
+
+    suite.run("a harness recording must match command arguments and requested probes", [&] {
+        const auto rejects = [&](const char* name, auto change) {
+            const auto path = fixtures / "harness" / name;
+            auto trace = parse(read_text(path));
+            require_recorded_from_skeleton(fixtures, path, trace, "1.21.8");
+            change(trace);
+            try {
+                require_recorded_from_skeleton(fixtures, path, trace, "1.21.8");
+            } catch (const std::runtime_error&) {
+                return;
+            }
+            require(false, std::format("{} accepted a different scenario", name));
+        };
+        rejects("orbs.ctrace", [](Fixture& f) {
+            const auto orb = std::ranges::find(f.actions, Action::Kind::command, &Action::kind);
+            require(orb != f.actions.end(), "a summon action");
+            orb->command += " changed";
+        });
+        rejects("dust_steps.ctrace", [](Fixture& f) { f.block_probes.at(0).pos.x += 1; });
+    });
 
     suite.run("state notation", [] {
         const auto s = parse_state("minecraft:repeater[delay=1,facing=west,powered=false]");
@@ -1401,8 +1437,8 @@ int main(int argc, char** argv) {
 
     suite.run("players place blocks from items as both official servers do", [&] {
         // tests/fixtures/placement: every block item in fifteen contexts. Each
-        // state Circuit places must be the official one; items Circuit does not
-        // place yet are counted.
+        // state Circuit places must be the official one, and under the newest
+        // rules every item that the official servers place must be placed.
         using namespace circuit::test;
         using circuit::contracts::Direction;
         using circuit::contracts::PlayerUse;
@@ -1541,8 +1577,9 @@ int main(int argc, char** argv) {
             if (newest_rule_set) {
                 for (const auto& item : unplaced) std::cout << "  not placed: " << item << '\n';
             }
-            // Keep the current coverage floor while more items gain placement support.
-            require(compared >= (old ? 11768u : 11843u), "fewer placements checked than the reviewed baseline");
+            require(!newest_rule_set || unplaced.empty(), std::format("{} items not placed", unplaced.size()));
+            // The coverage that was reviewed; the older rules place no more items.
+            require(compared >= (newest_rule_set ? old ? 13617u : 13737u : old ? 11768u : 11843u), "fewer placements checked than the reviewed baseline");
             run.finish("placement");
         }
     });
@@ -1878,7 +1915,7 @@ int main(int argc, char** argv) {
         for (const auto& entry : part_of(all, part, fixture_parts)) {
             const auto trace = parse(read_text(entry.path()));
             require_recorded_from_skeleton(fixtures, entry.path(), trace, version);
-            check_recording(entry.path(), trace);
+            for (const auto& engine : circuit::test::harness_engines()) check_recording(entry.path(), trace, engine);
         }
         if (part == 0) require(all.size() >= 20, std::format("{} target-version traces for {}", all.size(), version));
         });

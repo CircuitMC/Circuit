@@ -195,7 +195,7 @@ bool apply_bone_meal(RuleContext& ctx, BlockPos pos) {
     if (n == "pink_petals" || n == "wildflowers") {
         const int amount = int_of(s, "flower_amount");
         if (amount >= 4) {
-            if (const auto item = items::by_name(std::string("minecraft:") + std::string(n))) pop_resource(ctx, pos, ItemStack{*item, 1});
+            if (const auto item = items::by_name(std::string("minecraft:").append(n))) pop_resource(ctx, pos, ItemStack{*item, 1});
         } else {
             set_block_quiet(ctx, pos, with(s, "flower_amount", std::to_string(amount + 1)));
         }

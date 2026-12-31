@@ -18,7 +18,7 @@ namespace circuit::view {
 // Names that change while the server runs.
 enum class NameList : std::uint8_t {
     players, objectives, triggers, unprimed, teams, bossbars, storages, sequences, scheduled, entity_tags,
-    operators, listed, unlisted, banned, addresses,
+    operators, listed, unlisted, banned, addresses, enabled_packs, available_packs,
 };
 
 struct SuggestionSource {

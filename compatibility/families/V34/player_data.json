@@ -4,6 +4,11 @@
   "packages": [
     "CI3"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Player records include position, inventory and supported effects. Import and export depend on version and field.",
+  "sources": [
+    "src/server/anvil_players.cpp",
+    "src/server/anvil_player_items.cpp"
+  ]
 }

@@ -207,8 +207,10 @@ bool valid(const LivingState& s) {
 bool valid(const PlayerAvatar& p) {
     if (!(p.stride.distance >= 0 && p.stride.distance < 0x1p30f) || std::signbit(p.stride.distance) ||
         p.stride.next < 1 || p.stride.next > static_cast<std::int32_t>(p.stride.distance) + 1) return false;
+    // The last accepted step. Gliders may move 17 blocks at once, and two
+    // game rules allow anybody more (player::furthest_move).
     const auto v = p.recent_motion;
-    if (!(v.x * v.x + v.y * v.y + v.z * v.z <= 100.0)) return false;
+    if (!(v.x * v.x + v.y * v.y + v.z * v.z <= player::widest_move * player::widest_move)) return false;
     if (p.glide) {
         const auto m = p.glide->motion;
         if (p.glide->wear_ticks >= 20 || !(m.x * m.x + m.y * m.y + m.z * m.z <= 100.0)) return false;
@@ -235,8 +237,12 @@ bool valid(const PlayerAvatar& p) {
         const auto bed = *p.sleeping_at;
         if (p.dimension != contracts::DimensionId::overworld || p.game_mode == 3 || p.living.dead ||
             p.portal.end_entry || p.portal.nether_entry || p.sleep_timer > 100 ||
-            !contracts::within_border(bed) || bed.y < -64 || bed.y >= 320 ||
-            p.position != contracts::Vec3{bed.x + .5, bed.y + .6875, bed.z + .5}) return false;
+            !contracts::within_border(bed) || bed.y < -64 || bed.y >= 320) return false;
+        // On 1.21.8 a rider sleeps where they left the vehicle, a few blocks
+        // from the pillow (creatures/bed_from_vehicle).
+        constexpr double nearby = 8;
+        if (!(std::abs(p.position.x - (bed.x + .5)) <= nearby && std::abs(p.position.y - (bed.y + .6875)) <= nearby &&
+              std::abs(p.position.z - (bed.z + .5)) <= nearby)) return false;
     } else if (p.sleep_timer && (p.sleep_timer < 100 || p.sleep_timer >= 110)) {
         return false;
     }

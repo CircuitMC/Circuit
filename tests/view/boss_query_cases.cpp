@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
 #include "../../src/view/bossbar.hpp"
+#include <algorithm>
 #include <array>
+#include <span>
 
 namespace circuit::test::avatar {
 namespace {
@@ -255,9 +257,10 @@ CIRCUIT_TEST("queued boss reads share the score and completion budget and releas
         h.tick();
         h.selected({});
         h.command(R"(bossbar add a "First")");
-        h.command("bossbar get a value");
-        constexpr auto capacity = 4096;
-        for (int i = 1; i < capacity; ++i) complete(h, i, "/bossbar get ");
+        // A turn answers few completions, so commands take the other slots.
+        constexpr int capacity = 4096, completions = 4, values = capacity - completions;
+        for (int i = 0; i < values; ++i) h.command("bossbar get a value");
+        for (int i = 0; i < completions; ++i) complete(h, i, "/bossbar get ");
         h.command("bossbar list");
         h.sessions.process(h.network, h.out, *h.engine);
         h.out.flush();
@@ -267,11 +270,12 @@ CIRCUIT_TEST("queued boss reads share the score and completion budget and releas
                 "the last read is refused without requesting a write");
         h.tick();
         const auto replies = h.selected(channels);
-        require(replies.size() == capacity + 1 && feedback(replies[1]).find("translate")->text() == "commands.bossbar.get.value",
-                "every earlier read follows creation");
+        require(replies.size() == capacity + 1 && std::ranges::all_of(std::span{replies}.subspan(1, values), [](const auto& reply) {
+                    return feedback(reply).find("translate")->text() == "commands.bossbar.get.value";
+                }), "every earlier read follows creation");
         constexpr std::array<std::string_view, 1> names{"minecraft:a"};
-        for (int n = 1; n < capacity; ++n)
-            require(replies[n + 1] == h.wire.suggestions(n, 13, 0, names), "unchanged transaction order");
+        for (int n = 0; n < completions; ++n)
+            require(replies[values + 1 + n] == h.wire.suggestions(n, 13, 0, names), "unchanged transaction order");
         h.command("bossbar list");
         h.sessions.process(h.network, h.out, *h.engine);
         h.out.flush();

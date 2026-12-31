@@ -185,7 +185,7 @@ Server metadata prefix 26 stores a v15 structure selection before any other serv
 
 Server metadata prefix 25 selects v15 passive spawning on a spatial profile. It wraps any bonus chest and spawn-position prefixes, then requires a spatial record (15, 16 or 22). The engine rebuilds the biome spawn tables from the bound packs before journal replay, including for a fixed plains source without a biome grid. The original fixed-plains prefix 17 still takes a floor or a flat layer stack. The two encodings cannot nest.
 
-Server metadata prefix 300 records the generator revision of a world that uses a preset of the data packs. A correction that changes generated blocks belongs to a new revision, so a world keeps the output it was created with. A world without the prefix uses revision 0. Revision 1 corrects tree decorations, dripstone, ore replacement and height anchors, and gives large structures the work they need. Revision 2 lets features inside structure pieces see the pieces of earlier columns, spreads the extra shriekers of a sculk patch as the official servers do, and keeps swamp huts and Nether fossils in columns that a neighbouring ruin or portal reaches. A program that does not know a saved revision refuses the world.
+Server metadata prefix 300 records the generator revision of a world that uses a preset of the data packs. A correction that changes generated blocks belongs to a new revision, so a world keeps the output it was created with. A world without the prefix uses revision 0. Revision 1 corrects tree decorations, dripstone, ore replacement and height anchors, and gives large structures the work they need. Revision 2 lets features inside structure pieces see the pieces of earlier columns, spreads the extra shriekers of a sculk patch as the official servers do, and keeps swamp huts and Nether fossils in columns that a neighbouring ruin or portal reaches. Revision 3 checks neighbouring terrain when replaying writes for leaf support and selects mushroom cap replacement by release. A program that does not know a saved revision refuses the world.
 
 Server metadata prefix 24 records a v15 world created with a bonus chest. It has no additional payload. It follows optional prefix 25 and precedes any spawn, habitat or generator information. The choice survives independently of the chest and the loot table. An older record without the prefix keeps the option off. Restoring a world never places a new chest.
 
@@ -282,18 +282,18 @@ A save that fails or that the encoder rejects leaves the manifest, the previous 
 
 The first save of a new world can be interrupted before a manifest exists. The next start creates the world again. A directory with no manifest that holds a later generation, or a log with input, is refused.
 
-A checkpoint can be readable and still hold a state that the engine does not accept. The server then opens the previous generation and replays the log, as for a damaged file, and says so. Before it saves, it checks that the engine accepts the replayed state. If not, startup fails and changes no file. The state of an ordinary save is not checked this way.
+A checkpoint can be readable and still hold a state that the engine does not accept. The server then opens the previous generation and replays the log, as for a damaged file, and says so. The replay can lead to the refused state again. The world then goes on, and the older generation with its log stays until a later save is proven. Only a start that has to replace both generations, after an upgrade or withdrawn input, checks the replayed state first; if the engine refuses it, startup fails and changes no file. Ordinary saves are read back after they are written, as described under "Proof" above.
 
 ### Input that cannot be executed
 
-The server logs an input before executing it. If the simulation throws an exception inside a tick, no later tick can run in that process. The log ends with the input. The server prints a `FAULT` line with the tick, the unit of work that was running and the error, closes the world and starts itself again. Players have to reconnect. After three such restarts within 10 minutes the server stays down. A server without a world directory and one that is already stopping do not restart.
+The server logs an input before executing it. If the simulation throws an exception inside a tick, no later tick can run in that process. The log ends with the input. The server prints a `FAULT` line with the tick, the unit of work that was running and the error, closes the world and starts itself again. Players have to reconnect. Console commands that were read but not yet carried out follow after the restart. After three such restarts within 10 minutes the server stays down. A server without a world directory and one that is already stopping do not restart.
 
 The next start, automatic or not, withdraws the input if all of these hold:
 - it is the last record of the log;
 - it fails again with the same error in a new engine at the previous tick;
 - the world at the previous tick can advance without input.
 
-The world continues from the last good tick. If clients had already received results from earlier prefixes of the same tick, those prefixes are kept when they can be executed alone. Startup prints the error and the number of withdrawn commands. Before the first save it keeps three files, which later saves never remove:
+The world continues from the last good tick. If clients had already received results from earlier prefixes of the same tick, the longest run of those prefixes that can be executed is kept. Startup prints the error and the number of withdrawn commands. Before the first save it keeps three files, which later saves never remove:
 
 | File | Content |
 | --- | --- |
@@ -413,10 +413,21 @@ Each manifest replacement writes a temporary file, syncs it, renames it over `ma
 
 The server writes a checkpoint at startup, every `autosave-ticks` ticks and when it stops; the first and the last are written synchronously. One checkpoint is written at a time. If the previous one is still being written when the next is due, that autosave is skipped and the log keeps every input meanwhile. The evaluation in `docs/STORAGE_EVALUATION.md` at `pre-refactor` has the measurements behind this design and the choice of compression.
 
+**Proof.** A column checkpoint becomes the fallback only after it was read back. A helper thread of low priority opens the finished files, decodes them and runs every check of a start, including the construction of an engine. It never touches the live world, and the tick loop does not wait for it. It uses the compiled terrain and structure programs of the live world, which never change, when the saved settings select the same ones.
+- The previous checkpoint in the manifest changes only when a newer one is proven. The one proven before it takes the place then, with every log segment since. Any number of refused saves in a row changes nothing about that.
+- A save alone never retires the previous checkpoint. The new one reuses column files of the current one, and such a file may be damaged by then. The proof reads the reused files too.
+- The server logs a refused save, the reason and the checkpoint that a start would use. It also leaves `unreadable-<name>.txt` next to the file, so that a start does not mistake the file for the format of a newer program.
+- One check runs at a time. Of the saves during a check only the last is checked, afterwards. A check needs memory for a second copy of the world. When too little is free, the server skips it and says so; the last proven checkpoint and the whole log since then stay until a later save is proven. The log grows during that time.
+- A start that has to replace both checkpoints, after an upgrade or withdrawn input, needs no second copy: nothing ticks yet, and the world that was read back takes the place of the one in memory.
+- A check that runs out of memory or meets a system error proves nothing and refuses nothing. A server that stops interrupts its check, which then ends after the column, block or entity it is at. If a clean stop itself changes the state (pending portal crossings, forced chunks), it waits up to 10 seconds for the proof of the first of its two checkpoints.
+- The helper thread also lists the directory and removes the files that no kept checkpoint needs. A save, an early column write or a stop interrupts this work after the current file; the next save removes the rest.
+- When files are damaged, the next save compares every column and writes the damaged ones again. A save that meets such a file before its check has reported does the same: the name of a column file is the hash of its content.
+
 ## Recovery
 
 At startup the server reads the manifest:
 1. **Checkpoint:** it loads the current checkpoint and checks its digest. If the current checkpoint is unreadable or damaged, it uses the previous one and replays the longer log; the log names this fallback.
+   A checkpoint that decodes but that the server refuses, such as one with an unknown item component or a scheduled tick stored twice, gives way to the previous one in the same manner.
 2. **Log replay:** it replays the log records after the checkpoint in order, up to the first incomplete or damaged record. A torn record at the end of a segment is expected after a crash and is discarded, with a log note. A later segment that a checkpoint started at the last complete record continues the history.
 3. **Fresh segment:** it writes a checkpoint of the recovered state before accepting players, so that new records never follow a discarded tail.
 
@@ -518,6 +529,8 @@ Marker 205 requires 148. For each cloud, a boolean before its other fields selec
 Anvil preserves the cloud's owner, age, radius and unscaled dose. Java 1.21.4 includes a colored particle. Java 1.21.8 omits a unit duration multiplier on the cloud, while an absent multiplier on the lingering bottle denotes one quarter. The public format drops the per-target deadlines, and export reports clouds with active guards. A custom particle, inconsistent color or unmatched shrink rate prevents import as a simulated potion cloud.
 
 Marker 198 records entity kind 55, an ominous item spawner. It preserves the full stack, original signed delay, elapsed ticks, identity, random state, position, velocity, rotation, fire, flags and tags. The official `spawn_item_after_ticks` field retains the original delay throughout the countdown. Anvil has no elapsed age for this entity. Export reports active timers which start over on import. The native save resumes the remaining time.
+
+Villagers (196) and zombie villagers (197) keep their profession, experience, offers and gossip. Only a living villager has an optional session byte after bit 7 of the resident flags. Bits 0 and 1 select the mate ID (VarLong) and restocking day (signed 64-bit). Bit 2 means the remembered workstation has lost its reservation. Bit 3 marks a trip home after a bell. Bit 4 adds one byte after the other fields for the number of jobs already tried (5 or 10). A zero session byte or unknown bits are invalid. Earlier records keep their encoding. Earlier readers reject records using bits 2 through 4. The infected record keeps the cure timer and healer instead of the living villager's activities.
 
 Marker 189 records a conduit in a v15 checkpoint or column with base 55. Each block entity of kind `other` has a presence flag. A core adds an active flag, a VarLong holding the unsigned ambient sound deadline, and a target presence flag followed by the two 64-bit UUID halves when present. A target can survive deactivation. Removing the last structured core removes the marker.
 
@@ -1008,11 +1021,15 @@ Marker 302 selects the place of an entity among the others of its section, which
 
 Marker 314 selects who lit primed TNT: the UUID of a player or creature after its fuse, zero for nobody. A world saved before the marker opens with TNT that nobody lit. Anvil keeps the same UUID as `owner`.
 
+Marker 321 selects bees in a hive that have a name, status effects or other fields the plain record lacks. Bit 15 of the occupant's flags announces these fields, which follow that occupant. A hive without one keeps the bytes of the earlier format. Replay tag 324 places a hive with such a bee in the same form; tag 292 stays in use for every other hive.
+
 Marker 306 selects the creature that an undead, a spider, a creeper or an endermite is after in place of a player: a flag for each of them, followed by the UUID of the target when there is one. Such a creature never has a player and a creature as targets together. The other hostile creatures always had their target in their own record.
 
 Marker 307 selects the clock of the sounds creatures make by themselves: for every entity the tick from which the chance of a sound grows, as a variable-length integer, or zero while the clock has not started. A world saved before the marker opens with clocks that start on the next turn. Per entity the clock comes before the target of marker 306.
 
-All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 304, 303, 302, 314, 307, 306, 301, 299, 298, 297, 295, 294.
+Marker 316 selects the darkness of the sky as the last tick computed it: one byte from 0 to 11, before the zombie siege. A tick computes it before its functions and command blocks run. It is stored only when one of those changed the time, the weather or `doDaylightCycle` afterwards, so that the saved time no longer gives the same value. A world saved before the marker opens with the darkness of its saved time.
+
+All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 304, 303, 302, 314, 321, 307, 306, 301, 316, 299, 298, 297, 295, 294.
 
 Replay tag 309 sets these rules and has the same fields. It is valid only in the overworld. When its first byte is 2 instead of a flag, it holds the use of an item by a player whom the spawn protection binds: a flag for a fish bucket, the x and z of the protected square's center and its radius as signed 32-bit numbers, then the fields of tag 67.
 
@@ -1029,6 +1046,8 @@ Marker 296 selects a world border that differs from the default. It requires v15
 The border moves with real time, also while ticks are frozen, so replay tag 304 records the milliseconds that passed and, after a command, the new border. The three dimensions share one border. Readers refuse the tag in another dimension and in any rule set before v15.
 
 Replay tag 311 records a middle click that moves stacks: the player, the hotbar slot, the row slot that holds the item, the empty row slot that takes the old stack in creative mode (255 for none), then the stack and the old stack as the click saw them. The engine refuses it for a dead player and when a slot holds something else. It requires v15.
+
+Replay tags 315 to 317 guard slot writes that were computed before the tick. A read is a player, a slot and the stack that the planner saw. Tag 315 holds the fields of tag 10, a byte that is 1 when a read follows, and the read. It covers body slots, ender storage (75 to 101) and the extra equipment of protocol 772 (106 and 107). The engine refuses it for a dead player, except in ender storage, and when the slot of the read no longer holds the stack. Wear does not count as a change. Tag 316 is tag 89 with a read and tag 317 is tag 303 with a read behind the operation; the read names the slot that the stack is a copy of. All three require v15. Older logs keep tags 10, 89, 127, 198 and 303, whose writes are unconditional.
 
 In `level.dat` the border uses the `Border` fields of `Data`, with the remaining time of a movement. As on the official servers, a missing field has its default, a center beyond 29,999,984 is moved there, and a target without a time is ignored. A negative diameter, which stops the official servers, is refused.
 
@@ -1134,12 +1153,19 @@ The selected game version determines the block palette, item table, component co
 | A parrot on a shoulder or a saved pearl with a UUID in use | A new UUID |
 | Passengers without a seat in Circuit | They stand beside the carrier |
 | A block entity that cannot be read | An empty one of its kind |
-| A file under `data` that cannot be read | The world starts without its contents |
+| Two items in one slot of a container | The last one. If that one cannot be read, 1.21.4 empties the slot and 1.21.8 keeps the one before |
+| A furnace time below zero, which the official servers save for more than 32767 ticks | 0 |
+| An unknown name or count in the recipe history of a furnace | The other recipes are kept |
+| A file under `data` that cannot be read, or a link in its place that leads nowhere | The world starts without its contents |
 | Styles and actions in scoreboard and boss bar texts | The plain text |
 
 A mob whose record holds one unknown field is kept without that field, unless the record has more than 128 fields. Mobs over a chunk that cannot be read are left out, and named: Circuit cannot hold them until their chunk is generated, as the official servers do. World border settings, `hardcore` and `DifficultyLocked` in `level.dat` are named, and are not applied. A data pack that the world selects is a remark in the output: select it in the server configuration too. A source that a running game still holds, size limits, an unreadable `level.dat` without a usable `level.dat_old`, a level from another release and a generator that needs an explicit selection still stop every import.
 
-**Live states at an export.** A refused export names the entity in the way, with its kind and position. An entity that is about to come back into a chunk that has just loaded again is written with that chunk. The drag of a berry bush, cobweb or powder snow is not written, because loading restarts it. A lightning bolt is left out with a remark, as the official servers do. Some live states still refuse an export, among them a farm animal or an endermite that pursues a target.
+**Folders.** Only a folder that is absent counts as empty. The import stops at a `region`, `entities`, `poi`, `data`, `playerdata`, `advancements` or `stats` that is a file or a link without a target, and at such a region file.
+
+**Seats.** A player file does not tell who sat in front in a shared boat. The player comes back to the front seat, as on the official servers.
+
+**Live states at an export.** A refused export names the entity in the way, with its kind and position. A furnace with a time above 32767 ticks refuses it too, because the format cannot hold the time. An entity that is about to come back into a chunk that has just loaded again is written with that chunk. The drag of a berry bush, cobweb or powder snow is not written, because loading restarts it. A lightning bolt is left out with a remark, as the official servers do. Some live states still refuse an export, among them a farm animal or an endermite that pursues a target.
 
 **Other dimensions.** Import checks the Nether (`DIM-1`) and the End (`DIM1`) separately. Any nonempty region file in `region`, `entities` or `poi` counts as evidence of that dimension, even in the absence of terrain. The check uses the file name and size and does not decode the contents. A saved forced chunk also counts. Default import refuses these dimensions. Explicit substitution omits them and reports each affected dimension once. Missing directories and zero-byte region files alone have no effect. Failure to inspect a directory or a matching region file stops either import policy.
 

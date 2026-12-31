@@ -4,6 +4,12 @@
   "packages": [
     "PL2"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Player presentation and movement account for posture and gliding.",
+  "sources": [
+    "src/view/avatar_publish.cpp",
+    "src/gameplay/glide.cpp",
+    "tests/view/glide_cases.cpp"
+  ]
 }

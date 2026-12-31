@@ -7,6 +7,7 @@
 #include <condition_variable>
 #include <map>
 #include <mutex>
+#include <optional>
 
 namespace circuit::net {
 
@@ -54,7 +55,8 @@ private:
         std::size_t packets{}, bytes{};
         pace::cancellation_token drained;
     };
-    [[nodiscard]] Room room_for(ConnId id, std::size_t bytes);
+    // Nothing for a session that has left.
+    [[nodiscard]] std::optional<Room> room_for(ConnId id, std::size_t bytes);
     void publish(ConnId from, decltype(InboundEvent::payload) payload);
 
     const InboxLimits limits_;

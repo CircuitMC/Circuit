@@ -1,48 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "reward_program.hpp"
-#include <limits>
+#include <circuit/gameplay/loot_choices.hpp>
 
 namespace circuit::server::rewards {
-namespace {
-struct Choices {
-    std::vector<std::pair<const Entry*, int>> entries;
-    int total{};
-
-    bool expand(const Entry& e, Draw& d) {
-        d.spend();
-        if (!pass(d, e.tests)) return false;
-        using enum Entry::Kind;
-        switch (e.kind) {
-        case alternatives:
-            for (const auto& child : e.children) if (expand(child, d)) return true;
-            return false;
-        case group:
-            for (const auto& child : e.children) expand(child, d);
-            return true;
-        case sequence:
-            // A failed child stops the sequence. Earlier entries remain.
-            for (const auto& child : e.children) if (!expand(child, d)) return false;
-            return true;
-        default:
-            const float value = std::floor(static_cast<float>(e.weight) + e.quality * d.context.luck);
-            if (value > 0) {
-                require(static_cast<double>(value) <= std::numeric_limits<int>::max() - total);
-                total += static_cast<int>(value);
-                entries.emplace_back(&e, total);
-            }
-            return true;
-        }
-    }
-
-    const Entry* pick(Draw& d) const {
-        if (entries.empty()) return nullptr;
-        if (entries.size() == 1) return entries.front().first;
-        const auto n = d.random.next_int(total);
-        for (const auto& [e, limit] : entries) if (n < limit) return e;
-        throw Unavailable{};
-    }
-};
-} // namespace
 
 void expand_all(Draw& d, const Entry& e, std::vector<Draft>& out) {
     const auto visit = [&](const auto& self, const Entry& node) -> bool {
@@ -85,13 +45,13 @@ void Table::generate(Draw& d, std::vector<Draft>& out, int depth, const Chain* o
         const auto bonus = pool.bonus ? pool.bonus(d, false) : 0.f;
         const auto rolls = base + std::floor(bonus * d.context.luck);
         require(rolls <= 4096.f);
-        Choices choices;
+        gameplay::loot::Choices<Entry, Unavailable> choices;
         for (int i = 0; i < rolls; ++i) {
             d.spend();
-            choices.entries.clear();
-            choices.total = 0;
-            for (const auto& entry : pool.entries) choices.expand(entry, d);
-            const auto* e = choices.pick(d);
+            const auto* e = choices.pick(pool.entries, d.context.luck, d.random, [&](const Entry& entry) {
+                d.spend();
+                return pass(d, entry.tests);
+            });
             if (!e) continue;
             // Apply enclosing methods immediately, before the next draw
             // in a nested table can advance the shared stream.

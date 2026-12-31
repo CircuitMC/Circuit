@@ -3,6 +3,7 @@
 #include <circuit/gameplay/context.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include "projection.hpp"
+#include <circuit/runtime/interrupt.hpp>
 #include <circuit/gameplay/structure_program.hpp>
 #include <algorithm>
 #include <array>
@@ -18,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+namespace circuit::gameplay { struct GeneratedColumn; }
 namespace circuit::gameplay::detail { class PortalSearch; }
 
 namespace circuit::runtime::detail {
@@ -178,7 +180,8 @@ public:
     // column-owned list is immaterial. The level-wide event FIFO stays with
     // the executor, as do all counters and random state.
     enum class Import { all, light_blocks };
-    explicit ColumnStore(contracts::WorldShape shape, const gameplay::LevelDump& initial = {}, Import mode = Import::all);
+    explicit ColumnStore(contracts::WorldShape shape, const gameplay::LevelDump& initial = {}, Import mode = Import::all,
+                         const std::atomic<bool>* interrupt = nullptr);
 
     // A view borrows the palette and words until the next cursor drop.
     void find_portal(gameplay::detail::PortalSearch& search) const;
@@ -232,7 +235,7 @@ public:
     void set_levels(contracts::ChunkPos pos, gameplay::ChunkLevels levels, contracts::Tick now,
                     const std::function<void()>& drop_cursor, bool live_columns = false,
                     const gameplay::Terrain* terrain = nullptr,
-                    gameplay::Terrain::FluidUpdates* pending = nullptr,
+                    gameplay::GeneratedColumn* generated = nullptr,
                     std::uint64_t* next_order = nullptr,
                     gameplay::StructureBirth* birth = nullptr);
     // After set_levels unloaded the column.
@@ -278,8 +281,17 @@ public:
     void set_biomes(contracts::ChunkPos pos, gameplay::ColumnBiomes biomes);
     void begin_tick() { starts_.clear(); }
     void publish(contracts::Tick now, Published& out);
-    // The entities whose last step was in the last published tick, by ID.
-    [[nodiscard]] std::span<const gameplay::EntityHeader> stepped() const { return stepped_; }
+    // Capture the completed step before the next command batch can move
+    // or remove the entity. Only a ticket change needs the visits in ID order.
+    struct Step {
+        contracts::EntityId id;
+        contracts::ChunkPos column;
+        gameplay::EntityKind kind;
+    };
+    [[nodiscard]] std::span<const Step> stepped() {
+        std::ranges::sort(stepped_, {}, &Step::id);
+        return stepped_;
+    }
 
     // Reads of the state at the start of the current tick or, between two
     // ticks, of the last one.
@@ -301,6 +313,10 @@ public:
     using Entities = std::vector<std::unique_ptr<gameplay::Entity>>;
     struct Payload {
         std::vector<std::pair<contracts::BlockPos, std::unique_ptr<gameplay::BlockEntity>>> block_entities;
+        // Only dense columns need an index. The vector still owns the
+        // objects and determines their order.
+        using BlockIndex = std::unordered_map<contracts::BlockPos, gameplay::BlockEntity*>;
+        std::unique_ptr<BlockIndex> by_position;
         Entities entities;
         std::array<std::vector<gameplay::ScheduledTick>, 2> ticks;
         gameplay::TurnOffs turn_offs;
@@ -414,7 +430,11 @@ private:
     std::vector<contracts::ChunkPos> inhabited_;
     std::unordered_map<contracts::ChunkPos, Image> images_;
     std::unordered_map<contracts::ChunkPos, Start> starts_;
-    std::vector<gameplay::EntityHeader> stepped_;
+    std::vector<Step> stepped_;
+    void remember_step(const gameplay::Entity& e, contracts::Tick now) {
+        if (now && e.last_tick == now && !e.returns)
+            stepped_.push_back({e.id, contracts::chunk_of(contracts::block_of(e.position)), e.kind});
+    }
     void remember(contracts::ChunkPos pos);
     [[nodiscard]] Image image_of(contracts::ChunkPos pos, contracts::Tick now) const;
     void require_marked(contracts::ChunkPos pos, contracts::Tick now) const;

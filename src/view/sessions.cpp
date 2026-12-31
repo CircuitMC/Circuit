@@ -3,6 +3,7 @@
 #include "command_echo.hpp"
 #include "../server/access.hpp"
 #include "../server/access_command.hpp"
+#include <circuit/contracts/replay.hpp>
 #include <circuit/gameplay/shifted_shapes.hpp>
 #include <numbers>
 #include "player_level.hpp"
@@ -550,6 +551,9 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     if (synchronize) {
         out.send(id, wire_.player_abilities(mode == 3 ? 7 : mode == 1 ? 0x0d : 0, 0.05f, 0.1f));
         out.send(id, wire_.set_held_slot(p.held));
+        // The listener may have negotiated the original tags before a reload.
+        if (packs_changed_ && request.registry_layout == net::RegistryLayout::standard)
+            out.send(id, wire_.update_tags(config_.data->tags, true));
         if (has_book()) out.send(id, recipe_data());
         send_settings(p, client.live_settings, out);
         if (has_book()) book_start(p, client, inventory.value_or(gameplay::PlayerInventory{}), out);
@@ -1410,6 +1414,8 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         const bool attributes = engine && config_.command_help && attribute_commands(*config_.command_help);
         auto request = wire_.read_completion(fields);
         if (!request) return malformed();
+        if (!may_suggest(clients_.at(event.from), request->text.size()))
+            return out.send(event.from, wire_.suggestions(request->transaction, 0, 0, {}));
         if (attributes && (request->text.starts_with("/attribute ") || request->text.starts_with("attribute ")) &&
             attribute_matches(p, *request, *engine, out)) return;
         // Earlier rules and recorded projections have no such channel.
@@ -1504,12 +1510,20 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         }
     }
     // Commands answer for themselves when the queue is full.
-    if (!commands_.can_admit(1) && !std::holds_alternative<server::intent::Command>(intent)) return refuse(p, intent, out);
+    const auto* command = std::get_if<server::intent::Command>(&intent);
+    if ((!command && (strained_ || !commands_.can_admit(1))) || !may_use(p, intent, engine)) return refuse(p, intent, out);
+    if (command && (strained_ || !payload_fits(command->text.size())))
+        return out.send(p.id, wire_.system_chat(protocol::nbt::colored_text("Command queue is full.", "red")));
     const auto first = commands_.next_admission();
+    const auto before = payload_;
     if (dispatch) dispatch(event.arrival, p, intent);
-    // Names and values in a command's text end up in what it admits.
-    if (const auto* command = std::get_if<server::intent::Command>(&intent); command && commands_.next_admission() != first)
-        payload_ += command->text.size();
+    // Names and values in a command's text end up in what it admits, and a
+    // selector can name far more than it says. Part of it may be reserved.
+    if (command) {
+        std::size_t bytes = 0;
+        commands_.visit_from(first, [&](auto, const CommandBody& body, auto world) { bytes += encoded_size(body, world); });
+        payload_ = std::max(payload_, before + bytes);
+    }
 }
 
 std::uint64_t Sessions::take(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch, Clock::time_point now) {

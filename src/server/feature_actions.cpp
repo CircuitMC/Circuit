@@ -64,9 +64,10 @@ Action simple(const Compiler& c, const Json& config) {
     // turn would change nothing, and a saved world refuses it.
     StateMask turns;
     for (std::size_t i = 0; turn && i < state.values.size(); ++i) {
+        if (!state.values[i]) continue;
         const auto& block = materials[i].block;
-        if (state.values[i] && (!block.is(gameplay::BlockType::other) ||
-                                gameplay::detail::block_job(block, true) != gameplay::detail::BlockJob::none))
+        if (!block.is(gameplay::BlockType::other) ||
+            gameplay::detail::block_job(block, true) != gameplay::detail::BlockJob::none)
             turns.set(i);
     }
     c.plan.turns |= turns.any();
@@ -205,6 +206,11 @@ Action Compiler::configured(const Json& node, const Mask& eligible, int depth) c
     const auto& id = text(node, "type");
     const auto& config = field(node, "config");
     if (node.members().size() != 2 || config.kind() != Kind::object) unsupported("configured feature");
+    // A live growth window can read blocks but has no terrain weather or
+    // sea level. Check every configured action, including selector children.
+    if (!plan.ground && (id == "minecraft:freeze_top_layer" || id == "minecraft:blue_ice" ||
+                         id == "minecraft:iceberg" || id == "minecraft:basalt_columns"))
+        unsupported("feature requires a terrain profile");
     if (id == "minecraft:no_op" && config.members().empty()) return [](Window&, Site, Stream&) { return false; };
     if (id == "minecraft:simple_block") return simple(*this, config);
     if (id == "minecraft:block_column") return column(*this, config);

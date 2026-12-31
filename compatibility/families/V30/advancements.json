@@ -4,6 +4,12 @@
   "packages": [
     "CD4"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Criteria can update progress and trigger rewards. Trigger and predicate coverage varies.",
+  "sources": [
+    "src/server/advancement_tree.cpp",
+    "src/gameplay/criteria.cpp",
+    "tests/view/advancement_trigger_cases.cpp"
+  ]
 }

@@ -80,7 +80,8 @@ Action mushroom(const Compiler& c, const Json& data, bool red) {
     // What a cap grows over (tree_mushroom_blocks, on both official servers):
     // a tag of the 1.21.8 data pack; before it, all but opaque full blocks.
     std::set<std::string_view> over;
-    const auto* tag = c.plan.official ? c.packs.tag("block", "minecraft:replaceable_by_mushrooms") : nullptr;
+    const bool use_tag = c.plan.official && (!c.plan.biomes.vegetation || c.plan.release == "1.21.8");
+    const auto* tag = use_tag ? c.packs.tag("block", "minecraft:replaceable_by_mushrooms") : nullptr;
     if (tag)
         for (const auto& name : *tag)
             if (const auto block = gameplay::registry::find_block(c.plan.release, name)) over.insert(gameplay::registry::game_name(*block));

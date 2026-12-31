@@ -907,6 +907,10 @@ public:
         return std::unexpected(e.what());
     }
 
+    bool proposal(ChunkPos pos, const gameplay::PendingStructureColumn& stage) const override {
+        return jigsaw::empty_start(version_, dimension, pos, stage);
+    }
+
     std::expected<StructureBirth, std::string> resume(
         ChunkPos pos, const gameplay::PendingStructureColumn& pending, const Existing& existing) const override try {
         // At initialize_light a raw density field no longer describes

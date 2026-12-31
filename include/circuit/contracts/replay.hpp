@@ -56,6 +56,8 @@ Result<ReplayLog> decode_replay(std::span<const std::byte> bytes, const ReplayLi
 std::vector<std::byte> encode_tick_input(const TickInput& input);
 // Preflight the command count and encoded byte length before allocating a record.
 Result<std::vector<std::byte>> encode_tick_input(const TickInput& input, const ReplayLimits& limits);
+// The bytes that one command adds to such a record.
+[[nodiscard]] std::size_t encoded_size(const CommandBody& body, DimensionId dimension);
 Result<TickInput> decode_tick_input(std::span<const std::byte> bytes, const ReplayLimits& limits = {}, bool components = true,
                                     bool levels = true, bool doubles = true, bool player_commands = true);
 

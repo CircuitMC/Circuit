@@ -14,11 +14,11 @@
     "trace/arrow_life",
     "trace/arrow_reload"
   ],
-  "note": "Arrows and snowballs (summoned): flight, drag in air and water, sticking 0.05 short of the shape they hit, falling again when their block goes, life and despawn, fire counted down and put out by water, burning arrows priming TNT, snowballs breaking on blocks",
-  "deviations": [
-    "projectiles pass through entities",
-    "bows, crossbows, dispensers and players do not shoot",
-    "currents do not push arrows",
-    "tridents, thrown potions, eggs, ender pearls, fireworks, wind charges and fishing bobbers are missing"
+  "note": "Includes arrows, snowballs, tridents, thrown potions, fireballs and fishing hooks. The recorded flights cover selected types and launch conditions.",
+  "sources": [
+    "src/gameplay/projectile.cpp",
+    "src/gameplay/trident_flight.cpp",
+    "src/gameplay/fishing_motion.cpp",
+    "tests/view/projectile_summon_cases.cpp"
   ]
 }

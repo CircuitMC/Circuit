@@ -4,6 +4,11 @@
   "packages": [
     "WG4"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Portal travel can add a destination ticket. A sustained loader needs a machine comparison across expiry and restart.",
+  "sources": [
+    "src/gameplay/item_travel.cpp",
+    "tests/sim/entity_travel_cases.cpp"
+  ]
 }

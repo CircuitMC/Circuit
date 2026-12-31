@@ -1,0 +1,10 @@
+{
+  "kind": "planned",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/fixtures/loot/weighted-block.json is the authored input. Both official recordings are still needed.",
+  "status": "planned",
+  "description": "Override minecraft:blocks/dirt with this pool in a flat world, seed 57, randomTickSpeed 0, doTileDrops true. Reset lab:weighted with salt 0 through 127, excluding world seed and sequence id. For each reset, break dirt in survival with a bare hand, Silk Touch I shovel, Fortune III shovel and shears, then explode dirt next to primed TNT with tntExplosionDropDecay off and on. Record the ordered stacks with components, empty results, level draws and the saved sequence after every break. Repeat without random_sequence with the harness level seed fixed at zero."
+}

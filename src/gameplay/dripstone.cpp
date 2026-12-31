@@ -240,6 +240,8 @@ void tick_cauldron(RuleContext& ctx, BlockPos pos, BlockState s) {
     }
 }
 
+std::string dripstone_thickness(RuleContext& ctx, BlockPos pos, Direction d, bool merge) { return thickness(ctx, pos, d, merge); }
+
 bool dripstone_supported(RuleContext& ctx, BlockPos pos, BlockState s) {
     const auto d = tip_direction(s);
     const auto behind = ctx.block(pos.relative(contracts::opposite(d)));

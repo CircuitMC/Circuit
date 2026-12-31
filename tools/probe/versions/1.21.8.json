@@ -21,12 +21,14 @@
   "paths": {
     "report_generator": "net.minecraft.data.Main",
     "registries": "reports/registries.json",
+    "blocks": "reports/blocks.json",
     "command_storage": "data/command_storage_{namespace}.dat",
     "language": "assets/minecraft/lang/en_us.json"
   },
   "forms": {
     "text_component": "snbt",
     "item": "components",
+    "sneaking": "player_input",
     "window_click_carried": "optional_hash"
   },
   "names": {
@@ -65,6 +67,7 @@
     "split_potion_entities": true,
     "happy_ghast": true,
     "test_blocks": true,
+    "strict_placement": true,
     "player_loaded_packet": true,
     "tooltip_display_component": true
   }

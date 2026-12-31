@@ -82,6 +82,10 @@ class Client:
     def send(self, packet, **params):
         self.request(op="send", packet=packet, params=params)
 
+    def batch(self, *packets):
+        """Sends [packet, params] pairs back to back, before anything that arrives meanwhile is answered."""
+        self.request(op="batch", packets=list(packets))
+
     def rows(self, timeout=300):
         """[kind, packet, params] of everything up to now, including the effects of what this client sent."""
         self.server.marks += 1
@@ -125,6 +129,19 @@ class Client:
         self.send("block_place", hand=hand, location={"x": x, "y": y, "z": z}, direction=face, cursorX=cursor[0],
                   cursorY=cursor[1], cursorZ=cursor[2], insideBlock=False, worldBorderHit=False,
                   sequence=self.sequence)
+
+    def use(self, yaw, pitch, hand=0):
+        self.sequence += 1
+        self.send("use_item", hand=hand, sequence=self.sequence, rotation={"x": yaw, "y": pitch})
+
+    def look(self, yaw, pitch):
+        self.send("look", yaw=yaw, pitch=pitch, flags={"onGround": True, "hasHorizontalCollision": False})
+
+    def sneak(self, on):
+        if self.server.version.form("sneaking") == "player_input":
+            self.send("player_input", inputs={"shift": on})
+        else:
+            self.send("entity_action", entityId=self.entity, actionId="start_sneaking" if on else "stop_sneaking", jumpBoost=0)
 
     def quit(self):
         if self in self.server.clients:

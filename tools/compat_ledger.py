@@ -24,9 +24,8 @@ Circuit implements and what evidence supports each claim. Its inputs:
   tests/fixtures/machines*/              reference traces compared on the live
                                          rules (cases machine/<name>, with
                                          @<experiment> where one was on)
-  src/server/                            packets whose layouts the code references
-                                         (data_only: no server sends or reads them
-                                         until the player view returns)
+  src/, include/circuit/                 entity descriptors, protocol and gameplay tables
+  tests/fixtures/, tests/view/           placement results, command declarations and known differences
 
 Commands:
 
@@ -40,6 +39,7 @@ Commands:
                              with --sources-only the generated files are not
                              compared, for branches that leave them to the
                              integration
+  review                     print current difference counts and identities for review
   format                     rewrite the hand-written files in canonical form
 
 The hand-written inputs hold one entry per file, so that branches adding or
@@ -49,9 +49,13 @@ written where branches are integrated.
 import argparse
 import json
 import os
+from pathlib import Path
 import re
 import sys
 from collections import Counter, defaultdict
+
+import compat_recordings
+import compat_sources
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 COMPAT = os.path.join(ROOT, "compatibility")
@@ -70,14 +74,14 @@ PACKAGE_SIZES = ["S", "M", "L", "XL"]
 PACKAGE_STATES = ["planned", "active", "closed"]
 # Keys the hand-written entries may use.
 MECHANIC_KEYS = {"id", "name", "milestone", "packages", "tier", "impl", "evidence", "absent_reason", "cases", "cases_planned",
-                 "deviations", "note", "prerequisites", "profile_cases"}
+                 "deviations", "note", "prerequisites", "profile_cases", "sources"}
 OVERRIDE_KEYS = {"impl", "evidence", "cases", "deviations", "note", "milestone"}
-CASE_KEYS = {"id", "kind", "versions", "location", "status", "description", "profile"}
+CASE_KEYS = {"id", "kind", "versions", "location", "status", "description", "profile", "checks"}
 PACKAGE_KEYS = {"id", "title", "content", "size", "hard", "evidence", "evidence_note", "state", "note", "mechanics"}
 # The entry for open mechanics that no package covers. It takes no mechanic besides those it lists.
 HOLDING = "UNASSIGNED"
 # What the compatibility directory itself may hold.
-TOP_LEVEL = {"README.md", "PACKAGES.md", "ledger.json", "packages.json", "cases", "families", "inventory", "resources", "versions"}
+TOP_LEVEL = {"README.md", "PACKAGES.md", "ledger.json", "packages.json", "differences.json", "cases", "families", "inventory", "resources", "versions"}
 # Resource kinds with one feature per name, and kinds counted only.
 NAMED_KINDS = ["block", "item", "entity", "effect", "enchantment", "attribute", "damage_type", "biome", "particle", "command", "packet"]
 COUNTED_KINDS = ["block_state", "sound_event", "recipe", "instrument"]
@@ -270,6 +274,8 @@ def open_outcomes(directory):
 
 
 EXPERIMENTS = ("minecart_improvements", "redstone_experiments")
+EXPERIMENT_TARGETS = {"minecart_improvements": "V35.experiment_minecart_improvements",
+                      "redstone_experiments": "V35.experiment_redstone"}
 
 
 def machine_sources(schemas):
@@ -326,25 +332,50 @@ def trace_cases(bundles):
                 if case["status"] != status:
                     raise Failure(f"{key}: {case['status']} on one version, {status} on another")
                 case["versions"].append(bundle)
-                if status == "passing":
-                    for block in set(re.findall(r"minecraft:([a-z_]+)", text)):
+                if suffix:
+                    case["profile"] = suffix[1:]
+                elif status == "passing":
+                    # A dropped stack or a summon can name a block without exercising it.
+                    # Include intermediate states such as moving_piston in the change log.
+                    states = re.findall(r"^(?:at \d+ set|change \d+ \S+) -?\d+ -?\d+ -?\d+ (.*)$", text, re.M)
+                    for block in set(re.findall(r"minecraft:([a-z0-9_]+)", "\n".join(states))):
                         blocks[(bundle, block)].add(key)
     return cases, blocks
 
 
 def referenced_packets(directory=None):
     """Packet names the server code looks up, as state/bound/name, in every
-    source file below src/server."""
+    server, view and network source file."""
     out = set()
-    for base, dirs, files in os.walk(directory or os.path.join(ROOT, "src", "server")):
+    if directory is None:
+        return set().union(*(referenced_packets(os.path.join(ROOT, "src", part)) for part in ("server", "view", "net")))
+    for base, dirs, files in os.walk(directory):
         dirs.sort()
         for name in sorted(files):
             if not name.endswith(".cpp"):
                 continue
-            text = read_text(os.path.join(base, name))
-            for short, state, packet in re.findall(r"\b(cb|sb)\(State::(\w+), \"(\w+)\"\)", text):
+            text = re.sub(r"//.*", "", read_text(os.path.join(base, name)))
+            for state, bound, packet in re.findall(r'\bid\((?:protocol::)?State::(\w+), (?:protocol::)?Bound::(\w+), "(\w+)"\)', text):
+                out.add(f"{state}/{bound}/{packet}")
+            for expr in re.findall(r'\bpacket\(wire_?, ([^()]+)\)', text):
+                for packet in re.findall(r'"(\w+)"', expr):
+                    out.add(f"play/clientbound/{packet}")
+            for state, bound, body in re.findall(
+                    r'packet_name = wire_\.ids\(\)\.name\(State::(\w+), protocol::Bound::(\w+), id\);([^}]+)', text):
+                for packet in re.findall(r'\*packet_name == "(\w+)"', body):
+                    out.add(f"{state}/{bound}/{packet}")
+            # A shared encoder guards the states in which its packet exists.
+            for body in re.findall(r'Bytes Wire::\w+\(State state,[^{]*\{(.*?)\n\}', text, re.S):
+                for packet in re.findall(r'ids_\.id\(state, Bound::clientbound, "(\w+)"\)', body):
+                    for state in re.findall(r'state != State::(\w+)', body):
+                        out.add(f"{state}/clientbound/{packet}")
+            for packet, state in re.findall(r'\.(server_links|transfer)\((?:protocol::)?State::(\w+),', text):
+                out.add(f"{state}/clientbound/{packet}")
+            if name == "score_wire.cpp":
+                out.update("play/clientbound/" + n for n in re.findall(r'\bplay\("(\w+)"\)', text))
+            for short, state, packet in re.findall(r"\b(cb|sb)\((?:protocol::)?State::(\w+), \"(\w+)\"\)", text):
                 out.add(f"{state}/{'clientbound' if short == 'cb' else 'serverbound'}/{packet}")
-            for bound, state, packet in re.findall(r"\b(serverbound|clientbound)\(State::(\w+), \"(\w+)\"\)", text):
+            for bound, state, packet in re.findall(r"\b(serverbound|clientbound)\((?:protocol::)?State::(\w+), \"(\w+)\"\)", text):
                 out.add(f"{state}/{bound}/{packet}")
     return out
 
@@ -401,13 +432,23 @@ def read_inputs(compat=None):
     cases = [{"id": name, **src.load(rel, case_keys)} for name, rel in src.entries("cases", r"[A-Za-z0-9][A-Za-z0-9_-]*", "_index.json").items()]
     families_doc = {"schema": index["schema"], "versions": bundles, "families": families, "classification": classification,
                     "inventories_unknown": src.load("families/_inventories_unknown.json", ("inventories",))["inventories"]}
+    manifests = {b: load(src.path("versions", f"{b}.json")) for b in bundles}
+    inventories = {b: load(src.path("inventory", f"{b}.json")) for b in bundles}
+    try:
+        sources = compat_sources.collect(ROOT, manifests, inventories)
+        recordings = {b: compat_recordings.collect(ROOT, m) for b, m in manifests.items()}
+    except (ValueError, OSError, IndexError, KeyError) as error:
+        raise Failure(f"compatibility inputs: {error}") from error
     return {
         "families": families_doc,
         "resources": {"schema": resources_index["schema"], "defaults": defaults, "overrides": overrides},
         "cases": {"schema": cases_index["schema"], "cases": cases},
         "packages": src.load("packages.json", ("schema", "packages")),
-        "manifests": {b: load(src.path("versions", f"{b}.json")) for b in bundles},
-        "inventories": {b: load(src.path("inventory", f"{b}.json")) for b in bundles},
+        "manifests": manifests,
+        "recordings": recordings,
+        "differences": src.load("differences.json"),
+        "inventories": inventories,
+        "sources": sources,
         "source_errors": src.errors(),
     }
 
@@ -441,7 +482,7 @@ def build(inputs):
     for c in case_doc["cases"]:
         if c["id"] in cases:
             raise Failure(f"case {c['id']} is defined twice")
-        cases[c["id"]] = c
+        cases[c["id"]] = dict(c)
     family_ids = [f["id"] for f in families_doc["families"]]
     family_by_id = {f["id"]: f for f in families_doc["families"]}
     rules = families_doc["classification"]
@@ -467,7 +508,7 @@ def build(inputs):
                 records[b] = rec
             feature = {"id": f"{family['id']}.{m['id']}", "family": family["id"], "kind": "mechanic", "name": m["name"],
                        "milestone": m["milestone"], "tier": m.get("tier", "L0"), "versions": records}
-            for key in ("note", "cases_planned", "prerequisites", "packages", "profile_cases"):
+            for key in ("note", "cases_planned", "prerequisites", "packages", "profile_cases", "sources"):
                 if key in m:
                     feature[key] = m[key]
             add(feature)
@@ -491,15 +532,22 @@ def build(inputs):
                                   "reason": f"not in {manifests[b]['release']}", "cases": []}
                     continue
                 spec = {**defaults, **override}
-                if kind == "packet":
-                    # Since the restructuring src/server holds packet layouts
-                    # but no server: a referenced packet has its layout and
-                    # no behavior. The player view (package VIEW1) brings the
-                    # sending and reading back, and with it "partial".
-                    if name in REFERENCED and "impl" not in override:
-                        spec["impl"] = "data_only"
-                rec = {"impl": per_version(spec["impl"], bundles)[b], "evidence": per_version(spec.get("evidence", "none"), bundles)[b]}
+                source = inputs["sources"][b]
+                measured = [c for c, names in source["cases"].items() if name in names.get(kind, ())]
+                present_in_code = (name in source.get(kind, ()) or measured or
+                                   (kind == "entity" and name in source["actors"]) or
+                                   (kind == "packet" and name in REFERENCED) or
+                                   (kind == "command" and name in inputs["recordings"][b]["declared"]))
+                implementation = per_version(spec["impl"], bundles)[b]
+                if present_in_code and implementation in ("missing", "data_only"):
+                    implementation = "partial"
+                rec = {"impl": implementation, "evidence": per_version(spec.get("evidence", "none"), bundles)[b]}
+                if kind == "entity" and name in source["actors"]:
+                    rec["entity_kind"] = source["actors"][name]
                 linked = list(spec.get("cases", []))
+                if measured:
+                    linked += measured
+                    rec["evidence"] = "compared"
                 if kind == "block":
                     linked += sorted(trace_blocks.get((b, name), ()))
                 rec["cases"] = sorted({c for c in linked if b in cases.get(c, {}).get("versions", [b])})
@@ -596,6 +644,9 @@ def validate_profiles(ledger, manifests):
     for case in ledger["cases"]:
         name = case["id"]
         if name not in expected:
+            if (case["kind"] == "official_trace" and name.startswith("machine/") and
+                    case.get("profile") in EXPERIMENTS and name.endswith("@" + case["profile"])):
+                continue
             if name.startswith(PROFILE_PREFIX) or "profile" in case:
                 errors.append(f"{name}: unexpected profile observation")
             continue
@@ -635,6 +686,21 @@ def validate_profiles(ledger, manifests):
 
 def validate(ledger, manifests, family_ids, inputs):
     errors = list(inputs.get("source_errors", []))
+    expected = inputs["differences"]
+    actual = compat_recordings.reviews(inputs)
+    for b in sorted(expected.keys() | actual.keys()):
+        before, now = expected.get(b, {}), actual.get(b, {})
+        if not isinstance(before, dict) or b not in actual:
+            errors.append(f"{b}: invalid differences review")
+            continue
+        for group in sorted(before.keys() | now.keys()):
+            if before.get(group) != now.get(group):
+                errors.append(f"{b}/{group}: known differences changed, review compatibility/differences.json "
+                              f"(tools/compat_ledger.py review)")
+        if b in actual and (bool(now.get("acacia")) != any(
+                c["id"] == "growth/tree_acacia" and b in c["versions"] and c["status"] == "failing"
+                for c in inputs["cases"]["cases"])):
+            errors.append(f"{b}: acacia comparison and case disagree")
     bundles = ledger["versions"]
     if bundles != sorted(bundles) or len(set(bundles)) != len(bundles):
         errors.append("versions must be sorted and unique")
@@ -714,6 +780,8 @@ def validate(ledger, manifests, family_ids, inputs):
             for c in rec["cases"]:
                 if c not in case_ids:
                     errors.append(f"{where}: dangling case {c}")
+                elif case_by_id[c].get("profile", "default") != "default":
+                    errors.append(f"{where}: experiment case on default profile {c}")
             if rec["evidence"] in ("compared", "mismatch", "reference_only") and not rec["cases"]:
                 errors.append(f"{where}: evidence {rec['evidence']} needs a case")
             statuses = {case_by_id[c]["status"] for c in rec["cases"] if c in case_by_id}
@@ -769,6 +837,15 @@ def validate(ledger, manifests, family_ids, inputs):
                 errors.append(f"{fid}: unknown key {key}")
     for family in inputs["families"]["families"]:
         for m in family["mechanics"]:
+            if "sources" in m:
+                paths = m["sources"]
+                if not isinstance(paths, list) or not paths or not all(isinstance(p, str) for p in paths):
+                    errors.append(f"{family['id']}.{m['id']}: expected a list of source files")
+                else:
+                    for path in paths:
+                        if (not path.startswith(("src/", "tests/", "tools/", "include/", "app/")) or
+                                ".." in path.split("/") or not os.path.isfile(os.path.join(ROOT, path))):
+                            errors.append(f"{family['id']}.{m['id']}: missing source {path}")
             for key in sorted(set(m) - MECHANIC_KEYS):
                 errors.append(f"{family['id']}.{m['id']}: unknown key {key}")
     for c in inputs["cases"]["cases"]:
@@ -869,130 +946,193 @@ def validate_packages(ledger, doc):
 def summary(ledger, manifests):
     bundles = ledger["versions"]
     feats = ledger["features"]
+    observations = ledger["observations"]
     out = []
     w = out.append
+
+    def compare(title, rows):
+        w(f"## {title}")
+        w("")
+        w("| Measure | " + " | ".join(manifests[b]["release"] for b in bundles) + " |")
+        w("| --- | " + " | ".join("---:" for _ in bundles) + " |")
+        for label, read in rows:
+            w(f"| {label} | " + " | ".join(str(read(b)) for b in bundles) + " |")
+        w("")
+
+    def counts(table):
+        w("| Scope | Applicable | With code | Full | Partial | Data only | Missing | Compared here | Outside only | Difference |")
+        w("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
+        for label, row in table:
+            columns = ("applicable", "with_code", "implemented", "partial", "data_only", "missing",
+                       "compared", "external", "known_difference")
+            w(f"| {label} | " + " | ".join(str(row[k]) for k in columns) + " |")
+        w("")
+
     w("# Vanilla compatibility ledger")
     w("")
-    w("Generated by `tools/compat_ledger.py` from the files in [`compatibility/`](../compatibility/); do not edit. "
-      "The ledger records, for each target version, which vanilla features Circuit implements and what evidence supports each claim. "
-      "Its families and milestones are those of the [vanilla completion roadmap](VANILLA_COMPLETION.md). "
-      "The mechanics that are not implemented are grouped into [work packages](../compatibility/PACKAGES.md).")
+    w("Circuit implements parts of both Java Edition releases. The tables separate **what runs** from "
+      "**what we can compare** with an official server. A name can have working code and a known difference.")
     w("")
-    w("**Restructuring.** The first generation (tag `pre-refactor`) had a network server, host-side player code and extensions, removed in "
-      "November 2026. The ledger is re-based on the code that was kept: mechanics and resources whose behavior lived only in the removed code "
-      "are `missing` (or `data_only` where their data or wire layout remains), keep their cases and the first generation's note as history, "
-      "and name the work packages of the [roadmap](../TODO.md) that bring them back (RT1, NET1, VIEW1, PORT1, STORE1, ISL1, WL1). Client cases "
-      "record the first generation's results; they run again once the server returns.")
+    w("Generated by [compat_ledger.py](../tools/compat_ledger.py) from the checkout. "
+      "See the [acceptance criteria](VANILLA_COMPLETION.md), [case and feature records](../compatibility/ledger.json) "
+      "and [instructions for reproducing the report](../compatibility/README.md).")
     w("")
-    w("**Implementation states:** `implemented` (complete for the feature as described), `partial` (some behavior, with listed gaps), "
-      "`data_only` (named in registries or storage, with no behavior), `missing`, and `not_applicable` (absent from that version, with the reason). "
-      "**Evidence states:** `compared` (Circuit compared with the official server for named cases), `reference_only` (official observations, "
-      "Circuit not compared), `documented` (public documentation only), `mismatch` (a comparison shows a difference) and `none`. "
-      "Counts of different kinds of features are not comparable, so no overall percentage is given.")
+    w("## Default profile")
     w("")
-    w("## Versions")
+    counts((manifests[b]["release"] + " " + label, ledger["totals"][b][kind])
+           for b in bundles for kind, label in (("mechanic", "mechanics"), ("resources", "named resources"), ("all", "combined")))
+    w("**Implementation.** Full means implemented for the scope of the row. Partial means some behavior exists. "
+      "Together these count the features with code. Data only covers a stored or registered name. Missing means no "
+      "implementation is identified. The applicable count excludes names absent from that release and inventories of unknown size.")
     w("")
-    w("| | " + " | ".join(manifests[b]["release"] for b in bundles) + " |")
-    w("| --- | " + " | ".join("---" for _ in bundles) + " |")
-    rows = [
-        ("Protocol", lambda m: str(m["protocol"])),
-        ("DataVersion", lambda m: str(m["data_version"])),
-        ("Data / resource pack format", lambda m: f"{m['pack_formats']['data']} / {m['pack_formats']['resource']}"),
-        ("Server jar SHA-1", lambda m: f"`{next(a for a in m['reference_artifacts'] if a['kind'] == 'server')['sha1']}`"),
-        ("Client jar SHA-1", lambda m: f"`{next(a for a in m['reference_artifacts'] if a['kind'] == 'client')['sha1']}`"),
-        ("Profiles", lambda m: ", ".join(f"{p['id']} ({p['status']})" for p in m["profiles"])),
-        ("Public data", lambda m: f"minecraft-data `{m['public_data']['commit'][:8]}`"),
-    ]
-    for label, f in rows:
-        w(f"| {label} | " + " | ".join(f(manifests[b]) for b in bundles) + " |")
+    w("**Evidence.** A difference takes priority over passing examples. Compared here counts rows with a passing "
+      "comparison in the repository and no linked failing case. Outside only counts previous comparisons that depend on "
+      "an external client or world and have no current recording comparison. The remaining rows have local checks, "
+      "documentation, reference material or no evidence. The columns describe the checks available in this revision. "
+      "Generating this report does not run the server tests.")
     w("")
-    w("The values were read from the official jars, whose hashes equal Mojang's published version metadata.")
+    w("Each mechanic counts once, as does each resource name. One placement test can cover hundreds of names. "
+      "The combined count describes the inventory and cannot measure how much of the game works.")
     w("")
-    w("Feature states and counts use the default profile. The separate "
-      "[single-experiment cases](../compatibility/cases/observation/profiles/) cover initial configuration, "
-      "registry and tag synchronization, and selected world metadata. Experimental gameplay remains unverified.")
+    compare("What the tests compare", [
+        ("Protocol", lambda b: manifests[b]["protocol"]),
+        ("Entity kinds for this release", lambda b: observations[b]["entity_kinds"]),
+        ("Entity registry names accounted for", lambda b: observations[b]["entity_names"]),
+        ("Navigation answers matching the recording", lambda b: observations[b]["navigation"].get("matched", 0)),
+        ("Navigation answers marked different", lambda b: observations[b]["navigation"].get("different", 0)),
+        ("Unstable navigation answers excluded", lambda b: observations[b]["navigation"].get("unstable", 0)),
+        ("Village groups with differences / groups checked",
+         lambda b: f"{observations[b]['village_groups_different']} / {observations[b]['village_groups']}"),
+        ("Named village differences", lambda b: observations[b]["village_differences"]),
+        ("Command roots declared", lambda b: observations[b]["command_roots"]),
+        ("Command exchanges matching under normal replay rules", lambda b: observations[b]["commands"].get("matched", 0)),
+        ("Command exchanges marked different", lambda b: observations[b]["commands"].get("different", 0)),
+        ("Additional stored results that differ", lambda b: observations[b]["commands"].get("store_difference", 0)),
+        ("Exchanges masking digits, time or coordinates", lambda b: observations[b]["commands"].get("masked", 0)),
+        ("Commands run without comparison", lambda b: observations[b]["commands"].get("uncompared", 0)),
+        ("Suggestion requests compared / skipped",
+         lambda b: f"{observations[b]['suggestions']['compared']} / {observations[b]['suggestions']['skipped']}"),
+        ("Block loot tables used / found in the pack",
+         lambda b: f"{observations[b]['block_drops']['used']} / {observations[b]['block_drops']['tables']}"),
+        ("Deterministic block drops checked exactly", lambda b: observations[b]["block_drops"]["deterministic"]),
+        ("Random block drops checked for reachability", lambda b: observations[b]["block_drops"]["reachable"]),
+        ("Block loot differences already counted in command exchanges", lambda b: observations[b]["block_loot"]),
+        ("Creative slot answers checked / exceptions",
+         lambda b: f"{observations[b]['admission']['checked']} / {observations[b]['admission']['allowed']}"),
+    ])
+    w("### Reading these checks")
     w("")
-    w("## Families")
+    w("- **Entities.** Boats and minecarts share kinds across variants. Players and leash knots have separate "
+      "client paths. A marker is server-side. The older protocol has one thrown potion type and lacks the happy ghast. "
+      "A client type establishes representation, leaving behavior to separate tests.")
+    w("- **Navigation.** The [courses](../tests/fixtures/behavior/navigation.txt) have separate answer columns. "
+      "A question mark means repeated official runs disagreed. The ordinary test takes one stable trial in forty per topic. "
+      "Set `CIRCUIT_BEHAVIOR=all` for every stable trial and both versions of the long village checks.")
+    w("- **Villages.** The [village tests](../tests/view/settlement_cases.cpp) share the answers that both servers gave. "
+      "Count named exceptions, since one check can run with several populations, distances or times of day.")
+    w("- **Commands.** The [replay](../tests/view/command_exchange.hpp) normalizes identities and ordering. "
+      "It checks some results through scores. The separate operator broadcast table uses a minus sign for private replies. "
+      "Declaring a root provides no guarantee about all its arguments or results.")
+    w("- **Loot.** The [drop test](../tests/content/content_tests.cpp) accepts a random outcome if at least one "
+      "controlled sequence produces the recorded stack. Exact draw order remains open. The block loot command differences "
+      "are a subset of the marked exchanges.")
+    w("- **Creative inventory.** The [admission check](../tests/view/client_data_cases.cpp) permits either result "
+      "for specific text and component inputs. The comparison concerns the stack that remains in the slot.")
     w("")
-    w("Feature counts per implementation state, then the number of features with compared evidence. "
-      "Each cell lists 1.21.4 / 1.21.8.")
+    w("### Open observations")
     w("")
-    w("| Family | Milestones | Features | Implemented | Partial | Data only | Missing | Not applicable | Compared |")
-    w("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
-    for fam in ledger["families"]:
-        fs = [f for f in feats if f["family"] == fam["id"]]
+    w("The full [difference list](../compatibility/ledger.json) identifies navigation trials, commands, test exceptions "
+      "and the first mismatching trace observations. The following groups use the same names across releases where possible.")
+    w("")
+    for group, label in (("villages", "Village answers"), ("traces", "Chunk traces"), ("declarations", "Omitted command paths"),
+                         ("stores", "Stored command results"), ("acacia", "Extra acacia leaves")):
+        by_value = defaultdict(list)
+        for row in ledger["differences"]:
+            if row["group"] == group:
+                by_value[tuple(row["entries"])].append(manifests[row["bundle"]]["release"])
+        for entries, releases in by_value.items():
+            w(f"**{label} ({' and '.join(releases)})**")
+            w("")
+            if group == "villages":
+                groups = defaultdict(list)
+                for entry in entries:
+                    title, answer = entry.split(": ", 1)
+                    groups[title.removesuffix(" as on both official servers").removesuffix(" of both official servers")].append(answer)
+                for title, answers in groups.items():
+                    w(f"- {title.capitalize()} — " + ", ".join(answers))
+            elif group == "acacia":
+                w(f"The [tree comparison](../tests/content/growth_trace_cases.cpp) allows {len(entries)} extra leaf cells after bone meal.")
+            else:
+                w(", ".join(f"`{entry}`" for entry in entries))
+            w("")
+    w("### Marked command exchanges by root")
+    w("")
+    marked = defaultdict(Counter)
+    for case in ledger["cases"]:
+        if case["id"].startswith("recording/command/") and case["results"].get("different"):
+            marked[case["id"].split("/")[2]][case["versions"][0]] += case["results"]["different"]
+    w("| Command | " + " | ".join(manifests[b]["release"] for b in bundles) + " |")
+    w("| --- | " + " | ".join("---:" for _ in bundles) + " |")
+    for name, row in sorted(marked.items()):
+        w(f"| `/{name}` | " + " | ".join(str(row[b]) for b in bundles) + " |")
+    w("")
+    compare("Release data", [
+        ("DataVersion", lambda b: manifests[b]["data_version"]),
+        ("Data / resource pack format", lambda b: f"{manifests[b]['pack_formats']['data']} / {manifests[b]['pack_formats']['resource']}"),
+        ("Public data commit", lambda b: f"`{manifests[b]['public_data']['commit'][:8]}`"),
+    ] + [(kind.replace("_", " ").capitalize(), lambda b, k=kind: ledger["inventories"][b][k]["count"])
+         for kind in COUNTED_KINDS + ["game_rule", "data_component"]])
+    w("The [manifests](../compatibility/versions/) identify both sets of artifacts. The configuration cases check pack "
+      "selection, registries and tags. Restart and conversion checks cover the saved profile. The machine traces below "
+      "belong only to their named experiment. Trade generation has local tests. Combinations remain unverified.")
+    w("")
+    compare("Machine traces by profile", [
+        (f"`{p}`", lambda b, profile=p: sum(c["id"].startswith("machine/") and b in c["versions"] and
+                                         c.get("profile", "default") == profile for c in ledger["cases"]))
+        for p in PROFILES])
+    w("## Named resources")
+    w("")
+    w("Block and item cases include the recorded click contexts, deterministic drops, fuels, brewing ingredients and "
+      "equipment modifiers. Biome rules include precipitation, habitats and temperature effects. Effect, equipment and "
+      "enchantment tables identify supported entries. A packet lookup shows a code path for that packet.")
+    w("")
+    for b in bundles:
+        w("### Java " + manifests[b]["release"])
+        w("")
+        counts((k.replace("_", " "), ledger["totals"][b][k]) for k in NAMED_KINDS)
+        approximate = [k.replace("_", " ") for k, inv in ledger["inventories"][b].items() if not inv["exact"]]
+        if approximate:
+            w("Earlier public tables supply approximate inventories for " + ", ".join(approximate) + ".")
+            w("")
+    w("### Inventories still to collect")
+    w("")
+    w("Counts remain unknown for " + ", ".join(f["name"].replace("_", " ") for f in feats if f["kind"] == "inventory") + ".")
+    w("")
+    w("## Mechanics by family")
+    w("")
+    w("Follow a mechanic to its scope and source notes. Each cell gives implementation and evidence. "
+      "A dash means the mechanic does not apply. The [JSON Lines report](../compatibility/README.md) includes "
+      "the full list of linked cases, including those derived from the recordings.")
+    w("")
+    labels = {"implemented": "full", "data_only": "data only", "compared": "compared here", "mismatch": "**difference**",
+              "external": "outside only", "local": "local check", "reference_only": "reference only", "none": "unverified"}
 
-        def cell(pred):
-            return " / ".join(str(sum(1 for f in fs if pred(f["versions"][b]))) for b in bundles)
-        w(f"| {fam['id']} {fam['name']} | {', '.join(fam['milestones'])} | {len(fs)} | "
-          + " | ".join(cell(lambda r, s=s: r["impl"] == s) for s in ["implemented", "partial", "data_only", "missing", "not_applicable"])
-          + f" | {cell(lambda r: r['evidence'] == 'compared')} |")
-    w("")
-    w("## Enumerated resources")
-    w("")
-    w("One feature per name. Inventories marked approximate come from a minecraft-data table of an earlier release.")
-    w("")
-    w("| Kind | Source | Count | Implemented | Partial | Data only | Missing |")
-    w("| --- | --- | ---: | ---: | ---: | ---: | ---: |")
-    for kind in NAMED_KINDS + COUNTED_KINDS:
-        srcs = " / ".join(("" if ledger["inventories"][b][kind]["exact"] else "approximate: ") + ledger["inventories"][b][kind]["source"] for b in bundles)
-        count = " / ".join(str(ledger["inventories"][b][kind]["count"]) for b in bundles)
-        if kind in COUNTED_KINDS:
-            w(f"| {kind} | {srcs} | {count} | — | — | — | — |")
-            continue
-        fs = [f for f in feats if f["kind"] == kind]
+    def state(rec):
+        if rec["impl"] == "not_applicable":
+            return "—"
+        return " · ".join(labels.get(rec[k], rec[k]) for k in ("impl", "evidence"))
 
-        def cell(state):
-            return " / ".join(str(sum(1 for f in fs if f["versions"][b]["impl"] == state)) for b in bundles)
-        w(f"| {kind} | {srcs} | {count} | {cell('implemented')} | {cell('partial')} | {cell('data_only')} | {cell('missing')} |")
-    w("")
-    w("## Version differences")
-    w("")
-    for kind in NAMED_KINDS:
-        only = {b: sorted(f["name"] for f in feats if f["kind"] == kind and all(
-            (r["impl"] == "not_applicable") != (o == b) for o, r in f["versions"].items())) for b in bundles}
-        if any(only.values()):
-            parts = [f"only in {manifests[b]['release']} ({len(n)}): {', '.join(n[:40])}{', …' if len(n) > 40 else ''}" for b, n in only.items() if n]
-            w(f"- **{kind}:** " + "; ".join(parts) + ".")
-    for f in feats:
-        if f["kind"] == "mechanic" and len({r["impl"] for r in f["versions"].values()}) > 1:
-            parts = ", ".join(f"{manifests[b]['release']} {r['impl']}" + (f" ({r['reason']})" if r.get("reason") else "") for b, r in f["versions"].items())
-            w(f"- **{f['id']}** {f['name']}: {parts}.")
-    w("")
-    w("## Inventories not yet collected")
-    w("")
-    w("Their counts are unknown, not zero.")
-    w("")
-    for f in feats:
-        if f["kind"] == "inventory":
-            w(f"- `{f['name']}` ({f['family']}, {f['milestone']}): {f['note']}.")
-    w("")
-    w("## Cases")
-    w("")
-    kinds = Counter((c["kind"], c["status"]) for c in ledger["cases"])
-    w("| Kind | Status | Cases |")
-    w("| --- | --- | ---: |")
-    for (kind, status), n in sorted(kinds.items()):
-        w(f"| {kind} | {status} | {n} |")
-    w("")
-    w("Trace cases are the reference traces in `tests/fixtures/`; the other cases are the files of `compatibility/cases/`, "
-      "most of them client scripts kept outside this repository.")
-    w("")
-    w("## Mechanics")
-    w("")
     for fam in ledger["families"]:
         w(f"### {fam['id']} {fam['name']}")
         w("")
-        w("| Feature | Milestone | " + " | ".join(manifests[b]["release"] for b in bundles) + " | Cases and gaps |")
-        w("| --- | --- | " + " | ".join("---" for _ in bundles) + " | --- |")
+        w("| Mechanic | Milestone | " + " | ".join(manifests[b]["release"] for b in bundles) + " |")
+        w("| --- | --- | " + " | ".join("---" for _ in bundles) + " |")
         for f in feats:
             if f["family"] != fam["id"] or f["kind"] != "mechanic":
                 continue
-            states = " | ".join(f"{r['impl']}, {r['evidence']}" for r in f["versions"].values())
-            cases = sorted({c for r in f["versions"].values() for c in r["cases"]} | set(f.get("cases_planned", [])))
-            gaps = sorted({d for r in f["versions"].values() for d in r.get("deviations", [])})
-            extra = "; ".join(x for x in [", ".join(f"`{c}`" for c in cases), "; ".join(gaps), f.get("note", "")] if x)
-            w(f"| {f['name']} | {f['milestone']} | {states} | {extra} |")
+            states = " | ".join(state(f["versions"][b]) for b in bundles)
+            path = f["id"].replace(".", "/")
+            w(f"| [{f['name']}](../compatibility/families/{path}.json) | {f['milestone']} | {states} |")
         w("")
     return "\n".join(out).rstrip("\n")
 
@@ -1066,6 +1206,120 @@ def packages_summary(ledger, manifests):
 
 # ---- commands ----------------------------------------------------------------
 
+def case_basis(case):
+    """A local regression alone cannot reproduce a comparison made with a separate client."""
+    location = case["location"]
+    if case["kind"] == "planned":
+        return "planned"
+    if case["kind"] == "official_trace" or case["id"].startswith("recording/"):
+        return "recording"
+    fixtures = re.findall(r"tests/fixtures/[\w./*{}-]+", location)
+    if location.startswith("external") and not fixtures:
+        return "external"
+    for path in fixtures:
+        if not any(Path(ROOT).glob(path.partition("{")[0])):
+            raise Failure(f"{case['id']}: missing recording {path}")
+    checks = set()
+    for path in re.findall(r"tests/[\w./-]+cpp", location):
+        if not (Path(ROOT) / path).is_file():
+            raise Failure(f"{case['id']}: missing comparison {path}")
+        if "checks" in case:
+            checks.update(re.findall(r'CIRCUIT_TEST\("([^"]+)"\)', (Path(ROOT) / path).read_text()))
+    if "checks" in case:
+        required = case["checks"]
+        if not isinstance(required, list) or not required or not all(isinstance(t, str) and t in checks for t in required):
+            raise Failure(f"{case['id']}: missing named comparison in {location}")
+    if fixtures or location.startswith("trace/"):
+        return "recording"
+    # Named black-box observations include expected values embedded in the tests.
+    # A round trip on Circuit's own data is a separate kind of check.
+    if case["kind"] == "black_box" and location.startswith("tests/") and case["id"] != "data/official_packs":
+        return "recording"
+    return "local"
+
+
+def totals(features, bundle):
+    """Implementation and evidence are independent. Count each feature once on each axis."""
+    states = Counter()
+    evidence = Counter()
+    for feature in features:
+        rec = feature["versions"][bundle]
+        states[rec["impl"]] += 1
+        if rec["impl"] != "not_applicable":
+            evidence[rec["evidence"]] += 1
+    return dict(applicable=sum(states.values()) - states["not_applicable"],
+                with_code=states["implemented"] + states["partial"], **{k: states[k] for k in IMPL},
+                compared=evidence["compared"], external=evidence["external"],
+                known_difference=evidence["mismatch"], local=evidence["local"])
+
+
+def report(ledger, manifests, inputs):
+    """Combine the validated declarations with test-derived cases, keeping the inputs immutable."""
+    features = {f["id"]: f for f in ledger["features"]}
+    cases = {c["id"]: c for c in ledger["cases"]}
+    for case in cases.values():
+        case["basis"] = case_basis(case)
+        if case["kind"] == "official_trace" and "profile" in case:
+            target = features[EXPERIMENT_TARGETS[case["profile"]]]
+            for b in case["versions"]:
+                target["versions"][b].setdefault("experiment_cases", []).append(case["id"])
+    ledger["totals"] = {}
+    ledger["observations"] = {}
+    ledger["differences"] = []
+    for b, manifest in manifests.items():
+        results = inputs["recordings"][b]
+        for scope, case in compat_recordings.comparisons(b, manifest, results):
+            name = case["id"]
+            if name in cases:
+                raise Failure(f"case {name} is defined twice")
+            case["basis"] = "recording"
+            cases[name] = case
+            for fid in scope:
+                if fid not in features or features[fid]["versions"][b]["impl"] not in ("implemented", "partial"):
+                    raise Failure(f"{b}: {name} needs an implementation of {fid}")
+                features[fid]["versions"][b]["cases"].append(name)
+        for feature in features.values():
+            rec = feature["versions"][b]
+            if rec["impl"] == "not_applicable" or rec["evidence"] == "reference_only":
+                continue
+            linked = [cases[name] for name in rec["cases"]]
+            passing = {c["basis"] for c in linked if c["status"] == "passing"}
+            if any(c["status"] == "failing" for c in linked):
+                rec["evidence"] = "mismatch"
+            elif "recording" in passing and rec["impl"] in ("implemented", "partial"):
+                rec["evidence"] = "compared"
+            elif "external" in passing:
+                rec["evidence"] = "external"
+            elif "local" in passing:
+                rec["evidence"] = "local"
+
+        # Uncollected inventories have no denominator. Never add their placeholder
+        # records to either the mechanic or named-resource population.
+        kinds = {kind: [f for f in features.values() if f["kind"] == kind] for kind in ["mechanic"] + NAMED_KINDS}
+        kinds["resources"] = [f for kind in NAMED_KINDS for f in kinds[kind]]
+        kinds["all"] = kinds["mechanic"] + kinds["resources"]
+        ledger["totals"][b] = {kind: totals(rows, b) for kind, rows in kinds.items()}
+        actors = inputs["sources"][b]["actors"]
+        villages = results["villages"]
+        ledger["observations"][b] = dict(
+            entity_kinds=len(set(actors.values()) - {None}), entity_names=len(actors),
+            navigation=results["navigation"], village_groups=len(villages),
+            village_groups_different=sum(bool(v) for v in villages.values()),
+            village_differences=len(results["gaps"]["villages"]), commands=results["commands"],
+            command_roots=len(results["declared"]), suggestions=results["suggestions"],
+            block_drops=results["block_drops"], block_loot=len(results["block_loot"]),
+            admission=results["admission"], game_rules=len(results["rules"]))
+        ledger["inventories"][b]["game_rule"] = dict(source=f"tests/fixtures/registries/{b}.txt",
+                                                       exact=True, names=results["rules"], count=len(results["rules"]))
+        names = inputs["sources"][b]["components"]
+        ledger["inventories"][b]["data_component"] = dict(source="src/protocol/component_schema.cpp",
+                                                           exact=True, names=names, count=len(names))
+        for group, entries in results["gaps"].items():
+            if entries:
+                ledger["differences"].append(dict(bundle=b, group=group, entries=entries))
+    ledger["cases"] = [cases[k] for k in sorted(cases)]
+
+
 def produce(inputs=None):
     """Builds and validates the ledger; returns it, the manifests and the errors."""
     REFERENCED.clear()
@@ -1076,6 +1330,11 @@ def produce(inputs=None):
     except Failure as e:
         return None, inputs["manifests"], [str(e)]
     errors = validate(ledger, manifests, family_ids, inputs)
+    if not errors:
+        try:
+            report(ledger, manifests, inputs)
+        except Failure as e:
+            errors.append(str(e))
     return ledger, manifests, errors
 
 
@@ -1118,6 +1377,7 @@ def cmd_check(args):
 def cmd_format(args):
     src = Sources(COMPAT)
     src.load("packages.json")
+    src.load("differences.json")
     for base, dirs, files in os.walk(COMPAT):
         dirs[:] = sorted(d for d in dirs if d not in ("inventory", "versions") or base != COMPAT)
         if base == COMPAT:
@@ -1143,8 +1403,12 @@ def main():
     check = sub.add_parser("check")
     check.add_argument("--sources-only", action="store_true")
     sub.add_parser("format")
+    sub.add_parser("review")
     args = parser.parse_args()
     try:
+        if args.command == "review":
+            print(canonical(compat_recordings.reviews(read_inputs())), end="")
+            return
         {"inventory": cmd_inventory, "generate": cmd_generate, "check": cmd_check, "format": cmd_format}[args.command](args)
     except Failure as e:
         print(f"error: {e}", file=sys.stderr)

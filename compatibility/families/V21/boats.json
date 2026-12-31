@@ -10,10 +10,13 @@
     "trace/boat_land",
     "trace/boat_motion"
   ],
-  "note": "Empty boats and rafts (summoned): floating with buoyancy, sinking under water, sliding on land with the slipperiness under them, falling, landing on the surface from the air, currents, pushing each other and vertical impulses from submerged bubble columns in covered pools, including fast horizontal, vertical and diagonal crossings",
+  "note": "Boats and rafts move, collide and carry riders. The two traces follow empty craft.",
+  "sources": [
+    "src/gameplay/boat.cpp",
+    "src/gameplay/boat_ride.cpp",
+    "tests/view/boat_cases.cpp"
+  ],
   "deviations": [
-    "riders and paddling",
-    "chest boats",
     "bubble column surface rocking, launches and downward pulls",
     "bubble column contact during riding or a change of dimension"
   ]

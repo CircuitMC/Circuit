@@ -8,6 +8,7 @@
 #include <array>
 #include <format>
 #include <map>
+#include <set>
 #include <string_view>
 
 namespace circuit::entity {
@@ -315,17 +316,21 @@ bool IdentityIndex::can_refer(const gameplay::Entity& entity) const {
 }
 
 bool IdentityIndex::can_birth(contracts::EntityId first, unsigned count) const {
-    std::array<Uuid, 100> chosen{};
-    if (!count || count > chosen.size() || !first.value || first.value > UINT64_MAX - count) return false;
+    if (!count || !first.value || first.value > UINT64_MAX - count) return false;
     // Check the same candidates as successive birth() calls, reserving
-    // their results only here until the whole group can be allocated.
+    // their results only here until the whole group can be allocated. Full
+    // containers and large kill commands ask for hundreds, most others for
+    // a few.
+    std::array<Uuid, 16> few{};
+    std::set<Uuid> many;
     for (unsigned i = 0; i < count; ++i) {
-        const auto end = chosen.begin() + i;
+        const auto end = few.begin() + std::min<std::size_t>(i, few.size());
         const auto candidate = birth_identity(namespace_, {first.value + i}, [&](Uuid u) {
-            return std::find(chosen.begin(), end, u) != end || entity_occupied(u) || player_reserved(u);
+            return std::find(few.begin(), end, u) != end || many.contains(u) || entity_occupied(u) || player_reserved(u);
         });
         if (!candidate) return false;
-        chosen[i] = candidate->uuid;
+        if (i < few.size()) few[i] = candidate->uuid;
+        else many.insert(candidate->uuid);
     }
     return true;
 }

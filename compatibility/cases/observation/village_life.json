@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/settlement_cases.cpp, villagers keep the hours, gossip, breed, flee and call golems, with CIRCUIT_BEHAVIOR=all",
+  "status": "passing",
+  "description": "Recordings on both releases cover an adult schedule and a powered bell, gossip transfer and decay, food and bed limits on births, near and far threats, and groups of four or five calm villagers. The gift check is separate."
+}

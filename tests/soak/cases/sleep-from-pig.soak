@@ -1,0 +1,18 @@
+# Somebody who rides a pig uses a bed. The same defect as sleep-from-minecart,
+# which another check of the same save notices.
+version java-1.21.8
+seed 3
+every 1
+expect encode: invalid section order
+Alice join
+Bob join
+wait 1
+Alice op summon pig 8.5 -60 3.5 {PersistenceRequired:1b,equipment:{saddle:{id:"minecraft:saddle",count:1}}}
+wait 1
+Bob op ride Bob mount @e[type=pig,limit=1,sort=nearest]
+Bob op time set midnight
+Bob op setblock 10 -60 3 red_bed[part=head,facing=east]
+Bob op setblock 9 -60 3 red_bed[part=foot,facing=east]
+wait 1
+Bob useon 9 -60 3 1 0
+wait 2

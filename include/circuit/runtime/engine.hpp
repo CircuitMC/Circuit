@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/runtime/block_program.hpp>
 #include <circuit/runtime/fault.hpp>
+#include <circuit/runtime/interrupt.hpp>
 #include <circuit/gameplay/score_events.hpp>
 #include <circuit/contracts/commands.hpp>
 #include <circuit/contracts/errors.hpp>
@@ -94,6 +95,9 @@ struct EngineOptions {
     gameplay::EntityLoader load_entity{};
     // Contents of saved structures, given to live execution and replay alike.
     gameplay::TemplateHost::Handle templates{};
+    // Only read while the engine is made. Once it is set, the construction
+    // ends with Interrupted.
+    const std::atomic<bool>* interrupt{};
 };
 
 // Small, owned projection of the last completed tick for client updates.
@@ -454,6 +458,11 @@ public:
     // Final state plus the light sample described above. Missing or saved
     // columns have no snapshot.
     [[nodiscard]] virtual std::optional<ColumnSnapshot> column(contracts::ChunkKey key) const = 0;
+    // The same metadata, section count and light as column(). The block
+    // contents, biomes, entities and block entities may be omitted.
+    [[nodiscard]] virtual std::optional<ColumnSnapshot> column_light(contracts::ChunkKey key) const {
+        return column(key);
+    }
     // The generation of that snapshot, and whether there is one.
     [[nodiscard]] virtual std::optional<std::uint32_t> generation(contracts::ChunkKey key) const {
         const auto image = column(key);
@@ -514,6 +523,12 @@ public:
     // its starting state (the restored state before the first advance).
     // 0 and 0 where no column was loaded at that point.
     [[nodiscard]] virtual std::pair<std::uint8_t, std::uint8_t> light(contracts::DimensionId level, contracts::BlockPos pos) const = 0;
+
+    // Loaded entities whose feet are within radius cells of center in X
+    // and Z, in unspecified order. Borrow until the next engine mutation.
+    // An executor without the query returns nullopt.
+    [[nodiscard]] virtual std::optional<std::vector<const gameplay::Entity*>> entities_near(
+        contracts::DimensionId, contracts::BlockPos, std::uint8_t) const { return std::nullopt; }
 
     // Visit each entity available through entity(level, id) exactly once,
     // in unspecified order. A reference lasts only for that callback.

@@ -2,9 +2,11 @@
 #pragma once
 #include <circuit/contracts/ids.hpp>
 #include <circuit/gameplay/block.hpp>
+#include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/random_sequence.hpp>
 #include <cstdint>
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -12,8 +14,8 @@
 
 // Block loot tables the rules evaluate, compiled from data packs
 // (data/<namespace>/loot_table/blocks). The format follows minecraft.wiki
-// "Loot table": pools roll a constant number of times; an entry is an item,
-// or a composite (alternatives, group, sequence); conditions test survival of
+// "Loot table": pools choose among weighted items and empty entries after
+// expanding composites (alternatives, group, sequence). Conditions test survival of
 // an explosion, block state properties, the tool, a random chance, a chance
 // by enchantment level (table bonus) and the block at an offset; functions
 // set counts (constant, uniform or binomial), limit them and give fortune's
@@ -22,9 +24,13 @@
 // drops and saved sequences): a chance is a float below it, a uniform count
 // an int bounded by its range, a binomial count n floats each below p;
 // fortune's uniform bonus draws an int even at level 0, its ore bonus only
-// above it. Weighted choices between entries are not fitted (no block table
-// has them): a roll that needs one yields nothing.
-namespace circuit::gameplay::loot {
+// above it. Weighted picks follow the same rule as chest loot.
+namespace circuit::gameplay {
+struct GameData;
+struct RewardContext;
+class RewardTable;
+
+namespace loot {
 
 // A count: constant, uniform between two bounds (as integers), or binomial.
 struct Number {
@@ -81,6 +87,7 @@ struct Entry {
     enum class Kind : std::uint8_t { item, alternatives, group, sequence, empty };
     Kind kind{};
     std::uint16_t item{};
+    std::int32_t weight{1}, quality{};
     std::vector<Condition> conditions{};
     std::vector<Function> functions{};
     std::vector<Entry> children{};
@@ -90,16 +97,18 @@ struct Pool {
     std::vector<Entry> entries{};
     std::vector<Condition> conditions{};
     std::vector<Function> functions{};
-    long rolls{1};
+    Number rolls{.value = 1}, bonus_rolls{};
 };
 
 struct Table {
     std::vector<Pool> pools{};
     std::vector<Function> functions{};
-    // The random sequence its rolls draw from and the MD5 of its id (block
-    // tables name one; without one, rolls that draw yield nothing).
+    // The random sequence its rolls draw from and the MD5 of its id.
     std::string sequence;
     SequenceIdHash sequence_hash{};
+    // Tables needing the general item modifiers or nested references use
+    // one reward program for the entire roll, including its conditions.
+    std::shared_ptr<const RewardTable> program{};
 };
 
 // What a player's breaking of a block gives the conditions to test: the
@@ -116,11 +125,18 @@ struct BreakContext {
     std::function<bool(const Condition&)> location;
     // Whether an entity broke it (a player, an explosion's primed TNT; not an update).
     bool by_entity{};
+    // A table without a named stream draws from the level when available.
+    LevelRandom* level_random{};
+    float luck{};
+    // Only supplied when the explosion's drop decay rule is enabled.
+    float explosion_radius{};
+    const GameData* data{};
+    const RewardContext* reward{};
 };
 
-// The drops, or nullopt when a roll would need a random number it has no
-// source for, or a weighted choice. A stack may be empty (a count of 0): it still drops, as the
-// official servers drop it, and makes no item.
+// No value if a draw has no source or the roll exceeds a limit. An empty
+// stack (count 0) still takes its position draws, but makes no item.
 std::optional<std::vector<contracts::ItemStack>> drops(const Table& table, const BreakContext& context);
 
-} // namespace circuit::gameplay::loot
+} // namespace loot
+} // namespace circuit::gameplay

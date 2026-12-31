@@ -50,6 +50,7 @@ public:
 
     [[nodiscard]] const std::vector<PackInfo>& packs() const noexcept { return packs_; }
     [[nodiscard]] bool empty() const noexcept { return packs_.empty(); }
+    [[nodiscard]] bool has_vanilla() const noexcept { return !base_version_.empty(); }
     // Only a verified nested pack can set this. External names do not count.
     [[nodiscard]] std::string_view builtin_experiment() const noexcept { return builtin_experiment_; }
     // Identity of the loaded data: "none", or "data-" and 16 hex digits of

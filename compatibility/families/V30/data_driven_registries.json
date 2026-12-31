@@ -11,5 +11,10 @@
     "data/block_drops",
     "client/crafting"
   ],
-  "note": "Enchantment definitions come from the official pack and are synchronized by name; every recipe is checked (1,407 in 1.21.8 and 1,370 in 1.21.4 are valid) and crafting recipes and block loot tables are used; worldgen and damage types are not read"
+  "note": "The server reads recipes, loot, registry entries and supported world generation definitions. Loading a pack does not prove the behavior of each entry.",
+  "sources": [
+    "src/server/server_data.cpp",
+    "src/server/recipe_compiler.cpp",
+    "src/server/world_generator.cpp"
+  ]
 }

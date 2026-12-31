@@ -23,7 +23,7 @@ constexpr std::string_view modern_tree =
 // Paths whose command does not exist here. Remove an entry together with
 // the change that implements it.
 constexpr std::string_view missing[]{
-    "test", "reload", "datapack", "item modify", "place feature", "place jigsaw", "place structure",
+    "test", "datapack create",
     "debug function",
 };
 
@@ -103,6 +103,7 @@ std::vector<Node> recorded_tree(const contracts::VersionBundle& bundle, const Ex
         if (const auto last = child(parent, path); last >= 0) std::erase(rows[parent].node.children, last);
     };
     for (const auto path : missing) hide(path);
+    if (!extra.packs) for (auto path : {"reload", "datapack"}) hide(path);
     if (!extra.recipes) for (auto path : {"recipe", "advancement"}) hide(path);
     if (!extra.loot) hide("loot");
     if (extra.minecart_improvements) {

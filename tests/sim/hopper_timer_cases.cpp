@@ -48,6 +48,26 @@ void timer(const WorldDump& state, BlockPos pos, int expected, Tick ticked) {
     require(be && be->cooldown == expected && be->ticked == ticked, "cooldown and last tick");
 }
 
+CIRCUIT_TEST("dense hopper columns keep the replacement inventory across restore") {
+    for (auto version : versions) {
+        Replay run(**BundleRegistry::select_for_replay(version, portal_rules));
+        run.step({ticket(1, {}, 0)});
+        std::vector<CommandBody> build;
+        for (int z = 3; z < 7; ++z)
+            for (int x = 1; x <= 8; ++x) build.push_back(place({x, 3, z}, blocks::hopper()));
+        run.step(std::move(build));
+        // Replace an empty hopper each time so there are no spilled items to pick up.
+        for (auto pos : {hopper, BlockPos{1, 3, 3}}) {
+            run.step();
+            run.step({place(pos, blocks::air())});
+            const auto saved = run.step({place(pos, blocks::hopper()), insert(pos, 0, items::stone, 2)});
+            const auto* be = block_entity_at(saved, pos);
+            require(be && be->slots.front().count == 2, "the new hopper holds both items");
+            run.open(saved);
+        }
+    }
+}
+
 CIRCUIT_TEST("pending hopper waits for its first eligible tick on player worlds only") {
     for (auto version : versions) {
         for (const auto* bundle : {*BundleRegistry::select_for_simulation(version),

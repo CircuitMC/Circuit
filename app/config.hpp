@@ -24,7 +24,7 @@ struct Config {
     bool offline{}, player_rules{}, allow_local_commands{}, hide_online_players{};
     std::uint8_t view{6}, simulation{4}, game_mode{}, difficulty{1};
     std::int32_t players{20}, compression{256}, pause_seconds{60};
-    std::size_t connections{256}, queued_bytes{16 << 20};
+    std::size_t connections{256}, waiting_per_address{32}, queued_bytes{16 << 20};
     std::uint32_t login_timeout{30}, keep_alive_timeout{30}, autosave{6000}, sync{20};
     std::uint64_t seed{1};
     enum class SeedSource { implicit, numeric, level };
@@ -61,6 +61,8 @@ struct Config {
     std::string bug_report_link{};
     bool omit_pristine_columns{};
     bool use_v15{};
+    // A creation preset, never a constraint on a saved world's settings.
+    bool survival_defaults{};
     bool force_game_mode{};
     // After a fault inside a tick: repair the world and restart, or stop and
     // leave everything as it is.
@@ -89,6 +91,7 @@ struct Config {
     server::GeneratorRevision newest_generator{server::GeneratorRevision::latest};
 
     void set(std::string_view key, const std::string& value);
+    void apply_survival_defaults();
     // Settings that a base supplied. A Circuit setting replaces them once.
     std::set<std::string, std::less<>> inherited{};
     [[nodiscard]] bool preset_source(std::string_view name) const;
