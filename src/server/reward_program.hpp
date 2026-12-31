@@ -63,6 +63,8 @@ struct Draw {
     const RewardContext& context;
     int budget{65536};
     void spend(int amount = 1) { require((budget -= amount) >= 0); }
+    int next_int(int bound) { spend(); return random.next_int(bound); }
+    float next_float() { spend(); return random.next_float(); }
     int between(int lo, int hi) { return hi <= lo ? lo : lo + random.next_int(hi - lo + 1); }
 };
 struct Draft {

@@ -133,6 +133,45 @@ CIRCUIT_TEST("event loot keeps the breaker and level conditions in a nested bloc
     }
 }
 
+CIRCUIT_TEST("event loot applies all three Fortune formulas in nested block pools in draw order") {
+    DensityPack pack;
+    const std::string direct = R"({"type":"minecraft:block","random_sequence":"lab:bonus","pools":[{"rolls":1,
+        "entries":[{"type":"minecraft:item","name":"minecraft:coal","functions":[
+            {"function":"minecraft:apply_bonus","enchantment":"minecraft:fortune","formula":"minecraft:ore_drops"},
+            {"function":"minecraft:apply_bonus","enchantment":"minecraft:fortune","formula":"minecraft:uniform_bonus_count",
+             "parameters":{"bonusMultiplier":2}},
+            {"function":"minecraft:apply_bonus","enchantment":"minecraft:fortune","formula":"minecraft:binomial_with_bonus_count",
+             "parameters":{"extra":1,"probability":0.5}}]}]}]})";
+    pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")},
+        {"data/minecraft/loot_table/blocks/dirt.json", direct},
+        {"data/minecraft/loot_table/blocks/gravel.json", R"({"type":"minecraft:block","random_sequence":"lab:bonus",
+            "pools":[{"rolls":1,"entries":[{"type":"minecraft:loot_table","value":"minecraft:blocks/dirt"}]}]})"}};
+    pack.save();
+    releases(pack, [](const VersionBundle& b, const server::ServerData& data) {
+        const auto fortune = server::item_argument(b.protocol == 769 ? "iron_shovel[enchantments={levels:{fortune:3}}]"
+                                                                    : "iron_shovel[enchantments={fortune:3}]",
+            *protocol::ContentTables::for_protocol(b.protocol), *protocol::ComponentCodec::for_protocol(b.schema.component_schema),
+            data.components).value().stack;
+        const auto& game = *data.game;
+        const auto& direct = game.block_loot.at(*registry::find_block(b.schema.content_release, "minecraft:dirt"));
+        const auto& nested = game.block_loot.at(*registry::find_block(b.schema.content_release, "minecraft:gravel"));
+        for (const auto& tool : {ItemStack{}, fortune}) {
+            auto first = RandomSequence::create(seed, direct.sequence_hash, {}), second = first;
+            loot::BreakContext ctx;
+            ctx.data = &game;
+            ctx.tool = tool;
+            ctx.enchantment_level = [&](std::uint32_t id) { return game.enchantment_level(tool, id); };
+            for (int i = 0; i < 32; ++i) {
+                ctx.random = &first;
+                const auto plain = loot::drops(direct, ctx);
+                ctx.random = &second;
+                require(plain && plain->size() == 1 && loot::drops(nested, ctx) == plain && first == second,
+                        "same coal and saved sequence as the inline pool");
+            }
+        }
+    });
+}
+
 ItemStack dropped(const WorldDump& state, std::uint16_t item) {
     for (const auto& e : state.overworld().entities)
         if (e.kind == EntityKind::item && e.item().stack.item == item) return e.item().stack;

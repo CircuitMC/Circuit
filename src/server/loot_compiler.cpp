@@ -50,6 +50,28 @@ public:
         return t;
     }
 
+    static void bonus(loot::Function& fn, std::string_view formula, const Json* parameters) {
+        const auto parameter = [&](std::string_view key) {
+            const auto* v = parameters ? parameters->find(key) : nullptr;
+            if (!v || v->kind() != Json::Kind::number) refuse(std::format("apply_bonus without {}", key));
+            // Drawn below bonusMultiplier * level + 1, so it cannot be negative.
+            if (v->as_number() < 0) refuse(std::format("negative {}", key));
+            return bounded(v->as_number(), key);
+        };
+        if (formula == "minecraft:ore_drops") {
+            fn.kind = loot::Function::Kind::ore_bonus;
+        } else if (formula == "minecraft:uniform_bonus_count") {
+            fn.kind = loot::Function::Kind::uniform_bonus;
+            fn.multiplier = std::lround(parameter("bonusMultiplier"));
+        } else if (formula == "minecraft:binomial_with_bonus_count") {
+            fn.kind = loot::Function::Kind::binomial_bonus;
+            fn.extra = std::lround(parameter("extra"));
+            fn.probability = parameter("probability");
+        } else {
+            refuse(std::format("apply_bonus {}", formula));
+        }
+    }
+
 private:
     [[noreturn]] static void refuse(std::string reason) { throw Refused{std::move(reason)}; }
 
@@ -360,26 +382,7 @@ private:
                 const auto* formula = f.string("formula");
                 const auto* name = f.string("enchantment");
                 if (!formula || !name) refuse("apply_bonus without a formula");
-                const auto* parameters = f.find("parameters");
-                const auto parameter = [&](std::string_view key) {
-                    const auto* v = parameters ? parameters->find(key) : nullptr;
-                    if (!v || v->kind() != Json::Kind::number) refuse(std::format("apply_bonus without {}", key));
-                    // Drawn below bonusMultiplier * level + 1, so it cannot be negative.
-                    if (v->as_number() < 0) refuse(std::format("negative {}", key));
-                    return bounded(v->as_number(), key);
-                };
-                if (*formula == "minecraft:ore_drops") {
-                    fn.kind = loot::Function::Kind::ore_bonus;
-                } else if (*formula == "minecraft:uniform_bonus_count") {
-                    fn.kind = loot::Function::Kind::uniform_bonus;
-                    fn.multiplier = std::lround(parameter("bonusMultiplier"));
-                } else if (*formula == "minecraft:binomial_with_bonus_count") {
-                    fn.kind = loot::Function::Kind::binomial_bonus;
-                    fn.extra = std::lround(parameter("extra"));
-                    fn.probability = parameter("probability");
-                } else {
-                    refuse(std::format("apply_bonus {}", *formula));
-                }
+                bonus(fn, *formula, f.find("parameters"));
                 fn.enchantment = enchantment(*name);
             } else {
                 refuse(std::format("function {}", *kind));
@@ -397,6 +400,16 @@ private:
     std::string block_;
 };
 } // namespace
+
+std::optional<loot::Function> block_bonus(std::string_view formula, const Json* parameters) {
+    loot::Function fn;
+    try {
+        Compiler::bonus(fn, formula, parameters);
+        return fn;
+    } catch (const Refused&) {
+        return {};
+    }
+}
 
 LootCompilation compile_block_loot(const data::DataPacks& packs, const contracts::VersionBundle& bundle,
                                    const std::vector<RegistryEntries>& registries) {
