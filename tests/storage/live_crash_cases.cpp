@@ -113,8 +113,13 @@ CIRCUIT_TEST("a crash in front of any step of a live save finds every tick that 
             // Older generations, so that this save also cleans up.
             for (int i = 0; i < 3; ++i) {
                 tick(true);
+                // The test disk can only serve one thread at a time.
+                // Hold the publisher before its first file operation.
+                disk.seen = disk.at = 0;
                 writer.start([id, now] { return state(id, now); }).value();
+                require(disk.entered.try_acquire_for(60s), "the older generation is ready to write");
                 tick(false);
+                disk.release.release();
                 finish();
                 tick(false);
             }
