@@ -4308,7 +4308,7 @@ try cost/cauldron/0/7 strider 1500 route 3.1 5 direct direct
 try cost/chain/0/7 strider 1500 route 3.1 5 direct direct
 try cost/chain/1/7 strider 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
 try cost/chest/0/7 strider 1500 route 3.1 5 direct direct
-try cost/cobweb/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/cobweb/0/7 strider 1500 route 3.1 5 direct direct
 try cost/cocoa_age2/0/7 strider 1500 route 3.1 5 no no
 try cost/composter/0/7 strider 1500 route 3.1 5 direct direct
 try cost/conduit/0/7 strider 1500 route 3.1 5 no no
@@ -4928,7 +4928,7 @@ try shapes/climb3_ladder/7 rabbit 400 far 5.4 yes yes open:1.21.4 open:1.21.8
 try shapes/climb3_vine/7 rabbit 400 far 5.4 no no
 try shapes/diag_gap/7 rabbit 400 far 5.4 no no
 try shapes/gap_1/7 rabbit 400 far 5.4 no no
-try shapes/gap_1_carpet/7 rabbit 400 far 5.4 no no open:1.21.4 open:1.21.8
+try shapes/gap_1_carpet/7 rabbit 400 far 5.4 no no
 try shapes/gap_1_cobweb/7 rabbit 400 far 5.4 no no
 try shapes/gap_1_scaffold/7 rabbit 400 far 5.4 no no
 try shapes/gap_1_trapdoor_closed/7 rabbit 400 far 5.4 yes yes

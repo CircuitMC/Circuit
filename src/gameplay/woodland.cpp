@@ -430,7 +430,7 @@ void advance(RuleContext& ctx, EntityId id) {
     else if (actor.kind == EntityKind::fox) fox_turn(ctx,actor);
     else if (actor.kind == EntityKind::rabbit) {
         auto& r = edit<Rabbit>(actor);
-        if (r.hop) --r.hop;
+        if (r.hop && actor.on_ground) --r.hop;
         if (r.search) --r.search;
     } else {
         auto& b = edit<PolarBear>(actor);

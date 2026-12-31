@@ -269,7 +269,9 @@ bool steer_ground(RuleContext& ctx, Entity& e, GroundWalker profile, BlockPos go
     // climbs a whole block does not jump for the little more that a carpet on
     // a block needs, and stays below (nav_shapes_tall). From the bottom of
     // water it rises more slowly (nav_water).
-    if (e.on_ground && step.y - e.position.y > body.step && floor - e.position.y > body.step && dx * dx + dz * dz < 1.)
+    // A rabbit only moves by jumps, and takes the high one from farther off.
+    if (e.on_ground && step.y - e.position.y > body.step && floor - e.position.y > body.step &&
+        (dx * dx + dz * dz < 1. || e.kind == EntityKind::rabbit))
         speed.y = wet ? speed.y + .3 : std::max(e.kind == EntityKind::rabbit ? .45 : 0., static_cast<double>(effects.jump_velocity()));
     return true;
 }
@@ -351,10 +353,11 @@ std::optional<Vec3> next_stop(RuleContext& ctx, Entity& e, GroundWalker walker, 
 }
 
 bool finishing(const Entity& e) {
-    // Its rest of 6000 ticks has just begun.
+    // Its rest of 6000 ticks has just begun. A cobweb makes the way longer
+    // (nav_cost cobweb, rabbits and striders).
     const auto trip = e.ground_roam();
-    constexpr int longest = GroundRoam::limit;
-    return trip && wild_kind(e.kind) && e.mob().equipped().profile.age > 6000 - longest &&
+    const int longest = e.contact.drag == CreatureDrag::cobweb ? 600 : GroundRoam::limit;
+    return trip && (wild_kind(e.kind) || e.kind == EntityKind::strider) && e.mob().equipped().profile.age > 6000 - longest &&
            e.tick_count - trip->started < GroundRoam::limit - 1;
 }
 
@@ -446,7 +449,9 @@ void roam_ground(RuleContext& ctx, Entity& e, GroundWalker walker, float& yaw, f
         cancel_roam(e);
         return;
     }
-    if (!e.on_ground && (!route || !route->heading)) return;
+    const bool ending = finishing(e);
+    if (!e.on_ground && (!route || !route->heading) && !(ending && submerged(ctx, e))) return;
+    if (ending && e.contact.drag == CreatureDrag::cobweb) route->started = e.tick_count;
     if (e.kind == EntityKind::strider) {
         const auto at = contracts::block_of(e.position);
         if (route && !e.mob().equipped().shivering && route->goal.y == at.y + 1 &&

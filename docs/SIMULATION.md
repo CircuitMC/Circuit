@@ -491,7 +491,7 @@ A tipped arrow's preset effects use one eighth of their usual duration, with at 
 
 A walking creature plans over whole cells but over the real shapes in them (`src/gameplay/path_cells`, `src/gameplay/path_search`, `src/gameplay/ground_walk`). Recordings from both official servers cover courses with one shape across the way (`nav_shapes`, `nav_shapes_tall`), a straight way against a longer one around it (`nav_cost`), doors, drops, pools and moving targets. The `open:<version>` marks in `tests/fixtures/behavior/navigation.txt` name the answers that still differ. The comparison in `tests/view/behavior_cases.cpp` fails when one of them comes to agree.
 
-Carpets raise a supported floor by a sixteenth of a block. A walker plans no crossing on a carpet alone over a pit. Circuit’s rabbit still hops across. The rabbit stays on the near side in both recordings.
+Carpets raise a supported floor by a sixteenth of a block. A walker plans no crossing on a carpet alone over a pit.
 
 - **Room:** a body takes floor(width) + 1 columns and floor(height) + 1 rows of cells. A diagonal step needs both cells beside it at the same level.
 - **Floors:** a shape of half a block or more fills its cell and is stood on in the cell above; a lower one is walked over within its own cell. Fences, walls and closed gates stop a body and cannot be climbed.
@@ -505,7 +505,8 @@ Carpets raise a supported floor by a sixteenth of a block. A walker plans no cro
 - **Lava:** what walks in lava pushes as in water and keeps half of its level speed each tick. It falls by the previous speed times .8 less .005 while its feet are less than .4 deep, times .5 below that, and .02 more in both cases. Striders keep their own rule; slimes, fliers and blazes are not measured.
 - **Swimming:** turtles, frogs and axolotls plan through water in three dimensions, also slantwise, where both cells beside the step are free. A drowned does so only toward a target that is in water itself; toward the shore it walks on the bottom. The push along the ground is the same on every slope: level speeds of .1 (turtle), .15 (frog), .2 (axolotl) and .046 (drowned) blocks a tick. On land a turtle crawls at a third of its speed. In 1.21.4 a drowned should stay on top of a bubble column; here it goes on.
 - **Flying:** a bee with somewhere to go plans the same way through air and never into water, and pushes by .012 a tick toward the next cell, up or down as well. Its wandering, and other fliers, still go straight.
-- **After a birth:** creatures of the wild kinds finish the way to their mate before they do something else. Cows, pigs, sheep and chickens go on to the cell beside the other parent, for at most 120 ticks. Wither damage ends a cow's love but not the way to a mate it is already on.
+- **After a birth:** creatures of the wild kinds finish the way to their mate before they do something else. Cows, pigs, sheep and chickens go on to the cell beside the other parent, for at most 120 ticks. Rabbits and striders go on for longer while a cobweb holds them. Wither damage ends a cow's love but not the way to a mate it is already on.
+- **Hopping:** a rabbit on land moves by hops alone. It leaves with a tenth of a block a tick more than its push, slides to a stop where it lands, and rests for eleven ticks on the ground. Toward a mate it goes at .8 of its speed.
 - **Planning again:** when the target has moved two blocks, when the creature enters another cell, and one second after a search that found nothing nearer. Zombies and husks notice villagers and traders without seeing them. A lost target ends the way to it, and a villager stops beside its bed, work site and bell.
 
 ## Villagers under v15
