@@ -131,9 +131,16 @@ void Sessions::message_command(Player& sender, std::string_view text, net::Outbo
     }
     const auto body = decorated.value_or(Tag::string(std::string(argument)));
     const auto source = name(sender);
+    const auto standard = [&](net::ConnId id) { return view_.columns().standard_registry(id); };
     if (verified) {
         const auto send = [&](net::ConnId recipient, Kind kind, const Tag* target = nullptr) {
             auto& player = players_.at(recipient);
+            // A translated system message has no signature for this peer to acknowledge.
+            if (!standard(recipient)) {
+                if (player.chat_visibility == 0)
+                    out.send(recipient, wire_.system_chat(minimal(kind, body, source, target)));
+                return;
+            }
             send_signed(player, sender, *verified, source, out, kind, target, decorated ? &body : nullptr);
         };
         if (team_chat) {
@@ -159,8 +166,6 @@ void Sessions::message_command(Player& sender, std::string_view text, net::Outbo
         return standard ? wire_.command_chat(kind, body, source, target)
                         : wire_.system_chat(minimal(kind, body, source, target));
     };
-    const auto standard = [&](net::ConnId id) { return view_.columns().standard_registry(id); };
-
     // The incoming message is common to every reader with the same registry.
     // Prepare each private echo first. An oversized fan-out never sends a prefix.
     std::array<net::Frame, 2> shared;
