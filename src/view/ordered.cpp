@@ -1379,7 +1379,12 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                 clicking = a.id;
                 const auto& click = *a.click;
                 if (click.window) {
-                    if (!client.window || click.window != client.window->id) break;
+                    if (!client.window || click.window != client.window->id) {
+                        // The closed menu's slot numbers no longer apply. Even
+                        // an accepted no-op can leave a predicted stack behind.
+                        if (click.unknown || !click.changed.empty()) client.resync = true;
+                        break;
+                    }
                     auto& w = *client.window;
                     if (click.unknown || click.state != w.state) w.resync = true;
                     for (const auto& [slot, prediction] : click.changed) {
