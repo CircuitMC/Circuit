@@ -5,11 +5,14 @@
     "CD3"
   ],
   "impl": "partial",
-  "evidence": "none",
+  "evidence": "compared",
   "note": "Functions, macro expansion and scheduling use the command interpreter.",
   "sources": [
     "src/server/functions.cpp",
     "src/server/function_macro.cpp",
     "tests/view/function_cases.cpp"
+  ],
+  "cases": [
+    "commands/scheduled_events"
   ]
 }

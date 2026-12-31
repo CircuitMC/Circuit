@@ -66,7 +66,10 @@ class Coverage(unittest.TestCase):
             self.assertNotIn(compat_ledger.HOLDING, row["packages"])
             if row["kind"] == "case":
                 if row["profile"] != "default":
-                    self.assertTrue(row["id"].startswith(f"case/observation/profiles/{row['profile']}/"))
+                    if row["category"] == "official_trace":
+                        self.assertTrue(row["id"].endswith("@" + row["profile"]))
+                    else:
+                        self.assertTrue(row["id"].startswith(f"case/observation/profiles/{row['profile']}/"))
                     self.assertTrue(row["features"])
                 continue
             if row["profile"] != "default":
@@ -112,11 +115,52 @@ class Coverage(unittest.TestCase):
                     self.assertEqual(case["features"], sorted(ids))
                 if name != "default":
                     rows = {r["id"]: r for r in coverage.features(self.ledger, bundle, name)
-                            if r["impl"] != "unknown"}
+                            if any(c.startswith("observation/profiles/") for c in r["cases"])}
                     self.assertEqual(set(rows), set().union(*expected.values()))
                     for scope, ids in expected.items():
                         for fid in ids:
                             self.assertEqual(rows[fid]["cases"], [prefix + scope])
+
+    def test_machine_cases_only_support_the_selected_experiment(self):
+        for bundle, manifest in self.manifests.items():
+            for profile, target in compat_ledger.EXPERIMENT_TARGETS.items():
+                machines = [r for r in coverage.observations(self.ledger, bundle, manifest, profile)
+                            if r["category"] == "official_trace"]
+                self.assertTrue(machines)
+                for row in machines:
+                    self.assertEqual(row["features"], [target])
+                    self.assertIn("-" + profile + "/", row["location"])
+            for row in coverage.features(self.ledger, bundle, "default"):
+                self.assertFalse(any("@" in c for c in row["cases"]))
+
+    def test_comparison_totals_reconcile_with_the_feature_rows(self):
+        summaries = list(coverage.rows(self.ledger, self.manifests, summary=True))
+        self.assertEqual(len(summaries), len(self.manifests))
+        for summary in summaries:
+            b = summary["bundle"]
+            rows = {r["id"]: r for r in coverage.features(self.ledger, b, "default")
+                    if r["kind"] not in ("interaction", "inventory") and r["impl"] != "not_applicable"}
+            counts = summary["totals"]["all"]
+            self.assertEqual(len(rows), counts["applicable"])
+            self.assertEqual(counts["with_code"], counts["implemented"] + counts["partial"])
+            self.assertEqual(len(rows), counts["with_code"] + counts["missing"] + counts["data_only"])
+            for evidence, key in (("compared", "compared"), ("external", "external"), ("mismatch", "known_difference")):
+                self.assertGreater(counts[key], 0)
+                self.assertEqual(sum(r["evidence"] == evidence for r in rows.values()), counts[key])
+            for name in ("V26.navigation", "V28.poi", "V28.villagers", "V25.loot", "V13.trees",
+                         "V31.grammar", "command/minecraft:loot", "command/minecraft:summon"):
+                self.assertEqual(rows[name]["evidence"], "mismatch", name)
+            self.assertEqual(rows["V28.trading"]["evidence"], "compared")
+            self.assertEqual(rows["V23.melee_combat"]["evidence"], "external")
+            self.assertEqual(rows["V29.ender_dragon"]["evidence"], "none")
+            self.assertEqual(rows["V33.handshake_status_login"]["impl"], "partial")
+            self.assertEqual(rows["V08.noise_terrain"]["impl"], "partial")
+            observed = summary["observations"]
+            self.assertEqual(observed["entity_names"], summary["totals"]["entity"]["with_code"])
+            for group in ("navigation", "commands"):
+                self.assertEqual(observed[group]["different"], INPUTS["differences"][b][group]["count"])
+            self.assertEqual(observed["village_differences"], INPUTS["differences"][b]["villages"]["count"])
+            self.assertEqual(observed["block_drops"]["reachable"], INPUTS["differences"][b]["random_drops"]["count"])
 
     def test_profile_order_and_status_per_version(self):
         for bundle in self.manifests:
@@ -218,7 +262,8 @@ class LedgerValidation(Mutations):
 
     def test_review_is_independent_of_the_recordings(self):
         for bundle, rows in INPUTS["recordings"].items():
-            for group in ("navigation", "villages", "commands", "stores", "random_drops", "traces", "acacia"):
+            for group in ("navigation", "villages", "commands", "stores", "random_drops", "traces", "acacia",
+                          "declarations", "suggestions", "admission"):
                 with self.subTest(bundle=bundle, group=group):
                     def close(i):
                         i["recordings"][bundle]["gaps"][group].pop()

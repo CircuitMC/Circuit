@@ -7,7 +7,7 @@
     "PL2"
   ],
   "impl": "partial",
-  "evidence": "none",
+  "evidence": "compared",
   "cases": [
     "client/windows",
     "client/armor",
@@ -16,7 +16,8 @@
     "client/fire",
     "client/drown",
     "client/shield",
-    "client/ench_curses"
+    "client/ench_curses",
+    "data/item_attributes"
   ],
   "note": "Equipment slots, swaps and modifiers affect players and selected creatures.",
   "sources": [

@@ -8,7 +8,8 @@
   "evidence": "compared",
   "note": "Item entities saved with their chunk come back a tick after it reloads, under new ids with new tick counts; checkpoints keep entities waiting to come back",
   "cases": [
-    "trace/item_chunk_edge"
+    "trace/item_chunk_edge",
+    "behavior/column_order"
   ],
   "deviations": [
     "recovery after a restart keeps ids and tick counts, where an official server loads entities with new ones"

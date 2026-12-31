@@ -160,6 +160,23 @@ def loot(root, release):
     return dict(tables=blocks, used=used, deterministic=counts["deterministic"], reachable=len(limited)), limited
 
 
+def admission(root, protocol):
+    """These cases allow two outcomes. They cannot certify the stricter comparison."""
+    text = (root / "tests/view/client_data_cases.cpp").read_text()
+    exceptions = {outcome: strings(section(text, name + r'\{(.*?)\};', name))
+                  for outcome, name in (("kept", "stricter"), ("refused", "repaired"))}
+    limited = []
+    count = 0
+    for line in (root / f"tests/fixtures/component_admission/{protocol}.tsv").read_text().splitlines():
+        if not line or line.startswith("#"):
+            continue
+        outcome, component, name, value = line.split("\t")
+        count += 1
+        if name in exceptions[outcome]:
+            limited.append(f"{outcome} {component} {name}")
+    return dict(checked=count - len(limited), allowed=len(limited)), limited
+
+
 def collect(root, manifest):
     release = manifest["release"]
     root = Path(root)
@@ -171,6 +188,11 @@ def collect(root, manifest):
     declared, gaps["declarations"] = command_tree(root, release)
     offers, gaps["suggestions"] = suggestions(root, release)
     drops, gaps["random_drops"] = loot(root, release)
+    components, gaps["admission"] = admission(root, manifest["protocol"])
+    registry = (root / f"tests/fixtures/registries/java-{release}.txt").read_text()
+    rules = section(registry, r'\ngame_rules ([^\n]+)', "game rules").split()
+    if len(set(rules)) != len(rules):
+        raise ValueError(f"{release}: repeated game rule")
     open_dir = root / manifest["circuit_schemas"]["open_traces"]
     gaps["traces"] = [line for line in (open_dir / "EXPECTED.txt").read_text().splitlines()
                       if line and not line.startswith("#")]
@@ -181,7 +203,7 @@ def collect(root, manifest):
         cells = section(growth, r'bool open_acacia.*?\bopen\{(.*?)\};', "extra acacia leaves")
         gaps["acacia"] = re.findall(r'\{\{[0-9, ]+\}, \d+\}', cells)
     return dict(navigation=ways, villages=halls, commands=commands, roots=roots, declared=declared,
-                suggestions=offers, block_drops=drops, block_loot=blocks, gaps=gaps)
+                suggestions=offers, block_drops=drops, block_loot=blocks, admission=components, rules=rules, gaps=gaps)
 
 
 def review(gaps):
@@ -197,3 +219,46 @@ def reviews(inputs):
                  if bundle in case["versions"] and case["status"] in ("failing", "unsupported")]
         result[bundle] = review(dict(recordings["gaps"], cases=cases))
     return result
+
+
+def comparisons(bundle, manifest, results):
+    """Each group has its own release and scope. A difference wins over passing examples."""
+    release = manifest["release"]
+    commands = "tests/fixtures/commands/"
+    gaps = results["gaps"]
+
+    def case(key, scope, location, description, counts, different=False):
+        return scope, dict(id=f"recording/{key}/{release}", versions=[bundle], kind="black_box",
+                           status="failing" if different else "passing", location=location,
+                           description=description, results=counts)
+
+    yield case("navigation", ["V26.navigation"], "tests/fixtures/behavior/navigation.txt",
+               "Stable navigation answers by creature and course", results["navigation"], gaps["navigation"])
+    for title, names in results["villages"].items():
+        group = title.removeprefix("villagers ").removesuffix(" as on both official servers")
+        target = {"claim sites": "poi", "lose sites": "poi", "restock": "trading"}.get(group, "villagers")
+        yield case("villages/" + group.split()[0], ["V28." + target], "tests/view/settlement_cases.cpp",
+                   title, dict(different=len(names), answers=names), names)
+    yield case("admission", ["V03.item_components"], f"tests/fixtures/component_admission/{manifest['protocol']}.tsv",
+               "Creative slot decisions with named exceptions", results["admission"])
+    yield case("exchanges", ["V31.grammar"], commands, "Command replies and stored results",
+               results["commands"], gaps["commands"] or gaps["stores"])
+    yield case("suggestions", ["V31.grammar"], commands + f"suggestions-{release}.txt",
+               "Suggestions excluding prefixes with known differences", results["suggestions"], gaps["suggestions"])
+    yield case("tree", ["V31.grammar", "V31.selectors_and_permissions"], commands + f"tree-{release}.txt",
+               "Command declarations by permission level", dict(roots=len(results["declared"]),
+               omitted=gaps["declarations"]), gaps["declarations"])
+    yield case("block_loot", ["V25.loot"], commands, "Command exchanges using block loot tables",
+               dict(different=len(results["block_loot"]), exchanges=results["block_loot"]), results["block_loot"])
+    # Do not count refused nonsense or version-specific unknown commands as implementations.
+    mechanics = {"team": "V31.scoreboard_and_teams", "scoreboard": "V31.scoreboard_and_teams",
+                 "ride": "V21.riding", "function": "V30.functions", "schedule": "V30.functions",
+                 "advancement": "V30.advancements", "gamerule": "V31.gamerules"}
+    for name in results["declared"]:
+        counts = results["roots"].get(name, {})
+        omitted = [p for p in gaps["declarations"] if p.split()[0] == name]
+        scope = ["command/minecraft:" + name]
+        if name in mechanics and counts:
+            scope.append(mechanics[name])
+        yield case("command/" + name, scope, commands, f"/{name} declaration and recorded exchanges",
+                   dict(counts, omitted=omitted), omitted or counts.get("different") or counts.get("store_difference"))

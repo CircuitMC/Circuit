@@ -7,14 +7,15 @@
     "PL7"
   ],
   "impl": "partial",
-  "evidence": "none",
+  "evidence": "compared",
   "cases": [
     "client/attributes",
     "client/attribute_rules",
     "client/attribute_join",
     "client/armor",
     "client/combat",
-    "client/ench_attributes"
+    "client/ench_attributes",
+    "data/item_attributes"
   ],
   "note": "Equipment modifiers and attribute commands change supported values.",
   "sources": [

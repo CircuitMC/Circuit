@@ -28,6 +28,10 @@
       "count": 4,
       "sha256": "39e79b6893e345423b9b20e202d3606ccfb23f249e8464a259b024867307135b"
     },
+    "admission": {
+      "count": 11,
+      "sha256": "4d2ce1b9e52ced11264f0eef99f68c785376cc004a5bc11e1cd8f3bafbb7ddb4"
+    },
     "traces": {
       "count": 2,
       "sha256": "7e11e6d8e9980353e592c8f4b9b8e32cf61da658ebe0c5be2ec22ffce1f0ffad"
@@ -69,6 +73,10 @@
     "random_drops": {
       "count": 4,
       "sha256": "39e79b6893e345423b9b20e202d3606ccfb23f249e8464a259b024867307135b"
+    },
+    "admission": {
+      "count": 11,
+      "sha256": "4d2ce1b9e52ced11264f0eef99f68c785376cc004a5bc11e1cd8f3bafbb7ddb4"
     },
     "traces": {
       "count": 2,

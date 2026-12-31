@@ -12,7 +12,8 @@
     "machine/push_head_a",
     "machine/push_head_b",
     "machine/boat_kinds",
-    "machine/items_on_shapes"
+    "machine/items_on_shapes",
+    "behavior/column_order"
   ],
   "note": "Indexed descriptors select turn handlers. Client names can share one kind. Column and section order have separate checks.",
   "sources": [

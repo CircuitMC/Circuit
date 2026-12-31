@@ -5,11 +5,14 @@
     "CD1"
   ],
   "impl": "partial",
-  "evidence": "none",
+  "evidence": "compared",
   "note": "Target filters and permission levels affect which commands and entities a player can use.",
   "sources": [
     "src/server/entity_selector.cpp",
     "src/server/access.cpp",
     "tests/view/entity_selector_cases.cpp"
+  ],
+  "cases": [
+    "commands/operator_echo"
   ]
 }
