@@ -223,6 +223,32 @@ WorldDump kill_group(const VersionBundle& b, std::shared_ptr<const GameData> gam
     return result;
 }
 
+CIRCUIT_TEST("event loot awards no experience for a credited kitten with a loaded cat table") {
+    DensityPack pack;
+    pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")}};
+    pack.save();
+    releases(pack, [](const VersionBundle& b, const server::ServerData& data) {
+        const auto kill = [&](std::shared_ptr<const GameData> game) {
+            Scene scene(b, game);
+            auto state = scene.step({SetGameRule{"doMobLoot", 1}});
+            auto& cat = species::put(state, EntityKind::cat, {2.5, 32., 2.5}, 4411, true);
+            cat.mob().edit_cat().profile.age = -100;
+            cat.mob().player_credit = 20;
+            StoredPlacement order{};
+            order.return_only = true;
+            order.actors.push_back({cat.id, cat.uuid.high, cat.uuid.low, DimensionId::overworld});
+            scene.open(state);
+            auto result = scene.step({order});
+            require(of_kind(scene.strict->trace(), TraceKind::command_kill).size() == 1, "kitten killed");
+            return result;
+        };
+        const auto loaded = kill(data.game);
+        const auto standalone = kill({});
+        require(loaded.overworld().entities == standalone.overworld().entities && loaded.overworld().entities.size() == 1 &&
+                loaded.overworld().sequences.empty(), "no orbs, stacks or cat sequence");
+    });
+}
+
 CIRCUIT_TEST("event loot keeps the recorded creature pools and follows nested and shared pack tables") {
     DensityPack pack;
     pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")}};

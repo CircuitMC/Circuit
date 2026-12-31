@@ -315,7 +315,7 @@ static void carried_block(CreatureDrops& result, const Entity& body) {
 }
 
 static void ground_experience(CreatureDrops& result, const Entity& body, bool credited) {
-    if (body.kind == EntityKind::villager) return;
+    if (body.kind == EntityKind::villager || (body.kind == EntityKind::cat && body.mob().cat().profile.age < 0)) return;
     auto random = own_random(body);
     if (credited) {
         if (body.kind == EntityKind::cat || body.fish_family()) result.experience = 1 + random.next_int(3);
