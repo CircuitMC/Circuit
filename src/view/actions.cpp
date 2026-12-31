@@ -1028,7 +1028,7 @@ std::optional<BlockHit> Sessions::brush_target(const Player& p, const runtime::E
     auto origin = eye(p);
     if (motion) origin = {motion->position.x, motion->position.y + (p.sneaking ? 1.27 : 1.62), motion->position.z};
     const auto hit = gameplay::detail::brush_hit(origin, motion ? motion->yaw : p.yaw, motion ? motion->pitch : p.pitch,
-        p.profile.game_mode == 1 ? 5. : 4.5, bundle_.schema.content_release, [&](BlockPos pos) {
+        p.profile.game_mode == 1 ? 5. : 4.5, bundle_, [&](BlockPos pos) {
             if (!bundle_.shape(p.dimension).contains_y(pos.y)) return gameplay::blocks::air();
             if (!view_.columns().watching(p.id, {p.dimension, chunk_of(pos)}))
                 return gameplay::BlockState::unloaded_sentinel();

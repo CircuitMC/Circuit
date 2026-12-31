@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "growth.hpp"
 #include "ender_eye.hpp"
 // Buckets, as both official servers use them (circuit-clienttest/buckets.js
 // and the dispenser traces): what a filled bucket pours into a cell, what an
@@ -219,7 +220,7 @@ Direction entry_face(int axis, Vec3 from, Vec3 to) {
 std::optional<Vec3> boats::aim(RuleContext& ctx, Vec3 eye, float yaw, float pitch, double reach) {
     const auto dir = view(yaw, pitch);
     Vec3 end{eye.x + reach * dir.x, eye.y + reach * dir.y, eye.z + reach * dir.z};
-    const auto hit = first_block(ctx, eye, end, RayPurpose::item);
+    const auto hit = first_block(ctx, eye, end, growth::live(ctx) ? RayPurpose::outline : RayPurpose::item);
     if (hit) end = hit->at;
     Vec3 contact;
     if (fluid_on(ctx, eye, end, true, true, &contact)) return contact;
@@ -337,7 +338,7 @@ std::optional<BlockPos> surface_in_view(RuleContext& ctx, const contracts::Playe
     const auto d = view(c.yaw, c.pitch);
     Vec3 to{c.eye.x + d.x * c.reach, c.eye.y + d.y * c.reach, c.eye.z + d.z * c.reach};
     std::optional<BlockPos> block;
-    if (const auto contact = first_block(ctx, c.eye, to, RayPurpose::item); contact && contact->fraction < 1.0) {
+    if (const auto contact = first_block(ctx, c.eye, to, growth::live(ctx) ? RayPurpose::outline : RayPurpose::item); contact && contact->fraction < 1.0) {
         if (in_world(ctx.world(), contact->block) && loaded(ctx, contact->block)) block = contact->block;
         to = contact->at;
     }
@@ -428,7 +429,7 @@ contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const c
     if (c.trace_view) {
         // Both releases exclude a face exactly at the interaction distance.
         // Unknown cells end the search, including a search for a fluid source.
-        if (const auto contact = first_block(ctx, c.eye, to, RayPurpose::item); contact && contact->fraction < 1.0) {
+        if (const auto contact = first_block(ctx, c.eye, to, growth::live(ctx) ? RayPurpose::outline : RayPurpose::item); contact && contact->fraction < 1.0) {
             if (in_world(ctx.world(), contact->block) && loaded(ctx, contact->block))
                 hit = contracts::BlockHit{contact->block, entry_face(contact->axis, c.eye, to)};
             to = contact->at;

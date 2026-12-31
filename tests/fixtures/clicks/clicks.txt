@@ -43,13 +43,13 @@
 1.21.4	hand on birch_wall_sign	0		3	0.5 0.5 1.0		birch_wall_sign[facing=south]			[]	{"back_text":{"color":"black","has_glowing_text":0b,"messages":["\"\"","\"\"","\"\"","\"\""]},"front_text":{"color":"black","has_glowing_text":0b,"messages":["\"\"","\"\"","\"\"","\"\""]},"is_waxed":0b}	open_sign_entity						=
 1.21.8 1.21.4	hand on black_bed	0		3	0.5 0.5 1.0		black_bed[part=foot,facing=north]	0 0 -1=black_bed[part=head,facing=north]		[]	{}					block.minecraft.set_spawn;block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on black_candle_cake	0		3	0.5 0.5 1.0		black_candle_cake			[]								=
-1.21.8 1.21.4	hand on black_shulker_box	0		3	0.5 0.5 1.0		black_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on black_shulker_box	0		3	0.5 0.5 1.0		black_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on blue_bed	0		3	0.5 0.5 1.0		blue_bed[part=foot,facing=north]	0 0 -1=blue_bed[part=head,facing=north]		[]	{}					block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on blue_candle_cake	0		3	0.5 0.5 1.0		blue_candle_cake			[]								=
-1.21.8 1.21.4	hand on blue_shulker_box	0		3	0.5 0.5 1.0		blue_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on blue_shulker_box	0		3	0.5 0.5 1.0		blue_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on brown_bed	0		3	0.5 0.5 1.0		brown_bed[part=foot,facing=north]	0 0 -1=brown_bed[part=head,facing=north]		[]	{}					block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on brown_candle_cake	0		3	0.5 0.5 1.0		brown_candle_cake			[]								=
-1.21.8 1.21.4	hand on brown_shulker_box	0		3	0.5 0.5 1.0		brown_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on brown_shulker_box	0		3	0.5 0.5 1.0		brown_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on campfire	0		3	0.5 0.5 1.0		campfire			[]	{"CookingTotalTimes":[I;0,0,0,0],"Items":[]}							=
 1.21.8 1.21.4	hand on candle_cake	0		3	0.5 0.5 1.0		candle_cake			[]								=
 1.21.8 1.21.4	hand on cauldron	0		3	0.5 0.5 1.0		cauldron			[]								=
@@ -86,7 +86,7 @@
 1.21.4	hand on crimson_wall_sign	0		3	0.5 0.5 1.0		crimson_wall_sign[facing=south]			[]	{"back_text":{"color":"black","has_glowing_text":0b,"messages":["\"\"","\"\"","\"\"","\"\""]},"front_text":{"color":"black","has_glowing_text":0b,"messages":["\"\"","\"\"","\"\"","\"\""]},"is_waxed":0b}	open_sign_entity						=
 1.21.8 1.21.4	hand on cyan_bed	0		3	0.5 0.5 1.0		cyan_bed[part=foot,facing=north]	0 0 -1=cyan_bed[part=head,facing=north]		[]	{}					block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on cyan_candle_cake	0		3	0.5 0.5 1.0		cyan_candle_cake			[]								=
-1.21.8 1.21.4	hand on cyan_shulker_box	0		3	0.5 0.5 1.0		cyan_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on cyan_shulker_box	0		3	0.5 0.5 1.0		cyan_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on damaged_anvil	0		3	0.5 0.5 1.0		damaged_anvil			[]		anvil						=
 1.21.8 1.21.4	hand on dark_oak_button	0		3	0.5 0.5 1.0		dark_oak_button[facing=south,face=wall]		0 0 0=dark_oak_button[face=wall,facing=south,powered=true]	[]								block.wooden_button.click_on block 1 1
 1.21.8 1.21.4	hand on dark_oak_door	0		3	0.5 0.5 1.0		dark_oak_door	0 1 0=dark_oak_door[half=upper]	0 0 0=dark_oak_door[facing=north,half=lower,hinge=left,open=true,powered=false];;0 1 0=dark_oak_door[facing=north,half=upper,hinge=left,open=true,powered=false]	[]								block.wooden_door.open block 1 ~
@@ -107,10 +107,10 @@
 1.21.8 1.21.4	hand on flower_pot	0		3	0.5 0.5 1.0		flower_pot			[]								=
 1.21.8 1.21.4	hand on gray_bed	0		3	0.5 0.5 1.0		gray_bed[part=foot,facing=north]	0 0 -1=gray_bed[part=head,facing=north]		[]	{}					block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on gray_candle_cake	0		3	0.5 0.5 1.0		gray_candle_cake			[]								=
-1.21.8 1.21.4	hand on gray_shulker_box	0		3	0.5 0.5 1.0		gray_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on gray_shulker_box	0		3	0.5 0.5 1.0		gray_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on green_bed	0		3	0.5 0.5 1.0		green_bed[part=foot,facing=north]	0 0 -1=green_bed[part=head,facing=north]		[]	{}					block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on green_candle_cake	0		3	0.5 0.5 1.0		green_candle_cake			[]								=
-1.21.8 1.21.4	hand on green_shulker_box	0		3	0.5 0.5 1.0		green_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on green_shulker_box	0		3	0.5 0.5 1.0		green_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on iron_door	0		3	0.5 0.5 1.0		iron_door	0 1 0=iron_door[half=upper]		[]								=
 1.21.8 1.21.4	hand on iron_trapdoor	0		3	0.5 0.5 1.0		iron_trapdoor			[]								=
 1.21.8 1.21.4	hand on jungle_button	0		3	0.5 0.5 1.0		jungle_button[facing=south,face=wall]		0 0 0=jungle_button[face=wall,facing=south,powered=true]	[]								block.wooden_button.click_on block 1 1
@@ -129,16 +129,16 @@
 1.21.8 1.21.4	hand on lava_cauldron	0		3	0.5 0.5 1.0		lava_cauldron			[]								=
 1.21.8 1.21.4	hand on light_blue_bed	0		3	0.5 0.5 1.0		light_blue_bed[part=foot,facing=north]	0 0 -1=light_blue_bed[part=head,facing=north]		[]	{}					block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on light_blue_candle_cake	0		3	0.5 0.5 1.0		light_blue_candle_cake			[]								=
-1.21.8 1.21.4	hand on light_blue_shulker_box	0		3	0.5 0.5 1.0		light_blue_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on light_blue_shulker_box	0		3	0.5 0.5 1.0		light_blue_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on light_gray_bed	0		3	0.5 0.5 1.0		light_gray_bed[part=foot,facing=north]	0 0 -1=light_gray_bed[part=head,facing=north]		[]	{}					block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on light_gray_candle_cake	0		3	0.5 0.5 1.0		light_gray_candle_cake			[]								=
-1.21.8 1.21.4	hand on light_gray_shulker_box	0		3	0.5 0.5 1.0		light_gray_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on light_gray_shulker_box	0		3	0.5 0.5 1.0		light_gray_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on lime_bed	0		3	0.5 0.5 1.0		lime_bed[part=foot,facing=north]	0 0 -1=lime_bed[part=head,facing=north]		[]	{}					block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on lime_candle_cake	0		3	0.5 0.5 1.0		lime_candle_cake			[]								=
-1.21.8 1.21.4	hand on lime_shulker_box	0		3	0.5 0.5 1.0		lime_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on lime_shulker_box	0		3	0.5 0.5 1.0		lime_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on magenta_bed	0		3	0.5 0.5 1.0		magenta_bed[part=foot,facing=north]	0 0 -1=magenta_bed[part=head,facing=north]		[]	{}					block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on magenta_candle_cake	0		3	0.5 0.5 1.0		magenta_candle_cake			[]								=
-1.21.8 1.21.4	hand on magenta_shulker_box	0		3	0.5 0.5 1.0		magenta_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on magenta_shulker_box	0		3	0.5 0.5 1.0		magenta_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on mangrove_button	0		3	0.5 0.5 1.0		mangrove_button[facing=south,face=wall]		0 0 0=mangrove_button[face=wall,facing=south,powered=true]	[]								block.wooden_button.click_on block 1 1
 1.21.8 1.21.4	hand on mangrove_door	0		3	0.5 0.5 1.0		mangrove_door	0 1 0=mangrove_door[half=upper]	0 0 0=mangrove_door[facing=north,half=lower,hinge=left,open=true,powered=false];;0 1 0=mangrove_door[facing=north,half=upper,hinge=left,open=true,powered=false]	[]								block.wooden_door.open block 1 ~
 1.21.8 1.21.4	hand on mangrove_fence	0		3	0.5 0.5 1.0		mangrove_fence			[]								=
@@ -168,7 +168,7 @@
 1.21.4	hand on oak_wall_sign	0		3	0.5 0.5 1.0		oak_wall_sign[facing=south]			[]	{"back_text":{"color":"black","has_glowing_text":0b,"messages":["\"\"","\"\"","\"\"","\"\""]},"front_text":{"color":"black","has_glowing_text":0b,"messages":["\"\"","\"\"","\"\"","\"\""]},"is_waxed":0b}	open_sign_entity						=
 1.21.8 1.21.4	hand on orange_bed	0		3	0.5 0.5 1.0		orange_bed[part=foot,facing=north]	0 0 -1=orange_bed[part=head,facing=north]		[]	{}					block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on orange_candle_cake	0		3	0.5 0.5 1.0		orange_candle_cake			[]								=
-1.21.8 1.21.4	hand on orange_shulker_box	0		3	0.5 0.5 1.0		orange_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on orange_shulker_box	0		3	0.5 0.5 1.0		orange_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on oxidized_copper_door	0		3	0.5 0.5 1.0		oxidized_copper_door	0 1 0=oxidized_copper_door[half=upper]	0 0 0=oxidized_copper_door[facing=north,half=lower,hinge=left,open=true,powered=false];;0 1 0=oxidized_copper_door[facing=north,half=upper,hinge=left,open=true,powered=false]	[]								block.copper_door.open block 1 ~
 1.21.8 1.21.4	hand on oxidized_copper_trapdoor	0		3	0.5 0.5 1.0		oxidized_copper_trapdoor		0 0 0=oxidized_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]	[]								block.copper_trapdoor.open block 1 ~
 1.21.8 1.21.4	hand on pale_oak_button	0		3	0.5 0.5 1.0		pale_oak_button[facing=south,face=wall]		0 0 0=pale_oak_button[face=wall,facing=south,powered=true]	[]								block.wooden_button.click_on block 1 1
@@ -186,7 +186,7 @@
 1.21.4	hand on pale_oak_wall_sign	0		3	0.5 0.5 1.0		pale_oak_wall_sign[facing=south]			[]	{"back_text":{"color":"black","has_glowing_text":0b,"messages":["\"\"","\"\"","\"\"","\"\""]},"front_text":{"color":"black","has_glowing_text":0b,"messages":["\"\"","\"\"","\"\"","\"\""]},"is_waxed":0b}	open_sign_entity						=
 1.21.8 1.21.4	hand on pink_bed	0		3	0.5 0.5 1.0		pink_bed[part=foot,facing=north]	0 0 -1=pink_bed[part=head,facing=north]		[]	{}					block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on pink_candle_cake	0		3	0.5 0.5 1.0		pink_candle_cake			[]								=
-1.21.8 1.21.4	hand on pink_shulker_box	0		3	0.5 0.5 1.0		pink_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on pink_shulker_box	0		3	0.5 0.5 1.0		pink_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on polished_blackstone_button	0		3	0.5 0.5 1.0		polished_blackstone_button[facing=south,face=wall]		0 0 0=polished_blackstone_button[face=wall,facing=south,powered=true]	[]								block.stone_button.click_on block 1 1
 1.21.8 1.21.4	hand on potted_acacia_sapling	0		3	0.5 0.5 1.0		potted_acacia_sapling		0 0 0=flower_pot	[{"Slot":0b,"count":1,"id":"minecraft:acacia_sapling"}]								=
 1.21.8 1.21.4	hand on potted_allium	0		3	0.5 0.5 1.0		potted_allium		0 0 0=flower_pot	[{"Slot":0b,"count":1,"id":"minecraft:allium"}]								=
@@ -228,13 +228,13 @@
 1.21.8 1.21.4	hand on powder_snow_cauldron	0		3	0.5 0.5 1.0		powder_snow_cauldron			[]								=
 1.21.8 1.21.4	hand on purple_bed	0		3	0.5 0.5 1.0		purple_bed[part=foot,facing=north]	0 0 -1=purple_bed[part=head,facing=north]		[]	{}					block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on purple_candle_cake	0		3	0.5 0.5 1.0		purple_candle_cake			[]								=
-1.21.8 1.21.4	hand on purple_shulker_box	0		3	0.5 0.5 1.0		purple_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on purple_shulker_box	0		3	0.5 0.5 1.0		purple_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on red_bed	0		3	0.5 0.5 1.0		red_bed[part=foot,facing=north]	0 0 -1=red_bed[part=head,facing=north]		[]	{}					block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on red_candle_cake	0		3	0.5 0.5 1.0		red_candle_cake			[]								=
-1.21.8 1.21.4	hand on red_shulker_box	0		3	0.5 0.5 1.0		red_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on red_shulker_box	0		3	0.5 0.5 1.0		red_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on redstone_ore	0		3	0.5 0.5 1.0		redstone_ore		0 0 0=redstone_ore[lit=true]	[]								=
 1.21.8 1.21.4	hand on repeating_command_block	0		3	0.5 0.5 1.0		repeating_command_block			[]	{"Command":"","SuccessCount":0,"TrackOutput":1b,"UpdateLastExecution":1b,"auto":0b,"conditionMet":0b,"powered":0b}							=
-1.21.8 1.21.4	hand on shulker_box	0		3	0.5 0.5 1.0		shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on shulker_box	0		3	0.5 0.5 1.0		shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on soul_campfire	0		3	0.5 0.5 1.0		soul_campfire			[]	{"CookingTotalTimes":[I;0,0,0,0],"Items":[]}							=
 1.21.8 1.21.4	hand on spruce_button	0		3	0.5 0.5 1.0		spruce_button[facing=south,face=wall]		0 0 0=spruce_button[face=wall,facing=south,powered=true]	[]								block.wooden_button.click_on block 1 1
 1.21.8 1.21.4	hand on spruce_door	0		3	0.5 0.5 1.0		spruce_door	0 1 0=spruce_door[half=upper]	0 0 0=spruce_door[facing=north,half=lower,hinge=left,open=true,powered=false];;0 1 0=spruce_door[facing=north,half=upper,hinge=left,open=true,powered=false]	[]								block.wooden_door.open block 1 ~
@@ -276,10 +276,10 @@
 1.21.8 1.21.4	hand on weathered_copper_trapdoor	0		3	0.5 0.5 1.0		weathered_copper_trapdoor		0 0 0=weathered_copper_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]	[]								block.copper_trapdoor.open block 1 ~
 1.21.8 1.21.4	hand on white_bed	0		3	0.5 0.5 1.0		white_bed[part=foot,facing=north]	0 0 -1=white_bed[part=head,facing=north]		[]	{}					block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on white_candle_cake	0		3	0.5 0.5 1.0		white_candle_cake			[]								=
-1.21.8 1.21.4	hand on white_shulker_box	0		3	0.5 0.5 1.0		white_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on white_shulker_box	0		3	0.5 0.5 1.0		white_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on yellow_bed	0		3	0.5 0.5 1.0		yellow_bed[part=foot,facing=north]	0 0 -1=yellow_bed[part=head,facing=north]		[]	{}					block.minecraft.bed.no_sleep		=
 1.21.8 1.21.4	hand on yellow_candle_cake	0		3	0.5 0.5 1.0		yellow_candle_cake			[]								=
-1.21.8 1.21.4	hand on yellow_shulker_box	0		3	0.5 0.5 1.0		yellow_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on yellow_shulker_box	0		3	0.5 0.5 1.0		yellow_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on acacia_leaves	0		3	0.5 0.5 1.0		acacia_leaves			[]								=
 1.21.8 1.21.4	hand on acacia_log	0		3	0.5 0.5 1.0		acacia_log			[]								=
 1.21.8 1.21.4	hand on acacia_planks	0		3	0.5 0.5 1.0		acacia_planks			[]								=
@@ -297,7 +297,7 @@
 1.21.8 1.21.4	hand on azalea_leaves	0		3	0.5 0.5 1.0		azalea_leaves			[]								=
 1.21.8 1.21.4	hand on bamboo	0		3	0.5 0.5 1.0		bamboo	0 -1 0=grass_block		[]								=
 1.21.8 1.21.4	hand on bamboo_sapling	0		3	0.5 0.5 1.0		bamboo_sapling	0 -1 0=grass_block		[]								=
-1.21.8 1.21.4	hand on barrel	0		3	0.5 0.5 1.0		barrel		0 0 0=barrel[facing=north,open=true]	[]	{"Items":[]}	generic_9x3	block.barrel.open block 0.5 ~					block.barrel.close block 0.5 ~;block.barrel.open block 0.5 ~
+1.21.8 1.21.4	hand on barrel	0		3	0.5 0.5 1.0		barrel		0 0 0=barrel[facing=north,open=true]	[]	{"Items":[]}	generic_9x3	block.barrel.open block 0.5 ~					=
 1.21.8 1.21.4	hand on barrier	0		3	0.5 0.5 1.0		barrier			[]								=
 1.21.8 1.21.4	hand on beacon	0		3	0.5 0.5 1.0		beacon			[]	{"Levels":0}	beacon						=
 1.21.8 1.21.4	hand on beetroots	0		3	0.5 0.5 1.0		beetroots	0 -1 0=farmland[moisture=7]		[]								=
@@ -331,7 +331,7 @@
 1.21.8 1.21.4	hand on cave_vines	0		3	0.5 0.5 1.0		cave_vines	0 1 0=stone		[]								=
 1.21.8 1.21.4	hand on cave_vines_plant	0		3	0.5 0.5 1.0		cave_vines_plant	0 -1 0=cave_vines;;0 1 0=stone		[]								=
 1.21.8 1.21.4	hand on chain	0		3	0.5 0.5 1.0		chain			[]								=
-1.21.8 1.21.4	hand on chest	0		3	0.5 0.5 1.0		chest			[]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;block.chest.close block 0.5 ~;block.chest.open block 0.5 ~
+1.21.8 1.21.4	hand on chest	0		3	0.5 0.5 1.0		chest			[]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					=
 1.21.8 1.21.4	hand on chiseled_bookshelf	0		3	0.5 0.5 1.0		chiseled_bookshelf			[]	{"Items":[],"last_interacted_slot":-1}							=
 1.21.8 1.21.4	hand on chiseled_copper	0		3	0.5 0.5 1.0		chiseled_copper			[]								=
 1.21.8 1.21.4	hand on chorus_flower	0		3	0.5 0.5 1.0		chorus_flower	0 -1 0=end_stone		[]								=
@@ -371,7 +371,7 @@
 1.21.8 1.21.4	hand on enchanting_table	0		3	0.5 0.5 1.0		enchanting_table			[]	{}	enchantment						=
 1.21.8 1.21.4	hand on end_portal_frame	0		3	0.5 0.5 1.0		end_portal_frame			[]								=
 1.21.8 1.21.4	hand on end_rod	0		3	0.5 0.5 1.0		end_rod			[]								=
-1.21.8 1.21.4	hand on ender_chest	0		3	0.5 0.5 1.0		ender_chest			[]	{}	generic_9x3	action 1 1;block.ender_chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;block.ender_chest.close block 0.5 ~;block.ender_chest.open block 0.5 ~
+1.21.8 1.21.4	hand on ender_chest	0		3	0.5 0.5 1.0		ender_chest			[]	{}	generic_9x3	action 1 1;block.ender_chest.open block 0.5 ~					=
 1.21.8 1.21.4	hand on farmland	0		3	0.5 0.5 1.0		farmland			[]								=
 1.21.8 1.21.4	hand on fern	0		3	0.5 0.5 1.0		fern	0 -1 0=grass_block		[]								=
 1.21.8 1.21.4	hand on fire	0		3	0.5 0.5 1.0		fire	0 -1 0=netherrack		[]								=
@@ -460,8 +460,7 @@
 1.21.8 1.21.4	hand on soul_sand	0		3	0.5 0.5 1.0		soul_sand			[]								=
 1.21.8 1.21.4	hand on soul_torch	0		3	0.5 0.5 1.0		soul_torch			[]								=
 1.21.8 1.21.4	hand on soul_wall_torch	0		3	0.5 0.5 1.0		soul_wall_torch[facing=south]			[]								=
-1.21.8	hand on spawner	0		3	0.5 0.5 1.0		spawner			[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							=
-1.21.4	hand on spawner	0		3	0.5 0.5 1.0		spawner			[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}		action 1 0					=
+1.21.8 1.21.4	hand on spawner	0		3	0.5 0.5 1.0		spawner			[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							=
 1.21.8 1.21.4	hand on sponge	0		3	0.5 0.5 1.0		sponge			[]								=
 1.21.8 1.21.4	hand on spore_blossom	0		3	0.5 0.5 1.0		spore_blossom	0 1 0=stone		[]								=
 1.21.8 1.21.4	hand on stonecutter	0		3	0.5 0.5 1.0		stonecutter			[]		stonecutter						=
@@ -478,7 +477,7 @@
 1.21.8 1.21.4	hand on tinted_glass	0		3	0.5 0.5 1.0		tinted_glass			[]								=
 1.21.8 1.21.4	hand on tnt	0		3	0.5 0.5 1.0		tnt			[]								=
 1.21.8 1.21.4	hand on torchflower_crop	0		3	0.5 0.5 1.0		torchflower_crop	0 -1 0=farmland[moisture=7]		[]								=
-1.21.8 1.21.4	hand on trapped_chest	0		3	0.5 0.5 1.0		trapped_chest			[]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;block.chest.close block 0.5 ~;block.chest.open block 0.5 ~
+1.21.8 1.21.4	hand on trapped_chest	0		3	0.5 0.5 1.0		trapped_chest			[]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					=
 1.21.8 1.21.4	hand on trial_spawner	0		3	0.5 0.5 1.0		trial_spawner			[]	{"spawn_data":{"entity":{}}}							=
 1.21.8 1.21.4	hand on tripwire	0		3	0.5 0.5 1.0		tripwire			[]								=
 1.21.8 1.21.4	hand on tripwire_hook	0		3	0.5 0.5 1.0		tripwire_hook[facing=south]			[]								=
@@ -527,7 +526,7 @@
 1.21.8 1.21.4	hand on candle[lit=true,waterlogged=false]	0		3	0.5 0.5 1.0		candle[lit=true,waterlogged=false]		0 0 0=candle[candles=1,lit=false,waterlogged=false]	[]			block.candle.extinguish block 1 1					=
 1.21.8 1.21.4	hand on campfire[lit=false]	0		3	0.5 0.5 1.0		campfire[lit=false]			[]	{"CookingTotalTimes":[I;0,0,0,0],"Items":[]}							=
 1.21.8 1.21.4	hand on composter[level=4]	0		3	0.5 0.5 1.0		composter[level=4]			[]								=
-1.21.8 1.21.4	hand on composter[level=7]	0		3	0.5 0.5 1.0		composter[level=7]			[]								block.composter.ready block 1 1
+1.21.8 1.21.4	hand on composter[level=7]	0		3	0.5 0.5 1.0		composter[level=7]			[]								=
 1.21.8 1.21.4	hand on composter[level=8]	0		3	0.5 0.5 1.0		composter[level=8]		0 0 0=composter[level=0]	[]			block.composter.empty block 1 1	item	{"count":1,"id":"minecraft:bone_meal"}			=
 1.21.8 1.21.4	hand on water_cauldron[level=3]	0		3	0.5 0.5 1.0		water_cauldron[level=3]			[]								=
 1.21.8 1.21.4	hand on beehive[honey_level=5]	0		3	0.5 0.5 1.0		beehive[honey_level=5]			[]	{"bees":[]}							=
@@ -536,8 +535,8 @@
 1.21.8 1.21.4	hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}	0		3	0.5 0.5 1.0		lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}			[]	{"Book":{"count":1,"id":"minecraft:writable_book"},"Page":-1}	lectern						=
 1.21.8	hand on chiseled_bookshelf[facing=south,slot_0_occupied=true]{Items:[{Slot:0b,id:"minecraft:book",count:1}]}	0		3	0.5 0.5 1.0		chiseled_bookshelf[facing=south,slot_0_occupied=true]{Items:[{Slot:0b,id:"minecraft:book",count:1}]}			[]	{"Items":[{"Slot":0b,"count":1,"id":"minecraft:book"}],"last_interacted_slot":-1}							=
 1.21.4	hand on chiseled_bookshelf[facing=south,slot_0_occupied=true]{Items:[{Slot:0b,id:"minecraft:book",count:1}]}	0		3	0.5 0.5 1.0		chiseled_bookshelf[facing=south,slot_0_occupied=true]{Items:[{Slot:0b,id:"minecraft:book",count:1}]}			[]	{"Items":[{"Slot":0b,"count":1,"id":"minecraft:book"}],"last_interacted_slot":0}							=
-1.21.8 1.21.4	hand on chest[waterlogged=true]	0		3	0.5 0.5 1.0		chest[waterlogged=true]			[]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;block.chest.close block 0.5 ~;block.chest.open block 0.5 ~
-1.21.8 1.21.4	hand on barrel[open=true]	0		3	0.5 0.5 1.0		barrel[open=true]			[]	{"Items":[]}	generic_9x3	block.barrel.open block 0.5 ~					block.barrel.close block 0.5 ~;block.barrel.open block 0.5 ~
+1.21.8 1.21.4	hand on chest[waterlogged=true]	0		3	0.5 0.5 1.0		chest[waterlogged=true]			[]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					=
+1.21.8 1.21.4	hand on barrel[open=true]	0		3	0.5 0.5 1.0		barrel[open=true]			[]	{"Items":[]}	generic_9x3	block.barrel.open block 0.5 ~					=
 1.21.8 1.21.4	hand on hopper[enabled=false]	0		3	0.5 0.5 1.0		hopper[enabled=false]			[]	{"Items":[],"TransferCooldown":0}	hopper						=
 1.21.8 1.21.4	hand on decorated_pot{item:{id:"minecraft:stone",count:3}}	0		3	0.5 0.5 1.0		decorated_pot{item:{id:"minecraft:stone",count:3}}			[]	{"item":{"count":3,"id":"minecraft:stone"}}		action 1 1;block.decorated_pot.insert_fail block 1 1					=
 1.21.8 1.21.4	hand on bell[facing=east,attachment=floor]	0		3	0.5 0.5 1.0		bell[facing=east,attachment=floor]			[]	{}							=
@@ -569,13 +568,13 @@
 1.21.8 1.21.4	hand on cake, sneaking	0	s	3	0.5 0.5 1.0		cake			[]								=
 1.21.8 1.21.4	hand on candle[lit=true], sneaking	0	s	3	0.5 0.5 1.0		candle[lit=true]		0 0 0=candle[candles=1,lit=false,waterlogged=false]	[]			block.candle.extinguish block 1 1					=
 1.21.8 1.21.4	hand on candle_cake[lit=true], sneaking	0	s	3	0.5 0.5 1.0		candle_cake[lit=true]			[]								=
-1.21.8 1.21.4	hand on chest, sneaking	0	s	3	0.5 0.5 1.0		chest			[]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;block.chest.close block 0.5 ~;block.chest.open block 0.5 ~
+1.21.8 1.21.4	hand on chest, sneaking	0	s	3	0.5 0.5 1.0		chest			[]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					=
 1.21.8 1.21.4	hand on crafting_table, sneaking	0	s	3	0.5 0.5 1.0		crafting_table			[]		crafting						=
 1.21.8 1.21.4	hand on furnace, sneaking	0	s	3	0.5 0.5 1.0		furnace			[]	{"Items":[],"RecipesUsed":{},"cooking_time_spent":0s,"cooking_total_time":0s,"lit_time_remaining":0s,"lit_total_time":0s}	furnace						=
-1.21.8 1.21.4	hand on barrel, sneaking	0	s	3	0.5 0.5 1.0		barrel		0 0 0=barrel[facing=north,open=true]	[]	{"Items":[]}	generic_9x3	block.barrel.open block 0.5 ~					block.barrel.close block 0.5 ~;block.barrel.open block 0.5 ~
+1.21.8 1.21.4	hand on barrel, sneaking	0	s	3	0.5 0.5 1.0		barrel		0 0 0=barrel[facing=north,open=true]	[]	{"Items":[]}	generic_9x3	block.barrel.open block 0.5 ~					=
 1.21.8 1.21.4	hand on hopper, sneaking	0	s	3	0.5 0.5 1.0		hopper			[]	{"Items":[],"TransferCooldown":0}	hopper						=
-1.21.8 1.21.4	hand on ender_chest, sneaking	0	s	3	0.5 0.5 1.0		ender_chest			[]	{}	generic_9x3	action 1 1;block.ender_chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;block.ender_chest.close block 0.5 ~;block.ender_chest.open block 0.5 ~
-1.21.8 1.21.4	hand on white_shulker_box, sneaking	0	s	3	0.5 0.5 1.0		white_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on ender_chest, sneaking	0	s	3	0.5 0.5 1.0		ender_chest			[]	{}	generic_9x3	action 1 1;block.ender_chest.open block 0.5 ~					=
+1.21.8 1.21.4	hand on white_shulker_box, sneaking	0	s	3	0.5 0.5 1.0		white_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on anvil, sneaking	0	s	3	0.5 0.5 1.0		anvil			[]		anvil						=
 1.21.8 1.21.4	hand on enchanting_table, sneaking	0	s	3	0.5 0.5 1.0		enchanting_table			[]	{}	enchantment						=
 1.21.8 1.21.4	hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, sneaking	0	s	3	0.5 0.5 1.0		lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}			[]	{"Book":{"count":1,"id":"minecraft:writable_book"},"Page":-1}	lectern						=
@@ -612,13 +611,13 @@
 1.21.8 1.21.4	hand on cake, mode creative	1		3	0.5 0.5 1.0		cake		0 0 0=cake[bites=1]	[]								=
 1.21.8 1.21.4	hand on candle[lit=true], mode creative	1		3	0.5 0.5 1.0		candle[lit=true]		0 0 0=candle[candles=1,lit=false,waterlogged=false]	[]			block.candle.extinguish block 1 1					=
 1.21.8 1.21.4	hand on candle_cake[lit=true], mode creative	1		3	0.5 0.5 1.0		candle_cake[lit=true]		0 0 0=cake[bites=1]	[]				item	{"count":1,"id":"minecraft:candle"}			=
-1.21.8 1.21.4	hand on chest, mode creative	1		3	0.5 0.5 1.0		chest			[]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;block.chest.close block 0.5 ~;block.chest.open block 0.5 ~
+1.21.8 1.21.4	hand on chest, mode creative	1		3	0.5 0.5 1.0		chest			[]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					=
 1.21.8 1.21.4	hand on crafting_table, mode creative	1		3	0.5 0.5 1.0		crafting_table			[]		crafting						=
 1.21.8 1.21.4	hand on furnace, mode creative	1		3	0.5 0.5 1.0		furnace			[]	{"Items":[],"RecipesUsed":{},"cooking_time_spent":0s,"cooking_total_time":0s,"lit_time_remaining":0s,"lit_total_time":0s}	furnace						=
-1.21.8 1.21.4	hand on barrel, mode creative	1		3	0.5 0.5 1.0		barrel		0 0 0=barrel[facing=north,open=true]	[]	{"Items":[]}	generic_9x3	block.barrel.open block 0.5 ~					block.barrel.close block 0.5 ~;block.barrel.open block 0.5 ~
+1.21.8 1.21.4	hand on barrel, mode creative	1		3	0.5 0.5 1.0		barrel		0 0 0=barrel[facing=north,open=true]	[]	{"Items":[]}	generic_9x3	block.barrel.open block 0.5 ~					=
 1.21.8 1.21.4	hand on hopper, mode creative	1		3	0.5 0.5 1.0		hopper			[]	{"Items":[],"TransferCooldown":0}	hopper						=
-1.21.8 1.21.4	hand on ender_chest, mode creative	1		3	0.5 0.5 1.0		ender_chest			[]	{}	generic_9x3	action 1 1;block.ender_chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;block.ender_chest.close block 0.5 ~;block.ender_chest.open block 0.5 ~
-1.21.8 1.21.4	hand on white_shulker_box, mode creative	1		3	0.5 0.5 1.0		white_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on ender_chest, mode creative	1		3	0.5 0.5 1.0		ender_chest			[]	{}	generic_9x3	action 1 1;block.ender_chest.open block 0.5 ~					=
+1.21.8 1.21.4	hand on white_shulker_box, mode creative	1		3	0.5 0.5 1.0		white_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on anvil, mode creative	1		3	0.5 0.5 1.0		anvil			[]		anvil						=
 1.21.8 1.21.4	hand on enchanting_table, mode creative	1		3	0.5 0.5 1.0		enchanting_table			[]	{}	enchantment						=
 1.21.8 1.21.4	hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, mode creative	1		3	0.5 0.5 1.0		lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}			[]	{"Book":{"count":1,"id":"minecraft:writable_book"},"Page":-1}	lectern						=
@@ -656,15 +655,13 @@
 1.21.8 1.21.4	hand on cake, mode adventure	2		3	0.5 0.5 1.0		cake			[]								=
 1.21.8 1.21.4	hand on candle[lit=true], mode adventure	2		3	0.5 0.5 1.0		candle[lit=true]			[]								=
 1.21.8 1.21.4	hand on candle_cake[lit=true], mode adventure	2		3	0.5 0.5 1.0		candle_cake[lit=true]			[]								=
-1.21.8	hand on chest, mode adventure	2		3	0.5 0.5 1.0		chest			[]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					action 1 0;action 1 0;action 1 1;action 1 1;block.chest.close block 0.5 ~;block.chest.open block 0.5 ~
-1.21.4	hand on chest, mode adventure	2		3	0.5 0.5 1.0		chest			[]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;block.chest.close block 0.5 ~;block.chest.open block 0.5 ~
+1.21.8 1.21.4	hand on chest, mode adventure	2		3	0.5 0.5 1.0		chest			[]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					=
 1.21.8 1.21.4	hand on crafting_table, mode adventure	2		3	0.5 0.5 1.0		crafting_table			[]		crafting						=
 1.21.8 1.21.4	hand on furnace, mode adventure	2		3	0.5 0.5 1.0		furnace			[]	{"Items":[],"RecipesUsed":{},"cooking_time_spent":0s,"cooking_total_time":0s,"lit_time_remaining":0s,"lit_total_time":0s}	furnace						=
-1.21.8 1.21.4	hand on barrel, mode adventure	2		3	0.5 0.5 1.0		barrel		0 0 0=barrel[facing=north,open=true]	[]	{"Items":[]}	generic_9x3	block.barrel.open block 0.5 ~					block.barrel.close block 0.5 ~;block.barrel.open block 0.5 ~
+1.21.8 1.21.4	hand on barrel, mode adventure	2		3	0.5 0.5 1.0		barrel		0 0 0=barrel[facing=north,open=true]	[]	{"Items":[]}	generic_9x3	block.barrel.open block 0.5 ~					=
 1.21.8 1.21.4	hand on hopper, mode adventure	2		3	0.5 0.5 1.0		hopper			[]	{"Items":[],"TransferCooldown":0}	hopper						=
-1.21.8	hand on ender_chest, mode adventure	2		3	0.5 0.5 1.0		ender_chest			[]	{}	generic_9x3	action 1 1;block.ender_chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;block.ender_chest.close block 0.5 ~;block.ender_chest.open block 0.5 ~
-1.21.4	hand on ender_chest, mode adventure	2		3	0.5 0.5 1.0		ender_chest			[]	{}	generic_9x3	action 1 1;block.ender_chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;action 1 1;action 1 1;block.ender_chest.close block 0.5 ~;block.ender_chest.open block 0.5 ~
-1.21.8 1.21.4	hand on white_shulker_box, mode adventure	2		3	0.5 0.5 1.0		white_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	hand on ender_chest, mode adventure	2		3	0.5 0.5 1.0		ender_chest			[]	{}	generic_9x3	action 1 1;block.ender_chest.open block 0.5 ~					=
+1.21.8 1.21.4	hand on white_shulker_box, mode adventure	2		3	0.5 0.5 1.0		white_shulker_box			[]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	hand on anvil, mode adventure	2		3	0.5 0.5 1.0		anvil			[]		anvil						=
 1.21.8 1.21.4	hand on enchanting_table, mode adventure	2		3	0.5 0.5 1.0		enchanting_table			[]	{}	enchantment						=
 1.21.8 1.21.4	hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, mode adventure	2		3	0.5 0.5 1.0		lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}			[]	{"Book":{"count":1,"id":"minecraft:writable_book"},"Page":-1}	lectern						=
@@ -788,14 +785,13 @@
 1.21.8 1.21.4	stick on cake	0		3	0.5 0.5 1.0	stick	cake			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]								=
 1.21.8 1.21.4	stick on candle[lit=true]	0		3	0.5 0.5 1.0	stick	candle[lit=true]			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]								=
 1.21.8 1.21.4	stick on candle_cake[lit=true]	0		3	0.5 0.5 1.0	stick	candle_cake[lit=true]			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]								=
-1.21.8	stick on chest	0		3	0.5 0.5 1.0	stick	chest			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					action 1 0;action 1 0;action 1 1;action 1 1;block.chest.close block 0.5 ~;block.chest.open block 0.5 ~
-1.21.4	stick on chest	0		3	0.5 0.5 1.0	stick	chest			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;block.chest.close block 0.5 ~;block.chest.open block 0.5 ~
+1.21.8 1.21.4	stick on chest	0		3	0.5 0.5 1.0	stick	chest			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					=
 1.21.8 1.21.4	stick on crafting_table	0		3	0.5 0.5 1.0	stick	crafting_table			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]		crafting						=
 1.21.8 1.21.4	stick on furnace	0		3	0.5 0.5 1.0	stick	furnace			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"Items":[],"RecipesUsed":{},"cooking_time_spent":0s,"cooking_total_time":0s,"lit_time_remaining":0s,"lit_total_time":0s}	furnace						=
-1.21.8 1.21.4	stick on barrel	0		3	0.5 0.5 1.0	stick	barrel		0 0 0=barrel[facing=north,open=true]	[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"Items":[]}	generic_9x3	block.barrel.open block 0.5 ~					block.barrel.close block 0.5 ~;block.barrel.open block 0.5 ~
+1.21.8 1.21.4	stick on barrel	0		3	0.5 0.5 1.0	stick	barrel		0 0 0=barrel[facing=north,open=true]	[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"Items":[]}	generic_9x3	block.barrel.open block 0.5 ~					=
 1.21.8 1.21.4	stick on hopper	0		3	0.5 0.5 1.0	stick	hopper			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"Items":[],"TransferCooldown":0}	hopper						=
-1.21.8 1.21.4	stick on ender_chest	0		3	0.5 0.5 1.0	stick	ender_chest			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{}	generic_9x3	action 1 1;block.ender_chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;block.ender_chest.close block 0.5 ~;block.ender_chest.open block 0.5 ~
-1.21.8 1.21.4	stick on white_shulker_box	0		3	0.5 0.5 1.0	stick	white_shulker_box			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					action 1 0;action 1 1;block.shulker_box.close block 0.5 ~;block.shulker_box.open block 0.5 ~
+1.21.8 1.21.4	stick on ender_chest	0		3	0.5 0.5 1.0	stick	ender_chest			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{}	generic_9x3	action 1 1;block.ender_chest.open block 0.5 ~					=
+1.21.8 1.21.4	stick on white_shulker_box	0		3	0.5 0.5 1.0	stick	white_shulker_box			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{}	shulker_box	action 1 1;block.shulker_box.open block 0.5 ~					=
 1.21.8 1.21.4	stick on anvil	0		3	0.5 0.5 1.0	stick	anvil			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]		anvil						=
 1.21.8 1.21.4	stick on enchanting_table	0		3	0.5 0.5 1.0	stick	enchanting_table			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{}	enchantment						=
 1.21.8 1.21.4	stick on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}	0		3	0.5 0.5 1.0	stick	lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"Book":{"count":1,"id":"minecraft:writable_book"},"Page":-1}	lectern						=
@@ -825,9 +821,9 @@
 1.21.8 1.21.4	hand on ender_chest, stone above	0		3	0.5 0.5 1.0		ender_chest	0 1 0=stone		[]	{}							=
 1.21.8 1.21.4	hand on white_shulker_box, stone above	0		3	0.5 0.5 1.0		white_shulker_box	0 1 0=stone		[]	{}							=
 1.21.8 1.21.4	hand on trapped_chest, stone above	0		3	0.5 0.5 1.0		trapped_chest	0 1 0=stone		[]	{"Items":[]}							=
-1.21.8 1.21.4	hand on barrel, stone above	0		3	0.5 0.5 1.0		barrel	0 1 0=stone	0 0 0=barrel[facing=north,open=true]	[]	{"Items":[]}	generic_9x3	block.barrel.open block 0.5 ~					block.barrel.close block 0.5 ~;block.barrel.open block 0.5 ~
-1.21.8 1.21.4	hand on chest, glass above	0		3	0.5 0.5 1.0		chest	0 1 0=glass		[]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;block.chest.close block 0.5 ~;block.chest.open block 0.5 ~
-1.21.8 1.21.4	hand on ender_chest, glass above	0		3	0.5 0.5 1.0		ender_chest	0 1 0=glass		[]	{}	generic_9x3	action 1 1;block.ender_chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;block.ender_chest.close block 0.5 ~;block.ender_chest.open block 0.5 ~
+1.21.8 1.21.4	hand on barrel, stone above	0		3	0.5 0.5 1.0		barrel	0 1 0=stone	0 0 0=barrel[facing=north,open=true]	[]	{"Items":[]}	generic_9x3	block.barrel.open block 0.5 ~					=
+1.21.8 1.21.4	hand on chest, glass above	0		3	0.5 0.5 1.0		chest	0 1 0=glass		[]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					=
+1.21.8 1.21.4	hand on ender_chest, glass above	0		3	0.5 0.5 1.0		ender_chest	0 1 0=glass		[]	{}	generic_9x3	action 1 1;block.ender_chest.open block 0.5 ~					=
 1.21.8 1.21.4	hand on note_block, stone above	0		3	0.5 0.5 1.0		note_block	0 1 0=stone	0 0 0=note_block[instrument=basedrum,note=1,powered=false]	[]								=
 1.21.8 1.21.4	hand on bell, face up	0		1	0.5 1.0 0.5		bell[facing=south,attachment=floor]			[]	{}							=
 1.21.8 1.21.4	hand on note_block, face up	0		1	0.5 1.0 0.5		note_block		0 0 0=note_block[instrument=basedrum,note=1,powered=false]	[]			action 0 0;block.note_block.basedrum record 3 0.5297					=
@@ -1276,7 +1272,7 @@
 1.21.8	dirt on bell	0		3	0.5 0.5 1.0	dirt	bell[facing=south,attachment=floor]			[{"Slot":0b,"count":1,"id":"minecraft:dirt"}]	{}		action 1 3;block.bell.use block 2 1					=
 1.21.8	dirt on note_block	0		3	0.5 0.5 1.0	dirt	note_block		0 0 0=note_block[instrument=basedrum,note=1,powered=false]	[{"Slot":0b,"count":1,"id":"minecraft:dirt"}]			action 0 0;block.note_block.basedrum record 3 0.5297					=
 1.21.8	dirt on crafting_table	0		3	0.5 0.5 1.0	dirt	crafting_table			[{"Slot":0b,"count":1,"id":"minecraft:dirt"}]		crafting						=
-1.21.8	dirt on chest	0		3	0.5 0.5 1.0	dirt	chest			[{"Slot":0b,"count":1,"id":"minecraft:dirt"}]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					action 1 0;action 1 0;action 1 1;action 1 1;block.chest.close block 0.5 ~;block.chest.open block 0.5 ~
+1.21.8	dirt on chest	0		3	0.5 0.5 1.0	dirt	chest			[{"Slot":0b,"count":1,"id":"minecraft:dirt"}]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					=
 1.21.8	dirt on lever	0		3	0.5 0.5 1.0	dirt	lever[facing=south,face=wall]		0 0 0=lever[face=wall,facing=south,powered=true]	[{"Slot":0b,"count":1,"id":"minecraft:dirt"}]			block.lever.click block 0.3 0.6					=
 1.21.8	dirt on oak_door	0		3	0.5 0.5 1.0	dirt	oak_door	0 1 0=oak_door[half=upper]	0 0 0=oak_door[facing=north,half=lower,hinge=left,open=true,powered=false];;0 1 0=oak_door[facing=north,half=upper,hinge=left,open=true,powered=false]	[{"Slot":0b,"count":1,"id":"minecraft:dirt"}]								block.wooden_door.open block 1 ~
 1.21.8	dirt on oak_trapdoor	0		3	0.5 0.5 1.0	dirt	oak_trapdoor		0 0 0=oak_trapdoor[facing=north,half=bottom,open=true,powered=false,waterlogged=false]	[{"Slot":0b,"count":1,"id":"minecraft:dirt"}]								block.wooden_trapdoor.open block 1 ~
@@ -1948,18 +1944,18 @@
 1.21.8	end_crystal on bedrock, face up	0		1	0.5 1.0 0.5	end_crystal	bedrock			[]				end_crystal				=
 1.21.8	end_crystal on crying_obsidian, face up	0		1	0.5 1.0 0.5	end_crystal	crying_obsidian			[{"Slot":0b,"count":1,"id":"minecraft:end_crystal"}]								=
 1.21.8	end_crystal on obsidian, face up, grass above	0		1	0.5 1.0 0.5	end_crystal	obsidian	0 1 0=short_grass		[{"Slot":0b,"count":1,"id":"minecraft:end_crystal"}]								=
-1.21.8	pig_spawn_egg on spawner	0		3	0.5 0.5 1.0	pig_spawn_egg	spawner			[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnData":{"entity":{"id":"minecraft:pig"}},"SpawnPotentials":[],"SpawnRange":4s}		action 1 0					=
+1.21.8	pig_spawn_egg on spawner	0		3	0.5 0.5 1.0	pig_spawn_egg	spawner			[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnData":{"entity":{"id":"minecraft:pig"}},"SpawnPotentials":[],"SpawnRange":4s}							=
 1.21.8	pig_spawn_egg on spawner{SpawnData:{entity:{id:"minecraft:cow"}}}	0		3	0.5 0.5 1.0	pig_spawn_egg	spawner{SpawnData:{entity:{id:"minecraft:cow"}}}			[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnData":{"entity":{"id":"minecraft:pig"}},"SpawnPotentials":[{"data":{"entity":{"id":"minecraft:pig"}},"weight":1}],"SpawnRange":4s}							=
 1.21.8	pig_spawn_egg on trial_spawner	0		3	0.5 0.5 1.0	pig_spawn_egg	trial_spawner			[]	{"normal_config":{"spawn_potentials":[{"data":{"entity":{"id":"minecraft:pig"}},"weight":1}]},"ominous_config":{"spawn_potentials":[{"data":{"entity":{"id":"minecraft:pig"}},"weight":1}]},"spawn_data":{"entity":{"id":"minecraft:pig"}}}							=
 1.21.8	pig_spawn_egg on stone	0		3	0.5 0.5 1.0	pig_spawn_egg	stone			[]			entity.pig.ambient neutral 1 ~	pig				=
 1.21.8	pig_spawn_egg on short_grass	0		3	0.5 0.5 1.0	pig_spawn_egg	short_grass	0 -1 0=grass_block		[]			entity.pig.ambient neutral 1 ~	pig				=
-1.21.8	pig_spawn_egg on chest	0		3	0.5 0.5 1.0	pig_spawn_egg	chest			[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					action 1 0;action 1 1;action 1 1;block.chest.close block 0.5 ~;block.chest.open block 0.5 ~
+1.21.8	pig_spawn_egg on chest	0		3	0.5 0.5 1.0	pig_spawn_egg	chest			[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					=
 1.21.8	zombie_spawn_egg on spawner	0		3	0.5 0.5 1.0	zombie_spawn_egg	spawner			[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnData":{"entity":{"id":"minecraft:zombie"}},"SpawnPotentials":[],"SpawnRange":4s}							=
 1.21.8	zombie_spawn_egg on spawner{SpawnData:{entity:{id:"minecraft:cow"}}}	0		3	0.5 0.5 1.0	zombie_spawn_egg	spawner{SpawnData:{entity:{id:"minecraft:cow"}}}			[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnData":{"entity":{"id":"minecraft:zombie"}},"SpawnPotentials":[{"data":{"entity":{"id":"minecraft:zombie"}},"weight":1}],"SpawnRange":4s}							=
 1.21.8	zombie_spawn_egg on trial_spawner	0		3	0.5 0.5 1.0	zombie_spawn_egg	trial_spawner			[]	{"normal_config":{"spawn_potentials":[{"data":{"entity":{"id":"minecraft:zombie"}},"weight":1}]},"ominous_config":{"spawn_potentials":[{"data":{"entity":{"id":"minecraft:zombie"}},"weight":1}]},"spawn_data":{"entity":{"id":"minecraft:zombie"}}}							=
-1.21.8	zombie_spawn_egg on stone	0		3	0.5 0.5 1.0	zombie_spawn_egg	stone			[]			entity.zombie.ambient hostile 1 ~	zombie				entity.zombie.ambient hostile 1 ~;entity.zombie.ambient hostile 1 ~
+1.21.8	zombie_spawn_egg on stone	0		3	0.5 0.5 1.0	zombie_spawn_egg	stone			[]			entity.zombie.ambient hostile 1 ~	zombie				=
 1.21.8	zombie_spawn_egg on short_grass	0		3	0.5 0.5 1.0	zombie_spawn_egg	short_grass	0 -1 0=grass_block		[]			entity.zombie.ambient hostile 1 ~	zombie				=
-1.21.8	zombie_spawn_egg on chest	0		3	0.5 0.5 1.0	zombie_spawn_egg	chest			[{"Slot":0b,"count":1,"id":"minecraft:zombie_spawn_egg"}]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					action 1 0;action 1 0;action 1 1;action 1 1;block.chest.close block 0.5 ~;block.chest.open block 0.5 ~
+1.21.8	zombie_spawn_egg on chest	0		3	0.5 0.5 1.0	zombie_spawn_egg	chest			[{"Slot":0b,"count":1,"id":"minecraft:zombie_spawn_egg"}]	{"Items":[]}	generic_9x3	action 1 1;block.chest.open block 0.5 ~					=
 1.21.8	pig_spawn_egg on stone, face up	0		1	0.5 1.0 0.5	pig_spawn_egg	stone			[]			entity.pig.ambient neutral 1 ~	pig				=
 1.21.8	pig_spawn_egg on spawner, face up	0		1	0.5 1.0 0.5	pig_spawn_egg	spawner			[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnData":{"entity":{"id":"minecraft:pig"}},"SpawnPotentials":[],"SpawnRange":4s}							=
 1.21.8	pig_spawn_egg on trial_spawner, face up	0		1	0.5 1.0 0.5	pig_spawn_egg	trial_spawner			[]	{"normal_config":{"spawn_potentials":[{"data":{"entity":{"id":"minecraft:pig"}},"weight":1}]},"ominous_config":{"spawn_potentials":[{"data":{"entity":{"id":"minecraft:pig"}},"weight":1}]},"spawn_data":{"entity":{"id":"minecraft:pig"}}}							=
@@ -1968,8 +1964,7 @@
 1.21.8	zombie_spawn_egg on trial_spawner, face up	0		1	0.5 1.0 0.5	zombie_spawn_egg	trial_spawner			[]	{"normal_config":{"spawn_potentials":[{"data":{"entity":{"id":"minecraft:zombie"}},"weight":1}]},"ominous_config":{"spawn_potentials":[{"data":{"entity":{"id":"minecraft:zombie"}},"weight":1}]},"spawn_data":{"entity":{"id":"minecraft:zombie"}}}							=
 1.21.8 1.21.4	pig_spawn_egg on spawner, mode creative	1	o	3	0.5 0.5 1.0	pig_spawn_egg	spawner			[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnData":{"entity":{"id":"minecraft:pig"}},"SpawnPotentials":[],"SpawnRange":4s}							=
 1.21.8	pig_spawn_egg on trial_spawner, mode creative	1		3	0.5 0.5 1.0	pig_spawn_egg	trial_spawner			[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]	{"normal_config":{"spawn_potentials":[{"data":{"entity":{"id":"minecraft:pig"}},"weight":1}]},"ominous_config":{"spawn_potentials":[{"data":{"entity":{"id":"minecraft:pig"}},"weight":1}]},"spawn_data":{"entity":{"id":"minecraft:pig"}}}							=
-1.21.8	pig_spawn_egg on spawner, mode adventure	2	o	3	0.5 0.5 1.0	pig_spawn_egg	spawner			[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							action 1 0
-1.21.4	pig_spawn_egg on spawner, mode adventure	2	o	3	0.5 0.5 1.0	pig_spawn_egg	spawner			[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}		action 1 0					=
+1.21.8 1.21.4	pig_spawn_egg on spawner, mode adventure	2	o	3	0.5 0.5 1.0	pig_spawn_egg	spawner			[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							=
 1.21.8	pig_spawn_egg on stone, mode adventure	2		3	0.5 0.5 1.0	pig_spawn_egg	stone			[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]								=
 1.21.8	trial_key on vault	0		3	0.5 0.5 1.0	trial_key	vault		0 0 0=vault[facing=north,ominous=false,vault_state=unlocking]	[]	{"config":{"key_item":{"count":1,"id":"minecraft:trial_key"}},"server_data":{"items_to_eject":[{"count":1,"id":"minecraft:golden_carrot"},{"count":4,"id":"minecraft:arrow"},{"count":8,"id":"minecraft:arrow"},{"count":2,"id":"minecraft:emerald"}],"rewarded_players":[[I;1089854291,-1535495186,-1309222130,551476948]],"state_updating_resumes_at":46234L,"total_ejections_needed":4},"shared_data":{"display_item":{"count":2,"id":"minecraft:emerald"}}}		block.vault.insert_item block 1 1					=
 1.21.8	trial_key on vault[ominous=true]	0		3	0.5 0.5 1.0	trial_key	vault[ominous=true]		0 0 0=vault[facing=north,ominous=true,vault_state=unlocking]	[]	{"config":{"key_item":{"count":1,"id":"minecraft:trial_key"}},"server_data":{"items_to_eject":[{"components":{"minecraft:enchantments":{"minecraft:power":2}},"count":1,"id":"minecraft:bow"},{"count":1,"id":"minecraft:iron_ingot"},{"components":{"minecraft:ominous_bottle_amplifier":1},"count":1,"id":"minecraft:ominous_bottle"},{"count":2,"id":"minecraft:wind_charge"},{"count":1,"id":"minecraft:guster_banner_pattern"}],"rewarded_players":[[I;1089854291,-1535495186,-1309222130,551476948]],"state_updating_resumes_at":46271L,"total_ejections_needed":5},"shared_data":{"display_item":{"count":1,"id":"minecraft:guster_banner_pattern"}}}		block.vault.insert_item block 1 1					=
@@ -2313,7 +2308,7 @@
 1.21.8 1.21.4	hand on jigsaw, mode creative	1	o	3	0.5 0.5 1.0		jigsaw			[]	{"final_state":"minecraft:air","joint":"rollable","name":"minecraft:empty","placement_priority":0,"pool":"minecraft:empty","selection_priority":0,"target":"minecraft:empty"}							=
 1.21.8	hand on test_block, mode creative	1	o	3	0.5 0.5 1.0		test_block			[]	{"message":"","mode":"start","powered":0b}							=
 1.21.8	hand on test_instance_block, mode creative	1	o	3	0.5 0.5 1.0		test_instance_block			[]	{"data":{"ignore_entities":0b,"rotation":"none","size":[I;0,0,0],"status":"cleared"}}							=
-1.21.8 1.21.4	hand on spawner, mode creative	1	o	3	0.5 0.5 1.0		spawner			[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							action 1 0
+1.21.8 1.21.4	hand on spawner, mode creative	1	o	3	0.5 0.5 1.0		spawner			[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							=
 1.21.8 1.21.4	light on light[level=0], mode creative	1	o	3	0.5 0.5 1.0	light	light[level=0]		0 0 0=light[level=1,waterlogged=false]	[{"Slot":0b,"count":1,"id":"minecraft:light"}]								=
 1.21.8 1.21.4	light on light[level=1], mode creative	1	o	3	0.5 0.5 1.0	light	light[level=1]		0 0 0=light[level=2,waterlogged=false]	[{"Slot":0b,"count":1,"id":"minecraft:light"}]								=
 1.21.8 1.21.4	light on light[level=14], mode creative	1	o	3	0.5 0.5 1.0	light	light[level=14]		0 0 0=light[level=15,waterlogged=false]	[{"Slot":0b,"count":1,"id":"minecraft:light"}]								=
@@ -2329,7 +2324,7 @@
 1.21.8 1.21.4	light on jigsaw, mode creative	1	o	3	0.5 0.5 1.0	light	jigsaw			[{"Slot":0b,"count":1,"id":"minecraft:light"}]	{"final_state":"minecraft:air","joint":"rollable","name":"minecraft:empty","placement_priority":0,"pool":"minecraft:empty","selection_priority":0,"target":"minecraft:empty"}							=
 1.21.8	light on test_block, mode creative	1	o	3	0.5 0.5 1.0	light	test_block			[{"Slot":0b,"count":1,"id":"minecraft:light"}]	{"message":"","mode":"start","powered":0b}							=
 1.21.8	light on test_instance_block, mode creative	1	o	3	0.5 0.5 1.0	light	test_instance_block			[{"Slot":0b,"count":1,"id":"minecraft:light"}]	{"data":{"ignore_entities":0b,"rotation":"none","size":[I;0,0,0],"status":"cleared"}}							=
-1.21.8 1.21.4	light on spawner, mode creative	1	o	3	0.5 0.5 1.0	light	spawner		0 0 1=light[level=15,waterlogged=false]	[{"Slot":0b,"count":1,"id":"minecraft:light"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							action 1 0;block.stone.place block 1 0.8
+1.21.8 1.21.4	light on spawner, mode creative	1	o	3	0.5 0.5 1.0	light	spawner		0 0 1=light[level=15,waterlogged=false]	[{"Slot":0b,"count":1,"id":"minecraft:light"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							block.stone.place block 1 0.8
 1.21.8 1.21.4	stick on light[level=0], mode creative	1	o	3	0.5 0.5 1.0	stick	light[level=0]		0 0 0=light[level=1,waterlogged=false]	[{"Slot":0b,"count":1,"id":"minecraft:stick"}]								=
 1.21.8 1.21.4	stick on light[level=1], mode creative	1	o	3	0.5 0.5 1.0	stick	light[level=1]		0 0 0=light[level=2,waterlogged=false]	[{"Slot":0b,"count":1,"id":"minecraft:stick"}]								=
 1.21.8 1.21.4	stick on light[level=14], mode creative	1	o	3	0.5 0.5 1.0	stick	light[level=14]		0 0 0=light[level=15,waterlogged=false]	[{"Slot":0b,"count":1,"id":"minecraft:stick"}]								=
@@ -2345,7 +2340,7 @@
 1.21.8 1.21.4	stick on jigsaw, mode creative	1	o	3	0.5 0.5 1.0	stick	jigsaw			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"final_state":"minecraft:air","joint":"rollable","name":"minecraft:empty","placement_priority":0,"pool":"minecraft:empty","selection_priority":0,"target":"minecraft:empty"}							=
 1.21.8	stick on test_block, mode creative	1	o	3	0.5 0.5 1.0	stick	test_block			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"message":"","mode":"start","powered":0b}							=
 1.21.8	stick on test_instance_block, mode creative	1	o	3	0.5 0.5 1.0	stick	test_instance_block			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"data":{"ignore_entities":0b,"rotation":"none","size":[I;0,0,0],"status":"cleared"}}							=
-1.21.8 1.21.4	stick on spawner, mode creative	1	o	3	0.5 0.5 1.0	stick	spawner			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							action 1 0
+1.21.8 1.21.4	stick on spawner, mode creative	1	o	3	0.5 0.5 1.0	stick	spawner			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							=
 1.21.8 1.21.4	stone on light[level=0], mode creative	1	o	3	0.5 0.5 1.0	stone	light[level=0]		0 0 0=light[level=1,waterlogged=false]	[{"Slot":0b,"count":1,"id":"minecraft:stone"}]								=
 1.21.8 1.21.4	stone on light[level=1], mode creative	1	o	3	0.5 0.5 1.0	stone	light[level=1]		0 0 0=light[level=2,waterlogged=false]	[{"Slot":0b,"count":1,"id":"minecraft:stone"}]								=
 1.21.8 1.21.4	stone on light[level=14], mode creative	1	o	3	0.5 0.5 1.0	stone	light[level=14]		0 0 0=light[level=15,waterlogged=false]	[{"Slot":0b,"count":1,"id":"minecraft:stone"}]								=
@@ -2361,8 +2356,7 @@
 1.21.8 1.21.4	stone on jigsaw, mode creative	1	o	3	0.5 0.5 1.0	stone	jigsaw			[{"Slot":0b,"count":1,"id":"minecraft:stone"}]	{"final_state":"minecraft:air","joint":"rollable","name":"minecraft:empty","placement_priority":0,"pool":"minecraft:empty","selection_priority":0,"target":"minecraft:empty"}							=
 1.21.8	stone on test_block, mode creative	1	o	3	0.5 0.5 1.0	stone	test_block			[{"Slot":0b,"count":1,"id":"minecraft:stone"}]	{"message":"","mode":"start","powered":0b}							=
 1.21.8	stone on test_instance_block, mode creative	1	o	3	0.5 0.5 1.0	stone	test_instance_block			[{"Slot":0b,"count":1,"id":"minecraft:stone"}]	{"data":{"ignore_entities":0b,"rotation":"none","size":[I;0,0,0],"status":"cleared"}}							=
-1.21.8	stone on spawner, mode creative	1	o	3	0.5 0.5 1.0	stone	spawner		0 0 1=stone	[{"Slot":0b,"count":1,"id":"minecraft:stone"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}		action 1 0					action 1 0;block.stone.place block 1 0.8
-1.21.4	stone on spawner, mode creative	1	o	3	0.5 0.5 1.0	stone	spawner		0 0 1=stone	[{"Slot":0b,"count":1,"id":"minecraft:stone"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							action 1 0;block.stone.place block 1 0.8
+1.21.8 1.21.4	stone on spawner, mode creative	1	o	3	0.5 0.5 1.0	stone	spawner		0 0 1=stone	[{"Slot":0b,"count":1,"id":"minecraft:stone"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							block.stone.place block 1 0.8
 1.21.8 1.21.4	pig_spawn_egg on light[level=0], mode creative	1	o	3	0.5 0.5 1.0	pig_spawn_egg	light[level=0]		0 0 0=light[level=1,waterlogged=false]	[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]								=
 1.21.8 1.21.4	pig_spawn_egg on light[level=1], mode creative	1	o	3	0.5 0.5 1.0	pig_spawn_egg	light[level=1]		0 0 0=light[level=2,waterlogged=false]	[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]								=
 1.21.8 1.21.4	pig_spawn_egg on light[level=14], mode creative	1	o	3	0.5 0.5 1.0	pig_spawn_egg	light[level=14]		0 0 0=light[level=15,waterlogged=false]	[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]								=
@@ -2393,8 +2387,7 @@
 1.21.8 1.21.4	hand on jigsaw, mode survival	0	o	3	0.5 0.5 1.0		jigsaw			[]	{"final_state":"minecraft:air","joint":"rollable","name":"minecraft:empty","placement_priority":0,"pool":"minecraft:empty","selection_priority":0,"target":"minecraft:empty"}							=
 1.21.8	hand on test_block, mode survival	0	o	3	0.5 0.5 1.0		test_block			[]	{"message":"","mode":"start","powered":0b}							=
 1.21.8	hand on test_instance_block, mode survival	0	o	3	0.5 0.5 1.0		test_instance_block			[]	{"data":{"ignore_entities":0b,"rotation":"none","size":[I;0,0,0],"status":"cleared"}}							=
-1.21.8	hand on spawner, mode survival	0	o	3	0.5 0.5 1.0		spawner			[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							action 1 0
-1.21.4	hand on spawner, mode survival	0	o	3	0.5 0.5 1.0		spawner			[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							=
+1.21.8 1.21.4	hand on spawner, mode survival	0	o	3	0.5 0.5 1.0		spawner			[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							=
 1.21.8 1.21.4	light on light[level=0], mode survival	0	o	3	0.5 0.5 1.0	light	light[level=0]			[{"Slot":0b,"count":1,"id":"minecraft:light"}]								=
 1.21.8 1.21.4	light on light[level=1], mode survival	0	o	3	0.5 0.5 1.0	light	light[level=1]			[{"Slot":0b,"count":1,"id":"minecraft:light"}]								=
 1.21.8 1.21.4	light on light[level=14], mode survival	0	o	3	0.5 0.5 1.0	light	light[level=14]			[{"Slot":0b,"count":1,"id":"minecraft:light"}]								=
@@ -2410,7 +2403,7 @@
 1.21.8 1.21.4	light on jigsaw, mode survival	0	o	3	0.5 0.5 1.0	light	jigsaw		0 0 1=light[level=15,waterlogged=false]	[]	{"final_state":"minecraft:air","joint":"rollable","name":"minecraft:empty","placement_priority":0,"pool":"minecraft:empty","selection_priority":0,"target":"minecraft:empty"}							block.stone.place block 1 0.8
 1.21.8	light on test_block, mode survival	0	o	3	0.5 0.5 1.0	light	test_block		0 0 1=light[level=15,waterlogged=false]	[]	{"message":"","mode":"start","powered":0b}							block.stone.place block 1 0.8
 1.21.8	light on test_instance_block, mode survival	0	o	3	0.5 0.5 1.0	light	test_instance_block		0 0 1=light[level=15,waterlogged=false]	[]	{"data":{"ignore_entities":0b,"rotation":"none","size":[I;0,0,0],"status":"cleared"}}							block.stone.place block 1 0.8
-1.21.8 1.21.4	light on spawner, mode survival	0	o	3	0.5 0.5 1.0	light	spawner		0 0 1=light[level=15,waterlogged=false]	[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							action 1 0;block.stone.place block 1 0.8
+1.21.8 1.21.4	light on spawner, mode survival	0	o	3	0.5 0.5 1.0	light	spawner		0 0 1=light[level=15,waterlogged=false]	[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							block.stone.place block 1 0.8
 1.21.8 1.21.4	stick on light[level=0], mode survival	0	o	3	0.5 0.5 1.0	stick	light[level=0]			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]								=
 1.21.8 1.21.4	stick on light[level=1], mode survival	0	o	3	0.5 0.5 1.0	stick	light[level=1]			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]								=
 1.21.8 1.21.4	stick on light[level=14], mode survival	0	o	3	0.5 0.5 1.0	stick	light[level=14]			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]								=
@@ -2426,8 +2419,7 @@
 1.21.8 1.21.4	stick on jigsaw, mode survival	0	o	3	0.5 0.5 1.0	stick	jigsaw			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"final_state":"minecraft:air","joint":"rollable","name":"minecraft:empty","placement_priority":0,"pool":"minecraft:empty","selection_priority":0,"target":"minecraft:empty"}							=
 1.21.8	stick on test_block, mode survival	0	o	3	0.5 0.5 1.0	stick	test_block			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"message":"","mode":"start","powered":0b}							=
 1.21.8	stick on test_instance_block, mode survival	0	o	3	0.5 0.5 1.0	stick	test_instance_block			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"data":{"ignore_entities":0b,"rotation":"none","size":[I;0,0,0],"status":"cleared"}}							=
-1.21.8	stick on spawner, mode survival	0	o	3	0.5 0.5 1.0	stick	spawner			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							action 1 0
-1.21.4	stick on spawner, mode survival	0	o	3	0.5 0.5 1.0	stick	spawner			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}		action 1 0					=
+1.21.8 1.21.4	stick on spawner, mode survival	0	o	3	0.5 0.5 1.0	stick	spawner			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							=
 1.21.8 1.21.4	stone on light[level=0], mode survival	0	o	3	0.5 0.5 1.0	stone	light[level=0]			[{"Slot":0b,"count":1,"id":"minecraft:stone"}]								=
 1.21.8 1.21.4	stone on light[level=1], mode survival	0	o	3	0.5 0.5 1.0	stone	light[level=1]			[{"Slot":0b,"count":1,"id":"minecraft:stone"}]								=
 1.21.8 1.21.4	stone on light[level=14], mode survival	0	o	3	0.5 0.5 1.0	stone	light[level=14]			[{"Slot":0b,"count":1,"id":"minecraft:stone"}]								=
@@ -2443,7 +2435,7 @@
 1.21.8 1.21.4	stone on jigsaw, mode survival	0	o	3	0.5 0.5 1.0	stone	jigsaw		0 0 1=stone	[]	{"final_state":"minecraft:air","joint":"rollable","name":"minecraft:empty","placement_priority":0,"pool":"minecraft:empty","selection_priority":0,"target":"minecraft:empty"}							block.stone.place block 1 0.8
 1.21.8	stone on test_block, mode survival	0	o	3	0.5 0.5 1.0	stone	test_block		0 0 1=stone	[]	{"message":"","mode":"start","powered":0b}							block.stone.place block 1 0.8
 1.21.8	stone on test_instance_block, mode survival	0	o	3	0.5 0.5 1.0	stone	test_instance_block		0 0 1=stone	[]	{"data":{"ignore_entities":0b,"rotation":"none","size":[I;0,0,0],"status":"cleared"}}							block.stone.place block 1 0.8
-1.21.8 1.21.4	stone on spawner, mode survival	0	o	3	0.5 0.5 1.0	stone	spawner		0 0 1=stone	[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							action 1 0;block.stone.place block 1 0.8
+1.21.8 1.21.4	stone on spawner, mode survival	0	o	3	0.5 0.5 1.0	stone	spawner		0 0 1=stone	[]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							block.stone.place block 1 0.8
 1.21.8 1.21.4	pig_spawn_egg on light[level=0], mode survival	0	o	3	0.5 0.5 1.0	pig_spawn_egg	light[level=0]			[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]								=
 1.21.8 1.21.4	pig_spawn_egg on light[level=1], mode survival	0	o	3	0.5 0.5 1.0	pig_spawn_egg	light[level=1]			[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]								=
 1.21.8 1.21.4	pig_spawn_egg on light[level=14], mode survival	0	o	3	0.5 0.5 1.0	pig_spawn_egg	light[level=14]			[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]								=
@@ -2452,7 +2444,7 @@
 1.21.8 1.21.4	pig_spawn_egg on command_block, mode survival	0	o	3	0.5 0.5 1.0	pig_spawn_egg	command_block			[]	{"Command":"","SuccessCount":0,"TrackOutput":1b,"UpdateLastExecution":1b,"auto":0b,"conditionMet":0b,"powered":0b}		entity.pig.ambient neutral 1 ~	pig				=
 1.21.8 1.21.4	pig_spawn_egg on repeating_command_block, mode survival	0	o	3	0.5 0.5 1.0	pig_spawn_egg	repeating_command_block			[]	{"Command":"","SuccessCount":0,"TrackOutput":1b,"UpdateLastExecution":1b,"auto":0b,"conditionMet":0b,"powered":0b}		entity.pig.ambient neutral 1 ~	pig				=
 1.21.8 1.21.4	pig_spawn_egg on chain_command_block, mode survival	0	o	3	0.5 0.5 1.0	pig_spawn_egg	chain_command_block			[]	{"Command":"","SuccessCount":0,"TrackOutput":1b,"UpdateLastExecution":1b,"auto":1b,"conditionMet":0b,"powered":0b}		entity.pig.ambient neutral 1 ~	pig				=
-1.21.8	pig_spawn_egg on structure_block[mode=save], mode survival	0	o	3	0.5 0.5 1.0	pig_spawn_egg	structure_block[mode=save]			[]	{"author":"","ignoreEntities":1b,"integrity":1.0f,"metadata":"","mirror":"NONE","mode":"SAVE","name":"","posX":0,"posY":1,"posZ":0,"powered":0b,"rotation":"NONE","seed":0L,"showair":0b,"showboundingbox":1b,"sizeX":0,"sizeY":0,"sizeZ":0,"strict":0b}		entity.pig.ambient neutral 1 ~	pig				entity.pig.ambient neutral 1 ~;entity.pig.ambient neutral 1 ~
+1.21.8	pig_spawn_egg on structure_block[mode=save], mode survival	0	o	3	0.5 0.5 1.0	pig_spawn_egg	structure_block[mode=save]			[]	{"author":"","ignoreEntities":1b,"integrity":1.0f,"metadata":"","mirror":"NONE","mode":"SAVE","name":"","posX":0,"posY":1,"posZ":0,"powered":0b,"rotation":"NONE","seed":0L,"showair":0b,"showboundingbox":1b,"sizeX":0,"sizeY":0,"sizeZ":0,"strict":0b}		entity.pig.ambient neutral 1 ~	pig				=
 1.21.4	pig_spawn_egg on structure_block[mode=save], mode survival	0	o	3	0.5 0.5 1.0	pig_spawn_egg	structure_block[mode=save]			[]	{"author":"","ignoreEntities":1b,"integrity":1.0f,"metadata":"","mirror":"NONE","mode":"SAVE","name":"","posX":0,"posY":1,"posZ":0,"powered":0b,"rotation":"NONE","seed":0L,"showair":0b,"showboundingbox":1b,"sizeX":0,"sizeY":0,"sizeZ":0}		entity.pig.ambient neutral 1 ~	pig				=
 1.21.8	pig_spawn_egg on structure_block[mode=load], mode survival	0	o	3	0.5 0.5 1.0	pig_spawn_egg	structure_block[mode=load]			[]	{"author":"","ignoreEntities":1b,"integrity":1.0f,"metadata":"","mirror":"NONE","mode":"LOAD","name":"","posX":0,"posY":1,"posZ":0,"powered":0b,"rotation":"NONE","seed":0L,"showair":0b,"showboundingbox":1b,"sizeX":0,"sizeY":0,"sizeZ":0,"strict":0b}		entity.pig.ambient neutral 1 ~	pig				=
 1.21.4	pig_spawn_egg on structure_block[mode=load], mode survival	0	o	3	0.5 0.5 1.0	pig_spawn_egg	structure_block[mode=load]			[]	{"author":"","ignoreEntities":1b,"integrity":1.0f,"metadata":"","mirror":"NONE","mode":"LOAD","name":"","posX":0,"posY":1,"posZ":0,"powered":0b,"rotation":"NONE","seed":0L,"showair":0b,"showboundingbox":1b,"sizeX":0,"sizeY":0,"sizeZ":0}		entity.pig.ambient neutral 1 ~	pig				=
@@ -2490,7 +2482,7 @@
 1.21.8 1.21.4	light on jigsaw, mode adventure	2	o	3	0.5 0.5 1.0	light	jigsaw			[{"Slot":0b,"count":1,"id":"minecraft:light"}]	{"final_state":"minecraft:air","joint":"rollable","name":"minecraft:empty","placement_priority":0,"pool":"minecraft:empty","selection_priority":0,"target":"minecraft:empty"}							=
 1.21.8	light on test_block, mode adventure	2	o	3	0.5 0.5 1.0	light	test_block			[{"Slot":0b,"count":1,"id":"minecraft:light"}]	{"message":"","mode":"start","powered":0b}							=
 1.21.8	light on test_instance_block, mode adventure	2	o	3	0.5 0.5 1.0	light	test_instance_block			[{"Slot":0b,"count":1,"id":"minecraft:light"}]	{"data":{"ignore_entities":0b,"rotation":"none","size":[I;0,0,0],"status":"cleared"}}							=
-1.21.8 1.21.4	light on spawner, mode adventure	2	o	3	0.5 0.5 1.0	light	spawner			[{"Slot":0b,"count":1,"id":"minecraft:light"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							action 1 0
+1.21.8 1.21.4	light on spawner, mode adventure	2	o	3	0.5 0.5 1.0	light	spawner			[{"Slot":0b,"count":1,"id":"minecraft:light"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							=
 1.21.8 1.21.4	stick on light[level=0], mode adventure	2	o	3	0.5 0.5 1.0	stick	light[level=0]			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]								=
 1.21.8 1.21.4	stick on light[level=1], mode adventure	2	o	3	0.5 0.5 1.0	stick	light[level=1]			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]								=
 1.21.8 1.21.4	stick on light[level=14], mode adventure	2	o	3	0.5 0.5 1.0	stick	light[level=14]			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]								=
@@ -2506,7 +2498,7 @@
 1.21.8 1.21.4	stick on jigsaw, mode adventure	2	o	3	0.5 0.5 1.0	stick	jigsaw			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"final_state":"minecraft:air","joint":"rollable","name":"minecraft:empty","placement_priority":0,"pool":"minecraft:empty","selection_priority":0,"target":"minecraft:empty"}							=
 1.21.8	stick on test_block, mode adventure	2	o	3	0.5 0.5 1.0	stick	test_block			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"message":"","mode":"start","powered":0b}							=
 1.21.8	stick on test_instance_block, mode adventure	2	o	3	0.5 0.5 1.0	stick	test_instance_block			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"data":{"ignore_entities":0b,"rotation":"none","size":[I;0,0,0],"status":"cleared"}}							=
-1.21.8 1.21.4	stick on spawner, mode adventure	2	o	3	0.5 0.5 1.0	stick	spawner			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							action 1 0
+1.21.8 1.21.4	stick on spawner, mode adventure	2	o	3	0.5 0.5 1.0	stick	spawner			[{"Slot":0b,"count":1,"id":"minecraft:stick"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							=
 1.21.8 1.21.4	stone on light[level=0], mode adventure	2	o	3	0.5 0.5 1.0	stone	light[level=0]			[{"Slot":0b,"count":1,"id":"minecraft:stone"}]								=
 1.21.8 1.21.4	stone on light[level=1], mode adventure	2	o	3	0.5 0.5 1.0	stone	light[level=1]			[{"Slot":0b,"count":1,"id":"minecraft:stone"}]								=
 1.21.8 1.21.4	stone on light[level=14], mode adventure	2	o	3	0.5 0.5 1.0	stone	light[level=14]			[{"Slot":0b,"count":1,"id":"minecraft:stone"}]								=
@@ -2522,7 +2514,7 @@
 1.21.8 1.21.4	stone on jigsaw, mode adventure	2	o	3	0.5 0.5 1.0	stone	jigsaw			[{"Slot":0b,"count":1,"id":"minecraft:stone"}]	{"final_state":"minecraft:air","joint":"rollable","name":"minecraft:empty","placement_priority":0,"pool":"minecraft:empty","selection_priority":0,"target":"minecraft:empty"}							=
 1.21.8	stone on test_block, mode adventure	2	o	3	0.5 0.5 1.0	stone	test_block			[{"Slot":0b,"count":1,"id":"minecraft:stone"}]	{"message":"","mode":"start","powered":0b}							=
 1.21.8	stone on test_instance_block, mode adventure	2	o	3	0.5 0.5 1.0	stone	test_instance_block			[{"Slot":0b,"count":1,"id":"minecraft:stone"}]	{"data":{"ignore_entities":0b,"rotation":"none","size":[I;0,0,0],"status":"cleared"}}							=
-1.21.8 1.21.4	stone on spawner, mode adventure	2	o	3	0.5 0.5 1.0	stone	spawner			[{"Slot":0b,"count":1,"id":"minecraft:stone"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							action 1 0
+1.21.8 1.21.4	stone on spawner, mode adventure	2	o	3	0.5 0.5 1.0	stone	spawner			[{"Slot":0b,"count":1,"id":"minecraft:stone"}]	{"MaxNearbyEntities":6s,"MaxSpawnDelay":800s,"MinSpawnDelay":200s,"RequiredPlayerRange":16s,"SpawnCount":4s,"SpawnPotentials":[],"SpawnRange":4s}							=
 1.21.8 1.21.4	pig_spawn_egg on light[level=0], mode adventure	2	o	3	0.5 0.5 1.0	pig_spawn_egg	light[level=0]			[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]								=
 1.21.8 1.21.4	pig_spawn_egg on light[level=1], mode adventure	2	o	3	0.5 0.5 1.0	pig_spawn_egg	light[level=1]			[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]								=
 1.21.8 1.21.4	pig_spawn_egg on light[level=14], mode adventure	2	o	3	0.5 0.5 1.0	pig_spawn_egg	light[level=14]			[{"Slot":0b,"count":1,"id":"minecraft:pig_spawn_egg"}]								=
@@ -2632,3 +2624,33 @@
 1.21.8 1.21.4	stone on command_block, mode creative, sneaking	1	so	3	0.5 0.5 1.0	stone	command_block		0 0 1=stone	[{"Slot":0b,"count":1,"id":"minecraft:stone"}]	{"Command":"","SuccessCount":0,"TrackOutput":1b,"UpdateLastExecution":1b,"auto":0b,"conditionMet":0b,"powered":0b}							block.stone.place block 1 0.8
 1.21.8	stone on structure_block[mode=save], mode creative, sneaking	1	so	3	0.5 0.5 1.0	stone	structure_block[mode=save]		0 0 1=stone	[{"Slot":0b,"count":1,"id":"minecraft:stone"}]	{"author":"","ignoreEntities":1b,"integrity":1.0f,"metadata":"","mirror":"NONE","mode":"SAVE","name":"","posX":0,"posY":1,"posZ":0,"powered":0b,"rotation":"NONE","seed":0L,"showair":0b,"showboundingbox":1b,"sizeX":0,"sizeY":0,"sizeZ":0,"strict":0b}							block.stone.place block 1 0.8
 1.21.4	stone on structure_block[mode=save], mode creative, sneaking	1	so	3	0.5 0.5 1.0	stone	structure_block[mode=save]		0 0 1=stone	[{"Slot":0b,"count":1,"id":"minecraft:stone"}]	{"author":"","ignoreEntities":1b,"integrity":1.0f,"metadata":"","mirror":"NONE","mode":"SAVE","name":"","posX":0,"posY":1,"posZ":0,"powered":0b,"rotation":"NONE","seed":0L,"showair":0b,"showboundingbox":1b,"sizeX":0,"sizeY":0,"sizeZ":0}							block.stone.place block 1 0.8
+1.21.8 1.21.4	hand on note_block[note=1], dirt below	0		3	0.5 0.5 1.0		note_block[note=1]	0 -1 0=dirt	0 0 0=note_block[instrument=harp,note=2,powered=false]	[]			action 0 0;block.note_block.harp record 3 0.5612					=
+1.21.8 1.21.4	hand on note_block[note=4], sand below	0		3	0.5 0.5 1.0		note_block[note=4]	0 -1 0=sand	0 0 0=note_block[instrument=harp,note=5,powered=false]	[]			action 0 0;block.note_block.harp record 3 0.6674					=
+1.21.8 1.21.4	hand on note_block[note=7], glass below	0		3	0.5 0.5 1.0		note_block[note=7]	0 -1 0=glass	0 0 0=note_block[instrument=hat,note=8,powered=false]	[]			action 0 0;block.note_block.hat record 3 0.7937					=
+1.21.8 1.21.4	hand on note_block[note=10], oak_planks below	0		3	0.5 0.5 1.0		note_block[note=10]	0 -1 0=oak_planks	0 0 0=note_block[instrument=bass,note=11,powered=false]	[]			action 0 0;block.note_block.bass record 3 0.9439					=
+1.21.8 1.21.4	hand on note_block[note=13], clay below	0		3	0.5 0.5 1.0		note_block[note=13]	0 -1 0=clay	0 0 0=note_block[instrument=flute,note=14,powered=false]	[]			action 0 0;block.note_block.flute record 3 1.122					=
+1.21.8 1.21.4	hand on note_block[note=16], gold_block below	0		3	0.5 0.5 1.0		note_block[note=16]	0 -1 0=gold_block	0 0 0=note_block[instrument=bell,note=17,powered=false]	[]			action 0 0;block.note_block.bell record 3 1.335					=
+1.21.8 1.21.4	hand on note_block[note=19], white_wool below	0		3	0.5 0.5 1.0		note_block[note=19]	0 -1 0=white_wool	0 0 0=note_block[instrument=guitar,note=20,powered=false]	[]			action 0 0;block.note_block.guitar record 3 1.587					=
+1.21.8 1.21.4	hand on note_block[note=22], packed_ice below	0		3	0.5 0.5 1.0		note_block[note=22]	0 -1 0=packed_ice	0 0 0=note_block[instrument=chime,note=23,powered=false]	[]			action 0 0;block.note_block.chime record 3 1.888					=
+1.21.8 1.21.4	hand on note_block[note=0], bone_block below	0		3	0.5 0.5 1.0		note_block[note=0]	0 -1 0=bone_block	0 0 0=note_block[instrument=xylophone,note=1,powered=false]	[]			action 0 0;block.note_block.xylophone record 3 0.5297					=
+1.21.8 1.21.4	hand on note_block[note=3], iron_block below	0		3	0.5 0.5 1.0		note_block[note=3]	0 -1 0=iron_block	0 0 0=note_block[instrument=iron_xylophone,note=4,powered=false]	[]			action 0 0;block.note_block.iron_xylophone record 3 0.63					=
+1.21.8 1.21.4	hand on note_block[note=6], soul_sand below	0		3	0.5 0.5 1.0		note_block[note=6]	0 -1 0=soul_sand	0 0 0=note_block[instrument=cow_bell,note=7,powered=false]	[]			action 0 0;block.note_block.cow_bell record 3 0.7492					=
+1.21.8 1.21.4	hand on note_block[note=9], pumpkin below	0		3	0.5 0.5 1.0		note_block[note=9]	0 -1 0=pumpkin	0 0 0=note_block[instrument=didgeridoo,note=10,powered=false]	[]			action 0 0;block.note_block.didgeridoo record 3 0.8909					=
+1.21.8 1.21.4	hand on note_block[note=12], emerald_block below	0		3	0.5 0.5 1.0		note_block[note=12]	0 -1 0=emerald_block	0 0 0=note_block[instrument=bit,note=13,powered=false]	[]			action 0 0;block.note_block.bit record 3 1.059					=
+1.21.8 1.21.4	hand on note_block[note=15], hay_block below	0		3	0.5 0.5 1.0		note_block[note=15]	0 -1 0=hay_block	0 0 0=note_block[instrument=banjo,note=16,powered=false]	[]			action 0 0;block.note_block.banjo record 3 1.26					=
+1.21.8 1.21.4	hand on note_block[note=18], glowstone below	0		3	0.5 0.5 1.0		note_block[note=18]	0 -1 0=glowstone	0 0 0=note_block[instrument=pling,note=19,powered=false]	[]			action 0 0;block.note_block.pling record 3 1.498					=
+1.21.8 1.21.4	hand on note_block[note=21], netherrack below	0		3	0.5 0.5 1.0		note_block[note=21]	0 -1 0=netherrack	0 0 0=note_block[instrument=basedrum,note=22,powered=false]	[]			action 0 0;block.note_block.basedrum record 3 1.782					=
+1.21.8 1.21.4	hand on note_block[note=3], zombie_head above	0		3	0.5 0.5 1.0		note_block[note=3]	0 1 0=zombie_head	0 0 0=note_block[instrument=zombie,note=4,powered=false]	[]			action 0 0;block.note_block.imitate.zombie record 3 1					=
+1.21.8 1.21.4	hand on note_block[note=3], skeleton_skull above	0		3	0.5 0.5 1.0		note_block[note=3]	0 1 0=skeleton_skull	0 0 0=note_block[instrument=skeleton,note=4,powered=false]	[]			action 0 0;block.note_block.imitate.skeleton record 3 1					=
+1.21.8 1.21.4	hand on note_block[note=3], creeper_head above	0		3	0.5 0.5 1.0		note_block[note=3]	0 1 0=creeper_head	0 0 0=note_block[instrument=creeper,note=4,powered=false]	[]			action 0 0;block.note_block.imitate.creeper record 3 1					=
+1.21.8 1.21.4	hand on note_block[note=3], dragon_head above	0		3	0.5 0.5 1.0		note_block[note=3]	0 1 0=dragon_head	0 0 0=note_block[instrument=dragon,note=4,powered=false]	[]			action 0 0;block.note_block.imitate.ender_dragon record 3 1					=
+1.21.8 1.21.4	hand on note_block[note=3], wither_skeleton_skull above	0		3	0.5 0.5 1.0		note_block[note=3]	0 1 0=wither_skeleton_skull	0 0 0=note_block[instrument=wither_skeleton,note=4,powered=false]	[]			action 0 0;block.note_block.imitate.wither_skeleton record 3 1					=
+1.21.8 1.21.4	hand on note_block[note=3], piglin_head above	0		3	0.5 0.5 1.0		note_block[note=3]	0 1 0=piglin_head	0 0 0=note_block[instrument=piglin,note=4,powered=false]	[]			action 0 0;block.note_block.imitate.piglin record 3 1					=
+1.21.8 1.21.4	hand on note_block[note=3], player_head above	0		3	0.5 0.5 1.0		note_block[note=3]	0 1 0=player_head	0 0 0=note_block[instrument=custom_head,note=4,powered=false]	[]								=
+1.21.8 1.21.4	hand on note_block[note=3], stone above	0		3	0.5 0.5 1.0		note_block[note=3]	0 1 0=stone	0 0 0=note_block[instrument=basedrum,note=4,powered=false]	[]								=
+1.21.8 1.21.4	hand on chest[facing=south,type=left], a pair	0		3	0.5 0.5 1.0		chest[facing=south,type=left]	-1 0 0=chest[facing=south,type=right]		[]	{"Items":[]}	generic_9x6	action 1 1;action 1 1;block.chest.open block 0.5 ~					=
+1.21.8 1.21.4	hand on chest[facing=south,type=right], a pair	0		3	0.5 0.5 1.0		chest[facing=south,type=right]	1 0 0=chest[facing=south,type=left]		[]	{"Items":[]}	generic_9x6	action 1 1;action 1 1;block.chest.open block 0.5 ~					=
+1.21.8 1.21.4	hand on trapped_chest[facing=south,type=left], a pair	0		3	0.5 0.5 1.0		trapped_chest[facing=south,type=left]	-1 0 0=trapped_chest[facing=south,type=right]		[]	{"Items":[]}	generic_9x6	action 1 1;action 1 1;block.chest.open block 0.5 ~					=
+1.21.8 1.21.4	hand on trapped_chest[facing=south,type=right], a pair	0		3	0.5 0.5 1.0		trapped_chest[facing=south,type=right]	1 0 0=trapped_chest[facing=south,type=left]		[]	{"Items":[]}	generic_9x6	action 1 1;action 1 1;block.chest.open block 0.5 ~					=
+1.21.8 1.21.4	hand on chiseled_bookshelf[facing=south,slot_0_occupied=true]{Items:[{Slot:0b,id:"minecraft:book",count:1}]}, its book	0		3	0.1 0.8 1.0		chiseled_bookshelf[facing=south,slot_0_occupied=true]{Items:[{Slot:0b,id:"minecraft:book",count:1}]}		0 0 0=chiseled_bookshelf[facing=south,slot_0_occupied=false,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=false]	[{"Slot":0b,"count":1,"id":"minecraft:book"}]	{"Items":[],"last_interacted_slot":0}		block.chiseled_bookshelf.pickup block 1 1					=
+1.21.8 1.21.4	hand on chiseled_bookshelf[facing=south,slot_0_occupied=true]{Items:[{Slot:0b,id:"minecraft:enchanted_book",count:1}]}, its book	0		3	0.1 0.8 1.0		chiseled_bookshelf[facing=south,slot_0_occupied=true]{Items:[{Slot:0b,id:"minecraft:enchanted_book",count:1}]}		0 0 0=chiseled_bookshelf[facing=south,slot_0_occupied=false,slot_1_occupied=false,slot_2_occupied=false,slot_3_occupied=false,slot_4_occupied=false,slot_5_occupied=false]	[{"Slot":0b,"count":1,"id":"minecraft:enchanted_book"}]	{"Items":[],"last_interacted_slot":0}		block.chiseled_bookshelf.pickup.enchanted block 1 1					=

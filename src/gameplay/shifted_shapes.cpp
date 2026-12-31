@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/shifted_shapes.hpp>
+#include "block_outlines.hpp"
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -66,6 +67,44 @@ std::span<const registry::Box> collision_boxes(BlockState s, contracts::BlockPos
         }
     }
     return collision_boxes(s, release);
+}
+
+std::span<const registry::Box> outline_boxes(BlockState s, contracts::BlockPos pos, const contracts::VersionBundle& bundle, std::vector<registry::Box>& room) {
+    room.clear();
+    const auto state = s.is_unloaded() ? std::nullopt : registry_state_of(s);
+    if (!state) return {};
+    // The shape of each registry state; 0 is the collision's.
+    static const auto shape_of = [] {
+        std::vector<std::uint16_t> out(registry::state_count() + 1);
+        for (std::size_t i = 0; i < outlines::block_count; ++i) {
+            const auto& known = outlines::blocks[i];
+            std::uint32_t states = 0;
+            for (int run = 0; run < known.run_count; ++run) states += outlines::runs[known.first_run + run].count;
+            for (const auto release : registry::releases()) {
+                const auto block = registry::find_block(release, known.name);
+                if (!block || registry::block(*block).state_count != states) continue;
+                auto at = registry::block(*block).first_state;
+                for (int run = 0; run < known.run_count; ++run)
+                    for (int n = 0; n < outlines::runs[known.first_run + run].count; ++n) out.at(at++) = outlines::runs[known.first_run + run].shape;
+            }
+        }
+        return out;
+    }();
+    const auto& shape = outlines::shapes[shape_of[*state]];
+    if (&shape == outlines::shapes) {
+        // No outline reaches over its own cell, as the collision of fences does.
+        for (auto b : collision_boxes(s, pos, bundle))
+            if (b.min_y < 1) b.max_y = std::min(b.max_y, 1.), room.push_back(b);
+        return room;
+    }
+    const auto m = mix(pos);
+    const double x = shape.sides ? shift(m, shape.sides) : 0, z = shape.sides ? shift(m >> 8, shape.sides) : 0;
+    const double y = shape.down ? (static_cast<double>(static_cast<float>(m >> 4 & 15U) / 15.0F) - 1.) * static_cast<double>(shape.down) : 0;
+    for (int i = 0; i < shape.box_count; ++i) {
+        const auto& b = outlines::boxes[shape.first_box + i];
+        room.push_back({b.min_x / 32. + x, b.min_y / 32. + y, b.min_z / 32. + z, b.max_x / 32. + x, b.max_y / 32. + y, b.max_z / 32. + z});
+    }
+    return room;
 }
 
 } // namespace circuit::gameplay::physics

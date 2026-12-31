@@ -26,7 +26,8 @@ BlockState with_powered(BlockState s, bool on) { return s.with_extra(on ? 1 : 0)
 BlockPos other_half(BlockPos pos, BlockState door) { return pos.relative(upper_half(door) ? Direction::down : Direction::up); }
 
 void sound(RuleContext& ctx, BlockPos pos, bool open, contracts::PlayerKey actor = {}) {
-    ctx.random_float();
+    const auto pitch = 0.9f + ctx.random_float() * 0.1f;
+    play_block_sound(ctx, pos, open ? contracts::SoundEvent::block_opened : contracts::SoundEvent::block_closed, ctx.block(pos), pitch, actor);
     vibration::block(ctx, open ? vibration::Event::block_open : vibration::Event::block_close, pos, actor);
 }
 

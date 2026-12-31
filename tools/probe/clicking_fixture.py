@@ -110,10 +110,24 @@ def flowing(state):
     return re.fullmatch(r"water\[level=\d*[1-9]\d*\]|water\[level=1[0-5]\]", state) is not None
 
 
+def apart(witness, heard, menu, state):
+    """What the bystander hears of the click alone: the client closes a menu at once, a lid's count is told again every
+    five ticks, a spawner and a full composter have ticks of their own, and a mob may call twice."""
+    out = [sound for sound in witness if not (menu and (sound == "action 1 0" or re.search(r"\.close ", sound)))]
+    if menu:
+        out = [sound for sound in out if sound != "action 1 1"] + ["action 1 1"] * heard.count("action 1 1")
+    if state.startswith("spawner"):
+        out = [sound for sound in out if sound != "action 1 0"]
+    if state == "composter[level=7]":
+        out = [sound for sound in out if not sound.startswith("block.composter.ready")]
+    calls = [sound for sound in out if ".ambient " in sound]
+    return [sound for sound in out if ".ambient " not in sound] + calls[:1]
+
+
 def lines(source):
     """{label: (what is done, what happens)} of one version."""
     out = {}
-    for probe in ("clicking_hand", "clicking_items", "clicking_operator"):
+    for probe in ("clicking_hand", "clicking_items", "clicking_operator", "clicking_notes"):
         recording, data = read(Path(source) / f"{probe}.jsonl"), json.loads((TOPIC / f"{probe}.json").read_text(encoding="utf-8"))
         if recording.failure:
             sys.exit(f"{source}/{probe}: {recording.failure}")
@@ -139,7 +153,8 @@ def lines(source):
             happened = [changed, canonical(part(label, "carried") or "[]"), data_of(part(label, "data")), value.get("menu", ""),
                         ";".join(value.get("heard", [])), ";".join(value.get("entities", [])),
                         ";".join(sorted(map(canonical, part(label, "drops") or []))), ";".join(value.get("shown", [])), str(value.get("food", "")), value.get("witness", [])]
-            happened[4] = value.get("heard", [])
+            happened[4] = [sound for sound in value.get("heard", []) if not (own.startswith("spawner") and sound == "action 1 0")]
+            happened[9] = apart(happened[9], happened[4], "menu" in value, own)
             out[label] = done, happened
     return out
 
@@ -152,7 +167,7 @@ def drawn(versions):
             for who in (4, 9):
                 for sound in happened[who]:
                     name, _, pitch = sound.rpartition(" ")
-                    if not name.startswith(("event", "action")) and pitches.setdefault((label, who, name), pitch) != pitch:
+                    if not name.startswith(("event", "action")) and (".ambient " in name or pitches.setdefault((label, who, name), pitch) != pitch):
                         out.add(name)
     return out
 

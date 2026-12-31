@@ -63,6 +63,11 @@ std::optional<std::size_t> bookshelf_slot_at(BlockState s, Direction face, float
     return (y >= 0.5f ? 0 : 3) + column;
 }
 
+static bool enchanted_book(const ItemStack& book) {
+    static const auto item = items::by_name("minecraft:enchanted_book");
+    return item && book.item == *item;
+}
+
 bool use_bookshelf(RuleContext& ctx, PlayerInventory& inv, BlockPos pos, std::size_t slot, std::uint8_t hand, bool survival) {
     auto* be = ctx.block_entity(pos);
     if (!be || be->slots.size() != 6) return false;
@@ -76,6 +81,7 @@ bool use_bookshelf(RuleContext& ctx, PlayerInventory& inv, BlockPos pos, std::si
             if (--held.count == 0) held = {};
             record_slot(ctx, inv, hand);
         }
+        play_block_sound(ctx, pos, enchanted_book(book) ? contracts::SoundEvent::bookshelf_insert_enchanted : contracts::SoundEvent::bookshelf_insert, ctx.block(pos));
         be->slots[slot] = book;
         bookshelf_slot_changed(ctx, pos, slot);
         container_changed(ctx, pos);
@@ -84,6 +90,7 @@ bool use_bookshelf(RuleContext& ctx, PlayerInventory& inv, BlockPos pos, std::si
     // A full slot's book comes out into the inventory (the hand first), or
     // drops at the player's feet without room.
     const auto book = be->slots[slot];
+    play_block_sound(ctx, pos, enchanted_book(book) ? contracts::SoundEvent::bookshelf_pickup_enchanted : contracts::SoundEvent::bookshelf_pickup, ctx.block(pos));
     be->slots[slot] = {};
     bookshelf_slot_changed(ctx, pos, slot);
     container_changed(ctx, pos);

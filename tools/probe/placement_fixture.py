@@ -87,7 +87,7 @@ def main(newer, older=None):
         shown = outcomes
         print(f"# Java Edition {version}.")
         print("# scene|name|yaw pitch|how|clicked cell, face, cursor|cells around the target 0 0 0|")
-        print("# item|name|its block|the property that counts pieces, then put|mode|items left of 5|changed cells|scenes.")
+        print("# item|name|its block|the property that counts pieces, then put|mode|items left of 5 (of 1 bucket)|changed cells|scenes.")
         print("# Water that flows or rises on afterwards, the ages of vines and kelp, and the walls above a pale moss carpet, which are")
         print("# drawn, are left out; such a carpet's own walls are written low.")
         for name, scene in scenes.items():

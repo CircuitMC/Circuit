@@ -63,6 +63,19 @@ def scene_of(settings, state, case):
     return cells, settings["states"].get(state, state)
 
 
+def told(params, packet, sounds):
+    """One of the packets HEARD in a line: a sound's name, category, volume and pitch, or an effect's number and data."""
+    if packet == "block_action":
+        return f"action {params['byte1']} {params['byte2']}"
+    if packet == "world_event":
+        return f"event {params['effectId']} {params['data']}"
+    sound = params.get("sound", params.get("soundId"))
+    if isinstance(sound, dict):
+        sound = sound.get("soundId", sound.get("data"))
+    name = sounds.get(sound - 1 if isinstance(sound, int) and "soundId" in params else sound, sound)
+    return f"{name} {params['soundCategory']} {params['volume']:.4g} {params['pitch']:.4g}"
+
+
 def text_of(value):
     """The key of a translated message, or its text."""
     value = simple(value)
@@ -91,26 +104,30 @@ def run(context):
     world = {}
 
     def heard(params, packet):
-        if packet == "block_action":
-            return f"action {params['byte1']} {params['byte2']}"
-        if packet == "world_event":
-            return f"event {params['effectId']} {params['data']}"
-        sound = params.get("sound", params.get("soundId"))
-        if isinstance(sound, dict):
-            sound = sound.get("soundId", sound.get("data"))
-        name = sounds.get(sound - 1 if isinstance(sound, int) and "soundId" in params else sound, sound)
-        return f"{name} {params['soundCategory']} {params['volume']:.4g} {params['pitch']:.4g}"
+        return told(params, packet, sounds)
 
     def click(state, item, case, parts):
         cells, own = scene_of(settings, state, case)
         fill = f"?fill {x - 3} {y - 2} {z - 3} {x + 3} {y + 4} {z + 2} air"
-        server.setup(f"gamemode {case.get('mode', 'survival')} {PLAYER}", fill, "?kill @e[type=!player]", fill, "?kill @e[type=!player]",
-                     *("?setblock {} {} {} {}".format(*at(place), other) for place, other in cells.items() if place < (0, 0, 0)),
+        server.setup(f"gamemode {case.get('mode', 'survival')} {PLAYER}", fill, "?kill @e[type=!player]", fill, "?kill @e[type=!player]")
+        client.rows()   # a cell that is emptied and set in one tick is not told
+        server.setup(*("?setblock {} {} {} {}".format(*at(place), other) for place, other in cells.items() if place < (0, 0, 0)),
                      f"?setblock {x} {y} {z} {own}",
                      *("?setblock {} {} {} {}".format(*at(place), other) for place, other in cells.items() if place > (0, 0, 0)),
                      f"?clear {PLAYER}")
         if item != "hand":
             server.setup(f"item replace entity {PLAYER} hotbar.0 with {settings['items'].get(item, item)}")
+        guest = case.get("guest")   # where the bystander is instead: "<mode> <dx> <dy> <dz>"
+        if guest:
+            mode, *place = guest.split()
+            gx, gy, gz = at(tuple(map(int, place)))
+            server.setup(f"gamemode {mode} {WITNESS}", f"tp {WITNESS} {gx + .5} {gy} {gz + .5}")
+        for summoned in case.get("summon", []):
+            kind, *place = summoned.split()   # "<kind> <dx> <dy> <dz> [data]"
+            sx, sy, sz = at(tuple(map(int, place[:3])))
+            server.setup(" ".join([f"?summon {kind} {sx + .5} {sy} {sz + .5}", *place[3:]]))
+        if "difficulty" in case:
+            server.setup(f"?difficulty {case['difficulty']}")
         if case.get("hungry"):
             server.setup(f"effect give {PLAYER} hunger 60 255")
             server.sprint(settings["hunger_ticks"])
@@ -125,8 +142,19 @@ def run(context):
         cursor = case.get("cursor", tuple(.5 + step / 2 for step in STEPS[face]))
         if case.get("sneak"):
             client.sneak(True)
-        client.use_on(x, y, z, face=FACES.index(face), cursor=cursor)
-        rows = client.rows()
+        if "dig" in case:
+            mined = dict(zip("xyz", at(cell(case["dig"]))))
+            rows = []
+            for status in (0, 2) if case.get("mode", "survival") == "survival" else (0,):
+                client.sequence += 1
+                client.send("block_dig", status=status, location=mined, face=1, sequence=client.sequence)
+                rows += client.rows()
+                if status == 0:
+                    server.sprint(settings["dig_ticks"])
+            rows += client.rows()
+        else:
+            client.use_on(x, y, z, face=FACES.index(face), cursor=cursor)
+            rows = client.rows()
         if case.get("sneak"):
             client.sneak(False)
         value, after = {}, {}
@@ -157,6 +185,10 @@ def run(context):
             if key in value:
                 value[key].sort()
         client.rows()
+        if guest:
+            server.setup(f"gamemode spectator {WITNESS}", f"tp {WITNESS} {x + .5} {y + 1} {z + 5.5} 180 30")
+        if "difficulty" in case:
+            server.setup("?difficulty peaceful", "?kill @e[type=!player]")
         parts["carried"] = capture(lambda: answer(server.ask(f"data get entity {PLAYER} Inventory")))
         parts["data"] = capture(lambda: answer(server.ask(f"data get block {x} {y} {z}")))
         parts["drops"] = capture(lambda: sorted(map(answer, server.ask(

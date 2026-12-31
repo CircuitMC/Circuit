@@ -3,7 +3,7 @@
 # Java Edition 1.21.4: the outcomes that differ from scenes-1.21.8.txt. `skip`: no such item or block.
 item|leaf_litter
 skip|creative|||0-5
-skip|survival|||0-80 112-116 162-165
+skip|survival|||0-80 112-116 211-214
 item|cactus_flower
 skip|creative|||0-5
 skip|survival|||0-80 112-116
@@ -26,6 +26,31 @@ put|survival|5||102
 skip|survival|||112-116
 item|tube_coral
 skip|survival|||112-116
+item|skeleton_skull
+skip|survival|||143
+put|survival|4||151
+put|survival|4|0 0 0=skeleton_wall_skull[facing=west,powered=false]|182
+item|player_head
+skip|survival|||143
+put|survival|4|0 -1 0=air;0 0 0=player_wall_head[facing=west,powered=false]|151
+item|dragon_head
+skip|survival|||143
+put|survival|4|0 0 0=dragon_wall_head[facing=west,powered=false]|151 182
+item|resin_clump
+skip|survival|||112-116 143
+put|survival|4|0 -1 0=air;0 0 0=resin_clump[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|151
+put|survival|4|0 0 0=resin_clump[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|182
+item|sculk_vein
+skip|survival|||112-116 143
+item|torch
+skip|survival|||143
+put|survival|4|0 0 0=wall_torch[facing=west]|151
+item|oak_sign
+skip|survival|||143
+put|survival|4|0 0 0=oak_wall_sign[facing=west,waterlogged=false]|151 182
+item|white_banner
+skip|survival|||143
+put|survival|4|0 0 0=white_wall_banner[facing=west]|151
 item|pale_moss_carpet
 put|survival|4||76
 skip|survival|||112-116
@@ -36,9 +61,11 @@ skip|survival|||112-116
 item|kelp
 skip|survival|||112-116
 item|lily_pad
-skip|survival|||112-116
+skip|survival|||112-116 304-307
 item|frogspawn
-skip|survival|||112-116
+skip|survival|||112-116 304-307
+put|survival|4|0 0 -1=frogspawn|316
+put|survival|4|0 0 0=frogspawn|317
 item|brown_mushroom
 skip|survival|||112-116
 item|sugar_cane
@@ -66,4 +93,6 @@ skip|survival|||112-116
 item|pitcher_pod
 skip|survival|||112-116
 item|wildflowers
-skip|survival|||0-51 162-165
+skip|survival|||0-51 211-214
+item|water_bucket
+skip|survival|||304-307

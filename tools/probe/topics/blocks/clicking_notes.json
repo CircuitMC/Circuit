@@ -1,0 +1,599 @@
+{
+ "schema": "circuit-probe-1",
+ "families": [
+  "V11",
+  "V14",
+  "V16",
+  "V24"
+ ],
+ "needs": [
+  "client"
+ ],
+ "requires": [
+  "tick_command"
+ ],
+ "minutes": 5,
+ "seed": 0,
+ "samples": 1,
+ "world": {
+  "load": [
+   -16,
+   -16,
+   31,
+   31
+  ]
+ },
+ "rules": {
+  "mob_spawning": false,
+  "spawn_chunk_radius": 0,
+  "daylight_cycle": false,
+  "random_tick_speed": 0
+ },
+ "title": "What a player's click does and what is heard: note blocks over and under other blocks, and double chests",
+ "defaults": {
+  "tick_rate": 200,
+  "around": 3,
+  "hunger_ticks": 40,
+  "states": {
+   "lever": "lever[facing=south,face=wall]",
+   "oak_wall_sign": "oak_wall_sign[facing=south]",
+   "oak_wall_hanging_sign": "oak_wall_hanging_sign[facing=south]",
+   "bell": "bell[facing=south,attachment=floor]",
+   "cocoa": "cocoa[facing=north,age=2]",
+   "glow_lichen": "glow_lichen[north=true]",
+   "vine": "vine[north=true]",
+   "white_bed": "white_bed[part=foot,facing=north]"
+  },
+  "with": {
+   "oak_door": {
+    "0 1 0": "oak_door[half=upper]"
+   },
+   "waxed_copper_door": {
+    "0 1 0": "waxed_copper_door[half=upper]"
+   },
+   "waxed_exposed_copper_door": {
+    "0 1 0": "waxed_exposed_copper_door[half=upper]"
+   },
+   "waxed_oxidized_copper_door": {
+    "0 1 0": "waxed_oxidized_copper_door[half=upper]"
+   },
+   "waxed_weathered_copper_door": {
+    "0 1 0": "waxed_weathered_copper_door[half=upper]"
+   },
+   "copper_door": {
+    "0 1 0": "copper_door[half=upper]"
+   },
+   "exposed_copper_door": {
+    "0 1 0": "exposed_copper_door[half=upper]"
+   },
+   "oxidized_copper_door": {
+    "0 1 0": "oxidized_copper_door[half=upper]"
+   },
+   "weathered_copper_door": {
+    "0 1 0": "weathered_copper_door[half=upper]"
+   },
+   "white_bed": {
+    "0 0 -1": "white_bed[part=head,facing=north]"
+   },
+   "cocoa": {
+    "0 0 -1": "jungle_log"
+   },
+   "spore_blossom": {
+    "0 1 0": "stone"
+   },
+   "hanging_roots": {
+    "0 1 0": "stone"
+   },
+   "pale_hanging_moss": {
+    "0 1 0": "stone"
+   },
+   "weeping_vines": {
+    "0 1 0": "stone"
+   },
+   "cave_vines": {
+    "0 1 0": "stone"
+   },
+   "cave_vines[berries=true]": {
+    "0 1 0": "stone"
+   },
+   "cave_vines_plant[berries=true]": {
+    "0 1 0": "stone",
+    "0 -1 0": "cave_vines"
+   },
+   "cave_vines_plant": {
+    "0 1 0": "stone",
+    "0 -1 0": "cave_vines"
+   },
+   "oak_hanging_sign": {
+    "0 1 0": "stone"
+   },
+   "tall_grass": {
+    "0 1 0": "tall_grass[half=upper]"
+   },
+   "sunflower": {
+    "0 1 0": "sunflower[half=upper]"
+   },
+   "sugar_cane": {
+    "1 -1 0": "water",
+    "2 -1 0": "stone",
+    "1 -2 0": "stone",
+    "1 -1 1": "stone",
+    "1 -1 -1": "stone"
+   },
+   "cactus": {
+    "0 0 -1": "air"
+   }
+  },
+  "floors": {
+   "grass_block": [
+    "azalea",
+    "bamboo",
+    "bamboo_sapling",
+    "big_dripleaf",
+    "bush",
+    "closed_eyeblossom",
+    "dead_bush",
+    "fern",
+    "firefly_bush",
+    "leaf_litter",
+    "lily_of_the_valley",
+    "mangrove_propagule",
+    "oak_sapling",
+    "peony",
+    "pink_petals",
+    "poppy",
+    "short_dry_grass",
+    "short_grass",
+    "sugar_cane",
+    "sunflower",
+    "sweet_berry_bush",
+    "tall_dry_grass",
+    "tall_grass",
+    "wildflowers"
+   ],
+   "farmland[moisture=7]": [
+    "beetroots",
+    "carrots",
+    "melon_stem",
+    "pitcher_crop",
+    "potatoes",
+    "pumpkin_stem",
+    "torchflower_crop",
+    "wheat"
+   ],
+   "soul_sand": [
+    "nether_wart",
+    "wither_rose"
+   ],
+   "warped_nylium": [
+    "crimson_fungus"
+   ],
+   "netherrack": [],
+   "sand": [
+    "cactus"
+   ],
+   "end_stone": [],
+   "mycelium": [
+    "brown_mushroom"
+   ]
+  },
+  "excluded": [],
+  "groups": {},
+  "kinds": {},
+  "items": {
+   "water_bottle": "potion[potion_contents={potion:\"minecraft:water\"}]",
+   "awkward_potion": "potion[potion_contents={potion:\"minecraft:awkward\"}]",
+   "dyed_boots": "leather_boots[dyed_color=255]",
+   "dyed_horse_armor": "leather_horse_armor[dyed_color=255]",
+   "dyed_wolf_armor": "wolf_armor[dyed_color=255]",
+   "patterned_banner": "white_banner[banner_patterns=[{pattern:\"minecraft:cross\",color:\"red\"}]]",
+   "filled_red_shulker_box": "red_shulker_box[container=[{slot:0,item:{id:\"minecraft:stone\",count:2}}]]",
+   "splash_water": "splash_potion[potion_contents={potion:\"minecraft:water\"}]",
+   "five_dirt": "dirt 5",
+   "written_book": "written_book[written_book_content={title:\"t\",author:\"a\",pages:[\"p\"]}]",
+   "three_books": "book 3",
+   "five_bone_meal": "bone_meal 5",
+   "five_glowstone": "glowstone 5",
+   "three_compasses": "compass 3",
+   "three_bottles": "glass_bottle 3",
+   "three_buckets": "bucket 3",
+   "filled_map": "filled_map[map_id=0]"
+  }
+ },
+ "cases": [
+  {
+   "name": "0",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=1]"
+   ],
+   "cells": {
+    "0 -1 0": "dirt"
+   },
+   "note": "dirt below"
+  },
+  {
+   "name": "1",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=4]"
+   ],
+   "cells": {
+    "0 -1 0": "sand"
+   },
+   "note": "sand below"
+  },
+  {
+   "name": "2",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=7]"
+   ],
+   "cells": {
+    "0 -1 0": "glass"
+   },
+   "note": "glass below"
+  },
+  {
+   "name": "3",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=10]"
+   ],
+   "cells": {
+    "0 -1 0": "oak_planks"
+   },
+   "note": "oak_planks below"
+  },
+  {
+   "name": "4",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=13]"
+   ],
+   "cells": {
+    "0 -1 0": "clay"
+   },
+   "note": "clay below"
+  },
+  {
+   "name": "5",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=16]"
+   ],
+   "cells": {
+    "0 -1 0": "gold_block"
+   },
+   "note": "gold_block below"
+  },
+  {
+   "name": "6",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=19]"
+   ],
+   "cells": {
+    "0 -1 0": "white_wool"
+   },
+   "note": "white_wool below"
+  },
+  {
+   "name": "7",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=22]"
+   ],
+   "cells": {
+    "0 -1 0": "packed_ice"
+   },
+   "note": "packed_ice below"
+  },
+  {
+   "name": "8",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=0]"
+   ],
+   "cells": {
+    "0 -1 0": "bone_block"
+   },
+   "note": "bone_block below"
+  },
+  {
+   "name": "9",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=3]"
+   ],
+   "cells": {
+    "0 -1 0": "iron_block"
+   },
+   "note": "iron_block below"
+  },
+  {
+   "name": "10",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=6]"
+   ],
+   "cells": {
+    "0 -1 0": "soul_sand"
+   },
+   "note": "soul_sand below"
+  },
+  {
+   "name": "11",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=9]"
+   ],
+   "cells": {
+    "0 -1 0": "pumpkin"
+   },
+   "note": "pumpkin below"
+  },
+  {
+   "name": "12",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=12]"
+   ],
+   "cells": {
+    "0 -1 0": "emerald_block"
+   },
+   "note": "emerald_block below"
+  },
+  {
+   "name": "13",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=15]"
+   ],
+   "cells": {
+    "0 -1 0": "hay_block"
+   },
+   "note": "hay_block below"
+  },
+  {
+   "name": "14",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=18]"
+   ],
+   "cells": {
+    "0 -1 0": "glowstone"
+   },
+   "note": "glowstone below"
+  },
+  {
+   "name": "15",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=21]"
+   ],
+   "cells": {
+    "0 -1 0": "netherrack"
+   },
+   "note": "netherrack below"
+  },
+  {
+   "name": "16",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=3]"
+   ],
+   "cells": {
+    "0 1 0": "zombie_head"
+   },
+   "note": "zombie_head above"
+  },
+  {
+   "name": "17",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=3]"
+   ],
+   "cells": {
+    "0 1 0": "skeleton_skull"
+   },
+   "note": "skeleton_skull above"
+  },
+  {
+   "name": "18",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=3]"
+   ],
+   "cells": {
+    "0 1 0": "creeper_head"
+   },
+   "note": "creeper_head above"
+  },
+  {
+   "name": "19",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=3]"
+   ],
+   "cells": {
+    "0 1 0": "dragon_head"
+   },
+   "note": "dragon_head above"
+  },
+  {
+   "name": "20",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=3]"
+   ],
+   "cells": {
+    "0 1 0": "wither_skeleton_skull"
+   },
+   "note": "wither_skeleton_skull above"
+  },
+  {
+   "name": "21",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=3]"
+   ],
+   "cells": {
+    "0 1 0": "piglin_head"
+   },
+   "note": "piglin_head above"
+  },
+  {
+   "name": "22",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=3]"
+   ],
+   "cells": {
+    "0 1 0": "player_head"
+   },
+   "note": "player_head above"
+  },
+  {
+   "name": "23",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "note_block[note=3]"
+   ],
+   "cells": {
+    "0 1 0": "stone"
+   },
+   "note": "stone above"
+  },
+  {
+   "name": "24",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "chest[facing=south,type=left]"
+   ],
+   "cells": {
+    "-1 0 0": "chest[facing=south,type=right]"
+   },
+   "note": "a pair"
+  },
+  {
+   "name": "25",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "chest[facing=south,type=right]"
+   ],
+   "cells": {
+    "1 0 0": "chest[facing=south,type=left]"
+   },
+   "note": "a pair"
+  },
+  {
+   "name": "26",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "trapped_chest[facing=south,type=left]"
+   ],
+   "cells": {
+    "-1 0 0": "trapped_chest[facing=south,type=right]"
+   },
+   "note": "a pair"
+  },
+  {
+   "name": "27",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "trapped_chest[facing=south,type=right]"
+   ],
+   "cells": {
+    "1 0 0": "trapped_chest[facing=south,type=left]"
+   },
+   "note": "a pair"
+  },
+  {
+   "name": "28",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "chiseled_bookshelf[facing=south,slot_0_occupied=true]{Items:[{Slot:0b,id:\"minecraft:book\",count:1}]}"
+   ],
+   "cursor": [
+    0.1,
+    0.8,
+    1.0
+   ],
+   "note": "its book"
+  },
+  {
+   "name": "29",
+   "items": [
+    "hand"
+   ],
+   "blocks": [
+    "chiseled_bookshelf[facing=south,slot_0_occupied=true]{Items:[{Slot:0b,id:\"minecraft:enchanted_book\",count:1}]}"
+   ],
+   "cursor": [
+    0.1,
+    0.8,
+    1.0
+   ],
+   "note": "its book"
+  }
+ ]
+}

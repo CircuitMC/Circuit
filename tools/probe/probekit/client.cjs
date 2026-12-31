@@ -70,6 +70,9 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
     if (request.op === 'send') {
       write('tx', request.packet, request.params)
       client.write(request.packet, request.params)
+    } else if (request.op === 'many') { // [packet, params] each; the record keeps their number alone
+      write('tx', 'many', request.packets.length)
+      for (const [packet, params] of request.packets) client.write(packet, params)
     } else if (request.op === 'raw') {
       client.writeRaw(Buffer.from(request.hex, 'hex'))
     } else if (request.op === 'settle') { // a question that the game thread answers after everything sent before it

@@ -49,7 +49,9 @@ void compare(const char* release, std::size_t expected) {
                 const auto& scene = official.scenes.at(key.first);
                 // Twenty-five places in turn, so that a block tick of an earlier
                 // scene (a coral that dies) is over when its place comes again.
-                const auto turn = place_number++ % 25;
+                // What a look past a flower meets depends on the flower's place,
+                // which is the recording's then.
+                const auto turn = scene.item_use ? 12 : place_number++ % 25;
                 const BlockPos target{(turn % 5 - 2) * 16 + 8, 100, (turn / 5 - 2) * 16 + 8};
                 std::vector<CommandBody> setup;
                 if (turn == 0)
@@ -62,7 +64,7 @@ void compare(const char* release, std::size_t expected) {
                 engine->advance(admit(std::move(setup)));
                 auto build = scenes::build(scene, item, release, target);
                 append(build, scenes::stand(scene, alice, target));
-                build.push_back(SetPlayerSlot{alice, 36, {*id, 5, 0}});
+                build.push_back(SetPlayerSlot{alice, 36, {*id, static_cast<std::uint8_t>(name.ends_with("_bucket") ? 1 : 5), 0}});
                 engine->advance(admit(std::move(build)));
                 // The recording's commands took ticks too: what cannot stand in
                 // the scene is gone, farmland under a block is dirt.
@@ -105,7 +107,8 @@ void compare(const char* release, std::size_t expected) {
                     }
                     got += std::format("{}{} {} {}={}", got.empty() ? "" : ";", at.x, at.y, at.z, text);
                 }
-                const scenes::Outcome own{int{engine->player(alice).value().slots[36].count}, got};
+                const auto left = engine->player(alice).value().slots[36];
+                const scenes::Outcome own{left.item == *id ? int{left.count} : 0, got};
                 ++compared;
                 if (own != *wanted)
                     failures += std::format("\n{}{}: {}{}: official {} {}, observed {} {}", reference ? "oracle: " : "", name, scene.name,

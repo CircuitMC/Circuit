@@ -143,6 +143,21 @@ void play_sound(RuleContext& ctx, BlockPos pos, contracts::SoundEvent sound, flo
     ctx.record(contracts::TraceKind::sound_played, pos, static_cast<std::uint64_t>(sound) | bits << 32, except.hi, except.lo);
 }
 
+void play_block_sound(RuleContext& ctx, BlockPos pos, contracts::SoundEvent sound, BlockState s, float pitch, contracts::PlayerKey except) {
+    if (!growth::live(ctx)) return;
+    const auto state = physics::registry_state_of(s);
+    const auto block = state ? registry::block_of(*state) : std::nullopt;
+    if (!block) return;
+    const auto bits = pitch == 1.0f ? std::uint64_t{0} : std::uint64_t{std::bit_cast<std::uint32_t>(pitch)};
+    ctx.record(contracts::TraceKind::sound_played, pos, static_cast<std::uint64_t>(sound) | std::uint64_t{*block} << 8 | bits << 32, except.hi, except.lo);
+}
+
+float free_pitch(RuleContext& ctx, BlockPos pos, float low, float high) {
+    const auto word = Rng::derive_seed({ctx.now(), static_cast<std::uint64_t>(static_cast<std::int64_t>(pos.x)),
+                                        static_cast<std::uint64_t>(static_cast<std::int64_t>(pos.y)), static_cast<std::uint64_t>(static_cast<std::int64_t>(pos.z))});
+    return low + (high - low) * static_cast<float>(word >> 40) * 0x1p-24f;
+}
+
 void record_slot(RuleContext& ctx, const PlayerInventory& inventory, std::uint8_t slot) {
     const auto stack = slot == contracts::player_slots ? inventory.cursor
                      : slot >= contracts::extra_equipment_first ? inventory.extra_equipment[slot - contracts::extra_equipment_first]
@@ -495,7 +510,7 @@ std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block,
     if (is_campfire(s)) {
         const auto below = ctx.block(target.relative(Direction::down));
         return with(s, {{"facing", std::string(name_of(c.horizontal))}, {"waterlogged", water},
-                        {"lit", here == blocks::water_source() ? "false" : "true"},
+                        {"lit", water == "true" ? "false" : "true"},
                         {"signal_fire", camp::hay(below) ? "true" : "false"}});
     }
     if (is_decorated_pot(s)) return with(s, {{"facing", std::string(name_of(c.horizontal))}, {"waterlogged", water}});
@@ -681,9 +696,9 @@ std::optional<BlockState> item_placement(RuleContext& ctx, BlockState initial, c
             auto loaded = data->hive_occupants(patch);
             if (!loaded) return {};
             *hive = std::move(*loaded);
-        } else if (empty_entity) return {};
+        } else if (empty_entity && !growth::live(ctx)) return {};
     }
-    if (empty_entity)
+    if (empty_entity && !growth::live(ctx))
         for (const auto type : patch.removed())
             if (type != state_type && type != bees_type) return {};
     if (!has_state) return initial;

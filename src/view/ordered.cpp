@@ -18,6 +18,7 @@
 #include "../server/server_data.hpp"
 #include "village_label.hpp"
 #include "ignition.hpp"
+#include "block_sounds.hpp"
 #include "mob_voices.hpp"
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/block_registry.hpp>
@@ -362,7 +363,10 @@ void Sessions::play_sign(const TraceRecord& e, net::Outbox& out) {
         return;
     }
     const auto op = static_cast<sign_event::Action>(e.a >> 32);
-    const auto bytes = wire_.sign_action(e, static_cast<std::int64_t>(sound_seed_++));
+    const auto seed = static_cast<std::int64_t>(sound_seed_++);
+    const auto placed = op == sign_event::Action::place ? block_sounds::placed(*state, wire_.protocol()) : std::nullopt;
+    const auto bytes = placed ? wire_.named_sound(placed->name, {e.pos.x + .5, e.pos.y + .5, e.pos.z + .5}, placed->volume, placed->pitch, seed, server::Wire::SoundCategory::block)
+                              : wire_.sign_action(e, seed);
     const auto p = e.pos;
     auto audience = nearby({p.x + .5, p.y + .5, p.z + .5}, op == sign_event::Action::wax ? 64 : 16, e.dimension);
     if (op == sign_event::Action::place && actor != online_.end()) std::erase(audience, actor->second);
@@ -394,6 +398,32 @@ void Sessions::play_campfire(const TraceRecord& e, net::Outbox& out) {
     if (e.a)
         if (const auto actor = online_.find({e.b, e.c}); actor != online_.end()) std::erase(audience, actor->second);
     if (!audience.empty()) out.send(audience, out.share(bytes));
+}
+
+std::pair<std::vector<net::ConnId>, net::Bytes> Sessions::block_sound(const TraceRecord& e, std::int64_t seed) const {
+    const auto heard = block_sounds::of(e, wire_.protocol());
+    if (!heard) return {};
+    const Vec3 at{e.pos.x + .5, e.pos.y + .5, e.pos.z + .5};
+    auto ids = nearby(at, 16, e.dimension);
+    if (const auto except = online_.find({e.b, e.c}); except != online_.end()) std::erase(ids, except->second);
+    if (ids.empty()) return {};
+    using Category = server::Wire::SoundCategory;
+    return {std::move(ids), wire_.named_sound(heard->name, at, heard->volume, heard->pitch, seed, heard->player ? Category::player : Category::block)};
+}
+
+void Sessions::play_note(DimensionId level, BlockPos pos, gameplay::BlockState state, net::Outbox& out) {
+    // Heads have one tone; a player's head has none without a sound of its own.
+    const auto instrument = static_cast<gameplay::registry::Instrument>(state.variant());
+    if (instrument == gameplay::registry::Instrument::custom_head) return;
+    const bool head = gameplay::registry::head_instrument(instrument);
+    const auto name = std::format("block.note_block.{}{}", head ? "imitate." : "", instrument == gameplay::registry::Instrument::dragon ? "ender_dragon" : gameplay::instrument_name(state.variant()));
+    const Vec3 at{pos.x + .5, pos.y + .5, pos.z + .5};
+    const auto pitch = head ? 1.f : static_cast<float>(std::pow(2., (gameplay::note_of(state) - 12) / 12.));
+    const auto ids = nearby(at, 48, level);
+    if (!ids.empty()) out.send(ids, out.share(wire_.named_sound(name, at, 3.f, pitch, static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::record)));
+    auto watchers = nearby(at, 64, level);
+    std::erase_if(watchers, [&](auto id) { return !view_.columns().watching(id, {level, chunk_of(pos)}); });
+    if (!watchers.empty()) out.send(watchers, out.share(wire_.block_event({pos.x, pos.y, pos.z}, 0, 0, tables_.block_id("minecraft:note_block").value())));
 }
 
 void Sessions::play_trial(const TraceRecord& e, net::Outbox& out) {
@@ -4199,6 +4229,11 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         }
         case sound_played: {
             if (avatars() && config_.chunk_projection == ChunkProjection::current && ignition::sound(e)) break;
+            if (static_cast<SoundEvent>(e.a & 255) > SoundEvent::fire_charge_use) {
+                const auto [ids, packet] = block_sound(e, static_cast<std::int64_t>(sound_seed_++));
+                send(ids, packet);
+                break;
+            }
             auto ids = nearby(center, 16, level);
             if (auto except = online_.find({e.b, e.c}); except != online_.end()) std::erase(ids, except->second);
             const auto bits = static_cast<std::uint32_t>(e.a >> 32);
@@ -4230,6 +4265,10 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
             if (!param || !e.c) break;
             const auto state = engine.block(level, pos);
             if (!state || static_cast<std::uint64_t>(state->type()) != e.a) break;
+            if (state->is(gameplay::BlockType::note_block)) {
+                if (current_projection) play_note(level, pos, *state, out);
+                break;
+            }
             std::string name;
             if (state->is(gameplay::BlockType::chest)) name = state->variant() == 1 ? "trapped_chest" : "chest";
             else if (state->is(gameplay::BlockType::ender_chest)) name = "ender_chest";
@@ -4417,7 +4456,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                     // Put up by a player or a dispenser: armor_stand.place.
                     protocol::Writer holder;
                     holder.varint(82);
-                    if (!(e.c & 4)) send(nearby(at, 16, level), wire_.consume_sound(holder.bytes(), at, 1.f, 1.f,
+                    if (!(e.c & 4)) send(nearby(at, 16, level), wire_.consume_sound(holder.bytes(), at, .75f, .8f,
                         static_cast<std::int64_t>(sound_seed_++), server::Wire::SoundCategory::block));
                     break;
                 }

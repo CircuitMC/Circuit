@@ -15,7 +15,9 @@ struct BlockIntersection {
     bool border{}; // the world border, and no block: `block` is the cell inside it
 };
 
-enum class RayPurpose { projectile, item };
+// `outline` is an item ray at what a player's look meets, which is more than
+// what stops a body: grass, torches, signs.
+enum class RayPurpose { projectile, item, outline };
 // Item rays also stop at the first unknown cell. That cell cannot be a target.
 std::optional<BlockIntersection> first_block(RuleContext&, contracts::Vec3 from, contracts::Vec3 to, RayPurpose);
 
@@ -26,6 +28,6 @@ std::optional<BlockIntersection> flight_stop(RuleContext&, contracts::Vec3 from,
 // Share item targeting with the session's per-turn brush input. The
 // observer supplies its committed view, including any frozen edits.
 std::optional<contracts::BlockHit> brush_hit(contracts::Vec3 eye, float yaw, float pitch, double reach,
-                                              std::string_view release, const std::function<BlockState(BlockPos)>&);
+                                              const contracts::VersionBundle&, const std::function<BlockState(BlockPos)>&);
 
 } // namespace circuit::gameplay::detail

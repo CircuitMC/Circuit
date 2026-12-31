@@ -29,10 +29,15 @@ constexpr std::uint8_t lid_event = 1;
 
 bool is_trapped(BlockState s) { return s.is(BlockType::chest) && s.variant() == 1; }
 
+bool chest_first(BlockState s) { return static_cast<blocks::ChestType>(s.level()) != blocks::ChestType::left; }
+
 // The first viewer opens a barrel, the last one gone closes it.
 void opened(RuleContext& ctx, BlockPos pos, bool open, contracts::PlayerKey actor = {}) {
     vibration::block(ctx, open ? vibration::Event::container_open : vibration::Event::container_close, pos, actor);
     const auto s = ctx.block(pos);
+    // Heard by the player who opens it too; a chest's halves have one sound.
+    if (!s.is(BlockType::chest) || chest_first(s))
+        play_block_sound(ctx, pos, open ? contracts::SoundEvent::block_opened : contracts::SoundEvent::block_closed, s, free_pitch(ctx, pos, 0.9f, 1.0f));
     if (s.is(BlockType::barrel)) set_block(ctx, pos, s.with_flag(open));
 }
 

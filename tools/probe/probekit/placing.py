@@ -66,7 +66,7 @@ def run(context):
         server.setup(f"gamemode {mode} {PLAYER}", *clear, *clear,
                      # From the bottom up, so that sand has its floor.
                      *("?setblock {} {} {} {}".format(*at(place), state) for place, state in sorted(cells.items(), key=lambda c: c[0][1])),
-                     f"?clear {PLAYER}", f"item replace entity {PLAYER} hotbar.0 with {item} 5")
+                     f"?clear {PLAYER}", f"item replace entity {PLAYER} hotbar.0 with {item} {settings.get('amounts', {}).get(item, 5)}")
         world.clear()
         world.update(changes())
         clicked, face = cell(scene["click"]), scene["face"]

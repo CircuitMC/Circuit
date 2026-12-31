@@ -6,6 +6,7 @@
 // the client are all compared; the oracle must make the same of the tick.
 #include "advancement_trial.hpp"
 #include <iostream>
+#include <cmath>
 #include <regex>
 #include <set>
 #include "../../src/protocol/sound_tables.hpp"
@@ -132,6 +133,8 @@ struct Yard {
     std::shared_ptr<server::access::Book> book = std::make_shared<server::access::Book>();
     std::shared_ptr<const server::ServerData> data;
     int sequence{}, teleports{1};
+    net::ConnId bob{};
+    std::size_t bob_pings{};
 
     explicit Yard(const char* version) : release(version) {
         const auto& bundle = **BundleRegistry::select_for_replay(std::string("java-") + version, portal_rules);
@@ -152,6 +155,17 @@ struct Yard {
         for (int i = 0; i < 3; ++i) h->tick();
         operate(true);
         stand();
+        // A bystander, two blocks aside.
+        const auto peer = h->network.connect(h->bundle.protocol);
+        bob = peer->id();
+        h->network.admit({peer, {protocol::Uuid{8, 7}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h->network.receive(bob, h->play("accept_teleportation").varint(1).take());
+        h->tick();
+        h->command("gamemode spectator Bob");
+        h->command(std::format("tp Bob {} {} {}", feet.x + 2, feet.y + 1, feet.z));
+        h->tick();
+        h->network.receive(bob, h->play("accept_teleportation").varint(2).take());
+        h->tick();
     }
     void operate(bool on) { h->sessions.console_admin(on ? "op Alice" : "deop Alice", h->out); }
     void stand() {
@@ -162,16 +176,89 @@ struct Yard {
         const auto at = h->engine->player(player).value().avatar->position;
         require(at == feet && h->engine->block(level, target).has_value(), std::format("the player stands at {} {} {}", at.x, at.y, at.z));
     }
-    std::vector<Bytes> heard(std::string_view kind, std::size_t from) {
+    std::vector<Bytes> heard(std::string_view kind, std::size_t from) { return heard(h->id, kind, from); }
+    std::vector<Bytes> heard(net::ConnId who, std::string_view kind, std::size_t from) {
         auto at = from;
-        return h->selected(h->id, at, {h->packet(kind)});
+        return h->selected(who, at, {h->packet(kind)});
     }
+    void calm() {
+        h->calm(0);
+        for (const auto& ping : h->selected(bob, bob_pings, {h->packet("keep_alive")})) {
+            protocol::Reader in(ping);
+            (void)in.varint();
+            h->network.receive(bob, h->play("keep_alive").i64(in.i64().value()).take());
+        }
+    }
+    // The sounds and events a player is sent, a drawn pitch as "~" where
+    // `wanted` says so.
+    std::string sounds(net::ConnId who, std::size_t from, const std::string& wanted) {
+        std::vector<std::string> out;
+        const auto asked = split(wanted, ';');
+        static constexpr std::array categories{"master", "music", "record", "weather", "block", "hostile", "neutral", "player", "ambient", "voice", "ui"};
+        for (const auto* kind : {"sound", "sound_entity"})
+            for (const auto& packet : heard(who, kind, from)) {
+                protocol::Reader in(packet);
+                (void)in.varint();
+                const auto id = in.varint().value();
+                std::string name;
+                if (id == 0) {
+                    name = in.string(32767).value();
+                    if (in.boolean().value()) (void)in.f32();
+                } else name = protocol::detail::sound_table(h->bundle.protocol)[id - 1];
+                const std::string category = categories.at(in.varint().value());
+                if (std::string_view(kind) == "sound") (void)in.i32(), (void)in.i32(), (void)in.i32();
+                else (void)in.varint();
+                const auto volume = in.f32().value(), pitch = in.f32().value();
+                const auto start = std::format("{} {} {:.4g}", bare(name), category, volume);
+                const bool drawn = std::ranges::contains(asked, start + " ~") && pitch >= .4f && pitch <= 1.6f;
+                out.push_back(drawn ? start + " ~" : std::format("{} {:.4g}", start, pitch));
+            }
+        for (const auto& packet : heard(who, "level_event", from)) {
+            protocol::Reader in(packet);
+            (void)in.varint();
+            const auto event = in.i32().value();
+            (void)in.position();
+            out.push_back(std::format("event {} {}", event, in.i32().value()));
+        }
+        for (const auto& packet : heard(who, "block_event", from)) {
+            protocol::Reader in(packet);
+            (void)in.varint(), (void)in.position();
+            const int a = in.u8().value(), b = in.u8().value();
+            out.push_back(std::format("action {} {}", a, b));
+        }
+        std::ranges::sort(out);
+        return joined(out);
+    }
+
+    // Empties the yard of blocks and entities.
+    void empty() {
+        std::vector<CommandBody> clear;
+        for (int dy = 4; dy >= -2; --dy)
+            for (int dx = -3; dx <= 3; ++dx)
+                for (int dz = -3; dz <= 2; ++dz) clear.push_back(place(scenes::offset(target, {dx, dy, dz}), blocks::air()));
+        clear.push_back(place(scenes::offset(target, {0, -1, 3}), blocks::stone()));
+        h->tick(std::move(clear));
+        h->command("kill @e[type=!player]");
+        for (int i = 0; i < 25; ++i) h->tick();
+    }
+    void set(BlockPos by, std::string_view state) {
+        const auto at = scenes::offset(target, by);
+        h->command(std::format("setblock {} {} {} {}", at.x, at.y, at.z, state));
+    }
+    void use(BlockPos by, int face, std::array<float, 3> cursor) {
+        const auto at = scenes::offset(target, by);
+        h->input(h->play("use_item_on").varint(0).position({at.x, at.y, at.z}).varint(face)
+                     .f32(cursor[0]).f32(cursor[1]).f32(cursor[2]).boolean(false).boolean(false).varint(++sequence).take());
+        h->tick();
+    }
+    struct Ears { std::size_t alice, bob; };
+    Ears ears() { return {h->network.delivered(h->id).frames.size(), h->network.delivered(bob).frames.size()}; }
 
     // What the click did, by the names of the fixture's fields.
     std::map<std::string, std::string> click(const Click& c, bool& agrees) {
         const auto place_of = [](BlockPos by) { return scenes::offset(target, by); };
         require(h->sessions.find(h->id), "the player is still there, not " + h->network.delivered(h->id).kicked.value_or("gone"));
-        h->calm(0);
+        calm();
         operate(true);
         std::vector<CommandBody> clear;
         for (int dy = 4; dy >= -2; --dy)
@@ -196,6 +283,15 @@ struct Yard {
             const auto at = place_of(by);
             const auto data = state.find('{');
             h->command(std::format("setblock {} {} {} {}", at.x, at.y, at.z, state.substr(0, data)));
+            // No command fills a shelf: the player puts the book in.
+            if (const auto id = state.find("id:\""); state.starts_with("chiseled_bookshelf") && state.contains("slot_0_occupied=true]{")) {
+                h->command(std::format("setblock {} {} {} chiseled_bookshelf[facing=south]", at.x, at.y, at.z));
+                h->command("item replace entity Alice hotbar.0 with " + state.substr(id + 4, state.find('"', id + 4) - id - 4));
+                h->tick();
+                use(by, 3, {.1f, .8f, 1.f});
+                h->command("clear Alice");
+                return;
+            }
             if (data != std::string::npos) h->tick(), h->command(std::format("data merge block {} {} {} {}", at.x, at.y, at.z, state.substr(data)));
         };
         for (const auto& [by, state] : c.cells) if (by < BlockPos{}) put(by, state);
@@ -240,7 +336,7 @@ struct Yard {
         }
         sneak(c.sneaking);
         h->tick();
-        const auto from = h->network.delivered(h->id).frames.size();
+        const auto from = h->network.delivered(h->id).frames.size(), bob_from = h->network.delivered(bob).frames.size();
         runtime::EngineOptions options;
         options.overworld_floor_y = -1;
         options.data = data->game;
@@ -258,6 +354,8 @@ struct Yard {
         agrees = h->engine->dump() == reference->dump();
         h->sessions.publish(*h->engine, h->out);
         h->out.flush();
+        // The first stroke of a brush is heard some ticks later.
+        if (c.item == "brush") for (int i = 0; i < 6; ++i) h->tick();
 
         std::map<BlockPos, BlockState> after;
         for (const auto& r : reference->trace())
@@ -291,29 +389,10 @@ struct Yard {
         }
         if (!heard("open_sign_editor", from).empty()) got["menu"] = "open_sign_entity";
         if (!heard("open_book", from).empty()) got["menu"] = "open_book";
-        std::vector<std::string> sounds;
-        static constexpr std::array categories{"master", "music", "record", "weather", "block", "hostile", "neutral", "player", "ambient", "voice", "ui"};
-        for (const auto* kind : {"sound", "sound_entity"})
-            for (const auto& packet : heard(kind, from)) {
-                protocol::Reader in(packet);
-                (void)in.varint();
-                const auto id = in.varint().value();
-                require(id > 0, "a registered sound");
-                sounds.push_back(std::format("{} {}", bare(protocol::detail::sound_table(h->bundle.protocol)[id - 1]), categories.at(in.varint().value())));
-            }
-        for (const auto& packet : heard("level_event", from)) {
-            protocol::Reader in(packet);
-            (void)in.varint();
-            sounds.push_back(std::format("event {}", in.i32().value()));
-        }
-        for (const auto& packet : heard("block_event", from)) {
-            protocol::Reader in(packet);
-            (void)in.varint(), (void)in.position();
-            const int a = in.u8().value(), b = in.u8().value();
-            sounds.push_back(std::format("action {} {}", a, b));
-        }
-        std::ranges::sort(sounds);
-        got["heard"] = joined(sounds);
+        const auto& told_to_bob = c.wanted.at("witness") == "=" ? c.wanted.at("heard") : c.wanted.at("witness");
+        got["heard"] = sounds(h->id, from, c.wanted.at("heard"));
+        const auto witness = sounds(bob, bob_from, told_to_bob);
+        got["witness"] = witness == told_to_bob ? c.wanted.at("witness") : witness;
         const server::BlockPalette palette{tables, *evidence::ContentMapping::for_game_version(h->bundle.schema.content_release)};
         std::vector<std::string> born, lying;
         for (const auto& e : h->engine->dump().overworld().entities) {
@@ -352,8 +431,12 @@ struct Yard {
 // Clicks whose result the servers draw, or that nothing but time decides: the
 // fields left out. The oracle still has to agree.
 std::set<std::string> left_out(const Click& c) {
-    if (c.item.starts_with("bone_meal") || c.name.contains("explodes") || c.name.contains("composter[level=6]"))
-        return {"cells", "data", "carried", "entities", "drops"};
+    // Of trees there is no generator here, and a dripleaf's height is drawn.
+    if (c.item.starts_with("bone_meal") && (c.state == "azalea" || c.state == "brown_mushroom" || c.state == "small_dripleaf"))
+        return {"cells", "data", "carried", "entities", "drops", "heard", "witness"};
+    if (c.item.starts_with("bone_meal")) return {"cells", "data", "entities", "drops"};
+    if (c.name.contains("composter[level=6]")) return {"cells", "data", "carried", "entities", "drops", "heard", "witness"};
+    if (c.name.contains("explodes")) return {"cells", "data", "carried", "entities", "drops"};
     if (c.state.starts_with("dragon_egg") || c.state.starts_with("observer")) return {"cells"};
     // The time of day, not the click.
     if (c.wanted.at("cells").contains("daylight_detector") && c.wanted.at("cells").contains("power=7")) return {"cells"};
@@ -361,12 +444,12 @@ std::set<std::string> left_out(const Click& c) {
     if (c.state.starts_with("composter[level=8]") || c.state.starts_with("beehive[honey_level=5") || c.state == "rooted_dirt") return {"carried", "drops", "entities"};
     if (c.name == "stick on white_bed") return {"shown"}; // whether an earlier click set the same spawn
     // Lit TNT went off beside these.
-    if (c.item == "fire_charge" && (c.state == "tnt" || c.face == 1)) return {"cells", "carried", "drops"};
+    if (c.item == "fire_charge" && (c.state == "tnt" || c.face == 1)) return {"cells", "carried", "drops", "heard", "witness"};
     if (c.state.starts_with("sweet_berry_bush")) return {"drops"};
     // The key opens an ominous vault only after it has seen the player.
     if (c.state.starts_with("vault")) return {"cells", "data"};
     // Water runs out of these before the fire is laid.
-    if (c.state.contains("waterlogged=true") && (c.item == "flint_and_steel" || c.item == "fire_charge")) return {"cells", "carried"};
+    if (c.state.contains("waterlogged=true") && (c.item == "flint_and_steel" || c.item == "fire_charge")) return {"cells", "carried", "heard", "witness"};
     return {};
 }
 
@@ -384,7 +467,7 @@ void compare(const char* release) {
         std::string bad = agrees ? "" : "\n    the oracle differs";
         const auto skipped = left_out(c);
         for (const auto& [name, value] : got)
-            if (const auto& want = c.wanted.at(name); value != want && value != "no data" && !skipped.contains(name) && (name != "heard" || std::getenv("CIRCUIT_CLICK_SOUNDS"))) bad += std::format("\n    {}: {} instead of {}", name, value, want);
+            if (const auto& want = c.wanted.at(name); value != want && value != "no data" && !skipped.contains(name)) bad += std::format("\n    {}: {} instead of {}", name, value, want);
         ++compared;
         if (!bad.empty()) ++wrong, report += std::format("\n{} {}{}", release, c.name, bad);
     }
@@ -433,7 +516,7 @@ void set_blocks(const char* release) {
             const std::string name(block.name);
             if (name.ends_with("air") || name == "moving_piston" || name == "daylight_detector" || (name == "creaking_heart" && h.bundle.protocol == 769) || !tables.block_id("minecraft:" + name)) continue;
             if (const auto* only = std::getenv("CIRCUIT_CLICK"); only && !(name + " " + scene).contains(only)) continue;
-            h.calm(0);
+            yard.calm();
             std::vector<CommandBody> clear;
             for (int pass = 0; pass < 2; ++pass)
                 for (int dy = 2; dy >= -2; --dy)
@@ -480,6 +563,88 @@ void set_blocks(const char* release) {
 }
 CIRCUIT_TEST("/setblock joins every block to its neighbors as on the official 1.21.4 server") { set_blocks("1.21.4"); }
 CIRCUIT_TEST("/setblock joins every block to its neighbors as on the official 1.21.8 server") { set_blocks("1.21.8"); }
+
+// What is heard when a block is put down, powered, pressed and trodden on
+// (tests/fixtures/clicks/hearing.txt).
+void hear(const char* release) {
+    if (!official_jar(std::string_view(release) == "1.21.8" ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4")) return;
+    Yard yard(release);
+    struct Scene { BlockPos click; int face; std::vector<std::pair<BlockPos, std::string>> cells; };
+    static constexpr std::array faces{"down", "up", "north", "south", "west", "east"};
+    std::vector<Scene> settings;
+    std::ifstream file(std::filesystem::path(CIRCUIT_SOURCE_DIR) / "tests/fixtures/clicks/hearing.txt");
+    std::size_t compared{}, wrong{};
+    std::string report;
+    const auto expect = [&](const std::string& what, const std::string& got, const std::string& want) {
+        ++compared;
+        if (got != want) ++wrong, report += std::format("\n    {}: {} instead of {}", what, got, want);
+    };
+    // Events and block actions are the click fixture's.
+    const auto sounds = [&](net::ConnId who, std::size_t from, const std::string& want) {
+        auto all = split(yard.sounds(who, from, want), ';');
+        std::erase_if(all, [](const std::string& s) { return s.starts_with("event") || s.starts_with("action"); });
+        return joined(all);
+    };
+    for (std::string line; std::getline(file, line);) {
+        if (line.starts_with('#')) continue;
+        const auto part = fields(line, "\t");
+        if (part[0] == "scene") {
+            Scene s{scenes::cell(part[2]), static_cast<int>(std::ranges::find(faces, part[3]) - faces.begin()), {}};
+            for (const auto& cell : fields(part[4], ";;")) {
+                const auto by = cell.find('=');
+                s.cells.emplace_back(scenes::cell(cell.substr(0, by)), cell.substr(by + 1));
+            }
+            std::ranges::sort(s.cells, {}, [](const auto& c) { return c.first.y; });
+            settings.push_back(std::move(s));
+            continue;
+        }
+        if (!part[1].contains(release)) continue;
+        if (const auto* only = std::getenv("CIRCUIT_CLICK"); only && !line.contains(only)) continue;
+        yard.calm();
+        yard.empty();
+        auto& h = *yard.h;
+        const auto name = part[0] + " " + part[2];
+        if (part[0] == "put") {
+            const auto& scene = settings.at(static_cast<std::size_t>(std::stoi(part[3])));
+            for (const auto& [by, state] : scene.cells) yard.set(by, state);
+            h.command("clear Alice");
+            h.command("item replace entity Alice hotbar.0 with " + part[2]);
+            h.tick();
+            const auto from = yard.ears();
+            std::array<float, 3> cursor{.5f, .5f, .5f};
+            cursor[scene.face < 2 ? 1 : scene.face < 4 ? 2 : 0] = scene.face % 2 ? 1.f : 0.f;
+            yard.use(scene.click, scene.face, cursor);
+            expect(name, sounds(yard.bob, from.bob, part[4]), part[4]);
+            continue;
+        }
+        yard.set({0, -1, 0}, "stone");
+        yard.set({}, part[2] + (part[0] == "press" ? "[face=floor]" : ""));
+        h.tick();
+        const auto first = yard.ears();
+        const auto at = scenes::offset(target, {});
+        if (part[0] == "power") yard.set({0, 0, 1}, "redstone_block"), h.tick();
+        else if (part[0] == "press") yard.use({}, 1, {.5f, .1f, .5f});
+        else {
+            h.command(std::format("summon armor_stand {} {} {}", at.x + .5, at.y + .1, at.z + .5));
+            for (int i = 0; i < 3; ++i) h.tick();
+        }
+        expect(name + ", first, bystander", sounds(yard.bob, first.bob, part[3]), part[3]);
+        // The client of the one who presses has played the sound itself.
+        expect(name + ", first, player", sounds(h.id, first.alice, part[3]), part[0] == "press" ? "" : part[3]);
+        const auto last = yard.ears();
+        if (part[0] == "power") yard.set({0, 0, 1}, "air"), h.tick();
+        else {
+            if (part[0] == "tread") h.command("kill @e[type=armor_stand]");
+            for (int i = 0; i < 60; ++i) h.tick();
+        }
+        expect(name + ", last, bystander", sounds(yard.bob, last.bob, part[4]), part[4]);
+        expect(name + ", last, player", sounds(h.id, last.alice, part[4]), part[4]);
+    }
+    require(compared > 0, "sounds to compare");
+    require(!wrong, std::format("{} of {} sounds of blocks differ{}", wrong, compared, report));
+}
+CIRCUIT_TEST("blocks sound as on the official 1.21.4 server") { hear("1.21.4"); }
+CIRCUIT_TEST("blocks sound as on the official 1.21.8 server") { hear("1.21.8"); }
 
 CIRCUIT_TEST("clicks on blocks do what they do on the official 1.21.4 server") { compare("1.21.4"); }
 CIRCUIT_TEST("clicks on blocks do what they do on the official 1.21.8 server") { compare("1.21.8"); }

@@ -49,6 +49,12 @@ class Reports:
         return {entry["protocol_id"]: name.removeprefix("minecraft:")
                 for name, entry in self.tables[f"minecraft:{registry}"]["entries"].items()}
 
+    def default_states(self):
+        """{block: its default state} in the form of states()."""
+        states = self.states()
+        return {name.removeprefix("minecraft:"): states[state["id"]] for name, block in self._report("blocks").items()
+                for state in block["states"] if state.get("default")}
+
     def states(self):
         """{number in packets: name[property=value,...]} of every block state, the properties in order."""
         if self.blocks is None:

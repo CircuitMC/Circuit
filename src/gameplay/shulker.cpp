@@ -100,6 +100,29 @@ std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemS
     return ContainerContents{std::move(*slots), std::move(rest).value_or(contracts::ComponentPatch{})};
 }
 
+// What a block entity without an inventory keeps of its item. A campfire
+// takes the food; the lichens, hives and other blocks with records of their
+// own forget what their records do not hold.
+void keep_components(RuleContext& ctx, BlockPos pos, const ItemStack& item) {
+    auto* be = ctx.block_entity(pos);
+    if (!be || be->kind != BlockType::other || !be->saved.empty()) return;
+    const auto* data = ctx.data();
+    if (be->campfire) {
+        if (!data || !data->container_of) return;
+        const auto food = data->container_of(item.components);
+        if (!food) return;
+        for (std::size_t i = 0; i < std::min(food->size(), be->slots.size()); ++i) be->slots[i] = (*food)[i];
+        return;
+    }
+    if (be->bound_inventory() && !be->jukebox_ticks) return;
+    const auto state_type = item.components.protocol() == 769 ? 63 : 67;
+    std::vector<contracts::ComponentPatch::Added> added;
+    for (const auto& field : item.components.added()) if (field.type != state_type) added.push_back(field);
+    const auto removed = item.components.removed();
+    be->components = contracts::ComponentPatch::make(item.components.protocol(), std::move(added), {removed.begin(), removed.end()},
+                                                     item.components.typed());
+}
+
 void fill_container(RuleContext& ctx, BlockPos pos, const ContainerContents& contents) {
     auto* be = ctx.block_entity(pos);
     if (!be) return;

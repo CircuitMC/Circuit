@@ -498,6 +498,19 @@ void support_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Directio
 
 bool tall_plant(BlockState s) { return need_of(s) == Need::tall_plant; }
 
+std::optional<BlockPos> other_half(BlockPos pos, BlockState s) {
+    if (s.is(BlockType::door)) return pos.relative(s.level() & 1 ? Direction::down : Direction::up);
+    if (!s.is(BlockType::other)) return std::nullopt;
+    if (const auto part = value_of(s, "part"); part == "foot" || part == "head") {
+        const auto f = value_of(s, "facing");
+        const auto way = f == "north" ? Direction::north : f == "south" ? Direction::south : f == "west" ? Direction::west : Direction::east;
+        return pos.relative(part == "foot" ? way : contracts::opposite(way));
+    }
+    const auto half = value_of(s, "half");
+    if (half == "lower" || half == "upper") return pos.relative(half == "lower" ? Direction::up : Direction::down);
+    return std::nullopt;
+}
+
 std::optional<ItemStack> supported_drop(BlockState s) {
     if (need_of(s) == Need::none) return std::nullopt;
     // A tall flower drops from its lower half, a bed from its head.

@@ -7,6 +7,7 @@
 #include <circuit/contracts/commands.hpp>
 #include "effect_options.hpp"
 #include "limits.hpp"
+#include "../protocol/sound_tables.hpp"
 #include "wire_ids.hpp"
 #include <circuit/contracts/equippable.hpp>
 #include <circuit/gameplay/equip_use.hpp>
@@ -1042,6 +1043,16 @@ Bytes Wire::consume_sound(std::span<const std::byte> holder, Vec3 at, float volu
     out.raw(event->bytes).varint(static_cast<std::int32_t>(category)).i32(fixed(at.x)).i32(fixed(at.y)).i32(fixed(at.z))
        .f32(volume).f32(pitch).i64(seed);
     return packet(id_->sound, out);
+}
+Bytes Wire::named_sound(std::string_view name, Vec3 at, float volume, float pitch, std::int64_t seed, SoundCategory category) const {
+    const auto table = protocol::detail::sound_table(protocol_);
+    const auto found = std::ranges::find_if(table, [&](std::string_view known) {
+        return known.size() == name.size() + 10 && known.ends_with(name);
+    });
+    if (found == table.end()) throw std::invalid_argument("unknown sound " + std::string(name));
+    Writer holder;
+    holder.varint(static_cast<std::int32_t>(found - table.begin()) + 1);
+    return consume_sound(holder.bytes(), at, volume, pitch, seed, category);
 }
 Bytes Wire::horn_sound(std::int32_t entity_id, const contracts::Instrument& horn, std::int64_t seed) const {
     auto bytes = horn.sound.bytes;

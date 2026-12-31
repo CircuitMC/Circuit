@@ -41,9 +41,9 @@ static std::optional<BlockIntersection> first_block_along(Vec3 from, Vec3 to, Ra
         const auto at = [&](double t, int axis) {
             return BlockIntersection{{from.x + t * delta[0], from.y + t * delta[1], from.z + t * delta[2]}, p, axis, t};
         };
-        if (purpose == RayPurpose::item && !contracts::within_border(p)) return at(entered_cell, 0);
+        if (purpose != RayPurpose::projectile && !contracts::within_border(p)) return at(entered_cell, 0);
         const auto s = read(p);
-        if (purpose == RayPurpose::item && s.is_unloaded()) return at(entered_cell, 0);
+        if (purpose != RayPurpose::projectile && s.is_unloaded()) return at(entered_cell, 0);
         if (!s.is_air() && !still) {
             std::optional<double> best;
             int axis = 0;
@@ -101,7 +101,8 @@ std::optional<BlockIntersection> first_block(RuleContext& ctx, Vec3 from, Vec3 t
         return ctx.world().contains_y(p.y) ? ctx.block(p) : blocks::air();
     }, [&](BlockPos p, BlockState s) {
         // Only for flying bodies is it observed that moving blocks stop them.
-        return purpose == RayPurpose::projectile ? boxes_struck(ctx, p, s, room)
+        return purpose == RayPurpose::outline    ? physics::outline_boxes(s, p, ctx.bundle(), room)
+             : purpose == RayPurpose::projectile ? boxes_struck(ctx, p, s, room)
                                                  : physics::collision_boxes(s, p, ctx.bundle());
     }, purpose == RayPurpose::projectile && ctx.bundle().rules->id == contracts::portal_rules);
 }
@@ -120,14 +121,15 @@ std::optional<BlockIntersection> flight_stop(RuleContext& ctx, Vec3 from, Vec3 t
 }
 
 std::optional<contracts::BlockHit> brush_hit(Vec3 eye, float yaw, float pitch, double reach,
-                                             std::string_view release, const std::function<BlockState(BlockPos)>& read) {
+                                             const contracts::VersionBundle& bundle, const std::function<BlockState(BlockPos)>& read) {
     if (!std::isfinite(yaw) || !std::isfinite(pitch) || !contracts::within_border(eye) ||
         !(reach > 0 && reach <= 64) || !std::isfinite(eye.y) || std::abs(eye.y) > 30000000) return {};
     constexpr auto degrees = std::numbers::pi / 180.;
     const double y = yaw * degrees, p = pitch * degrees, horizontal = reach * std::cos(p);
     const Vec3 end{eye.x - std::sin(y) * horizontal, eye.y - reach * std::sin(p), eye.z + std::cos(y) * horizontal};
-    const auto hit = first_block_along(eye, end, RayPurpose::item, read, [&](BlockPos, BlockState s) {
-        return physics::collision_boxes(s, release);
+    std::vector<registry::Box> room;
+    const auto hit = first_block_along(eye, end, RayPurpose::outline, read, [&](BlockPos at, BlockState s) {
+        return physics::outline_boxes(s, at, bundle, room);
     });
     if (!hit || !contracts::within_border(hit->block) || read(hit->block).is_unloaded()) return {};
     using enum contracts::Direction;

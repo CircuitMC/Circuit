@@ -27,6 +27,7 @@ std::optional<Plan> pick(RuleContext& ctx, const contracts::PlayerUse& use, cons
         const int count = vines ? 1 : 1 + ctx.random_int(2) + (age == 3);
         if (item) pop_resource(ctx, pos, ItemStack{*item, count});
         set_block(ctx, pos, vines ? with(clicked, "berries", "false") : with(clicked, "age", "1"));
+        play_block_sound(ctx, pos, contracts::SoundEvent::berries_pick, clicked, free_pitch(ctx, pos, 0.8f, 1.2f));
         vibration::block(ctx, vibration::Event::block_change, pos, actor);
     };
 }
@@ -38,6 +39,7 @@ std::optional<Plan> trim(RuleContext& ctx, const contracts::PlayerUse& use, Bloc
     if (!(use.reach & 1)) return std::unexpected(contracts::ErrorCode::out_of_reach);
     return [&ctx, use, clicked] {
         set_block(ctx, use.pos, with(clicked, "age", "25"));
+        play_block_sound(ctx, use.pos, contracts::SoundEvent::plant_crop, clicked, 1.0f, use.player);
         if (!use.survival || use.spared) return;
         auto& inv = ctx.player(use.player);
         if (use.wear_stream && spares_durability(inv.slots[use.slot], ctx.data(), *use.wear_stream)) return;
@@ -72,7 +74,8 @@ std::optional<Plan> lock_compass(RuleContext& ctx, const contracts::PlayerUse& u
     if (held.empty() || !compass || held.item != *compass || !clicked.is(BlockType::other) || name_of(clicked) != "lodestone" ||
         (schema != 769 && schema != 772)) return {};
     if (!(use.reach & 1)) return std::unexpected(contracts::ErrorCode::out_of_reach);
-    return [&ctx, use, eyes, admission, schema] {
+    return [&ctx, use, eyes, admission, schema, clicked] {
+        play_block_sound(ctx, use.pos, contracts::SoundEvent::compass_lock, clicked);
         auto& inv = ctx.player(use.player);
         auto& slot = inv.slots[use.slot];
         auto one = slot;

@@ -533,6 +533,13 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
             } else if (e.kind == TraceKind::sound_played) {
                 const auto value = static_cast<std::int64_t>(sound_seed_++);
                 const auto sound = static_cast<SoundEvent>(e.a & 255);
+                if (sound > SoundEvent::fire_charge_use) {
+                    const auto [ids, packet] = block_sound(e, value);
+                    if (ids.empty()) continue;
+                    reserve();
+                    out.send(ids, out.share(packet));
+                    continue;
+                }
                 const auto bits = static_cast<std::uint32_t>(e.a >> 32);
                 auto ids = nearby(center, 16, e.dimension);
                 if (sound == SoundEvent::flint_and_steel_use) {
