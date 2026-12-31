@@ -103,6 +103,22 @@ CIRCUIT_TEST("feeding and giving tell the young from the grown, and what the pla
     });
 }
 
+CIRCUIT_TEST("recorded interactions with a boat match both age predicates") {
+    const Probes probes({
+        {"adult", {"player_interacted_with_entity", R"({"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_baby":false}}}]})"}},
+        {"baby", {"player_interacted_with_entity", R"({"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_baby":true}}}]})"}},
+    });
+    for (auto version : versions) {
+        auto t = Trial::open(version, probes);
+        if (!t) continue;
+        Play p{std::move(*t)};
+        p.t.run("summon oak_boat 2.5 0 2.5");
+        p.t.h->tick({contracts::PlayerBoat{player, p.find(EntityKind::boat).id, contracts::PlayerBoat::Action::board}});
+        p.t.ticks(2);
+        require(p.t.has("adult") && p.t.has("baby"), "board an empty boat");
+    }
+}
+
 CIRCUIT_TEST("a boat tells of the goat that sat in it first") {
     const auto board = [](const std::string& first, bool tells) {
         each([&](Play& p) {

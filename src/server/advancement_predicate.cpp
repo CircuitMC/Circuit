@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "advancement_event.hpp"
+#include <circuit/contracts/boat.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <algorithm>
 #include <cmath>
@@ -194,6 +195,11 @@ class Matcher {
                 return item(expected, it->second);
             });
             if (key == "flags") return fields(value, [&](auto field, const auto& expected) {
+                // Boarding a boat matches both age predicates (progress/event_facts).
+                if (field == "is_baby" && std::ranges::find(contracts::boat_types, actor.type) != contracts::boat_types.end()) {
+                    require(expected.kind() == Kind::boolean);
+                    return true;
+                }
                 const auto it = actor.flags.find(field);
                 require(it != actor.flags.end());
                 return it->second == flag(expected);
