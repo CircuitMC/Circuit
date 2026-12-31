@@ -1214,15 +1214,20 @@ auto WorldDirectory::launch(Work work) -> std::future<decltype(work())> {
             promise.set_value(work());
             return result;
         }
-        std::thread([work = std::move(work), promise = std::move(promise)]() mutable {
+        std::thread([task = std::optional(std::move(work)), promise = std::move(promise)]() mutable {
 #ifdef __linux__
             // Yield to the simulation where they share a processor.
             (void)::setpriority(PRIO_PROCESS, static_cast<id_t>(::gettid()), 10);
 #endif
             try {
-                promise.set_value_at_thread_exit(work());
+                auto value = (*task)();
+                // Drop every borrow before the direct release to the waiter.
+                // Nothing in the thread-exit path needs the directory.
+                task.reset();
+                promise.set_value(std::move(value));
             } catch (...) {
-                promise.set_exception_at_thread_exit(std::current_exception());
+                task.reset();
+                promise.set_exception(std::current_exception());
             }
         }).detach();
         return result;
