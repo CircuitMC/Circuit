@@ -474,7 +474,7 @@ struct Yard {
             got["carried"].replace(to, got["carried"].find(']', to) + 1 - to, "[I;8,-40,8]");
         const auto found = h->engine->block_entity(level, target);
         const auto box = found ? *found : std::nullopt;
-        const auto told = box ? view::block_data_source(*box, target, tables, *names) : std::nullopt;
+        const auto told = box ? view::block_data_source(*box, *h->engine->block(level, target), target, tables, *names) : std::nullopt;
         got["data"] = told ? data_of(*told) : box || !gameplay::registry::block_entity_type(h->engine->block(level, target)->registry_state()).empty() ? "no data" : "";
 
         static constexpr std::array menus{

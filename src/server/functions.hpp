@@ -122,7 +122,7 @@ struct CommandSource {
     using DataField = std::optional<protocol::nbt::Tag>;
     std::function<DataField(contracts::PlayerKey, std::string_view)> read_player{};
     std::function<DataField(const gameplay::Entity&, std::string_view)> read_entity{};
-    std::function<DataField(const gameplay::BlockEntity&, contracts::BlockPos, std::string_view)> read_block{};
+    std::function<DataField(const gameplay::BlockEntity&, gameplay::BlockState, contracts::BlockPos, std::string_view)> read_block{};
     // A direct score command followed by stored results needs a separate
     // reply boundary before the silent marker for the final assignment.
     std::size_t score_reply_slots{2};

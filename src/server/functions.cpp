@@ -28,6 +28,7 @@
 #include "function_macro.hpp"
 #include "item_argument.hpp"
 #include "item_modify.hpp"
+#include "block_argument.hpp"
 #include "container_command.hpp"
 #include "operation_line.hpp"
 #include "command_geometry.hpp"
@@ -731,7 +732,7 @@ struct FunctionTest { std::size_t id; };
 struct Condition {
     Position pos;
     // A loaded-position check, block, dimension, score, inventory, data or online player test.
-    std::variant<std::monostate, evidence::StateSpec, DimensionId, ScoreCondition, EntityTest,
+    std::variant<std::monostate, evidence::StateSpec, std::shared_ptr<const BlockArgument>, DimensionId, ScoreCondition, EntityTest,
                  InventoryTest, DataTest, BiomeTest, AreaTest, FunctionTest> target;
     bool unless{};
 };
@@ -1363,11 +1364,26 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
                 if ((!block && args[1] != "loaded") || args.size() < (block ? 6u : 5u) ||
                     !condition.pos.parse(args.subspan(2, 3), bundle))
                     return std::unexpected("invalid block or loaded condition");
+                const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
+                if (block && bundle.rules && bundle.rules->id == portal_rules && tables) {
+                    CommandReader in(text, static_cast<std::size_t>(args[5].data() - text.data()));
+                    auto pattern = read_block(in, *tables, packs, true);
+                    if (in.ok() && in.cursor() < text.size() && text[in.cursor()] != ' ') in.fail("command.expected.separator");
+                    if (!pattern || !in.ok()) {
+                        if (error) error->failure = in.failure();
+                        return std::unexpected("unknown block or invalid predicate properties");
+                    }
+                    condition.target = std::make_shared<const BlockArgument>(std::move(*pattern));
+                    const auto* end = text.data() + in.cursor();
+                    while (!args.empty() && args.front().data() < end) args = args.subspan(1);
+                    step.modifiers.emplace_back(std::move(condition));
+                    if (args.empty()) return step;
+                    continue;
+                }
                 if (block) {
                     auto name = std::string(args[5]);
                     if (!name.contains(':')) name.insert(0, "minecraft:");
                     auto spec = evidence::parse_state(name);
-                    const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
                     if (!spec || !tables || !tables->state_id(spec->id, spec->properties))
                         return std::unexpected("unknown block or invalid predicate properties");
                     // The palette validates the input. Omitted properties
@@ -2092,6 +2108,17 @@ std::optional<bool> matches(const CommandSource& source, gameplay::BlockState ac
     });
 }
 
+// A property that the block lacks matches nothing.
+std::optional<bool> matches(const CommandSource& source, gameplay::BlockState actual, const BlockArgument& pattern) {
+    const auto* mapping = evidence::ContentMapping::for_game_version(source.bundle.schema.content_release);
+    if (!mapping) return {};
+    const auto state = evidence::parse_state(mapping->notation(actual));
+    if (!state) return {};
+    return std::ranges::binary_search(pattern.blocks, state->id) && std::ranges::all_of(pattern.properties, [&](const auto& pair) {
+        return std::ranges::find(state->properties, pair) != state->properties.end();
+    });
+}
+
 // Read exactly the addressed block. A paired chest is two separate
 // inventories here. Never project a combined menu or decode opaque NBT.
 std::expected<gameplay::BlockEntity, CommandSource::ItemError>
@@ -2666,7 +2693,7 @@ struct Plan {
             if ((*box)->kind != state->type()) return std::unexpected("Inconsistent block entity.");
             if (answer) answer->subject = at;
             project_opening(**box, frame.level, at);
-            root = source.read_block(**box, at, field);
+            root = source.read_block(**box, *state, at, field);
             if (root) apply_container_variant(*root, *state);
         } else {
             if (!entities_ready) entities_ready = source.entity_reads_ready(queue);
@@ -2732,8 +2759,10 @@ struct Plan {
         // viewer lists and creation order have no bearing on equality.
         project_opening(**a, level, from);
         project_opening(**b, level, to);
-        const auto left = source.read_block(**a, {}, (*a)->loot ? "LootTable" : "Items");
-        const auto right = source.read_block(**b, {}, (*b)->loot ? "LootTable" : "Items");
+        const auto here = source.engine.block(level, from), there = source.engine.block(level, to);
+        if (!here || !there) return std::unexpected("Block entity is unavailable.");
+        const auto left = source.read_block(**a, *here, {}, (*a)->loot ? "LootTable" : "Items");
+        const auto right = source.read_block(**b, *there, {}, (*b)->loot ? "LootTable" : "Items");
         if (!left || !right) return std::unexpected("Block entity comparison is unsupported.");
         return protocol::nbt::canonical(*left) == protocol::nbt::canonical(*right);
     }
@@ -2896,6 +2925,21 @@ struct Plan {
             if (frame.capturing() && !actual && actual.error() == ErrorCode::unloaded_chunk)
                 inventory_error.key = "argument.pos.unloaded";
             return std::unexpected("Block test requires a loaded position.");
+        }
+        if (const auto* pattern = std::get_if<std::shared_ptr<const BlockArgument>>(&guard.target)) {
+            auto hit = matches(source, *actual, **pattern);
+            if (!hit) return std::unexpected("Block test requires a known state.");
+            if (*hit && (*pattern)->data) {
+                const auto box = source.engine.block_entity(frame.level, at);
+                if (!box) return std::unexpected("Block contents are unavailable.");
+                if (*box) {
+                    if (!source.read_block) return std::unexpected("An authorized block data source is required.");
+                    const auto root = source.read_block(**box, *actual, at, {});
+                    if (!root) return std::unexpected("Block contents are unavailable.");
+                    hit = nbt_path::matches(*root, *(*pattern)->data);
+                } else hit = false;
+            }
+            return *hit != guard.unless;
         }
         const auto hit = matches(source, *actual, std::get<evidence::StateSpec>(guard.target));
         if (!hit) return std::unexpected("Block test requires a known state.");
@@ -3916,7 +3960,9 @@ struct Plan {
         if (!editable && !source.spoken) return fail();
         auto& box = **found;
         project_opening(box, frame.level, at);
-        auto root = source.read_block(box, at, {});
+        const auto state = source.engine.block(frame.level, at);
+        if (!state) return std::unexpected("Block data is unavailable.");
+        auto root = source.read_block(box, *state, at, {});
         if (!root) return std::unexpected("Incomplete block data.");
         const auto version = source.bundle.protocol;
         auto edit = view::storage::resolved_edit(op.command, version == 772, std::move(input));

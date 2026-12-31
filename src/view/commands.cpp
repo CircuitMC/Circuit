@@ -824,8 +824,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     return result;
                 };
             }
-            source.read_block = [&](const gameplay::BlockEntity& box, BlockPos pos, std::string_view key) -> Field {
-                auto root = block_data_source(box, pos, tables_, wire_);
+            source.read_block = [&](const gameplay::BlockEntity& box, gameplay::BlockState state, BlockPos pos, std::string_view key) -> Field {
+                auto root = block_data_source(box, state, pos, tables_, wire_);
                 const bool chest_field = (gameplay::is_container(box.kind) || box.pot_sherds) &&
                     (key == "LootTable" || key == "LootTableSeed" || (box.loot && key == "Items"));
                 if (!root || (!key.empty() && !root->find(key) && !box.program && key != "components" && !chest_field)) return {};

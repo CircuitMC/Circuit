@@ -681,8 +681,8 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         result = *inventory;
         return true;
     };
-    caller.read_block = [&](const gameplay::BlockEntity& box, BlockPos p, std::string_view key) -> Field {
-        auto root = view::block_data_source(box, p, tables, wire());
+    caller.read_block = [&](const gameplay::BlockEntity& box, gameplay::BlockState state, BlockPos p, std::string_view key) -> Field {
+        auto root = view::block_data_source(box, state, p, tables, wire());
         if (!root) return {};
         const bool loot_field = (gameplay::is_container(box.kind) || box.pot_sherds) &&
             (key == "LootTable" || key == "LootTableSeed" || (box.loot && key == "Items"));
