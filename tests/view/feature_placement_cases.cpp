@@ -191,6 +191,43 @@ CIRCUIT_TEST("a simple block can leave a turn of its own, and none in a block th
     }
 }
 
+CIRCUIT_TEST("simple features use the recorded grounds for dry plants, leaf litter and cactus flowers") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        const bool spring = b.protocol == 772;
+        Features pack;
+        const auto put = [&](int step, int x, int y, std::string block) {
+            pack.place(step, block + std::to_string(x),
+                       std::string(R"({"type":"minecraft:simple_block","config":{"to_place":{
+                           "type":"minecraft:simple_state_provider","state":{"Name":"minecraft:)") + block + R"("}}}})",
+                       R"([{"type":"minecraft:fixed_placement","positions":[[)" + std::to_string(x) + "," + std::to_string(y) + ",6]]}]");
+        };
+        // Columns 3, 6, 7, 18 and 21 of collision/plants-*.txt.
+        struct Trial { std::string ground, plant; bool stays; };
+        std::vector<Trial> trials{{"farmland", "dead_bush", spring}, {"white_glazed_terracotta", "dead_bush", false}};
+        if (spring) trials.insert(trials.end(), {
+            {"farmland", "short_dry_grass", true}, {"white_glazed_terracotta", "tall_dry_grass", false},
+            {"stone", "leaf_litter", true}, {"farmland", "leaf_litter", false},
+            {"farmland", "cactus_flower", true}, {"dirt_path", "cactus_flower", false}
+        });
+        int x = 0;
+        for (const auto& t : trials) {
+            ++x;
+            put(8, x, 62, t.ground);
+            put(9, x, 63, t.plant);
+        }
+        pack.finish();
+        const auto terrain = pack.make(b).value();
+        const auto column = terrain->column({0, 0});
+        x = 0;
+        const auto at = [&](int y) { return name(terrain->palette()[column[cell(x, y, 6)]]); };
+        for (const auto& t : trials) {
+            ++x;
+            require(at(62) == t.ground && at(63) == (t.stays ? t.plant : "air"), t.plant + " on " + t.ground);
+        }
+    }
+}
+
 CIRCUIT_TEST("scheduled providers can use a sparse subset of the material palette") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);

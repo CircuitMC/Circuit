@@ -62,8 +62,16 @@ bool survives(Window& view, Site pos, std::string_view name) {
         }
         return !view.at(pos.relative(Direction::up)).fluid();
     }
+    // The plant reports (collision/plants-*.txt) distinguish a sturdy top
+    // from one that holds a torch, and change farmland for dry plants in 1.21.5.
+    if (name == "leaf_litter") return gameplay::registry::sturdy_face(base.raw, Direction::up, view.plan.release);
+    if (name == "cactus_flower")
+        return base.name == "farmland" || base.name == "cactus" ||
+               gameplay::registry::supports_middle(base.raw, Direction::up, view.plan.release);
     if (name == "dead_bush" || name == "short_dry_grass" || name == "tall_dry_grass")
-        return sand(base.name) || dirt(base.name) || base.name.ends_with("terracotta");
+        return sand(base.name) || base.name == "suspicious_sand" || dirt(base.name) ||
+               (base.name == "farmland" && view.plan.release != "1.21.4") || base.name == "terracotta" ||
+               (base.name.ends_with("_terracotta") && !base.name.ends_with("glazed_terracotta"));
     if (name == "mangrove_propagule" && base.name == "clay") return true;
     if (name == "lily_pad") return (base.water || base.name == "ice") && !view.at(pos).fluid();
     if (name == "crimson_roots" || name == "warped_roots" || name == "nether_sprouts" ||

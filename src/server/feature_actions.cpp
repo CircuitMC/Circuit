@@ -12,14 +12,14 @@ using namespace density_json;
 using contracts::Direction;
 
 bool rooted(std::string_view name) {
-    constexpr std::array<std::string_view, 45> plants{
+    constexpr std::array<std::string_view, 46> plants{
         "short_grass", "tall_grass", "fern", "large_fern", "sunflower", "rose_bush", "peony", "lilac",
         "dandelion", "poppy", "allium", "azure_bluet", "oxeye_daisy", "cornflower", "lily_of_the_valley",
         "blue_orchid", "wither_rose", "torchflower", "pitcher_plant", "pink_petals", "bush", "firefly_bush",
         "wildflowers", "leaf_litter", "dead_bush", "seagrass", "tall_seagrass", "brown_mushroom", "red_mushroom",
         "lily_pad", "crimson_roots", "warped_roots", "nether_sprouts", "crimson_fungus", "warped_fungus",
         "sweet_berry_bush", "bamboo", "short_dry_grass", "tall_dry_grass", "mangrove_propagule", "hanging_roots",
-        "cactus", "sugar_cane", "sea_pickle", "bamboo_sapling"};
+        "cactus", "cactus_flower", "sugar_cane", "sea_pickle", "bamboo_sapling"};
     if (name == "small_dripleaf" || name == "azalea" || name == "flowering_azalea") return true;
     return std::ranges::find(plants, name) != plants.end() || name.ends_with("_sapling") ||
            name.ends_with("_tulip") || name.ends_with("_eyeblossom");
