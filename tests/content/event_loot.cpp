@@ -223,6 +223,39 @@ WorldDump kill_group(const VersionBundle& b, std::shared_ptr<const GameData> gam
     return result;
 }
 
+CIRCUIT_TEST("event loot shares pending pack rolls with standalone animal and monster pools") {
+    DensityPack pack;
+    const std::string root = "data/minecraft/loot_table/entities/";
+    pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")},
+        {root + "cow.json", R"({"random_sequence":"minecraft:entities/pig","pools":[{"rolls":1,"entries":[
+            {"type":"item","name":"diamond","functions":[{"function":"set_count","count":{"min":1,"max":8}}]}]}]})"},
+        {root + "skeleton.json", R"({"random_sequence":"minecraft:entities/zombie","pools":[{"rolls":1,"entries":[
+            {"type":"item","name":"apple","functions":[{"function":"set_count","count":{"min":1,"max":8}}]}]}]})"}};
+    pack.save();
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto data = server::load_server_data(b, {{}, {pack.root}}).value();
+        using enum EntityKind;
+        const auto result = kill_group(b, data.game, {cow, pig, cow, zombie, skeleton, zombie});
+        const auto& streams = result.overworld().sequences;
+        const auto& beef = *data.game->reward_tables.at("minecraft:entities/cow");
+        auto pigs = RandomSequence::create(seed, beef.sequence_hash(), {});
+        unsigned diamonds = 1 + pigs.next_int(8);
+        const unsigned pork = 1 + pigs.next_int(3);
+        diamonds += 1 + pigs.next_int(8);
+        require(count_items(result, items::diamond) == diamonds && count_items(result, items::porkchop) == pork &&
+                std::ranges::find(streams, std::pair{beef.sequence(), pigs}) != streams.end(), "cow, pig, cow");
+        const auto& bones = *data.game->reward_tables.at("minecraft:entities/skeleton");
+        auto zombies = RandomSequence::create(seed, bones.sequence_hash(), {});
+        unsigned flesh = zombies.next_int(3);
+        const unsigned apples = 1 + zombies.next_int(8);
+        flesh += zombies.next_int(3);
+        require(count_items(result, items::rotten_flesh) == flesh && count_items(result, items::apple) == apples &&
+                streams.size() == 2 && std::ranges::find(streams, std::pair{bones.sequence(), zombies}) != streams.end(),
+                "zombie, skeleton, zombie");
+    }
+}
+
 CIRCUIT_TEST("event loot awards no experience for a credited kitten with a loaded cat table") {
     DensityPack pack;
     pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")}};

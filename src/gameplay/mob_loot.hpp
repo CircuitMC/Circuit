@@ -34,6 +34,12 @@ struct Rolled {
 // A sweep or command can kill several species sharing one pack sequence.
 // Publish the cursors only after the entire action has been admitted.
 using Cursors = std::map<std::string, RandomSequence, std::less<>>;
+[[nodiscard]] inline std::optional<RandomSequence> preview(const RuleContext& ctx, const std::string& name,
+                                                           const SequenceIdHash& hash, const Cursors* cursors) {
+    if (cursors)
+        if (const auto it = cursors->find(name); it != cursors->end()) return it->second;
+    return ctx.preview_random_sequence(name, hash);
+}
 [[nodiscard]] bool uses_table(const RuleContext&, EntityKind);
 // A refused replacement gives nothing.
 [[nodiscard]] Rolled roll(RuleContext&, const Entity& body, const Kill&, Cursors* cursors, LevelRandom& local);

@@ -370,7 +370,7 @@ bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
         // cannot add another record or qualify by radial damage alone.
         const bool returned = ctx.bundle().protocol >= 772 && player && body.kind == EntityKind::ghast &&
                               !blast.radial && projectile && projectile->kind == EntityKind::fireball;
-        drops = preview_weapon_drops(ctx, body, player || initial.player_credit, nullptr, archer, held, false, nullptr, returned);
+        drops = preview_weapon_drops(ctx, body, player || initial.player_credit, nullptr, archer, held, false, returned);
         if (!drops) return false;
         if (returned && !drops->replacement) drops->stacks.at(drops->count++) = {items::music_disc_tears, 1};
         if (!drops->can_emit(ctx)) return false;
