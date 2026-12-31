@@ -347,6 +347,40 @@ int main(int argc, char** argv) {
         }
     });
 
+    suite.run("minecart speed in fixture headers and commands requires the selected experiment", [] {
+        const auto game = std::make_shared<circuit::gameplay::GameData>();
+        game->minecart_improvements = true;
+        const DataSource data = [game](const auto&) { return game; };
+        const FixtureOptions options{{}, circuit::contracts::portal_rules};
+        for (const auto version : {"1.21.4", "1.21.8"}) {
+            const auto head = std::format("circuit-trace 2\ntitle Cart\ngame-version {}\nsource circuit_reference\nharness -\n"
+                                          "mechanisms vehicle\narea 0 0 0 15 8 15\nticks 6\nentities observed\n", version);
+            for (const auto prefix : {"", "at 1 command "}) {
+                const auto rule = head + prefix + "gamerule minecartMaxSpeed ";
+                const auto f = parse(rule + "8\n");
+                require(!fixture_inputs(f) && !record_fixture(f, oracle_executor(), options), "no implicit experiment");
+                for (const auto value : {"0", "1001"}) {
+                    const auto rejected = record_fixture(parse(rule + value + "\n"), oracle_executor(data), options);
+                    require(!rejected && rejected.error().contains("1-1000"), "validate speed before running the fixture");
+                }
+            }
+            const auto f = parse(head + "gamerule minecartMaxSpeed 1000\n"
+                                 "at 1 command summon minecraft:minecart 1.5 6 1.5 {Motion:[1.0d,0.0d,0.0d]}\n"
+                                 "at 4 command gamerule minecartMaxSpeed 1\n");
+            const auto recorded = record_fixture(f, oracle_executor(data), options);
+            require(recorded.has_value(), recorded ? "" : recorded.error());
+            const auto& probes = recorded->entity_probes;
+            const auto before = std::ranges::find(probes, 3, &EntityProbe::tick);
+            const auto after = std::ranges::find(probes, 4, &EntityProbe::tick);
+            require(before != probes.end() && after != probes.end() && before->velocity[0] > .4 && after->velocity[0] <= .05,
+                    "start above the default speed and apply the new limit on tick four");
+            const auto result = evaluate_fixture(*recorded, engine_executor(engine_under_test(), data), options);
+            require(result.outcome == Outcome::passed, result.detail);
+            require(evaluate_fixture(*recorded, tested_executor(), options).outcome == Outcome::invalid,
+                    "the recording also needs the experiment on replay");
+        }
+    });
+
     suite.run("spawn radius fixture input validation and changes within one tick", [&] {
         using namespace circuit::contracts;
         const std::string head = "circuit-trace 2\ntitle Radius\ngame-version 1.21.8\nsource circuit_reference\nharness -\n"
