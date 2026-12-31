@@ -386,6 +386,33 @@ CIRCUIT_TEST("Anvil player files round trip held, armor and ender slots with typ
     }
 }
 
+// In both recorded worlds 83450b92 holds a filled map in slot zero.
+CIRCUIT_TEST("holding a map adds no attack attributes to the player file") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(game);
+        auto state = home(items);
+        auto& p = state.players.front();
+        const auto has = [](const Tag& body, std::string_view attribute) {
+            return std::ranges::any_of(body.find("attributes")->items(), [&](const auto& field) {
+                return field.find("id")->text() == attribute;
+            });
+        };
+        const auto pick = anvil::players::write_body(p, items.bundle).value();
+        require(has(pick, "minecraft:attack_damage") && has(pick, "minecraft:attack_speed"), "iron pickaxe");
+        p.avatar->held = 0;
+        p.slots[hotbar_first] = items.parse("filled_map");
+        const auto map = anvil::players::write_body(p, items.bundle).value();
+        require(!has(map, "minecraft:attack_damage") && !has(map, "minecraft:attack_speed"), "filled map");
+        auto& life = p.avatar->living;
+        life.effects = {{effects::id("strength").value(), {{0, 30}}}};
+        life.absorption = 0;
+        const auto strong = anvil::players::write_body(p, items.bundle).value();
+        require(has(strong, "minecraft:attack_damage") && !has(strong, "minecraft:attack_speed") &&
+                anvil::players::read_body(strong, items.bundle).value().avatar->living.effects == life.effects,
+                "an active effect still supplies its own attribute");
+    }
+}
+
 // Copying makes such stacks, and both official servers load them again
 // (tools/probe items/stack_ownership).
 CIRCUIT_TEST("Anvil player files keep copied maps above the stack limit the map carries") {
