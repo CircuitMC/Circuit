@@ -8,6 +8,7 @@
 #include "../view/storage_path.hpp"
 #include "../view/inventory_line.hpp"
 #include "../view/command_point.hpp"
+#include "../view/program_effect.hpp"
 #include <circuit/gameplay/actor_items.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include "../view/data_command.hpp"
@@ -847,6 +848,15 @@ bool store_modifier(const Modifier& op) {
            std::holds_alternative<BlockTarget>(op);
 }
 
+// Some recordings establish dispatch and success but do not expose the
+// numeric result. Keep a result consumer from observing a guessed value.
+bool needs_number(const Modifier& op) {
+    if (const auto* score = std::get_if<StoreScore>(&op)) return !score->success;
+    if (const auto* storage = std::get_if<StoreStorage>(&op)) return !storage->success;
+    if (const auto* block = std::get_if<BlockTarget>(&op)) return !block->success;
+    return std::holds_alternative<ReturnRun>(op);
+}
+
 // Once a modifier can yield any number of sources, official servers keep the
 // failures of the rest to themselves (tests/fixtures/commands/cond-*.txt).
 bool can_fork(std::span<const Modifier> modifiers, bool terminal) {
@@ -865,6 +875,8 @@ struct StorageOperation {
 using StorageAction = std::shared_ptr<const StorageOperation>;
 using CallInput = std::variant<protocol::nbt::Tag, DataRead>;
 using MacroLine = std::shared_ptr<const function_macro::Line>;
+
+struct EffectLine { std::string text; };
 
 struct BlockLine {
     std::shared_ptr<const std::string> text;
@@ -997,7 +1009,7 @@ struct Locate {
 struct Step {
     std::vector<Modifier> modifiers;
     std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine, TeamLine,
-                 DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, BlockLine,
+                 DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, EffectLine, BlockLine,
                  std::shared_ptr<const OperationLine>> action;
     std::shared_ptr<const CallInput> arguments{};
 };
@@ -1509,6 +1521,17 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             step.action = BlockLine{std::make_shared<const std::string>(text.substr(args.front().data() - text.data()))};
             return step;
         }
+    }
+    if (args.front() == "stopsound") {
+        const auto tail = text.substr(args.front().data() - text.data());
+        view::CommandEffect effect{};
+        effect.kind = view::CommandEffect::Kind::stop;
+        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
+            std::ranges::any_of(step.modifiers, needs_number) ||
+            view::parse_effect(effect, tail, args, bundle.protocol, 0, 0) || !valid_execution_target(effect.target, true))
+            return std::unexpected("expected a supported sound command");
+        step.action = EffectLine{std::string(tail)};
+        return step;
     }
     if (args.front() == "locate") {
         if (!bundle.rules || bundle.rules->id != portal_rules || args.size() != 3 || args[1] != "structure")
@@ -5306,6 +5329,26 @@ struct Plan {
         return deliver(frame, true, count);
     }
 
+    std::expected<void, std::string> effect_action(const EffectLine& line, const Frame& frame, bool top, bool fork) {
+        if (!authorized_actor() || !source.allow_effects || !source.message_wire ||
+            source.sender.online.size() > max_source_modifiers - inventory_work)
+            return std::unexpected("Effect audience unavailable.");
+        inventory_work += source.sender.online.size();
+        const auto args = command_words(line.text);
+        view::CommandEffect effect{};
+        effect.kind = view::CommandEffect::Kind::stop;
+        if (view::parse_effect(effect, line.text, args, source.bundle.protocol, 0, 0))
+            return std::unexpected("Invalid effect command.");
+        const auto players = player_group(frame, effect.target);
+        if (!players) return std::unexpected(players.error());
+        if (players->empty()) return refuse({"argument.entity.notfound.player"}, frame, top, fork);
+        auto reply = view::stage_effect(effect, source.message_wire(), *players, report.notifications);
+        if (!reply) return std::unexpected("Effect delivery exceeds the command budget.");
+        if (top || fork) report.feedback.push_back(std::move(*reply));
+        if (top) report.reply = Reply::group;
+        return deliver(frame, true, 0);
+    }
+
     std::expected<void, std::string> action(const Step& step, const Frame& frame, bool top, bool fork) {
         if (const auto* line = std::get_if<std::shared_ptr<const OperationLine>>(&step.action))
             return operation_action(**line, frame, top, fork);
@@ -5319,6 +5362,8 @@ struct Plan {
             return spawnpoint_action(*spawn, frame, top, fork);
         if (const auto* setting = std::get_if<Setting>(&step.action))
             return setting_action(*setting, frame, top && !fork);
+        if (const auto* effect = std::get_if<EffectLine>(&step.action))
+            return effect_action(*effect, frame, top, fork);
         if (const auto* call = std::get_if<BlockLine>(&step.action)) {
             if (!source.message_wire || !source.sender.allowed)
                 return std::unexpected("No authorized message source.");

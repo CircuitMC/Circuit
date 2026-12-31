@@ -738,6 +738,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     // writes. Messages retain execution order, even under nested forks.
     if (!source.effects.append_messages(std::move(planned->notifications)))
         return reply(source, memory, 0, "Too many messages");
+    for (const auto& line : planned->feedback) report(line);
     const auto writes = queue.drain();
     std::size_t applied{};
     auto successes = static_cast<std::int32_t>(planned->block_tests);

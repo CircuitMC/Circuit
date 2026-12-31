@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
 #include "effect_options.hpp"
+#include "program_effect.hpp"
+#include <circuit/runtime/block_program.hpp>
 #include "command_point.hpp"
 #include "command_error.hpp"
 #include "command_feedback.hpp"
@@ -16,18 +18,6 @@ using namespace command_feedback;
 using contracts::Vec3;
 using Fields = std::span<const std::string_view>;
 
-struct Effect {
-    enum class Kind { play, stop, particle };
-    Kind kind;
-    std::string name;
-    std::optional<std::uint8_t> source;
-    std::string_view target;
-    Vec3 position{}, delta{};
-    float volume{1}, pitch{1}, minimum{}, speed{};
-    std::int32_t count{};
-    bool force{};
-};
-
 std::optional<std::string> canonical(std::string_view key) {
     if (!protocol::valid_identifier(key)) return {};
     if (key.starts_with(':')) key.remove_prefix(1);
@@ -42,7 +32,9 @@ bool decimal(std::string_view text, T& value) {
     return error == std::errc{} && end == text.data() + text.size() && std::isfinite(value);
 }
 
-std::optional<CommandError> parse(Effect& e, std::string_view text, Fields args, std::int32_t protocol,
+} // namespace
+
+std::optional<CommandError> parse_effect(CommandEffect& e, std::string_view text, Fields args, std::int32_t protocol,
                                   float yaw, float pitch) {
     const auto count = args.size();
     const auto at = [&](std::size_t index) -> std::size_t {
@@ -52,13 +44,13 @@ std::optional<CommandError> parse(Effect& e, std::string_view text, Fields args,
         return CommandError{translated(i >= count ? "command.unknown.command" : "command.unknown.argument"), at(i)};
     };
     if (count < 2) return syntax(1);
-    if (e.kind != Effect::Kind::particle && count >= 3) {
+    if (e.kind != CommandEffect::Kind::particle && count >= 3) {
         const auto names = server::effect_data::sources(protocol);
         const auto it = std::ranges::find(names, args[2]);
         if (it != names.end()) e.source = static_cast<std::uint8_t>(it - names.begin());
-        else if (e.kind != Effect::Kind::stop || args[2] != "*") return syntax(2);
+        else if (e.kind != CommandEffect::Kind::stop || args[2] != "*") return syntax(2);
     }
-    if (e.kind == Effect::Kind::stop) {
+    if (e.kind == CommandEffect::Kind::stop) {
         e.target = args[1];
         if (count == 3 && !e.source) return syntax(3);
         if (count >= 4) {
@@ -69,7 +61,7 @@ std::optional<CommandError> parse(Effect& e, std::string_view text, Fields args,
         if (count > 4) return syntax(4);
         return {};
     }
-    const bool play = e.kind == Effect::Kind::play;
+    const bool play = e.kind == CommandEffect::Kind::play;
     auto name = args[1];
     if (!play && name.ends_with("{}")) name.remove_suffix(2);
     const auto id = canonical(name);
@@ -159,7 +151,33 @@ std::optional<CommandError> parse(Effect& e, std::string_view text, Fields args,
     }
     return {};
 }
+
+namespace {
+Tag feedback(std::string key, Tag values) {
+    auto result = Tag::compound();
+    if (!values.items().empty()) result.set("with", std::move(values));
+    result.set("translate", Tag::string(std::move(key)));
+    return result;
+}
+
+Tag stop_reply(const CommandEffect& effect, std::int32_t protocol) {
+    std::string suffix = effect.source ? "source." : "sourceless.";
+    auto values = Tag::list(TagType::string);
+    if (!effect.name.empty()) values.push(Tag::string(effect.name));
+    if (effect.source)
+        values.push(Tag::string(std::string(server::effect_data::sources(protocol)[*effect.source])));
+    return feedback("commands.stopsound.success." + suffix + (effect.name.empty() ? "any" : "sound"), std::move(values));
+}
 } // namespace
+
+std::optional<Tag> stage_effect(const CommandEffect& effect, const server::Wire& wire,
+                                std::span<const server::CommandPlayer* const> players, runtime::BlockEffects& effects) {
+    runtime::BlockMessage message;
+    for (const auto* player : players) message.audience.push_back(player->key);
+    message.packet = wire.stop_sound(effect.source, effect.name);
+    if (!effects.send(std::move(message))) return {};
+    return stop_reply(effect, wire.protocol());
+}
 
 void Sessions::effect_command(Player& sender, std::string_view text, Fields args, float yaw, float pitch, net::Outbox& out) {
     using namespace command_feedback;
@@ -169,11 +187,11 @@ void Sessions::effect_command(Player& sender, std::string_view text, Fields args
         out.send(sender.id, wire_.system_chat(message.message));
         if (message.context) out.send(sender.id, wire_.system_chat(*message.context));
     };
-    Effect effect{};
-    using Kind = Effect::Kind;
+    CommandEffect effect{};
+    using Kind = CommandEffect::Kind;
     effect.kind = args[0] == "playsound" ? Kind::play : args[0] == "stopsound" ? Kind::stop : Kind::particle;
     effect.position = sender.position;
-    if (const auto error = parse(effect, text, args, bundle_.protocol, yaw, pitch)) return fail(*error);
+    if (const auto error = parse_effect(effect, text, args, bundle_.protocol, yaw, pitch)) return fail(*error);
     const auto selected = this->audience(sender, effect.target);
     const auto target = [&](const contracts::PlayerKey& key) -> const Player& {
         return players_.at(online_.at({key.hi, key.lo}));
@@ -182,20 +200,12 @@ void Sessions::effect_command(Player& sender, std::string_view text, Fields args
         return fail({translated("argument.entity.notfound.player")});
 
     const auto reply = [&](std::string key, Tag values) {
-        auto result = Tag::compound();
-        if (!values.items().empty()) result.set("with", std::move(values));
-        result.set("translate", Tag::string(std::move(key)));
-        out.send(sender.id, wire_.system_chat(result));
+        out.send(sender.id, wire_.system_chat(feedback(std::move(key), std::move(values))));
     };
     if (effect.kind == Kind::stop) {
         const auto packet = out.share(wire_.stop_sound(effect.source, effect.name));
         for (auto key : selected) out.send(target(key).id, packet);
-        std::string suffix = effect.source ? "source." : "sourceless.";
-        auto values = Tag::list(TagType::string);
-        if (!effect.name.empty()) values.push(Tag::string(effect.name));
-        if (effect.source)
-            values.push(Tag::string(std::string(server::effect_data::sources(bundle_.protocol)[*effect.source])));
-        return reply("commands.stopsound.success." + suffix + (effect.name.empty() ? "any" : "sound"), std::move(values));
+        return out.send(sender.id, wire_.system_chat(stop_reply(effect, bundle_.protocol)));
     }
 
     const auto pos = effect.position;

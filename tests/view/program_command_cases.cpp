@@ -62,4 +62,28 @@ CIRCUIT_TEST("program commands send teammsg and tm only to the executing player'
                 "a block without an executor has no team");
     }
 }
+
+CIRCUIT_TEST("program commands stop sounds with the active audience, filters and version") {
+    Pack pack;
+    pack.add("stop", "execute as Bob store success score value out run stopsound @s * lab:bell");
+    pack.add("ui", "stopsound @a ui");
+    pack.add("bad", "stopsound @a *");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        const host::Wire wire(m.bundle.protocol);
+        require(m.data.functions.size() == (m.bundle.protocol == 772 ? 2u : 1u), "ui is new and * needs an id");
+        const auto state = m.step({m.run("function p:stop")});
+        require(result(state) == 1, "a selected listener");
+        const auto& sent = m.strict->block_effects().messages;
+        require(std::ranges::any_of(sent, [&](const auto& message) {
+            return message.audience == std::vector{bob} && message.packet == wire.stop_sound({}, "lab:bell");
+        }), "the function stops only Bob's bell");
+        require(impulse(m, "stopsound @a music").success == 1, "one successful command, three receivers");
+        const auto& messages = m.strict->block_effects().messages;
+        require(messages.size() == 2 && messages.front().audience.size() == 3 &&
+                messages.front().packet == wire.stop_sound(1) && messages.back().operators &&
+                contains(messages.back().packet, "commands.stopsound.success.source.any"), "command output and filter");
+    }
+}
 } // namespace

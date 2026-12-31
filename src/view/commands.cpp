@@ -1091,6 +1091,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         }
         publish_messages(result->notifications, out);
         if (reward || setting_reply) return;
+        for (const auto& line : result->feedback) out.send(sender.id, wire_.system_chat(line));
         if (result->show_world_spawn && result->world_spawn && result->statements.empty()) {
             const auto& home = *result->world_spawn;
             const auto p = home.position;
