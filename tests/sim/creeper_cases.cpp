@@ -1195,6 +1195,29 @@ CIRCUIT_TEST("wither heads retain independent clocks and discard allied, missing
     }
 }
 
+CIRCUIT_TEST("a stray wither skull deals five magic damage and only its blast pushes the player") {
+    for (auto game : games) {
+        Field f(game);
+        auto state = f.step({PlayerPresence{player, feet}, PlayerMode{player, 0}, place({56, 63, 8}, blocks::stone()),
+                             SetPlayerSlot{player, 6, {items::by_name("minecraft:iron_chestplate").value(), 1}}});
+        auto& skull = Field::add(state, {54.5, 64.5, 8.5});
+        skull.set_kind(EntityKind::wither_skull);
+        skull.velocity.x = 2.2;
+        f.open(state);
+        f.step();
+        const auto log = f.strict->events();
+        const auto src = std::ranges::find(log, TraceKind::skull_source, &TraceRecord::kind);
+        require(src != log.end() && log.end() - src >= 2 && src[1].kind == TraceKind::player_hurt &&
+                !(src[1].c & hurt_event::impulse) && of_kind(log, TraceKind::player_blast).size() == 1,
+                "a horizontal hit has no extra knockback before the radial impulse");
+        require(std::ranges::equal(f.strict->criteria(), f.oracle->criteria()), "same magic attribution");
+        const auto facts = f.strict->criteria();
+        const auto hit = std::ranges::find(facts, "minecraft:entity_hurt_player", &Criterion::trigger);
+        require(hit != facts.end() && hit->damage == "minecraft:magic" && hit->taken == 5.f &&
+                hit->type.empty() && hit->direct.empty(), "unattributed magic bypasses armor");
+    }
+}
+
 CIRCUIT_TEST("a skull blast keeps the projectile and its living shooter separate in player damage criteria") {
     for (auto game : games) for (bool owned : {false, true}) {
         Field f(game);

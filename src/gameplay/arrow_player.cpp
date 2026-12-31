@@ -430,7 +430,10 @@ static void incendiary_hit(RuleContext& ctx, PlayerKey victim, const Entity& sou
             if (hit.fresh) flags |= contracts::hurt_event::fresh;
             if (hit.lethal) flags |= contracts::hurt_event::killed;
         }
-        push = impact_velocity(a, incident, flags & contracts::hurt_event::fresh, 0, resistance);
+        // A skull without a living shooter deals pure magic on contact.
+        // Only the explosion that follows can push the target.
+        if (harm != Harm::magic)
+            push = impact_velocity(a, incident, flags & contracts::hurt_event::fresh, 0, resistance);
         if (push) flags |= contracts::hurt_event::impulse;
     }
     flags |= static_cast<std::uint64_t>(std::bit_cast<std::uint32_t>(angle)) << 32;

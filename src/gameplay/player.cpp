@@ -476,7 +476,10 @@ living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm ha
                 double fall_distance, std::optional<BlockPos> source, std::string_view projectile_owner, LivingSource actor) {
     if (p.living.dead) return {};
     if (actor.human && !ctx.host_rules().pvp) return {};
-    auto protection = defense(ctx, inv, p, harm, direct, projectile_owner, actor);
+    // The source cue still identifies the skull for viewers, but a stray
+    // skull's magic has no attacker or potion.
+    const bool stray = harm == Harm::magic && projectile_owner == "minecraft:wither_skull";
+    auto protection = defense(ctx, inv, p, harm, direct && !stray, projectile_owner, actor);
     protection.armor_adjustment = actor.armor_adjustment;
     auto result = living::hurt(p.living, harm, amount, living::equipped(inv.slots, p.held), protection);
     if (result.applied && actor.id != entity::Uuid{} && ctx.bundle().rules->id == contracts::portal_rules) {
@@ -493,10 +496,12 @@ living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm ha
     if (result.applied)
         vibration::player_event(ctx, result.lethal ? vibration::Event::entity_die : vibration::Event::entity_damage,
                                 p.position, inv.player);
+    const bool splash = direct && harm == Harm::magic && !stray;
+    const auto type = actor.smash ? "minecraft:mace_smash" :
+                      splash ? "minecraft:indirect_magic" : damage_type(harm);
     if (result.applied && ctx.bundle().rules->id == contracts::portal_rules) {
-        const auto type = actor.smash ? "minecraft:mace_smash" :
-                          direct && harm == Harm::magic ? "minecraft:indirect_magic" : damage_type(harm);
-        const auto source_type = harm == Harm::explosion ? std::string_view{} : actor.human ? std::string_view{"minecraft:player"} :
+        const auto source_type = harm == Harm::explosion || stray ? std::string_view{} :
+                                 actor.human ? std::string_view{"minecraft:player"} :
                                  actor.kind.empty() ? projectile_owner : actor.kind;
         const auto projectile = harm == Harm::explosion || harm == Harm::player_explosion ?
                                     (projectile_owner.empty() ? source_type : projectile_owner) :
@@ -505,7 +510,7 @@ living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm ha
                                 harm == Harm::arrow ? std::string_view{"minecraft:arrow"} :
                                 harm == Harm::trident ? std::string_view{"minecraft:trident"} :
                                 harm == Harm::fireworks ? std::string_view{"minecraft:firework_rocket"} :
-                                direct && harm == Harm::magic ? std::string_view{"minecraft:potion"} : source_type;
+                                splash ? std::string_view{"minecraft:potion"} : source_type;
         statistics::received(ctx, inv, result.statistics);
         Criterion event{.trigger = "minecraft:entity_hurt_player", .type = source_type, .direct = projectile,
                         .damage = type, .dealt = amount, .taken = result.health_lost + result.absorbed};
@@ -534,8 +539,6 @@ living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm ha
     }
     exhaust(p, result.exhaustion);
     if (!result.armor_wear) return result;
-    const auto type = actor.smash ? "minecraft:mace_smash" :
-                          direct && harm == Harm::magic ? "minecraft:indirect_magic" : damage_type(harm);
     const auto use = [&](std::uint8_t slot, std::int32_t amount) {
         auto& piece = inv.slots[slot];
         // Test resistance before drawing any Unbreaking samples.
