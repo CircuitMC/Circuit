@@ -139,4 +139,31 @@ CIRCUIT_TEST("a wound before a mount's first turn respects its rolled maximum") 
         scene.save(state);
     }
 }
+
+CIRCUIT_TEST("the raw amount of a resisted wound expires before a new wound in the same turn") {
+    for (const auto game : games) for (const bool landing : {false, true}) {
+        Scene scene(game);
+        auto state = scene.step({place({56, 63, 8}, blocks::stone())});
+        auto& body = landing ? calf(state, 64.125) : put(state, EntityKind::endermite, feet, 42, true);
+        const auto id = body.id;
+        if (landing) {
+            body.velocity.y = -.5;
+            body.fall_distance = 6;
+            body.animal().injury.hurt_time = 1;
+            require(body.set_animal_health(10.f, 10.f), "previously resisted");
+        } else {
+            body.endermite().hurt_time = 1;
+            body.endermite().activity.last_hit = 8.f;
+            require(body.set_splash_effects({{effects::id("wither").value(), {{9, 200}}}}), "a wither pulse");
+        }
+        require(body.set_animal_effect_profile({.high_hit = 12.f}), "raw hit above maximum health");
+        scene.save(state);
+        state = scene.step();
+        const auto* now = entity_in(state, id);
+        require(now && !now->animal_effect_profile().high_hit, "the old impact is gone");
+        if (landing) require(now->animal().injury.landed && now->animal().injury.hurt_time == 10, "fresh fall");
+        else require(now->endermite().health == 7 && now->endermite().hurt_time == 10, "fresh pulse");
+        scene.save(state);
+    }
+}
 } // namespace

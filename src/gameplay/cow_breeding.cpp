@@ -480,7 +480,8 @@ void advance_injury(Entity& body, bool exposed, ArrowTurn& turn) {
         apply_health(body, hp, body.animal().fixed_profile() ? 4.f : hp <= 0 ? 0.f : body.animal_last_hit());
         turn.void_hit = {before, body.animal_health()};
     }
-    if (wound.hurt_time) --wound.hurt_time;
+    // A landing later in this same turn can open a different window.
+    if (wound.hurt_time && !--wound.hurt_time) detail::remember_impact(body, 0.f);
 }
 
 // The measured profile is a flat stone surface. This part advances

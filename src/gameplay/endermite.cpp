@@ -183,7 +183,10 @@ void run_endermite(RuleContext& ctx, EntityId id, Entity& e) {
     }
     if (!keep) m.set_lifetime(age + 1);
     if (m.traits.restored_hurt) --m.traits.restored_hurt;
-    if (m.hurt_time && !--m.hurt_time) m.activity.last_hit = 0;
+    if (m.hurt_time && !--m.hurt_time) {
+        m.activity.last_hit = 0;
+        remember_impact(e, 0.f);
+    }
     if (m.player_credit) --m.player_credit;
     if (m.health && !e.animal_effects().empty()) advance_magic(ctx, e);
     if (!m.health && ++m.death_time == 20) {
