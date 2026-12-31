@@ -123,7 +123,13 @@ std::optional<contracts::ItemStack> modify_stack(const CommandSource& source, co
     if (context.subject.type == "minecraft:player" && source.read_player)
         context.queries.data = [&](gameplay::RewardSource which) -> std::optional<contracts::StorageValue> {
             if (which != gameplay::RewardSource::subject) return {};
-            return stored(source.read_player(context.subject.player, {}));
+            // The player data reader supplies one field at a time. Keep
+            // the same types as data get, including the list of doubles.
+            auto data = protocol::nbt::Tag::compound();
+            for (const auto* key : {"Pos", "Health", "Air", "SelectedItemSlot"})
+                if (const auto root = source.read_player(context.subject.player, key))
+                    if (const auto* item = root->find(key)) data.set(key, *item);
+            return stored(data);
         };
     bool unavailable{};
     if (source.read_storage)

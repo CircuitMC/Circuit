@@ -447,10 +447,10 @@
 # from the console, who
 ~ clear @s
 ~ give alice stick
-- item modify entity @s hotbar.0 t:who
+> item modify entity @s hotbar.0 t:who
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:custom_data":{pos:[0.5d,-60d,0.5d]}},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
-- data get entity @s Inventory
+> data get entity @s Inventory
 = 1 1
 < {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:custom_data"},{"":"\""}],text:"\""},{"":": "},{"":"{"},{color:"aqua",text:"pos"},{"":": "},{"":"["},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"-60.0"},{color:"red",text:"d"},{"":", "},{color:"gold",text:"0.5"},{color:"red",text:"d"},{"":"]"},{"":"}"},{"":"}"},{"":", "},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stick"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 # from the console, where
