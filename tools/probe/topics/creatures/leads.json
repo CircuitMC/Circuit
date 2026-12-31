@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Which creatures and vehicles a player can tie to a lead, wild, young, angry and owned by another, and what a second click does",
+  "families": ["V29"],
+  "needs": ["client", "ticks"],
+  "requires": [],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 16, 16], "properties": {"difficulty": "normal"}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

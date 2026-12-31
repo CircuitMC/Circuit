@@ -1,0 +1,993 @@
+# commands/talk_packs, Java 1.21.4, official server; tools/probe/recording_fixture.py writes this file.
+# start
+> datapack list
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+< {translate:"commands.datapack.list.available.none"}
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> datapack list available
+= 1 0
+< {translate:"commands.datapack.list.available.none"}
+> data get storage t:events log
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> data get storage t:events log[-1]
+= 1 9
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"\""},{color:"green",text:"value two"},{"":"\""}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+> execute if predicate t:value
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> loot give @s loot t:value
+= 1 1
+< {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:bread"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.bread"}],text:""}]}]}
+> item replace entity @s hotbar.0 with stick
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> item modify entity @s hotbar.0 t:value
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:4,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> clear @s
+= 1 4
+< {translate:"commands.clear.success.single",with:[{"":4},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s t:value
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe take @s t:value
+= 1 1
+< {translate:"commands.recipe.take.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only t:value a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"t:value"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only t:value b_one
+= 0 0
+< {color:"red",extra:[{translate:"commands.advancement.criterionNotFound",with:["t:value","b_one"]}],text:""}
+> advancement revoke @s only t:value
+= 1 1
+< {translate:"commands.advancement.revoke.one.to.one.success",with:[{"":"t:value"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+# disable
+> datapack disable "file/two"
+= 1 2
+< {translate:"commands.datapack.modify.disable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}]}
+. 3
+> datapack list enabled
+= 1 2
+< {translate:"commands.datapack.list.enabled.success",with:[{"":2},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
+> datapack list available
+= 1 1
+< {translate:"commands.datapack.list.available.success",with:[{"":1},{color:"red",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}]}
+> data get storage t:events log
+= 1 2
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> data get storage t:events log[-1]
+= 1 9
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"\""},{color:"green",text:"value one"},{"":"\""}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+> execute if predicate t:value
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
+> loot give @s loot t:value
+= 1 1
+< {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:apple"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.apple"}],text:""}]}]}
+> item replace entity @s hotbar.0 with stick
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> item modify entity @s hotbar.0 t:value
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:3,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> clear @s
+= 1 3
+< {translate:"commands.clear.success.single",with:[{"":3},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s t:value
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe take @s t:value
+= 1 1
+< {translate:"commands.recipe.take.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only t:value a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"t:value"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only t:value b_one
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"b_one"},{"":"t:value"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement revoke @s only t:value
+= 1 1
+< {translate:"commands.advancement.revoke.one.to.one.success",with:[{"":"t:value"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> datapack disable "file/two"
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.disable.failed",with:["file/two"]}],text:""}
+# enable
+> datapack enable "file/two"
+= 1 3
+< {translate:"commands.datapack.modify.enable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}]}
+. 3
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> datapack list available
+= 1 0
+< {translate:"commands.datapack.list.available.none"}
+> data get storage t:events log
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> data get storage t:events log[-1]
+= 1 9
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"\""},{color:"green",text:"value two"},{"":"\""}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+> execute if predicate t:value
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> loot give @s loot t:value
+= 1 1
+< {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:bread"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.bread"}],text:""}]}]}
+> item replace entity @s hotbar.0 with stick
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> item modify entity @s hotbar.0 t:value
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:4,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> clear @s
+= 1 4
+< {translate:"commands.clear.success.single",with:[{"":4},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s t:value
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe take @s t:value
+= 1 1
+< {translate:"commands.recipe.take.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only t:value a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"t:value"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only t:value b_one
+= 0 0
+< {color:"red",extra:[{translate:"commands.advancement.criterionNotFound",with:["t:value","b_one"]}],text:""}
+> advancement revoke @s only t:value
+= 1 1
+< {translate:"commands.advancement.revoke.one.to.one.success",with:[{"":"t:value"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> datapack enable "file/two"
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.enable.failed",with:["file/two"]}],text:""}
+# order
+~ datapack disable "file/two"
+. 2
+> datapack enable "file/two" first
+= 1 3
+< {translate:"commands.datapack.modify.enable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}]}
+. 2
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
+> data get storage t:events log
+= 1 5
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"load one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> data get storage t:events log
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"value one"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+~ datapack disable "file/two"
+. 2
+> datapack enable "file/two" last
+= 1 3
+< {translate:"commands.datapack.modify.enable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}]}
+. 2
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> data get storage t:events log
+= 1 5
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> data get storage t:events log
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"value two"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+~ datapack disable "file/two"
+. 2
+> datapack enable "file/two" before "file/one"
+= 1 3
+< {translate:"commands.datapack.modify.enable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}]}
+. 2
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
+> data get storage t:events log
+= 1 5
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"load one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> data get storage t:events log
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"value one"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+~ datapack disable "file/two"
+. 2
+> datapack enable "file/two" after "file/one"
+= 1 3
+< {translate:"commands.datapack.modify.enable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}]}
+. 2
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> data get storage t:events log
+= 1 5
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> data get storage t:events log
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"value two"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+~ datapack disable "file/two"
+. 2
+> datapack enable "file/two" before vanilla
+= 1 3
+< {translate:"commands.datapack.modify.enable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}]}
+. 2
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
+> data get storage t:events log
+= 1 5
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"load one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> data get storage t:events log
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"value one"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+~ datapack disable "file/two"
+. 2
+> datapack enable "file/two" after vanilla
+= 1 3
+< {translate:"commands.datapack.modify.enable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}]}
+. 2
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
+> data get storage t:events log
+= 1 5
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"load one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> data get storage t:events log
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"value one"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# refusals
+> datapack enable "file/nope"
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.unknown",with:["file/nope"]}],text:""}
+> datapack disable "file/nope"
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.unknown",with:["file/nope"]}],text:""}
+> datapack enable vanilla
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.enable.failed",with:["vanilla"]}],text:""}
+~ datapack disable "file/two"
+. 2
+> datapack enable "file/two" before "file/nope"
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.unknown",with:["file/nope"]}],text:""}
+> datapack enable "file/two" after "file/two"
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.disable.failed",with:["file/two"]}],text:""}
+> datapack enable "file/two" before nothing
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.unknown",with:["nothing"]}],text:""}
+> datapack
+< {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/datapack"},color:"gray",extra:[{"":"datapack"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> datapack list all
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/datapack list all"},color:"gray",extra:[{"":"..."},{"":"pack list "},{color:"red",text:"all",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> datapack enable minecart_improvements
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.enable.failed.no_flags",with:["minecart_improvements","minecraft:minecart_improvements"]}],text:""}
+> datapack disable minecart_improvements
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.disable.failed",with:["minecart_improvements"]}],text:""}
+> datapack enable file/two
+= -
+< {color:"red",extra:[{translate:"command.expected.separator"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run datapack enable file/two"},color:"gray",extra:[{"":"..."},{"":"nable file"},{color:"red",text:"/two",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> datapack list
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":2},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
+< {translate:"commands.datapack.list.available.success",with:[{"":1},{color:"red",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}]}
+# without file packs
+~ datapack disable "file/two"
+> datapack disable "file/one"
+= 1 1
+< {translate:"commands.datapack.modify.disable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}]}
+. 3
+> datapack list enabled
+= 1 1
+< {translate:"commands.datapack.list.enabled.success",with:[{"":1},{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]}]}
+> datapack list available
+= 1 2
+< {translate:"commands.datapack.list.available.success",with:[{"":2},{extra:[{color:"red",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"red",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> function t:value
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:value"]}],text:""}
+> execute if predicate t:value
+= -
+< {color:"red",extra:[{translate:"argument.resource_or_id.failed_to_parse",with:["Failed to get element ResourceKey[minecraft:predicate / t:value]"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if predicate t:value"},color:"gray",extra:[{"":"..."},{"":"te t:value"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> loot give @s loot t:value
+= -
+< {color:"red",extra:[{translate:"argument.resource_or_id.failed_to_parse",with:["Failed to get element ResourceKey[minecraft:loot_table / t:value]"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run loot give @s loot t:value"},color:"gray",extra:[{"":"..."},{"":"ot t:value"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> advancement grant @s only t:value
+= 0 0
+< {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["t:value"]}],text:""}
+> datapack enable "file/one"
+= 1 2
+< {translate:"commands.datapack.modify.enable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}]}
+. 2
+> datapack enable "file/two"
+= 1 3
+< {translate:"commands.datapack.modify.enable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}]}
+. 2
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# vanilla away
+> datapack disable vanilla
+= 1 2
+< {translate:"commands.datapack.modify.disable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]}]}
+. 3
+> datapack list
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":2},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+< {translate:"commands.datapack.list.available.success",with:[{"":1},{color:"red",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]}]}
+> loot give @s loot minecraft:chests/igloo_chest
+= -
+< {color:"red",extra:[{translate:"argument.resource_or_id.failed_to_parse",with:["Failed to get element ResourceKey[minecraft:loot_table / minecraft:chests/igloo_chest]"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run loot give @s loot minecraft:chests/igloo_chest"},color:"gray",extra:[{"":"..."},{"":"gloo_chest"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> recipe give @s minecraft:stick
+= 0 0
+< {color:"red",extra:[{translate:"recipe.notFound",with:["minecraft:stick"]}],text:""}
+> datapack enable vanilla first
+= 1 3
+< {translate:"commands.datapack.modify.enable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]}]}
+. 3
+> datapack list
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+< {translate:"commands.datapack.list.available.none"}
+> loot give @s loot minecraft:gameplay/sniffer_digging
+= 1 1
+< {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:torchflower_seeds"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.torchflower_seeds"}],text:""}]}]}
+~ clear @s
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# reload
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data get storage t:events log
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> data get storage t:events log[-1]
+= 1 9
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"\""},{color:"green",text:"value two"},{"":"\""}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+> execute if predicate t:value
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> loot give @s loot t:value
+= 1 1
+< {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:bread"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.bread"}],text:""}]}]}
+> item replace entity @s hotbar.0 with stick
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> item modify entity @s hotbar.0 t:value
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:4,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+> clear @s
+= 1 4
+< {translate:"commands.clear.success.single",with:[{"":4},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe give @s t:value
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> recipe take @s t:value
+= 1 1
+< {translate:"commands.recipe.take.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only t:value a
+= 1 1
+< {translate:"commands.advancement.grant.criterion.to.one.success",with:[{"":"a"},{"":"t:value"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> advancement grant @s only t:value b_one
+= 0 0
+< {color:"red",extra:[{translate:"commands.advancement.criterionNotFound",with:["t:value","b_one"]}],text:""}
+> advancement revoke @s only t:value
+= 1 1
+< {translate:"commands.advancement.revoke.one.to.one.success",with:[{"":"t:value"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+# reload with a waiting function
+> schedule function t:value 40t
+= 1 1735
+< {translate:"commands.schedule.created.function",with:[{"":"t:value"},{"":40},{"":[0, 1735]L}]}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 60
+> data get storage t:events log
+= 1 4
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"value two"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# load of a function by itself
+> function #minecraft:load
+= -
+< {translate:"commands.function.scheduled.multiple",with:[{extra:[{"":"t:loaded"},{color:"gray",text:", "},{"":"t:only_one"},{color:"gray",text:", "},{"":"t:only_two"}],text:""}]}
+> data get storage t:events log
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# new pack
+$ three/pack.mcmeta {}
+$ three/function:t/value.mcfunction "data modify storage t:events log append value \"value three\"\n"
+> datapack list
+= 1 4
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+< {translate:"commands.datapack.list.available.success",with:[{"":1},{color:"red",hoverEvent:{action:"show_text",contents:{extra:["three","\n","three"],text:""}},insertion:"\"file/three\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/three"},{translate:"pack.source.world"}]}]}]}
+> datapack enable "file/three"
+= 1 4
+< {translate:"commands.datapack.modify.enable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["three","\n","three"],text:""}},insertion:"\"file/three\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/three"},{translate:"pack.source.world"}]}]}]}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> datapack list enabled
+= 1 4
+< {translate:"commands.datapack.list.enabled.success",with:[{"":4},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["three","\n","three"],text:""}},insertion:"\"file/three\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/three"},{translate:"pack.source.world"}]}]}],text:""}]}
+> datapack list available
+= 1 0
+< {translate:"commands.datapack.list.available.none"}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> data get storage t:events log
+= 1 1
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"value three"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+$ three/ null
+> datapack list
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+< {translate:"commands.datapack.list.available.none"}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> datapack list available
+= 1 0
+< {translate:"commands.datapack.list.available.none"}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> data get storage t:events log
+= 1 5
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"value three"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"value two"},{"":"\""},{"":"]"}],text:""}]}
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# pack found by asking for it
+$ four/pack.mcmeta {}
+$ four/function:t/four.mcfunction "say four\n"
+> datapack list
+= 1 4
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+< {translate:"commands.datapack.list.available.success",with:[{"":1},{color:"red",hoverEvent:{action:"show_text",contents:{extra:["four","\n","four"],text:""}},insertion:"\"file/four\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/four"},{translate:"pack.source.world"}]}]}]}
+> datapack enable "file/four"
+= 1 4
+< {translate:"commands.datapack.modify.enable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["four","\n","four"],text:""}},insertion:"\"file/four\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/four"},{translate:"pack.source.world"}]}]}]}
+. 3
+> function t:four
+= -
+< {translate:"commands.function.scheduled.single",with:["t:four"]}
+> datapack disable "file/four"
+= 1 3
+< {translate:"commands.datapack.modify.disable",with:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:["four","\n","four"],text:""}},insertion:"\"file/four\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/four"},{translate:"pack.source.world"}]}]}]}
+. 3
+> function t:four
+= 0 0
+< {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:four"]}],text:""}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> datapack list
+= 1 4
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+< {translate:"commands.datapack.list.available.success",with:[{"":1},{color:"red",hoverEvent:{action:"show_text",contents:{extra:["four","\n","four"],text:""}},insertion:"\"file/four\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/four"},{translate:"pack.source.world"}]}]}]}
+$ four/ null
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# malformed recipe
+$ one/recipe:t/value.json "{"
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data get storage t:events log
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> recipe give @s t:value
+= 1 1
+< {translate:"commands.recipe.give.success.single",with:[{"":1},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+$ one/recipe:t/value.json {"type": "minecraft:crafting_shapeless", "ingredients": ["minecraft:dirt", "minecraft:dirt"], "result": {"id": "minecraft:apple"}}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# recipe with an unknown item
+$ one/recipe:t/value.json {"type": "minecraft:crafting_shapeless", "ingredients": ["minecraft:nope"], "result": {"id": "minecraft:apple"}}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data get storage t:events log
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> recipe give @s t:value
+= 0 0
+< {color:"red",extra:[{translate:"commands.recipe.give.failed"}],text:""}
+$ one/recipe:t/value.json {"type": "minecraft:crafting_shapeless", "ingredients": ["minecraft:dirt", "minecraft:dirt"], "result": {"id": "minecraft:apple"}}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# malformed loot table
+$ one/loot_table:t/value.json "{"
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data get storage t:events log
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> loot give @s loot t:value
+= 1 1
+< {translate:"commands.drop.success.single",with:[{"":1},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:bread"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.bread"}],text:""}]}]}
+~ clear @s
+$ one/loot_table:t/value.json {"pools": [{"rolls": 1, "entries": [{"type": "minecraft:item", "name": "minecraft:apple"}]}]}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# malformed predicate
+$ one/predicate:t/value.json "{"
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data get storage t:events log
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> execute if predicate t:value
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+$ one/predicate:t/value.json {"condition": "minecraft:random_chance", "chance": 1.0}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# predicate of an unknown kind
+$ one/predicate:t/value.json {"condition": "minecraft:nope"}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data get storage t:events log
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> execute if predicate t:value
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+$ one/predicate:t/value.json {"condition": "minecraft:random_chance", "chance": 1.0}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# malformed modifier
+$ one/item_modifier:t/value.json "{"
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data get storage t:events log
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+~ item replace entity @s hotbar.0 with stick
+> item modify entity @s hotbar.0 t:value
+= 1 1
+< {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:4,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+~ clear @s
+$ one/item_modifier:t/value.json {"function": "minecraft:set_count", "count": 3}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# malformed advancement
+$ one/advancement:t/value.json "{"
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data get storage t:events log
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> advancement grant @s only t:value
+= 1 1
+< {translate:"commands.advancement.grant.one.to.one.success",with:[{"":"t:value"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+$ one/advancement:t/value.json {"criteria": {"a": {"trigger": "minecraft:impossible"}, "b_one": {"trigger": "minecraft:impossible"}}}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# function with a mistake
+$ one/function:t/value.mcfunction "say a\nnope\n"
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data get storage t:events log
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+$ one/function:t/value.mcfunction "data modify storage t:events log append value \"value one\"\n"
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# missing member of a tag
+$ one/function_tag:minecraft/load.json {"values": ["t:loaded", "t:nope"]}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data get storage t:events log
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["log"]}],text:""}
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+$ one/function_tag:minecraft/load.json {"values": ["t:loaded", "t:only_one"]}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# missing optional member of a tag
+$ one/function_tag:minecraft/load.json {"values": ["t:loaded", {"id": "t:nope", "required": false}]}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data get storage t:events log
+= 1 2
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+$ one/function_tag:minecraft/load.json {"values": ["t:loaded", "t:only_one"]}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# malformed tag
+$ one/function_tag:minecraft/load.json "{"
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data get storage t:events log
+= 1 2
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+$ one/function_tag:minecraft/load.json {"values": ["t:loaded", "t:only_one"]}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# missing block in a block tag
+$ one/block_tag:t/some.json {"values": ["minecraft:nope"]}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data get storage t:events log
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+> execute if block 0 -61 0 #t:some
+= -
+< {color:"red",extra:[{translate:"arguments.block.tag.unknown",with:["t:some"]}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if block 0 -61 0 #t:some"},color:"gray",extra:[{"":"..."},{"":"k 0 -61 0 "},{color:"red",text:"#t:some",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+$ one/block_tag:t/some.json null
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# malformed pack.mcmeta
+$ one/pack.mcmeta "{"
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data get storage t:events log
+= 1 2
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
+> datapack list enabled
+= 1 2
+< {translate:"commands.datapack.list.enabled.success",with:[{"":2},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]}],text:""}]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+$ one/pack.mcmeta {}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# another format in pack.mcmeta
+$ one/pack.mcmeta {"pack_format": 4}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data get storage t:events log
+= 1 3
+< {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":"]"}],text:""}]}
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
+> function t:value
+= -
+< {translate:"commands.function.scheduled.single",with:["t:value"]}
+$ one/pack.mcmeta {}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> data remove storage t:events log
+= 1 1
+< {translate:"commands.data.storage.modified",with:["t:events"]}
+# create
+> datapack create demo {text:"Example"}
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run datapack create demo {text:\"Example\"}"},color:"gray",extra:[{"":"..."},{"":" datapack "},{color:"red",text:"create demo {text:\"Example\"}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> datapack create demo "again"
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run datapack create demo \"again\""},color:"gray",extra:[{"":"..."},{"":" datapack "},{color:"red",text:"create demo \"again\"",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> datapack create Bad_Name "x"
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run datapack create Bad_Name \"x\""},color:"gray",extra:[{"":"..."},{"":" datapack "},{color:"red",text:"create Bad_Name \"x\"",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> datapack create "with space" "x"
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run datapack create \"with space\" \"x\""},color:"gray",extra:[{"":"..."},{"":" datapack "},{color:"red",text:"create \"with space\" \"x\"",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> datapack create plain Example
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run datapack create plain Example"},color:"gray",extra:[{"":"..."},{"":" datapack "},{color:"red",text:"create plain Example",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> datapack create one "x"
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run datapack create one \"x\""},color:"gray",extra:[{"":"..."},{"":" datapack "},{color:"red",text:"create one \"x\"",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> datapack list
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
+< {translate:"commands.datapack.list.available.none"}
+> datapack enable "file/demo"
+= 0 0
+< {color:"red",extra:[{translate:"commands.datapack.unknown",with:["file/demo"]}],text:""}
+. 3
+> datapack list enabled
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
+> reload
+= 1 0
+< {translate:"commands.reload.success"}
+. 3
+> datapack list
+= 1 3
+< {translate:"commands.datapack.list.enabled.success",with:[{"":3},{extra:[{color:"green",hoverEvent:{action:"show_text",contents:{extra:[{translate:"dataPack.vanilla.name"},{"":"\n"},{translate:"dataPack.vanilla.description"}],text:""}},insertion:"vanilla",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"vanilla"},{translate:"pack.source.builtin"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["two","\n","two"],text:""}},insertion:"\"file/two\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/two"},{translate:"pack.source.world"}]}]},{color:"gray",text:", "},{color:"green",hoverEvent:{action:"show_text",contents:{extra:["one","\n","one"],text:""}},insertion:"\"file/one\"",translate:"chat.square_brackets",with:[{color:"gray",translate:"pack.nameAndSource",with:[{"":"file/one"},{translate:"pack.source.world"}]}]}],text:""}]}
+< {translate:"commands.datapack.list.available.none"}

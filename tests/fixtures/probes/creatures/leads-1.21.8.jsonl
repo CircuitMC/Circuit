@@ -1,0 +1,137 @@
+{"probe": "creatures/leads", "revision": "d9f980f54d070c77", "version": "1.21.8"}
+{"case": "acacia_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "acacia_chest_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "allay", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "armadillo", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "armor_stand", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "axolotl", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "bamboo_chest_raft", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "bamboo_raft", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "bat", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "bee", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "birch_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "birch_chest_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "blaze", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "bogged", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "breeze", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "camel", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "cat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "cave_spider", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "cherry_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "cherry_chest_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "chest_minecart", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "chicken", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "cod", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "command_block_minecart", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "cow", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "creaking", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "creeper", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "dark_oak_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "dark_oak_chest_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "dolphin", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "donkey", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "drowned", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "elder_guardian", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "end_crystal", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "enderman", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "endermite", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "evoker", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "fox", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "frog", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "furnace_minecart", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "ghast", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "giant", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "glow_item_frame", "value": [{"held": "lead 1", "lying": [], "tied": false}, {"held": "lead 1", "lying": [], "tied": false}]}
+{"case": "glow_squid", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "goat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "guardian", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "happy_ghast", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "hoglin", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "hopper_minecart", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "horse", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "husk", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "illusioner", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "interaction", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "iron_golem", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "item_frame", "value": [{"held": "lead 1", "lying": [], "tied": false}, {"held": "lead 1", "lying": [], "tied": false}]}
+{"case": "jungle_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "jungle_chest_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "leash_knot", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "llama", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "magma_cube", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "mangrove_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "mangrove_chest_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "minecart", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "mooshroom", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "mule", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "oak_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "oak_chest_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "ocelot", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "pale_oak_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "pale_oak_chest_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "panda", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "parrot", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "phantom", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "pig", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "piglin", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "piglin_brute", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "pillager", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "polar_bear", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "pufferfish", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "rabbit", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "ravager", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "salmon", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "sheep", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "shulker", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "silverfish", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "skeleton", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "skeleton_horse", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "slime", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "sniffer", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "snow_golem", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "spawner_minecart", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "spider", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "spruce_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "spruce_chest_boat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "squid", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "stray", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "strider", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "tadpole", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "tnt_minecart", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "trader_llama", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "tropical_fish", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "turtle", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "vex", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "villager", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "vindicator", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "wandering_trader", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "warden", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "witch", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "wither_skeleton", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "wolf", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "zoglin", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "zombie", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "zombie_horse", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "zombie_villager", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "zombified_piglin", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "young cow", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "young wolf", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "young cat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "young frog", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "young fox", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "young goat", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "young bee", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "young horse", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "young hoglin", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "young dolphin", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "young squid", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "young sniffer", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "young villager", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "wolf of somebody else", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "cat of somebody else", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "parrot of somebody else", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "horse of somebody else", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "llama of somebody else", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}
+{"case": "angry wolf", "value": [{"held": "lead 2", "lying": [], "tied": false}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "wolf in creative mode", "value": [{"held": "lead 2", "lying": [], "tied": true}, {"held": "lead 2", "lying": [], "tied": false}]}
+{"case": "wolf, sneaking", "value": [{"held": "lead 1", "lying": [], "tied": true}, {"held": "lead 1", "lying": {"lying": 1, "seen": []}, "tied": false}]}

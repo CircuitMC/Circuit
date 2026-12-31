@@ -1,0 +1,33 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What a client sees of every kind of entity from a summon to a kill by command",
+  "families": [
+    "V19",
+    "V31"
+  ],
+  "needs": [
+    "client",
+    "ticks"
+  ],
+  "requires": [],
+  "minutes": 6,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -32,
+      -32,
+      31,
+      31
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "patrol_spawning": false,
+    "trader_spawning": false,
+    "insomnia": false,
+    "random_tick_speed": 0
+  }
+}

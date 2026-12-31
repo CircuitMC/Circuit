@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Prices, trades across a window, levels, restocking and what a customer is thought of",
+  "families": ["V28"],
+  "needs": ["client", "ticks"],
+  "requires": [],
+  "minutes": 6,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 16, 16], "properties": {"difficulty": "normal"}},
+  "rules": {"mob_spawning": false, "daylight_cycle": true, "weather_cycle": false, "random_tick_speed": 0}
+}

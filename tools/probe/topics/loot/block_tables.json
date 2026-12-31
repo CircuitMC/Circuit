@@ -1,0 +1,29 @@
+{
+  "schema": "circuit-probe-1",
+  "families": [
+    "V11",
+    "V16"
+  ],
+  "needs": [
+    "ticks"
+  ],
+  "requires": [],
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      31,
+      31
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "title": "What the table of every block gives by hand, tool, fortune and silk touch from set random states",
+  "minutes": 8
+}

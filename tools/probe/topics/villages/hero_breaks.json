@@ -1,0 +1,35 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "When a villager keeps or loses the countdown to its next gift to a hero",
+  "families": [
+    "V28"
+  ],
+  "needs": [
+    "client",
+    "ticks"
+  ],
+  "requires": [],
+  "minutes": 6,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      47,
+      47
+    ],
+    "properties": {
+      "difficulty": "normal"
+    }
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "patrol_spawning": false,
+    "trader_spawning": false,
+    "insomnia": false,
+    "random_tick_speed": 0
+  }
+}

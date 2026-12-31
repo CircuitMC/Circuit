@@ -40,6 +40,7 @@ A recording is a file of JSON lines: a header with the probe, its revision, vers
 | `topics/<topic>/<probe>.json`, `.py` | Probes: data, with a script where data is not enough |
 | `placement_fixture.py` | Writes the recordings of `blocks/placing_*` as the fixture of `tests/evidence/placement_cases.cpp` |
 | `clicking_fixture.py`, `hearing_fixture.py`, `setting_fixture.py` | The same for `blocks/clicking_*`, `blocks/hearing` and `blocks/setting`, read by `tests/view/click_cases.cpp` |
+| `recording_fixture.py` | Writes a recording as a fixture: `tests/fixtures/probes/<topic>/`, or for a conversation `tests/fixtures/commands/` |
 | `probekit/` | The library: servers, console, RCON, client, tick recorder, NBT, recordings, comparison, table |
 
 A test in `tests/tools/probe_tests.py` rejects a version number anywhere else in this directory.
@@ -69,6 +70,8 @@ Otherwise put `run(context)` in `<probe>.py`, and `prepare(context)` if somethin
 - Wait with `server.step(n)` or `server.sprint(n)`, never with `sleep`. With `ticks` in `needs` the clock is frozen from the start. A sprint can run a tick too many. `TickRecorder` counts for itself and samples exactly the ticks it was asked for.
 - Record parts that may be supported separately as cases of their own, so that one missing command does not hide the rest. `capture(function)` reads such a part at the right moment and records it later; `menus/beacon` shows how.
 - `client.rows()` returns everything the server sent up to now, including the effects of what the client just sent.
+- `probekit/stage.py` is for scenes with creatures, hands and advancements: `trackers(...)` makes a pack that logs every trigger, and `Stage` cleans the place, summons, clicks, strikes and reads the log. `drops()` returns the items that appeared, in order.
+- `probekit/talk.py` runs conversations: commands an operator sends in the chat and every message, component for component, with the success and result `execute store` gets. Such a probe is data only; its script imports `run` and `prepare`.
 - Return names, not registry numbers: `context.reports.names("item")` maps them. The official server generates that report from its own jar.
 
 ## Adding a version

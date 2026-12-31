@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Which uses of an item or an empty hand on a creature tell the advancements, and whether they name the item",
+  "families": ["V29"],
+  "needs": ["client", "ticks"],
+  "requires": [],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 16, 16], "properties": {"difficulty": "normal"}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

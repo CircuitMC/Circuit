@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "criteria.hpp"
 #include "cat.hpp"
 #include "body_candidates.hpp"
 #include "creeper.hpp"
 #include "entity_bearing.hpp"
 #include "internal.hpp"
 #include "monster_habitat.hpp"
+#include "statistics.hpp"
 #include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -108,11 +110,18 @@ std::optional<Vec3> court(RuleContext& ctx, Entity& body) {
     keep_random(kitten, LevelRandom(random.next_long()));
     const auto reward = loot ? 1 + random.next_int(7) : 0;
     keep_random(body, random);
+    const auto cause = cat.profile.love_cause.value_or(second.love_cause.value_or(contracts::PlayerKey{}));
     start_cooldown(body);
     start_cooldown(*ctx.entity(partner));
     ctx.record(TraceKind::cat_status, contracts::block_of(body.position), body.id.value, 18);
     const auto id = ctx.spawn_entity(kitten);
     record_spawn(ctx, id, kitten);
+    if (cause != contracts::PlayerKey{} && ctx.presence_of(cause)) {
+        statistics::award(ctx, ctx.player(cause), "minecraft:animals_bred");
+        auto fact = criteria::about("minecraft:bred_animals", kitten);
+        criteria::parents(fact, body, *ctx.peek_entity(partner));
+        ctx.credit(cause, std::move(fact));
+    }
     if (reward) award_experience(ctx, kitten.position, reward);
     return {};
 }

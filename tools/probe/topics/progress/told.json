@@ -1,0 +1,35 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What a client hears of advancements, recipes and rewards",
+  "families": [
+    "V29"
+  ],
+  "needs": [
+    "client",
+    "ticks"
+  ],
+  "requires": [],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -32,
+      -32,
+      32,
+      80
+    ],
+    "properties": {
+      "difficulty": "normal"
+    }
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "patrol_spawning": false,
+    "trader_spawning": false,
+    "insomnia": false,
+    "random_tick_speed": 0
+  }
+}

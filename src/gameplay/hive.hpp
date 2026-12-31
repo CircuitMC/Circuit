@@ -2,9 +2,14 @@
 #pragma once
 #include <circuit/gameplay/context.hpp>
 #include <functional>
+#include <optional>
+#include <string_view>
 
 namespace circuit::gameplay::detail::hives {
 using Plan = contracts::Result<std::function<void()>>;
+// Smoke of a lit campfire up to five blocks below reaches a cell unless a
+// block stands in its way, other than one right above the fire.
+[[nodiscard]] bool smoked(contracts::BlockPos, const std::function<std::optional<BlockState>(contracts::BlockPos)>&, std::string_view release);
 Plan place(RuleContext&, const contracts::SetBlock&, BlockState, bool*);
 bool enter(RuleContext&, Entity&);
 std::optional<contracts::Vec3> home(RuleContext&, const contracts::wildlife::Bee&);

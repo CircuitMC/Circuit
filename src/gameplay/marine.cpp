@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "criteria.hpp"
 #include "marine.hpp"
 #include <circuit/gameplay/player.hpp>
 #include "cow_breeding.hpp"
@@ -101,6 +102,32 @@ std::optional<Vec3> guide(RuleContext& ctx, Entity& actor) {
     return nearest < 2.5 ? pos : *goal;
 }
 
+// A player who kills what an axolotl hunts, and is within twenty blocks of
+// it, gets a hundred more ticks of regeneration, up to 2400, and loses mining
+// fatigue (probe progress/event_facts).
+void thank_helper(RuleContext& ctx, const Entity& actor) {
+    const auto& prey = actor.mob().victim;
+    if (prey == entity::Uuid{}) return;
+    const auto id = ctx.reserved_actor(prey);
+    const auto* body = id.value ? ctx.peek_entity(id) : nullptr;
+    if (!body || animal::accepts_arrow(*body)) return;
+    const auto killer = body->animal_attacker();
+    if (!killer.player || body->tick_count - static_cast<std::uint32_t>(killer.player_stamp) > 2) return;
+    const auto who = ctx.presence_of(killer.owner);
+    if (!who || who->spectator || !entity_box(actor).inflate(20., 20., 20.).intersects(player::body(who->position))) return;
+    auto& inv = ctx.player(killer.owner);
+    if (!inv.avatar || inv.avatar->living.dead) return;
+    auto& life = inv.avatar->living;
+    const auto regeneration = effects::id("regeneration").value(), fatigue = effects::id("mining_fatigue").value();
+    const auto now = std::ranges::find(life.effects, regeneration, &effects::Effect::id);
+    const auto level = now == life.effects.end() ? effects::Level{0, 0} : now->levels.front();
+    std::erase_if(life.effects, [fatigue](const auto& e) { return e.id == fatigue; });
+    if (level.duration < 0) return;
+    living::give(life, regeneration, {0, std::min(2400, level.duration + 100)});
+    if (level.amplifier) return;
+    ctx.credit(killer.owner, {.trigger = "minecraft:effects_changed", .actors = {criteria::describe(actor, "source")}});
+}
+
 std::optional<Vec3> hunt(RuleContext& ctx, Entity& actor) {
     if (actor.kind == EntityKind::dolphin) return guide(ctx, actor);
     const auto kind = actor.kind;
@@ -125,6 +152,7 @@ std::optional<Vec3> hunt(RuleContext& ctx, Entity& actor) {
         return {};
     }
     const bool search = ((actor.id.value + actor.tick_count) % 10 == 0);
+    if (amphibian) thank_helper(ctx, actor);
     const AimTarget last{{m.victim.high, m.victim.low}, false};
     const auto target = focus::select(ctx, actor, last, frog ? 10. : 8., search);
     if (!target) {

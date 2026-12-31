@@ -93,12 +93,13 @@ Plan stroke(RuleContext& ctx, const contracts::PlayerUse& use, const PlayerInven
         ctx.block_entity(pos)->treasure = record;
     };
     std::optional<trial_rules::Selection> reward;
+    std::string found;
     if (!e.table.empty()) {
         reward = trial_rules::draw(ctx, use.pos, e.table, &*inv.avatar, e.seed);
         if (!reward) return std::unexpected(ErrorCode::unsupported);
         if (!reward->items.empty()) e.item = reward->items.front();
         e.seed = 0;
-        e.table.clear();
+        found = std::exchange(e.table, {});
     }
     if (!e.face) e.face = use.face;
     e.ready = ctx.now() + 10;
@@ -116,9 +117,12 @@ Plan stroke(RuleContext& ctx, const contracts::PlayerUse& use, const PlayerInven
     }
     const auto next = dusted(state, e.dust());
     return [&ctx, sound, pos = use.pos, record = Brushable{std::move(e)}, initialize = !be,
-            reward = std::move(reward), state, next] {
+            reward = std::move(reward), found = std::move(found), player = use.player, state, next] {
         sound();
-        if (reward) reward->commit(ctx);
+        if (reward) {
+            reward->commit(ctx);
+            ctx.credit(player, {.trigger = "minecraft:player_generates_container_loot", .at = pos, .id = found});
+        }
         if (initialize) ctx.create_block_entity(pos, BlockType::other);
         ctx.block_entity(pos)->treasure = record;
         schedule_fall(ctx, pos);

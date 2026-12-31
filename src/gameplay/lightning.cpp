@@ -36,7 +36,7 @@ void discharge(RuleContext& ctx, EntityId id, Vec3 at, contracts::PlayerKey caus
         const auto* body = ctx.peek_entity(target);
         if (!body) continue;
         // A villager is still one for the trigger, though the strike turns it.
-        if (cause != contracts::PlayerKey{}) victims.push_back({.type = entity_kind_name(body->kind), .position = body->position});
+        if (cause != contracts::PlayerKey{}) victims.push_back(criteria::describe(*body));
         if (animal_species(body->kind) || body->kind == EntityKind::endermite || body->undead_family() ||
             body->fish_family() || body->has_ground_body()) {
             strike_creature(ctx, target, id);

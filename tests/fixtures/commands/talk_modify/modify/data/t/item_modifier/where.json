@@ -1,0 +1,1 @@
+[{"function": "minecraft:set_custom_data", "tag": "{near:1b}", "conditions": [{"condition": "minecraft:location_check", "predicate": {"position": {"x": {"min": 90}}}}]}, {"function": "minecraft:set_custom_data", "tag": "{thisplayer:1b}", "conditions": [{"condition": "minecraft:entity_properties", "entity": "this", "predicate": {"type": "minecraft:player"}}]}]

@@ -1,0 +1,97 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What `debug` answers when it starts, stops and traces a function",
+  "families": [
+    "V30",
+    "V31"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "defaults": {
+    "packs": {
+      "trace": {
+        "function:t/three.mcfunction": "say one\nsetblock 0 -60 0 stone\nsetblock 0 -60 0 stone\n",
+        "function:t/empty.mcfunction": "# nothing\n",
+        "function:t/back.mcfunction": "say before\nreturn 7\nsay never\n",
+        "function:t/fail.mcfunction": "return fail\n",
+        "function:t/outer.mcfunction": "say outer\nfunction t:three\nexecute if entity @e[type=pig] run function t:three\n",
+        "function:t/macro.mcfunction": "$say $(word)\n",
+        "function:t/debugs.mcfunction": "debug function t:three\n",
+        "function_tag:t/many.json": {
+          "values": [
+            "t:three",
+            "t:back"
+          ]
+        },
+        "function_tag:t/none.json": {
+          "values": []
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "start and stop",
+      "lines": [
+        "> debug stop",
+        "> debug start",
+        "> debug start",
+        ". 40",
+        ": debug stop",
+        "> debug stop",
+        "> debug",
+        "> debug nope"
+      ]
+    },
+    {
+      "name": "functions",
+      "lines": [
+        ": debug function t:three",
+        ": debug function t:empty",
+        ": debug function t:back",
+        ": debug function t:fail",
+        ": debug function t:outer",
+        ": debug function t:macro",
+        ": debug function t:nope",
+        ": debug function #t:many",
+        ": debug function #t:none",
+        ": debug function #t:nope",
+        ": debug function t:debugs",
+        ": function t:debugs",
+        "> debug function t:three",
+        "> debug function t:back",
+        "> debug function t:nope"
+      ]
+    },
+    {
+      "name": "functions inside execute",
+      "lines": [
+        ": execute as @s run debug function t:three",
+        ": execute if entity @s run debug function t:three",
+        ": execute if entity @e[type=pig] run debug function t:three",
+        ": execute store result score r zR run debug function t:back",
+        ": scoreboard players get r zR",
+        ": return run debug function t:three"
+      ]
+    }
+  ]
+}

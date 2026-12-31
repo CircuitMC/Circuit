@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "criteria.hpp"
 #include "mount.hpp"
 #include "boat.hpp"
 #include "statistics.hpp"
@@ -280,8 +281,7 @@ void advance(RuleContext& ctx, Entity& body) {
         h.owner = a.riders[0];
         h.tame = true;
         status(ctx, body, 7);
-        ctx.credit(h.owner, {.trigger = "minecraft:tame_animal", .type = entity_kind_name(body.kind),
-                             .at = block_of(body.position), .target = body.position});
+        ctx.credit(h.owner, criteria::about("minecraft:tame_animal", body));
     } else {
         h.temper = static_cast<std::uint8_t>(std::min(100, h.temper + 5));
         release(ctx, body);

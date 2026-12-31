@@ -11,6 +11,8 @@
 #include <circuit/gameplay/jukebox.hpp>
 #include <circuit/gameplay/sign.hpp>
 #include <algorithm>
+#include <array>
+#include <span>
 
 namespace circuit::gameplay {
 
@@ -42,6 +44,7 @@ bool young(const Entity& e) {
     if (animal_species(e.kind)) return e.animal().timers.age < 0;
     if (e.zombie_family()) return e.zombie().baby;
     if (e.kind == EntityKind::villager) return e.resident().age < 0;
+    if (e.kind == EntityKind::cat) return e.mob().cat().profile.age < 0;
     return equipped_kind(e.kind) && young_equipped(e);
 }
 
@@ -63,7 +66,104 @@ bool answers(BlockState s) {
            jukebox_record(s).value_or(false);
 }
 
+// The variants the conditions name. Wolves and frogs keep the order of
+// their saved numbers.
+std::string_view variant(const Entity& e) {
+    constexpr std::array<std::string_view, 9> coats{"minecraft:ashen", "minecraft:black", "minecraft:chestnut", "minecraft:pale",
+        "minecraft:rusty", "minecraft:snowy", "minecraft:spotted", "minecraft:striped", "minecraft:woods"};
+    constexpr std::array<std::string_view, 3> frogs{"minecraft:cold", "minecraft:temperate", "minecraft:warm"};
+    if (e.kind == EntityKind::cat) return contracts::cat_variants[std::to_underlying(e.mob().cat().profile.variant)];
+    if (e.kind == EntityKind::wolf) {
+        const auto& wolf = contracts::wildlife::as<contracts::wildlife::Wolf>(e.mob().equipped().profile);
+        return wolf.variant < coats.size() ? coats[wolf.variant] : std::string_view{};
+    }
+    if (e.kind == EntityKind::frog) {
+        const auto& frog = contracts::wildlife::as<contracts::wildlife::Frog>(e.mob().equipped().profile);
+        return frog.variant < frogs.size() ? frogs[frog.variant] : std::string_view{};
+    }
+    return {};
+}
+
+std::optional<Criterion::Gear> gear(const Entity& e) {
+    std::span<const ItemStack> worn;
+    if (e.undead_family()) worn = e.undead().loadout.get().equipment;
+    else if (equipped_kind(e.kind)) worn = e.mob().equipped().profile.gear;
+    else return {};
+    Criterion::Gear out;
+    for (std::size_t i = 0; i < worn.size(); ++i)
+        if (!worn[i].empty()) out.emplace_back(contracts::gear_names[i], worn[i]);
+    return out;
+}
+
 } // namespace
+
+Criterion::Actor describe(const Entity& e, std::string_view role) {
+    return {.role = role, .type = entity_kind_name(e.kind), .variant = variant(e), .position = e.position,
+            .baby = young(e), .gear = gear(e)};
+}
+
+void name(Criterion& fact, const Entity& e) {
+    fact.type = entity_kind_name(e.kind);
+    fact.variant = variant(e);
+    fact.at = contracts::block_of(e.position);
+    fact.target = e.position;
+    fact.baby = young(e);
+    fact.gear = gear(e);
+}
+
+Criterion about(std::string_view trigger, const Entity& e) {
+    Criterion fact{.trigger = trigger};
+    name(fact, e);
+    return fact;
+}
+
+std::optional<std::pair<PlayerKey, bool>> seat(const Entity& e) {
+    const auto of = [](PlayerKey owner, bool sitting) -> std::optional<std::pair<PlayerKey, bool>> {
+        if (owner == PlayerKey{}) return {};
+        return std::pair{owner, sitting};
+    };
+    using namespace contracts::wildlife;
+    if (e.kind == EntityKind::cat) {
+        const auto& cat = e.mob().cat().profile;
+        return of(cat.owner.value_or(PlayerKey{}), cat.sitting);
+    }
+    if (e.kind == EntityKind::wolf) {
+        const auto& wolf = as<Wolf>(e.mob().equipped().profile);
+        return of(wolf.owner, wolf.sitting);
+    }
+    if (e.kind == EntityKind::parrot) {
+        const auto& parrot = as<Parrot>(e.mob().equipped().profile);
+        return of(parrot.owner, parrot.sitting);
+    }
+    return {};
+}
+
+void parents(Criterion& fact, const Entity& parent, const Entity& partner) {
+    fact.actors.push_back(describe(parent, "parent"));
+    fact.actors.push_back(describe(partner, "partner"));
+    // Breeding ends the love of grown animals only.
+    for (auto& who : fact.actors) who.baby = false;
+}
+
+// The bodies of the dead lie for a second, much longer than an arrow flies
+// from one to the next.
+std::vector<Criterion::Actor> shot_down(RuleContext& ctx, const Entity& arrow, Criterion::Actor last, contracts::EntityId id) {
+    std::vector<Criterion::Actor> out;
+    const auto dead = [](const Entity& e) {
+        if (e.has_ground_body()) return e.hostile_mob().health <= 0;
+        if (e.undead_family()) return e.undead().health <= 0;
+        if (e.kind == EntityKind::endermite) return e.endermite().health <= 0;
+        if (e.fish_family()) return e.fish().health <= 0;
+        return e.animal_health() <= 0;
+    };
+    if (arrow.kind == EntityKind::arrow && arrow.arrow().shot)
+        for (const auto earlier : arrow.arrow().shot->pierced) {
+            const auto* body = earlier == id ? nullptr : ctx.peek_entity(earlier);
+            if (body && dead(*body)) out.push_back(describe(*body));
+        }
+    out.push_back(std::move(last));
+    return out;
+}
 
 void worn(RuleContext& ctx, PlayerKey player, const ItemStack& before, const ItemStack& after) {
     const auto most = item_wear::limit(before);
@@ -132,10 +232,9 @@ void crafted(RuleContext& ctx, contracts::BlockPos crafter, std::string_view rec
 void given(RuleContext& ctx, const Entity& item, const Entity& taker) {
     const auto thrower = item.item_thrower();
     if (!thrower) return;
-    ctx.credit({thrower->high, thrower->low},
-               {.trigger = "minecraft:thrown_item_picked_up_by_entity", .type = entity_kind_name(taker.kind),
-                .at = contracts::block_of(taker.position), .stack = item.item().stack, .target = taker.position,
-                .baby = young(taker)});
+    auto fact = about("minecraft:thrown_item_picked_up_by_entity", taker);
+    fact.stack = item.item().stack;
+    ctx.credit({thrower->high, thrower->low}, std::move(fact));
 }
 
 void received(RuleContext& ctx, const Entity& item, PlayerKey taker) {
@@ -145,10 +244,7 @@ void received(RuleContext& ctx, const Entity& item, PlayerKey taker) {
     if (const auto id = ctx.reserved_actor(*thrower); id.value) {
         const auto* e = ctx.peek_entity(id);
         if (!e) return;
-        fact.type = entity_kind_name(e->kind);
-        fact.at = contracts::block_of(e->position);
-        fact.target = e->position;
-        fact.baby = young(*e);
+        name(fact, *e);
     } else if (const auto who = ctx.presence_of({thrower->high, thrower->low})) {
         fact.type = "minecraft:player";
         fact.at = contracts::block_of(who->position);
@@ -174,7 +270,7 @@ void struck(RuleContext& ctx, const Entity& bolt) {
             for (const auto id : entities_intersecting(ctx, around)) {
                 const auto* e = ctx.peek_entity(id);
                 if (e && id != bolt.id && !hit.intersects(entity_box(*e)))
-                    bystanders->push_back({.type = entity_kind_name(e->kind), .position = e->position, .baby = young(*e)});
+                    bystanders->push_back(describe(*e));
             }
         }
         ctx.credit(who.player, {.trigger = "minecraft:lightning_strike",

@@ -393,6 +393,8 @@ inline void replay(Server& server, const std::string& name) {
         const bool gap = kind == '-' || lines[i].starts_with("%-");
         const auto text = lines[i].substr(2);
         ++i;
+        // A file for the reload that follows. No packs are read again here.
+        if (kind == '$') continue;
         if (std::string_view("->~*@^").contains(kind)) ++ordinal; // names the command in a report
         std::vector<std::string> expected, actual;
         std::string stored, found;

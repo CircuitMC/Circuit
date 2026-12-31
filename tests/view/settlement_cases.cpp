@@ -378,7 +378,7 @@ CIRCUIT_TEST("villagers gossip as on both official servers") {
 
 CIRCUIT_TEST("villagers breed, flee and call golems as on both official servers") {
     for (const auto* release : releases) {
-        Answers a({"a hero is given something within 6600 ticks"});
+        Answers a({});
         struct Pair { std::string_view name; int food, beds; bool child; };
         for (const auto& c : {Pair{"12 food each and a third bed bring a child", 12, 3, true}, Pair{"11 food are too little", 11, 3, false},
                               Pair{"there is no child without a third bed", 12, 2, false}}) {
@@ -418,16 +418,6 @@ CIRCUIT_TEST("villagers breed, flee and call golems as on both official servers"
             for (int i = 0; i < count; ++i) (void)h.villager(17.5 + i, "Brain:{memories:{last_slept:{value:1L}}}");
             const int made = h.until(2600, [&] { return !h.bodies(EntityKind::iron_golem).empty(); });
             a.add(std::format("{} calm villagers {}", count, count == 5 ? "call a golem" : "call none"), (made > 0) == (count == 5), std::format("after {}", made));
-        }
-        if (patient(release)) {
-            Hall h(release, 6000, 0);
-            h.stand({Hall::corner.x + 20.5, double(Hall::corner.y), Hall::corner.z + 2.5});
-            h.fill("19 0 0 19 2 4 stone");
-            h.fill("23 0 0 23 2 4 stone");
-            h.run("effect give @s hero_of_the_village infinite 0");
-            (void)h.villager(22.5);
-            const int gift = h.until(7000, [&] { return !h.bodies(EntityKind::item).empty(); });
-            a.add("a hero is given something within 6600 ticks", gift >= 600 && gift <= 6700, std::format("after {}", gift));
         }
         a.finish();
     }

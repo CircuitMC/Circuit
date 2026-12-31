@@ -28,11 +28,18 @@ bool fence_state(BlockState block) {
     return id && registry::block(*id).name.ends_with("_fence");
 }
 
-bool eligible(EntityKind kind) {
+// Which bodies a hand can tie, young ones and those of other owners alike
+// (tests/fixtures/probes/creatures/leads-*.jsonl).
+bool eligible(const Entity& e) {
     using enum EntityKind;
-    return animal_species(kind) || equine(kind) || kind == boat || kind == cat || kind == allay ||
-           kind == iron_golem || kind == camel || kind == hoglin || kind == zoglin ||
-           kind == strider || kind == happy_ghast;
+    switch (e.kind) {
+    case boat: case allay: case camel: case happy_ghast: case hoglin: case iron_golem: case snow_golem: case strider: case zoglin:
+    case armadillo: case axolotl: case bee: case cat: case dolphin: case fox: case frog: case glow_squid: case goat: case mooshroom:
+    case ocelot: case parrot: case polar_bear: case rabbit: case sniffer: case squid:
+        return true;
+    case wolf: return !wildlife::as<wildlife::Wolf>(e.mob().equipped().profile).anger;
+    default: return animal_species(e.kind) || equine(e.kind);
+    }
 }
 
 bool alive(const Entity& e) {
@@ -202,7 +209,7 @@ std::optional<Plan> tie(RuleContext& ctx, BlockPos p, PlayerKey key, Vec3 feet, 
 
 std::optional<Plan> use(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& target,
                         std::uint8_t slot, const ItemStack& held, bool creative) {
-    if (!eligible(target.kind) || !alive(target) || c.hit_height || !c.inspect_hand ||
+    if (!eligible(target) || !alive(target) || c.hit_height || !c.inspect_hand ||
         ctx.bundle().rules->id != portal_rules) return {};
     const auto id = target.id;
     const auto pos = target.position;

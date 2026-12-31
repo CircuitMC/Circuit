@@ -25,6 +25,10 @@ std::optional<BlockIntersection> first_block(RuleContext&, contracts::Vec3 from,
 // One that flies outside passes freely, also back in.
 std::optional<BlockIntersection> flight_stop(RuleContext&, contracts::Vec3 from, contracts::Vec3 to);
 
+// Whether nothing with a collision box stands between two points: a player
+// sees past grass and water, and not through glass or leaves.
+bool clear_view(contracts::Vec3 from, contracts::Vec3 to, const contracts::VersionBundle&, const std::function<BlockState(BlockPos)>&);
+
 // Share item targeting with the session's per-turn brush input. The
 // observer supplies its committed view, including any frozen edits.
 std::optional<contracts::BlockHit> brush_hit(contracts::Vec3 eye, float yaw, float pitch, double reach,

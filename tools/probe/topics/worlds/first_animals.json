@@ -1,0 +1,28 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Animals of new columns with and without `disable_mob_generation`",
+  "families": [
+    "V27"
+  ],
+  "needs": [
+    "ticks"
+  ],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  }
+}

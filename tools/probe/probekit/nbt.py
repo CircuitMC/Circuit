@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Reads NBT into plain Python values; enough to read what a probe stored."""
+"""Reads NBT into plain Python values and writes what a pack's structure templates need."""
 import gzip
 import struct
 from pathlib import Path
@@ -58,3 +58,31 @@ def parse(data):
 def read(path):
     data = Path(path).read_bytes()
     return parse(gzip.decompress(data) if data[:2] == b"\x1f\x8b" else data)
+
+
+def _written(value):
+    """(tag kind, payload). Whole numbers are ints, other numbers doubles, and booleans bytes."""
+    if isinstance(value, bool):
+        return 1, struct.pack(">b", value)
+    if isinstance(value, int):
+        return 3, struct.pack(">i", value)
+    if isinstance(value, float):
+        return 6, struct.pack(">d", value)
+    if isinstance(value, str):
+        raw = value.encode()
+        return 8, struct.pack(">H", len(raw)) + raw
+    if isinstance(value, list):
+        parts = [_written(item) for item in value]
+        if len({kind for kind, _ in parts}) > 1:
+            raise ValueError("a list of several kinds")
+        return 9, struct.pack(">bi", parts[0][0] if parts else 0, len(parts)) + b"".join(part for _, part in parts)
+    body = b""
+    for name, item in value.items():
+        kind, part = _written(item)
+        body += struct.pack(">b", kind) + _written(name)[1] + part
+    return 10, body + b"\0"
+
+
+def packed(value):
+    """A compressed file with one unnamed compound."""
+    return gzip.compress(b"\x0a\0\0" + _written(value)[1], mtime=0)

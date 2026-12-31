@@ -2,12 +2,16 @@
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
+#include <circuit/gameplay/entity_clock.hpp>
 #include <circuit/gameplay/effects.hpp>
+#include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/item_ids.hpp>
+#include <circuit/gameplay/reward_loot.hpp>
 #include <cstdlib>
 #include <circuit/runtime/strict.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <algorithm>
+#include <cmath>
 #include <format>
 
 namespace circuit::test {
@@ -234,6 +238,98 @@ CIRCUIT_TEST("villagers resume a discounted sale, promotion and both restocks") 
         h.tick({place(desk, blocks::air())});
         require(!h.mind().work && h.mind().profile.data.job == Profession::farmer, "experience kept the profession");
     }
+}
+
+// One table for each name, giving a stack that tells them apart.
+struct GiftTable : RewardTable {
+    std::string name;
+    std::uint8_t count;
+    GiftTable(std::string of, std::uint8_t n) : name(std::move(of)), count(n) {}
+    const std::string& sequence() const noexcept override { return name; }
+    SequenceIdHash sequence_hash() const noexcept override { return {1, count}; }
+    std::optional<std::vector<ItemStack>> roll(const GameData&, RewardRandom& random, const RewardContext&) const override {
+        (void)random.next_int(3);
+        return std::vector<ItemStack>{{items::wheat_seeds, count}};
+    }
+};
+
+CIRCUIT_TEST("a villager that comes back with its column has forgotten the wait for a gift") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        Entity e{EntityKind::villager};
+        e.edit_resident().gift_delay = 400;
+        gameplay::restart_entity_clock(e, **BundleRegistry::select_for_replay(version, portal_rules));
+        require(!e.resident().gift_delay, "the first wait begins again");
+    }
+}
+
+CIRCUIT_TEST("villagers resume the wait for a gift and throw it to the hero they see") {
+    auto game = std::make_shared<GameData>();
+    std::uint8_t made{};
+    for (const auto* name : {"baby", "unemployed", "farmer"}) {
+        const auto id = std::format("minecraft:gameplay/hero_of_the_village/{}_gift", name);
+        game->reward_tables.emplace(id, std::make_shared<const GiftTable>(id, ++made));
+    }
+    struct Who { Profession job; std::int32_t age; int gives; double height; };
+    const auto hero = effects::id("hero_of_the_village").value();
+    for (const auto* version : versions)
+        for (const auto& who : {Who{Profession::farmer, 0, 3, 1.32}, Who{Profession::nitwit, 0, 2, 1.32}, Who{Profession::farmer, -9000, 1, .51}}) {
+            Village h(version);
+            h.options.data = game;
+            h.open(h.strict->dump());
+            SpawnResident giver{.position = {7.5,64.,10.5}};
+            giver.profile.data.job = who.job;
+            giver.profile.data.xp = 5;
+            giver.age = who.age;
+            // A corridor of five cells: the hero stands at its north end, or
+            // out of sight behind that end.
+            constexpr Vec3 within{7.5,64.,6.5}, behind{7.5,64.,3.5};
+            std::vector<CommandBody> corridor{giver, PlayerPresence{customer,within}, PlayerMode{customer,0}};
+            for (int y : {64, 65}) for (int z = 5; z <= 11; ++z) for (int x = 6; x <= 8; ++x)
+                if (x != 7 || z == 5 || z == 11) corridor.push_back(place({x,y,z}, blocks::stone()));
+            h.tick(std::move(corridor));
+            const auto rest = [&](int ticks) { for (int i = 0; i < ticks; ++i) h.tick(); };
+            const auto shorten = [&](std::uint16_t delay) {
+                auto state = h.strict->dump();
+                for (auto& e : state.level(level).entities)
+                    if (e.kind == EntityKind::villager) e.edit_resident().gift_delay = delay;
+                h.open(state);
+            };
+            const auto gifts = [&] {
+                std::vector<Entity> found;
+                for (const auto& e : h.strict->dump().overworld().entities) if (e.kind == EntityKind::item) found.push_back(e);
+                return found;
+            };
+            rest(25);
+            require(!h.mind().gift_delay, "nobody is owed a gift");
+            h.tick({PlayerEffect{customer, hero, 0, -1}});
+            rest(20);
+            require(h.mind().gift_delay == 700 || h.mind().gift_delay == 680, "a hero in sight starts the first wait");
+            shorten(300);
+            h.tick({PlayerEffect{customer, hero, 0, 0}});
+            const auto left = h.mind().gift_delay;
+            rest(45);
+            require(left >= 280 && h.mind().gift_delay == left, "the wait stands still without a hero");
+            shorten(60);
+            h.tick({PlayerPresence{customer,behind}, PlayerEffect{customer, hero, 0, -1}});
+            rest(65);
+            require(h.mind().gift_delay >= 700 && gifts().empty(), "a try without the hero starts another wait");
+            shorten(120);
+            rest(45);
+            require(h.mind().gift_delay == 120 && gifts().empty(), "the wait stands still behind a wall");
+            h.tick({PlayerPresence{customer,within}});
+            for (int i = 0; i < 45 && gifts().empty(); ++i) h.tick();
+            const auto thrown = gifts();
+            require(thrown.size() == 1, "one gift");
+            const auto& gift = thrown.front();
+            const auto giving = h.strict->entity(level, {1}).value();
+            require(gift.item().stack == ItemStack{items::wheat_seeds, static_cast<std::uint8_t>(who.gives)}, "the table follows age and profession");
+            require(gift.item_thrower() == giving.uuid && gift.item().pickup_delay >= 9, "the villager threw it");
+            const Vec3 way{within.x - giving.position.x, 0, within.z - giving.position.z};
+            const auto speed = std::hypot(gift.velocity.x, gift.velocity.z), far = std::hypot(way.x, way.z);
+            require(std::abs(speed - .3) < .02 && (gift.velocity.x * way.x + gift.velocity.z * way.z) > .98 * speed * far &&
+                    std::abs(gift.position.y - 64 - who.height) < .05, "towards the hero from below its eyes");
+            require(h.mind().gift_delay >= 700 && h.mind().gift_delay <= VillageState::longest_gift_delay, "and waits again");
+        }
 }
 
 CIRCUIT_TEST("villagers resume courtship and give the spare bed to the child") {

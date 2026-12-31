@@ -1,0 +1,785 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "`datapack` and `reload` from the chat: answers, order of packs, what a change brings and what a mistake leaves",
+  "families": [
+    "V30",
+    "V31"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      48,
+      48
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "defaults": {
+    "packs": {
+      "one": {
+        "function:t/value.mcfunction": "data modify storage t:events log append value \"value one\"\n",
+        "function:t/loaded.mcfunction": "data modify storage t:events log append value \"load one\"\n",
+        "function:t/only_one.mcfunction": "data modify storage t:events log append value \"only one\"\n",
+        "function_tag:minecraft/load.json": {
+          "values": [
+            "t:loaded",
+            "t:only_one"
+          ]
+        },
+        "loot_table:t/value.json": {
+          "pools": [
+            {
+              "rolls": 1,
+              "entries": [
+                {
+                  "type": "minecraft:item",
+                  "name": "minecraft:apple"
+                }
+              ]
+            }
+          ]
+        },
+        "predicate:t/value.json": {
+          "condition": "minecraft:random_chance",
+          "chance": 1.0
+        },
+        "item_modifier:t/value.json": {
+          "function": "minecraft:set_count",
+          "count": 3
+        },
+        "recipe:t/value.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:dirt",
+            "minecraft:dirt"
+          ],
+          "result": {
+            "id": "minecraft:apple"
+          }
+        },
+        "advancement:t/value.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:impossible"
+            },
+            "b_one": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        }
+      },
+      "two": {
+        "function:t/value.mcfunction": "data modify storage t:events log append value \"value two\"\n",
+        "function:t/loaded.mcfunction": "data modify storage t:events log append value \"load two\"\n",
+        "function:t/only_two.mcfunction": "data modify storage t:events log append value \"only two\"\n",
+        "function_tag:minecraft/load.json": {
+          "values": [
+            "t:loaded",
+            "t:only_two"
+          ]
+        },
+        "loot_table:t/value.json": {
+          "pools": [
+            {
+              "rolls": 1,
+              "entries": [
+                {
+                  "type": "minecraft:item",
+                  "name": "minecraft:bread"
+                }
+              ]
+            }
+          ]
+        },
+        "predicate:t/value.json": {
+          "condition": "minecraft:random_chance",
+          "chance": 0.0
+        },
+        "item_modifier:t/value.json": {
+          "function": "minecraft:set_count",
+          "count": 4
+        },
+        "recipe:t/value.json": {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:dirt",
+            "minecraft:sand"
+          ],
+          "result": {
+            "id": "minecraft:bread"
+          }
+        },
+        "advancement:t/value.json": {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:impossible"
+            },
+            "b_two": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "start",
+      "lines": [
+        "> datapack list",
+        "> datapack list enabled",
+        "> datapack list available",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "> function t:value",
+        "> data get storage t:events log[-1]",
+        "> data remove storage t:events log",
+        "> execute if predicate t:value",
+        "> loot give @s loot t:value",
+        "> item replace entity @s hotbar.0 with stick",
+        "> item modify entity @s hotbar.0 t:value",
+        "> clear @s",
+        "> recipe give @s t:value",
+        "> recipe take @s t:value",
+        "> advancement grant @s only t:value a",
+        "> advancement grant @s only t:value b_one",
+        "> advancement revoke @s only t:value"
+      ]
+    },
+    {
+      "name": "disable",
+      "lines": [
+        "> datapack disable \"file/two\"",
+        ". 3",
+        "> datapack list enabled",
+        "> datapack list available",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "> function t:value",
+        "> data get storage t:events log[-1]",
+        "> data remove storage t:events log",
+        "> execute if predicate t:value",
+        "> loot give @s loot t:value",
+        "> item replace entity @s hotbar.0 with stick",
+        "> item modify entity @s hotbar.0 t:value",
+        "> clear @s",
+        "> recipe give @s t:value",
+        "> recipe take @s t:value",
+        "> advancement grant @s only t:value a",
+        "> advancement grant @s only t:value b_one",
+        "> advancement revoke @s only t:value",
+        "> datapack disable \"file/two\""
+      ]
+    },
+    {
+      "name": "enable",
+      "lines": [
+        "> datapack enable \"file/two\"",
+        ". 3",
+        "> datapack list enabled",
+        "> datapack list available",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "> function t:value",
+        "> data get storage t:events log[-1]",
+        "> data remove storage t:events log",
+        "> execute if predicate t:value",
+        "> loot give @s loot t:value",
+        "> item replace entity @s hotbar.0 with stick",
+        "> item modify entity @s hotbar.0 t:value",
+        "> clear @s",
+        "> recipe give @s t:value",
+        "> recipe take @s t:value",
+        "> advancement grant @s only t:value a",
+        "> advancement grant @s only t:value b_one",
+        "> advancement revoke @s only t:value",
+        "> datapack enable \"file/two\""
+      ]
+    },
+    {
+      "name": "order",
+      "lines": [
+        "~ datapack disable \"file/two\"",
+        ". 2",
+        "> datapack enable \"file/two\" first",
+        ". 2",
+        "> datapack list enabled",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "> function t:value",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "~ datapack disable \"file/two\"",
+        ". 2",
+        "> datapack enable \"file/two\" last",
+        ". 2",
+        "> datapack list enabled",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "> function t:value",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "~ datapack disable \"file/two\"",
+        ". 2",
+        "> datapack enable \"file/two\" before \"file/one\"",
+        ". 2",
+        "> datapack list enabled",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "> function t:value",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "~ datapack disable \"file/two\"",
+        ". 2",
+        "> datapack enable \"file/two\" after \"file/one\"",
+        ". 2",
+        "> datapack list enabled",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "> function t:value",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "~ datapack disable \"file/two\"",
+        ". 2",
+        "> datapack enable \"file/two\" before vanilla",
+        ". 2",
+        "> datapack list enabled",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "> function t:value",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "~ datapack disable \"file/two\"",
+        ". 2",
+        "> datapack enable \"file/two\" after vanilla",
+        ". 2",
+        "> datapack list enabled",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "> function t:value",
+        "> data get storage t:events log",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "refusals",
+      "lines": [
+        "> datapack enable \"file/nope\"",
+        "> datapack disable \"file/nope\"",
+        "> datapack enable vanilla",
+        "~ datapack disable \"file/two\"",
+        ". 2",
+        "> datapack enable \"file/two\" before \"file/nope\"",
+        "> datapack enable \"file/two\" after \"file/two\"",
+        "> datapack enable \"file/two\" before nothing",
+        ": datapack",
+        ": datapack list all",
+        "> datapack enable minecart_improvements",
+        "> datapack disable minecart_improvements",
+        "> datapack enable file/two",
+        "> datapack list"
+      ]
+    },
+    {
+      "name": "without file packs",
+      "lines": [
+        "~ datapack disable \"file/two\"",
+        "> datapack disable \"file/one\"",
+        ". 3",
+        "> datapack list enabled",
+        "> datapack list available",
+        "> function t:value",
+        "> execute if predicate t:value",
+        "> loot give @s loot t:value",
+        "> advancement grant @s only t:value",
+        "> datapack enable \"file/one\"",
+        ". 2",
+        "> datapack enable \"file/two\"",
+        ". 2",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "vanilla away",
+      "lines": [
+        "> datapack disable vanilla",
+        ". 3",
+        "> datapack list",
+        "> loot give @s loot minecraft:chests/igloo_chest",
+        "> recipe give @s minecraft:stick",
+        "> datapack enable vanilla first",
+        ". 3",
+        "> datapack list",
+        "> loot give @s loot minecraft:gameplay/sniffer_digging",
+        "~ clear @s",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "reload",
+      "lines": [
+        "> reload",
+        ". 3",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "> function t:value",
+        "> data get storage t:events log[-1]",
+        "> data remove storage t:events log",
+        "> execute if predicate t:value",
+        "> loot give @s loot t:value",
+        "> item replace entity @s hotbar.0 with stick",
+        "> item modify entity @s hotbar.0 t:value",
+        "> clear @s",
+        "> recipe give @s t:value",
+        "> recipe take @s t:value",
+        "> advancement grant @s only t:value a",
+        "> advancement grant @s only t:value b_one",
+        "> advancement revoke @s only t:value"
+      ]
+    },
+    {
+      "name": "reload with a waiting function",
+      "lines": [
+        "> schedule function t:value 40t",
+        "> reload",
+        ". 60",
+        "> data get storage t:events log",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "load of a function by itself",
+      "lines": [
+        "> function #minecraft:load",
+        "> data get storage t:events log",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "new pack",
+      "lines": [
+        "$ three/pack.mcmeta",
+        {},
+        "$ three/function:t/value.mcfunction",
+        "data modify storage t:events log append value \"value three\"\n",
+        "> datapack list",
+        "> datapack enable \"file/three\"",
+        "> reload",
+        ". 3",
+        "> datapack list enabled",
+        "> datapack list available",
+        "> data remove storage t:events log",
+        "> function t:value",
+        "> data get storage t:events log",
+        "> data remove storage t:events log",
+        "$ three/",
+        null,
+        "> datapack list",
+        "> function t:value",
+        "> reload",
+        ". 3",
+        "> datapack list enabled",
+        "> datapack list available",
+        "> function t:value",
+        "> data get storage t:events log",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "pack found by asking for it",
+      "lines": [
+        "$ four/pack.mcmeta",
+        {},
+        "$ four/function:t/four.mcfunction",
+        "say four\n",
+        "> datapack list",
+        "> datapack enable \"file/four\"",
+        ". 3",
+        "> function t:four",
+        "> datapack disable \"file/four\"",
+        ". 3",
+        "> function t:four",
+        "> reload",
+        ". 3",
+        "> datapack list",
+        "$ four/",
+        null,
+        "> reload",
+        ". 3",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "malformed recipe",
+      "lines": [
+        "$ one/recipe:t/value.json",
+        "{",
+        "> reload",
+        ". 3",
+        "> data get storage t:events log",
+        "> datapack list enabled",
+        "> function t:value",
+        "> recipe give @s t:value",
+        "$ one/recipe:t/value.json",
+        {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:dirt",
+            "minecraft:dirt"
+          ],
+          "result": {
+            "id": "minecraft:apple"
+          }
+        },
+        "> reload",
+        ". 3",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "recipe with an unknown item",
+      "lines": [
+        "$ one/recipe:t/value.json",
+        {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:nope"
+          ],
+          "result": {
+            "id": "minecraft:apple"
+          }
+        },
+        "> reload",
+        ". 3",
+        "> data get storage t:events log",
+        "> datapack list enabled",
+        "> function t:value",
+        "> recipe give @s t:value",
+        "$ one/recipe:t/value.json",
+        {
+          "type": "minecraft:crafting_shapeless",
+          "ingredients": [
+            "minecraft:dirt",
+            "minecraft:dirt"
+          ],
+          "result": {
+            "id": "minecraft:apple"
+          }
+        },
+        "> reload",
+        ". 3",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "malformed loot table",
+      "lines": [
+        "$ one/loot_table:t/value.json",
+        "{",
+        "> reload",
+        ". 3",
+        "> data get storage t:events log",
+        "> datapack list enabled",
+        "> function t:value",
+        "> loot give @s loot t:value",
+        "~ clear @s",
+        "$ one/loot_table:t/value.json",
+        {
+          "pools": [
+            {
+              "rolls": 1,
+              "entries": [
+                {
+                  "type": "minecraft:item",
+                  "name": "minecraft:apple"
+                }
+              ]
+            }
+          ]
+        },
+        "> reload",
+        ". 3",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "malformed predicate",
+      "lines": [
+        "$ one/predicate:t/value.json",
+        "{",
+        "> reload",
+        ". 3",
+        "> data get storage t:events log",
+        "> datapack list enabled",
+        "> function t:value",
+        "> execute if predicate t:value",
+        "$ one/predicate:t/value.json",
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 1.0
+        },
+        "> reload",
+        ". 3",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "predicate of an unknown kind",
+      "lines": [
+        "$ one/predicate:t/value.json",
+        {
+          "condition": "minecraft:nope"
+        },
+        "> reload",
+        ". 3",
+        "> data get storage t:events log",
+        "> datapack list enabled",
+        "> function t:value",
+        "> execute if predicate t:value",
+        "$ one/predicate:t/value.json",
+        {
+          "condition": "minecraft:random_chance",
+          "chance": 1.0
+        },
+        "> reload",
+        ". 3",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "malformed modifier",
+      "lines": [
+        "$ one/item_modifier:t/value.json",
+        "{",
+        "> reload",
+        ". 3",
+        "> data get storage t:events log",
+        "> datapack list enabled",
+        "> function t:value",
+        "~ item replace entity @s hotbar.0 with stick",
+        "> item modify entity @s hotbar.0 t:value",
+        "~ clear @s",
+        "$ one/item_modifier:t/value.json",
+        {
+          "function": "minecraft:set_count",
+          "count": 3
+        },
+        "> reload",
+        ". 3",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "malformed advancement",
+      "lines": [
+        "$ one/advancement:t/value.json",
+        "{",
+        "> reload",
+        ". 3",
+        "> data get storage t:events log",
+        "> datapack list enabled",
+        "> function t:value",
+        "> advancement grant @s only t:value",
+        "$ one/advancement:t/value.json",
+        {
+          "criteria": {
+            "a": {
+              "trigger": "minecraft:impossible"
+            },
+            "b_one": {
+              "trigger": "minecraft:impossible"
+            }
+          }
+        },
+        "> reload",
+        ". 3",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "function with a mistake",
+      "lines": [
+        "$ one/function:t/value.mcfunction",
+        "say a\nnope\n",
+        "> reload",
+        ". 3",
+        "> data get storage t:events log",
+        "> datapack list enabled",
+        "> function t:value",
+        "$ one/function:t/value.mcfunction",
+        "data modify storage t:events log append value \"value one\"\n",
+        "> reload",
+        ". 3",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "missing member of a tag",
+      "lines": [
+        "$ one/function_tag:minecraft/load.json",
+        {
+          "values": [
+            "t:loaded",
+            "t:nope"
+          ]
+        },
+        "> reload",
+        ". 3",
+        "> data get storage t:events log",
+        "> datapack list enabled",
+        "> function t:value",
+        "$ one/function_tag:minecraft/load.json",
+        {
+          "values": [
+            "t:loaded",
+            "t:only_one"
+          ]
+        },
+        "> reload",
+        ". 3",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "missing optional member of a tag",
+      "lines": [
+        "$ one/function_tag:minecraft/load.json",
+        {
+          "values": [
+            "t:loaded",
+            {
+              "id": "t:nope",
+              "required": false
+            }
+          ]
+        },
+        "> reload",
+        ". 3",
+        "> data get storage t:events log",
+        "> datapack list enabled",
+        "> function t:value",
+        "$ one/function_tag:minecraft/load.json",
+        {
+          "values": [
+            "t:loaded",
+            "t:only_one"
+          ]
+        },
+        "> reload",
+        ". 3",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "malformed tag",
+      "lines": [
+        "$ one/function_tag:minecraft/load.json",
+        "{",
+        "> reload",
+        ". 3",
+        "> data get storage t:events log",
+        "> datapack list enabled",
+        "> function t:value",
+        "$ one/function_tag:minecraft/load.json",
+        {
+          "values": [
+            "t:loaded",
+            "t:only_one"
+          ]
+        },
+        "> reload",
+        ". 3",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "missing block in a block tag",
+      "lines": [
+        "$ one/block_tag:t/some.json",
+        {
+          "values": [
+            "minecraft:nope"
+          ]
+        },
+        "> reload",
+        ". 3",
+        "> data get storage t:events log",
+        "> datapack list enabled",
+        "> function t:value",
+        "> execute if block 0 -61 0 #t:some",
+        "$ one/block_tag:t/some.json",
+        null,
+        "> reload",
+        ". 3",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "malformed pack.mcmeta",
+      "lines": [
+        "$ one/pack.mcmeta",
+        "{",
+        "> reload",
+        ". 3",
+        "> data get storage t:events log",
+        "> datapack list enabled",
+        "> function t:value",
+        "$ one/pack.mcmeta",
+        {},
+        "> reload",
+        ". 3",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "another format in pack.mcmeta",
+      "lines": [
+        "$ one/pack.mcmeta",
+        {
+          "pack_format": 4
+        },
+        "> reload",
+        ". 3",
+        "> data get storage t:events log",
+        "> datapack list enabled",
+        "> function t:value",
+        "$ one/pack.mcmeta",
+        {},
+        "> reload",
+        ". 3",
+        "> data remove storage t:events log"
+      ]
+    },
+    {
+      "name": "create",
+      "lines": [
+        "> datapack create demo {text:\"Example\"}",
+        "> datapack create demo \"again\"",
+        "> datapack create Bad_Name \"x\"",
+        "> datapack create \"with space\" \"x\"",
+        "> datapack create plain Example",
+        "> datapack create one \"x\"",
+        "> datapack list",
+        "> datapack enable \"file/demo\"",
+        ". 3",
+        "> datapack list enabled",
+        "> reload",
+        ". 3",
+        "> datapack list"
+      ]
+    }
+  ]
+}

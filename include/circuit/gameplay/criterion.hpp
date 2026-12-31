@@ -13,6 +13,8 @@ namespace circuit::gameplay {
 // prefix until completion of that simulation tick. Nothing here grants a
 // reward directly. The named result and its clock enter the normal log.
 struct Criterion {
+    // What a creature wears and holds, by slot name. A slot not listed is empty.
+    using Gear = std::vector<std::pair<std::string_view, contracts::ItemStack>>;
     // An entity a condition reads by name, besides the one in `type`.
     struct Actor {
         std::string_view role{}; // the condition's field ("villager"); empty for a victim
@@ -21,6 +23,7 @@ struct Criterion {
         std::optional<contracts::Vec3> position{};
         std::optional<bool> baby{};
         std::optional<std::uint16_t> fires{}; // blocks a lightning bolt set on fire
+        std::optional<Gear> gear{};
         bool operator==(const Actor&) const = default;
     };
     struct Start {
@@ -47,12 +50,14 @@ struct Criterion {
     std::vector<contracts::ItemStack> ingredients{};
     std::optional<std::int32_t> value{};
     std::optional<std::uint32_t> block_state{};
+    // An arrow's victims are those it killed so far.
     std::vector<Actor> actors{}, victims{};
     // Creatures of which one has to fit the `bystander` condition.
     std::vector<Actor> bystanders{};
     // Numeric conditions by name ("signal_strength").
     std::vector<std::pair<std::string_view, double>> numbers{};
     std::optional<Start> start{};
+    std::optional<Gear> gear{}; // of the entity in `type`
     bool operator==(const Criterion&) const = default;
 };
 

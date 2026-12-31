@@ -34,6 +34,14 @@
       "question": "Does the client announce with a packet of its own that its world is ready?",
       "manual": "The protocol library lists player_loaded among the packets to the server."
     },
+    "equipment_field": {
+      "question": "Does the data of a creature hold all of its gear in one field, `equipment`?",
+      "manual": "The data of a mob that was summoned with a helmet. Older versions have ArmorItems, HandItems and body_armor_item."
+    },
+    "sheared_equipment_trigger": {
+      "question": "Is there an advancement trigger for gear that shears take off a creature?",
+      "manual": "The trigger player_sheared_equipment in the registry report trigger_type."
+    },
     "tooltip_display_component": {
       "question": "Does the tooltip_display component say which components a tooltip hides?",
       "detect": {"command": "give @a stone[tooltip_display={hide_tooltip:true}]", "accepted": true, "refused": false}
@@ -75,7 +83,7 @@
     "pack_folder": {
       "question": "Folders of a data pack.",
       "manual": "The generated data of the server, or a pack with one function that is then called.",
-      "keys": ["function", "function_tag", "predicate", "loot_table", "item_modifier"]
+      "keys": ["function", "function_tag", "predicate", "loot_table", "item_modifier", "advancement", "recipe", "block_tag", "structure", "worldgen/configured_feature", "worldgen/placed_feature", "worldgen/structure", "worldgen/template_pool"]
     }
   },
   "paths": {

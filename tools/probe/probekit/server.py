@@ -20,7 +20,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-from . import ProbeError, Unsupported
+from . import ProbeError, Unsupported, nbt
 from .client import Client, simple
 from .rcon import Rcon
 
@@ -322,7 +322,7 @@ class CircuitServer(Server):
     kind = "circuit"
     CLOCK = re.compile(r"(tick|time query gametime|seed|save-all|save-on|save-off|stop)\b")
     # Refusals that only say 'not in this tick'.
-    LATER = re.compile(r"Retry after a complete tick|not yet available")
+    LATER = re.compile(r"Retry after a complete tick|not yet available|settled entity source")
 
     def __init__(self, version, work, binary, jar, **options):
         super().__init__(version, work, **options)
@@ -331,6 +331,7 @@ class CircuitServer(Server):
             raise ProbeError(f"Circuit does not serve {version}")
         self.identity = file_hash(self.binary)
         self.operator, self.packs, self.frozen = None, [], False
+        self.patient = False   # whether an answer may come from a later tick than the question
         if not jar:
             raise ProbeError(f"Circuit's answers need the texts in the jar of {version}")
         self.language = language(jar, version)
@@ -383,7 +384,7 @@ class CircuitServer(Server):
                 if self.frozen:
                     # Circuit reads the world only while its clock runs. A scene may take a few ticks longer
                     # to build, but a question must be answered for the tick it was asked in.
-                    if asking:
+                    if asking and not self.patient:
                         break
                     self.raw("tick unfreeze")
                 time.sleep(0.05 * (attempt + 1))
@@ -437,7 +438,8 @@ class CircuitServer(Server):
 
 
 def write_pack(root, name, version, files):
-    """Keys of `files` are '<pack folder>:<namespace>/<path>', with the folder's name from the description."""
+    """Keys of `files` are '<pack folder>:<namespace>/<path>', with the folder's name from the description. What a key that
+    ends in .nbt holds is written as a compressed compound."""
     meta = {"pack": {"pack_format": version.pack_formats["data"], "description": name}}
     for key, content in {"pack.mcmeta": meta, **files}.items():
         if ":" in key:
@@ -446,7 +448,10 @@ def write_pack(root, name, version, files):
             key = f"data/{namespace}/{version.name('pack_folder', folder)}/{path}"
         path = root / key
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
+        if key.endswith(".nbt"):
+            path.write_bytes(nbt.packed(content))
+        else:
+            path.write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
     return root
 
 

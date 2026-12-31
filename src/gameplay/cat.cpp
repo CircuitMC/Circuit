@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "cat.hpp"
+#include "criteria.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/wool.hpp>
@@ -74,6 +75,7 @@ contracts::Result<std::function<void()>> care_for_cat(RuleContext& ctx, contract
     return [&ctx, player, slot, next = std::move(next), status, eat, dye, creative] {
         *ctx.entity(next.id) = next;
         if (status) ctx.record(TraceKind::cat_status, contracts::block_of(next.position), next.id.value, status);
+        if (status == 7) ctx.credit(player, criteria::about("minecraft:tame_animal", next));
         if (eat && !next.mob().silent)
             projectile_sound(ctx, TraceKind::cat_eat, next.id, next.position, 1.f);
         if (creative || (!eat && !dye)) return;

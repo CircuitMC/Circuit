@@ -1,0 +1,760 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "`item modify` from the chat: messages, stored results and slots of players, blocks and creatures",
+  "families": [
+    "V30",
+    "V31"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      48,
+      48
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "defaults": {
+    "packs": {
+      "modify": {
+        "item_modifier:t/five.json": {
+          "function": "minecraft:set_count",
+          "count": 5
+        },
+        "item_modifier:t/zero.json": {
+          "function": "minecraft:set_count",
+          "count": 0
+        },
+        "item_modifier:t/none.json": [],
+        "item_modifier:t/huge.json": {
+          "function": "minecraft:set_count",
+          "count": 999
+        },
+        "item_modifier:t/same.json": {
+          "function": "minecraft:set_custom_data",
+          "tag": "{}"
+        },
+        "item_modifier:t/item.json": {
+          "function": "minecraft:set_item",
+          "item": "minecraft:diamond"
+        },
+        "item_modifier:t/who.json": [
+          {
+            "function": "minecraft:copy_name",
+            "source": "this"
+          },
+          {
+            "function": "minecraft:copy_custom_data",
+            "source": "this",
+            "ops": [
+              {
+                "source": "Pos",
+                "target": "pos",
+                "op": "replace"
+              }
+            ]
+          }
+        ],
+        "item_modifier:t/where.json": [
+          {
+            "function": "minecraft:set_custom_data",
+            "tag": "{near:1b}",
+            "conditions": [
+              {
+                "condition": "minecraft:location_check",
+                "predicate": {
+                  "position": {
+                    "x": {
+                      "min": 90
+                    }
+                  }
+                }
+              }
+            ]
+          },
+          {
+            "function": "minecraft:set_custom_data",
+            "tag": "{thisplayer:1b}",
+            "conditions": [
+              {
+                "condition": "minecraft:entity_properties",
+                "entity": "this",
+                "predicate": {
+                  "type": "minecraft:player"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "scene",
+      "lines": [
+        "~ tp @s 0 -60 0",
+        "~ forceload add 100 0",
+        "~ summon armor_stand 100 -60 0 {Tags:[\"st\"],CustomName:${text:Stand},NoGravity:1b}"
+      ]
+    },
+    {
+      "name": "single entity",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @s weapon.mainhand t:five",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "no change",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 5",
+        "> item modify entity @s weapon.mainhand t:five",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "two entities",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @a weapon.mainhand t:five",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "empty slot, set_count",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @s hotbar.4 t:five",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "empty slot, set_item",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @s hotbar.4 t:item",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "empty slot, copy data",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> execute as alice at @s run item modify entity @s hotbar.4 t:who",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "count zero",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @s weapon.mainhand t:zero",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "count 999",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @s weapon.mainhand t:huge",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "empty modifier",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @s weapon.mainhand t:none",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "no visible change",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @s weapon.mainhand t:same",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "unknown modifier",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @s weapon.mainhand t:nope",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "inline",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @s weapon.mainhand {function:\"set_count\",count:3}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "inline list",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @s weapon.mainhand [{function:\"set_count\",count:3},{function:\"set_lore\",lore:[\"x\"],mode:\"append\"}]",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "inline broken",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @s weapon.mainhand {function:\"nope\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "inline syntax",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @s weapon.mainhand {function:",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot unknown",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @s nope t:five",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot range",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @s hotbar.* t:five",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot not on entity",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @s horse.3 t:five",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "no target",
+      "lines": [
+        "~ kill @e[type=pig]",
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> item modify entity @e[type=pig] weapon.mainhand t:five",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot weapon.offhand",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s weapon.offhand with stick",
+        "> item modify entity @s weapon.offhand {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot armor.head",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s armor.head with stick",
+        "> item modify entity @s armor.head {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot armor.body",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s armor.body with stick",
+        "> item modify entity @s armor.body {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot enderchest.3",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s enderchest.3 with stick",
+        "> item modify entity @s enderchest.3 {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot inventory.3",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s inventory.3 with stick",
+        "> item modify entity @s inventory.3 {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot container.40",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s container.40 with stick",
+        "> item modify entity @s container.40 {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot container.41",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s container.41 with stick",
+        "> item modify entity @s container.41 {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot player.cursor",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s player.cursor with stick",
+        "> item modify entity @s player.cursor {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot player.crafting.0",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s player.crafting.0 with stick",
+        "> item modify entity @s player.crafting.0 {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot player.crafting.4",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s player.crafting.4 with stick",
+        "> item modify entity @s player.crafting.4 {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot container.0",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s container.0 with stick",
+        "> item modify entity @s container.0 {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot hotbar.0",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s hotbar.0 with stick",
+        "> item modify entity @s hotbar.0 {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot weapon",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s weapon with stick",
+        "> item modify entity @s weapon {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot contents",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s contents with stick",
+        "> item modify entity @s contents {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot saddle",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s saddle with stick",
+        "> item modify entity @s saddle {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "slot mob.inventory.0",
+      "lines": [
+        "~ clear @s",
+        "> item replace entity @s mob.inventory.0 with stick",
+        "> item modify entity @s mob.inventory.0 {function:\"set_item\",item:\"minecraft:diamond\"}",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "block chest",
+      "lines": [
+        "~ setblock 3 -60 3 air",
+        "~ setblock 3 -60 3 chest{Items:[{Slot:0b,id:\"dirt\",count:1}]}",
+        "> item modify block 3 -60 3 container.0 t:five",
+        "> data get block 3 -60 3"
+      ]
+    },
+    {
+      "name": "block chest empty slot",
+      "lines": [
+        "~ setblock 3 -60 3 air",
+        "~ setblock 3 -60 3 chest{Items:[{Slot:0b,id:\"dirt\",count:1}]}",
+        "> item modify block 3 -60 3 container.5 t:five",
+        "> data get block 3 -60 3"
+      ]
+    },
+    {
+      "name": "block chest slot 27",
+      "lines": [
+        "~ setblock 3 -60 3 air",
+        "~ setblock 3 -60 3 chest{Items:[{Slot:0b,id:\"dirt\",count:1}]}",
+        "> item modify block 3 -60 3 container.27 t:five"
+      ]
+    },
+    {
+      "name": "block weapon slot",
+      "lines": [
+        "~ setblock 3 -60 3 air",
+        "~ setblock 3 -60 3 chest{Items:[{Slot:0b,id:\"dirt\",count:1}]}",
+        "> item modify block 3 -60 3 weapon.mainhand t:five"
+      ]
+    },
+    {
+      "name": "block not container",
+      "lines": [
+        "> item modify block 3 -61 3 container.0 t:five"
+      ]
+    },
+    {
+      "name": "block unloaded",
+      "lines": [
+        "> item modify block 30000 -61 3 container.0 t:five"
+      ]
+    },
+    {
+      "name": "block furnace",
+      "lines": [
+        "~ setblock 4 -60 3 air",
+        "~ setblock 4 -60 3 furnace{Items:[{Slot:1b,id:\"coal\",count:1}]}",
+        "> item modify block 4 -60 3 container.1 t:item",
+        "> data get block 4 -60 3"
+      ]
+    },
+    {
+      "name": "chiseled bookshelf",
+      "lines": [
+        "~ setblock 5 -60 3 air",
+        "~ setblock 5 -60 3 chiseled_bookshelf{Items:[{Slot:1b,id:\"book\",count:1}]}",
+        "> item modify block 5 -60 3 container.1 t:item",
+        "> data get block 5 -60 3"
+      ]
+    },
+    {
+      "name": "this_entity is",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> execute as @e[tag=st] at @s run item modify entity @s weapon.mainhand t:who",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "origin is",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> execute as @e[tag=st] at @s run item modify entity @s weapon.mainhand t:where",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "origin self",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> execute as alice at @s run item modify entity @s weapon.mainhand t:where",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "from the console, who",
+      "lines": [
+        "~ clear @s",
+        "~ give alice stick",
+        "> item modify entity @s hotbar.0 t:who",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "from the console, where",
+      "lines": [
+        "~ clear @s",
+        "~ give alice stick",
+        "> item modify entity @s hotbar.0 t:where",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "store one",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> execute store result score res r store success score suc r run item modify entity @s weapon.mainhand t:five",
+        "> scoreboard players get res r",
+        "> scoreboard players get suc r"
+      ]
+    },
+    {
+      "name": "store two",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> execute store result score res r store success score suc r run item modify entity @a weapon.mainhand t:five",
+        "> scoreboard players get res r",
+        "> scoreboard players get suc r"
+      ]
+    },
+    {
+      "name": "store same",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> execute store result score res r store success score suc r run item modify entity @s weapon.mainhand t:none",
+        "> scoreboard players get res r",
+        "> scoreboard players get suc r"
+      ]
+    },
+    {
+      "name": "store fail",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with stick 2",
+        "> execute store result score res r store success score suc r run item modify entity @s horse.3 t:five",
+        "> scoreboard players get res r",
+        "> scoreboard players get suc r"
+      ]
+    },
+    {
+      "name": "store block",
+      "lines": [
+        "~ setblock 3 -60 3 air",
+        "~ setblock 3 -60 3 chest{Items:[{Slot:0b,id:\"dirt\",count:1}]}",
+        "> execute store result score res r store success score suc r run item modify block 3 -60 3 container.0 t:five",
+        "> scoreboard players get res r",
+        "> scoreboard players get suc r"
+      ]
+    },
+    {
+      "name": "holder pig weapon.mainhand",
+      "lines": [
+        "~ kill @e[tag=holder]",
+        "~ kill @e[tag=holder]",
+        "~ summon pig 10 -60 10 {NoAI:1b,Tags:[\"holder\"]}",
+        "> item modify entity @e[tag=holder] weapon.mainhand t:item",
+        "> execute if items entity @e[tag=holder] weapon.mainhand diamond",
+        "> execute if items entity @e[tag=holder] weapon.mainhand *"
+      ]
+    },
+    {
+      "name": "holder pig container.0",
+      "lines": [
+        "~ kill @e[tag=holder]",
+        "~ kill @e[tag=holder]",
+        "~ summon pig 10 -60 10 {NoAI:1b,Tags:[\"holder\"]}",
+        "> item modify entity @e[tag=holder] container.0 t:item",
+        "> execute if items entity @e[tag=holder] container.0 diamond",
+        "> execute if items entity @e[tag=holder] container.0 *"
+      ]
+    },
+    {
+      "name": "holder horse armor.body",
+      "lines": [
+        "~ kill @e[tag=holder]",
+        "~ kill @e[tag=holder]",
+        "~ summon horse 10 -60 10 {NoAI:1b,Tame:1b,Tags:[\"holder\"]}",
+        "> item modify entity @e[tag=holder] armor.body t:item",
+        "> execute if items entity @e[tag=holder] armor.body diamond",
+        "> execute if items entity @e[tag=holder] armor.body *"
+      ]
+    },
+    {
+      "name": "holder horse horse.saddle",
+      "lines": [
+        "~ kill @e[tag=holder]",
+        "~ kill @e[tag=holder]",
+        "~ summon horse 10 -60 10 {NoAI:1b,Tame:1b,Tags:[\"holder\"]}",
+        "> item modify entity @e[tag=holder] horse.saddle t:item",
+        "> execute if items entity @e[tag=holder] horse.saddle diamond",
+        "> execute if items entity @e[tag=holder] horse.saddle *"
+      ]
+    },
+    {
+      "name": "holder horse saddle",
+      "lines": [
+        "~ kill @e[tag=holder]",
+        "~ kill @e[tag=holder]",
+        "~ summon horse 10 -60 10 {NoAI:1b,Tame:1b,Tags:[\"holder\"]}",
+        "> item modify entity @e[tag=holder] saddle t:item",
+        "> execute if items entity @e[tag=holder] saddle diamond",
+        "> execute if items entity @e[tag=holder] saddle *"
+      ]
+    },
+    {
+      "name": "holder horse horse.0",
+      "lines": [
+        "~ kill @e[tag=holder]",
+        "~ kill @e[tag=holder]",
+        "~ summon horse 10 -60 10 {NoAI:1b,Tame:1b,Tags:[\"holder\"]}",
+        "> item modify entity @e[tag=holder] horse.0 t:item",
+        "> execute if items entity @e[tag=holder] horse.0 diamond",
+        "> execute if items entity @e[tag=holder] horse.0 *"
+      ]
+    },
+    {
+      "name": "holder item_frame container.0",
+      "lines": [
+        "~ kill @e[tag=holder]",
+        "~ kill @e[tag=holder]",
+        "~ summon item_frame 10 -60 10 {Facing:1b,Item:{id:\"stick\",count:1},Tags:[\"holder\"]}",
+        "> item modify entity @e[tag=holder] container.0 t:item",
+        "> execute if items entity @e[tag=holder] container.0 diamond",
+        "> execute if items entity @e[tag=holder] container.0 *"
+      ]
+    },
+    {
+      "name": "holder item_frame contents",
+      "lines": [
+        "~ kill @e[tag=holder]",
+        "~ kill @e[tag=holder]",
+        "~ summon item_frame 10 -60 10 {Facing:1b,Item:{id:\"stick\",count:1},Tags:[\"holder\"]}",
+        "> item modify entity @e[tag=holder] contents t:item",
+        "> execute if items entity @e[tag=holder] contents diamond",
+        "> execute if items entity @e[tag=holder] contents *"
+      ]
+    },
+    {
+      "name": "holder villager villager.0",
+      "lines": [
+        "~ kill @e[tag=holder]",
+        "~ kill @e[tag=holder]",
+        "~ summon villager 10 -60 10 {NoAI:1b,Inventory:[{id:\"bread\",count:2}],Tags:[\"holder\"]}",
+        "> item modify entity @e[tag=holder] villager.0 t:item",
+        "> execute if items entity @e[tag=holder] villager.0 diamond",
+        "> execute if items entity @e[tag=holder] villager.0 *"
+      ]
+    },
+    {
+      "name": "holder item container.0",
+      "lines": [
+        "~ kill @e[tag=holder]",
+        "~ kill @e[tag=holder]",
+        "~ summon item 10 -60 10 {Item:{id:\"stick\",count:1},PickupDelay:32767,Tags:[\"holder\"]}",
+        "> item modify entity @e[tag=holder] container.0 t:item",
+        "> execute if items entity @e[tag=holder] container.0 diamond",
+        "> execute if items entity @e[tag=holder] container.0 *"
+      ]
+    },
+    {
+      "name": "holder item contents",
+      "lines": [
+        "~ kill @e[tag=holder]",
+        "~ kill @e[tag=holder]",
+        "~ summon item 10 -60 10 {Item:{id:\"stick\",count:1},PickupDelay:32767,Tags:[\"holder\"]}",
+        "> item modify entity @e[tag=holder] contents t:item",
+        "> execute if items entity @e[tag=holder] contents diamond",
+        "> execute if items entity @e[tag=holder] contents *"
+      ]
+    },
+    {
+      "name": "holder chest_minecart container.0",
+      "lines": [
+        "~ kill @e[tag=holder]",
+        "~ kill @e[tag=holder]",
+        "~ summon chest_minecart 10 -60 10 {Items:[{Slot:0b,id:\"dirt\",count:1}],Tags:[\"holder\"]}",
+        "> item modify entity @e[tag=holder] container.0 t:item",
+        "> execute if items entity @e[tag=holder] container.0 diamond",
+        "> execute if items entity @e[tag=holder] container.0 *"
+      ]
+    },
+    {
+      "name": "holder allay weapon.mainhand",
+      "lines": [
+        "~ kill @e[tag=holder]",
+        "~ kill @e[tag=holder]",
+        "~ summon allay 10 -60 10 {NoAI:1b,Inventory:[{id:\"bread\",count:2}],Tags:[\"holder\"]}",
+        "> item modify entity @e[tag=holder] weapon.mainhand t:item",
+        "> execute if items entity @e[tag=holder] weapon.mainhand diamond",
+        "> execute if items entity @e[tag=holder] weapon.mainhand *"
+      ]
+    },
+    {
+      "name": "two mobs",
+      "lines": [
+        "~ summon husk 5 -60 9 {NoAI:1b,Tags:[\"m\"]}",
+        "~ summon husk 7 -60 9 {NoAI:1b,Tags:[\"m\"]}",
+        "~ item replace entity @e[tag=m] weapon.mainhand with stick 2",
+        "> item modify entity @e[tag=m] weapon.mainhand t:five",
+        "> data get entity @e[tag=m,limit=1] HandItems",
+        "> item modify entity @e[tag=m] weapon.offhand t:five",
+        "> item modify entity @e[tag=m] weapon.mainhand t:zero",
+        "> item modify entity @e[tag=m] weapon.mainhand t:five",
+        "> item modify entity @e[tag=m] hotbar.0 t:five",
+        "> item modify entity @e[tag=m] inventory.0 t:item",
+        "~ kill @e[tag=m]"
+      ]
+    },
+    {
+      "name": "random draws",
+      "lines": [
+        "~ item replace entity @s hotbar.0 with stick 64",
+        "~ random reset * 5",
+        "> item modify entity @s hotbar.0 [{function:\"set_count\",count:{type:\"uniform\",min:1,max:5}}]",
+        "> random value 1..1000000",
+        "~ random reset * 5",
+        "> random value 1..1000000"
+      ]
+    }
+  ]
+}
