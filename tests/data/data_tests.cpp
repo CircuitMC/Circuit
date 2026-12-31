@@ -926,6 +926,29 @@ int main() {
         require(!invalid && invalid.error().contains("invalid built-in pack name"), "refuse paths before reading the jar");
     });
 
+    suite.run("tag diagnostics distinguish external files named after built-in packs", [] {
+        TempDir dir;
+        const auto vanilla = dir.path / "vanilla", trade = dir.path / "trade_rebalance";
+        for (const auto& root : {vanilla, trade}) write(root / "pack.mcmeta", meta(81));
+        write(vanilla / "data/test/tags/block/bad.json", "{");
+        write(trade / "data/test/tags/block/missing.json", R"({"values":["#test:absent"]})");
+        const auto check = [](const data::DataPacks& packs) {
+            require(std::ranges::any_of(packs.notes(), [](const auto& line) {
+                return line.starts_with("Couldn't read tag list test:bad in data pack file/vanilla:");
+            }), "malformed file names its external pack");
+            require(std::ranges::any_of(packs.notes(), [](const auto& line) {
+                return line.contains("#test:absent (from file/trade_rebalance)");
+            }), "missing reference names its external pack");
+        };
+        const auto ordinary = data::DataPacks::load(bundle(), {{}, {vanilla, trade}}, lookup).value();
+        require(!ordinary.has_vanilla() && ordinary.builtin_experiment().empty(), "external names enable no features");
+        check(ordinary);
+        if (const auto* jar = circuit::test::official_jar("CIRCUIT_VANILLA_JAR_1_21_8")) {
+            const auto all = [](std::string_view, std::string_view) -> std::optional<bool> { return true; };
+            check(data::DataPacks::load(bundle(), {jar, {vanilla, trade}}, all, "trade_rebalance").value());
+        }
+    });
+
     suite.run("built-in experiments isolate each release and preserve pack precedence", [] {
         for (const auto& [id, variable] : {std::pair{"java-1.21.8", "CIRCUIT_VANILLA_JAR_1_21_8"}, std::pair{"java-1.21.4", "CIRCUIT_VANILLA_JAR_1_21_4"}}) {
             const char* jar = circuit::test::official_jar(variable);
