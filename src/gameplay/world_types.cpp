@@ -1590,6 +1590,7 @@ void add_village(Hasher& h, const VillageState& v) {
     if (v.released_work) h.add(0x202u);
     if (v.returning_home) h.add(0x203u);
     if (v.skipped_jobs) { h.add(0x204u); h.add(v.skipped_jobs); }
+    if (v.gift_delay) { h.add(0x205u); h.add(v.gift_delay); }
 }
 } // namespace
 

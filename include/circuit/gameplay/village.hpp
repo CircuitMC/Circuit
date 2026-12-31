@@ -33,6 +33,11 @@ struct VillageState {
     // A failed search resumes after the jobs already tried. A remembered
     // workstation can outlive its reservation when the block is replaced.
     std::uint8_t skipped_jobs{};
+    // Ticks until the villager gives up its next gift to a hero of the
+    // village. All but those of the try pass only while a hero is seen; zero
+    // before the first meeting.
+    static constexpr std::uint16_t gift_attempt = 100, longest_gift_delay = 6600 + gift_attempt;
+    std::uint16_t gift_delay{};
     bool released_work{}, returning_home{};
     std::uint8_t food{}, restocks{}, promotion{}, refusal{}, restored_hurt{};
     bool can_pick_up{}, speed_attribute{}, cooled{}, sleeping{}, empty_offers{}, empty_gossips{};

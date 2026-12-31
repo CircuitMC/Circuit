@@ -7,6 +7,8 @@
 #include "village_site.hpp"
 #include "raid.hpp"
 #include "village_trade.hpp"
+#include "gifts.hpp"
+#include "trial_rules.hpp"
 #include "ground_walk.hpp"
 #include "player_spawn.hpp"
 #include "internal.hpp"
@@ -15,6 +17,7 @@
 #include <circuit/gameplay/player.hpp>
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -452,6 +455,82 @@ std::optional<Vec3> danger(RuleContext& ctx, Entity& e) {
     return Vec3{pos.x + x*8/n, pos.y, pos.z + z*8/n};
 }
 
+// Where the nearest player in sight stands, if that one is a hero of the
+// village. A nearer player without the effect keeps a farther hero from a
+// gift (probe villages/hero_breaks).
+std::optional<Vec3> hero_in_sight(RuleContext& ctx, const Entity& e) {
+    static const auto effect = effects::id("hero_of_the_village").value();
+    std::optional<Vec3> best;
+    double range = 256.;
+    for (const auto& p : ctx.presences()) {
+        const auto d = distance2(e.position, p.position);
+        if (p.spectator || d >= range) continue;
+        const auto* inv = ctx.peek_player(p.player);
+        if (!inv || !inv->avatar || inv->avatar->living.dead) continue;
+        const auto eye = entity_eye_height(e).value_or(1.62f);
+        const auto pose = ctx.player_pose(p.player);
+        const double height = pose == 3 ? .4 : pose == 5 ? 1.27 : 1.62;
+        if (first_block(ctx, {e.position.x, e.position.y + eye, e.position.z},
+                        {p.position.x, p.position.y + height, p.position.z}, RayPurpose::item)) continue;
+        range = d;
+        best = living::amplifier(inv->avatar->living, effect) ? std::optional{p.position} : std::nullopt;
+    }
+    return best;
+}
+
+std::string gift_table(const VillageState& v) {
+    const auto job = v.profile.data.job;
+    const auto name = v.age < 0 ? "baby" : job == Job::none || job == Job::nitwit ? "unemployed" : professions[std::to_underlying(job)];
+    return std::format("minecraft:gameplay/hero_of_the_village/{}_gift", name);
+}
+
+struct Thanks {
+    bool waits{};
+    std::optional<Vec3> way{};
+};
+
+// Gifts to a hero of the village (probes villages/hero_gifts and
+// villages/hero_breaks). The wait passes only while a hero is seen. Its last
+// 100 ticks are the try: the villager comes within five blocks and, from the
+// 20th tick on, throws what its table gives, aimed at the hero's feet from .3
+// below its own eyes. A try that fails starts another wait.
+Thanks thank(RuleContext& ctx, Entity& e) {
+    auto& v = e.edit_resident();
+    constexpr std::uint16_t wait = 600, step = 20, attempt = VillageState::gift_attempt;
+    const auto again = [&] {
+        auto random = own_random(e);
+        v.gift_delay = static_cast<std::uint16_t>(wait + attempt + random.next_int(6001));
+        keep_random(e, random);
+    };
+    if (v.gift_delay == 0 || v.gift_delay > attempt) {
+        if ((e.tick_count + e.id.value) % step || !hero_in_sight(ctx, e)) return {};
+        v.gift_delay = v.gift_delay ? std::max<std::uint16_t>(attempt, v.gift_delay - step) : wait + attempt;
+        return {};
+    }
+    if (v.gift_delay == 1) {
+        again();
+        return {};
+    }
+    --v.gift_delay;
+    const auto hero = hero_in_sight(ctx, e);
+    if (!hero) return {};
+    const auto from = block_of(e.position), to = block_of(*hero);
+    const auto x = to.x - from.x, y = to.y - from.y, z = to.z - from.z;
+    if (x * x + y * y + z * z >= 25) return {.way = hero};
+    if (v.gift_delay > attempt - step) return {.waits = true};
+    auto reward = trial_rules::draw(ctx, from, gift_table(v));
+    if (reward && !ctx.can_spawn_linked(static_cast<unsigned>(reward->items.size()))) return {.waits = true};
+    again();
+    if (!reward) return {};
+    reward->commit(ctx);
+    const Vec3 way{hero->x - e.position.x, hero->y - e.position.y, hero->z - e.position.z};
+    const auto length = std::sqrt(way.x * way.x + way.y * way.y + way.z * way.z);
+    const auto speed = length < 1e-4 ? 0. : .3 / length;
+    for (const auto& stack : reward->items)
+        gifts::drop(ctx, e, stack, {way.x * speed, way.y * speed, way.z * speed});
+    return {.waits = true};
+}
+
 std::optional<Vec3> socialize(RuleContext& ctx, Entity& e, std::int64_t now) {
     auto& v = e.edit_resident();
     if (v.age || e.tick_count == 0) {
@@ -625,6 +704,9 @@ std::optional<Vec3> turn(RuleContext& ctx, Entity& e) {
         return {};
     }
     if (!resting) {
+        const auto gift = thank(ctx, e);
+        if (gift.waits) m.activity.search_delay = 1;
+        if (gift.waits || gift.way) return gift.way;
         const auto peer = socialize(ctx, e, now);
         if (peer || m.activity.search_delay) return peer;
     }
