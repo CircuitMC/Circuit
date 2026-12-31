@@ -70,7 +70,9 @@ def run(context):
             str(int(m.group(1 + number)) + corner[number]) for number in range(3)) + "]", data)
 
     def strong(data):
-        if "Invulnerable" in data or "Health:" in data:
+        """The file has invulnerable targets. No creature hunts those, so the targets get the health they once had."""
+        data = re.sub(r"Invulnerable:1b,?", "", data)
+        if "Health:" in data:
             return data
         return data[:-1] + ("," if len(data) > 2 else "") + 'attributes:[{id:"minecraft:max_health",base:1024}],Health:1024f}'
 
