@@ -293,11 +293,14 @@ CIRCUIT_TEST("whoever kills an axolotl's prey nearby gets regeneration and loses
             return found;
         };
         const auto left = [&](std::string_view effect) {
-            const auto& list = p.t.h->engine->player(player)->avatar->living.effects;
+            const auto inventory = p.t.h->engine->player(player);
+            require(inventory && inventory->avatar, "the helper has an avatar");
+            const auto& list = inventory->avatar->living.effects;
             const auto at = std::ranges::find(list, *gameplay::effects::id(effect), &gameplay::effects::Effect::id);
             return at == list.end() ? 0 : at->levels.front().duration;
         };
         require(thanks(12, "minecraft:mining_fatigue 100 1"), "twelve blocks away");
+        require(left("regeneration") > 0, "the axolotl gave the helper regeneration");
         require(!left("mining_fatigue"), "mining fatigue ends");
         require(!thanks(24, ""), "twenty-four blocks away");
         require(!left("regeneration"), "no regeneration from afar");
