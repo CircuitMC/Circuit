@@ -770,6 +770,7 @@ constexpr Row rows[] = {
     {"skeleton_skull", 0, "block.stone.place", 1.F, 0.8F, "", ""},
     {"slime_block", 0, "block.slime_block.place", 1.F, 0.8F, "", ""},
     {"small_amethyst_bud", 0, "block.small_amethyst_bud.place", 1.F, 0.8F, "", ""},
+    {"small_dripleaf", 0, "block.small_dripleaf.place", 1.F, 0.8F, "", ""},
     {"smithing_table", 0, "block.wood.place", 1.F, 0.8F, "", ""},
     {"smoker", 0, "block.stone.place", 1.F, 0.8F, "", ""},
     {"smooth_basalt", 0, "block.basalt.place", 1.F, 0.8F, "", ""},

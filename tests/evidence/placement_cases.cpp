@@ -122,6 +122,6 @@ void compare(const char* release, std::size_t expected) {
     require(compared == 2 * expected, std::format("{} clicks", compared / 2));
 }
 
-CIRCUIT_TEST("a click with a block item does what the official server does (1.21.8)") { compare("1.21.8", 7000); }
+CIRCUIT_TEST("a click with a block item does what the official server does (1.21.8)") { compare("1.21.8", 8148); }
 CIRCUIT_TEST("a click with a block item does what the official server does (1.21.4)") { compare("1.21.4", 6621); }
 } // namespace

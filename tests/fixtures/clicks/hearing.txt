@@ -12,6 +12,7 @@ scene	9	0 -1 0	up	0 -1 0=end_stone
 scene	10	0 0 -1	south	0 0 -1=jungle_log
 scene	11	0 1 0	down	0 1 0=pale_oak_leaves
 scene	12	0 -1 0	up	0 -1 0=stone;;0 0 0=water
+scene	13	0 -1 0	up	0 -1 0=clay
 put	1.21.8 1.21.4	acacia_button	0	block.wood.place block 1 0.8
 put	1.21.8 1.21.4	acacia_door	0	block.wood.place block 1 0.8
 put	1.21.8 1.21.4	acacia_fence	0	block.wood.place block 1 0.8
@@ -767,6 +768,7 @@ put	1.21.8 1.21.4	shulker_box	0	block.stone.place block 1 0.8
 put	1.21.8 1.21.4	skeleton_skull	0	block.stone.place block 1 0.8
 put	1.21.8 1.21.4	slime_block	0	block.slime_block.place block 1 0.8
 put	1.21.8 1.21.4	small_amethyst_bud	0	block.small_amethyst_bud.place block 1 0.8
+put	1.21.8 1.21.4	small_dripleaf	13	block.small_dripleaf.place block 1 0.8
 put	1.21.8 1.21.4	smithing_table	0	block.wood.place block 1 0.8
 put	1.21.8 1.21.4	smoker	0	block.stone.place block 1 0.8
 put	1.21.8 1.21.4	smooth_basalt	0	block.basalt.place block 1 0.8
