@@ -428,6 +428,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         a.spawn = spawn;
         a.known = std::move(known);
         a.returning = true;
+        a.flying = inventory.profile.flying;
         avatar_hide(p, false, out);
         moved_.insert(p.id);
         client.sprinting = p.sneaking = false;
@@ -436,7 +437,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         client.correction = client.awaiting_resume = true;
         client.motion.reset();
         p.yaw = p.pitch = 0;
-        out.send(p.id, wire_.player_abilities(ability_flags(avatar.game_mode), 0.05f, 0.1f));
+        out.send(p.id, wire_.player_abilities(ability_flags(avatar.game_mode, a.flying), 0.05f, 0.1f));
         auto j = player_level(bundle_, config_, dimension_type_, p, &avatar);
         if (credits) j.keep_data = 1;
         out.send(p.id, wire_.respawn(j));
@@ -898,7 +899,9 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         data.flags = static_cast<std::uint8_t>(*data.flags | 0x80);
         if (!life.dead && !avatar.sleeping_at) data.pose = 1;
     }
-    const bool entered_spin = std::exchange(a.spin_started, false);
+    // The ordered launch cue follows this update. A cue already delivered
+    // while frozen must not delay the pose again on thaw.
+    const bool entered_spin = tick.spin_launch && !tick.spin_announced;
     a.spin_turns = avatar.spin_ticks;
     if (a.spin_turns || entered_spin) {
         data.living = static_cast<std::uint8_t>(data.living.value_or(0) | 4);

@@ -478,6 +478,9 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         if (saved) {
             auto& a = AvatarView::of(client.avatar);
             a.returning = true;
+            // A forced switch from spectator to creative also retains flight.
+            a.flying = bundle_.rules->id == portal_rules && mode == 1 &&
+                       (inventory->profile.flying || saved->game_mode == 3);
             if (auto past = known_attributes_.extract(*uuid)) a.known = std::move(past.mapped());
             p.held = saved->held;
             p.yaw = std::fmod(saved->yaw, 360.0f);
@@ -549,7 +552,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
             out.send(peer, basic && !current_roster(other) ? basic : joined);
     };
     if (synchronize) {
-        out.send(id, wire_.player_abilities(ability_flags(mode), 0.05f, 0.1f));
+        out.send(id, wire_.player_abilities(ability_flags(mode, client.avatar && client.avatar->flying), 0.05f, 0.1f));
         out.send(id, wire_.set_held_slot(p.held));
         // The listener may have negotiated the original tags before a reload.
         if (packs_changed_ && request.registry_layout == net::RegistryLayout::standard)
@@ -758,7 +761,10 @@ void Sessions::report_move(Player& p, const server::intent::Move& move, const ru
         auto from = *avatar;
         from.position = c.departure->position;
         from.on_ground = c.departure->on_ground;
-        const gameplay::player::Pose pose{c.avatar->forced_pose, c.avatar->sneak_submitted};
+        // Landing closes the wings for the distance check immediately.
+        // The collision box stays the one sampled before the first move.
+        if (c.departure->landed) from.glide.reset();
+        const auto pose = c.avatar->movement_pose(c.avatar->sneak_submitted);
         const auto shapes = [&](BlockPos at) -> std::span<const gameplay::registry::Box> {
             if (!within_border(at) || !bundle_.shape(p.dimension).contains_y(at.y)) return {};
             const auto state = engine.block(p.dimension, at);
@@ -769,10 +775,11 @@ void Sessions::report_move(Player& p, const server::intent::Move& move, const ru
         // The engine refuses a move into an unloaded column by itself.
         const auto feet = block_of(c.motion->position);
         const bool loaded = within_border(feet) && engine.block(p.dimension, {feet.x, bundle_.shape(p.dimension).min_y, feet.z});
-        if (!loaded || gameplay::player::refuses(from, c.motion->position, pose.id(), shapes, furthest)) c.withheld.push_back(move);
+        if (!loaded || gameplay::player::refuses(from, c.motion->position, pose, shapes, furthest)) c.withheld.push_back(move);
     } else if (!c.withheld.empty()) c.withheld.push_back(move);
     if (!c.withheld.empty()) return;
-    c.departure = c.motion ? Client::Departure{c.motion->position, c.motion->on_ground}
+    const bool landed = c.motion && (c.motion->on_ground || (c.departure && c.departure->landed));
+    c.departure = c.motion ? Client::Departure{c.motion->position, c.motion->on_ground, landed}
                            : Client::Departure{p.position, avatar && avatar->on_ground};
     request_move(p, move, true);
 }
@@ -807,8 +814,8 @@ void Sessions::request_move(Player& p, const server::intent::Move& move, bool re
     } else submit(commands_, p.dimension, {request});
     c.motion = request;
     if (reported && c.avatar) {
-        const gameplay::player::Pose pose{c.avatar->forced_pose, c.avatar->sneak_submitted};
-        reports_.push_back({commands_.next_admission() - 1, p.id, request.position, pose.id(),
+        const auto pose = c.avatar->movement_pose(c.avatar->sneak_submitted);
+        reports_.push_back({commands_.next_admission() - 1, p.id, request.position, pose,
                             !config_.allow_flight && survival_like(p.profile.game_mode)});
     }
 }
@@ -1014,6 +1021,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             continue;
         }
         const bool pearl = c.avatar && c.avatar->events.pearled;
+        const bool spin_launch = c.avatar && c.avatar->events.spin_launch;
         const bool rescued = c.avatar && !c.avatar->events.rescues.empty();
         const bool protected_jump = rescued && std::ranges::any_of(c.avatar->events.rescues, [&](const auto& event) {
             const auto* data = engine.death_protection(event.key);
@@ -1123,7 +1131,11 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                 continue;
             }
         }
-        if (bed_change) {
+        // A teleport can wake a sleeper. Keep the position, flags and
+        // confirmation already sent for that transfer.
+        if (bed_change) c.sprinting = false;
+        const bool bed_move = bed_change && !changed_level && !commanded;
+        if (bed_move) {
             if (!relocate_camera(p, avatar.position)) {
                 lost.push_back(id);
                 continue;
@@ -1133,12 +1145,11 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             p.pitch = avatar.pitch;
             c.moving = c.correction = c.awaiting_resume = false;
             c.motion.reset();
-            c.sprinting = false;
             moved_.insert(id);
             if (!avatar.sleeping_at) send_position(p, out);
         }
         avatar_publish(p, *inventory, engine, out);
-        if (bed_change && avatar.sleeping_at) send_position(p, out);
+        if (bed_move && avatar.sleeping_at) send_position(p, out);
         if (submitted_respawn) c.avatar->respawning = true;
         if (c.locator) {
             c.locator->sample(*inventory, relocating || pearl || gateway || commanded);
@@ -1176,7 +1187,9 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                 continue;
             }
         }
-        if (c.motion || c.awaiting_resume) {
+        // A grounded Riptide launch can raise the accepted feet even when
+        // the client sent only the release. The owner predicts this rise.
+        if (c.motion || c.awaiting_resume || (spin_launch && p.position != avatar.position)) {
             if (!relocate_camera(p, avatar.position)) {
                 lost.push_back(id);
                 continue;

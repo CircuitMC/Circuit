@@ -74,18 +74,17 @@ void Sessions::spin_pose(PlayerKey key, std::uint8_t turns, bool release, net::O
     auto& a = AvatarView::of(clients_.at(p.id).avatar);
     server::Wire::PlayerData data{};
     if (release) {
-        a.spin_started = true;
         const auto side = a.released.value_or(a.data.living.value_or(0)) & 2;
         data.living = a.data.living = static_cast<std::uint8_t>(side | 4);
         a.released.reset();
         a.hand_dirty = false;
     } else {
+        a.spin_turns = turns;
         if (!turns && (a.data.living.value_or(0) & 4))
             data.living = a.data.living = static_cast<std::uint8_t>(*a.data.living & ~4);
         const auto pose = turns ? 4 : a.forced_pose ? a.forced_pose : p.sneaking && !a.flying ? 5 : 0;
         if ((turns || a.data.pose == 4) && a.data.pose != pose) data.pose = a.data.pose = pose;
     }
-    a.spin_turns = turns;
     if (!data.pose && !data.living) return;
     out.send(p.id, wire_.player_data(p.number, data));
     if (const auto watchers = followers_.find(p.id); watchers != followers_.end())
@@ -203,7 +202,8 @@ void Sessions::frozen_trident(const TridentNotice& notice, const EntityView::Sho
         if (notice.impulse) {
             if (owner) {
                 spin_pose(notice.actor, notice.remaining, true, out);
-                clients_.at(owner->id).avatar->spin_started = false;
+                // A live launch already sampled the remaining turns in avatar_publish.
+                clients_.at(owner->id).avatar->spin_turns = notice.remaining;
             }
         } else view_.finish_shot(target, out);
     }

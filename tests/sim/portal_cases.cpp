@@ -739,6 +739,23 @@ void bedroom(Frames& w, int clock, int percent, bool spectator = false) {
             PlayerMode{traveler, 0}, PlayerMove{traveler, before_bed, 35, 0, true}});
 }
 
+CIRCUIT_TEST("an End portal above the pillow cannot leave a sleeper with a pending trip") {
+    for (auto id : releases) {
+        Frames w(id, surface, portal_rules);
+        bedroom(w, 18000, 100);
+        w.step({touch_bed});
+        const auto gate = registry_block("end_portal");
+        w.step({place(pillow_at.relative(Direction::up, 2), gate)});
+        const auto a = traveler_at(w, surface);
+        require(a.sleeping_at == pillow_at && !a.portal.end_entry, "sleep and portal entry are mutually exclusive");
+        w.restore(w.strict->dump());
+        w.step({PlayerWake{traveler}});
+        require(traveler_at(w, surface).position == out_of_bed, "the restored player wakes in the bedroom");
+        w.step({place(block_of(out_of_bed), gate)});
+        require(traveler_at(w, surface).portal.end_entry, "standing contact works after waking");
+    }
+}
+
 CIRCUIT_TEST("night begins between 12541 and 12542 and leaving by hand restores a standing player") {
     for (auto id : releases) {
         Frames w(id, surface, portal_rules);

@@ -249,10 +249,10 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
         const auto action = gameplay::trident_use(current, slot, config_.data ? config_.data->game.get() : nullptr);
         if (!action || !action->riptide) return action.has_value();
         const auto feet = client.motion ? client.motion->position : p.position;
-        const gameplay::player::Pose pose{a.forced_pose, p.sneaking};
+        const auto pose = a.movement_pose(p.sneaking);
         const bool raining = engine.globals().weather.rain_visible();
         const auto biome = raining ? engine.biome_at(p.dimension, contracts::block_of(feet)) : std::string_view{};
-        return gameplay::trident_wet(bundle_, p.dimension, feet, pose.id(), raining, biome,
+        return gameplay::trident_wet(bundle_, p.dimension, feet, pose, raining, biome,
             engine.overworld_sea_level().value_or(bundle_.world.min_y + 1),
             [&](BlockPos cell) {
                 return engine.block(p.dimension, cell).value_or(gameplay::BlockState::unloaded_sentinel());

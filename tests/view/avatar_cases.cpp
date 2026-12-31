@@ -433,6 +433,38 @@ CIRCUIT_TEST("avatar presentation keeps sneak held across ticks and gives a low 
     }
 }
 
+CIRCUIT_TEST("a forced crawl under stone shows the same pose to the player and an observer") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        h.join();
+        h.tick();
+        const auto bob = join_peer(h, other, "Bob", 4.5, .5);
+        // Cover the edge of the standing box first, leaving the eyes clear.
+        h.move(.875);
+        h.tick({PlayerMode{other, 1}});
+        h.tick({place({1, 1, 0}, blocks::stone())});
+        std::size_t offset{};
+        h.selected({});
+        h.selected(bob, offset, {});
+        const auto expect = [&](int pose) {
+            server::Wire::PlayerData change{};
+            change.pose = pose;
+            const auto metadata = std::vector{h.packet("set_entity_data")};
+            const auto frames = std::vector<Bytes>{h.wire.player_data(h.sessions.find(h.id)->number, change)};
+            require(h.selected(metadata) == frames && h.selected(bob, offset, metadata) == frames,
+                    "one shared pose change without a sprint or sneak flag");
+        };
+        h.move(1.5);
+        h.tick();
+        expect(3);
+        require(h.engine->player(player)->avatar->position == Vec3{1.5, 0, .5}, "the crawling body fits");
+        h.move(2.5);
+        h.tick();
+        h.tick();
+        expect(0);
+    }
+}
+
 CIRCUIT_TEST("avatar presentation sends drowning bubbles in protocol 772 even with damage disabled") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host before(version, player_rules);
