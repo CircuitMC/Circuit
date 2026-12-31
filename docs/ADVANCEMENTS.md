@@ -31,16 +31,42 @@ Counts group by **distinct advancement per version**. Several criteria can
 share a missing fact, and an advancement can have another route to completion.
 The generated report carries no official program code and is not a fixture.
 
-| Version | Advancements | In the recipe tree | Criteria matched | Triggers | Criteria with known missing facts | Advancements affected |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1.21.4 | 1,481 | 1,359 | 3,231 | 52 | 46 | 18 |
-| 1.21.8 | 1,520 | 1,396 | 3,310 | 53 | 46 | 18 |
+| Version | Advancements | In the recipe tree | Criteria matched | Triggers | Criteria with known missing facts |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1.21.4 | 1,481 | 1,359 | 3,231 | 52 | 0 |
+| 1.21.8 | 1,520 | 1,396 | 3,310 | 53 | 0 |
 
 The recipe counts include the manual root. Only the newer pack uses
-`player_sheared_equipment`. Variants and spyglass targeting each affect
-three advancements. Baby flags and multi-victim arrows each affect two.
-Each remaining gap affects one. The parent and kitten gaps overlap in
-`bred_all_animals`. Cats also lack a taming event for `complete_catalogue`.
+`player_sheared_equipment`.
+
+## What the events carry
+
+The scenes `progress/event_facts` and `progress/interaction_items` of the
+[probe toolkit](../tools/probe/README.md) log every event of these acts on both
+releases ([fixtures](../tests/fixtures/probes/progress)). The
+[creature cases](../tests/view/advancement_creature_cases.cpp) play the official
+advancements by them.
+
+* A use of an entity counts when it does something. Its item is the stack
+  before the use. Taking a lead off and telling an own pet to sit or stand
+  count with an empty hand, whatever it holds. The conditions see the creature
+  after the use, so a piece of wolf armor is whole when the last scute goes in.
+* A spyglass finds the nearest box in the line of sight up to 101.7 blocks
+  away. Glass, leaves and every other block with a shape stand in its way.
+* The victims of an arrow are those it killed. A survivor in between is not
+  one. Each kill of the same bolt repeats the event with one victim more.
+* Turtles, frogs and sniffers fire `bred_animals` when they court. The event
+  has both parents and no child. Every breeding goes to the player who fed the
+  parent that courts first, which follows from the numbers of the entities.
+* Honey is safe with a lit campfire of either kind up to five blocks below. A
+  block between them stops the smoke, except a carpet, water and the block
+  right on the fire.
+* Whoever kills the prey of an axolotl within 20 blocks of it gets 100 more
+  ticks of Regeneration, up to 2400, and loses Mining Fatigue in the next
+  tick. A stronger Regeneration stays and fires no event with the axolotl.
+* The first stroke of a brush draws the loot of a suspicious block and tells its
+  table. A pot fires `recipe_crafted` with its four ingredients.
+* A captain is a raider with the exact banner, name included, on its head.
 
 ## Statistics
 
@@ -71,24 +97,10 @@ Run the following scenes separately on **both** official versions, with a fresh
 player or cleared progress between comparisons. Keep the input sequence, the
 player and target data before and after, the tick of each award, the player's
 advancement file, recipe book and statistics, and the packets sent to the
-player and a second observer. Check both the successful and unsuccessful use.
-Use a single-criterion probe alongside the normal tree to disambiguate OR
-groups. Do not infer the timing of an event from the pack definition alone.
+player and a second observer.
 
-| Missing event facts | Scene to capture |
-| --- | --- |
-| Cat, wolf and frog variants | Tame each cat with raw cod and each wolf with bones, including a failed attempt. Attach and remove a lead on cold, temperate and warm frogs. Repeat the same variant. Record the type-specific fields on 769 and the variant components on 772. |
-| Spyglass target | Hold a spyglass on a parrot, ghast and dragon at 5, 50 and 100 blocks. Move the crosshair off the target and put a solid block, then glass, in the sight line. Capture the first tick and the following held ticks. |
-| Multiple victims | Fire one Piercing IV crossbow bolt through two weakened phantoms, then through five different weakened mob types. Compare two separate bolts, a surviving victim and a repeated type. |
-| Baby flag on interaction | Feed a baby and an adult sniffer torchflower seeds. With no gold armor, give a gold ingot to a baby and an adult piglin directly, then by dropping it. Repeat with gold boots. |
-| Breeding roles | Breed two frogs, turtles and sniffers, recording mating and egg laying separately. Breed two owned cats. Give the parents food from different players and capture credit and the child, parent and partner predicates for each player. |
-| Other boat passenger | Board a boat already carrying a goat. Reverse boarding order, then dismount and reboard. Compare an empty boat and a boat with a sheep. |
-| Smoke at the hive | Bottle honey from a full nest above a lit campfire, then repeat with an unlit fire, a solid block between, and fires five and six blocks below. Compare shears and a crafted hive. |
-| Effect source | Kill an aquatic mob fighting an axolotl, then one away from the axolotl. Record regeneration and mining fatigue before and after, also when regeneration is already active. |
-| Wolf body equipment | Repair worn wolf armor with scutes on its owner's wolf. Compare an intermediate repair, the last repair, an undamaged piece and another player's attempt. |
-| Raider head equipment | Kill a captain carrying the ominous banner, an ordinary pillager and one with a lookalike banner. Vary the item name and one pattern separately. |
-| Archaeology loot | Brush suspicious sand or gravel from a desert pyramid, a well, both ocean ruins and both trail-ruins tables. Stop after the first stroke, then finish and pick up the item. Compare a sherd and a non-sherd result. |
-| Special crafting | Take a decorated pot made from four sherds, four bricks and a mixture, with normal click and shift-click. Capture the recipe ID and all four ingredients at take time. |
+A piglin that picks up thrown gold is still open: in the recorded scene the
+player took the ingot back first.
 
 ### Client and rewards
 

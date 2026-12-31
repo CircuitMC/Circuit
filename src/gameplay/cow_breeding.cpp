@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "criteria.hpp"
 #include "woodland.hpp"
 #include "bees.hpp"
 #include "marine.hpp"
@@ -554,8 +555,11 @@ void spawn_family(RuleContext& ctx, const Birth& birth, EntityId parent) {
                    parent.value, calf.value, birth.partner.value);
     detail::record_spawn(ctx, calf, *ctx.peek_entity(calf));
     if (birth.breeder)
-        ctx.credit(*birth.breeder, {.trigger = "minecraft:bred_animals", .type = entity_kind_name(birth.calf.kind),
-                                    .at = contracts::block_of(birth.calf.position), .target = birth.calf.position, .baby = true});
+    {
+        auto fact = detail::criteria::about("minecraft:bred_animals", birth.calf);
+        detail::criteria::parents(fact, *ctx.peek_entity(parent), *ctx.peek_entity(birth.partner));
+        ctx.credit(*birth.breeder, std::move(fact));
+    }
     if (birth.orb) {
         const auto id = ctx.spawn_entity(*birth.orb);
         auto& orb = *ctx.entity(id);
@@ -1269,12 +1273,13 @@ void commit_group(RuleContext& ctx, const PlayerInventory& attacker, std::uint64
                     statistics::award(ctx, owner, "minecraft:damage_dealt", living::damage_units(e.before - e.after));
                 if (e.before > 0 && !e.after) statistics::defeat(ctx, owner, entity_kind_name(v.body.kind), v.body.uuid.text());
             }
+            const auto victim = detail::criteria::describe(v.body);
             ctx.attack_credit(attacker.player,
-                {.trigger = "minecraft:player_hurt_entity", .type = entity_kind_name(v.body.kind), .at = cell,
-                 .target = e.feet, .direct = "minecraft:player",
+                {.trigger = "minecraft:player_hurt_entity", .type = victim.type, .at = cell,
+                 .target = e.feet, .baby = victim.baby, .variant = victim.variant, .direct = "minecraft:player",
                  .damage = group.reflected ? "minecraft:thorns" : e.flags & hit::mob_smash ? "minecraft:mace_smash" : "minecraft:player_attack",
                  .dealt = amount, .taken = e.before - e.after,
-                 .weapon = attacker.slots[contracts::hotbar_first + actor.held]}, e.after == 0);
+                 .weapon = attacker.slots[contracts::hotbar_first + actor.held], .gear = victim.gear}, e.after == 0);
         }
         ctx.record(group.reflected ? TraceKind::player_thorns : TraceKind::player_attack,
                    contracts::block_of(actor.position), attacker.player.hi, attacker.player.lo, admission);
@@ -1530,6 +1535,10 @@ bool hit_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, con
     Criterion event{.trigger = "minecraft:player_hurt_entity", .type = entity_kind_name(target->kind),
                     .at = contracts::block_of(target->position), .target = target->position,
                     .direct = entity_kind_name(projectile.kind), .dealt = damage};
+    const auto victim = detail::criteria::describe(*target);
+    event.variant = victim.variant;
+    event.baby = victim.baby;
+    event.gear = victim.gear;
     event.damage = projectile.kind == EntityKind::end_crystal || blast.radial ? "minecraft:player_explosion" :
                    projectile.kind == EntityKind::wither_skull ? "minecraft:wither_skull" :
                    projectile.kind == EntityKind::shulker_bullet ? "minecraft:mob_projectile" :
@@ -1549,6 +1558,7 @@ bool hit_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, con
     event.taken = std::max(0.f, before - after);
     const bool lethal = before > 0 && after <= 0;
     if (lethal) statistics::defeat(ctx, ctx.player(owner), event.type, victim_uuid.text());
+    if (lethal && event.damage == "minecraft:arrow") event.victims = detail::criteria::shot_down(ctx, projectile, victim, id);
     ctx.attack_credit(owner, std::move(event), lethal);
     return true;
 }

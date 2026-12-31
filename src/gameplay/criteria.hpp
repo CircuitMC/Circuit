@@ -10,6 +10,20 @@
 // the place where it happens (phase3-20261223/packs/advancement_triggers).
 namespace circuit::gameplay::detail::criteria {
 
+// What a condition can read of a creature: its kind, variant, age, place
+// and gear as they are now.
+[[nodiscard]] Criterion::Actor describe(const Entity&, std::string_view role = {});
+// The same for the entity that the event itself names.
+void name(Criterion&, const Entity&);
+[[nodiscard]] Criterion about(std::string_view trigger, const Entity&);
+
+// The seat of a creature that its owner tells to sit or to stand.
+[[nodiscard]] std::optional<std::pair<contracts::PlayerKey, bool>> seat(const Entity&);
+// Adds the parents of a young animal, an egg or a pregnancy.
+void parents(Criterion&, const Entity& parent, const Entity& partner);
+// An arrow's victims, with those of the same flight that it killed before.
+[[nodiscard]] std::vector<Criterion::Actor> shot_down(RuleContext&, const Entity& arrow, Criterion::Actor last, contracts::EntityId);
+
 // A player's item lost durability. `after` is what is left in its place:
 // nothing, or another item, when it broke.
 void worn(RuleContext&, contracts::PlayerKey, const contracts::ItemStack& before, const contracts::ItemStack& after);

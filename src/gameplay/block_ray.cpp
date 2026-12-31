@@ -120,6 +120,12 @@ std::optional<BlockIntersection> flight_stop(RuleContext& ctx, Vec3 from, Vec3 t
     return BlockIntersection{at, contracts::block_of(at), x <= z ? 0 : 2, std::clamp(std::min(x, z), 0., 1.), true};
 }
 
+bool clear_view(Vec3 from, Vec3 to, const contracts::VersionBundle& bundle, const std::function<BlockState(BlockPos)>& read) {
+    return !first_block_along(from, to, RayPurpose::item, read, [&](BlockPos at, BlockState s) {
+        return physics::collision_boxes(s, at, bundle);
+    });
+}
+
 std::optional<contracts::BlockHit> brush_hit(Vec3 eye, float yaw, float pitch, double reach,
                                              const contracts::VersionBundle& bundle, const std::function<BlockState(BlockPos)>& read) {
     if (!std::isfinite(yaw) || !std::isfinite(pitch) || !contracts::within_border(eye) ||

@@ -6,11 +6,56 @@
 #include <circuit/runtime/structures.hpp>
 #include "../server/server_data.hpp"
 #include "../server/world_codec.hpp"
+#include "../gameplay/block_ray.hpp"
+#include "../gameplay/hive.hpp"
+#include <circuit/gameplay/entity_bounds.hpp>
 #include <algorithm>
+#include <cmath>
+#include <numbers>
+#include <set>
 
 namespace circuit::view {
 using namespace contracts;
 namespace adv = server::advancement;
+namespace {
+
+// The body on which a player's gaze rests, within the reach of a spyglass
+// (probe progress/event_facts: up to 101.68 blocks and less than 101.75).
+std::optional<gameplay::Entity> gaze(const runtime::Engine& engine, const VersionBundle& bundle, DimensionId level,
+                                     Vec3 eye, float yaw, float pitch, EntityId vehicle) {
+    constexpr double reach = 101.7, degrees = std::numbers::pi / 180.;
+    const auto near = engine.entities_near(level, block_of(eye), 120);
+    if (!near) return {};
+    const double y = yaw * degrees, p = pitch * degrees;
+    const std::array<double, 3> from{eye.x, eye.y, eye.z}, way{-std::sin(y) * std::cos(p), -std::sin(p), std::cos(y) * std::cos(p)};
+    const gameplay::Entity* found{};
+    double best = reach;
+    for (const auto* body : *near) {
+        if (body->id == vehicle || body->kind == gameplay::EntityKind::item || body->kind == gameplay::EntityKind::experience_orb) continue;
+        const auto box = gameplay::entity_bounds(*body);
+        const std::array<double, 3> low{box.min_x, box.min_y, box.min_z}, high{box.max_x, box.max_y, box.max_z};
+        double enter = 0, leave = best;
+        for (std::size_t i = 0; i < 3; ++i) {
+            if (std::abs(way[i]) < 1e-9) {
+                if (from[i] < low[i] || from[i] > high[i]) enter = reach + 1;
+                continue;
+            }
+            const double a = (low[i] - from[i]) / way[i], b = (high[i] - from[i]) / way[i];
+            enter = std::max(enter, std::min(a, b));
+            leave = std::min(leave, std::max(a, b));
+        }
+        if (enter > leave || (found && enter == best && found->id < body->id)) continue;
+        best = enter;
+        found = body;
+    }
+    if (!found) return {};
+    const Vec3 end{eye.x + way[0] * best, eye.y + way[1] * best, eye.z + way[2] * best};
+    const auto read = [&](BlockPos at) { return engine.block(level, at).value_or(gameplay::blocks::air()); };
+    if (!gameplay::detail::clear_view(eye, end, bundle, read)) return {};
+    return *found;
+}
+
+} // namespace
 
 void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& engine,
                              std::span<const ItemStack> changed, net::Outbox& out) {
@@ -131,14 +176,26 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
         player.flags.emplace("is_on_fire", avatar->living.fire_ticks > 0);
         player.flags.emplace("is_on_ground", avatar->on_ground);
     }
-    adv::Entity ride;
-    adv::Location ride_at;
+    adv::Entity ride, passenger;
+    adv::Location ride_at, passenger_at;
+    std::optional<gameplay::Entity> companion;
     if (mount) {
         ride.type = entity_kind_name(mount->kind);
         ride_at.position = mount->position;
         ride_at.dimension = at.dimension;
         ride.location = &ride_at;
         player.vehicle = &ride;
+        // Whoever sat in the boat first (probe progress/event_facts).
+        if (mount->kind == gameplay::EntityKind::boat)
+            for (const auto& seat : mount->vehicle_ride().read().seats)
+                if (seat.creature.value && !ride.passenger) companion = engine.entity(p.dimension, seat.creature);
+        if (companion) {
+            passenger.type = entity_kind_name(companion->kind);
+            passenger_at.position = companion->position;
+            passenger_at.dimension = at.dimension;
+            passenger.location = &passenger_at;
+            ride.passenger = &passenger;
+        }
     }
     player.equipment = {{"head", c.items[5]}, {"chest", c.items[6]}, {"legs", c.items[7]}, {"feet", c.items[8]},
                         {"mainhand", c.items[hotbar_first + p.held]}, {"offhand", c.items[offhand_slot]}};
@@ -227,10 +284,21 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
                     }
                 }
     }
-    if (active && step) {
+    adv::Entity seen;
+    adv::Location seen_at;
+    if (active && step && wanted("minecraft:using_item")) {
+        const Vec3 eye{point.x, point.y + (avatar && avatar->glide ? .4 : p.sneaking ? 1.27 : 1.62), point.z};
+        if (const auto body = gaze(engine, bundle_, p.dimension, eye, p.yaw, p.pitch, avatar ? avatar->vehicle : EntityId{})) {
+            seen.type = entity_kind_name(body->kind);
+            seen_at.position = body->position;
+            seen_at.dimension = at.dimension;
+            seen.location = &seen_at;
+            player.looking_at = &seen;
+        }
         auto event = facts("minecraft:using_item");
         event.items["item"] = c.avatar->use->stack;
         test(event);
+        player.looking_at = nullptr;
     }
     if (!changed.empty() && book.events.contains("minecraft:inventory_changed")) {
         auto event = facts("minecraft:inventory_changed");
@@ -250,6 +318,11 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
         if (pending.trigger == thrown) watch.knock.emplace(std::move(pending), tick);
     std::erase_if(c.criteria, [&](const auto& pending) { return pending.trigger == thrown; });
     if (fall) c.criteria.push_back(std::move(*fall));
+    const auto wear = [](adv::Entity& body, const std::optional<gameplay::Criterion::Gear>& gear) {
+        if (!gear) return;
+        for (const auto slot : gear_names) body.equipment.emplace(slot, ItemStack{});
+        for (const auto& [slot, stack] : *gear) body.equipment[slot] = stack;
+    };
     for (const auto& pending : c.criteria) {
         if (!book.events.contains(pending.trigger)) continue;
         dimension = pending.player == PlayerKey{} ? p.dimension : pending.dimension;
@@ -259,6 +332,7 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
             actor.type = pending.type;
             actor.variant = pending.variant;
             if (pending.baby) actor.flags["is_baby"] = *pending.baby;
+            wear(actor, pending.gear);
             event.actors["entity"] = &actor;
             if (pending.trigger == "minecraft:bred_animals") event.actors["child"] = &actor;
         }
@@ -266,6 +340,10 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
         if (pending.at) {
             place = locate(*pending.at, pending.block_state);
             if (place && pending.target) place->position = *pending.target;
+            if (place) place->smokey = gameplay::detail::hives::smoked(*pending.at, [&](BlockPos cell) -> std::optional<gameplay::BlockState> {
+                const auto read = engine.block(dimension, cell);
+                return read ? std::optional(*read) : std::nullopt;
+            }, bundle_.schema.content_release);
             event.location = place ? &*place : nullptr;
             actor.location = event.location;
             if (place && !place->block.empty()) event.ids["block"] = place->block;
@@ -283,6 +361,7 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
             result.variant = who.variant;
             if (who.baby) result.flags["is_baby"] = *who.baby;
             if (who.fires) result.fires = *who.fires;
+            wear(result, who.gear);
             if (who.position) {
                 auto spot = locate(block_of(*who.position), {}).value_or(adv::Location{});
                 spot.position = *who.position;
@@ -322,6 +401,10 @@ void Sessions::play_criteria(const Player& p, Client& c, const runtime::Engine& 
             if (pending.trigger == "minecraft:killed_by_arrow" && victims.empty()) {
                 event.victims = std::span{&actor, 1};
                 event.numbers["unique_entity_types"] = 1;
+            } else if (pending.trigger == "minecraft:killed_by_arrow") {
+                std::set<std::string_view> kinds;
+                for (const auto& victim : victims) kinds.insert(victim.type);
+                event.numbers["unique_entity_types"] = static_cast<double>(kinds.size());
             }
         }
         if (!pending.id.empty()) {

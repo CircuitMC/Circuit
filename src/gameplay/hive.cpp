@@ -12,6 +12,24 @@
 namespace circuit::gameplay::detail::hives {
 using namespace contracts;
 using wildlife::Bee;
+bool smoked(BlockPos p, const std::function<std::optional<BlockState>(BlockPos)>& read, std::string_view release) {
+    bool covered = false;
+    for (int depth = 1; depth <= 5; ++depth) {
+        p = p.relative(Direction::down);
+        const auto state = read(p);
+        if (!state || state->is_unloaded()) return false;
+        if (is_campfire(*state)) {
+            for (const auto& [key, value] : registry::properties(state->registry_state()))
+                if (key == "lit" && value == "true") return true;
+        }
+        if (covered) return false;
+        // Smoke rises past a carpet, not past a slab, a fence or a hopper.
+        for (const auto& b : physics::collision_boxes(*state, release))
+            if (b.max_y - b.min_y > .0625 && b.min_x < .625 && b.max_x > .375 && b.min_z < .625 && b.max_z > .375) covered = true;
+    }
+    return false;
+}
+
 namespace {
 bool night_or_rain(RuleContext& ctx) {
     return ctx.dimension() == DimensionId::overworld && (ctx.sky().raining || ctx.sky().darken >= 4);
@@ -79,19 +97,9 @@ void deposit(RuleContext& ctx, BlockPos p) {
     }
 }
 
-bool smoked(RuleContext& ctx, BlockPos p) {
-    bool covered = false;
-    for (int depth = 1; depth <= 5; ++depth) {
-        p = p.relative(Direction::down);
-        if (!ctx.world().contains_y(p.y)) return false;
-        const auto state = ctx.block(p);
-        if (state.is_unloaded()) return false;
-        if (is_campfire(state) && property(state,"lit") == "true") return true;
-        if (covered) return false;
-        for (const auto& b : physics::collision_boxes(state,ctx.bundle().schema.content_release))
-            if (b.min_x < .625 && b.max_x > .375 && b.min_z < .625 && b.max_z > .375) covered = true;
-    }
-    return false;
+bool smoky(RuleContext& ctx, BlockPos p) {
+    return smoked(p, [&](BlockPos at) { return ctx.world().contains_y(at.y) ? std::optional(ctx.block(at)) : std::nullopt; },
+                  ctx.bundle().schema.content_release);
 }
 
 apiary::Bee resident(const Entity& actor) {
@@ -261,7 +269,7 @@ void tick(RuleContext& ctx, BlockPos pos, BlockState state) {
 }
 
 void harvest(RuleContext& ctx, BlockPos pos, PlayerKey player) {
-    if (player == PlayerKey{} || smoked(ctx,pos)) return;
+    if (player == PlayerKey{} || smoky(ctx,pos)) return;
     const auto* box = ctx.peek_block_entity(pos);
     if (!box || !box->hive || box->hive->bees.empty()) return;
     release(ctx,pos,ctx.block(pos),true,false);
@@ -305,7 +313,7 @@ Result<Harvest> prepare_break(RuleContext& ctx, const PlayerBreak& c, BlockState
 }
 
 void broken(RuleContext& ctx, BlockPos pos, BlockState state, PlayerKey breaker) {
-    release(ctx,pos,state,true,breaker != PlayerKey{} && smoked(ctx,pos));
+    release(ctx,pos,state,true,breaker != PlayerKey{} && smoky(ctx,pos));
     if (breaker != PlayerKey{}) bees::alarm(ctx,center(pos),breaker,true,true);
 }
 

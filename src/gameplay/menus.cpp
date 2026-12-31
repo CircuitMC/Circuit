@@ -1050,11 +1050,17 @@ void record_recipe_used(RuleContext& ctx, const Menu& menu, PlayerInventory& inv
         std::vector<ItemStack> stacks;
         for (std::size_t k = 1; k <= grid.size(); ++k) stacks.push_back(player_slot(inv, grid.record(k)));
         // A special recipe (one that comes first in id order too) is not
-        // recorded; a crafting table's placed recipe is (not observed: the
-        // player who placed it knows it already).
-        if (const auto r = grid_recipe(*data, {grid.width, grid.width, stacks}, menu.table() ? inv.table_recipe : -1, map_lookup(ctx));
-            r.made && r.made->recipe)
-            record(0, static_cast<std::size_t>(r.made->recipe - data->crafting.data()));
+        // recorded for the recipe book; a crafting table's placed recipe is
+        // (not observed: the player who placed it knows it already). The
+        // advancements hear of both (probe progress/event_facts: a pot).
+        const auto r = grid_recipe(*data, {grid.width, grid.width, stacks}, menu.table() ? inv.table_recipe : -1, map_lookup(ctx));
+        if (r.made && r.made->recipe) record(0, static_cast<std::size_t>(r.made->recipe - data->crafting.data()));
+        else if (r.special && ctx.bundle().rules->id == contracts::portal_rules) {
+            Criterion fact{"minecraft:recipe_crafted"};
+            fact.id = r.special->id;
+            for (const auto& part : stacks) if (!part.empty()) fact.ingredients.push_back(part);
+            ctx.credit(inv.player, std::move(fact));
+        }
     }
 }
 

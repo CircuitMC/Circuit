@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "criteria.hpp"
 #include "animal_attacker.hpp"
 #include "animal_environment.hpp"
 #include "animal_resistance.hpp"
@@ -215,6 +216,7 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         const bool fresh = !hurting(*old);
         const auto before = health(*old);
         const auto feet = old->position;
+        const auto victim = detail::criteria::describe(*old);
         if (source.actor.human) remember_player(ctx, *ctx.entity(id), {source.actor.id.high, source.actor.id.low});
         animal::wound(ctx, id, wound, amount);
         auto* live = ctx.entity(id);
@@ -229,9 +231,9 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         if (lethal) statistics::defeat(ctx, ctx.player(killer), entity_kind_name(live->kind), live->uuid.text());
         if (taken > 0 || lethal)
             ctx.attack_credit(killer, {.trigger = "minecraft:player_hurt_entity", .type = entity_kind_name(live->kind),
-                                       .at = block_of(feet), .target = feet, .direct = source.direct,
-                                       .damage = player::damage_type(cause),
-                                       .dealt = amount, .taken = taken}, lethal);
+                                       .at = block_of(feet), .target = feet, .baby = victim.baby, .variant = victim.variant,
+                                       .direct = source.direct, .damage = player::damage_type(cause),
+                                       .dealt = amount, .taken = taken, .gear = victim.gear}, lethal);
     };
     return plan;
 }

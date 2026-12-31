@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "criteria.hpp"
 #include "woodland.hpp"
 #include "mount.hpp"
 #include "cow_breeding.hpp"
@@ -102,6 +103,7 @@ std::optional<Vec3> breed(RuleContext& ctx, Entity& e) {
     auto random = own_random(e);
     const auto kind = e.kind;
     const auto at = e.position;
+    const auto mate = partner->id;
     const bool lays = kind == EntityKind::turtle || kind == EntityKind::frog || kind == EntityKind::sniffer;
     std::optional<Entity> baby;
     if (!lays) baby = detail::equipped::offspring(e, *partner, random, ctx.bundle().protocol == 769);
@@ -138,13 +140,17 @@ std::optional<Vec3> breed(RuleContext& ctx, Entity& e) {
         const auto z = ctx.random_double() * .2 - .1;
         spawn_dropped(ctx, block_of(at), at, {x, .2, z}, {items::sniffer_egg, 1}, 10);
     }
-    const auto where = baby ? baby->position : at;
     if (cause != PlayerKey{} && ctx.presence_of(cause)) {
         statistics::award(ctx, ctx.player(cause), "minecraft:animals_bred");
-        ctx.credit(cause, {.trigger = "minecraft:bred_animals", .type = entity_kind_name(baby ? baby->kind : kind),
-                           .at = block_of(where), .target = where, .baby = !lays});
+        // Those that lay eggs or carry them have parents and no child yet
+        // (probe progress/event_facts).
+        Criterion fact{.trigger = "minecraft:bred_animals"};
+        if (baby) criteria::name(fact, *baby);
+        else fact.at = block_of(at), fact.target = at;
+        criteria::parents(fact, e, *ctx.peek_entity(mate));
+        ctx.credit(cause, std::move(fact));
     }
-    if (reward) award_experience(ctx, where, reward);
+    if (reward) award_experience(ctx, baby ? baby->position : at, reward);
     return {};
 }
 } // namespace

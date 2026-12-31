@@ -3186,6 +3186,9 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
     // Resolve the actual hand here. It can be changed by an earlier
     // command in this very tick, or emptied when the action commits.
     std::optional<Criterion> interaction;
+    EntityId touched{};
+    std::optional<std::pair<contracts::PlayerKey, bool>> seat;
+    bool tied{};
     std::optional<detail::criteria::BlockUse> block_use;
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         if (const auto* use = contracts::get_if<contracts::PlayerUse>(&command.body)) {
@@ -3198,15 +3201,13 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
             const auto* player = ctx.peek_player(input.player);
             const auto* target = ctx.peek_entity(input.target);
             if (!player || !player->avatar || !target) return;
-            auto& fact = interaction.emplace();
-            fact.trigger = "minecraft:player_interacted_with_entity";
-            fact.type = entity_kind_name(target->kind);
-            fact.at = contracts::block_of(target->position);
-            fact.target = target->position;
+            touched = input.target;
+            seat = detail::criteria::seat(*target);
+            tied = target->leash() != nullptr;
+            auto& fact = interaction.emplace(detail::criteria::about("minecraft:player_interacted_with_entity", *target));
             fact.player = input.player;
             fact.stack = player->slots[input.hand ? contracts::offhand_slot :
                                         contracts::hotbar_first + player->avatar->held];
-            if (animal_species(target->kind)) fact.baby = target->animal().timers.age < 0;
         };
         if (const auto* action = contracts::get_if<contracts::PlayerUseAnimal>(&command.body)) touch(*action);
         if (const auto* feed = contracts::get_if<contracts::PlayerFeedAnimal>(&command.body)) touch(*feed);
@@ -3217,7 +3218,16 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
     ctx.replaced().open = false;
     if (block_use) detail::criteria::used_block(ctx, *contracts::get_if<contracts::PlayerUse>(&command.body), *block_use);
     if (interaction) {
+        // The conditions see the creature as the use left it. Untying it or
+        // telling it to sit is the creature's own answer to a hand, whatever
+        // the hand holds (probe progress/interaction_items).
         const auto key = interaction->player;
+        if (const auto* after = ctx.peek_entity(touched)) {
+            const auto now = detail::criteria::seat(*after);
+            if ((tied && !after->leash()) || (seat && now && seat->first == now->first && seat->second != now->second))
+                interaction->stack = {};
+            detail::criteria::name(*interaction, *after);
+        }
         ctx.credit(key, std::move(*interaction));
     }
 }

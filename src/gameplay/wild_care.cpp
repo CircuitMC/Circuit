@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "criteria.hpp"
 #include "wild_care.hpp"
 #include "internal.hpp"
 #include "creeper_hit.hpp"
@@ -184,8 +185,7 @@ Plan interact(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& actor, s
         if (consume && !creative) take(ctx, key, slot, left);
         if (status) mounts::status(ctx, next, status);
         if (status == 7)
-            ctx.credit(key, {.trigger = "minecraft:tame_animal", .type = entity_kind_name(next.kind),
-                             .at = block_of(next.position), .target = next.position});
+            ctx.credit(key, criteria::about("minecraft:tame_animal", next));
         if (sound && !next.mob().silent)
             ctx.record(TraceKind::wild_eat, block_of(next.position), next.id.value, std::to_underlying(next.kind));
         if (poison) expose_hostile_mob(ctx, next.id, TraceKind::animal_magic_hurt, 1000.f);

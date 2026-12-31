@@ -168,7 +168,6 @@ struct Example {
             at.structures.emplace_back(choose(*value, "worldgen/structure"));
         }
         if (const auto* value = test.find("smokey")) {
-            row.missing.insert("location.smokey");
             at.smokey = value->as_bool();
         }
     }
@@ -191,13 +190,9 @@ struct Example {
         }
         if (const auto* flags = test.find("flags")) {
             for (const auto& [key, flag] : flags->members()) actor.flags[key] = flag.as_bool();
-            if (local(row.trigger) == "player_interacted_with_entity" &&
-                (actor.type == "minecraft:piglin" || actor.type == "minecraft:sniffer"))
-                row.missing.insert("entity.flags.is_baby");
         }
         if (const auto* gear = test.find("equipment")) {
             for (const auto& [slot, stack] : gear->members()) {
-                if (actor.type != "minecraft:player") row.missing.insert("entity.equipment." + slot);
                 actor.equipment[slot] = inverted ? ItemStack{} : item(stack);
             }
         }
@@ -206,18 +201,15 @@ struct Example {
                 require(key.ends_with("/variant"), key);
                 actor.type = std::string_view(key).substr(0, key.size() - 8);
                 actor.variant = variant.as_string();
-                row.missing.insert("entity.variant");
             }
         }
         if (const auto* specific = test.find("type_specific")) {
             if (const auto* variant = specific->string("variant")) {
                 actor.type = member(*specific, "type").as_string();
                 actor.variant = *variant;
-                row.missing.insert("entity.variant");
             }
             if (const auto* fires = specific->find("blocks_set_on_fire")) actor.fires = static_cast<int>(bound(*fires));
             if (const auto* gaze = specific->find("looking_at")) {
-                row.missing.insert("player.looking_at");
                 auto& target = actors.emplace_back();
                 entity(target, *gaze);
                 actor.looking_at = &target;
@@ -229,7 +221,6 @@ struct Example {
             actor.vehicle = &mount;
         }
         if (const auto* rider = test.find("passenger")) {
-            row.missing.insert("vehicle.passenger");
             auto& other = actors.emplace_back();
             entity(other, *rider);
             actor.passenger = &other;
@@ -321,7 +312,6 @@ struct Example {
                 event.start = &start;
             } else if (key == "victims") {
                 for (const auto& part : value.items()) actor(victims.emplace_back(), part);
-                if (victims.size() > 1) row.missing.insert("arrow.multiple_victims");
                 event.victims = victims;
             } else if (key == "bystander") {
                 actor(bystanders.emplace_back(), value);
@@ -331,25 +321,15 @@ struct Example {
                 event.effects = effects;
             } else if (key == "entity" || key == "parent" || key == "partner" || key == "child" ||
                        key == "cause" || key == "source" || key == "projectile" || key == "lightning") {
-                if (key == "parent" || key == "partner") row.missing.insert("breeding.parents");
-                if (key == "source") row.missing.insert("effects.source");
                 auto& who = actors.emplace_back();
                 if (key == "projectile") who.type = "minecraft:arrow";
                 if (key == "lightning") who.type = "minecraft:lightning_bolt";
                 actor(who, value);
-                if (key == "child" && who.type == "minecraft:cat") row.missing.insert("breeding.kitten");
-                if (local(row.trigger) == "tame_animal" && who.type == "minecraft:cat") row.missing.insert("taming.cat");
                 event.actors[key] = &who;
             } else if (key == "num_bees_inside" || key == "level" || key == "signal_strength" || key == "unique_entity_types") {
                 event.numbers[key] = bound(value);
-                if (key == "unique_entity_types" && bound(value) > 1) row.missing.insert("arrow.multiple_victims");
             } else if (key == "recipe_id" || key == "block" || key == "to" || key == "loot_table") {
                 event.ids[key] = value.as_string();
-                if (key == "loot_table" && value.as_string().starts_with("minecraft:archaeology/"))
-                    row.missing.insert("archaeology.loot_table");
-                if (key == "recipe_id" && local(row.trigger) == "recipe_crafted" &&
-                    std::ranges::contains(data.game->special, value.as_string(), &gameplay::recipes::Special::id))
-                    row.missing.insert("recipe.special");
             } else require(false, key);
         }
         // The high fall needs both endpoints and a minimum difference.

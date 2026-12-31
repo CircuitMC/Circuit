@@ -262,8 +262,9 @@ Plan use(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& e, std::uint8
             spawn_dropped(ctx, block_of(position), position, {x, .2, z}, removed, 10);
             if (!creative) criteria::wear_slot(ctx, ctx.player(c.player), slot);
             const auto& bare = *ctx.peek_entity(c.target);
-            ctx.credit(c.player, {.trigger = "minecraft:player_sheared_equipment", .type = entity_kind_name(bare.kind),
-                                  .at = block_of(bare.position), .stack = removed, .target = bare.position});
+            auto fact = criteria::about("minecraft:player_sheared_equipment", bare);
+            fact.stack = removed;
+            ctx.credit(c.player, std::move(fact));
         };
     }
     if (!hand.empty() && !tame) {
