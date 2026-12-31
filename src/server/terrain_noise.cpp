@@ -80,8 +80,8 @@ double blend(double a, double b, double t) {
 double slope(int id, double x, double y, double z) {
     // Each direction selects two axes and a sign for each projection.
     const std::array<double, 3> point{x, y, z};
-    constexpr std::array<int, 16> axis_a{0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1};
-    constexpr std::array<int, 16> axis_b{1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0, 2, 0, 2};
+    static constexpr std::array<int, 16> axis_a{0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1};
+    static constexpr std::array<int, 16> axis_b{1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 0, 2, 0, 2};
     const double u = point[axis_a[id]], v = point[axis_b[id]];
     return (id & 1 ? -u : u) + (id & 2 ? -v : v);
 }
