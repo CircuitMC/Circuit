@@ -241,17 +241,11 @@ load(const fs::path& world, const contracts::VersionBundle& bundle, const Player
     // One player from one of its two files. Spent bytes count in any case, and
     // too many of them end the import.
     bool over{};
-    const auto read_one = [&](const std::string& id, const fs::path& path) -> std::expected<Inventory, std::string> {
+    const auto read_one = [&](const std::string& id, const fs::path& path,
+                              std::optional<protocol::Bytes>& json) -> std::expected<Inventory, std::string> {
         const auto limit = std::min(options.max_file_bytes, budget);
-        std::error_code unknown;
         const auto input = [&]() -> std::expected<protocol::Bytes, std::string> {
-            if (!path.empty()) {
-                if (const auto size = fs::file_size(path, unknown); !unknown && size > limit) {
-                    over = true;
-                    return std::unexpected("player data exceeds byte limit");
-                }
-                return read(path, limit, true);
-            }
+            if (!path.empty()) return read(path, limit, true, over);
             protocol::Writer encoded;
             protocol::nbt::write_named(encoded, "", *embedded);
             return encoded.bytes();
@@ -268,25 +262,34 @@ load(const fs::path& world, const contracts::VersionBundle& bundle, const Player
             const auto it = files.find(id);
             if (it == files.end()) return std::nullopt;
             const auto max = std::min(options.max_file_bytes, budget);
-            auto raw = read(it->second, max, false);
+            auto raw = read(it->second, max, false, over);
             std::string why;
             if (!raw) why = it->second.string() + ": " + raw.error();
-            else if (raw->empty() || raw->size() > max) why = std::format("empty or oversized {} {}", what, id);
+            else if (raw->empty()) why = std::format("empty {} {}", what, id);
+            else if (raw->size() > max) {
+                over = true;
+                why = std::format("oversized {} {}", what, id);
+            }
             if (why.empty()) {
                 budget -= raw->size();
                 return std::move(*raw);
             }
-            if (!lost) return std::unexpected(why);
+            if (over || !lost) return std::unexpected(why);
             lost("player " + id, std::string(what) + " of a player", why);
             return std::nullopt;
         };
         const auto text_of = [](const protocol::Bytes& raw) {
             return std::string_view(reinterpret_cast<const char*>(raw.data()), raw.size());
         };
-        auto json = beside(*advances, "advancements");
-        if (!json) return std::unexpected(json.error());
+        // The backup shares the same advancement file. Read and charge it
+        // once even when the first body fails validation after inflation.
+        if (!json) {
+            auto saved = beside(*advances, "advancements");
+            if (!saved) return std::unexpected(saved.error());
+            json = std::move(*saved).value_or(protocol::Bytes{});
+        }
         std::optional<std::string_view> progress;
-        if (*json) progress = text_of(**json);
+        if (!json->empty()) progress = text_of(*json);
         const auto marks = raids ? raids->marks.size() : 0;
         auto decoded = one(id, *bytes, progress, bundle, options, items, path.empty(), read_root, raids, lost);
         if (!decoded && raids) raids->marks.resize(marks);
@@ -306,7 +309,8 @@ load(const fs::path& world, const contracts::VersionBundle& bundle, const Player
     };
     for (const auto& [id, path] : *data) {
         const bool alone = path.extension() == ".dat_old";
-        auto player = read_one(id, path);
+        std::optional<protocol::Bytes> json;
+        auto player = read_one(id, path, json);
         if (player && alone) {
             if (!lost) return std::unexpected("only the older file of player " + id);
             lost("player " + id, "newest save of a player", "no such file; the save before it was read");
@@ -316,7 +320,7 @@ load(const fs::path& world, const contracts::VersionBundle& bundle, const Player
             const auto why = player.error();
             auto old = path;
             old.replace_extension(".dat_old");
-            if (!path.empty() && !alone && fs::is_regular_file(fs::symlink_status(old))) player = read_one(id, old);
+            if (!path.empty() && !alone && fs::is_regular_file(fs::symlink_status(old))) player = read_one(id, old, json);
             if (!player && over) return std::unexpected(player.error());
             lost("player " + id, player ? "newest save of a player" : "player", player ? why + "; the save before it was read" : why);
             if (!player) continue;

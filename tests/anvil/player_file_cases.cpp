@@ -554,6 +554,41 @@ CIRCUIT_TEST("Anvil player files name malformed input under substitution and nev
     }
 }
 
+CIRCUIT_TEST("player byte limits stop substitution and charge shared progress once during backup recovery") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(game);
+        fixture::Directory temp;
+        const auto world = temp.root / "world";
+        const auto state = home(items);
+        anvil::export_world(state, items.bundle, world, output()).value();
+        const auto stem = uuid_text(key.hi, key.lo);
+        const auto file = world / "playerdata" / (stem + ".dat");
+        const auto progress = fs::file_size(world / "advancements" / (stem + ".json"));
+        const auto stats = fs::file_size(world / "stats" / (stem + ".json"));
+        auto body = read(file);
+        circuit::protocol::Writer bytes;
+        nbt::write_named(bytes, "", body);
+        const auto size = bytes.bytes().size();
+        require(fs::file_size(file) < size, "the archive fits before decompression");
+        auto options = input();
+        options.unsupported = anvil::Unsupported::substitute;
+        for (const auto limit : {size - 1, size + progress - 1, size + progress + stats - 1}) {
+            options.players->max_total_bytes = limit;
+            require(!anvil::import_world(world, items.bundle, options), "a byte short in each of the three files");
+        }
+        options.players->max_total_bytes = size + progress + stats;
+        require(anvil::import_world(world, items.bundle, options).value().state.players == state.players,
+                "the exact decoded total fits");
+        fs::copy_file(file, file.string() + "_old");
+        body.set("UUID", Tag::int_array({0, 1, 2, 3}));
+        replace(file, body);
+        options.players->max_total_bytes += size;
+        const auto recovered = anvil::import_world(world, items.bundle, options).value();
+        require(recovered.state.players == state.players && recovered.report.losses.size() == 1 &&
+                recovered.report.losses.front().kind == "newest save of a player", "two bodies, one progress file");
+    }
+}
+
 CIRCUIT_TEST("a parrot on a shoulder keeps its name, locator settings and portal cooldown") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) for (const bool visible : {false, true}) {
         const Items items(game);

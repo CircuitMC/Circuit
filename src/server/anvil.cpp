@@ -107,11 +107,14 @@ void put_be32(std::vector<std::byte>& out, std::size_t at, std::uint32_t v) {
     for (std::size_t i = 0; i < 4; ++i) out[at + i] = static_cast<std::byte>((v >> (24 - 8 * i)) & 0xFF);
 }
 
-std::expected<std::vector<std::byte>, std::string> read_file(const fs::path& p, std::size_t max) {
+std::expected<std::vector<std::byte>, std::string> read_file(const fs::path& p, std::size_t max, bool* over = nullptr) {
     std::ifstream in(p, std::ios::binary | std::ios::ate);
     if (!in) return std::unexpected(std::format("cannot read {}", p.string()));
     const auto size = static_cast<std::size_t>(in.tellg());
-    if (size > max) return std::unexpected(std::format("{} is larger than {} bytes", p.string(), max));
+    if (size > max) {
+        if (over) *over = true;
+        return std::unexpected(std::format("{} is larger than {} bytes", p.string(), max));
+    }
     std::vector<std::byte> data(size);
     in.seekg(0);
     if (!in.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(size)))
@@ -129,7 +132,8 @@ enum class NbtFile { general, forced_chunks, raids, random_sequences, flat_biome
 
 // Strict readers require one complete stream. Player files and chunks.dat
 // require gzip. Other imports also accept zlib.
-std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const std::byte> in, std::size_t max, NbtFile file = NbtFile::general) {
+std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const std::byte> in, std::size_t max,
+                                                             NbtFile file = NbtFile::general, bool* over = nullptr) {
     z_stream z{};
     if (inflateInit2(&z, (file == NbtFile::forced_chunks || file == NbtFile::player) ? 15 + 16 : 15 + 32) != Z_OK) return std::unexpected("inflate init failed");
     std::vector<std::byte> out;
@@ -145,6 +149,7 @@ std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const s
         const auto n = buf.size() - z.avail_out;
         if (out.size() + n > max) {
             inflateEnd(&z);
+            if (over) *over = true;
             return std::unexpected(std::format("data expands beyond {} bytes", max));
         }
         out.insert(out.end(), buf.begin(), buf.begin() + static_cast<std::ptrdiff_t>(n));
@@ -1074,10 +1079,10 @@ private:
     std::unordered_map<std::string, std::optional<BlockState>> blocks_;
 };
 
-std::expected<protocol::Bytes, std::string> read_player(const fs::path& path, std::size_t max, bool compressed) {
-    auto bytes = read_file(path, std::min<std::size_t>(max, std::numeric_limits<uInt>::max()));
+std::expected<protocol::Bytes, std::string> read_player(const fs::path& path, std::size_t max, bool compressed, bool& over) {
+    auto bytes = read_file(path, std::min<std::size_t>(max, std::numeric_limits<uInt>::max()), &over);
     if (!bytes || !compressed) return bytes;
-    return inflate_any(*bytes, max, NbtFile::player);
+    return inflate_any(*bytes, max, NbtFile::player, &over);
 }
 
 std::expected<void, std::string>
