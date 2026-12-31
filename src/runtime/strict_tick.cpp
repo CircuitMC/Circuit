@@ -1110,31 +1110,32 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         const bool monster_level = id == DimensionId::overworld || (monster_terrain && monster_terrain->has_population());
         if (header.spawn_monsters && id == DimensionId::overworld)
             gameplay::spawning::decide_siege(*this, header.siege, seed);
-        if (header.spawn_monsters && monster_level && header.difficulty &&
-            !lv.players.empty() && game_rule("doMobSpawning")) {
-            std::vector<ChunkPos> ticking;
-            const auto& light = light_source(id);
-            const auto previous_light = [&](ChunkPos c) { return light.loaded(c); };
+        const bool monsters = header.spawn_monsters && monster_level && header.difficulty;
+        const bool fish = header.spawn_water_ambient && id == DimensionId::overworld;
+        if ((monsters || fish) && !lv.players.empty() && game_rule("doMobSpawning")) {
+            // Spawning creatures leaves tickets and player positions in place.
+            // Both passes use the same columns, with an extra light check for monsters.
+            std::vector<ChunkPos> monster_columns, fish_columns;
+            const auto* light = monsters ? &light_source(id) : nullptr;
+            const auto previous_light = [&](ChunkPos c) { return light->loaded(c); };
             const auto loaded = [&](ChunkPos c) { return lv.loaded.contains(c); };
             const NearbyPlayers nearby(lv.players);
-            for (const auto& [pos, levels] : lv.loaded)
-                if (lv.runs(pos, header.time, true) && nearby(pos) &&
-                    gameplay::spawning::has_spawn_light(pos, previous_light, loaded))
-                    ticking.push_back(pos);
-            root(Phase::chunks, 4);
+            for (const auto& [pos, levels] : lv.loaded) {
+                if (!lv.runs(pos, header.time, true) || !nearby(pos)) continue;
+                if (fish) fish_columns.push_back(pos);
+                if (light && gameplay::spawning::has_spawn_light(pos, previous_light, loaded))
+                    monster_columns.push_back(pos);
+            }
             const auto sea = spatial ? spatial->sea_level() : world().min_y + 1;
-            gameplay::spawning::spawn_monsters(*this, shared_spawn(), sea, header.weather, std::move(ticking), seed, &header.patrol_delay, &header.insomnia_delay, &header.siege);
-        }
-        if (header.spawn_water_ambient && id == DimensionId::overworld &&
-            !lv.players.empty() && game_rule("doMobSpawning")) {
-            std::vector<ChunkPos> ticking;
-            const NearbyPlayers nearby(lv.players);
-            for (const auto& [pos, levels] : lv.loaded)
-                if (lv.runs(pos, header.time, true) && nearby(pos))
-                    ticking.push_back(pos);
-            root(Phase::chunks, 5);
-            const auto sea = spatial ? spatial->sea_level() : world().min_y + 1;
-            gameplay::spawning::spawn_fish(*this, shared_spawn(), sea, std::move(ticking));
+            if (monsters) {
+                root(Phase::chunks, 4);
+                gameplay::spawning::spawn_monsters(*this, shared_spawn(), sea, header.weather, std::move(monster_columns),
+                                                   seed, &header.patrol_delay, &header.insomnia_delay, &header.siege);
+            }
+            if (fish) {
+                root(Phase::chunks, 5);
+                gameplay::spawning::spawn_fish(*this, shared_spawn(), sea, std::move(fish_columns));
+            }
         }
         if (bundle().rules->id == contracts::portal_rules &&
             (!lv.players.empty() || !header.raids.empty()) &&
