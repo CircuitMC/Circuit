@@ -182,6 +182,9 @@ public:
     [[nodiscard]] std::uint64_t next_ticket() const { return next_ticket_; }
     [[nodiscard]] bool save_forced_chunks() const { return save_forced_chunks_.front(); }
     [[nodiscard]] auto forced_chunk_saves() const { return save_forced_chunks_; }
+    // Under strain, connections and operators' controls of the clock are
+    // served as ever, and everything that would add to the tick is refused.
+    void strain(bool on) noexcept { strained_ = on; }
     [[nodiscard]] const Player* find(net::ConnId id) const;
 
     // Call after publish(), even during a freeze. A null result keeps
@@ -1018,6 +1021,7 @@ private:
     std::map<net::ConnId, Client> clients_;
     Client::Turn turn_{}; // sum over all clients
     std::size_t payload_{}; // admitted since the last world tick
+    bool strained_{};
     // Structure files read since then by their names, also those not found.
     static constexpr std::size_t max_offers = 64;
     std::map<std::string, contracts::editor::TemplateHandle, std::less<>> offers_{};

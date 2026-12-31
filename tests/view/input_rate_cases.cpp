@@ -159,5 +159,42 @@ CIRCUIT_TEST("texts for signs and command blocks that wait for a tick stay withi
         require(h.queue.size() == 1, "the next tick has room again");
     }
 }
+
+// Only the tick that ends a freeze makes room again. Its input must arrive.
+CIRCUIT_TEST("a world that is full while its clock stands still serves operators, keepalives and logins") {
+    for (auto version : versions) {
+        std::vector<std::string> controls;
+        const auto book = std::make_shared<server::access::Book>();
+        Host h(version, portal_rules, nullptr, 0, false, {}, false, 3, false, runtime::server_engine_factory(),
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, book, {},
+               [&](view::Sessions::Config& c) {
+                   c.control_request = [&](net::ConnId, std::string_view line) { controls.emplace_back(line); return true; };
+               });
+        h.join();
+        h.tick();
+        h.sessions.console_admin("op Alice", h.out);
+        const auto corrections = h.packet("player_position");
+        h.selected({});
+        const auto turn = [&] {
+            h.sessions.process(h.network, h.out, *h.engine);
+            h.sessions.publish(*h.engine, h.out);
+            h.out.flush();
+        };
+        h.sessions.strain(true);
+        h.move(1);
+        h.command("setblock 1 1 1 stone");
+        h.command("tick unfreeze");
+        turn();
+        require(controls == std::vector<std::string>{"tick unfreeze"}, "the clock can be started");
+        require(!h.queue.size() && h.sessions.find(h.id), "nothing else is admitted");
+        h.sessions.strain(false);
+        h.tick();
+        require(!h.selected({corrections}).empty(), "the client returns to where the world has it");
+        h.confirm(2);
+        h.move(1);
+        h.sessions.process(h.network, h.out, *h.engine);
+        require(h.queue.size() || h.sessions.find(h.id)->position.x == 1, "input counts again");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

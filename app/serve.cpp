@@ -483,9 +483,13 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         const auto work_start = Clock::now();
         next = next_tick(next, work_start, control.period());
         // An extended freeze can accumulate many prefixes. Leave room for
-        // a final batch and let the bounded inbox apply backpressure until
-        // the next real advance. Never advance merely to free queue space.
-        if (!prepared && !backlogged && world.pending_commands() < World::command_capacity / 2) take();
+        // a final batch and refuse what players do until the next real
+        // advance. Never advance merely to free queue space. Operators must
+        // still reach the clock, or nothing ever frees it. A clock that runs
+        // makes room in this very turn, so its input can wait for the next.
+        const bool full = world.pending_commands() >= World::command_capacity / 2;
+        sessions.strain(full && control.frozen());
+        if (!prepared && (!full || control.frozen())) take();
         const auto now = Sessions::Clock::now();
         if (sessions.size()) active = now;
         const bool run = control.should_run(world.pending_commands() || config.pause_seconds <= 0 ||
@@ -541,6 +545,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     stopping = true;
     server.stop();
     if (backlogged) advance();
+    sessions.strain(false);
     take();
     if (sessions.size() || inbox.pending()) throw std::logic_error("undrained play sessions after shutdown");
     publish_listing();

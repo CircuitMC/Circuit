@@ -1504,8 +1504,8 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
     }
     // Commands answer for themselves when the queue is full.
     const auto* command = std::get_if<server::intent::Command>(&intent);
-    if (!command && !commands_.can_admit(1)) return refuse(p, intent, out);
-    if (command && !payload_fits(command->text.size()))
+    if (!command && (strained_ || !commands_.can_admit(1))) return refuse(p, intent, out);
+    if (command && (strained_ || !payload_fits(command->text.size())))
         return out.send(p.id, wire_.system_chat(protocol::nbt::colored_text("Command queue is full.", "red")));
     const auto first = commands_.next_admission();
     const auto before = payload_;
