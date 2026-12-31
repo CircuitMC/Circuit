@@ -1286,6 +1286,46 @@ CIRCUIT_TEST("snow columns respond to head writes but command-placed skulls rema
     }
 }
 
+CIRCUIT_TEST("killing the Wither during construction leaves one Nether Star across recovery") {
+    // clicks.txt counts drops after killing the boss built with the last skull.
+    constexpr BlockPos foot{56, 64, 5}, row{56, 65, 5}, head{56, 66, 5};
+    for (auto game : games) for (bool creative : {false, true}) {
+        Field field(game);
+        const auto sand = structure_part(field, "soul_sand");
+        const auto skull = structure_part(field, "wither_skeleton_skull");
+        const PlayerUse use{.player = player, .slot = 36, .pos = row, .face = Direction::up,
+                            .survival = !creative, .reach = 3, .free = 3, .cursor_y = 1.f, .yaw = 180.f};
+        const auto built = field.step({SetDifficulty{1}, SetGameRule{"doMobLoot", 1},
+            PlayerPresence{player, feet}, PlayerMode{player, static_cast<std::uint8_t>(creative)},
+            place(foot.relative(Direction::down), blocks::stone()), place(foot, sand), place(row, sand),
+            place(row.relative(Direction::east), sand), place(row.relative(Direction::west), sand),
+            place(head.relative(Direction::east), skull), place(head.relative(Direction::west), skull),
+            SetPlayerSlot{player, 36, {items::wither_skeleton_skull, 1}}, use});
+        require(built.overworld().entities.size() == 1 && built.players.front().slots[36].count == creative,
+                "last skull builds one boss and is spent only in survival");
+        const auto& boss = built.overworld().entities.front();
+        require(boss.kind == EntityKind::wither && std::get<WitherData>(boss.mob().equipped().profile.data).invulnerable,
+                "still charging");
+        StoredPlacement kill{foot, foot, 0, false, {}, {}};
+        kill.return_only = true;
+        kill.actors.push_back({boss.id, boss.uuid.high, boss.uuid.low, level});
+        field.open(built);
+        const auto dying = field.step({kill});
+        const auto star = [](const Entity& e) {
+            return e.kind == EntityKind::item && e.item().stack == ItemStack{items::nether_star, 1};
+        };
+        require(std::ranges::count_if(dying.overworld().entities, star) == 1, "one star at death");
+        field.open(dying);
+        WorldDump after;
+        for (int i = 0; i < 20; ++i) {
+            after = field.step();
+            require(of_kind(field.strict->events(), TraceKind::explosion).empty(), "death cancels the burst");
+        }
+        require(after.overworld().entities.size() == 1 && star(after.overworld().entities.front()),
+                "only the original drop remains");
+    }
+}
+
 CIRCUIT_TEST("iron golem assembly consumes a complete axis only when the head arrives last") {
     constexpr BlockPos foot{56, 64, 8}, row{56, 65, 8}, head{56, 66, 8};
     for (auto game : games) {

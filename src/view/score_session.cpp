@@ -369,7 +369,12 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
                 score_requests_.pop_front();
                 continue;
             }
-            if (request.query) reply_hud(request.sender, *request.query, out);
+            // Immediate boss queries already use the command's outbox. A
+            // queued one reaches us after that outbox has gone away.
+            if (request.query && request.sender && std::holds_alternative<BossRead>(*request.query)) {
+                auto told = echo(*request.sender, out);
+                reply_hud(request.sender, *request.query, told);
+            } else if (request.query) reply_hud(request.sender, *request.query, out);
             else if constexpr (board) {
                 if (worded(request, update.result.value_or(0), update.result.has_value())) {}
                 else if (!update.result) score_reply(request.sender, out, message(update.result.error()), true);
