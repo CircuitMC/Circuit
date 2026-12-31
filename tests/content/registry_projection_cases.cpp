@@ -6,7 +6,9 @@
 #include <circuit/protocol/framing.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <cstdint>
+#include <memory>
 #include <span>
+#include <stdexcept>
 #include <vector>
 #include <format>
 #include <string>
@@ -59,13 +61,34 @@ constexpr std::string_view packets_772[]{
     "0da8ff4b9fcc722bbd36215f04e2383f3616a5021541f9fabf4d64f505f3623a",
 };
 
+// A matching fingerprint alone must not let the listener advertise a
+// different set of features from the ones read by the simulation.
+void check_flags(server::ServerData& data) {
+    require(data.game && !data.registry_packets().empty(), "prepared flags agree");
+    auto game = std::make_shared<gameplay::GameData>();
+    game->fingerprint = data.game->fingerprint;
+    game->minecart_improvements = data.game->minecart_improvements;
+    game->redstone_experiments = data.game->redstone_experiments;
+    game->trade_rebalance = data.game->trade_rebalance;
+    auto original = std::exchange(data.game, game);
+    for (auto* flag : {&game->minecart_improvements, &game->redstone_experiments, &game->trade_rebalance}) {
+        *flag = !*flag;
+        bool refused{};
+        try { (void)data.registry_packets(); } catch (const std::invalid_argument&) { refused = true; }
+        require(refused, "a missing or additional gameplay feature invalidates the configuration");
+        *flag = !*flag;
+    }
+    data.game = std::move(original);
+}
+
 void check_packets(const char* variable, std::string_view release, std::span<const std::string_view> expected) {
     const auto* jar = test::official_jar(variable);
     if (!jar) return;
     const auto& bundle = **contracts::BundleRegistry::find(release);
     auto packets = [&] {
-        const auto loaded = server::load_server_data(bundle, {jar, {}});
+        auto loaded = server::load_server_data(bundle, {jar, {}});
         require(loaded && loaded->packs, loaded ? "missing data pack" : loaded.error());
+        check_flags(*loaded);
         const auto& packs = *loaded->packs;
         auto names = loaded->registries;
         auto projected = server::project_registries(bundle.protocol, packs, names);
@@ -152,6 +175,7 @@ CIRCUIT_TEST("verified experiment projection preserves standard registry packets
         for (const auto& profile : profiles) {
             auto loaded = server::load_experimental_server_data(bundle, {jar, {}}, std::string(profile.name));
             require(loaded && loaded->packs && loaded->game, loaded ? "compiled experiment data" : loaded.error());
+            check_flags(*loaded);
             const auto data = std::move(*loaded);
             const auto fingerprint = modern ? profile.fingerprint_772 : profile.fingerprint_769;
             require(data.experiment() == profile.name && data.experiment_protocol() == bundle.protocol &&

@@ -1914,8 +1914,15 @@ std::optional<std::int32_t> ServerData::experiment_protocol() const noexcept {
 std::span<const protocol::Bytes> ServerData::registry_packets() const {
     if (dialogs && (!packs || !dialogs->matches(packs->fingerprint(), {registries, tags})))
         throw std::invalid_argument("configured data does not match the prepared dialog registry");
-    if (packs && packs->builtin_experiment() != experiment())
+    const auto name = experiment();
+    if (packs && packs->builtin_experiment() != name)
         throw std::invalid_argument("experimental data requires a matching prepared configuration");
+    // The listener advertises the prepared selection, but play reads
+    // these switches from the game data, which an embedded host can replace.
+    if (game && (game->minecart_improvements != (name == "minecart_improvements") ||
+                 game->redstone_experiments != (name == "redstone_experiments") ||
+                 game->trade_rebalance != (name == "trade_rebalance")))
+        throw std::invalid_argument("gameplay flags do not match the prepared experiment");
     if (!complete_) return {};
     // Embedded callers can replace the named tables before constructing a
     // listener. Never pair cached definitions with different numeric IDs.
