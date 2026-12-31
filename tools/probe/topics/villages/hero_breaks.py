@@ -50,6 +50,10 @@ def run(context):
         stage.setup("?kill @e[type=item]")
         before = len(gifts())
         stage.setup("forceload remove all", "forceload add 1600 1600", f"tp bob 1602.5 {FLOOR} 1602.5", f"tp alice 1600.5 {FLOOR} 1600.5")
+        # The columns around a player follow the player's next own move, not the command.
+        server.step(1)
+        for client in stage.players.values():
+            client.look(0, 0)
         for _ in range(60):
             server.step(20)
             if "failed" in " ".join(server.ask(f"execute if loaded 0 {FLOOR} 0")):
@@ -60,6 +64,8 @@ def run(context):
         stage.setup("forceload remove all")
         server.load(-16, -16, 47, 47)
         stage.setup(f"tp alice 0.5 {FLOOR} 2.5 -90 0")
+        server.step(1)
+        stage.players["alice"].look(-90, 0)
         for _ in range(40):
             server.step(1)
             if "Test passed" in " ".join(server.ask("execute if entity @e[type=villager]")):
