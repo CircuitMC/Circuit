@@ -218,7 +218,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
                 for (const auto& [id, e] : lv->by_id)
                     if (e->kind == gameplay::EntityKind::arrow) {
                         lv->store.touch(chunk_of(block_of(e->position)));
-                        gameplay::restart_tipped_arrow(*e);
+                        gameplay::restart_arrow_clock(*e, data());
                     }
                 for (const auto& entry : lv->lines)
                     cut_lines.insert(lv->by_id.at(entry.second)->uuid);

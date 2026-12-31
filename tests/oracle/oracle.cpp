@@ -1313,7 +1313,7 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
             restart_weather(weather_);
             for (auto& level : levels_)
                 for (auto& entry : level.entities) {
-                    restart_tipped_arrow(entry.second);
+                    restart_arrow_clock(entry.second, ctx_->data());
                     if (entry.second.kind == EntityKind::fishing_bobber) cut_lines.insert(entry.second.uuid);
                 }
         } else if (const auto* place = contracts::get_if<contracts::StoredPlacement>(&c.body)) {

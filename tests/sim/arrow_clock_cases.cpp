@@ -130,6 +130,38 @@ CIRCUIT_TEST("server restart resets the tipped arrow clock without extending des
     }
 }
 
+CIRCUIT_TEST("a restart delays fading only for colored ordinary arrows and keeps their embedded life") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool tinted : {false, true}) {
+        PotionRange range(game);
+        auto state = range.embedded();
+        auto& arrow = state.level(dimension).entities.front().arrow();
+        arrow.life = 599;
+        arrow.shot->projectile.item = items::arrow;
+        const auto ammo = arrow.shot->projectile;
+        auto data = std::make_shared<GameData>();
+        data->arrow_effects_of = [tinted](const ItemStack& stack) -> std::optional<GameData::ArrowEffects> {
+            if (tinted && stack.item == items::arrow) return GameData::ArrowEffects{{}, 0};
+            return GameData::ArrowEffects{};
+        };
+        range.options.data = data;
+        range.open(state);
+        state = range.step({LevelsStarted{}});
+        auto& saved = state.level(dimension).entities.front();
+        require(saved.tick_count == (tinted ? 1u : 605u) && saved.arrow().life == 600 &&
+                saved.arrow().shot->projectile == ammo, "the restart preserves ammunition at the old deadline");
+        range.fade_event(false);
+        if (!tinted) continue;
+        saved.tick_count = 599;
+        saved.arrow().life = 1198;
+        range.open(state);
+        state = range.step();
+        range.fade_event(true);
+        require(state.level(dimension).entities.front().arrow().shot->projectile.empty(),
+                "the new deadline survives a replay checkpoint");
+        require(range.step().level(dimension).entities.empty(), "the arrow still expires at life 1200");
+    }
+}
+
 CIRCUIT_TEST("a spectral arrow keeps its item through the potion clock boundary") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         PotionRange range(game);
