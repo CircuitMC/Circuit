@@ -90,6 +90,12 @@ public:
     // "function" holds source text. "structure" holds external .nbt file
     // bytes, including embedded NULs, without interpreting the template.
     [[nodiscard]] const std::map<std::string, std::string>* resources(std::string_view kind) const;
+    // Winning external recipes, loot tables, predicates and item modifiers,
+    // by id. Keep the actual pack and overlay path for compiler diagnostics.
+    [[nodiscard]] const std::map<std::string, std::string>& external_files(const std::string& kind) const;
+    // During compilation only. Precedence and the fingerprint are already
+    // final, so dropping a broken file cannot uncover another definition.
+    void skip_resource(const std::string& kind, const std::string& id, std::string_view reason);
     // Only definitions still supplied by the verified base pack qualify.
     // A filter, a replacement, or a same-named directory cannot opt in.
     [[nodiscard]] bool builtin_noise_settings(const contracts::VersionBundle& bundle, std::string_view id) const noexcept;
@@ -115,6 +121,7 @@ private:
     std::map<std::string, std::map<std::string, std::vector<std::string>>> tags_;
     std::map<std::string, std::map<std::string, std::vector<std::string>>> ordered_tags_;
     std::map<std::string, std::map<std::string, std::string>> resources_;
+    std::map<std::string, std::map<std::string, std::string>> external_files_;
     std::string base_version_;
     std::vector<std::string> base_noise_settings_;
     std::map<std::string, std::string> base_mob_tables_;

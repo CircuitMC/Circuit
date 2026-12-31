@@ -20,7 +20,7 @@
 #include "hive_data.hpp"
 #include "fishing_loot.hpp"
 #include "bonus_loot.hpp"
-#include "reward_tables.hpp"
+#include "reward_program.hpp"
 #include "trial_data.hpp"
 #include "item_argument.hpp"
 #include "placed_container.hpp"
@@ -39,6 +39,7 @@
 #include <cctype>
 #include <format>
 #include <initializer_list>
+#include <iostream>
 #include <map>
 #include <set>
 #include <span>
@@ -962,6 +963,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         };
         auto packs = data::DataPacks::load(bundle, options, lookup, experiment);
         if (!packs) return std::unexpected(packs.error());
+        const auto loader_notes = packs->notes().size();
         // Enchantments are synchronized by name: the packs must define the
         // same ones the client's vanilla pack has.
         if (const auto* defined = packs->resources("enchantment"); defined && !defined->empty()) {
@@ -1043,6 +1045,8 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         game->block_loot = std::move(out.loot.tables);
         out.loot.tables.clear();
         out.recipes = compile_recipes(*packs, bundle, out.registries);
+        for (const auto& [id, reason] : out.recipes.refused)
+            if (packs->external_files("recipe").contains(id)) packs->skip_resource("recipe", id, reason);
         out.recipe_book = std::make_shared<const RecipeBook>(compile_recipe_book(*packs, bundle, out.registries, &out.recipes.refused));
         game->crafting = std::move(out.recipes.crafting);
         out.recipes.crafting.clear();
@@ -1439,6 +1443,16 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             }
         }
         levels("minecraft:on_random_loot", game->fishing.enchantments);
+        if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {
+            const auto checked = rewards::check_files(*packs, *game, *tables, *codec, predicates, bundle.schema.content_release);
+            if (!checked) return std::unexpected(checked.error());
+            // The block reader accepts some malformed tables as empty. Rebind
+            // wall aliases too, keeping the first pass's refusal counts.
+            const auto* files = packs->resources("loot_table");
+            if (std::ranges::any_of(packs->external_files("loot_table"), [&](const auto& row) {
+                    return row.first.starts_with("minecraft:blocks/") && !files->contains(row.first);
+                })) game->block_loot = compile_block_loot(*packs, bundle, out.registries).tables;
+        }
         game->fishing.pools = fishing_loot(*packs, *tables, *game);
         if (bundle.rules && bundle.rules->id == contracts::portal_rules) {
             game->bonus_chest = bonus_loot(*packs, *tables);
@@ -1830,6 +1844,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 if (const auto id = ctx.id_of("enchantment", name)) game->keeps_ice.push_back(*id);
         }
         game->flowers = biome_flowers(bundle, *packs);
+        for (auto i = loader_notes; i < packs->notes().size(); ++i) std::cerr << packs->notes()[i] + "\n";
         out.game = std::move(game);
         out.packs = std::move(*packs);
         out.components = std::move(predicates);
@@ -1956,7 +1971,6 @@ std::string describe(const ServerData& data) {
     for (const auto& [type, n] : data.recipes.valid) out += std::format("  {}: {}\n", type, n);
     for (const auto& [reason, n] : data.recipes.not_crafted) out += std::format("  not crafted ({}): {}\n", reason, n);
     for (const auto& [reason, n] : data.recipes.invalid) out += std::format("  invalid ({}): {}\n", reason, n);
-    for (const auto& id : data.recipes.invalid_ids) out += "  invalid: " + id + "\n";
     for (const auto& n : data.packs->notes()) out += "note: " + n + "\n";
     return out;
 }

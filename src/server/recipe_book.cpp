@@ -529,7 +529,7 @@ BookAdvancement definition(const Reader& reader, const RecipeBook& book, const s
 } // namespace
 
 RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::VersionBundle& bundle, const std::vector<RegistryEntries>& registries,
-                               const std::set<std::string>* refused) {
+                               const std::map<std::string, std::string>* refused) {
     RecipeCompilation checked;
     if (!refused) {
         checked = compile_recipes(packs, bundle, registries);

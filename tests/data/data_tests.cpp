@@ -586,6 +586,30 @@ int main() {
         require(!data::DataPacks::load(bundle(), {{}, {archive}}, lookup), "refuse oversized ZIP source");
     });
 
+    suite.run("skipping a winning resource names its pack and overlay and keeps the stack identity", [] {
+        TempDir dir;
+        const auto base = dir.path / "base", high = dir.path / "high", archive = dir.path / "high.zip";
+        write(base / "pack.mcmeta", meta(81));
+        const std::string path = "data/t/loot_table/sub/gift.json";
+        write(base / path, "{}");
+        const std::vector<std::pair<std::string, std::string>> files{
+            {"pack.mcmeta", R"({"pack":{"pack_format":81},"overlays":{"entries":[{"formats":81,"directory":"extra"}]}})"},
+            {path, "{}"}, {"extra/" + path, "{"}, {"data/t/loot_table/keep.json", "{}"}};
+        for (const auto& [file, text] : files) write(high / file, text);
+        const auto zip = make_zip(files, true);
+        std::ofstream(archive, std::ios::binary).write(reinterpret_cast<const char*>(zip.data()), static_cast<std::streamsize>(zip.size()));
+        for (const auto& pack : {high, archive}) {
+            auto stack = data::DataPacks::load(bundle(), {{}, {base, pack}}, lookup).value();
+            const auto fingerprint = stack.fingerprint();
+            stack.skip_resource("loot_table", "t:sub/gift", "invalid JSON");
+            const auto& tables = *stack.resources("loot_table");
+            require(!tables.contains("t:sub/gift") && tables.contains("t:keep"), "neither lower file returns");
+            require(stack.fingerprint() == fingerprint && stack.packs().back().files == 2, "source identity");
+            require(stack.notes() == std::vector{std::format("Skipping file/{} (extra/{}): invalid JSON",
+                                                             pack.filename().string(), path)}, "actual file");
+        }
+    });
+
     suite.run("format overlays select one file per path before merging directory and ZIP packs", [] {
         // The two releases pick different top layers. Multiple matching layers,
         // partial layers and pack order are observable through loot and block tags.

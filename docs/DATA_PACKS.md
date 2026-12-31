@@ -96,6 +96,10 @@ Precedence follows the target version:
 - a later pack's file replaces an earlier one with the same path;
 - tag files merge, unless a later one sets `"replace": true`.
 
+Circuit checks the winning recipe, loot table, predicate or item modifier at startup and on reload. A malformed file leaves its id absent. For example, if the top pack's `data/demo/recipe/apple.json` is missing its ingredients, `demo:apple` disappears even if the base pack has a working recipe there. Repair the file to restore the override or remove it to expose the lower recipe. Other working files stay available. The pack fingerprint still covers the selected source files.
+
+Each skipped file has a line in the server log and in `--data-report`, including the pack name, the path inside the directory or ZIP (including any overlay) and the reason. A valid loot function or condition that Circuit cannot implement can still prevent a load. The diagnostic names Circuit's limitation. A failed reload keeps the previous stack. The skip rule follows a 1.21.4 reload recording and is also used on 1.21.8 pending a recording.
+
 Tags are flattened: references to other tags resolve recursively. A tag of blocks, items, entity types, fluids, game events, points of interest or functions (and of cat variants on 1.21.4) is left out as a whole, with a note, when it contains:
 - a cycle;
 - a missing referenced tag;

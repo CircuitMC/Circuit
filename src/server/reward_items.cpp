@@ -441,7 +441,7 @@ Tag plain_text(const Json& v, std::int32_t protocol) {
             if (const auto* parts = node.find(key); parts && !self(self, *parts)) return false;
         return node.find("text") || node.find("translate") || node.find("keybind");
     };
-    require(plain(plain, v));
+    if (!plain(plain, v)) unsupported("dynamic item text");
     return item_metadata::display_text(v, protocol);
 }
 
@@ -565,7 +565,10 @@ Modifier Compiler::edit(const Json& node, std::string_view kind, int depth) {
         std::optional<int> generation;
         if (const auto* v = node.find("title")) title = filterable<std::string>(*v, words);
         if (const auto* v = node.find("author")) author = words(*v);
-        if (const auto* v = node.find("generation")) generation = integer(*v, 0, 3);
+        if (const auto* v = node.find("generation")) {
+            if (v->as_number() < 0 || v->as_number() > 3) invalid("book generation outside 0 to 3");
+            generation = integer(*v, 0, 3);
+        }
         return [parts, title, author, generation](Draw&, Draft& s) {
             Book book;
             // A book made here counts as resolved.
@@ -709,7 +712,8 @@ Modifier Compiler::edit(const Json& node, std::string_view kind, int depth) {
             // 1.21.4 keeps the flag in the components that have one.
             static constexpr std::string_view flagged[]{"attribute_modifiers", "can_break", "can_place_on", "dyed_color",
                 "enchantments", "jukebox_playable", "stored_enchantments", "trim", "unbreakable"};
-            require(modern(*parts) || std::ranges::contains(flagged, shown.back().first));
+            if (!modern(*parts) && !std::ranges::contains(flagged, shown.back().first))
+                invalid("component has no tooltip flag in this version");
         }
         return [parts, shown = std::move(shown)](Draw&, Draft& s) {
             if (!modern(*parts)) {

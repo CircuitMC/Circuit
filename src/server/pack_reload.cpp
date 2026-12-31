@@ -31,11 +31,11 @@ storage::Status check(const contracts::VersionBundle& bundle, const ServerData& 
     // DataPacks already distinguishes malformed fixed-registry tags
     // (skipped with a note) from invalid data-driven tags (fatal).
     for (const auto& note : next.functions.notes())
-        if (note.starts_with("function ") || note.starts_with("ignored invalid function")) return std::unexpected(note);
-    if (!next.recipes.refused.empty()) return std::unexpected("Invalid recipe " + *next.recipes.refused.begin());
+        if (note.starts_with("function ") || note.starts_with("ignored invalid function"))
+            return std::unexpected("Circuit cannot run this function. " + note);
     if (const auto* files = packs.resources("item_modifier"))
         for (const auto& [id, text] : *files)
-            if (!next.game->item_modifiers.contains(id)) return std::unexpected("Invalid or unsupported item modifier " + id);
+            if (!next.game->item_modifiers.contains(id)) return std::unexpected("Circuit cannot compile item modifier " + id);
     const auto& tables = *protocol::ContentTables::for_protocol(bundle.protocol);
     const auto& codec = *protocol::ComponentCodec::for_protocol(bundle.schema.component_schema);
     rewards::Compiler compiler{packs, tables, codec, next.components, *next.game};
@@ -52,7 +52,7 @@ storage::Status check(const contracts::VersionBundle& bundle, const ServerData& 
                     !(kind == "loot_table" && active.game->reward_tables.contains(id)) &&
                     !(kind == "advancement" && active.recipe_book->advancement_ids.contains(id))) continue;
             }
-            const auto why = std::format("Invalid or unsupported {} {}", kind, id);
+            const auto why = std::format("Circuit cannot compile {} {}", kind, id);
             const auto node = auth::Json::parse(text);
             if (!node) return std::unexpected(why);
             if (kind == "loot_table" && id.starts_with("minecraft:blocks/")) {

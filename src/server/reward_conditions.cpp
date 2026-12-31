@@ -182,7 +182,7 @@ Compiler::Bounds Compiler::bounds(const Json& v, int depth) {
 Conditions Compiler::conditions(const Json& node, int depth) {
     Conditions result;
     if (const auto* list = node.find("conditions")) {
-        require(list->kind() == Json::Kind::array);
+        if (list->kind() != Json::Kind::array) invalid("conditions is not a list");
         for (const auto& value : list->items()) result.push_back(condition(value, depth + 1));
     }
     return result;
@@ -194,7 +194,7 @@ Condition Compiler::condition(const Json& node, int depth) {
     if (kind == "all_of" || kind == "any_of") {
         fields(node, {"condition", "terms"});
         const auto& list = field(node, "terms");
-        require(list.kind() == Json::Kind::array);
+        if (list.kind() != Json::Kind::array) invalid("terms is not a list");
         Conditions terms;
         for (const auto& v : list.items()) terms.push_back(condition(v, depth + 1));
         return [terms = std::move(terms), any = kind == "any_of"](Draw& d) {
@@ -303,7 +303,7 @@ Condition Compiler::condition(const Json& node, int depth) {
     if (kind == "entity_properties") {
         fields(node, {"condition", "entity", "predicate"});
         const auto* target = node.string("entity");
-        require(target != nullptr);
+        if (!target) invalid("expected an entity");
         if (const auto* p = node.find("predicate")) return entity(*p, *target, depth + 1);
         return [role = entity_role(*target)](Draw& d) { return entity_in(d.context, role) != nullptr; };
     }
@@ -311,7 +311,7 @@ Condition Compiler::condition(const Json& node, int depth) {
         fields(node, {"condition", "entity", "scores"});
         const auto* target = node.string("entity");
         const auto& scores = field(node, "scores");
-        require(target && scores.kind() == Json::Kind::object);
+        if (!target || scores.kind() != Json::Kind::object) invalid("expected an entity and scores");
         std::vector<std::pair<std::string, Bounds>> tests;
         for (const auto& [objective, range] : scores.members()) tests.emplace_back(objective, bounds(range, depth + 1));
         return [role = entity_role(*target), tests = std::move(tests)](Draw& d) {
@@ -431,7 +431,7 @@ Condition Compiler::condition(const Json& node, int depth) {
         }
         return [tests = std::move(tests)](Draw& d) { return !d.context.damage.empty() && pass(d, tests); };
     }
-    throw Unavailable{};
+    unsupported("condition minecraft:" + kind);
 }
 
 } // namespace circuit::server::rewards
