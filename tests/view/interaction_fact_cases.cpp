@@ -132,6 +132,27 @@ CIRCUIT_TEST("recorded interactions with a lead on a zombie or creeper differ be
     }
 }
 
+CIRCUIT_TEST("recorded farm feeding distinguishes young animals, adults in love and cooldowns") {
+    for (auto game : games) {
+        const Clicks clicks(game);
+        const PlayerUseAnimal use{visitor, {1}, 0, true};
+        for (auto species : {AnimalSpecies::cow, AnimalSpecies::sheep, AnimalSpecies::pig, AnimalSpecies::chicken}) {
+            const auto type = entity_kind_name(*animal_kind(species));
+            const auto item = species == AnimalSpecies::chicken ? items::wheat_seeds :
+                              species == AnimalSpecies::pig ? items::carrot : items::wheat;
+            SpawnAnimal animal{species, target};
+            if (species == AnimalSpecies::chicken) animal.egg_lay_time = 6000;
+            clicks.check(std::format("feed {}", type.substr(10)), type, animal, {item, 4}, use);
+            animal.age = -24000;
+            clicks.check(std::format("feed young {}", type.substr(10)), type, animal, {item, 4}, use);
+        }
+        const ItemStack wheat{items::wheat, 4};
+        clicks.check("carrot on cow", "minecraft:cow", SpawnAnimal{AnimalSpecies::cow, target}, {items::carrot, 4}, use);
+        clicks.check("wheat on cow {Age:6000}", "minecraft:cow", SpawnAnimal{AnimalSpecies::cow, target, 6000}, wheat, use);
+        clicks.check("wheat on cow {InLove:600}", "minecraft:cow", SpawnAnimal{AnimalSpecies::cow, target, 0, 600}, wheat, use);
+    }
+}
+
 SpawnGroundMob still_creature(GroundSpecies species) {
     SpawnGroundMob mob{.species = species, .position = target, .no_ai = true, .no_gravity = true, .silent = true};
     if (equipped_species(species)) mob.equipment = EquipmentProfile::initial(species);
