@@ -245,6 +245,14 @@ CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
                 require(banner.components.added().size() == 1, "mixed inline and registry banner patterns");
                 if (world == std::string_view(release)) {
                     require(now.maps.size() == 1 && now.maps == back->state.maps, "map pixels, frame and banner");
+                    require(now.scores.image() == back->state.scores.image(), "objectives, teams, slots and scores");
+                    const auto board = saved_world::load(target / "data/scoreboard.dat");
+                    const auto& definitions = board.find("data")->find("Objectives")->items();
+                    const auto fixed = std::ranges::find_if(definitions, [](const auto& objective) {
+                        return objective.find("Name")->text() == "b";
+                    });
+                    require(fixed != definitions.end() && fixed->find("format") && fixed->find("format")->find("value") &&
+                            *fixed->find("format")->find("value") == Tag::string("N"), "plain fixed score on disk");
                     const auto owner = std::ranges::find_if(now.players, [](const auto& player) {
                         return player.player.hi == 0x83450b92796c35b3ULL && player.player.lo == 0x8382f4e4e7dac4ddULL;
                     });
