@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What the advancement events of players and creatures carry: variants, ages, gear, riders, parents, victims, sight, smoke and loot",
+  "families": ["V29"],
+  "needs": ["client", "ticks"],
+  "requires": [],
+  "minutes": 8,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 16, 127], "properties": {"difficulty": "normal"}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "random_tick_speed": 0}
+}

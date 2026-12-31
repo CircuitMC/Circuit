@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What villagers throw to a hero of the village: when, from where, how fast, and which stacks",
+  "families": ["V28"],
+  "needs": ["client", "ticks"],
+  "requires": [],
+  "minutes": 6,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 48, 32], "properties": {"difficulty": "normal"}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "random_tick_speed": 0}
+}

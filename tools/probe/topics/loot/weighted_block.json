@@ -1,0 +1,30 @@
+{
+  "schema": "circuit-probe-1",
+  "families": [
+    "V11",
+    "V30"
+  ],
+  "needs": [
+    "client",
+    "ticks"
+  ],
+  "requires": [],
+  "seed": 57,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      31,
+      31
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "title": "A pack's weighted block table with conditions, bonus rolls and explosion decay, from known states of its random sequence",
+  "minutes": 4
+}

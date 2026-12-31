@@ -20,7 +20,7 @@ import uuid
 import zipfile
 from pathlib import Path
 
-from . import ProbeError, Unsupported
+from . import ProbeError, Unsupported, nbt
 from .client import Client, simple
 from .rcon import Rcon
 
@@ -437,7 +437,8 @@ class CircuitServer(Server):
 
 
 def write_pack(root, name, version, files):
-    """Keys of `files` are '<pack folder>:<namespace>/<path>', with the folder's name from the description."""
+    """Keys of `files` are '<pack folder>:<namespace>/<path>', with the folder's name from the description. What a key that
+    ends in .nbt holds is written as a compressed compound."""
     meta = {"pack": {"pack_format": version.pack_formats["data"], "description": name}}
     for key, content in {"pack.mcmeta": meta, **files}.items():
         if ":" in key:
@@ -446,7 +447,10 @@ def write_pack(root, name, version, files):
             key = f"data/{namespace}/{version.name('pack_folder', folder)}/{path}"
         path = root / key
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
+        if key.endswith(".nbt"):
+            path.write_bytes(nbt.packed(content))
+        else:
+            path.write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
     return root
 
 
