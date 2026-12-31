@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/work_limits.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <set>
 #include <circuit/gameplay/editor_cell.hpp>
@@ -518,7 +519,8 @@ contracts::Result<void> check_game_rule(const contracts::VersionBundle& bundle, 
     if (known->type == contracts::GameRuleType::boolean && rule.value != 0 && rule.value != 1)
         return std::unexpected(ErrorCode::invalid_argument);
     const auto range = game_rule_range(rule.name);
-    if (rule.value < range.min || rule.value > range.max) return std::unexpected(ErrorCode::out_of_bounds);
+    if (rule.value < range.min || rule.value > range.max || rule.value > rule_work_limit(rule.name))
+        return std::unexpected(ErrorCode::out_of_bounds);
     return {};
 }
 

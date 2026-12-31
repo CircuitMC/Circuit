@@ -8,6 +8,7 @@
 #include "cart_data.hpp"
 #include "../gameplay/boat.hpp"
 #include "../gameplay/mount.hpp"
+#include <circuit/gameplay/work_limits.hpp>
 #include <circuit/gameplay/entity_bounds.hpp>
 #include "anvil_density.hpp"
 #include "anvil_fight.hpp"
@@ -2768,6 +2769,10 @@ private:
                 } else {
                     const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), v);
                     valid = ec == std::errc{} && end == value.data() + value.size();
+                }
+                if (const auto limit = gameplay::rule_work_limit(name); valid && v > limit) {
+                    note(std::format("Circuit limits {} to {} (level.dat has {})", name, limit, v));
+                    v = limit;
                 }
                 if (!valid || !gameplay::check_game_rule(bundle_, {name, v}, minecarts)) {
                     unsupported("game rule " + name, 1, std::format("the invalid value {}; read as the default", value));

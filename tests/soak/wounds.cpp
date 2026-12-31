@@ -3,6 +3,7 @@
 #include "rig.hpp"
 #include "../../src/gameplay/animal_environment.hpp"
 #include "../support/check.hpp"
+#include <circuit/gameplay/ground_mob.hpp>
 #include <algorithm>
 #include <format>
 #include <ranges>
@@ -37,6 +38,55 @@ bool wound(TraceKind kind) {
            kind == spider_hurt || kind == undead_variant_hurt;
 }
 } // namespace
+
+// Unlike /damage, drying out has no command record to name the cause.
+// A bite has a living attacker even though fish use the projectile wound.
+CIRCUIT_TEST("drying out and a zoglin striking a fish keep the source of the wound") {
+    namespace cue = contracts::animal_arrow_event;
+    using enum TraceKind;
+    for (const auto* game : {"java-1.21.4", "java-1.21.8"}) {
+        if (!official_jar(std::string_view(game) == "java-1.21.4" ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8")) continue;
+        for (const auto kind : {EntityKind::axolotl, EntityKind::dolphin, EntityKind::cod}) {
+            Script script;
+            script.version = game;
+            script.seed = 17;
+            script.every = 20;
+            Tally tally;
+            Rig rig(script, tally);
+            rig.run("Alice join");
+            rig.run("wait 1");
+            if (kind == EntityKind::cod) {
+                rig.run("Alice op summon cod 8.5 -60 9.5");
+                rig.run("Alice op summon zoglin 6.5 -60 9.5");
+            } else if (kind == EntityKind::axolotl) rig.run("Alice op summon axolotl 9.5 -60 3.5 {Air:1s}");
+            // The two releases start a summoned dolphin with different moisture.
+            else rig.run("Alice op summon dolphin 9.5 -60 3.5 {IsBaby:1b,Moistness:1}");
+            bool seen = false;
+            for (int t = 0; t < 60 && !seen; ++t) {
+                rig.tick();
+                const auto& events = rig.engine().events();
+                for (std::size_t i = 0; i + 1 < events.size(); ++i) {
+                    const auto& sound = events[i];
+                    const auto& next = events[i + 1];
+                    if (sound.kind != animal_arrow_sound) continue;
+                    if (kind == EntityKind::cod) {
+                        seen = cue::fish_species(sound.c) == FishSpecies::cod && next.kind == mob_melee_source &&
+                               i + 2 < events.size() && events[i + 2].kind == fish_projectile_hurt &&
+                               contracts::mob_melee_group(sound, next, events[i + 2]);
+                    } else {
+                        seen = cue::ground_species(sound.c) == gameplay::ground_species(kind) &&
+                               cue::environment(sound.c) == cue::Environment::dry_out &&
+                               next.kind == animal_environment_hurt && next.a == sound.a;
+                    }
+                    if (seen) break;
+                }
+            }
+            rig.finish();
+            if (rig.mismatch()) throw std::runtime_error(rig.mismatch()->what());
+            require(seen, std::format("{}: missing the wound of the {}", game, entity_kind_name(kind)));
+        }
+    }
+}
 
 void every_wound(const std::string& version) {
     Script script;

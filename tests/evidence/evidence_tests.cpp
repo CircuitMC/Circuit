@@ -337,6 +337,16 @@ int main(int argc, char** argv) {
         }
     });
 
+    suite.run("work limits reject oversized random ticks in fixture settings and actions", [&] {
+        const std::string head = "circuit-trace 2\ntitle Speed\ngame-version 1.21.8\nsource circuit_reference\nharness -\n"
+                                 "mechanisms random_ticks\narea 0 0 0 15 3 15\nticks 4\nchunks observed\nload none\n";
+        for (const auto* prefix : {"", "at 1 command "}) {
+            const auto inputs = fixture_inputs(parse(head + prefix + "gamerule randomTickSpeed 2147483647\n"));
+            require(!inputs && inputs.error().contains("randomTickSpeed") && inputs.error().contains("250000"),
+                    "refuse before running a tick and name the maximum");
+        }
+    });
+
     suite.run("spawn radius fixture input validation and changes within one tick", [&] {
         using namespace circuit::contracts;
         const std::string head = "circuit-trace 2\ntitle Radius\ngame-version 1.21.8\nsource circuit_reference\nharness -\n"

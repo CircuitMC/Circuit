@@ -585,11 +585,10 @@ void Rig::normal_turn() {
         }
     }
     if (!prepared) guard("prepare", [&] { s.prepare_tick(w.read_engine()); });
-    auto batch = std::exchange(staged_, {});
-    for (auto& c : pending()) batch.push_back(std::move(c));
-    count(batch);
+    staged_.clear();
+    std::vector<Command> batch;
     try {
-        guard("advance", [&] { w.advance(); });
+        guard("advance", [&] { w.advance(&batch); });
     } catch (Failure& failure) {
         if (!oracle_) throw;
         try {
@@ -601,6 +600,7 @@ void Rig::normal_turn() {
         throw;
     }
     open_tick_ = false;
+    count(batch);
     for (const auto& e : engine().events()) {
         ++tally_.records[std::string(contracts::kind_name(e.kind))];
         if (e.kind == TraceKind::command_rejected) {

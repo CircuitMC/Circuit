@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/work_limits.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include "block_program_state.hpp"
 #include "../gameplay/player_section.hpp"
@@ -261,7 +262,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
             header.command_blocks = setting->enabled;
             header.forced_modes = setting->force_modes;
         } else if (const auto* host = contracts::get_if<contracts::SetHostRules>(&body)) {
-            header.host_rules = host->rules;
+            header.host_rules = gameplay::limited_updates(host->rules);
             if (host->rules.hardcore) header.difficulty = contracts::max_difficulty;
         } else if (auto* d = contracts::get_if<contracts::SetDifficulty>(&body)) {
             if (d->difficulty > contracts::max_difficulty) result = invalid;

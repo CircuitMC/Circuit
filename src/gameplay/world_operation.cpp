@@ -72,7 +72,7 @@ struct Dispatch {
     Planned operator()(const RideAction& a) const { return ride(ctx, a); }
     Planned operator()(const EnchantAction& a) const { return enchant(ctx, a); }
     Planned operator()(const CloneAction& a) const { return clone(ctx, a, budget); }
-    Planned operator()(const FillBiome& a) const { return fill_biome(ctx, a); }
+    Planned operator()(const FillBiome& a) const { return fill_biome(ctx, a, budget); }
     Planned operator()(const SpreadPlayers& a) const { return spread_players(ctx, a, scores, budget.search); }
     Planned operator()(const DamageAction& a) const { return damage(ctx, a); }
     Planned operator()(const SummonData& a) const { return summon(ctx, a); }

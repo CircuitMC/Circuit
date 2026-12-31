@@ -177,6 +177,36 @@ A scoreboard command can contain up to 1,024 bytes. The world holds up to 128 ob
 
 While frozen, the server can commit scoreboard changes in the same groups as supported animal interactions. A query waits behind earlier scoreboard writes. A different pending action such as a container click holds the group until the next tick. Committed groups survive a restart. Native worlds retain the board across saves. Anvil conversion does not support transferring a nonempty scoreboard.
 
+### Work limits
+
+Circuit differs from both official servers here. It accepts `randomTickSpeed` up to **250,000** and `maxCommandChainLength` up to **65,536**. A tick makes one precipitation check per unit of speed in each ticking chunk and that many picks in each eligible section. A chain of command blocks can loop even with unpowered members. Either setting could occupy the simulation thread for hours. The input log is written before the tick, so the same tick could also prevent a restart.
+
+We timed consecutive ticks in a release build with one player in a flat grass world (1.21.8, seed 7, view distance 6, simulation distance 4). Initially 1,000,000 took 3.14–4.80 seconds. When the host grew busier a tick at that speed took 15.14 seconds. Even 500,000 took 4.29–6.20 seconds. At 250,000 the three ticks took 1.04–4.96 seconds under contention. We chose the largest round value tested that stayed under five seconds per tick in both runs. More players, ticking sections or block changes can cost more. For ordinary play keep the default of 3. Zero and negative speeds still skip the picks.
+
+A larger rule value is refused in a command, a function or a Circuit configuration file. A pack reports the offending function and line. A saved world or Anvil import with a larger value opens at the ceiling and reports the change. Recovery skips an oversized rule write in the log, keeps the previous value and replays the remaining commands. Circuit also limits `max-chained-neighbor-updates` to 0–1,000,000. A negative or larger value in an old save, logged server setting or `server.properties` uses the default of 1,000,000 with a warning.
+
+The following bounds apply even if a command requests the largest integer. They limit work per tick or per operation. A busy world can still miss its 50 ms tick target.
+
+| Setting or command | What limits the work |
+| --- | --- |
+| `maxCommandChainLength`, `/summon` in functions | The rule limits a walk through chain blocks to 65,536 links. Pack loading rejects recursive calls. Planning allows 32 nested calls and 4,096 steps. Functions running line by line share a budget of 65,536 lines a tick, with room to finish the current call. |
+| `maxCommandForkCount` | Each expansion of a selector group is limited to 4,096 branches. |
+| `maxEntityCramming` | A threshold compared with the number of nearby bodies. Only actual occupants are counted. |
+| `commandModificationBlockLimit`, `/fill`, `/clone`, `/fillbiome` | The rule normally permits 32,768 blocks. A placement batch has a separate budget of 32,768 cells. The box must fit before the server visits the interior. For biomes the corners are first rounded down to multiples of four. |
+| `snowAccumulationHeight` | Precipitation stops adding layers at eight. |
+| `playersSleepingPercentage` | Counts present players. Above 100 the night cannot be skipped by sleeping. |
+| `spawnChunkRadius`, `spawnRadius` | The spawn ticket accepts 0–32 chunks. The player spawn search uses 0–64 blocks. |
+| `minecartMaxSpeed` | The experimental rule accepts 1–1,000. |
+| Scheduled block and fluid ticks | Each level takes at most 65,536 due entries from each list in a tick. Each level processes up to 1,000,000 block events per tick. |
+| `/tick sprint`, `/tick step` | A counter of up to 2,147,483,647 advances. Each advance runs a separate tick. |
+| `/spreadplayers` | At most 4,096 targets and 10,000 rounds. Searches share 4,194,304 distance checks and block reads per tick. |
+| `/particle` | The count travels in one packet per recipient. The client makes the particles. |
+| `/experience` | Level changes use arithmetic. Point changes carry across levels at increasing cost per level, so even a signed 32-bit amount spans only about 22,000 levels from zero. |
+| `/place` | Feature and structure names select generator programs. Jigsaw depth is 1–20. A template has at most 32,768 block entries. |
+| `/random` | A range has 2–2,147,483,647 possible outcomes. One bounded draw selects a value. Resetting all sequences clears the existing streams. |
+| `/worldborder` | Stores a target size and duration. The server computes the current size from elapsed time. |
+| `/schedule` | A positive delay sets a due tick. Up to 4,096 entries can wait. Due calls share the function budget. |
+
 ### Command blocks and command minecarts
 
 Set `player-rules=v15` and `enable-command-block=true` to run command blocks on a trusted world. The latter controls execution. Editing in the client also requires creative mode and local command access. An enabled block can execute without a nearby operator while its chunk is ticking.
@@ -658,7 +688,7 @@ Use `/bossbar list` to see all bars, including hidden ones. To check a bar, use 
 
 With local commands enabled, the client receives the command syntax for `/difficulty`, `/forceload` and `/gamerule` on login and respawn. When player rules are active, the client also receives `/gamemode`, `/rotate`, `/teleport`, its `/tp` alias, `/title` and `/tellraw`. Current worlds also advertise `/bossbar add`, `/bossbar list`, `/bossbar get`, `/bossbar set` and `/bossbar remove`. Tab suggests existing IDs for `get`, `set` and `remove`. After `/bossbar set minecraft:timer players `, it offers online names and selector syntax with localized help. A prefix like `timer` also matches a path in the default `minecraft` namespace. The client may suggest a broader range of entities and selectors than the modes and filters above. Use `/difficulty` to check the current setting. The choices are `peaceful`, `easy`, `normal` and `hard`. A change updates every connected client. The next server start applies the configured difficulty again.
 
-Use `/gamerule <name>` to read a world rule and `/gamerule <name> <value>` to change it. For example, `/gamerule doDaylightCycle false` stops the daylight cycle. A query includes earlier changes in the same input batch, and saved worlds retain the settings. Use the exact rule name for the selected version. Boolean values accept lowercase `true` or `false`, optionally in single or double quotes. Integer values are signed 32-bit numbers, with `spawnChunkRadius` limited to 0–32. Experimental rules are unavailable. Circuit rejects a `spawnChunkRadius` that would load chunks outside the world border, even if the player is elsewhere. Set it to 0 to disable the spawn ticket. A border or queue failure leaves the previous setting intact and returns a local error. Some rules only store a value. For example, changing `sendCommandFeedback` does not suppress local command replies.
+Use `/gamerule <name>` to read a world rule and `/gamerule <name> <value>` to change it. For example, `/gamerule doDaylightCycle false` stops the daylight cycle. A query includes earlier changes in the same input batch, and saved worlds retain the settings. Use the exact rule name for the selected version. Boolean values accept lowercase `true` or `false`, optionally in single or double quotes. Integer values are signed 32-bit numbers subject to the [work limits](#work-limits). The experimental `minecartMaxSpeed` requires the minecart improvements pack. Circuit rejects a `spawnChunkRadius` that would load chunks outside the world border, even if the player is elsewhere. Set it to 0 to disable the spawn ticket. A border or queue failure leaves the previous setting intact and returns a local error. Some rules only store a value. For example, changing `sendCommandFeedback` does not suppress local command replies.
 
 With local commands enabled, use `/forceload add <x> <z> [<x2> <z2>]` to keep chunks loaded in the operator's current dimension. The Overworld, Nether and End have independent lists. Use block coordinates, including negative integers or offsets such as `~` and `~-16`. The two positions select an inclusive rectangle of up to 256 chunks. For example, `/forceload add -16 0 15 15` marks the two chunks on either side of X = 0. Use `/forceload query` to list marked chunks or `/forceload query <x> <z>` to check one. Replies show chunk coordinates. Use `/forceload remove` with the same coordinates or `/forceload remove all` to clear the marks. A query sees earlier changes in the same batch. Large lists can exceed the message limit, in which case use single-column queries.
 
@@ -843,7 +873,7 @@ As on the official server, a missing file is created with the defaults, and ever
 | `pvp` | `false` stops all damage that a player causes to a player |
 | `allow-nether` | `false` closes Nether portals in the overworld. Commands still reach the Nether. |
 | `max-world-size` | The farthest coordinate at which a Nether portal lets anyone out. It does not move the world border. |
-| `max-chained-neighbor-updates` | Neighbor updates one change may cause, a negative number removes the limit |
+| `max-chained-neighbor-updates` | Neighbor updates one change may cause, 0–1,000,000. Circuit uses 1,000,000 for larger or negative values in this file and reports it at startup. |
 | `resource-pack` and its companions | A usable offer is sent. Unusable parts are reported and left out. |
 
 These are kept in the file but have no effect yet: `enable-jmx-monitoring`, `enable-rcon` with its port and password, `function-permission-level`, `initial-disabled-packs`, `initial-enabled-packs`, `max-tick-time`, `prevent-proxy-connections`, `region-file-compression` and `text-filtering-config`. The start names each one that differs from its default. `broadcast-rcon-to-ops`, `log-ips`, `sync-chunk-writes` and `use-native-transport` have no counterpart in Circuit and are not reported.

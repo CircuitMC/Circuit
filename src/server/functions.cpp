@@ -4,6 +4,7 @@
 #include "scheduled_summon.hpp"
 #include "command_data.hpp"
 #include "editor_data.hpp"
+#include <circuit/gameplay/work_limits.hpp>
 #include <circuit/gameplay/editor_cell.hpp>
 #include "../view/storage_path.hpp"
 #include "../view/inventory_line.hpp"
@@ -916,7 +917,6 @@ std::optional<Setting> parse_setting(std::span<const std::string_view> words, co
             const auto [stop, ec] = std::from_chars(arg.data(), end, setting.value);
             if (ec != std::errc{} || stop != end) return {};
         }
-        if (!gameplay::check_game_rule(bundle, setting, minecarts)) return {};
         return Setting{std::move(setting)};
     }
     if (words.front() == "difficulty" && words.size() == 1) return Setting{SetDifficulty{}, true};
@@ -1030,7 +1030,7 @@ struct Step {
     std::shared_ptr<const CallInput> arguments{};
 };
 
-std::expected<Step, std::string_view> parse_step(std::string_view text, std::span<const std::string_view> args,
+std::expected<Step, std::string> parse_step(std::string_view text, std::span<const std::string_view> args,
                                                 const VersionBundle& bundle, const Ids& ids, const Templates& models,
                                                 const data::DataPacks* packs,
                                                 const protocol::ComponentContext* context,
@@ -1295,7 +1295,7 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
                 args = args.subspan(6);
             } else if (args[1] == "data") {
                 auto read = parse_data(text, args, bundle, error, false);
-                if (!read) return std::unexpected(read.error());
+                if (!read) return std::unexpected(std::string(read.error()));
                 condition.pos = read->pos;
                 condition.target = std::move(read->test);
             } else if (args[1] == "items") {
@@ -1390,7 +1390,7 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
         step.action = std::move(*line);
         return step;
     }
-    const auto operation = [&]() -> std::expected<Step, std::string_view> {
+    const auto operation = [&]() -> std::expected<Step, std::string> {
         if (!bundle.rules || bundle.rules->id != portal_rules)
             return std::unexpected("expected a v15 world operation");
         auto line = parse_operation(text, static_cast<std::size_t>(args.front().data() - text.data()), bundle, packs, permission);
@@ -1526,8 +1526,15 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
         return step;
     }
     if (args.front() == "gamerule" || args.front() == "difficulty" || args.front() == "defaultgamemode") {
-        auto setting = parse_setting(args, bundle, packs && packs->builtin_experiment() == "minecart_improvements");
+        const bool minecarts = packs && packs->builtin_experiment() == "minecart_improvements";
+        auto setting = parse_setting(args, bundle, minecarts);
         if (!setting) return std::unexpected("invalid rule, difficulty or game mode");
+        if (const auto* rule = std::get_if<SetGameRule>(&setting->value); rule && !setting->query) {
+            if (const auto limit = gameplay::rule_work_limit(rule->name); rule->value > limit)
+                return std::unexpected(std::format("Circuit limits {} to {}", rule->name, limit));
+            if (!gameplay::check_game_rule(bundle, *rule, minecarts))
+                return std::unexpected("invalid rule, difficulty or game mode");
+        }
         step.action = std::move(*setting);
         return step;
     }
@@ -1609,7 +1616,7 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
     }
     if (args.front() == "data" && args.size() > 1 && args[1] == "get") {
         auto read = parse_data(text, args, bundle, error, true);
-        if (!read) return std::unexpected(read.error());
+        if (!read) return std::unexpected(std::string(read.error()));
         step.action = std::move(*read);
         return step;
     }
@@ -1636,7 +1643,7 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             const auto first = input->first - 2;
             auto fields = args.subspan(first, end - first);
             auto read = parse_data(text, fields, bundle, error, true);
-            if (!read) return std::unexpected(read.error());
+            if (!read) return std::unexpected(std::string(read.error()));
             op->input = std::move(*read);
         }
         step.action = std::move(op);
@@ -1703,7 +1710,7 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             return step;
         }
         const auto op = parse_template(args, bundle, models);
-        if (!op) return std::unexpected(op.error());
+        if (!op) return std::unexpected(std::string(op.error()));
         step.action = *op;
     } else if (args.front() == "time" || args.front() == "weather") {
         // Keep empty arguments so malformed separators are never hidden by
