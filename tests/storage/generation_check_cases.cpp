@@ -80,8 +80,14 @@ struct History {
         }
         const auto copy = Path(root.string() + "-copy");
         std::filesystem::remove_all(copy);
-        std::filesystem::copy(root, copy);
-        std::filesystem::remove(copy / "session.lock");
+        std::filesystem::create_directory(copy);
+        // The helper may be removing files that no manifest names any more.
+        const auto names = fs.list(root).value();
+        for (const auto& name : names) {
+            std::error_code gone;
+            if (name != "session.lock") std::filesystem::copy_file(root / name, copy / name, gone);
+            require(!gone || !fs.exists(root / name), "copy " + name);
+        }
         storage::PosixFilesystem files;
         return reopen(files, copy, refused, base);
     }
@@ -290,6 +296,112 @@ CIRCUIT_TEST("a check finds a damaged file and the next save writes it again") {
         r = h.dir.next_report();
         require(r && r->trusted, kind + ": repaired: " + (r ? r->reason : "no report"));
         require(h.reopen({}, &base) == h.engine->dump() && base == r->name, kind + ": and used");
+    }
+}
+
+// Stops in the middle of one removal, like a busy disk.
+struct SlowRemovals final : storage::PosixFilesystem {
+    const std::thread::id owner = std::this_thread::get_id();
+    std::atomic<bool> hold{}, removing{};
+    std::atomic<int> by_owner{}, overlaps{};
+    std::latch begun{1}, release{1};
+    storage::Status remove(const Path& file) override {
+        by_owner += std::this_thread::get_id() == owner;
+        removing = true;
+        if (hold.exchange(false)) {
+            begun.count_down();
+            release.wait();
+        }
+        auto ok = PosixFilesystem::remove(file);
+        removing = false;
+        return ok;
+    }
+    storage::Status write_file(const Path& file, std::span<const std::byte> data) override {
+        overlaps += std::this_thread::get_id() == owner && removing;
+        return PosixFilesystem::write_file(file, data);
+    }
+};
+
+CIRCUIT_TEST("the thread that ticks never waits for the removal of old files, but a save comes after it") {
+    Temp temp;
+    SlowRemovals fs;
+    History h(versions[1], fs, temp.path / "world");
+    h.dir.check_generations(accepting);
+    for (int i = 0; i < 3; ++i) {
+        h.save();
+        h.dir.finish_check();
+        h.ticks(2);
+    }
+    const auto generations = [&] {
+        const auto names = fs.list(h.root).value();
+        return std::ranges::count_if(names, [](const auto& n) { return n.starts_with("gen-"); });
+    };
+    require(generations() == 2, "a finished check has removed the older ones");
+    fs.hold = true;
+    h.save();
+    while (!fs.begun.try_wait()) {
+        (void)h.dir.next_report();
+        std::this_thread::yield();
+    }
+    for (int i = 0; i < 5; ++i) {
+        h.tick(); // hangs here if it waits
+        (void)h.dir.next_report();
+    }
+    require(h.reopen({}) == h.engine->dump(), "the world is complete meanwhile");
+    {
+        std::jthread later([&] {
+            std::this_thread::sleep_for(50ms);
+            fs.release.count_down();
+        });
+        h.save();
+    }
+    h.dir.finish_check();
+    require(!fs.by_owner && !fs.overlaps && generations() == 2, "only the helper removes, and not beside a save");
+    require(h.reopen({}) == h.engine->dump() && h.reopen("no") == h.engine->dump(), "both generations are whole");
+}
+
+CIRCUIT_TEST("a stop interrupts a check that would take long") {
+    Temp temp;
+    storage::PosixFilesystem fs;
+    History h(versions[0], fs, temp.path / "world");
+    h.save();
+    const auto proven = h.dir.trusted_generation();
+    std::atomic<int> checks{}, interrupted{};
+    h.dir.check_generations([&] {
+        if (checks++) return accepting();
+        auto stop = std::make_shared<const std::atomic<bool>*>();
+        return GenerationCheck{{}, {}, [&, stop](Checkpoint) -> storage::Status {
+            while (!**stop) std::this_thread::sleep_for(1ms); // an endless one
+            ++interrupted;
+            throw std::runtime_error("interrupted");
+        }, [stop](const std::atomic<bool>& flag) { *stop = &flag; }};
+    });
+    h.ticks(2);
+    h.save();
+    require(!h.dir.settle_fallback(20ms), "not proven in time");
+    require(h.dir.trusted_generation() == proven && fs.exists(h.root / proven), "the older one stays");
+    require(h.reopen({}) == h.engine->dump() && h.reopen("no") == h.engine->dump(), "both open");
+    h.save();
+    h.dir.finish_check();
+    require(interrupted == 1 && h.dir.trusted_generation() != proven, "the next one is checked as usual");
+    const auto names = fs.list(h.root).value();
+    for (const auto& name : names) require(!name.starts_with("unreadable-"), "it says nothing about the file");
+}
+
+CIRCUIT_TEST("the construction of an engine ends when its owner gives it up") {
+    for (auto version : versions) {
+        MemoryFilesystem fs;
+        History h(version, fs, "/unused");
+        h.engine->advance({{1, AddTicket{1, {}, 0, TicketType::forced}, DimensionId::overworld}});
+        const auto state = h.engine->dump();
+        std::atomic<bool> stop = false;
+        runtime::EngineOptions options;
+        options.interrupt = &stop;
+        require(runtime::server_engine_factory()(h.bundle, 7, options, &state)->dump() == state, "not interrupted");
+        stop = true;
+        bool ended = false;
+        try { (void)runtime::server_engine_factory()(h.bundle, 7, options, &state); } catch (const runtime::Interrupted&) { ended = true; }
+        require(ended, "interrupted");
     }
 }
 

@@ -452,6 +452,65 @@ CIRCUIT_TEST("saves that no start accepts leave the last good one in place, twic
     });
 }
 
+CIRCUIT_TEST("without memory for a second world saves keep the last good one and a repaired world still starts") {
+    on_both([](const app::Config& c, const server::ServerData& data) {
+        struct Room {
+            explicit Room(bool answer) { World::room_for_check = [answer] { return answer; }; }
+            ~Room() { World::room_for_check = nullptr; }
+        };
+        WorldDump last;
+        {
+            World w(c, data, World::Open::play);
+            furnish(w);
+            w.save(1100);
+            w.finish_check();
+            const auto good = w.checked()->name;
+            {
+                const Room none(false);
+                for (int i = 0; i < 3; ++i) {
+                    w.advance();
+                    w.save(1100);
+                    w.finish_check();
+                    require(!w.checked()->trusted && !w.checked()->refused && files_of(c.world).contains(good), "not proven: " + w.checked()->reason);
+                }
+            }
+            require(startup_error(c, data).contains("use"), "one owner");
+            w.advance();
+            w.save(1100);
+            w.finish_check();
+            const auto files = files_of(c.world);
+            require(w.checked()->trusted, "checked again later");
+            require(files.contains(good) && files.contains(w.checked()->name) &&
+                        std::ranges::count_if(files, [](const auto& f) { return f.first.starts_with("gen-"); }) == 2,
+                    "and both are kept, without those between them");
+            // The next start has to withdraw this input.
+            const Inject bug([from = w.engine().time()](const FaultUnit& u) {
+                const auto* b = std::get_if<unit::BlockEntity>(&u.work);
+                return b && b->pos == chest_at && u.tick > from;
+            });
+            (void)fail(w);
+        }
+        {
+            const Room none(false);
+            int failures = 3; // in two replays and without input
+            const Inject bug([&](const FaultUnit& u) {
+                const auto* b = std::get_if<unit::BlockEntity>(&u.work);
+                return b && b->pos == chest_at && failures-- > 0;
+            });
+            World w(c, data, World::Open::play);
+            require(!rejected(c.world, ".txt").empty(), "one input was withdrawn");
+            for (int i = 0; i < 5; ++i) w.advance();
+            last = w.engine().dump();
+        }
+        check_replay(c, data, last);
+        // Neither generation leads back to the withdrawn input.
+        std::string newest;
+        for (const auto& [name, bytes] : files_of(c.world)) if (name.starts_with("gen-")) newest = std::max(newest, name);
+        std::filesystem::resize_file(c.world / newest, 20);
+        check_replay(c, data, last);
+    });
+}
+
 CIRCUIT_TEST("a world that ends while its save is checked opens from either save") {
     on_both([](const app::Config& c, const server::ServerData& data) {
         for (const bool stopped : {true, false}) {

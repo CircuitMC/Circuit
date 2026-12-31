@@ -3,6 +3,7 @@
 #include <circuit/gameplay/context.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include "projection.hpp"
+#include <circuit/runtime/interrupt.hpp>
 #include <circuit/gameplay/structure_program.hpp>
 #include <algorithm>
 #include <array>
@@ -178,7 +179,8 @@ public:
     // column-owned list is immaterial. The level-wide event FIFO stays with
     // the executor, as do all counters and random state.
     enum class Import { all, light_blocks };
-    explicit ColumnStore(contracts::WorldShape shape, const gameplay::LevelDump& initial = {}, Import mode = Import::all);
+    explicit ColumnStore(contracts::WorldShape shape, const gameplay::LevelDump& initial = {}, Import mode = Import::all,
+                         const std::atomic<bool>* interrupt = nullptr);
 
     // A view borrows the palette and words until the next cursor drop.
     void find_portal(gameplay::detail::PortalSearch& search) const;
