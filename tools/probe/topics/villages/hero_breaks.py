@@ -100,6 +100,16 @@ def run(context):
             return {"early": early, "after coming near": until(early + 1, start, 1000)}
         context.case(f"a hero {distance} blocks away for 900 ticks", far)
 
+    # The countdown ends about 625 ticks after the effect, and the villager wants to come nearer but cannot.
+    for ticks in (640, 660, 680, 700, 720, 740, 760, 800, 900):
+        def out_of_reach():
+            begin = hall(wide=13, villager=10.5, build=[f"fill 9 {FLOOR} 1 11 {FLOOR} 3 oak_fence", f"setblock 10 {FLOOR} 2 air"])
+            server.step(ticks)
+            early = len(gifts())
+            stage.setup(f"tp alice 7.5 {FLOOR} 2.5 -90 0")
+            return {"early": early, "after coming near": until(early + 1, server.game_time(), 7000)}
+        context.case(f"a hero 10 blocks away comes near after {ticks} ticks", out_of_reach)
+
     for time in (2500, 6000, 9500):
         context.case(f"farmer at a composter at {time}", lambda: until(1, hall(wide=6, time=time, profession="farmer", villager=3.5, build=[
             f"setblock 4 {FLOOR} 2 composter"]), 3000))

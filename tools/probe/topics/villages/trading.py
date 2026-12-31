@@ -33,7 +33,7 @@ def run(context):
     def villager(*entries, level=2, xp=20, gossip=(), extra="", profession="librarian", station="lectern", time=3000):
         stage.clear((0, -2))
         stage.setup(f"time set {time}", f"fill -1 {FLOOR} 0 1 {FLOOR + 2} 2 glass", f"fill 0 {FLOOR} 1 0 {FLOOR + 1} 1 air",
-                    f"setblock 0 {FLOOR + 1} 0 air", f"setblock 0 {FLOOR} 2 {station or 'glass'}")
+                    f"setblock 0 {FLOOR + 1} 0 air", f"?setblock 0 {FLOOR} 2 {station or 'glass'}")
         said = ",Gossips:[" + ",".join(f'{{Target:[I;{customer}],Type:"{kind}",Value:{value}}}' for kind, value in gossip) + "]" if gossip else ""
         return stage.summon("villager", 0.5, FLOOR, 1.5, f'Silent:1b,Xp:{xp},VillagerData:{{profession:"minecraft:{profession}",level:{level},'
                             f'type:"minecraft:plains"}},{offers(*entries)}{said}{extra}')
