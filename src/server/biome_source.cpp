@@ -24,6 +24,22 @@ using Field = gameplay::BiomeField;
 constexpr std::array<std::string_view, 6> channels{
     "temperature", "vegetation", "continents", "erosion", "depth", "ridges"};
 
+// Neighbouring windows overlap, and each tie belongs to the walk of
+// its own column. Reuse the same cached walks as the biome field.
+Field::Cells climate_window(const Field& field, contracts::ChunkPos pos, int height) {
+    Field::Cells window(height / 4 * 36);
+    for (int dz = -1; dz <= 1; ++dz) for (int dx = -1; dx <= 1; ++dx) {
+        const auto cells = field.column({pos.x + dx, pos.z + dz});
+        const int x = dx < 0 ? 0 : dx > 0 ? 5 : 1;
+        const int z = dz < 0 ? 0 : dz > 0 ? 5 : 1;
+        for (int y = 0; y < height / 4; ++y) for (int row = 0; row < (dz ? 1 : 4); ++row) {
+            const int from = y * 16 + ((dz < 0 ? 3 : 0) + row) * 4 + (dx < 0 ? 3 : 0);
+            std::copy_n(cells.begin() + from, dx ? 1 : 4, window.begin() + y * 36 + (z + row) * 6 + x);
+        }
+    }
+    return window;
+}
+
 const SpatialDensity::Definitions& definitions(const data::DataPacks& packs, std::string_view kind) {
     static const SpatialDensity::Definitions empty;
     const auto* values = packs.resources(kind);
@@ -661,11 +677,17 @@ std::expected<BiomeMap, std::string> compile_biomes(
                 [shared](contracts::BlockPos p) { return shared->source.cell(p); },
                 [shared](int x, int z) { return shared->source.tower(x, z); });
             if (!field) return std::unexpected(field.error());
-            return BiomeMap{std::move(*field), [shared](contracts::ChunkPos pos) {
+            return BiomeMap{*field, [shared, owners = *field, height = bundle.world.height](contracts::ChunkPos pos) {
                 constexpr auto edge = contracts::world_border / 16;
                 if (pos.x < -edge || pos.x >= edge || pos.z < -edge || pos.z >= edge)
                     throw std::out_of_range("biome window outside the overworld border");
-                return shared->windows.get(pos, [&] { return shared->source(pos, true); });
+                return shared->windows.get(pos, [&] {
+                    // At the border only the sampler may look beyond the last column.
+                    if (owners->climate_ties() == gameplay::ClimateTies::column &&
+                        pos.x > -edge && pos.x < edge - 1 && pos.z > -edge && pos.z < edge - 1)
+                        return climate_window(*owners, pos, height);
+                    return shared->source(pos, true);
+                });
             }, origin};
         };
         if (profile->kind == BiomeSource::Kind::end) {

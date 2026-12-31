@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "scene_fixture.hpp"
+#include <circuit/protocol/content.hpp>
 #include <map>
 #include <set>
 
@@ -15,6 +16,7 @@ struct Matrix {
                  SetGameRule{"mobGriefing", 0}, SetGameRule{"doFireTick", 0}});
         used = 0;
         born.clear();
+        shown.clear();
     }
     // Returns how many of the commands succeeded, or nothing after a failure.
     std::optional<int> run(const std::string& what, const std::vector<std::string>& commands, int ticks) {
@@ -37,7 +39,10 @@ struct Matrix {
             for (std::size_t i = 0; i < used; ++i) {
                 const auto box = h->engine->block_entity(level, at(i));
                 require(box && *box && (**box).program, "the command block is in place");
-                passed += (**box).program->success > 0;
+                if ((**box).program->success > 0) {
+                    ++passed;
+                    if (commands[i].starts_with("summon ")) ++summons;
+                }
             }
             for (int i = 0; i < ticks; ++i) h->tick();
             answer();
@@ -51,11 +56,18 @@ struct Matrix {
     // Does what a client does by itself, and notes the bodies it was shown.
     void answer() {
         const auto alive = h->packet("keep_alive"), moved = h->packet("player_position"), add = h->packet("add_entity");
-        for (const auto& frame : h->selected({alive, moved, add})) {
+        const auto orb = h->bundle.protocol == 769 ? h->packet("add_experience_orb") : -1;
+        for (const auto& frame : h->selected({alive, moved, add, orb})) {
             auto opened = protocol::open_packet(frame).value();
             if (opened.id == alive) h->input(h->play("keep_alive").i64(opened.fields.i64().value()).take());
             else if (opened.id == moved) h->confirm(opened.fields.varint().value());
-            else born.push_back(opened.fields.varint().value());
+            else if (opened.id == orb) {
+                shown.insert(protocol::ContentTables::for_protocol(h->bundle.protocol)->entity_type("minecraft:experience_orb").value());
+            } else {
+                born.push_back(opened.fields.varint().value());
+                (void)opened.fields.uuid().value();
+                shown.insert(opened.fields.varint().value());
+            }
         }
         if (born.size() > 16) born.erase(born.begin(), born.end() - 16);
     }
@@ -78,7 +90,9 @@ struct Matrix {
     std::uint8_t mode;
     std::unique_ptr<Scene> h;
     std::size_t used{};
+    std::size_t summons{}; // across fresh worlds, for this sweep and release only
     std::vector<int> born{};
+    std::set<int> shown{};
     std::map<std::string, std::set<std::string>> failures;
 };
 
@@ -88,6 +102,7 @@ template <class Body> void sweep(std::uint8_t mode, Body body) {
     for (auto version : releases) {
         Matrix m(version, mode);
         body(m);
+        if (!m.summons) failures[std::format("{}: no successful summons", version)].insert("whole matrix");
         failures.merge(m.failures);
     }
     std::string text;

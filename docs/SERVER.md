@@ -73,6 +73,17 @@ For a new world the shortcut supplies `level-type=minecraft:normal`, `generate-s
 
 On restart the saved world supplies the generator and spawning choices you omitted. The shortcut cannot upgrade another rule set or change a saved generator. Keep the configuration with the world's backups.
 
+### The first few days
+
+On both releases the first-day test starts a fresh world at seed `20261223` and sets the shared spawn beside a recorded swamp oak. The player cuts the tree by hand, unlocks planks, makes a wooden axe and stores the spare planks in a chest. The test supplies a chicken, hunger, damage, dusk and rain. A monster has to spawn naturally and reach the client. After death, respawn and a server restart the player can open the same chest.
+
+The later checks start from separate small saves with the materials, creatures or workstations for that activity. They cover mining and smelting, armor and a shield, buckets, sleep, wheat and bread, breeding, fishing, a zombie spawner, enchanting, repairs, a Nether crossing, a trade, riding and recovery of dropped tools. Each uses survival client packets and checks the inventory again after reloading. This leaves some gaps for a player starting empty-handed.
+
+- The farm uses bone meal. The checks do not time a crop grown by random ticks alone. Fishing still lacks the full approach trail before a bite.
+- Nearby hostile mobs do not yet prevent sleep. A successful night in a sheltered bed does not establish that a nearby cave is safe.
+- The spawner, farmer with a trade, obsidian frame, boat and tame saddled horse are already present in their respective saves. Finding all of them in one generated world remains untested. The periodic passive spawning pass skips horses and donkeys.
+- The death check follows the dropped items to recover them. Their precise landing spots after a fatal fall have not been verified against either release.
+
 ## Local console
 
 `--serve --console` reads commands from standard input. A terminal or pipe works. This option is independent of the network setting `allow-local-commands`. The default server leaves standard input alone.

@@ -16,7 +16,7 @@ struct FirstDay : Live {
 
     FirstDay(const char* version, const char* jar, const char* reports, BlockPos tree)
         : Live(version, app::parse_config("player-rules=survival\nentity-namespace=6514614b-38ea-4024-b27d-e4754881f540\n"
-                                         "seed=20261223\nview-distance=2\nsimulation-distance=2\n"
+                                         "seed=20261223\nview-distance=2\nsimulation-distance=2\nlog-sync-ticks=1000\n"
                                          "game-rule.spawnChunkRadius=0\ngame-rule.spawnRadius=0\n")), root(tree) {
         config.packs = {jar, {}, reports};
         world = std::make_unique<World>(config, World::Open::play);

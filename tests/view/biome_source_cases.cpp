@@ -274,6 +274,33 @@ CIRCUIT_TEST("climate ties follow the preceding region in a column and its own w
     }
 }
 
+CIRCUIT_TEST("climate windows retain all eight borders after column cache eviction") {
+    test::DensityPack pack;
+    pack.files[pack.ridge] = R"({"firstOctave":-3,"amplitudes":[1,0.75]})";
+    pack.save();
+    const auto router = substitute(channels, R"("depth":0)", R"("depth":{"type":"minecraft:interpolated",
+        "argument":{"type":"minecraft:noise","noise":"lab:ridge","xz_scale":0.625,"y_scale":0.25}})");
+    for (auto id : releases) {
+        const auto& b = **contracts::BundleRegistry::select_for_simulation(id);
+        const auto packs = data::DataPacks::load(b, {{}, {pack.root}}, {}).value();
+        const auto map = server::compile_biomes(b, packs, Json::parse(regions).value(), Json::parse(router).value(),
+                                                 41, 8, 8, gameplay::ClimateTies::column).value();
+        constexpr int edge = contracts::world_border / 16;
+        for (ChunkPos p : {ChunkPos{-1, 0}, ChunkPos{63, 0}, ChunkPos{-1, 0}, ChunkPos{-edge, edge - 1}}) {
+            const auto window = map.window(p);
+            require(window.size() == 36 * 96, "one quart of padding on all sides");
+            for (int z = 0; z < 6; ++z) for (int x = 0; x < 6; ++x) {
+                const ChunkPos owner{p.x + (x == 5) - (x == 0), p.z + (z == 5) - (z == 0)};
+                if (owner.x < -edge || owner.z >= edge) continue;
+                const auto column = map.field->column(owner);
+                for (int y = 0; y < 96; ++y)
+                    require(window[y * 36 + z * 6 + x] == column[y * 16 + (z + 3) % 4 * 4 + (x + 3) % 4],
+                            "the same climate at the same quart");
+            }
+        }
+    }
+}
+
 CIRCUIT_TEST("carver sources sample one biome and cache the column tie fallback") {
     for (auto id : releases) {
         const auto& b = **contracts::BundleRegistry::select_for_simulation(id);
