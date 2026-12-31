@@ -1127,7 +1127,11 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                 continue;
             }
         }
-        if (bed_change) {
+        // A teleport can wake a sleeper. Keep the position, flags and
+        // confirmation already sent for that transfer.
+        if (bed_change) c.sprinting = false;
+        const bool bed_move = bed_change && !changed_level && !commanded;
+        if (bed_move) {
             if (!relocate_camera(p, avatar.position)) {
                 lost.push_back(id);
                 continue;
@@ -1137,12 +1141,11 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             p.pitch = avatar.pitch;
             c.moving = c.correction = c.awaiting_resume = false;
             c.motion.reset();
-            c.sprinting = false;
             moved_.insert(id);
             if (!avatar.sleeping_at) send_position(p, out);
         }
         avatar_publish(p, *inventory, engine, out);
-        if (bed_change && avatar.sleeping_at) send_position(p, out);
+        if (bed_move && avatar.sleeping_at) send_position(p, out);
         if (submitted_respawn) c.avatar->respawning = true;
         if (c.locator) {
             c.locator->sample(*inventory, relocating || pearl || gateway || commanded);

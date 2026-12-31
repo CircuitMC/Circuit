@@ -339,6 +339,37 @@ CIRCUIT_TEST("bed occupancy, progress and wake input use both observed protocol 
     }
 }
 
+CIRCUIT_TEST("a teleport waking a sleeper keeps one position and its original confirmation") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (auto to : {level, underworld}) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        h.tick({SetGameRule{"doDaylightCycle", 0}, SetDayTime{18000},
+                place({1, 0, 1}, registry_block("red_bed", {{"facing", "south"}, {"part", "foot"}})),
+                place({1, 0, 2}, registry_block("red_bed", {{"facing", "south"}, {"part", "head"}}))});
+        h.input(h.play("use_item_on").varint(0).position({1, 0, 1}).varint(1).f32(.5f).f32(.5625f).f32(.5f)
+                 .boolean(false).boolean(false).varint(1).take());
+        h.tick();
+        h.confirm(2);
+        h.tick();
+        require(h.engine->player(player)->avatar->sleeping_at.has_value(), "asleep before the transfer");
+        h.selected({});
+        if (to == level) h.tick({PlayerTransport{player, PlayerTransport::Mode::teleport, {3.5, 0, 3.5}, 20, 10, 5}});
+        else {
+            h.command("execute in the_nether run tp @s 0.5 64 0.5 20 10");
+            h.tick();
+        }
+        const auto packet = to == level ? h.wire.player_position(3, {2, 0, 1}, 20, 10, 165)
+                                        : h.wire.player_position(3, {.5, 64, .5}, 20, 10);
+        require(!h.engine->player(player)->avatar->sleeping_at &&
+                h.selected({h.packet("player_position")}) == std::vector<Bytes>{packet}, "only the teleport moves the camera");
+        h.confirm(3);
+        h.tick();
+        home(h, to);
+        require(!h.sessions.find(h.id)->awaiting_position, "one confirmation unlocks movement");
+    }
+}
+
 CIRCUIT_TEST("a respawn blast publishes the centered cause and the versioned death link before its own push") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
