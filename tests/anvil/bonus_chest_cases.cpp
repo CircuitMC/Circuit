@@ -113,6 +113,15 @@ CIRCUIT_TEST("Anvil preserves unopened bonus chests separately from the creation
                 const auto& after = read->state.overworld().block_entities.front().second;
                 require(after.kind == box.kind && after.pot_sherds == box.pot_sherds && after.loot == box.loot &&
                         after.slots == box.slots && after.cooldown == box.cooldown, "the seed and capacity survive");
+                if (state == pot) {
+                    box.components = circuit::test::named(items::decorated_pot, 1, "Find", 0, bundle.protocol).components;
+                    box.loot.seed = -472;
+                    const auto marked = dir.root / "marked-pot";
+                    require(anvil::export_world(copy, bundle, marked, out).has_value(), "sealed pot with a name");
+                    const auto back = anvil::import_world(marked, bundle, selected);
+                    require(back && back->state.overworld().block_entities.front().second == box,
+                            "the name and signed seed survive together on a usable pot");
+                }
             }
         }
         be.loot = {};

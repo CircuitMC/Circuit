@@ -54,6 +54,7 @@ void outline_chart(RuleContext& ctx, MapData& map) {
 void LootCharts::bind(RewardContext& environment, RuleContext& ctx, BlockPos origin, std::size_t prior) {
     environment.position = origin;
     environment.dimension = ctx.dimension();
+    environment.discard_treasure_maps = [this] { sites_.clear(); };
     environment.treasure_map = [this, &ctx, origin, prior]() -> std::optional<contracts::ComponentPatch> {
         const auto* data = ctx.data();
         const auto remaining = static_cast<std::size_t>(std::int64_t{INT32_MAX} - ctx.last_map_id());

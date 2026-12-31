@@ -3617,8 +3617,7 @@ private:
                 if (be.find("LootTable") || be.find("LootTableSeed")) {
                     const auto table = text(be, "LootTable");
                     const auto* seed = child(be, "LootTableSeed", TagType::long_);
-                    if (be.find("item") || !table || !seed || !seed->integer() || !options_.entity_namespace ||
-                        !box.components.empty()) return {};
+                    if (be.find("item") || !table || !seed || !seed->integer() || !options_.entity_namespace) return {};
                     const auto* data = options_.loot_data;
                     if (!data && options_.players) data = options_.players->game;
                     box.loot = {gameplay::DeferredLoot::Table::named, seed->integer(), *table};

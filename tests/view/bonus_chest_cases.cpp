@@ -4,6 +4,7 @@
 #include "../../src/server/wire.hpp"
 #include <circuit/protocol/content.hpp>
 #include "../oracle/oracle_engine.hpp"
+#include "../sim/saved_fixture.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/bonus_chest.hpp>
@@ -274,6 +275,31 @@ CIRCUIT_TEST("a comparator reading a mineshaft cart rolls the observed slots inc
         require(table.sequence() == loot.key, "abandoned mineshaft uses its own sequence");
         RewardRandom draws;
         draws.named = RandomSequence::create(0, table.sequence_hash(), {.salt = 17});
+        // Send the same rolls through real detector reads. A private seed
+        // leaves the shared sequence untouched, even across a restart.
+        saved::Host h(version, DimensionId::overworld);
+        h.options.data = data.game;
+        auto field = h.step({SetGameRule{"doMobSpawning", 0}});
+        field.level(h.level).sequences.emplace_back(table.sequence(), *draws.named);
+        h.open(field);
+        const auto detector = [&](int x, std::int64_t seed) {
+            const BlockPos rail{x, 64, 7};
+            const auto reader = rail.relative(Direction::east);
+            const auto before = h.step({place(rail.relative(Direction::down), blocks::stone()),
+                                        place(reader.relative(Direction::down), blocks::stone()),
+                                        place(rail, blocks::rail(blocks::RailKind::detector)),
+                                        place(reader, blocks::comparator(Direction::east))});
+            SummonEntity cart{"minecraft:chest_minecart", {x + .5, 64.0625, 7.5}, {}};
+            cart.cart.emplace().slots.resize(27);
+            cart.cart->loot = VehicleLoot{loot.key, seed};
+            h.step({cart});
+            for (int tick = 0; tick < 5; ++tick) h.step();
+            h.saved_step();
+            const auto body = h.strict->entity(h.level, {before.next_entity_id});
+            require(body && body->vehicle_load() && !body->vehicle_load()->loot, "detector read survived restore");
+            require(body->vehicle_load()->slots == expected, "recorded cart contents after the comparator read");
+        };
+        detector(3, loot.seed);
         auto shared = loot;
         shared.seed = 0;
         expected.assign(27, {});
@@ -283,6 +309,7 @@ CIRCUIT_TEST("a comparator reading a mineshaft cart rolls the observed slots inc
         expected[14] = expected[15] = {items::melon_seeds, 1};
         expected[17] = {items::golden_apple, 1};
         require(gameplay::detail::reward_contents(&rules, shared, 27, draws) == expected, "first cart");
+        detector(7, 0);
         expected.assign(27, {});
         expected[0] = expected[23] = {items::beetroot_seeds, 1};
         expected[3] = {items::pumpkin_seeds, 2};
@@ -295,6 +322,7 @@ CIRCUIT_TEST("a comparator reading a mineshaft cart rolls the observed slots inc
         for (int i : {12, 18, 19}) expected[i] = {items::iron_ingot, 1};
         expected[15] = expected[21] = {items::bread, 1};
         require(gameplay::detail::reward_contents(&rules, shared, 27, draws) == expected, "second cart");
+        detector(11, 0);
     }
 }
 

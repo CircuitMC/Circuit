@@ -1566,6 +1566,21 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             };
             game->container_of = std::bind_front(read_stacks, List::container);
             game->with_container = std::bind_front(write_stacks, List::container);
+            game->with_container_loot = [codec, ctx = component_context(bundle, out.registries)](
+                                            const contracts::ComponentPatch& base, std::string_view table,
+                                            std::int64_t seed) -> std::optional<contracts::ComponentPatch> {
+                using protocol::nbt::Tag;
+                const auto type = codec->type_id("container_loot");
+                if (!type) return {};
+                auto loot = Tag::compound();
+                loot.set("loot_table", Tag::string(std::string(table)));
+                loot.set("seed", Tag::long_(seed));
+                auto value = codec->from_save(*type, loot, ctx);
+                if (!value) return {};
+                const auto source = contracts::ComponentPatch::make(codec->protocol(), {{*type, std::move(*value)}}, {}, {});
+                auto patch = codec->with_component_from(base, source, "container_loot");
+                return patch ? std::optional(std::move(*patch)) : std::nullopt;
+            };
             game->bundle_of = std::bind_front(read_stacks, List::bundle);
             game->with_bundle = std::bind_front(write_stacks, List::bundle);
             game->charged_projectiles_of = std::bind_front(read_stacks, List::charged_projectiles);

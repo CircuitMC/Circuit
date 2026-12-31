@@ -98,7 +98,7 @@ std::optional<ItemStack> own_item(BlockState s) {
 // Drops of a block by its loot table, when the data packs have one the rules
 // evaluate (nullopt otherwise).
 std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos, BlockState s, const ItemStack& tool,
-                                                   bool by_entity, ExplosionDecay* decay) {
+                                                   bool by_entity, DestructionDrops* cause) {
     const auto* data = ctx.data();
     const auto state = data ? physics::registry_state_of(s) : std::nullopt;
     const auto block = state ? registry::block_of(*state) : std::nullopt;
@@ -117,9 +117,9 @@ std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos
         level = ctx.preview_level_random();
         context.level_random = &level;
     }
-    if (decay) {
-        context.explosion_radius = decay->radius;
-        decay->handled = true;
+    if (cause) {
+        context.explosion_radius = cause->radius;
+        cause->handled = true;
     }
     // The block at an offset is the one named, with the properties given.
     context.location = [&](const loot::Condition& c) {
@@ -150,7 +150,7 @@ std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos
         env.queries.components = [&, be](RewardSource from) -> std::optional<contracts::ComponentPatch> {
             if (!be || from != RewardSource::block) return {};
             if (s.is(BlockType::shulker_box) && shulker_keeps_contents(ctx)) {
-                if (!box) box = shulker_box_item(ctx, pos, s, spilled);
+                if (!box) box = shulker_box_item(ctx, pos, s, spilled, cause && cause->keep_sealed);
                 return box->components;
             }
             if (is_banner(s) && !be->saved.empty() && data->collect_banner) return data->collect_banner(be->saved);
@@ -188,11 +188,11 @@ bool keeps_name(RuleContext& ctx, BlockPos pos, BlockState s) {
     return be && !be->components.empty();
 }
 
-static std::vector<ItemStack> plain_drops(RuleContext&, BlockPos, BlockState, const ItemStack&, bool, bool, ExplosionDecay*);
+static std::vector<ItemStack> plain_drops(RuleContext&, BlockPos, BlockState, const ItemStack&, bool, bool, DestructionDrops*);
 
 std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState destroyed, const ItemStack& tool, bool exploded,
-                                   bool by_entity, ExplosionDecay* decay) {
-    auto out = plain_drops(ctx, pos, destroyed, tool, exploded, by_entity, decay);
+                                   bool by_entity, DestructionDrops* cause) {
+    auto out = plain_drops(ctx, pos, destroyed, tool, exploded, by_entity, cause);
     const auto* data = ctx.data();
     if (out.size() == 1 && keeps_name(ctx, pos, destroyed) && data && data->with_component_from) {
         // A loaded container table chooses its own components. The plain
@@ -212,10 +212,10 @@ std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState de
 }
 
 static std::vector<ItemStack> plain_drops(RuleContext& ctx, BlockPos pos, BlockState destroyed, const ItemStack& tool, bool exploded,
-                                          bool by_entity, ExplosionDecay* decay) {
+                                          bool by_entity, DestructionDrops* cause) {
     // Wheat drops by its loot table when the data packs give one.
     if (destroyed.is(BlockType::wheat))
-        if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, decay)) return std::move(*drops);
+        if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, cause)) return std::move(*drops);
     if (destroyed.is(BlockType::wheat)) {
         std::vector<ItemStack> out;
         if (destroyed.level() >= 7) out.push_back({items::wheat, 1});
@@ -232,7 +232,7 @@ static std::vector<ItemStack> plain_drops(RuleContext& ctx, BlockPos pos, BlockS
         if (ctx.bundle().rules->id == contracts::portal_rules && brushable(destroyed)) return {};
         if (ctx.bundle().rules->id == contracts::portal_rules && is_banner(destroyed)) {
             if (!ctx.game_rule("doTileDrops")) return {};
-            if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, decay)) return std::move(*drops);
+            if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, cause)) return std::move(*drops);
             const auto dye = banner_block(destroyed);
             if (!dye) return {};
             const auto item = items::by_name("minecraft:" + std::string(banner_color(*dye)) + "_banner");
@@ -247,7 +247,7 @@ static std::vector<ItemStack> plain_drops(RuleContext& ctx, BlockPos pos, BlockS
             return pottery::drops(ctx, pos, destroyed);
         const auto candles = ctx.bundle().rules->id == contracts::portal_rules ? cake::candles(destroyed) : std::nullopt;
         if (candles && !ctx.game_rule("doTileDrops")) return {};
-        if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, decay)) return std::move(*drops);
+        if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, cause)) return std::move(*drops);
         if (candles) return {*candles};
         if (ctx.bundle().rules->id == contracts::portal_rules && ctx.game_rule("doTileDrops")) {
             if (hooks::strand(destroyed)) return {{items::string, 1}};
@@ -280,7 +280,7 @@ static std::vector<ItemStack> plain_drops(RuleContext& ctx, BlockPos pos, BlockS
     }
     // Modeled blocks have a registry state too. A successful empty roll
     // (glass without Silk Touch, for example) is the entire drop.
-    if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, decay)) return std::move(*drops);
+    if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, cause)) return std::move(*drops);
     // A beacon drops itself with its name: its loot table copies the block
     // entity's custom_name alone (the official data packs); without them it
     // keeps every component the block entity holds.
@@ -297,7 +297,7 @@ static std::vector<ItemStack> plain_drops(RuleContext& ctx, BlockPos pos, BlockS
     // (shulker_boxes, client/shulker).
     if (destroyed.is(BlockType::shulker_box) && shulker_keeps_contents(ctx)) {
         std::vector<ItemStack> out;
-        auto box = shulker_box_item(ctx, pos, destroyed, out);
+        auto box = shulker_box_item(ctx, pos, destroyed, out, cause && cause->keep_sealed);
         out.insert(out.begin(), std::move(box));
         return out;
     }
@@ -341,7 +341,8 @@ void growth::drop_unsupported(RuleContext& ctx, BlockPos pos, BlockState s) {
 }
 
 void drop_without_tool(RuleContext& ctx, BlockPos pos, BlockState destroyed) {
-    for (auto& d : block_drops(ctx, pos, destroyed, {}, true, false)) spawn(ctx, pos, std::move(d));
+    DestructionDrops cause{.keep_sealed = true};
+    for (auto& d : block_drops(ctx, pos, destroyed, {}, true, false, &cause)) spawn(ctx, pos, std::move(d));
 }
 
 void drop_experience(RuleContext& ctx, BlockPos pos, BlockState destroyed, const ItemStack& tool) {

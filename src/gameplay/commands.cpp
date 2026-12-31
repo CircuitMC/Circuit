@@ -2288,8 +2288,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
             pieces = detail::pottery::drops(ctx, c.pos, broken);
             if (pieces.empty()) return std::unexpected(ErrorCode::unsupported);
         }
-        const auto count = be && be->loot ? detail::bonus_contents(ctx.data(), be->loot, 1).front().count :
-                           be ? be->slots.front().count : 0;
+        const auto count = detail::pottery::content_count(ctx, c.pos, be);
         const auto needed = static_cast<unsigned>(pieces.size()) + (count + 9u) / 10u;
         if (needed && (!ctx.final_ids() || !ctx.can_spawn_linked(needed)))
             return std::unexpected(ErrorCode::counter_overflow);

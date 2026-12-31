@@ -11,6 +11,7 @@ std::optional<Plan> interact(RuleContext&, const contracts::PlayerUse&, const Pl
 void create(RuleContext&, BlockPos);
 std::optional<BlockEntity> prepare(RuleContext&, const ItemStack&);
 void install(RuleContext&, BlockPos, const BlockEntity&);
+unsigned content_count(RuleContext&, BlockPos, const BlockEntity*);
 BlockState struck(RuleContext&, BlockState, const ItemStack&);
 std::vector<ItemStack> drops(RuleContext&, BlockPos, BlockState);
 // What a projectile breaks by its impact: a pot, a chorus flower and, for a

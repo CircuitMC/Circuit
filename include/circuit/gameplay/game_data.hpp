@@ -324,6 +324,9 @@ struct GameData {
     // must stop placement before the item or any of its contents are lost.
     std::function<std::optional<std::vector<contracts::ItemStack>>(const contracts::ComponentPatch&)> container_of;
     std::function<std::optional<contracts::ComponentPatch>(const contracts::ComponentPatch&, std::span<const contracts::ItemStack>)> with_container;
+    // An unopened shulker box can carry its table and seed instead of slots.
+    std::function<std::optional<contracts::ComponentPatch>(const contracts::ComponentPatch&, std::string_view, std::int64_t)>
+        with_container_loot;
     // Ordered bundle contents. No empty slots are allowed. A removed
     // component or an unrepresentable child must leave the item untouched.
     std::function<std::optional<std::vector<contracts::ItemStack>>(const contracts::ComponentPatch&)> bundle_of;

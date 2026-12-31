@@ -76,7 +76,10 @@ std::vector<ItemStack> reward_contents(const GameData* data, const DeferredLoot&
         auto drops = named_drops(data, loot, draws, origin);
         // A table that is gone, or that asks for something that cannot be
         // made, leaves the container empty as on the official servers.
-        if (!drops) return std::vector<ItemStack>(capacity);
+        if (!drops) {
+            if (origin && origin->discard_treasure_maps) origin->discard_treasure_maps();
+            return std::vector<ItemStack>(capacity);
+        }
         for (auto& stack : *drops) (stack.count > 1 ? parts : ready).push_back(std::move(stack));
     } else {
         if (!has_bonus_loot(data)) return std::vector<ItemStack>(capacity);
