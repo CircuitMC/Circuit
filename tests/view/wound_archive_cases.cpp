@@ -49,4 +49,27 @@ CIRCUIT_TEST("Anvil keeps a fish's fire resistance and hidden level alongside it
         scene.save(state);
     }
 }
+
+CIRCUIT_TEST("Anvil accepts a healed wound once its live protection expires") {
+    for (const auto game : games) for (const auto hp : {9.5f, 10.f}) {
+        Scene scene(game);
+        auto state = scene.step();
+        auto& body = put(state, EntityKind::cow, feet, 42, true);
+        require(body.set_animal_health(hp, 4.f) && body.animal().injury.recovered, "healed after a hit of four");
+        body.animal().injury.hurt_time = 1;
+        scene.save(state);
+        require(!anvil::livestock::supported(body, scene.bundle, level), "live protection still needs a checkpoint");
+        state = scene.step();
+        auto& now = state.level(level).entities.front();
+        require(!now.animal().injury.hurt_time && anvil::livestock::supported(now, scene.bundle, level),
+                "the previous damage amount no longer matters");
+        auto tag = header(now, scene.bundle);
+        require(anvil::livestock::write(tag, now, scene.bundle), "write the surviving cow");
+        const auto loaded = anvil::livestock::read(tag, now.kind, now.uuid, now.id, {3, 0}, scene.bundle, level);
+        require(loaded && loaded->animal_health() == hp && !loaded->animal().injury.hurt_time &&
+                !loaded->animal().restored_hurt, "health survives without a new window or flash");
+        now = *loaded;
+        scene.save(state);
+    }
+}
 } // namespace
