@@ -261,9 +261,9 @@ On Linux the local filesystem stages new columns in groups of at most 32 open fi
 
 An active column directory can accept one optional preparation request between saves. A POSIX worker writes immutable column files from a private copy of an earlier snapshot while the owner keeps appending to the WAL and tracking changes. Other filesystems prepare synchronously. On Linux the worker skips batches when it cannot confirm sufficient descriptor headroom. Preparation never changes the manifest, the WAL or the recovery point. It cannot replace a conflicting column or archive a damaged one.
 
-The owner waits for any worker before saving, recovering or releasing ownership. The next save reports any preparation error separately and still stages the current snapshot using the full change history since the last committed checkpoint. It checks the bytes of prewritten files against the new payloads. An interrupted preparation can leave unreferenced files for a later successful save to collect.
+The publisher waits for preparation before expanding its own snapshot. Recovery and release of ownership also wait for outstanding work. The next save reports any preparation error separately and still stages the current snapshot using the full change history since the last committed checkpoint. It checks the bytes of prewritten files against the new payloads. An interrupted preparation can leave unreferenced files for a later successful save to collect.
 
-At a tick boundary the writer syncs the old WAL, stages immutable columns, the new index and a fresh WAL, then syncs the directory. It replaces and syncs the manifest before removing files unused by either generation. Recovery selects a complete generation and replays its WAL in order. If the current checkpoint is damaged it can fall back to the previous checkpoint and the retained logs. Damage to a column needed by both prevents opening the directory. An incomplete WAL tail is reported and discarded. If a checkpoint was taken before the end of the preceding segment, the ticks behind it are ignored with a note. A new checkpoint starts a fresh segment before further appends.
+A column generation and its WAL have the same base tick. Recovery selects a complete generation and replays its WAL in order. If the current checkpoint is damaged it can fall back to the previous checkpoint and the retained logs. Damage to a column needed by both prevents opening the directory. An incomplete WAL tail is reported and discarded. For a segment followed by another, the next base tick ends the history in that segment. This also bounds prefix admissions. See the [durability protocol](#durability-protocol).
 
 Each tick holds at most 1,048,576 commands and 64 MiB of encoded input. The writer rejects larger inputs before appending and leaves the tick available for retry. The server also checks the next command admission number after including any derived ticket commands. It must fit the signed 64-bit checkpoint field, so the last admission a server can log is `2^63 − 2`. Recovery stops with an error if a required segment is missing or unreadable, if the next segment starts at the wrong tick, or if a complete record with a valid checksum cannot be decoded or skips a tick. Keep the original files for diagnosis.
 
@@ -278,7 +278,7 @@ A damaged last record of an ordinary log has no record behind it, so it cannot b
 
 After a failed log sync the server never appends to that segment again. The kernel can discard the affected data and report the next sync as successful. The server stops, and the next start saves the recovered state as a new generation.
 
-A save that fails or that the encoder rejects leaves the manifest, the previous generation and the log unchanged. The server stops with the error, and the next start replays the log. If the encoder also rejects the replayed state, startup fails without changing the manifest or the log. Keep the directory and start it with a build that can save the state.
+Until manifest replacement the old manifest remains authoritative. A failed rename or final directory sync can leave either manifest visible. Both histories stay on disk. The server stops with the error, and the next start replays the log. If the encoder also rejects the replayed state, startup fails without changing the manifest or the log. Keep the directory and start it with a build that can save the state.
 
 The first save of a new world can be interrupted before a manifest exists. The next start creates the world again. A directory with no manifest that holds a later generation, or a log with input, is refused.
 
@@ -392,26 +392,21 @@ The migration owns both directories while it runs. It reads the latest durable s
 
 ## Durability protocol
 
-Each tick, the server logs the tick's input before the engine applies it. Every `log-sync-ticks` ticks the record is synced before the tick runs. A change that players saw is therefore either in the durable log or after the last sync.
+### What a player can count on
 
-A checkpoint has two phases.
+The server logs each admitted input before the engine runs it. As before, a process crash alone loses no completed tick on a functioning local filesystem. The kernel already has its record. Recovery can also execute a logged input whose result the player never saw. A network receipt or an input waiting for admission gives no such guarantee.
 
-**Begin, on the game thread, between ticks:**
-1. Take a copy-on-write snapshot of the engine. This costs time in the number of columns, not of blocks.
-2. Sync the current log segment, so that the current checkpoint plus the log reach the new checkpoint.
-3. Create the new, empty log segment for the ticks after this one, and sync the directory.
-4. Replace the manifest with one that still names the current checkpoint but adds the new segment. Logging continues in the new segment right away.
+A machine crash can lose up to **19 completed ticks** by default. With `log-sync-ticks=N` the bound is N−1, including while saving. A separate log thread accepts one record at a time. The simulation waits for the write and, on ticks divisible by N, for the sync too. Set N to 1 for zero completed ticks at risk. Every acknowledged command prefix and the tail closing it wait for sync regardless of N. The first prefix has an additional barrier to publish the preceding checkpoint and the new log format together. There is no extra group commit window. Slow log writes and these barriers can still delay ticks.
 
-**Finish, on a writer thread, while the game runs on:**
-5. Encode the snapshot and write it to a temporary file, sync it, rename it and sync the directory. Sections that did not change since the last checkpoint reuse their earlier encoding.
-6. Replace the manifest with one that names the new checkpoint and keeps the previous one, with the segments the fallback needs.
-7. Remove files the new manifest no longer names.
+### Live column saves
 
-Each manifest replacement writes a temporary file, syncs it, renames it over `manifest` and syncs the directory. Every manifest names complete files, and recovery never sees a mixture of two.
-- **Crash between the phases:** recovery continues from the current checkpoint through the new segment.
-- **Crash after step 6:** recovery starts from the new checkpoint.
+1. At a closed tick T the simulation copies world and level headers, counters, players, maps, resident and queued records, metadata and packed block sections. Work grows with those records and packed bytes. Each section contains at most 4,096 cells. The writer unpacks them in coordinate order, sorts the other lists and encodes the checkpoint. No live engine is borrowed. One save and one earlier preparation can be outstanding. The writer finishes the hint first so only one expands its blocks at a time. This bounds outstanding copies, not the size of a world.
+2. The publisher takes the directory and the dirty columns through T. The owner starts a separate dirty set at T+1, including columns that were dirty at T. Every subsequent tick still appends to the old segment. The log helper also encodes a suffix for the new segment, with fresh frame ordinals, base, generation and checksums where required.
+3. The publisher stages immutable columns, the index and a new WAL header. It ensures the old segment is synced through T, then appends batches of the suffix until the buffer is empty. Each buffer is limited to 64 MiB, with at most one draining and one filling. Overflow ends the save and stops the writer. On observing an empty buffer under the handoff lock the publisher enables direct writes to both logs and syncs the copied suffix. No disk operation holds that lock.
+4. The log helper now writes both copies and observes the same sync barriers on both. The publisher syncs the directory entries for all data, writes and syncs a temporary manifest, renames it over `manifest` and syncs the directory again. Only then may it report success and schedule cleanup. The owner collects the successor's log cursor between appends. No append waits for column I/O or manifest publication.
+5. A crash before the switch leaves the old log authoritative. After the switch the new log starts at T+1. A fallback reads earlier segments only through the base tick of each successor, so a mirrored suffix, even an interrupted prefix, is never applied twice. A crash during the switch can select either history.
 
-The server writes a checkpoint at startup, every `autosave-ticks` ticks and when it stops; the first and the last are written synchronously. One checkpoint is written at a time. If the previous one is still being written when the next is due, that autosave is skipped and the log keeps every input meanwhile. The evaluation in `docs/STORAGE_EVALUATION.md` at `pre-refactor` has the measurements behind this design and the choice of compression.
+Startup waits for its checkpoint. During play, the server skips overlapping autosaves and early writes with a diagnostic. Manual requests wait for the next available closed tick and can share a save. Only a durable publication gets a success reply. Saving never changes the simulation clock. Shutdown drains a running save before writing the final state, including any shutdown-only changes. If shutdown takes 60 seconds the server exits unsuccessfully, leaving recovery to choose a history. It never detaches a writer and releases its lock while the writer can still touch the directory.
 
 **Proof.** A column checkpoint becomes the fallback only after it was read back. A helper thread of low priority opens the finished files, decodes them and runs every check of a start, including the construction of an engine. It never touches the live world, and the tick loop does not wait for it. It uses the compiled terrain and structure programs of the live world, which never change, when the saved settings select the same ones.
 - The previous checkpoint in the manifest changes only when a newer one is proven. The one proven before it takes the place then, with every log segment since. Any number of refused saves in a row changes nothing about that.
@@ -484,7 +479,7 @@ With the v15 player rules the death screen survives a disconnect. The player his
 
 ## Failure handling
 
-The server fails closed on storage errors. If a log record cannot be written, the server does not run the tick. It tries to write a checkpoint of the state before the tick, disconnects every player and stops. The same happens when an autosave fails. `circuit-server --serve` then exits with a non-zero status, and the next start recovers the last durable state.
+A failed log write or required sync stops admission before running that input. The serving loop reports a failed publication, including a full disk or allocation failure, and exits unsuccessfully. It never retries a failed sync to claim durability. The next start recovers before opening a new log. Early preparation is advisory. Its failure is reported separately and the actual save validates or rewrites its files.
 
 ## Checkpoint format
 

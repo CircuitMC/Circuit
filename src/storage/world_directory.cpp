@@ -2,7 +2,7 @@
 #include "checkpoint_format.hpp"
 #include "columns.hpp"
 #include <algorithm>
-#include <circuit/storage/world_directory.hpp>
+#include <circuit/storage/live_writer.hpp>
 #include <cstring>
 #include <exception>
 #include <format>
@@ -387,7 +387,7 @@ Status WorldDirectory::Progress::consume(const contracts::TickInput& input, std:
 }
 
 Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick, Recovery& recovery, std::set<std::string>& damaged,
-                                    SegmentKind kind, Progress& progress, bool last, std::uint64_t sync_interval) const {
+                                    SegmentKind kind, Progress& progress, std::optional<std::uint64_t> cut, std::uint64_t sync_interval) const {
     auto& out = recovery.inputs;
     auto& notes = recovery.notes;
     const auto data = fs_.read_file(root_ / name);
@@ -434,6 +434,12 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
         return (kind != SegmentKind::activation || progress.ordinal) && lost_sector(in, at, at + size);
     };
     while (at < in.size()) {
+        // During publication both logs can have the same suffix. The next
+        // base ends this one even for prefix admission and torn-tail checks.
+        if (cut && tick == *cut) {
+            at = in.size();
+            break;
+        }
         const auto available = in.size() - at;
         if (available < 8) break;
         const auto length = static_cast<std::size_t>(get(in, at, 4));
@@ -498,7 +504,7 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
     // nothing until a sync completes. So an intact record behind the damage
     // can prove that this is not a torn write but lost history.
     std::uint64_t discarded_through = 0;
-    if (last && at < in.size()) {
+    if (!cut && at < in.size()) {
         std::optional<FrameOrigin> frames;
         if (framed) frames = {*expected_namespace_, progress.ordinal, progress.base, progress.generation};
         if (const auto later = later_records(in, at, tick + 1, frames); !later.empty()) {
@@ -612,7 +618,9 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
             kind = m.has_activation && generation == *m.prefix_from ? SegmentKind::activation : SegmentKind::framed;
         const auto after = std::next(seg);
         const bool last = after == m.segments.end();
-        if (auto ok = read_segment(*seg, tick, r, damaged, kind, progress_, last, sync_interval); !ok)
+        std::optional<std::uint64_t> end;
+        if (!last) end = parse_segment(*after)->tick;
+        if (auto ok = read_segment(*seg, tick, r, damaged, kind, progress_, end, sync_interval); !ok)
             return std::unexpected(ok.error());
         if (last) break;
         // A checkpoint can end the history before the log it follows: after
@@ -883,13 +891,22 @@ void WorldDirectory::mark_projected(std::span<const contracts::ChunkKey> columns
 
 Status WorldDirectory::prepare_columns(Checkpoint c, std::optional<FlatColumns> flat) {
     std::lock_guard lock(mutex_);
-    if (!lock_ || !column_layout_ || !manifest_ || segment_.empty() || pending_ || broken_ || progress_.commands)
-        return std::unexpected("column preparation requires an active column log");
-    if (preparation_.valid()) return std::unexpected("a column preparation is already pending");
     if (c.state.time != last_tick_ || c.bundle_id != bundle_id_ || c.rules_id != rules_id_ ||
         c.state.entity_namespace != expected_namespace_ || (!expected_namespace_ && c.state.has_entity_identity()))
         return std::unexpected("column preparation does not match the active world and tick");
 
+    return prepare_snapshot([c = std::move(c)]() mutable { return std::move(c); }, std::move(flat), false);
+}
+
+Status WorldDirectory::prepare_snapshot(std::move_only_function<Checkpoint()> snapshot, std::optional<FlatColumns> flat,
+                                        bool hint) {
+    if (!lock_ || !column_layout_ || !manifest_ || segment_.empty() || pending_ || broken_ || progress_.commands)
+        return std::unexpected("column preparation requires an active column log");
+    if (preparation_.valid()) return std::unexpected("a column preparation is already pending");
+    if (hint) {
+        collect_cleanup(false);
+        if (cleanup_) return std::unexpected("cleanup still running");
+    }
     // An interrupted change feed requires full comparison, just as at the
     // real save. Do not consume the live change feed or retain the index.
     const bool tracked = flat == last_flat_ && tracked_through_ == last_tick_ &&
@@ -897,10 +914,10 @@ Status WorldDirectory::prepare_columns(Checkpoint c, std::optional<FlatColumns> 
     // It would take the new files for old ones.
     stop_cleanup();
     try {
-        auto write = [&fs = fs_, root = root_, snapshot = std::move(c),
+        auto write = [&fs = fs_, root = root_, snapshot = std::move(snapshot),
                       previous = tracked ? columns_ : std::make_shared<detail::ColumnIndex>(),
                       dirty = tracked ? std::optional{dirty_} : std::nullopt, flat = std::move(flat)]() mutable {
-            return detail::prepare_column_files(fs, root, std::move(snapshot), *previous, std::move(dirty), flat);
+            return detail::prepare_column_files(fs, root, snapshot(), *previous, std::move(dirty), flat);
         };
         if (dynamic_cast<PosixFilesystem*>(&fs_)) {
             preparation_ = std::async(std::launch::async, std::move(write));
@@ -939,7 +956,7 @@ Status WorldDirectory::checkpoint_with_prefix(Checkpoint c, const contracts::Tic
 }
 
 Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* first, std::string* preparation_error,
-                                    std::optional<FlatColumns> flat) {
+                                    std::optional<FlatColumns> flat, LiveWriter* live) {
     std::lock_guard lock(mutex_);
     if (first && (mode_ != WalMode::prefixes || !manifest_ || !column_layout_ || segment_.empty() ||
                   manifest_->prefix_from))
@@ -990,7 +1007,7 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
         // Encode before writing anything. The synced segment, including
         // this first prefix, must precede durable manifest publication.
         if (first) {
-            if (auto ok = encode_record(*first, true, true, position, header); !ok) return ok;
+            if (auto ok = encode_record(*first, true, true, last_tick_, position, header); !ok) return ok;
         }
     }
     if (manifest_) {
@@ -1006,9 +1023,11 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
         for (const auto& s : manifest_->segments)
             if (parse_segment(s)->generation >= base.generation) next.segments.push_back(s);
     }
-    // A single cut with the log. A failure before the manifest switch
-    // leaves the original segment as the only writable history.
-    if (auto ok = sync_segment(); !ok) return ok;
+    // The live publisher can defer this barrier until it catches up with
+    // the log. A scheduled sync may cover the cut during staging.
+    if (!live) {
+        if (auto ok = sync_segment(); !ok) return ok;
+    }
     // A policy change requires a fresh comparison, including previously
     // unmodified columns which may now use a different representation.
     const bool tracked = flat == last_flat_ && tracked_through_ == tick && manifest_ && tick > parse_checkpoint(manifest_->checkpoint)->tick;
@@ -1022,6 +1041,9 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
     const auto segment = segment_name(tick, serial);
     next.segments.push_back(segment);
     if (auto ok = fs_.write_file(root_ / segment, header); !ok) return ok;
+    if (live) {
+        if (auto ok = live->catch_up(); !ok) return ok;
+    }
     if (auto ok = fs_.sync_directory(root_); !ok) return ok;
     if (auto ok = write_manifest(next); !ok) {
         broken_ = true;
@@ -1192,15 +1214,20 @@ auto WorldDirectory::launch(Work work) -> std::future<decltype(work())> {
             promise.set_value(work());
             return result;
         }
-        std::thread([work = std::move(work), promise = std::move(promise)]() mutable {
+        std::thread([task = std::optional(std::move(work)), promise = std::move(promise)]() mutable {
 #ifdef __linux__
             // Yield to the simulation where they share a processor.
             (void)::setpriority(PRIO_PROCESS, static_cast<id_t>(::gettid()), 10);
 #endif
             try {
-                promise.set_value_at_thread_exit(work());
+                auto value = (*task)();
+                // Drop every borrow before the direct release to the waiter.
+                // Nothing in the thread-exit path needs the directory.
+                task.reset();
+                promise.set_value(std::move(value));
             } catch (...) {
-                promise.set_exception_at_thread_exit(std::current_exception());
+                task.reset();
+                promise.set_exception(std::current_exception());
             }
         }).detach();
         return result;
@@ -1211,9 +1238,12 @@ auto WorldDirectory::launch(Work work) -> std::future<decltype(work())> {
 
 void WorldDirectory::begin_check(const Generation& generation) {
     auto stop = std::make_shared<std::atomic<bool>>(false);
+    // All possibly allocating copies must precede the launch. Once a
+    // worker borrows this directory we must retain its future even on OOM.
+    auto checking = generation;
     auto result = launch([this, generation, make = make_check_, stop] { return read_back(generation, make, *stop); });
     if (!result.valid()) return; // the next save tries again
-    check_.emplace(generation, std::move(stop), std::move(result));
+    check_.emplace(std::move(checking), std::move(stop), std::move(result));
     collect_check(false);
 }
 
@@ -1267,12 +1297,21 @@ void WorldDirectory::begin_switch(Generation fallback) {
 
 void WorldDirectory::collect_switch(bool wait) {
     if (!switch_) return;
+    if (!wait && cleanup_) {
+        // Completing the switch starts a fresh cleanup. Polling a report
+        // must not join the old one while it is blocked in a removal.
+        collect_cleanup(false);
+        if (cleanup_) return;
+    }
     if (!wait && switch_->result.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
     auto done = std::move(*switch_);
     switch_.reset();
     // After a failure either manifest may be visible. Both name this history,
     // and all files of both stay until the next save.
-    if (!done.result.get()) return;
+    if (auto status = done.result.get(); !status) {
+        switch_error_ = std::move(status.error());
+        return;
+    }
     manifest_ = std::move(done.manifest);
     fallback_ = std::move(done.fallback);
     remove_unreferenced(*manifest_);
@@ -1303,6 +1342,11 @@ std::optional<GenerationReport> WorldDirectory::next_report() {
     return report;
 }
 
+std::string WorldDirectory::take_switch_error() {
+    std::lock_guard lock(mutex_);
+    return std::exchange(switch_error_, {});
+}
+
 bool WorldDirectory::settle_fallback(std::optional<std::chrono::nanoseconds> limit) {
     std::lock_guard lock(mutex_);
     const auto start = std::chrono::steady_clock::now();
@@ -1312,7 +1356,8 @@ bool WorldDirectory::settle_fallback(std::optional<std::chrono::nanoseconds> lim
             if (check_) *check_->stop = true;
             return false;
         }
-        if (switch_) (void)switch_->result.wait_for(left);
+        if (switch_ && cleanup_) (void)cleanup_->result.wait_for(left);
+        else if (switch_) (void)switch_->result.wait_for(left);
         else (void)check_->result.wait_for(left);
         collect_check(false);
     }
@@ -1344,7 +1389,7 @@ Status WorldDirectory::append_record(const contracts::TickInput& input, bool syn
     if (segment_.empty()) return std::unexpected("no checkpoint: the log has no segment");
     auto next = progress_;
     std::vector<std::byte> record;
-    if (auto ok = encode_record(input, prefix, framed, next, record); !ok) return ok;
+    if (auto ok = encode_record(input, prefix, framed, last_tick_, next, record); !ok) return ok;
     if (auto ok = fs_.append(root_ / segment_, record, sync); !ok) {
         // A partly written record would hide every later one: stop logging to
         // this segment. An unsignalled write may already be durable.
@@ -1358,7 +1403,8 @@ Status WorldDirectory::append_record(const contracts::TickInput& input, bool syn
     return {};
 }
 
-Status WorldDirectory::encode_record(const contracts::TickInput& input, bool prefix, bool framed, Progress& next,
+Status WorldDirectory::encode_record(const contracts::TickInput& input, bool prefix, bool framed, std::uint64_t last_tick,
+                                     Progress& next,
                                      std::vector<std::byte>& record) const {
     if (input.commands.size() > wal_limits.max_commands_per_tick) return std::unexpected("too many commands for a log record");
     for (const auto& cmd : input.commands) {
@@ -1379,7 +1425,7 @@ Status WorldDirectory::encode_record(const contracts::TickInput& input, bool pre
                    contracts::holds_alternative<contracts::PlayerAttack>(cmd.body) || contracts::holds_alternative<contracts::PlayerSneak>(cmd.body) ||
                    contracts::holds_alternative<contracts::PlayerWake>(cmd.body);
         })) return std::unexpected("player command requires a player history");
-    if (input.tick != last_tick_ + 1) return std::unexpected(std::format("tick {} does not follow {}", input.tick, last_tick_));
+    if (input.tick != last_tick + 1) return std::unexpected(std::format("tick {} does not follow {}", input.tick, last_tick));
     const auto payload = contracts::encode_tick_input(input, framed ? next.remaining() : wal_limits);
     if (!payload) return std::unexpected(std::format("cannot encode log record: {}", contracts::error_name(payload.error())));
     const auto start = record.size();

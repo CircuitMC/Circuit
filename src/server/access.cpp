@@ -156,20 +156,19 @@ storage::Status Book::reload_whitelist() {
 }
 
 // Puts the file in its place without making that durable.
-storage::Status Book::place(std::string_view name, std::string_view text) {
-    const auto path = root_ / name;
+static storage::Status place(storage::Filesystem& disk, const storage::Path& path, std::string_view text) {
     auto stage = path;
     stage += ".pending-";
     for (auto byte : auth::random_bytes(12)) stage += std::format("{:02x}", std::to_integer<unsigned>(byte));
-    if (disk_->exists(stage)) return std::unexpected("occupied access staging path");
-    auto status = disk_->write_file(stage, std::as_bytes(std::span(text)));
-    if (status) status = disk_->rename(stage, path);
-    if (!status) (void)disk_->remove(stage);
+    if (disk.exists(stage)) return std::unexpected("occupied access staging path");
+    auto status = disk.write_file(stage, std::as_bytes(std::span(text)));
+    if (status) status = disk.rename(stage, path);
+    if (!status) (void)disk.remove(stage);
     return status;
 }
 
 storage::Status Book::replace(std::string_view name, std::string_view text) {
-    if (auto status = place(name, text); !status) return status;
+    if (auto status = place(*disk_, root_ / name, text); !status) return status;
     // Once the rename succeeds the visible file has changed. Report
     // any durability failure without continuing with a divergent list.
     if (auto status = disk_->sync_directory(root_); !status)
@@ -218,13 +217,28 @@ const KnownName* Book::known(std::string_view name, Time now) const {
     return found;
 }
 
-storage::Status Book::save_names() {
+storage::Status Book::save_names(bool background) try {
+    if (saving_names_.valid()) {
+        if (background && saving_names_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return {};
+        if (auto status = saving_names_.get(); !status) {
+            names_changed_ = true;
+            return status;
+        }
+    }
     if (!disk_ || !names_changed_) return {};
-    auto status = place(names_file, encode(names_));
-    if (status) status = disk_->sync_directory(root_);
-    if (!status) return std::unexpected(std::format("cannot save {}: {}", names_file, status.error()));
+    auto write = [disk = disk_, root = root_, names = names_]() -> storage::Status {
+        auto status = place(*disk, root / names_file, encode(names));
+        if (status) status = disk->sync_directory(root);
+        if (!status) return std::unexpected(std::format("cannot save {}: {}", names_file, status.error()));
+        return {};
+    };
+    if (background) saving_names_ = std::async(std::launch::async, std::move(write));
+    else if (auto status = write(); !status) return status;
     names_changed_ = false;
     return {};
+} catch (const std::exception& error) {
+    names_changed_ = true;
+    return std::unexpected(std::format("cannot save {}: {}", names_file, error.what()));
 }
 
 std::vector<std::string> occupied(const storage::Filesystem& disk, const storage::Path& dir) {

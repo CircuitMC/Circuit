@@ -258,6 +258,9 @@ public:
     // Append all column-owned data, including saved columns. The blocks are
     // in canonical order; the caller canonicalizes the other lists.
     void append_to(gameplay::LevelDump& level, contracts::Tick now) const;
+    // Append everything except blocks and return their independent packed copy.
+    using PackedBlocks = std::move_only_function<void(gameplay::LevelDump&)>;
+    [[nodiscard]] PackedBlocks snapshot(gameplay::LevelDump& level, contracts::Tick now) const;
     [[nodiscard]] bool empty() const { return columns_.empty() && pending_structures_.empty(); }
     [[nodiscard]] const auto& structure_origins() const { return structure_origins_; }
     bool claim_map_target(const contracts::VersionBundle&, const gameplay::StructureProgram&, const gameplay::MapTarget&);
@@ -442,6 +445,7 @@ private:
     void report_edits(ChangeFeed& feed);
     [[nodiscard]] const Section* section_of(const Sections& own, bool generated, std::int32_t y) const;
     void share(contracts::ChunkPos pos, const ColumnStore& live, const Sections& own, bool generated);
+    void append_records(gameplay::LevelDump& level, contracts::Tick now) const;
     void append_blocks(gameplay::LevelDump& level) const;
     void append_column(gameplay::LevelDump& level, contracts::ChunkPos pos, contracts::Tick now) const;
     Column& owner(contracts::BlockPos pos);

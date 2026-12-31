@@ -411,14 +411,35 @@ WorldDump StrictWorld::headers() const {
     return out;
 }
 
-WorldDump StrictWorld::dump() const {
+// Synchronous and live saves have the same cut. Only the expansion of
+// block palettes and the final ordering can be left to the publisher.
+WorldDump StrictWorld::capture(PackedLevels* deferred) const {
     auto out = current;
-    for (auto& entry : out.levels) level(entry.dimension).store.append_to(entry, header.time);
+    for (auto& entry : out.levels) {
+        const auto& store = level(entry.dimension).store;
+        if (deferred) (*deferred)[std::to_underlying(entry.dimension)] = store.snapshot(entry, header.time);
+        else store.append_to(entry, header.time);
+    }
     for (const auto& [key, p] : inventories)
         if (!p.empty()) out.players.push_back(p);
     for (const auto& [key, m] : maps) out.maps.push_back(m);
+    return out;
+}
+
+WorldDump StrictWorld::dump() const {
+    auto out = capture(nullptr);
     canonicalize_snapshot(out);
     return out;
+}
+
+Snapshot StrictWorld::snapshot() const {
+    PackedLevels packed;
+    auto out = capture(&packed);
+    return [out = std::move(out), packed = std::move(packed)]() mutable {
+        for (auto& entry : out.levels) packed[std::to_underlying(entry.dimension)](entry);
+        canonicalize_snapshot(out);
+        return std::move(out);
+    };
 }
 
 std::optional<PlayerInventory> StrictWorld::saved_player(PlayerKey key) const {

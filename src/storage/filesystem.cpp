@@ -23,6 +23,7 @@ Status write_all(int fd, std::span<const std::byte> data, const Path& p) {
             if (errno == EINTR) continue;
             return fail("write", p);
         }
+        if (!n) return std::unexpected("short write to " + p.string());
         done += static_cast<std::size_t>(n);
     }
     return {};
@@ -148,6 +149,7 @@ Status PosixFilesystem::append(const Path& file, std::span<const std::byte> data
     if (f.fd < 0) return fail("open", file);
     if (auto ok = write_all(f.fd, data, file); !ok) return ok;
     if (sync && ::fdatasync(f.fd) != 0) return fail("fdatasync", file);
+    if (::close(std::exchange(f.fd, -1)) != 0) return fail("close", file);
     return {};
 }
 

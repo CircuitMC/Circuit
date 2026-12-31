@@ -5,7 +5,7 @@
 #include "../src/server/server_data.hpp"
 #include <circuit/runtime/engine.hpp>
 #include <circuit/server/anvil.hpp>
-#include <circuit/storage/world_directory.hpp>
+#include <circuit/storage/live_writer.hpp>
 #include <array>
 #include <cstddef>
 #include <map>
@@ -105,6 +105,11 @@ public:
     void save_if_due(std::uint64_t next_ticket, bool save_forced_chunks) {
         save_if_due(next_ticket, ForcedSaves{save_forced_chunks, true, true});
     }
+    // The serving loop never waits for a previous save. A manual request
+    // waits in the console until poll_save reports that the writer is idle.
+    void remember_forced(ForcedSaves selection);
+    void request_save(std::uint64_t next_ticket, ForcedSaves selection);
+    [[nodiscard]] bool poll_save();
     // A shutdown checkpoint is terminal. Its ticket list can differ from the live one.
     enum class SavePoint { checkpoint, shutdown };
     void save(std::uint64_t next_ticket, SavePoint point, ForcedSaves selection);
@@ -170,6 +175,10 @@ private:
                                                          std::shared_ptr<const Generators> shared,
                                                          std::shared_ptr<Handover> handover);
     void report_checks();
+    void finish_save();
+    void saved(storage::LiveWriter::Result result);
+    storage::LiveWriter::Snapshot snapshot() const;
+    void select_forced(ForcedSaves selection, std::span<const gameplay::Ticket> tickets);
     enum class FrozenBatch { defer, stage, apply };
     [[nodiscard]] FrozenBatch frozen_batch() const;
     AppliedCommands apply_staged(std::uint64_t next_ticket, bool frozen);
@@ -194,6 +203,8 @@ private:
     bool prepared_{}, creating_{};
     storage::PosixFilesystem fs_;
     std::unique_ptr<storage::WorldDirectory> directory_;
+    std::unique_ptr<storage::LiveWriter> writer_;
+    std::uint64_t saving_tick_{};
     std::unique_ptr<runtime::Engine> engine_;
     std::map<std::string, std::vector<std::byte>> extras_;
     contracts::CommandQueue commands_;

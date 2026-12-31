@@ -179,6 +179,9 @@ public:
     WorldDump current;
     Published published;
     [[nodiscard]] WorldDump dump() const;
+    [[nodiscard]] Snapshot snapshot() const;
+    using PackedLevels = std::array<ColumnStore::PackedBlocks, contracts::dimension_count>;
+    [[nodiscard]] WorldDump capture(PackedLevels* deferred) const;
     [[nodiscard]] const MapData* saved_map(std::int32_t id) const { return maps.find(id); }
     [[nodiscard]] std::optional<PlayerInventory> saved_player(PlayerKey key) const;
     std::string_view biome_at(DimensionId id, BlockPos pos) const;
