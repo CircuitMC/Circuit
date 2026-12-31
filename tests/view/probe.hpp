@@ -4,6 +4,7 @@
 #include <circuit/auth/json.hpp>
 #include <format>
 #include <fstream>
+#include <iostream>
 #include <map>
 #include <set>
 
@@ -40,6 +41,8 @@ void replay_probe(const std::string& name, const std::string& version, Replay re
         ++total;
         different += !difference.empty();
         const bool gap = gaps.erase(scene);
+        if (gap && !difference.empty() && std::getenv("CIRCUIT_TALK_GAPS"))
+            std::cerr << std::format("{} | {} | {}\n", id, scene, difference);
         if (gap == difference.empty())
             errors += std::format("\n{} | {} | {}", id, scene, gap ? "no longer a gap" : difference);
     }

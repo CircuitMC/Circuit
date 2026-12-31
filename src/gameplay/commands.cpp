@@ -352,6 +352,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerHorn& c) {
     if (!horn || horn->duration < 0 || !std::isfinite(horn->range) || horn->range < 0)
         return std::unexpected(ErrorCode::not_usable);
     return [&ctx, user = c.player, at = who->position] {
+        statistics::item(ctx, ctx.player(user), statistics::used, items::goat_horn);
         vibration::offer(ctx, {vibration::Event::instrument_play, at, {user.hi, user.lo}});
     };
 }
@@ -1740,12 +1741,14 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
     // Flint and steel or a fire charge wears by one (unless unbreaking spared
     // it), or is used up, outside creative mode once it acted.
     const auto spend_fire_item = [&ctx, c](bool charge) {
+        if (!charge) statistics::item(ctx, ctx.player(c.player), statistics::used, items::flint_and_steel);
         if (!c.survival) return;
         auto& inv = ctx.player(c.player);
         auto& slot = inv.slots[c.slot];
         if (!charge && (c.spared || (c.wear_stream && spares_durability(slot, ctx.data(), *c.wear_stream)))) return;
         if (!charge) {
-            detail::criteria::wear_slot(ctx, inv, c.slot);
+            if (detail::criteria::wear_slot(ctx, inv, c.slot) && slot.empty())
+                statistics::item(ctx, inv, statistics::broken, items::flint_and_steel);
             return;
         }
         if (--slot.count == 0) slot = {};
@@ -1760,8 +1763,10 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
     if (!c.sneaking && (!off_hand || contracts::has_player_rules(ctx.bundle().rules->id)) &&
         held.item == items::shears && (detail::shears_carve(clicked) || detail::full_hive(clicked)))
         return [&ctx, c, clicked] {
-            if (detail::shears_carve(clicked)) detail::carve_pumpkin(ctx, c.pos, c.face, c.horizontal);
-            else detail::harvest_hive(ctx, c.pos);
+            if (detail::shears_carve(clicked)) {
+                detail::carve_pumpkin(ctx, c.pos, c.face, c.horizontal);
+                statistics::item(ctx, ctx.player(c.player), statistics::used, items::shears);
+            } else detail::harvest_hive(ctx, c.pos);
             if (!c.survival || c.spared) return;
             auto& inv = ctx.player(c.player);
             auto& slot = inv.slots[c.slot];
@@ -1811,6 +1816,7 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
                                               event.action == wash_banner ? "minecraft:clean_banner" :
                                               event.action == wash_box ? "minecraft:clean_shulker_box" : "";
                 if (!done.empty()) statistics::award(ctx, ctx.player(c.player), done);
+                if (event.action == fill_bottle) statistics::item(ctx, ctx.player(c.player), statistics::used, items::glass_bottle);
                 if (event.action == fill_bottle || event.action == take_water || event.action == take_lava || event.action == take_snow)
                     vibration::block(ctx, vibration::Event::fluid_pickup, c.pos);
                 if (event.action == empty_bottle || event.action == pour_water || event.action == pour_lava || event.action == pour_snow)
@@ -1958,7 +1964,10 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         if (!held.empty() && held.item == items::powder_snow_bucket) return detail::plan_powder_snow(ctx, c, clicked);
         if (auto change = detail::block_tool(ctx, c, *inventory, clicked)) {
             if (!(c.reach & 1)) return std::unexpected(ErrorCode::out_of_reach);
-            return [&ctx, c, action = *change] { detail::use_block_tool(ctx, c, action); };
+            return [&ctx, c, action = *change, item = held.item] {
+                detail::use_block_tool(ctx, c, action);
+                statistics::item(ctx, ctx.player(c.player), statistics::used, item);
+            };
         }
     }
     // Shears do nothing else to a block (shears_use).
@@ -1978,8 +1987,9 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         if (!(c.reach & 1)) return std::unexpected(ErrorCode::out_of_reach);
         const auto actor = detail::walls::placement(ctx,c.pos.relative(c.face),c.face,held);
         if (!actor) return std::unexpected(ErrorCode::not_usable);
-        return [&ctx,c,actor = *actor] {
-            detail::walls::place(ctx,actor);
+        return [&ctx, c, actor = *actor, item = held.item] {
+            detail::walls::place(ctx, actor);
+            if (item == items::item_frame) statistics::item(ctx, ctx.player(c.player), statistics::used, item);
             if (!c.survival) return;
             auto& inv = ctx.player(c.player);
             if (!--inv.slots[c.slot].count) inv.slots[c.slot] = {};
@@ -2004,6 +2014,7 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         if ((c.reach & 1) == 0) return std::unexpected(ErrorCode::out_of_reach);
         return [&ctx, c] {
             if (!detail::use_bone_meal(ctx, c.pos, c.face)) return;
+            statistics::item(ctx, ctx.player(c.player), statistics::used, items::bone_meal);
             if (detail::growth::live(ctx)) ctx.record(TraceKind::level_event, c.pos, 1505, 15);
             if (!c.survival) return;
             auto& inv = ctx.player(c.player);
@@ -2838,6 +2849,7 @@ Plan equip_player(RuleContext& ctx, const contracts::PlayerUseItem& use, const P
             auto& who = ctx.player(actor);
             const auto original = who.slots[from];
             if (const auto slot = equipment::swap_on_use(who.slots, from, survival, ctx.data(), held)) {
+                statistics::item(ctx, who, statistics::used, original.item);
                 if (who.slots[from] != original) detail::record_slot(ctx, who, from);
                 detail::record_slot(ctx, who, equipment::inventory_slot(*slot, held));
             }
@@ -3229,7 +3241,7 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
                 block_use = detail::criteria::before_use(ctx, *use, *before);
             }
         }
-        const auto touch = [&](const auto& input) {
+        const auto touch = [&](const auto& input, std::uint8_t hand) {
             const auto* player = ctx.peek_player(input.player);
             const auto* target = ctx.peek_entity(input.target);
             if (!player || !player->avatar || !target) return;
@@ -3238,12 +3250,19 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
             tied = target->leash() != nullptr;
             auto& fact = interaction.emplace(detail::criteria::about("minecraft:player_interacted_with_entity", *target));
             fact.player = input.player;
-            fact.stack = player->slots[input.hand ? contracts::offhand_slot :
-                                        contracts::hotbar_first + player->avatar->held];
+            fact.stack = player->slots[hand ? contracts::offhand_slot : contracts::hotbar_first + player->avatar->held];
         };
-        if (const auto* action = contracts::get_if<contracts::PlayerUseAnimal>(&command.body)) touch(*action);
-        if (const auto* feed = contracts::get_if<contracts::PlayerFeedAnimal>(&command.body)) touch(*feed);
-        if (const auto* visit = contracts::get_if<contracts::PlayerVisit>(&command.body)) touch(*visit);
+        if (const auto* action = contracts::get_if<contracts::PlayerUseAnimal>(&command.body)) touch(*action, action->hand);
+        if (const auto* feed = contracts::get_if<contracts::PlayerFeedAnimal>(&command.body)) touch(*feed, feed->hand);
+        if (const auto* visit = contracts::get_if<contracts::PlayerVisit>(&command.body)) touch(*visit, visit->hand);
+        if (const auto* ignite = contracts::get_if<contracts::PlayerIgniteCreeper>(&command.body)) touch(*ignite, ignite->hand);
+        // A boat answers the interaction even when a lead keeps the
+        // player from boarding. A passenger cart only grants the ride.
+        if (const auto* ride = contracts::get_if<contracts::PlayerBoat>(&command.body);
+            ride && ride->action == contracts::PlayerBoat::Action::board) {
+            const auto* target = ctx.peek_entity(ride->target);
+            if (target && target->kind == EntityKind::boat) touch(*ride, ride->data);
+        }
     }
     ctx.replaced().open = contracts::holds_alternative<contracts::PlayerUse>(command.body);
     (*planned)();

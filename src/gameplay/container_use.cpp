@@ -3,6 +3,7 @@
 #include "container_use.hpp"
 #include "sensor.hpp"
 #include "internal.hpp"
+#include "statistics.hpp"
 #include "criteria.hpp"
 #include "item_wear.hpp"
 #include <circuit/gameplay/block_registry.hpp>
@@ -72,6 +73,7 @@ ContainerPlan plan_collection(RuleContext& ctx, Collection use, BlockPos source,
         if (action == take_snow) ctx.record(TraceKind::level_event, source, 2001, ctx.block(source).raw());
         ctx.record(TraceKind::container_use, source, use.player.hi, use.player.lo, event);
         if (action == take_water || action == take_lava || action == take_snow) {
+            statistics::item(ctx, ctx.player(use.player), statistics::used, items::bucket);
             ctx.credit(use.player, {"minecraft:filled_bucket", {}, source, output});
             (void)take_fluid(ctx, source);
         }

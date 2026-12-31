@@ -147,8 +147,12 @@ void interaction(const std::string& version) {
             if (const auto* list = click.find("awards"))
                 for (const auto& criterion : list->find("alice")->items()) recorded.insert(criterion.as_string());
             for (const auto& criterion : awards(h)) if (!before.contains(criterion)) won.insert(criterion);
-            if (found != expected) differences += " events";
-            if (won != recorded) differences += " awards";
+            const auto check = [&](const auto& seen, const auto& wanted) {
+                for (const auto& key : wanted) if (!seen.contains(key)) differences += " missing " + key;
+                for (const auto& key : seen) if (!wanted.contains(key)) differences += " extra " + key;
+            };
+            check(found, expected);
+            check(won, recorded);
             if (held(h) != *click.string("held")) differences += " held " + held(h);
             // The probe resets each tracker before the next interaction.
             for (const auto& event : found) t.run("advancement revoke @s only probe:" + event);
@@ -276,7 +280,7 @@ struct Action {
             hold(item);
             start();
             if (item == "bucket") use(40);
-            t.use(0, 0, 2, target == "oak_sign" || target == "pumpkin" ? 2 : 1);
+            t.use(0, 0, 2, target == "oak_sign" || target == "pumpkin" ? 2 : 1, .5f);
             t.ticks(3);
         } else if (name.starts_with("hit ") || name.starts_with("kill ")) {
             if (name == "hit an armor stand") return meet("armor_stand", "air", "", true);
@@ -377,7 +381,7 @@ struct Action {
                 block(type + R"({Items:[{Slot:2b,id:"minecraft:iron_ingot",count:5}]})");
             } else block(name.substr(4));
             start();
-            t.use(0, 0, 2, 2);
+            t.use(0, 0, 2, 2, .5f);
             if (craft) {
                 click(37);
                 for (int n = name.contains("full row") ? 3 : 1; n; --n) { click(2, 1); click(5, 1); }

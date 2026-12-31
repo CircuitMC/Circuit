@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "statistics.hpp"
 #include "creeper.hpp"
 #include "equipped_life.hpp"
 #include "egg_dispenser.hpp"
@@ -262,6 +263,10 @@ Plan place_entity(RuleContext& ctx, Hand hand, contracts::Vec3 feet) {
         const auto id = ctx.spawn_entity(body);
         record_spawn(ctx, id, *ctx.peek_entity(id));
         ctx.record(TraceKind::spawn_egg_sound, contracts::block_of(feet), id.value, hand.player.hi, hand.player.lo);
+        if (hand.player != PlayerKey{}) {
+            auto& inv = ctx.player(hand.player);
+            statistics::item(ctx, inv, statistics::used, inv.slots[hand.slot].item);
+        }
         hand.finish(ctx);
     };
 }

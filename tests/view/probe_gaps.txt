@@ -19,7 +19,6 @@ air on hopper_minecart
 air on item_frame {Facing:3b,Item:{id:"minecraft:stick",count:1}}
 air on leash_knot
 air on minecart
-air on oak_chest_boat
 air on tnt_minecart
 beef on wild wolf
 boarding a cart twice
@@ -33,7 +32,6 @@ cookie on wild parrot
 cow_spawn_egg on cow
 empty hand on cow
 empty hand on minecart
-empty hand on oak_boat
 feed chicken
 feed cow
 feed panda
@@ -41,27 +39,21 @@ feed sheep
 feed young chicken
 feed young cow
 feed young sheep
-fire_charge on creeper
-flint_and_steel on creeper
 flint_and_steel on tnt_minecart
 golden_apple on zombie_villager
 golden_apple on zombie_villager {active_effects:[{id:"minecraft:weakness",duration:900}]}
 lead on cow
 lead on frog
 lead on minecart
-lead on oak_boat
 name tag on cow
 name tag on minecart
-name tag on oak_boat
 one lead on cow
 one lead on frog
 one lead on minecart
-one lead on oak_boat
 pig_spawn_egg on cow
 plain name tag on cow
 plain name tag on horse
 plain name tag on minecart
-plain name tag on oak_boat
 plain name tag on villager
 red_dye on own cat
 red_dye on own hurt cat
@@ -80,7 +72,6 @@ stick on interaction {width:1f,height:1f,response:1b}
 stick on interaction {width:1f,height:1f}
 stick on item_frame {Facing:3b}
 stick on minecart
-stick on oak_boat
 wheat in the other hand on cow
 wheat on cow {Age:6000}
 wheat on cow {InLove:600}
@@ -140,32 +131,16 @@ one player kills another, for bob
 pick up part of ten
 sneak
 sprint
-the last map of a creative player
 throw a crafted stack
 use air on villager
 use armor_stand 2 on stone
-use bell
-use bone_meal 3 on wheat
 use brush on suspicious_sand
 use bucket on cow
-use bucket on water
-use cow_spawn_egg 2 on stone
 use crossbow for 40 ticks
-use flint_and_steel on stone
-use flint_and_steel[damage=63] on stone
-use glass_bottle 2 on water_cauldron[level=3]
-use goat_horn for 5 ticks
-use honeycomb 2 on copper_block
-use iron_axe on oak_log
-use iron_helmet for 5 ticks
-use iron_hoe on dirt
-use iron_shovel on grass_block
-use item_frame 2 on stone
 use lead 2 on cow
 use name_tag on cow
 use red_dye 2 on sheep
 use shears nearly broken on sheep
-use shears on pumpkin
 use shears on sheep
 use spyglass for 5 ticks
 use wheat 3 on cow
