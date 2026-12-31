@@ -121,6 +121,28 @@ CIRCUIT_TEST("recorded interactions with a lead on a zombie or creeper differ be
     }
 }
 
+CIRCUIT_TEST("matching collar dye counts as an item interaction only on the owner's cat") {
+    for (auto game : games) {
+        const Clicks clicks(game);
+        const PlayerUseAnimal use{visitor, {1}, 0, true};
+        const ItemStack dye{items::red_dye, 4};
+        SpawnGroundMob cat{.species = GroundSpecies::cat, .position = target, .health = 10.f,
+                           .no_ai = true, .no_gravity = true, .silent = true};
+        SpawnGroundMob wolf{.species = GroundSpecies::wolf, .position = target,
+                            .no_ai = true, .no_gravity = true, .silent = true};
+        wolf.equipment = EquipmentProfile::initial(wolf.species);
+        clicks.check("red_dye on wild cat", "minecraft:cat", cat, dye, use);
+        clicks.check("red_dye on wild wolf", "minecraft:wolf", wolf, dye, use);
+        cat.cat.owner = visitor;
+        wildlife::as<wildlife::Wolf>(*wolf.equipment).owner = visitor;
+        clicks.check("red_dye on own cat", "minecraft:cat", cat, dye, use);
+        clicks.check("red_dye on own wolf", "minecraft:wolf", wolf, dye, use);
+        cat.health = wolf.health = 2.f;
+        clicks.check("red_dye on own hurt cat", "minecraft:cat", cat, dye, use);
+        clicks.check("red_dye on own hurt wolf", "minecraft:wolf", wolf, dye, use);
+    }
+}
+
 CIRCUIT_TEST("recorded interactions include offering a golden apple without weakness") {
     for (auto game : games) {
         Clicks clicks(game);

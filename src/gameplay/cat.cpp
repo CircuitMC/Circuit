@@ -59,8 +59,9 @@ contracts::Result<std::function<void()>> care_for_cat(RuleContext& ctx, contract
         p.love_cause = player;
         status = 18;
         eat = true;
-    } else if (owner && color && *color != p.collar) {
-        dye = true;
+    } else if (owner && color) {
+        // A matching dye still counts as an item interaction on a cat.
+        dye = *color != p.collar;
         p.collar = *color;
     } else if (owner) {
         // The command changes the order. The next running AI turn

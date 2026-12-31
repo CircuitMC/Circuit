@@ -132,7 +132,8 @@ Plan interact(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& actor, s
             }
         } else left = items::bowl;
         m.health = std::min(p.maximum(type), m.health + 2.f * nutrition);
-    } else if (wolf && wolf->owner == key && dye && wolf->collar != *dye) {
+    } else if (wolf && wolf->owner == key && dye) {
+        if (wolf->collar == *dye) return std::unexpected(ErrorCode::not_usable);
         wolf->collar = *dye;
     } else if (kind == EntityKind::bee && (held.item == items::wither_rose || held.item == items::open_eyeblossom)) {
         LivingState status_effects;
