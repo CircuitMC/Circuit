@@ -4,6 +4,7 @@
 #include "../../src/server/entity_data.hpp"
 #include "../../src/server/entity_defaults.hpp"
 #include "../../src/server/snbt.hpp"
+#include <algorithm>
 #include <circuit/server/anvil.hpp>
 #include <format>
 
@@ -50,6 +51,8 @@ CIRCUIT_TEST("summoned kinds load their default data and write it back") {
                 if (const auto *value = got.find(key), *was = given.find(key); !value || !(*value == *was)) {
                     if (value && value->type() == TagType::list && was->type() == TagType::list && value->items().empty() && was->items().empty())
                         continue; // written without the type of its elements
+                    // The official servers list the same attributes in varying order.
+                    if (value && key == "attributes" && std::ranges::is_permutation(value->items(), was->items())) continue;
                     changed += std::format(" {}.{}{}", kind, key, value ? "" : "?");
                 }
         }
