@@ -51,7 +51,7 @@ struct Habitat {
 [[nodiscard]] bool patrol_site(RuleContext&, BlockPos feet);
 [[nodiscard]] bool monster_floor(BlockState state, std::string_view release);
 [[nodiscard]] bool spawn_space(RuleContext&, const physics::Aabb&, bool wet,
-                               std::span<const std::uint32_t> avoided = {});
+                               std::span<const std::uint32_t> avoided = {}, bool allow_lava = false);
 [[nodiscard]] bool monster_site(RuleContext&, EntityKind, BlockPos feet, std::span<const physics::Aabb> occupied);
 [[nodiscard]] bool slime_chunk(std::uint64_t world, ChunkPos chunk) noexcept;
 [[nodiscard]] bool dark_enough(int block, int sky, int darken, int sky_draw, int local_draw) noexcept;

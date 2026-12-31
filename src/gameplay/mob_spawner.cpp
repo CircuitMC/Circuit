@@ -112,7 +112,9 @@ bool place_caged_mob(RuleContext& ctx, EntityKind kind, Vec3 feet, std::vector<p
         actor.mob().health = slime.maximum();
     }
     const auto box = detail::entity_box(actor);
-    if (!spawning::spawn_space(ctx, box, aquatic || guard || kind == EntityKind::drowned || kind == EntityKind::strider) ||
+    const bool strider = kind == EntityKind::strider;
+    const bool wet = aquatic || guard || kind == EntityKind::drowned || strider;
+    if (!spawning::spawn_space(ctx, box, wet, {}, strider) ||
         std::ranges::any_of(occupied, [&](const auto& other) { return box.intersects(other); }))
         return false;
     // A golem needs a supporting floor, even in a cage. Both releases
