@@ -193,6 +193,35 @@ CIRCUIT_TEST("a cold cross-level point loads before a single respawn and survive
     }
 }
 
+CIRCUIT_TEST("cross-level respawn restores stable Overworld rain and thunder") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host seed(version, portal_rules);
+        auto state = seed.engine->dump();
+        state.weather.raining = state.weather.thundering = true;
+        state.weather.rain_time = state.weather.thunder_time = 600;
+        state.weather.rain_level = state.weather.thunder_level = 1.f;
+        Host h(version, portal_rules, &state, 0, true);
+        h.join();
+        h.tick();
+        h.command("execute in the_nether run tp @s 0.5 64 0.5");
+        h.tick();
+        h.confirm(2);
+        h.queue.admit(PlayerHurt{player, 1000, static_cast<std::uint8_t>(gameplay::Harm::kill)}, underworld).value();
+        h.tick();
+        require(h.sessions.find(h.id)->dimension == underworld && h.engine->player(player)->avatar->living.dead,
+                "death in the Nether");
+        h.selected({});
+        h.input(h.play("client_command").varint(0).take());
+        h.tick();
+        h.tick();
+        require(h.sessions.find(h.id)->dimension == level && !h.engine->player(player)->avatar->living.dead,
+                "back in the Overworld");
+        const auto events = h.selected({h.packet("game_event")});
+        for (const auto& event : {h.wire.game_event(1, 0), h.wire.game_event(7, 1), h.wire.game_event(8, 1)})
+            require(std::ranges::count(events, event) == 1, "the destination weather arrives once without a level change in intensity");
+    }
+}
+
 CIRCUIT_TEST("an obstructed forced point is cleared and reports its disappearance before the fallback") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         Host h(id, portal_rules);

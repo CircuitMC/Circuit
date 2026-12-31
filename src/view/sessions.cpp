@@ -50,6 +50,13 @@ std::optional<protocol::Uuid> player_uuid(const std::string& text) {
 
 PlayerKey key(const Sessions::Player& player) { return {player.profile.uuid.high, player.profile.uuid.low}; }
 
+void arrival_weather(const server::Wire& wire, const Sessions::Player& p, const gameplay::Weather& weather, net::Outbox& out) {
+    if (p.dimension != level || !weather.rain_visible()) return;
+    out.send(p.id, wire.game_event(1, 0));
+    out.send(p.id, wire.game_event(7, weather.rain_level));
+    out.send(p.id, wire.game_event(8, weather.thunder_level));
+}
+
 bool valid_position(Vec3 pos) { return within_border(pos) && std::abs(pos.y) <= 4096; }
 
 std::uint8_t camera_radius(int preference, std::uint8_t cap) {
@@ -560,11 +567,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         const auto sky = engine->globals();
         out.send(id, wire_.set_time(engine->time(), day_time_.value_or(sky.day_time), daylight_.value_or(sky.daylight_cycle)));
         if (current) out.send(id, shared_spawn);
-        if (p.dimension == level && sky.weather.rain_visible()) {
-            out.send(id, wire_.game_event(1, 0));
-            out.send(id, wire_.game_event(7, sky.weather.rain_level));
-            out.send(id, wire_.game_event(8, sky.weather.thunder_level));
-        }
+        arrival_weather(wire_, p, sky.weather, out);
     }
     if (!current) {
         roster();
@@ -890,11 +893,7 @@ bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, 
     const auto sky = engine.globals();
     send_respawn_level(wire_, p.id, {{base.x, base.y, base.z}, config_.spawn_angle, static_cast<std::int64_t>(engine.time()),
                                      sky.day_time, sky.daylight_cycle, ticking_.rate, ticking_.frozen, ticking_.steps, config_.host_rules.size, present_border()}, out);
-    if (p.dimension == level && sky.weather.rain_visible()) {
-        out.send(p.id, wire_.game_event(1, 0));
-        out.send(p.id, wire_.game_event(7, sky.weather.rain_level));
-        out.send(p.id, wire_.game_event(8, sky.weather.thunder_level));
-    }
+    arrival_weather(wire_, p, sky.weather, out);
     c.health.reset();
     c.resync = c.experience = c.transfer_slot = true;
     c.portal_effect = entering;
@@ -1214,6 +1213,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                 out.send(id, spawn);
                 out.send(id, wire_.game_event(13, 0));
             }
+            if (changed_level) arrival_weather(wire_, p, weather_, out);
             send_settings(p, c.live_settings, out);
             // Respawn can discard the client chunk cache even at the same center.
             view_.resend_chunks(id);
