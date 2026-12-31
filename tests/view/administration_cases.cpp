@@ -190,6 +190,30 @@ CIRCUIT_TEST("operator clock changes and completed saves reach other operators b
     }
 }
 
+CIRCUIT_TEST("the idle timeout follows each player and removes a departed player from the roster") {
+    using namespace std::chrono_literals;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool disable : {false, true}) {
+        Listed s(game);
+        auto& h = s.h;
+        s.say("setidletimeout 1");
+        h.selected({});
+        const auto poll = [&](std::chrono::seconds elapsed) {
+            h.sessions.process(h.network, h.out, *h.engine, {}, view::Sessions::Clock::time_point{} + elapsed);
+            h.out.flush();
+        };
+        h.move(.75);
+        poll(59s);
+        require(s.here(h.id) && s.here(s.bob), "both players are within the minute");
+        if (disable) s.say("setidletimeout 0");
+        poll(61s);
+        const auto removed = h.selected({h.packet("player_info_remove")});
+        require(s.here(h.id), "the player who moved stays");
+        if (disable) require(s.here(s.bob) && removed.empty(), "disabling the limit takes effect immediately");
+        else require(!s.here(s.bob) && h.network.delivered(s.bob).kicked == "translate:multiplayer.disconnect.idling" &&
+                     removed == std::vector<Bytes>{h.wire.player_info_remove({{1, 6}})}, "only the inactive player leaves");
+    }
+}
+
 CIRCUIT_TEST("enforce-whitelist removes every unlisted player, operators too, on the recorded commands") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         for (auto command : {"whitelist on", "whitelist remove Bob", "deop Bob", "whitelist reload"}) {
