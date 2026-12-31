@@ -2,6 +2,7 @@
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
+#include "live_world.hpp"
 #include "../../src/server/block_interpreter.hpp"
 #include "../../src/server/entity_data.hpp"
 #include "../../src/server/command_data.hpp"
@@ -732,6 +733,43 @@ CIRCUIT_TEST("a command cart runs on every fourth vehicle turn with its own sele
         m.step();
         require(read().program->success == 1 && read().program->last == static_cast<std::int64_t>(first + 4) &&
                 read().program->output.empty(), "execution without output tracking");
+    }
+}
+
+CIRCUIT_TEST("a block sends its command to the editor and a cart shows it to both viewers") {
+    using circuit::protocol::nbt::Tag;
+    for (auto id : versions) {
+        live::Live s(id, nullptr);
+        const auto bob = s.join({8, 7}, "Bob");
+        s.command("gamemode creative");
+        s.turn();
+        s.turn();
+        const auto protocol = s.config.bundle().protocol;
+        const auto carries = [](const auto& packets, std::string_view text) {
+            return std::ranges::any_of(packets, [&](const auto& packet) {
+                return std::string_view(reinterpret_cast<const char*>(packet.data()), packet.size()).contains(text);
+            });
+        };
+        std::size_t editor = s.network->delivered(s.id).frames.size(), viewer = s.network->delivered(bob).frames.size();
+        CommandMemory memory;
+        memory.command = "say private-block";
+        SetBlock block{{9, 0, 8}, registry_block("command_block").raw(), {}, true};
+        block.program = CommandRecord(memory);
+        s.turn({block});
+        require(!carries(s.selected(s.id, editor, "block_entity_data"), memory.command), "placement keeps the text private");
+        s.use(block.pos);
+        s.turn();
+        require(carries(s.selected(s.id, editor, "block_entity_data"), memory.command) &&
+                !carries(s.selected(bob, viewer, "block_entity_data"), memory.command), "only the editor reads the block");
+
+        memory.command = "say visible-cart";
+        memory.output = host::command_text(Tag::string(protocol == 769 ? R"("tracked result")" : "tracked result"));
+        SummonEntity cart{"minecraft:command_block_minecart", {8.5, 1.0625, 10.5}, {}};
+        cart.cart.emplace().device = CommandCart{CommandRecord(memory)};
+        s.turn({place({8, 0, 10}, blocks::stone()), place({8, 1, 10}, blocks::rail()), cart});
+        s.turn();
+        for (const auto& packets : {s.selected(s.id, editor, "set_entity_data"), s.selected(bob, viewer, "set_entity_data")})
+            require(carries(packets, memory.command) && carries(packets, "tracked result"), "both viewers track the cart");
     }
 }
 
