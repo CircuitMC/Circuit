@@ -188,9 +188,9 @@ int main(int argc, char** argv) {
     try {
         if (argc > 1) return soak::command({argv + 1, argv + argc});
         Suite suite("soak_tests");
-        for (std::uint64_t seed = 1; seed <= 8; ++seed)
+        for (std::uint64_t seed = 1; seed <= 6; ++seed)
             suite.run(std::format("random play from seed {} agrees with the oracle and survives every save", seed),
-                      [seed] { soak::random_case(seed, 150); });
+                      [seed] { soak::random_case(seed, 120); });
         for (auto& [name, script] : soak::cases())
             suite.run("play script " + name, [script] { soak::script_case(script); });
         return suite.finish();

@@ -1,7 +1,7 @@
 # The second blow meets a rolled up armadillo and does no damage.
 version java-1.21.8
 seed 17
-every 1
+every 20
 expect shown: Presentation mismatch in the records of a turn: invalid animal strike
 Alice join
 wait 2

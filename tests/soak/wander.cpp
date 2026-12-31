@@ -65,11 +65,11 @@ std::vector<std::string_view> treats(std::string_view kind) {
 
 enum Deed {
     hit, touch, treat, steer, alight, drive, leave, join, use, use_on, open_menu, click, close_menu, drop, dig, birth, travel, wound, seat, effect,
-    mode, rules, build, die, sleep, walk, reopen, freeze, hand, edit, glide, shoot, fish, idle, rope, shoulder, away_and_back, quarrel, deeds
+    mode, rules, build, die, sleep, walk, reopen, freeze, hand, edit, glide, shoot, fish, idle, rope, shoulder, away_and_back, quarrel, alone, deeds
 };
 constexpr std::array<int, deeds> base{
     14, 10, 10, 6, 5, 5, 5, 6, 8, 8, 6, 8, 2, 3, 5, 6, 6, 5, 5, 4,
-    2, 3, 5, 3, 2, 8, 2, 1, 6, 4, 2, 4, 2, 4, 4, 3, 4, 5};
+    2, 3, 5, 3, 2, 8, 2, 1, 6, 4, 2, 4, 2, 4, 4, 3, 4, 5, 5};
 } // namespace
 
 Wanderer::Wanderer(std::uint64_t seed) : random_(seed * 0x9E3779B97F4A7C15u + 1) {
@@ -419,6 +419,35 @@ void Wanderer::choose(const Rig& rig) {
         if (const auto back = absent(); !back.empty()) push(back + " join");
         rest(4);
         break;
+    case alone: { // comes back when nobody kept the chunks, and something happens at once
+        if (chance(60)) (void)mount_up(rig);
+        const bool frozen = chance(20);
+        for (const auto& p : rig.puppets()) if (p.online) push(p.name + " leave");
+        if (frozen) push("freeze");
+        push(std::format("wait {}", chance(70) ? between(1, 4) : between(30, 70)));
+        if (chance(10)) push(std::string(any({"crash", "restart"})));
+        push(player_ + " join");
+        push(std::format("wait {}", between(1, 3)));
+        switch (draw(8)) {
+        case 0: op(std::format("execute in minecraft:the_{} run tp {} {}", any({"nether", "end"}), player_, any({"10 60 0", "100 60 0"}))); break;
+        case 1: op("kill " + selector()); break;
+        case 2: op(std::format("tp {} 300 -60 300", player_)); break;
+        case 3: push(player_ + " steer 32"); break;
+        case 4: op(std::format("gamemode {} {}", any({"spectator", "creative", "survival"}), player_)); break;
+        case 5: op(std::format("ride {} dismount", player_)); break;
+        case 6: push(std::format("{} hit {} 0", player_, focus_)); break;
+        default: op(std::format("tp @e[type=!player,limit=3] {}", player_)); break;
+        }
+        rest(3);
+        if (chance(50)) {
+            push(player_ + " leave");
+            rest(5);
+            push(player_ + " join");
+        }
+        if (frozen) push("thaw");
+        rest(4);
+        break;
+    }
     case touch:
         step_up(rig);
         if (chance(35)) held("air");

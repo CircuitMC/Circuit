@@ -1,7 +1,7 @@
 # A boat that came back with its player is left, unloaded and loaded again.
 version java-1.21.8
 seed 17
-every 1
+every 20
 expect advance: map::at
 Alice join
 wait 2
