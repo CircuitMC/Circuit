@@ -6,6 +6,7 @@
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/editor_cell.hpp>
 #include <circuit/gameplay/physics.hpp>
+#include <circuit/protocol/nbt_text.hpp>
 #include <circuit/server/anvil.hpp>
 #include <zlib.h>
 #include <algorithm>
@@ -143,7 +144,6 @@ std::optional<Record> read_editor_data(const Tag& tag, BlockState state, int pro
     using namespace contracts::editor;
     if (tag.type() != TagType::compound || !plain(tag)) return {};
     const bool old = protocol == 769;
-    const auto fits = [](const std::string& s) { return contracts::utf16_length(s, max_text).has_value(); };
     switch (gameplay::editor_cell::kind(state)) {
     case gameplay::editor_cell::Kind::structure: {
         Structure s;
@@ -151,6 +151,8 @@ std::optional<Record> read_editor_data(const Tag& tag, BlockState state, int pro
         if (!s.name.empty()) s.name = resource_name(s.name).value_or("");
         s.author = text(tag, "author");
         s.metadata = text(tag, "metadata");
+        // A command can supply more bytes than a saved NBT string holds.
+        if (!protocol::nbt::encodable(s.author) || !protocol::nbt::encodable(s.metadata)) return {};
         s.offset = {bounded(tag, "posX", 0, -max_offset, max_offset), bounded(tag, "posY", old ? 0 : 1, -max_offset, max_offset),
                     bounded(tag, "posZ", 0, -max_offset, max_offset)};
         s.size = {bounded(tag, "sizeX", 0, 0, max_side), bounded(tag, "sizeY", 0, 0, max_side), bounded(tag, "sizeZ", 0, 0, max_side)};
@@ -182,7 +184,7 @@ std::optional<Record> read_editor_data(const Tag& tag, BlockState state, int pro
             (joint != "aligned" && (front == contracts::Direction::up || front == contracts::Direction::down));
         j.selection = static_cast<std::int32_t>(whole(tag, "selection_priority"));
         j.placement = static_cast<std::int32_t>(whole(tag, "placement_priority"));
-        if (!fits(j.final_state)) return {};
+        if (!protocol::nbt::encodable(j.final_state)) return {};
         Record r(std::move(j));
         return r.valid() ? std::optional(std::move(r)) : std::nullopt;
     }

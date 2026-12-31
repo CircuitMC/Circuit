@@ -2,9 +2,11 @@
 // Structure blocks and jigsaw blocks in both engines. The expected values come
 // from recordings of the official servers of 1.21.4 and 1.21.8.
 #include "../oracle/oracle_engine.hpp"
+#include "../rules/rule_stub.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include "live_world.hpp"
+#include "../../src/gameplay/editor_tick.hpp"
 #include "../../src/server/block_interpreter.hpp"
 #include "../../src/server/editor_data.hpp"
 #include "../../src/server/density_preset.hpp"
@@ -22,6 +24,7 @@
 #include <array>
 #include <filesystem>
 #include <format>
+#include <limits>
 
 namespace {
 using namespace circuit::test;
@@ -145,6 +148,48 @@ CIRCUIT_TEST("a structure block takes every field of an edit and shows its mode 
         require(b.press(ed::Action::update, s, "T:Abc") == ed::Answer::invalid_name && b.structure() == s, "a refused name empties the field");
         b.step({PlayerMode{alice, 0}, EditEditor{.player = alice, .pos = desk, .cell = ed::Record(ed::Structure{})}});
         require(b.structure() == s, "survival changes nothing");
+    }
+}
+
+CIRCUIT_TEST("a structure save refuses an extra entity instead of truncating the template") {
+    // Count the entities that the host can save, without ticking a crowded world.
+    struct Room final : circuit::test::rules::RuleStub, TemplateHost {
+        using RuleStub::RuleStub;
+        Entity item;
+        BlockEntity chest{.kind = BlockType::chest, .slots = {}};
+        std::size_t count{ed::Template::max_actors + 1};
+        Blob saved{std::vector<std::byte>{std::byte{1}}};
+        BlockState load_block(BlockPos) override { return blocks::chest(); }
+        const BlockEntity* peek_block_entity(BlockPos) override { return &chest; }
+        std::vector<EntityId> entities_in_cells(BlockPos, BlockPos) override {
+            std::vector<EntityId> ids;
+            for (std::size_t i = 1; i <= count; ++i) ids.push_back({i});
+            return ids;
+        }
+        const Entity* peek_entity(EntityId id) override { item.id = id; return &item; }
+        const TemplateHost* template_host() const noexcept override { return this; }
+        Blob save(DimensionId, std::span<const Entity* const> group) const override {
+            return group.front()->id.value == 1 ? Blob{} : saved;
+        }
+        ed::TemplateHandle find(std::string_view) const override { unused(); }
+        std::optional<BlockEntity> contents(BlockState, const Blob&) const override { unused(); }
+        Blob save(BlockState, const BlockEntity&) const override { return saved; }
+        std::optional<Entity> actor(DimensionId, const ed::Template::Actor&, const TemplatePose&, Tick) const override { unused(); }
+    };
+    for (const auto id : versions) {
+        Room room(**BundleRegistry::select_for_replay(id, portal_rules));
+        const auto full = editor_cell::collect(room, {}, {1, 1, 1}, true);
+        require(full && full->actors.size() == ed::Template::max_actors, "an unsupported entity takes no space");
+        ++room.count;
+        require(!editor_cell::collect(room, {}, {1, 1, 1}, true), "the whole save fails");
+
+        room.saved = Blob(std::vector<std::byte>(ed::Template::max_bytes / 32));
+        room.count = 24;
+        require(!editor_cell::collect(room, {}, {16, 1, 1}, true) && room.item.id.value < room.count,
+                "blocks and entities share one budget and collection stops when it runs out");
+        room.item.id = {};
+        require(!editor_cell::collect(room, {}, {34, 1, 1}, true) && !room.item.id.value,
+                "no entity is saved when the blocks alone are too large");
     }
 }
 
@@ -283,6 +328,24 @@ CIRCUIT_TEST("fields given by a command follow the version") {
     }
 }
 
+CIRCUIT_TEST("structure and jigsaw commands keep only text that fits a saved NBT string") {
+    using circuit::protocol::nbt::Tag;
+    std::string limit;
+    for (int i = 0; i < 21'845; ++i) limit += "\u754c";
+    for (const auto id : versions) {
+        const auto protocol = (*BundleRegistry::select_for_replay(id, portal_rules))->protocol;
+        for (const auto* field : {"author", "metadata", "final_state"}) {
+            const auto state = std::string_view(field) == "final_state" ? registry_block("jigsaw") : editor_cell::with_mode(ed::Mode::load);
+            auto tag = host::editor_data(editor_cell::initial(state), protocol);
+            tag.set(field, Tag::string(limit));
+            const auto read = host::read_editor_data(tag, state, protocol);
+            require(read && host::editor_data(*read, protocol).find(field)->text() == limit, "65,535 bytes fit");
+            tag.set(field, Tag::string(limit + "x"));
+            require(!host::read_editor_data(tag, state, protocol), "one more byte cannot be saved");
+        }
+    }
+}
+
 CIRCUIT_TEST("a player in creative mode places both blocks") {
     for (const auto id : versions) {
         Bench b(id);
@@ -324,6 +387,27 @@ CIRCUIT_TEST("a player in creative mode places both blocks") {
             require(raw && registry::properties(*raw) == std::vector<registry::Property>{{"orientation", pose}}, "orientation");
             b.step({PlayerBreak{alice, pos}});
         }
+    }
+}
+
+CIRCUIT_TEST("a structure block keeps its author with command blocks off and no data packs") {
+    for (const auto id : versions) {
+        avatar::Host h(id, portal_rules, nullptr, 1, true, {}, false, 2, false, rt::server_engine_factory(),
+                       std::numeric_limits<std::size_t>::max(), circuit::view::ChunkProjection::current, {}, {}, {}, {},
+                       [](circuit::view::Sessions::Config& c) {
+                           c.template_file = [](std::string_view) { return ed::TemplateHandle{}; };
+                       });
+        h.join();
+        h.tick();
+        const auto item = items::by_name("minecraft:structure_block").value();
+        h.tick({place({0, 0, 1}, blocks::stone()), SetPlayerSlot{avatar::player, hotbar_first, {item, 1}}});
+        h.tick();
+        h.input(h.play("use_item_on").varint(0).position({0, 0, 1}).varint(1)
+            .f32(.5f).f32(1.f).f32(.5f).boolean(false).boolean(false).varint(1).take());
+        h.tick();
+        const auto cell = h.engine->block_entity(DimensionId::overworld, {0, 1, 1});
+        require(cell && *cell && (**cell).editor.structure() && (**cell).editor.structure()->author == "Alice",
+                "the placed block names the operator");
     }
 }
 
@@ -585,6 +669,24 @@ Blob saved_contents(const circuit::protocol::nbt::Tag& tag) {
     circuit::protocol::Writer w;
     circuit::protocol::nbt::write_network(w, circuit::protocol::nbt::canonical(tag));
     return Blob(w.take());
+}
+
+CIRCUIT_TEST("a structure without a block palette still checks every entity before saving") {
+    ed::Template t;
+    t.size = {1, 1, 1};
+    t.actors.push_back({{.5, 0., .5}, {}, saved_contents(circuit::protocol::nbt::Tag::compound())});
+    ed::TemplateLibrary library;
+    const auto saved = std::make_shared<const ed::Template>(t);
+    require(library.store("t:room", saved) && ed::decode_template(ed::encode(t)) == t, "an entity alone survives");
+    const auto refused = [&] {
+        return !ed::decode_template(ed::encode(t)) && !library.store("t:room", std::make_shared<const ed::Template>(t)) &&
+               library.find("t:room") == saved;
+    };
+    t.actors[0].at.x = std::numeric_limits<double>::infinity();
+    require(refused(), "an invalid position leaves the saved structure intact");
+    t.actors[0].at.x = .5;
+    t.actors[0].data = {};
+    require(refused(), "an empty record leaves the saved structure intact");
 }
 
 // 48 blocks to a side, each a sign with two full texts.

@@ -69,8 +69,7 @@ bool Template::valid() const {
     const auto side = [](std::int32_t v) { return v >= 0 && v <= max_extent; };
     if (!side(size.x) || !side(size.y) || !side(size.z) || cells.size() > max_cells || actors.size() > max_actors ||
         palettes.size() > 64 || bytes() > max_bytes || !utf16_length(author, max_text)) return false;
-    if (palettes.empty()) return cells.empty() && data.empty();
-    const auto states = palettes.front().size();
+    const auto states = palettes.empty() ? 0 : palettes.front().size();
     if (states > 65535) return false;
     for (const auto& p : palettes) if (p.size() != states) return false;
     std::vector<bool> used(data.size());
@@ -150,7 +149,7 @@ TemplateHandle TemplateLibrary::find(std::string_view name) const {
 }
 
 bool TemplateLibrary::store(std::string name, TemplateHandle value) {
-    if (!value || name.size() > 512 || !file_name(name) || resource_name(name) != name) return false;
+    if (!value || name.size() > 512 || !file_name(name) || resource_name(name) != name || !value->valid()) return false;
     const auto old = find(name);
     const auto size = bytes_ + value->bytes() - (old ? old->bytes() : 0);
     if (size > max_bytes || (!old && entries().size() >= max_templates)) return false;
