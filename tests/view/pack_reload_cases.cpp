@@ -110,6 +110,39 @@ CIRCUIT_TEST("pack reload checkpoints the selection, preserves schedules and rep
     }
 }
 
+// Recorded on 1.21.4. Apply the same reload rule on 1.21.8 pending a recording.
+CIRCUIT_TEST("broken recipe overrides stay absent across pack reload and restart") {
+    constexpr auto recipe = R"({"type":"minecraft:crafting_shapeless","ingredients":["minecraft:dirt"],"result":{"id":"minecraft:apple"}})";
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Packs files;
+        const auto config = files.config(version);
+        files.write("base/data/t/recipe/gift.json", recipe);
+        files.write("more/data/t/recipe/other.json", recipe);
+        const auto check = [](const server::ServerData& data) {
+            require(data.game->crafting.size() == 1 && data.game->crafting.front().id == "t:other" &&
+                    !data.recipe_book->by_id.contains("t:gift") && data.recipe_book->by_id.contains("t:other") &&
+                    !data.packs->resources("recipe")->contains("t:gift"), "only the working recipe is visible");
+            require(data.packs->notes() == std::vector<std::string>{"Skipping file/more (data/t/recipe/gift.json): no ingredients"},
+                    "the broken override names its source and reason");
+        };
+        std::string installed;
+        {
+            app::World world(config, app::World::Open::play);
+            world.advance();
+            require(world.loaded_data()->recipe_book->by_id.contains("t:gift"), "the lower recipe starts active");
+            files.write("more/data/t/recipe/gift.json", R"({"type":"minecraft:crafting_shapeless"})");
+            const auto status = world.reload(server::pack_names(config.packs), world.next_ticket());
+            require(status.has_value(), status ? "" : status.error());
+            check(*world.loaded_data());
+            installed = world.loaded_data()->fingerprint();
+            world.advance();
+        }
+        app::World reopened(config, app::World::Open::existing);
+        require(reopened.loaded_data()->fingerprint() == installed, "reopen the same stack");
+        check(*reopened.loaded_data());
+    }
+}
+
 CIRCUIT_TEST("pack reload rebinds crafting positions by name with the official base pack") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const Packs files;

@@ -383,8 +383,7 @@ RecipeCompilation compile_recipes(const data::DataPacks& packs, const contracts:
         std::string type;
         const auto fail = [&](const std::string& reason) {
             ++out.invalid[reason];
-            out.refused.insert(id);
-            if (out.invalid_ids.size() < 20) out.invalid_ids.push_back(std::format("{}: {}", id, reason));
+            out.refused.emplace(id, reason);
         };
         // A furnace saves the names of the recipes it cooked.
         if (!protocol::valid_identifier(id)) {

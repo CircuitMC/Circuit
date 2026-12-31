@@ -123,7 +123,8 @@ struct RecipeBook {
 // `refused` names the recipes that recipe_compiler.hpp found invalid; without
 // it they are determined here.
 RecipeBook compile_recipe_book(const data::DataPacks& packs, const contracts::VersionBundle& bundle,
-                               const std::vector<RegistryEntries>& registries, const std::set<std::string>* refused = nullptr);
+                               const std::vector<RegistryEntries>& registries,
+                               const std::map<std::string, std::string>* refused = nullptr);
 
 // A player's recipe book: the recipes they know, those still highlighted,
 // the four books' settings (open, filtering: crafting, furnace, blast

@@ -32,7 +32,6 @@ storage::Status check(const contracts::VersionBundle& bundle, const ServerData& 
     // (skipped with a note) from invalid data-driven tags (fatal).
     for (const auto& note : next.functions.notes())
         if (note.starts_with("function ") || note.starts_with("ignored invalid function")) return std::unexpected(note);
-    if (!next.recipes.refused.empty()) return std::unexpected("Invalid recipe " + *next.recipes.refused.begin());
     if (const auto* files = packs.resources("item_modifier"))
         for (const auto& [id, text] : *files)
             if (!next.game->item_modifiers.contains(id)) return std::unexpected("Invalid or unsupported item modifier " + id);
