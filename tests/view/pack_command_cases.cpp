@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "command_exchange.hpp"
 #include "../../src/server/pack_reload.hpp"
+#include "../../src/server/world_generator.hpp"
 #include "../../src/view/command_node.hpp"
+#include <circuit/gameplay/physics.hpp>
 #include <filesystem>
 
 namespace {
@@ -33,6 +35,13 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
     using namespace test::exchange;
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
         Catalogue files;
+        const auto features = files.root / "base/data/t/worldgen/configured_feature";
+        fs::create_directories(features);
+        const auto tags = files.root / "base/data/minecraft/tags/block";
+        fs::create_directories(tags);
+        std::ofstream(tags / "logs.json") << R"({"values":["minecraft:oak_log"]})";
+        std::ofstream(features / "block.json") << R"({"type":"minecraft:simple_block","config":{
+            "to_place":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:gold_block"}}}})";
         const auto& bundle = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
         for (std::uint8_t level = 0; level <= 4; ++level) {
             const auto nodes = view::recorded_tree(bundle, {.packs = true, .permission = level});
@@ -41,6 +50,7 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
         }
         auto data = std::make_shared<const server::ServerData>(server::load_server_data(bundle, files.options).value());
         int prepared{};
+        Server* running{};
         Server host(version, data, {}, false, [&](view::Sessions::Config& config) {
             config.pack_catalogue = server::pack_names(files.options);
             config.reload = [&](const server::PackList& names, auto, const view::Sessions::PreparePacks& prepare) -> storage::Status {
@@ -48,12 +58,23 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
                 require(selection.has_value(), "valid pack name");
                 auto next = server::reload_data(bundle, *selection, *data);
                 if (!next) return std::unexpected(next.error());
+                auto options = running->options;
+                options.data = (*next)->game;
+                options.generator = server::world_generator(bundle, *(*next)->packs, {}, 1);
+                options.block_interpreter = server::command_interpreter(**next);
+                options.load_entity = server::entity_loader(**next);
+                auto state = running->engine->dump();
+                if (auto ok = server::rebind_packs(state, *data, **next); !ok) return ok;
+                auto engine = runtime::server_engine_factory()(bundle, 1, options, &state);
                 if (auto ok = prepare(*next); !ok) return ok;
                 ++prepared;
+                running->engine = std::move(engine);
+                running->options = std::move(options);
                 data = std::move(*next);
                 return {};
             };
         });
+        running = &host;
         const auto change = [&](std::string_view line, bool success) {
             const auto before = prepared;
             (void)host.command(line);
@@ -72,7 +93,7 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
             }
             host.receive(client);
             require(prepared == before + success, line);
-            for (auto packet : {"update_recipes", "recipe_book_add", "update_advancements"})
+            for (auto packet : {"update_tags", "update_recipes", "recipe_book_add", "update_advancements", "commands"})
                 require(seen.contains(host.wire.ids().id(protocol::State::play, protocol::Bound::clientbound, packet)) == success, packet);
         };
         const auto offers = [&](std::string_view command) {
@@ -81,6 +102,12 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
         };
         require(offers("datapack disable ") && !offers("datapack enable "), "active pack completions");
         change("datapack disable \"file/tpack\"", true);
+        (void)host.messages();
+        const auto placed = host.command("place feature t:block 2 60 2");
+        const auto block = host.engine->block(contracts::DimensionId::overworld, {2, 60, 2}).value();
+        const auto state = gameplay::physics::registry_state_of(block);
+        require(state && gameplay::registry::block_of(*state) == gameplay::registry::find_block(bundle.schema.content_release, "minecraft:gold_block"),
+                placed.empty() ? "direct placement with the selected generator" : placed.front());
         require(!offers("datapack disable ") && offers("datapack enable "), "inactive pack completions");
         const auto listed = host.command("datapack list available");
         require(listed.size() == 1 && listed.front().contains("file/tpack"), "available names");
