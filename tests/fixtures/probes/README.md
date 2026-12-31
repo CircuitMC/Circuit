@@ -1,0 +1,13 @@
+# Recordings of the probe toolkit
+
+Each file holds what an official server did in one scene of [tools/probe](../../../tools/probe/README.md): a line with the probe, its revision and the version, then one JSON object per case. `tools/probe/recording_fixture.py` writes them. Conversations with the command parser are in [commands](../commands), and the loot scenes are described in [loot](../loot/README.md). A scene without a file for one release has not been recorded there yet.
+
+| Recording | Releases | What it settles | Read by |
+| --- | --- | --- | --- |
+| `creatures/leads` | 1.21.8 | Which bodies a hand can tie, wild, young, sneaking, in creative mode or owned by another, and what the second click gives back. Hostile creatures, bats, pandas, turtles, tadpoles, fish, villagers, traders and angry wolves take no lead. | `tests/view/lead_cases.cpp` |
+| `creatures/ways` | 1.21.8 | How often creatures reach a target over steps, gaps, doors, drops, climbs, water, lava and costly blocks. Each case lists its copies: arrived or not, the last place and the ticks. Copies differ by chance. | nothing yet |
+| `progress/event_facts` | both | Which players the advancement triggers of variants, ages, gear, victims, helpers and passengers name. | `tests/view/advancement_creature_cases.cpp` repeats its cases |
+| `villages/hero_gifts` | both | When and what villagers throw to a hero of the village, by profession, age, level, time of day and what stands between. The delays are random, the tables and their order are not. | `tests/content/hero_gift_cases.cpp` |
+| `villages/hero_breaks` | 1.21.8 | What stops the wait for a gift: a column that leaves and comes back starts it anew, a nearer player without the effect or a hero 16 blocks away holds it, and a try ends 100 ticks after it began. | nothing yet |
+
+`commands/talk_broken-1.21.4.txt` is a conversation about `/reload` with broken files: a broken recipe, loot table, predicate or item modifier leaves the reload successful, and only the broken entry is missing.

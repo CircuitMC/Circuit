@@ -21,7 +21,7 @@ from probekit.server import write_pack
 def rows(path):
     with open(path, encoding="utf-8") as lines:
         found = [json.loads(line) for line in lines]
-    if found[-1]["record"] != "end":
+    if found[-1]["record"] != "end" or not found[-1].get("complete"):
         sys.exit(f"{path}: the recording is incomplete")
     if bad := [row["case"] for row in found if row["record"] == "case" and row["status"] not in ("observed", "not-applicable")]:
         sys.exit(f"{path}: no observation of {', '.join(bad)}")

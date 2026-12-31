@@ -1,0 +1,29 @@
+{"probe": "villages/hero_breaks", "revision": "25059e236726ad58", "version": "1.21.8"}
+{"case": "column away after 300 ticks, run 1", "value": 624}
+{"case": "column away after a gift, run 1", "value": 638}
+{"case": "column away after 300 ticks, run 2", "value": 635}
+{"case": "column away after a gift, run 2", "value": 633}
+{"case": "column away after 300 ticks, run 3", "value": 621}
+{"case": "column away after a gift, run 3", "value": 632}
+{"case": "another player stands nearer", "value": {"motion": null, "ticks": null}}
+{"case": "another hero stands nearer", "value": {"motion": [-0.1621, 0.0, -0.2524], "ticks": 622}}
+{"case": "a hero 12 blocks away for 900 ticks", "value": {"after coming near": null, "early": 0}}
+{"case": "a hero 14 blocks away for 900 ticks", "value": {"after coming near": null, "early": 0}}
+{"case": "a hero 15 blocks away for 900 ticks", "value": {"after coming near": null, "early": 0}}
+{"case": "a hero 16 blocks away for 900 ticks", "value": {"after coming near": 630, "early": 0}}
+{"case": "a hero 17 blocks away for 900 ticks", "value": {"after coming near": 631, "early": 0}}
+{"case": "a hero 18 blocks away for 900 ticks", "value": {"after coming near": 625, "early": 0}}
+{"case": "a hero 20 blocks away for 900 ticks", "value": {"after coming near": 624, "early": 0}}
+{"case": "a hero 24 blocks away for 900 ticks", "value": {"after coming near": 640, "early": 0}}
+{"case": "a hero 10 blocks away comes near after 640 ticks", "value": {"after coming near": 1, "early": 0}}
+{"case": "a hero 10 blocks away comes near after 660 ticks", "value": {"after coming near": 1, "early": 0}}
+{"case": "a hero 10 blocks away comes near after 680 ticks", "value": {"after coming near": 1, "early": 0}}
+{"case": "a hero 10 blocks away comes near after 700 ticks", "value": {"after coming near": 1, "early": 0}}
+{"case": "a hero 10 blocks away comes near after 720 ticks", "value": {"after coming near": 4347, "early": 0}}
+{"case": "a hero 10 blocks away comes near after 740 ticks", "value": {"after coming near": 1031, "early": 0}}
+{"case": "a hero 10 blocks away comes near after 760 ticks", "value": {"after coming near": 4039, "early": 0}}
+{"case": "a hero 10 blocks away comes near after 800 ticks", "value": {"after coming near": 4057, "early": 0}}
+{"case": "a hero 10 blocks away comes near after 900 ticks", "value": {"after coming near": 4964, "early": 0}}
+{"case": "farmer at a composter at 2500", "value": 659}
+{"case": "farmer at a composter at 6000", "value": 638}
+{"case": "farmer at a composter at 9500", "value": 622}
