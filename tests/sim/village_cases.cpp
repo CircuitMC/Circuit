@@ -10,6 +10,7 @@
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/level_random.hpp>
+#include <circuit/gameplay/merchant.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <algorithm>
 #include <array>
@@ -295,6 +296,42 @@ CIRCUIT_TEST("a merchant reserves payment once, sells once, closes and rejects s
     }
 }
 
+CIRCUIT_TEST("a full inventory leaves both payments intact after the last complete shift-click sale") {
+    using Action = PlayerMerchant::Action;
+    for (auto game : games) {
+        Field field(game);
+        auto initial = field.step({PlayerPresence{player, feet}, PlayerMode{player, 0},
+                                   place({56,63,8}, blocks::stone()), place({56,63,9}, blocks::stone())});
+        auto& seller = Field::resident(initial, {56.5,64.,9.5});
+        seller.mob().no_ai = true;
+        auto& state = seller.edit_resident();
+        state.profile.data.job = Profession::farmer;
+        state.gossips.push_back({player, GossipType::trading, 8});
+        state.profile.offers.push_back({{items::emerald, 4}, {items::wheat, 2}, {items::bread, 3},
+                                        0, 4, 1, 5, 0, .25f, false});
+        auto& slots = initial.players.front().slots;
+        for (int i = 9; i < offhand_slot; ++i) slots[i] = {items::stone, 64};
+        slots[9] = {items::bread, 60};
+        slots[10] = {items::emerald, 32};
+        slots[11] = {items::wheat, 4};
+        field.open(initial);
+        const auto paid = field.step({PlayerVisit{player, seller.id, 0}, PlayerMerchant{player, seller.id, Action::select},
+                                      SetPlayerSlot{player, 10, {items::stone, 64}}, SetPlayerSlot{player, 11, {items::stone, 64}}});
+        const auto& session = paid.players.front().merchant.read();
+        const auto shown = circuit::gameplay::merchant::exchange(paid.overworld().entities.front().resident(), session);
+        require(shown && session.standing == 8 && shown->first == 0, "a priced preview with both inputs");
+        const PlayerMerchant take{player, seller.id, Action::click, 0, 0, 1, 2};
+        const auto sold = field.step({take, take});
+        const auto& customer = sold.players.front();
+        const auto& left = customer.merchant.read().payment;
+        require(customer.slots[9] == ItemStack{items::bread, 63} && customer.cursor.empty() &&
+                sold.overworld().entities.front().resident().profile.offers.front().uses == 1 &&
+                left[0].item == items::emerald && left[0].count + shown->quantity == 32 &&
+                left[1] == ItemStack{items::wheat, 2}, "charge the preview once and roll back the partial result");
+        field.open(paid);
+        require(field.step({take, take}) == sold, "the same reservation and price after restart");
+    }
+}
 
 CIRCUIT_TEST("a work visit clears only missed sales periods and measures daylight separately from the cooldown") {
     for (std::uint8_t visits = 0; visits <= 2; ++visits) {
