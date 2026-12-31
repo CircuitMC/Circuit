@@ -110,6 +110,38 @@ CIRCUIT_TEST("pack reload checkpoints the selection, preserves schedules and rep
     }
 }
 
+CIRCUIT_TEST("pack reload keeps one due load across two installs and discards an unapplied selection on stop") {
+    using app::World;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Packs files;
+        const auto config = files.config(version);
+        files.write("base/data/t/function/start.mcfunction", "time set 123");
+        files.write("more/data/t/function/start.mcfunction", "time set 456");
+        files.write("base/data/minecraft/tags/function/load.json", R"({"values":["t:start"]})");
+        std::string installed;
+        {
+            World world(config, World::Open::play);
+            world.advance();
+            const auto both = server::pack_names(config.packs);
+            const auto first = world.reload(both, world.next_ticket());
+            require(first.has_value(), first ? "" : first.error());
+            const auto second = world.reload({"file/base"}, world.next_ticket());
+            require(second.has_value(), second ? "" : second.error());
+            installed = world.loaded_data()->fingerprint();
+            require(world.engine().dump().schedule.count("minecraft:load", true) == 1, "same id at the same time");
+            auto pending = world.prepare_reload(both);
+            world.save(world.next_ticket(), World::SavePoint::shutdown);
+            require(!pending.get()(world.next_ticket(), {}), "stop prevents a late install");
+        }
+        World reopened(config, World::Open::play);
+        require(reopened.loaded_data()->fingerprint() == installed &&
+                reopened.engine().dump().schedule.count("minecraft:load", true) == 1, "only the installed stack was saved");
+        reopened.advance();
+        const auto after = reopened.engine().dump();
+        require(after.schedule.empty() && after.day_time >= 123 && after.day_time < 126, "the due tag uses the final selection");
+    }
+}
+
 CIRCUIT_TEST("pack reload refuses an unresolved wall table even when its standing table works") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const Packs files;
