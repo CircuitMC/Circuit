@@ -7,6 +7,7 @@
 #include "tracked_map.hpp"
 #include "world_store.hpp"
 #include "../gameplay/item_travel.hpp"
+#include "../gameplay/root_boat.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/structure_program.hpp>
@@ -282,6 +283,7 @@ private:
         // Each with the level of its login. A later command of the same
         // batch can take the player elsewhere, but not the saved vehicle.
         std::map<PlayerKey, DimensionId> pearl_returns;
+        std::vector<gameplay::detail::boats::Stray> strays;
         // The hook can outlive the socket until the level resumes.
         std::set<entity::Uuid> cut_lines;
     };

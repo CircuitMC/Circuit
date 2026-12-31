@@ -14,6 +14,7 @@
 #include <circuit/gameplay/criterion.hpp>
 #include "../../src/gameplay/column_access.hpp"
 #include "../../src/gameplay/item_travel.hpp"
+#include "../../src/gameplay/root_boat.hpp"
 #include <array>
 #include <deque>
 #include <map>
@@ -273,6 +274,7 @@ private:
         std::uint64_t roots{};
         // The level of the login, which a later teleport does not change.
         std::map<contracts::PlayerKey, contracts::DimensionId> pearl_returns;
+        std::vector<gameplay::detail::boats::Stray> strays;
         // The hook can outlive the socket until the level resumes.
         std::set<entity::Uuid> cut_lines;
     };

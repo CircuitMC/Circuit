@@ -1225,7 +1225,7 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
     if (!batch_ && time_ == UINT64_MAX) throw std::overflow_error("oracle: time exhausted");
     failed_ = true;
     if (!batch_) start();
-    auto& [weather_rng, poses, ignitions, hands, root, returning, cut_lines] = *batch_;
+    auto& [weather_rng, poses, ignitions, hands, root, returning, strays, cut_lines] = *batch_;
     for (std::size_t i = 0; i < commands.size(); ++i) {
         const auto& c = commands[i];
         ctx_->use_level(c.dimension);
@@ -1252,6 +1252,7 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
         } else if (const auto* move = contracts::get_if<contracts::PlayerTransport>(&c.body)) {
             if (!ctx_->transport_player(*move, c.dimension)) ticket_result = std::unexpected(contracts::ErrorCode::not_usable);
         } else if (gameplay::avatar_input(c.body)) {
+            if (auto stray = gameplay::detail::boats::left_behind(*ctx_, c.body, returning)) strays.push_back(std::move(*stray));
             const auto check = gameplay::detail::check_pearl_return(*ctx_, c.body, next_entity_id_);
             auto parked = gameplay::detail::boats::parking(*ctx_, c.body);
             if (const auto from = check ? gameplay::departure(*ctx_, c.body) : std::nullopt) {
@@ -1436,15 +1437,17 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         ++day_time_;
     }
     std::map<DimensionId, std::vector<Entity>> resumed;
+    const auto bring_back = [&](DimensionId host, std::vector<Entity> group) {
+        const auto column = contracts::chunk_of(contracts::block_of(group.front().position));
+        if (!gameplay::detail::boats::hold_root(tickets_, column, host, time_, bundle_.limits))
+            throw std::overflow_error("oracle: no ticket for returning boat");
+        for (auto& body : gameplay::detail::boats::resume_root(std::move(group), next_entity_id_, bundle_))
+            resumed[host].push_back(std::move(body));
+    };
+    for (auto& stray : batch_->strays) bring_back(stray.host, std::move(stray.group));
     for (const auto& [key, host] : batch_->pearl_returns) {
         auto& account = players_.at(key);
-        if (!account.saved_boat.empty()) {
-            const auto column = contracts::chunk_of(contracts::block_of(account.saved_boat.front().position));
-            if (!gameplay::detail::boats::hold_root(tickets_, column, host, time_, bundle_.limits))
-                throw std::overflow_error("oracle: no ticket for returning boat");
-            for (auto& body : gameplay::detail::boats::resume_root(account, host, next_entity_id_, bundle_))
-                resumed[host].push_back(std::move(body));
-        }
+        if (!account.saved_boat.empty()) bring_back(host, std::exchange(account.saved_boat, {}));
         auto& saved = account.pearls;
         for (const auto& p : saved) {
             if (next_entity_id_ == UINT64_MAX || !gameplay::detail::hold_returning_pearl(tickets_, p, time_, bundle_.limits))
@@ -1474,7 +1477,7 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
             auto& lv = at(level);
             lv.last_active = time_;
             for (auto& e : queue->second) {
-                gameplay::detail::boats::recheck_root(*ctx_, e);
+                gameplay::detail::boats::seat_returned(*ctx_, e);
                 if (!e.is_vehicle() && e.kind != EntityKind::ender_pearl)
                     gameplay::detail::order_mob(lv.presences, lv.section_occupants(), e, e.position, true);
                 if (!lv.entities.emplace(e.id, e).second) throw std::logic_error("oracle: duplicate pearl");

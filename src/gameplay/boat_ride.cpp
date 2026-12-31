@@ -760,45 +760,57 @@ void renew_parked(Entity& body, const VersionBundle& bundle, std::uint64_t& next
     restart_entity_clock(body, bundle);
 }
 
-std::vector<Entity> resume_root(PlayerInventory& player, DimensionId host, std::uint64_t& next, const VersionBundle& bundle) {
-    auto group = std::exchange(player.saved_boat, {});
-    if (group.empty()) return group;
-    if (group.size() > UINT64_MAX - next) throw std::overflow_error("boat return exhausted");
-    auto& avatar = player.avatar.value();
-    auto& hull = group.front();
-    for (auto& e : group) renew_parked(e, bundle, next);
-    const bool mount = mounts::rideable(hull.kind);
-    const bool attached = avatar.dimension == host && avatar.position == (mount ? mounts::seat(hull) : rider_feet(hull)) && !avatar.living.dead &&
-        avatar.game_mode != 3 && !avatar.vehicle.value && !avatar.sleeping_at && !avatar.awaiting_credits;
-    if (attached) avatar.vehicle = hull.id;
-    if (mount) {
-        if (!attached) mounts::set_driver(hull, {});
-        return group;
-    }
+namespace {
+// Whether the player still sits where their vehicle comes back. They are not
+// linked to it before it is in the world, so that whatever happens to them
+// until then needs to know nothing about it.
+bool awaits(const PlayerInventory& player, const Entity& hull, DimensionId host) {
+    const auto& a = player.avatar;
+    return a && a->dimension == host && a->position == player_seat(hull) && !a->living.dead && a->game_mode != 3 &&
+           !a->vehicle.value && !a->sleeping_at && !a->awaiting_credits;
+}
+
+void clear_players(Entity& hull) {
+    if (!hull.is_vehicle()) return mounts::set_driver(hull, {});
     auto& seats = hull.vehicle_ride().edit().seats;
-    for (auto& seat : seats) {
-        if (seat.creature.value) seat.creature = group.at(1).id;
-        if (!attached && seat.player == player.player) seat = {};
+    for (auto& seat : seats)
+        if (seat.player != PlayerKey{}) seat = {};
+    if (!seats[0].occupied()) std::swap(seats[0], seats[1]);
+}
+} // namespace
+
+std::optional<Stray> left_behind(RuleContext& ctx, const CommandBody& body, const std::map<PlayerKey, DimensionId>& returning) {
+    PlayerKey key;
+    if (const auto* p = contracts::get_if<PlayerPresence>(&body)) key = p->player;
+    else if (const auto* r = contracts::get_if<contracts::PlayerResume>(&body)) key = r->player;
+    else if (const auto* r = contracts::get_if<contracts::PlayerRespawn>(&body)) key = r->player;
+    const auto it = returning.find(key);
+    const auto* owner = ctx.peek_player(key);
+    if (it == returning.end() || !owner || owner->saved_boat.empty() || awaits(*owner, owner->saved_boat.front(), it->second)) return {};
+    Stray stray{it->second, std::exchange(ctx.player(key).saved_boat, {})};
+    clear_players(stray.group.front());
+    return stray;
+}
+
+std::vector<Entity> resume_root(std::vector<Entity> group, std::uint64_t& next, const VersionBundle& bundle) {
+    if (group.size() > UINT64_MAX - next) throw std::overflow_error("boat return exhausted");
+    for (auto& e : group) renew_parked(e, bundle, next);
+    if (auto& hull = group.front(); hull.is_vehicle()) {
+        auto& seats = hull.vehicle_ride().edit().seats;
+        for (auto& seat : seats)
+            if (seat.creature.value) seat.creature = group.at(1).id;
+        if (seats[0].creature.value && seats[1].player != PlayerKey{}) std::swap(seats[0], seats[1]);
     }
-    if (!seats[0].occupied() || (seats[0].creature.value && seats[1].player != PlayerKey{})) std::swap(seats[0], seats[1]);
     return group;
 }
 
-void recheck_root(RuleContext& ctx, Entity& hull) {
-    const auto left = [&](PlayerKey key) {
-        if (key == PlayerKey{}) return false;
-        const auto* owner = ctx.peek_player(key);
-        return !owner || !owner->avatar || owner->avatar->vehicle != hull.id;
-    };
-    if (mounts::rideable(hull.kind)) {
-        if (left(mounts::passengers(hull)[0])) mounts::set_driver(hull, {});
-    } else if (hull.is_vehicle() && std::ranges::any_of(hull.vehicle_ride().read().seats,
-                                                        [&](const auto& seat) { return left(seat.player); })) {
-        auto& seats = hull.vehicle_ride().edit().seats;
-        for (auto& seat : seats)
-            if (left(seat.player)) seat = {};
-        if (!seats[0].occupied()) std::swap(seats[0], seats[1]);
-    }
+void seat_returned(RuleContext& ctx, Entity& hull) {
+    if (!hull.is_vehicle() && !mounts::rideable(hull.kind)) return;
+    const auto key = hull.is_vehicle() ? hull.vehicle_ride().read().seats[0].player : mounts::passengers(hull)[0];
+    if (key == PlayerKey{}) return;
+    const auto* owner = ctx.peek_player(key);
+    if (owner && ctx.presence_of(key) && awaits(*owner, hull, ctx.dimension())) ctx.player(key).avatar->vehicle = hull.id;
+    else clear_players(hull);
 }
 
 bool valid_parked(const PlayerInventory& owner) {
@@ -881,6 +893,8 @@ std::vector<std::string> mend_links(WorldDump& world) {
     return mended;
 }
 
+// A mount that a command killed or made young lets its riders go in its next
+// turn, which a column that has just come back does not give it at once.
 bool valid_links(const WorldDump& world) {
     std::set<PlayerKey> seated;
     std::set<EntityId> carried;
@@ -891,12 +905,12 @@ bool valid_links(const WorldDump& world) {
                 if (const auto rider = boat.jockey(); rider.value) {
                     const auto it = std::ranges::lower_bound(level.entities, rider, {}, &Entity::id);
                     if (it == level.entities.end() || it->id != rider || !it->matches_kind() ||
-                        it->returns != boat.returns || !mounts::valid_jockey(boat, *it) ||
-                        !mounts::adult(boat) || !carried.insert(rider).second ||
+                        it->returns != boat.returns || !mounts::jockey_kinds(boat.kind, *it) ||
+                        !carried.insert(rider).second ||
                         it->position != mounts::jockey_seat(boat)) return false;
                 }
                 for (auto key : mounts::passengers(boat))
-                    if (key != PlayerKey{} && (!mounts::adult(boat) || !carries(world, level, boat, key) || !seated.insert(key).second))
+                    if (key != PlayerKey{} && (!carries(world, level, boat, key) || !seated.insert(key).second))
                         return false;
                 continue;
             }

@@ -86,7 +86,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
         throw std::invalid_argument("strict: unsupported command");
     failed = true;
     if (!pending) begin_tick(changes);
-    auto& [weather, ignitions, poses, hands, index, pearl_returns, cut_lines] = *pending;
+    auto& [weather, ignitions, poses, hands, index, pearl_returns, strays, cut_lines] = *pending;
     for (const auto& input : inputs) {
         enter(input.dimension);
         root(Phase::commands, index++);
@@ -130,6 +130,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
         } else if (const auto* move = contracts::get_if<contracts::PlayerTransport>(&body)) {
             if (!transport_player(*move, input.dimension)) result = std::unexpected(contracts::ErrorCode::not_usable);
         } else if (gameplay::avatar_input(body)) {
+            if (auto stray = gameplay::detail::boats::left_behind(*this, body, pearl_returns)) strays.push_back(std::move(*stray));
             const auto check = gameplay::detail::check_pearl_return(*this, body, header.next_entity_id);
             auto parked = gameplay::detail::boats::parking(*this, body);
             if (const auto from = check ? gameplay::departure(*this, body) : std::nullopt) {
@@ -940,16 +941,18 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
     // Wait for the last command before allocating IDs. A join followed
     // by another disconnect keeps the flights in the player record.
     std::vector<std::pair<DimensionId, Entity>> returning;
+    const auto bring_back = [&](DimensionId host, std::vector<Entity> group) {
+        const auto column = chunk_of(block_of(group.front().position));
+        if (!gameplay::detail::boats::hold_root(tickets, column, host, header.time, bundle().limits))
+            throw std::overflow_error("strict: no ticket for returning boat");
+        level(host).tickets_changed = true;
+        for (auto& e : gameplay::detail::boats::resume_root(std::move(group), header.next_entity_id, bundle()))
+            returning.emplace_back(host, std::move(e));
+    };
+    for (auto& stray : pending->strays) bring_back(stray.host, std::move(stray.group));
     for (const auto& [owner, host] : pending->pearl_returns) {
         auto& account = player(owner);
-        if (!account.saved_boat.empty()) {
-            const auto column = chunk_of(block_of(account.saved_boat.front().position));
-            if (!gameplay::detail::boats::hold_root(tickets, column, host, header.time, bundle().limits))
-                throw std::overflow_error("strict: no ticket for returning boat");
-            level(host).tickets_changed = true;
-            for (auto& e : gameplay::detail::boats::resume_root(account, host, header.next_entity_id, bundle()))
-                returning.emplace_back(host, std::move(e));
-        }
+        if (!account.saved_boat.empty()) bring_back(host, std::exchange(account.saved_boat, {}));
         auto& saved = account.pearls;
         for (const auto& p : saved) {
             if (header.next_entity_id == UINT64_MAX ||
@@ -971,7 +974,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         for (auto& [host, e] : returning) {
             if (host != id) continue;
             active().last_active = header.time;
-            gameplay::detail::boats::recheck_root(*this, e);
+            gameplay::detail::boats::seat_returned(*this, e);
             if (e.is_vehicle()) {
                 for (const auto& seat : e.vehicle_ride().read().seats)
                     if (seat.creature.value) bind_vehicle(seat.creature, e.id);
