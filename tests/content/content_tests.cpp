@@ -632,10 +632,11 @@ int main() {
         // beacon's (whose table copies components, so it was never used); but wheat's,
         // which its rules use. The 49
         // wall torches, signs, hanging signs, banners and heads count with the
-        // standing ones' tables (the banners' and the player head's are
-        // refused: they copy components).
-        for (const auto& e : {Expected{"CIRCUIT_VANILLA_JAR_1_21_8", "java-1.21.8", "1.21.8", 925, 887, 1407, 984},
-                              Expected{"CIRCUIT_VANILLA_JAR_1_21_4", "java-1.21.4", "1.21.4", 917, 879, 1370, 948}}) {
+        // standing ones' tables (the banners' are refused: they copy
+        // components; so do the enchanting table's and the player head's,
+        // whose names and owners the rules give back).
+        for (const auto& e : {Expected{"CIRCUIT_VANILLA_JAR_1_21_8", "java-1.21.8", "1.21.8", 925, 890, 1407, 984},
+                              Expected{"CIRCUIT_VANILLA_JAR_1_21_4", "java-1.21.4", "1.21.4", 917, 882, 1370, 948}}) {
             const char* jar = official_jar(e.variable);
             if (!jar || !*jar) continue;
             const auto& bundle = **contracts::BundleRegistry::find(e.bundle);
