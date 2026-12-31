@@ -75,6 +75,9 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
             };
         });
         running = &host;
+        const auto offered = host.suggestions("datapack ");
+        require(std::ranges::contains(offered.matches, "create", &view::Suggestion::text) == (bundle.protocol == 772),
+                "datapack create completion follows the recorded release");
         const auto change = [&](std::string_view line, bool success) {
             const auto before = prepared;
             (void)host.command(line);

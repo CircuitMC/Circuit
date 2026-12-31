@@ -67,6 +67,10 @@ bool Sessions::profile_command(const Player& sender, std::string_view text, net:
         in.fail("command.unknown.command", {}, std::size_t{0});
         return failed();
     }
+    if (text == "debug function" || text.starts_with("debug function ")) {
+        say(red_line(Tag::string("Function tracing is unavailable on this server.")));
+        return true;
+    }
     (void)in.token();
     if (root == "version") {
         in.finish();

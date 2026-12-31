@@ -36,7 +36,6 @@ constexpr std::string_view open[]{
     "datapack ", "test ", "/test ",
     "item ",                          // no `item modify`
     "place ", "place structure ig", "place feature oa", "place jigsaw",
-    "debug ",                         // no `debug function`
     "tag @e remove ",                 // `summon pig` takes no Tags
     "tellraw @s {", "tellraw @a ", "data modify storage t:s v set value ", // 1.21.8 suggests SNBT punctuation
 };

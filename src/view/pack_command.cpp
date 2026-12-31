@@ -78,6 +78,9 @@ void Sessions::pack_command(const Player& sender, std::string_view text, net::Ou
         if (text != "datapack list enabled") reply(list("Available data packs", pack_list(false)));
         return;
     }
+    if (bundle_.protocol == 772 && permission(sender) >= 4 &&
+        (text == "datapack create" || text.starts_with("datapack create ")))
+        return reply("Creating data pack files is unavailable on this server.");
     if (pack_request_) return reply("A data pack reload is already pending.");
     auto names = pack_list(true);
     if (text != "reload") {
