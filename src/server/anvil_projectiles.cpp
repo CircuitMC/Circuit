@@ -171,6 +171,7 @@ bool supported(const Entity& e, const VersionBundle& bundle, DimensionId level) 
         (bundle.protocol == 769 && static_cast<float>(e.fall_distance) != e.fall_distance) ||
         e.returns || e.contact.present() || e.frozen_ticks || e.air != gameplay::damage::max_air ||
         e.piston_tick || e.piston_push != contracts::Vec3{} || gameplay::entity_payload_fault(e)) return false;
+    if (e.kind == EntityKind::eye_of_ender) return e.supports_eye(bundle);
     if (e.kind == EntityKind::ominous_item_spawner) return e.supports_ominous_item(bundle);
     if (e.kind == EntityKind::evoker_fangs) return e.fangs().valid();
     if (e.hanging()) return e.supports_hanging(bundle);

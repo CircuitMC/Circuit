@@ -403,7 +403,12 @@ void write(Tag& out, const Entity& e, const VersionBundle& bundle) {
         const auto order = first ? living_nbt::AttributeOrder::movement_first : living_nbt::AttributeOrder::follow_first;
         out.set("attributes", living_nbt::attributes(m.follow_bonus, speed, 24., order));
     } else if (resident(e.kind)) write_resident(out, e);
-    else out.set("attributes", living_nbt::attributes(m.follow_bonus, .3f, 64., bundle.protocol));
+    else if (!e.tick_count && !m.follow_bonus) {
+        // Both releases save freshly summoned endermen before materializing
+        // the movement base or cooling the initial fire counter.
+        out.set("attributes", Tag::list(TagType::end));
+        if (!m.activity.arrow_fire) out.set("Fire", Tag::short_(0));
+    } else out.set("attributes", living_nbt::attributes(m.follow_bonus, .3f, 64., bundle.protocol));
     write_entity_tags(out, m.tags);
     if (!e.animal_effects().empty()) {
         auto active = Tag::list(TagType::compound);
@@ -521,6 +526,11 @@ std::optional<Entity> read(const Tag& source, EntityKind species, entity::Uuid u
     }
     auto expected = Tag::compound();
     write(expected, *body, bundle);
+    if (visitor && !m.follow_bonus && !fields->items().empty()) {
+        // A previously active enderman has the same native defaults.
+        expected.set("attributes", living_nbt::attributes({}, .3f, 64., bundle.protocol));
+        if (!m.activity.arrow_fire && bundle.protocol == 769) expected.set("Fire", Tag::short_(-1));
+    }
     reason = hut ? "unknown, missing or incompatible witch or cat fields" :
              visitor ? "unknown, missing or incompatible enderman fields" :
                        "unknown, missing or incompatible breeze or flying monster fields";

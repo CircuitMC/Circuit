@@ -221,7 +221,7 @@ CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
                 const auto restored = recorded_actor(target, 2, 3, "f_villager1");
                 for (const auto* field : {"Brain", "Offers", "Gossips", "Inventory"})
                     require(restored.find(field) && *restored.find(field) == *librarian.find(field), field);
-                for (const auto* label : {"d_creeper", "f_creeper1", "d_iron_golem", "f_iron1", "d_spider", "d_cave_spider",
+                for (const auto* label : {"d_eye_of_ender", "f_eye1", "d_enderman", "f_enderman1", "f_rabbit1", "d_creeper", "f_creeper1", "d_iron_golem", "f_iron1", "d_spider", "d_cave_spider",
                                           "d_silverfish", "d_warden", "f_warden1", "d_slime", "f_slime1", "d_magma_cube"}) {
                     const auto& mob = same_actor(now, back->state, label);
                     if (world == std::string_view(release)) {
