@@ -317,6 +317,24 @@ CIRCUIT_TEST("fields given by a command follow the version") {
     }
 }
 
+CIRCUIT_TEST("structure and jigsaw commands keep only text that fits a saved NBT string") {
+    using circuit::protocol::nbt::Tag;
+    std::string limit;
+    for (int i = 0; i < 21'845; ++i) limit += "\u754c";
+    for (const auto id : versions) {
+        const auto protocol = (*BundleRegistry::select_for_replay(id, portal_rules))->protocol;
+        for (const auto* field : {"author", "metadata", "final_state"}) {
+            const auto state = std::string_view(field) == "final_state" ? registry_block("jigsaw") : editor_cell::with_mode(ed::Mode::load);
+            auto tag = host::editor_data(editor_cell::initial(state), protocol);
+            tag.set(field, Tag::string(limit));
+            const auto read = host::read_editor_data(tag, state, protocol);
+            require(read && host::editor_data(*read, protocol).find(field)->text() == limit, "65,535 bytes fit");
+            tag.set(field, Tag::string(limit + "x"));
+            require(!host::read_editor_data(tag, state, protocol), "one more byte cannot be saved");
+        }
+    }
+}
+
 CIRCUIT_TEST("a player in creative mode places both blocks") {
     for (const auto id : versions) {
         Bench b(id);
