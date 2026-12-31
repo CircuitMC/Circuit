@@ -69,6 +69,7 @@ struct PackFiles {
     PackFilter filter;
     std::shared_ptr<BuiltinStructures> templates{};
     std::map<std::string, std::string> files;
+    std::map<std::string, std::string> overlays; // effective path -> layer directory
     std::string language; // the jar's English language file (JSON), when it has one
 };
 
@@ -342,6 +343,7 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
             const auto limit = structure ? structure_limit : (function || tag || structure_tag_file(key) ? 1u << 20 : 16u << 20);
             auto content = zip->read(*e, limit);
             if (!content) return std::unexpected(content.error());
+            if (!layer.empty()) out.overlays.emplace(key, layer);
             out.files.emplace(std::move(key), text_of(*content));
         }
     }
@@ -388,6 +390,7 @@ std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const
                 if (structure && !budget.structures.charge(content->size())) return std::unexpected("structure source budget exceeded");
                 if (!function && !tag && !structure && !structure_tag_file(key) && !budget.resources.charge(content->size()))
                     return std::unexpected("resource budget exceeded");
+                if (!layer.empty()) out.overlays.emplace(key, layer);
                 out.files.emplace(std::move(key), text_of(*content));
             }
         }
@@ -635,6 +638,7 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
         if (!v) return std::unexpected(v.error());
         packs = std::move(*v);
     }
+    const auto builtins = packs.size();
     ExternalBudget budget;
     for (const auto& p : options.packs) {
         std::error_code ec;
@@ -699,6 +703,14 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
                 }
                 if (at->kind == "worldgen/multi_noise_biome_source_parameter_list" && &pack != &packs.front())
                     out.biome_parameters_.erase(at->id);
+                if (out.packs_.size() >= builtins && (at->kind == "recipe" || at->kind == "loot_table" ||
+                                                      at->kind == "predicate" || at->kind == "item_modifier")) {
+                    const auto layer = pack.overlays.find(path);
+                    auto file = std::format("file/{} ({})", pack.info.name,
+                        layer == pack.overlays.end() ? path : layer->second + "/" + path);
+                    std::ranges::replace_if(file, [](unsigned char c) { return c < 32 || c == 127; }, '?');
+                    out.external_files_[at->kind][at->id] = std::move(file);
+                }
                 out.resources_[at->kind][at->id] = std::move(text);
                 continue;
             }
@@ -907,6 +919,20 @@ const std::vector<std::string>* DataPacks::ordered_tag(std::string_view registry
     if (r == ordered_tags_.end()) return nullptr;
     const auto t = r->second.find(with_namespace(name));
     return t == r->second.end() ? nullptr : &t->second;
+}
+
+const std::map<std::string, std::string>& DataPacks::external_files(const std::string& kind) const {
+    static const std::map<std::string, std::string> none;
+    const auto it = external_files_.find(kind);
+    return it == external_files_.end() ? none : it->second;
+}
+
+void DataPacks::skip_resource(const std::string& kind, const std::string& id, std::string_view reason) {
+    const auto& file = external_files_.at(kind).at(id);
+    auto note = std::format("Skipping {}: {}", file, reason);
+    std::ranges::replace_if(note, [](unsigned char c) { return c < 32 || c == 127; }, '?');
+    notes_.push_back(std::move(note));
+    resources_.at(kind).erase(id);
 }
 
 std::vector<std::string> DataPacks::replaced_mob_tables() const {
