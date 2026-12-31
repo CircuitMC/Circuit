@@ -3229,7 +3229,7 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
         const auto touch = [&](const auto& input) {
             const auto* player = ctx.peek_player(input.player);
             const auto* target = ctx.peek_entity(input.target);
-            if (!player || !player->avatar || !target) return;
+            if (!player || !player->avatar || player->avatar->game_mode == 3 || !target) return;
             touched = input.target;
             seat = detail::criteria::seat(*target);
             tied = target->leash() != nullptr;
@@ -3241,6 +3241,14 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
         if (const auto* action = contracts::get_if<contracts::PlayerUseAnimal>(&command.body)) touch(*action);
         if (const auto* feed = contracts::get_if<contracts::PlayerFeedAnimal>(&command.body)) touch(*feed);
         if (const auto* visit = contracts::get_if<contracts::PlayerVisit>(&command.body)) touch(*visit);
+        if (const auto* ignite = contracts::get_if<contracts::PlayerIgniteCreeper>(&command.body)) touch(*ignite);
+        if (const auto* cart = contracts::get_if<contracts::PlayerCart>(&command.body); cart && !cart->attack) touch(*cart);
+        // Boarding a passenger cart only starts a ride. The same click on
+        // a boat (including a lead) also counts as an interaction.
+        if (const auto* boat = contracts::get_if<contracts::PlayerBoat>(&command.body);
+            boat && boat->action == contracts::PlayerBoat::Action::board &&
+            ctx.peek_entity(boat->target)->kind == EntityKind::boat)
+            touch(contracts::PlayerUseAnimal{boat->player, boat->target, boat->data, true});
     }
     ctx.replaced().open = contracts::holds_alternative<contracts::PlayerUse>(command.body);
     (*planned)();

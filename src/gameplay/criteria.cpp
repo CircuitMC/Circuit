@@ -104,6 +104,15 @@ Criterion::Actor describe(const Entity& e, std::string_view role) {
 
 void name(Criterion& fact, const Entity& e) {
     fact.type = entity_kind_name(e.kind);
+    if (e.kind == EntityKind::boat) fact.type = boat_name(e.boat());
+    if (e.kind == EntityKind::minecart) {
+        switch (e.minecart().load.type()) {
+        case CartType::chest: fact.type = "minecraft:chest_minecart"; break;
+        case CartType::hopper: fact.type = "minecraft:hopper_minecart"; break;
+        case CartType::furnace: fact.type = "minecraft:furnace_minecart"; break;
+        default: break;
+        }
+    }
     fact.variant = variant(e);
     fact.at = contracts::block_of(e.position);
     fact.target = e.position;
