@@ -110,6 +110,21 @@ CIRCUIT_TEST("pack reload checkpoints the selection, preserves schedules and rep
     }
 }
 
+CIRCUIT_TEST("pack reload refuses an unresolved wall table even when its standing table works") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Packs files;
+        const auto config = files.config(version);
+        files.write("base/data/minecraft/loot_table/blocks/white_banner.json",
+            R"({"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:apple"}]}]})");
+        const auto data = app::load_world_data(config);
+        require(data->game->reward_tables.contains("minecraft:blocks/white_banner"), "valid standing table");
+        files.write("more/data/minecraft/loot_table/blocks/white_wall_banner.json",
+            R"({"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:loot_table","value":"t:absent"}]}]})");
+        const auto fresh = server::reload_data(config.bundle(), config.packs, *data);
+        require(!fresh && fresh.error().contains("minecraft:blocks/white_wall_banner"), "the wall reference must resolve");
+    }
+}
+
 CIRCUIT_TEST("pack reload rebinds crafting positions by name with the official base pack") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const Packs files;
