@@ -385,9 +385,17 @@ private:
             using protocol::nbt::TagType;
             if (block->id.ends_with("_sign"))
                 line.contents->set("id", Tag::string(block->id.ends_with("_hanging_sign") ? "minecraft:hanging_sign" : "minecraft:sign"));
+            else if (block->id == "minecraft:decorated_pot" || block->id == "minecraft:jukebox" ||
+                     state->is(gameplay::BlockType::beacon) || state->is(gameplay::BlockType::lectern))
+                line.contents->set("id", Tag::string(block->id));
             else if (state->is(gameplay::BlockType::chest) || state->is(gameplay::BlockType::furnace) ||
                      state->is(gameplay::BlockType::chiseled_bookshelf)) {
                 line.contents->set("id", Tag::string(block->id));
+                // The old release reads an omitted last slot as zero when
+                // loading a shelf. A shelf placed without data starts at -1.
+                if (bundle.protocol == 769 && state->is(gameplay::BlockType::chiseled_bookshelf) &&
+                    !line.contents->find("last_interacted_slot"))
+                    line.contents->set("last_interacted_slot", Tag::int_(0));
                 const auto* items = line.contents->find("Items");
                 if (items && items->type() == TagType::list && items->element() == TagType::compound) {
                     auto named = Tag::list(TagType::compound);

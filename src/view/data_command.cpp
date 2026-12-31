@@ -21,6 +21,7 @@
 #include "../server/anvil_animals.hpp"
 #include "../server/world_codec.hpp"
 #include <circuit/runtime/engine.hpp>
+#include <circuit/gameplay/item_ids.hpp>
 #include <algorithm>
 #include <utility>
 #include "village_label.hpp"
@@ -375,15 +376,14 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
         list.push(std::move(*item));
     }
     auto root = Tag::compound();
+    if (box.kind == gameplay::BlockType::chiseled_bookshelf)
+        root.set("last_interacted_slot", Tag::int_(box.signal - 1));
     if (modern) root.set("components", Tag::compound());
     root.set("x", Tag::int_(pos.x));
     root.set("y", Tag::int_(pos.y));
     // An empty shulker box has no list, unlike the other containers.
     if (box.kind != gameplay::BlockType::shulker_box || !list.items().empty()) root.set("Items", std::move(list));
-    if (box.kind == gameplay::BlockType::chiseled_bookshelf) {
-        const int last = box.signal ? box.signal - 1 : (modern ? -1 : 0);
-        root.set("last_interacted_slot", Tag::int_(last));
-    } else if (box.kind == gameplay::BlockType::brewing_stand) {
+    if (box.kind == gameplay::BlockType::brewing_stand) {
         root.set("BrewTime", Tag::short_(static_cast<std::int16_t>(box.cook_time)));
         root.set("Fuel", Tag::byte(static_cast<std::int8_t>(box.lit_time)));
     } else if (box.kind == gameplay::BlockType::furnace) {
@@ -804,6 +804,21 @@ std::optional<Tag> block_data_source(const gameplay::BlockEntity& box, gameplay:
     if (!bundle) return {};
     auto saved = server::anvil::write_block_data(**bundle, wire.component_context(), state, box);
     if (!saved) return {};
+    // Placement consumes the block state component. Only the remaining
+    // components appear on the block in the recorded data queries.
+    if (const auto* parts = saved->find("components"); parts && parts->find("minecraft:block_state")) {
+        auto root = Tag::compound();
+        for (const auto& key : saved->keys())
+            if (key != "components") root.set(key, *saved->find(key));
+        auto kept = Tag::compound();
+        for (const auto& key : parts->keys())
+            if (key != "minecraft:block_state") kept.set(key, *parts->find(key));
+        if (!kept.keys().empty()) root.set("components", std::move(kept));
+        *saved = std::move(root);
+    }
+    // A plain book can only be put here by command. It has no pages.
+    if (state.is(gameplay::BlockType::lectern) && !box.slots.empty() && box.slots.front().item == gameplay::items::book)
+        saved->set("Page", Tag::int_(-1));
     saved->set("x", Tag::int_(pos.x));
     saved->set("y", Tag::int_(pos.y));
     saved->set("z", Tag::int_(pos.z));
