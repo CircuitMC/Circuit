@@ -108,6 +108,40 @@ CIRCUIT_TEST("vault denial, single debit, saved payout order and viewer exclusio
     }
 }
 
+CIRCUIT_TEST("a large pending vault stack survives ejection and restore when its display copy cannot fit") {
+    for (auto version : games) {
+        Chamber rack(version);
+        // custom_data containing a 512 KiB byte array. Two copies with
+        // their headers exceed the vault's one MiB component budget.
+        std::vector<std::byte> bytes{std::byte{10}, std::byte{7}, std::byte{0}, std::byte{1}, std::byte{'x'},
+                                     std::byte{0}, std::byte{8}, std::byte{0}, std::byte{0}};
+        bytes.resize(bytes.size() + (1u << 19) + 1);
+        const ItemStack prize{items::egg, 1, 0, ComponentPatch::make(rack.bundle.protocol, {{0, std::move(bytes)}}, {}, {})};
+        trial::Vault box;
+        box.key = {items::trial_key, 1};
+        box.rewarded = {alice};
+        box.display = {items::arrow, 1};
+        box.pending = {prize, box.display};
+        box.total = 2;
+        auto set = rack.make("vault", trial::Record(box));
+        set.state = trial_cell::update(registry_block("vault"), Mode::ejecting, false).raw();
+        const auto after = rack.step({set});
+        const auto record = rack.data();
+        require(record.valid(rack.bundle.protocol) && record.vault()->display.empty() &&
+                record.vault()->pending == std::vector{prize} && record.vault()->rewarded == std::vector{alice},
+                "only the oversized display copy is omitted");
+        require(trial::decode(trial::encode(record), true) == record, "payout still fits the saved record");
+        rack.open(after);
+        rack.before(record.vault()->resumes);
+        const auto paid = rack.step();
+        const auto drops = rack.records(TraceKind::entity_spawned);
+        require(drops.size() == 1 && rack.data().vault()->pending.empty(), "one remaining reward");
+        const auto& bodies = paid.overworld().entities;
+        const auto child = std::ranges::find(bodies, EntityId{drops.front().a}, &Entity::id);
+        require(child != bodies.end() && child->item().stack == prize, "all item components survive");
+    }
+}
+
 CIRCUIT_TEST("trial egg use replaces both profiles and clears an earlier challenge") {
     for (auto version : games) {
         Chamber rack(version);
