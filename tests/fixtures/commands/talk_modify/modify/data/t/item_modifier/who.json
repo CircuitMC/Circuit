@@ -1,0 +1,1 @@
+[{"function": "minecraft:copy_name", "source": "this"}, {"function": "minecraft:copy_custom_data", "source": "this", "ops": [{"source": "Pos", "target": "pos", "op": "replace"}]}]
