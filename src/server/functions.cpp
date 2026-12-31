@@ -51,7 +51,6 @@
 #include <circuit/server/components.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include "structure_template.hpp"
-#include "place_command.hpp"
 #include "../gameplay/mount.hpp"
 #include <circuit/contracts/text.hpp>
 #include <circuit/protocol/nbt_text.hpp>
@@ -1023,12 +1022,11 @@ struct SessionRead {
 struct Locate {
     std::string name;
 };
-struct LiveGeneration {};
 struct Step {
     std::vector<Modifier> modifiers;
     std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine, TeamLine,
                  DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, ForceLine, AttributeLine, std::shared_ptr<const BarLine>, EffectLine, BlockLine,
-                 std::shared_ptr<const OperationLine>, LiveGeneration> action;
+                 std::shared_ptr<const OperationLine>> action;
     std::shared_ptr<const CallInput> arguments{};
 };
 
@@ -1037,7 +1035,7 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
                                                 const data::DataPacks* packs,
                                                 const protocol::ComponentContext* context,
                                                 CommandSource::ItemError* error = nullptr, bool expanded = false,
-                                                std::uint8_t permission = 4) {
+                                                std::uint8_t permission = 4, bool asks_world = false) {
     Step step;
     if (args.empty()) return std::unexpected("empty command");
     // Any part of the text can become one NBT string.
@@ -1725,12 +1723,13 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             return std::unexpected("expected a valid scoreboard statement");
         step.action = ScoreLine{std::string(tail)};
     } else if (args.front() == "place") {
+        // A function that is planned as a whole keeps the templates that
+        // need nothing but blocks.
+        const auto planned = asks_world || args.size() < 2 || args[1] != "template" || capture ? std::nullopt :
+            parse_template(args, bundle, models).transform([](const auto& op) { return std::optional(op); }).value_or(std::nullopt);
+        if (!planned && bundle.rules && bundle.rules->id == portal_rules) return operation();
         // Every other command below delivers its result to the frame.
         if (capture) return std::unexpected("this command has no predictable result during admission");
-        if (step.modifiers.empty() && generation_command(args, bundle)) {
-            step.action = LiveGeneration{};
-            return step;
-        }
         const auto op = parse_template(args, bundle, models);
         if (!op) return std::unexpected(op.error());
         step.action = *op;
@@ -1770,39 +1769,6 @@ struct Program {
     }
 };
 } // namespace
-
-std::optional<GenerationCommand> generation_command(std::span<const std::string_view> words, const VersionBundle& bundle,
-                                                     std::optional<Vec3> origin, float yaw, float pitch) {
-    using Kind = gameplay::WorldGenerator::Kind;
-    if (!bundle.rules || bundle.rules->id != portal_rules || words.size() < 3 || words[0] != "place") return {};
-    const bool pool = words[1] == "jigsaw";
-    if (!pool && words[1] != "feature" && words[1] != "structure") return {};
-    const auto start = pool ? 5u : 3u;
-    if (words.size() != start && words.size() != start + 3) return {};
-    auto id = function_name(words[2]);
-    if (!id) return {};
-    GenerationCommand result{pool ? Kind::pool : words[1] == "feature" ? Kind::feature : Kind::structure, std::move(*id)};
-    if (pool) {
-        auto target = function_name(words[3]);
-        const auto* end = words[4].data() + words[4].size();
-        const auto parsed = std::from_chars(words[4].data(), end, result.depth);
-        if (!target || parsed.ec != std::errc{} || parsed.ptr != end || result.depth < 1 || result.depth > 20) return {};
-        result.target = std::move(*target);
-    }
-    if (words.size() > start) {
-        const auto axes = words.subspan(start);
-        if (!Position{}.parse(axes, bundle, true)) return {};
-        if (origin) {
-            origin = view::command_point(axes, *origin, yaw, pitch, false);
-            if (!origin) return {};
-        }
-    }
-    if (origin) {
-        if (!within_border(*origin) || origin->y < -4096 || origin->y > 4096) return {};
-        result.position = block_of(*origin);
-    }
-    return result;
-}
 
 bool CommandSource::entity_reads_ready(const CommandQueue& commands) const {
     return settled && commands.next_admission() >= *settled &&
@@ -5545,6 +5511,7 @@ struct Plan {
         }
         if (line.refusal) return refuse(*line.refusal, frame, top, fork);
         if (line.read == OperationLine::Read::list_tags) return list_tags(std::move(groups.front()), frame, top || fork);
+        if (line.live()) return live_action(line, frame, top, fork);
         const auto bound = [](const EntityTarget& t) { return BoundActor{t.id, t.uuid.high, t.uuid.low, t.dimension}; };
         const auto all = [&](const std::vector<EntityTarget>& group) {
             std::vector<BoundActor> result;
@@ -5622,6 +5589,27 @@ struct Plan {
                 report.placements[index].speaker = EntityTarget{actor->dimension, {}, {actor->key.hi, actor->key.lo}};
         }
         return ok;
+    }
+
+    // Reads of the terrain and the level's random state must see everything
+    // before them, so a private plan declines and the world runs the line.
+    std::expected<void, std::string> live_action(const OperationLine& line, const Frame& frame, bool top, bool fork) {
+        if (!source.live) {
+            if (source.item_error) source.item_error->live = true;
+            return std::unexpected("This command needs the running world.");
+        }
+        // The lines before it are not in the world yet.
+        if (frame.invocation) return std::unexpected("Generation needs the live level.");
+        auto at = block_of(origin(frame));
+        if (!line.positions.empty() && !operation_corner(line.positions.front(), frame, at))
+            return std::unexpected("The placement needs a settled source.");
+        auto answer = source.live(line, frame.level, at);
+        if (top) {
+            if (!feedback_budget.spend(answer.reply)) return std::unexpected("Placement reply too large.");
+            report.feedback.push_back(std::move(answer.reply));
+            report.reply = Reply::group;
+        } else if (fork) report.silent_return = true;
+        return deliver(frame, answer.success, answer.success);
     }
 
     // World bounds are the operation's own business: it reports them.
@@ -5858,10 +5846,6 @@ struct Plan {
             return bar_action(**bar, frame, top, fork);
         if (const auto* effect = std::get_if<EffectLine>(&step.action))
             return effect_action(*effect, frame, top, fork);
-        // A read of terrain and the level generator must see preceding writes.
-        // Decline the private plan so the interpreter runs the lines in order.
-        if (std::holds_alternative<LiveGeneration>(step.action))
-            return std::unexpected("Generation needs the live level.");
         if (const auto* call = std::get_if<BlockLine>(&step.action)) {
             if (!source.message_wire || !source.sender.allowed)
                 return std::unexpected("No authorized message source.");
@@ -6305,7 +6289,7 @@ std::expected<CommandReport, std::string> Functions::execute(
     const Index empty;
     const auto& index = index_ ? *index_ : empty;
     auto parsed = parse_step(command, words, bundle, index.ids, index.models, source.packs, source.components, source.item_error,
-                             false, source.permission);
+                             false, source.permission, source.live || source.item_error);
     if (!parsed) return std::unexpected(std::format("Invalid command ({}).", parsed.error()));
     const auto root = std::make_shared<const Step>(std::move(*parsed));
     std::size_t work = 1;

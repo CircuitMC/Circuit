@@ -955,7 +955,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         // call line by line, like that of a command block.
         if (!result && item_error.planning && !item_error.failure && item_error.key.empty() && source.allow_operations &&
             source.spoken && !suspended_ && (splits_call(functions, args) ||
-                (root == "place" && args.size() >= 2 && args[1] != "template" && source.permission >= 2))) {
+                (item_error.live && source.permission >= 2))) {
             StoredPlacement body;
             body.from = body.to = block_of(sender.position);
             body.return_only = true;

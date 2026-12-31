@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -56,7 +57,7 @@ public:
     std::string_view compound();   // a token whose brackets and quotes may hold spaces
     std::optional<std::string> identifier();
     std::optional<std::int32_t> integer(std::int32_t low = INT32_MIN, std::int32_t high = INT32_MAX);
-    std::optional<float> decimal(float low);
+    std::optional<float> decimal(float low, float high = std::numeric_limits<float>::max());
     std::optional<bool> boolean();
     std::optional<std::int32_t> time();
     struct Range {

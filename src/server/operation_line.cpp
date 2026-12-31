@@ -73,6 +73,7 @@ public:
         else if (root == "clone") clone();
         else if (root == "fillbiome") fill_biome();
         else if (root == "spreadplayers") spread();
+        else if (root == "place") place();
         else if (root == "setblock") set_block();
         else if (root == "fill") fill();
         else in.fail("command.unknown.command", {}, std::size_t{0});
@@ -361,7 +362,7 @@ private:
         out = *filter;
     }
 
-    std::uint32_t block_state() {
+    std::uint32_t block_state(bool contents = false) {
         in.need();
         const auto start = in.cursor();
         const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
@@ -375,9 +376,47 @@ private:
             if (const auto known = mapping->block(*full)) state = *known;
         if (!state) return in.fail("argument.block.id.invalid", {block->id}, start), 0;
         // Data means nothing to a block that stores none.
-        if (block->data && (state->is(gameplay::BlockType::other) || gameplay::has_block_entity(state->type())))
-            return in.refuse("This block data is not supported here."), 0;
+        if (block->data && (state->is(gameplay::BlockType::other) || gameplay::has_block_entity(state->type()))) {
+            if (!contents) return in.refuse("This block data is not supported here."), 0;
+            line.contents = *block->data;
+        }
         return state->raw();
+    }
+
+    // One of the names of a rotation or mirror. Any word can stand there, and
+    // an unknown one is read to its end.
+    std::size_t choice(std::initializer_list<std::string_view> names) {
+        const auto text = in.word();
+        const auto found = std::ranges::find(names, text);
+        if (in.ok() && found == names.end()) in.fail("argument.enum.invalid", {std::string(text)});
+        return static_cast<std::size_t>(found - names.begin());
+    }
+
+    void place() {
+        OperationLine::Placement op;
+        in.need();
+        op.kind = static_cast<OperationLine::Placement::Kind>(in.literal({"feature", "jigsaw", "structure", "template"}));
+        in.need();
+        if (auto id = in.identifier()) op.id = std::move(*id);
+        if (op.kind == OperationLine::Placement::Kind::jigsaw) {
+            in.need();
+            if (auto id = in.identifier()) op.target = std::move(*id);
+            in.need();
+            op.depth = in.integer(1, 20).value_or(1);
+        }
+        if (in.more()) {
+            in.back();
+            position();
+        }
+        if (op.kind == OperationLine::Placement::Kind::model && !line.positions.empty()) {
+            if (in.more()) op.rotation = static_cast<editor::Rotation>(choice({"none", "clockwise_90", "180", "counterclockwise_90"}) & 3);
+            if (in.more()) op.mirror = static_cast<editor::Mirror>(choice({"none", "left_right", "front_back"}) % 3);
+            if (in.more()) op.integrity = in.decimal(0, 1).value_or(1);
+            if (in.more()) op.seed = in.integer().value_or(0);
+            if (modern() && in.more()) op.strict = in.literal({"strict"}) == 0;
+        }
+        in.finish();
+        if (in.ok()) line.placement = std::move(op);
     }
 
     void set_block() {
@@ -385,7 +424,7 @@ private:
         FillBlocks op;
         op.single = true;
         position();
-        op.state = block_state();
+        op.state = block_state(true);
         if (in.more()) {
             static constexpr FillBlocks::Mode modes[]{destroy, keep, replace, replace};
             const auto word = modern() ? in.literal({"destroy", "keep", "replace", "strict"}) : in.literal({"destroy", "keep", "replace"});

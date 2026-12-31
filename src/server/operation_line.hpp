@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "command_reader.hpp"
+#include <circuit/contracts/editor_cell.hpp>
 #include <circuit/contracts/version.hpp>
 #include <circuit/contracts/world_operation.hpp>
+#include <circuit/protocol/nbt.hpp>
 #include <array>
 #include <expected>
 #include <optional>
@@ -29,6 +31,22 @@ struct OperationLine {
     std::array<std::string, 2> center{};          // spreadplayers
     std::array<std::string, 2> dimensions{};      // clone: from and to, empty for the source's
     std::string typed{};                          // an id as it was written
+    // What only the running world can do, because it reads the terrain, draws
+    // from the level or takes contents in the save format.
+    struct Placement {
+        enum class Kind : std::uint8_t { feature, jigsaw, structure, model } kind{};
+        std::string id{};
+        std::string target{};      // jigsaw
+        std::int32_t depth{};      // jigsaw
+        contracts::editor::Rotation rotation{};
+        contracts::editor::Mirror mirror{};
+        float integrity{1};
+        std::int32_t seed{};
+        bool strict{};
+    };
+    std::optional<Placement> placement{};
+    std::optional<protocol::nbt::Tag> contents{}; // setblock
+    [[nodiscard]] bool live() const noexcept { return placement || contents; }
     // A refusal that needs no world state but follows the target lookup.
     std::optional<CommandFailure> refusal{};
 };

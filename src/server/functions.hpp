@@ -32,6 +32,7 @@ namespace circuit::server {
 
 namespace storage_syntax { struct Instruction; }
 struct ItemMatcher;
+struct OperationLine;
 class Wire;
 struct ItemSlots;
 
@@ -110,8 +111,20 @@ struct CommandSource {
         bool pending{};
         // The text is a command, but nothing of it could be planned.
         bool planning{};
+        // Only the running world can do it: see CommandSource::live.
+        bool live{};
     };
     ItemError* item_error{};
+    // Does a placement of the world's generator or a block with contents at
+    // once and answers. A session has none and leaves its line to the world.
+    struct LiveAnswer {
+        bool success{};
+        protocol::nbt::Tag reply{};
+    };
+    std::function<LiveAnswer(const OperationLine&, contracts::DimensionId, contracts::BlockPos)> live{};
+    // Replaces what a block holds, from its form in the save. False when this
+    // server cannot keep it.
+    std::function<bool(contracts::DimensionId, contracts::BlockPos, const protocol::nbt::Tag&)> write_contents{};
     const protocol::ComponentContext* components{};
     // A synchronous projection of command storage, including admitted
     // writes from this session. Missing keys yield an empty compound.
