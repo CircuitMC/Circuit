@@ -1740,7 +1740,9 @@ Tag spawner_tag(BlockPos pos, const contracts::PassiveSpawner& cage, const contr
     if (plan) {
         const auto protocol = old_limits ? 0 : bundle.protocol;
         data = spawner_candidate(plan->current, protocol);
-        options = Tag::list(TagType::compound);
+        // NBT writes every empty list with the end type. Use the same
+        // type when comparing the saved record on the next import.
+        options = Tag::list(plan->potentials.empty() ? TagType::end : TagType::compound);
         for (const auto& row : plan->potentials) {
             auto entry = Tag::compound();
             entry.set("data", spawner_candidate(row.data, protocol));

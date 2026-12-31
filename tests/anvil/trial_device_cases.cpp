@@ -13,21 +13,26 @@ namespace anvil = circuit::server::anvil;
 using fixture::Tag;
 constexpr circuit::entity::Uuid space{72, 54};
 
+Tag recorded_cage(const VersionBundle& bundle, int x, int z) {
+    const auto column = fixture::read(saved_world::directory(bundle.schema.content_release), "region", static_cast<unsigned>(x / 16));
+    const auto& boxes = column.find("block_entities")->items();
+    const auto cage = std::ranges::find_if(boxes, [&](const Tag& tag) {
+        return tag.find("x")->integer() == x && tag.find("y")->integer() == -60 && tag.find("z")->integer() == z;
+    });
+    require(cage != boxes.end(), "recorded cage");
+    return *cage;
+}
+
 CIRCUIT_TEST("ordinary spawner light limits keep the recorded scalar and release-specific pair") {
     const auto block = registry_block("spawner");
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
-        const auto column = fixture::read(saved_world::directory(bundle.schema.content_release));
-        const auto& boxes = column.find("block_entities")->items();
-        const auto cage = std::ranges::find_if(boxes, [](const Tag& tag) {
-            return tag.find("x")->integer() == 5 && tag.find("z")->integer() == 13;
-        });
-        require(cage != boxes.end(), "recorded zombie cage");
-        const auto& limits = *cage->find("SpawnData")->find("custom_spawn_rules");
+        const auto cage = recorded_cage(bundle, 5, 13);
+        const auto& limits = *cage.find("SpawnData")->find("custom_spawn_rules");
         // Omit only the unsupported inventory slots. Use the original
         // limits for a strict import, without the substitution path.
         std::vector<std::string> lost;
-        auto saved = circuit::server::without_spawn_gear(*cage, lost).value();
+        auto saved = circuit::server::without_spawn_gear(cage, lost).value();
         auto data = *saved.find("SpawnData");
         data.set("custom_spawn_rules", limits);
         saved.set("SpawnData", data);
@@ -41,6 +46,24 @@ CIRCUIT_TEST("ordinary spawner light limits keep the recorded scalar and release
         require(anvil::read_block_data(bundle, {}, block, saved) == read, "older Circuit compound limits still load");
         saved.set("Delay", Tag::int_(50));
         require(!anvil::read_block_data(bundle, {}, block, saved), "the clock still requires shorts");
+    }
+}
+
+CIRCUIT_TEST("a fixed spawner candidate with custom data survives an empty alternatives list") {
+    const auto block = registry_block("spawner");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        BlockEntity cage;
+        cage.kind = BlockType::other;
+        cage.spawner.emplace(SpawnerMob::zombie);
+        cage_plan::Plan fixed;
+        fixed.current.creature.id = "minecraft:zombie";
+        fixed.current.creature.no_ai = true;
+        cage.plan = cage_plan::Record(fixed);
+        const auto written = anvil::write_block_data(bundle, {}, block, cage).value();
+        const auto empty = recorded_cage(bundle, 5, 10);
+        require(*written.find("SpawnPotentials") == *empty.find("SpawnPotentials"), "same empty list as on disk");
+        require(anvil::read_block_data(bundle, {}, block, written) == cage, "keep the fixed choice and NoAI");
     }
 }
 
@@ -64,14 +87,9 @@ CIRCUIT_TEST("substitution keeps the trial when an inline ominous choice carries
     const auto block = registry_block("trial_spawner");
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
-        const auto column = fixture::read(saved_world::directory(bundle.schema.content_release), "region", 1);
-        const auto& boxes = column.find("block_entities")->items();
-        const auto cage = std::ranges::find_if(boxes, [](const Tag& tag) {
-            return tag.find("x")->integer() == 25 && tag.find("z")->integer() == 13;
-        });
-        require(cage != boxes.end(), "recorded trial spawner");
+        const auto cage = recorded_cage(bundle, 25, 13);
         std::vector<std::string> lost;
-        auto copy = circuit::server::without_spawn_gear(*cage, lost).value();
+        auto copy = circuit::server::without_spawn_gear(cage, lost).value();
         const auto baseline = circuit::server::read_trial_cell(bundle, copy, block).value();
         auto expected = *baseline.trial.spawner();
         require(expected.players.size() == 1 && expected.spawned == 2 && expected.cooldown == 99 &&
@@ -79,7 +97,7 @@ CIRCUIT_TEST("substitution keeps the trial when an inline ominous choice carries
 
         // Put the same recorded zombie in the other profile, leaving
         // only the gear in the ominous choice to be removed.
-        copy.set("ominous_config", *cage->find("normal_config"));
+        copy.set("ominous_config", *cage.find("normal_config"));
         expected.ominous = expected.normal;
         require(!circuit::server::read_trial_cell(bundle, copy, block), "strict mode still refuses individual slots");
         lost.clear();
