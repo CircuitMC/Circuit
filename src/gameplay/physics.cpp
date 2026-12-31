@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include <circuit/gameplay/physics.hpp>
+#include "collision_cells.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -7,25 +7,12 @@
 
 namespace circuit::gameplay::physics {
 namespace {
-constexpr double epsilon = 1.0e-7;
-
 enum class Axis : std::uint8_t { x, y, z };
 
 double low(const Aabb& b, Axis a) noexcept { return a == Axis::x ? b.min_x : a == Axis::y ? b.min_y : b.min_z; }
 double high(const Aabb& b, Axis a) noexcept { return a == Axis::x ? b.max_x : a == Axis::y ? b.max_y : b.max_z; }
 double get(Vec3 v, Axis a) noexcept { return a == Axis::x ? v.x : a == Axis::y ? v.y : v.z; }
 void set(Vec3& v, Axis a, double d) noexcept { (a == Axis::x ? v.x : a == Axis::y ? v.y : v.z) = d; }
-
-// The cells whose blocks may have a box in `area`: one more on every side,
-// for shapes that reach beyond their cell.
-template <class F>
-void for_each_cell(const Aabb& area, F&& f) {
-    const auto first = [](double v) { return static_cast<std::int32_t>(std::floor(v - epsilon)) - 1; };
-    const auto last = [](double v) { return static_cast<std::int32_t>(std::floor(v + epsilon)) + 1; };
-    for (auto x = first(area.min_x); x <= last(area.max_x); ++x)
-        for (auto y = first(area.min_y); y <= last(area.max_y); ++y)
-            for (auto z = first(area.min_z); z <= last(area.max_z); ++z) f(contracts::BlockPos{x, y, z});
-}
 
 // How far a box can move along an axis, up to `desired`, before one of the
 // boxes stops it. Boxes it already overlaps on that axis do not stop it.
@@ -104,7 +91,7 @@ std::vector<Collider> colliders(const Aabb& area, const ShapeAt& shapes) {
         Collider c{p, {}};
         bool hit = false;
         for (const auto& b : boxes) {
-            const Aabb w{p.x + b.min_x, p.y + b.min_y, p.z + b.min_z, p.x + b.max_x, p.y + b.max_y, p.z + b.max_z};
+            const auto w = world_box(p, b);
             hit |= w.intersects(area);
             c.boxes.push_back(w);
         }

@@ -70,6 +70,7 @@ public:
     // Bit set as a VarInt-prefixed array of longs.
     Writer& bitset(std::span<const std::uint64_t> words);
 
+    void clear() noexcept { out_.clear(); }
     [[nodiscard]] const Bytes& bytes() const noexcept { return out_; }
     [[nodiscard]] Bytes take() noexcept { return std::move(out_); }
     [[nodiscard]] std::size_t size() const noexcept { return out_.size(); }

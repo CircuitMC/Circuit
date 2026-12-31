@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "piston_motion.hpp"
+#include "collision_cells.hpp"
 #include "ender_eye.hpp"
 #include "shell.hpp"
 #include "boat.hpp"
@@ -40,7 +41,6 @@
 #include <circuit/gameplay/survival.hpp>
 #include <algorithm>
 #include <cmath>
-#include <deque>
 #include <memory>
 #include <tuple>
 
@@ -94,10 +94,11 @@ const registry::Box* snow_floor(const RuleContext& ctx, const Entity* self) {
 
 // A moving block collides where it stands in its move.
 // What moves with the block or arm at `mover` is left out.
-physics::ShapeAt shapes(RuleContext& ctx, std::optional<double> strider_feet = {}, const registry::Box* snow = nullptr,
-                        std::optional<BlockPos> mover = {}, std::optional<double> walker_feet = {}) {
-    auto moving = std::make_shared<std::deque<std::vector<registry::Box>>>();
-    return [&ctx, moving, strider_feet, snow, mover, walker_feet](contracts::BlockPos p) -> std::span<const registry::Box> {
+auto shapes(RuleContext& ctx, std::optional<double> strider_feet = {}, const registry::Box* snow = nullptr,
+            std::optional<BlockPos> mover = {}, std::optional<double> walker_feet = {}) {
+    // All callers consume the span before asking for the next cell.
+    return [&ctx, strider_feet, snow, mover, walker_feet, moving = std::vector<registry::Box>{}]
+           (contracts::BlockPos p) mutable -> std::span<const registry::Box> {
         if (!ctx.world().contains_y(p.y)) return {};
         const auto s = ctx.block(p);
         if (s.is_unloaded()) return {&full_cube, 1};
@@ -109,8 +110,8 @@ physics::ShapeAt shapes(RuleContext& ctx, std::optional<double> strider_feet = {
             return {&surface, 1};
         }
         if (s.is(BlockType::moving_piston)) {
-            moving->push_back(detail::moving_block_boxes(ctx, p, !mover || !detail::moves_along(ctx, *mover, p)));
-            return moving->back();
+            moving = detail::moving_block_boxes(ctx, p, !mover || !detail::moves_along(ctx, *mover, p));
+            return moving;
         }
         if (snow && is_powder_snow(s)) return {snow, 1};
         // A creature walks through scaffolding unless it stands on top (nav_cost).
@@ -157,7 +158,13 @@ bool inside_boat(RuleContext& ctx, const physics::Aabb& box) {
 //   that order) whose neighbor is not a full cube, or through the top when
 //   none is; never down.
 bool inside_shapes(RuleContext& ctx, const physics::Aabb& box) {
-    return !physics::colliders(box.deflate(1.0e-7), shapes(ctx)).empty();
+    const auto area = box.deflate(1.0e-7);
+    auto at = shapes(ctx);
+    bool hit = false;
+    physics::for_each_cell(area, [&](BlockPos p) {
+        for (const auto& b : at(p)) hit |= physics::world_box(p, b).intersects(area);
+    });
+    return hit;
 }
 bool inside_blocks(RuleContext& ctx, const physics::Aabb& box) {
     return inside_shapes(ctx, box) || inside_boat(ctx, box);
@@ -166,7 +173,7 @@ bool inside_blocks(RuleContext& ctx, const physics::Aabb& box) {
 // A moving block counts by all its parts: a retracting piston at the end of
 // its move fills its cell, half way it does not (arms_draw_back, hanging_moves).
 bool full_cube_at(RuleContext& ctx, BlockPos p) {
-    const auto at = shapes(ctx);
+    auto at = shapes(ctx);
     const auto boxes = at(p);
     if (boxes.size() == 1 || !live(ctx)) {
         if (boxes.size() != 1) return false;

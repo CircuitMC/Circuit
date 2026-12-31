@@ -370,8 +370,12 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     }
     // Newly introduced columns already contain the final blocks and have
     // just received any separately encoded beacon data.
-    const auto old = [&](ChunkKey column) {
-        auto ids = view_.columns().watchers(column);
+    std::map<ChunkKey, std::vector<ConnId>> recipients;
+    const auto old = [&](ChunkKey column) -> const std::vector<ConnId>& {
+        auto [it, fresh] = recipients.try_emplace(column);
+        auto& ids = it->second;
+        if (!fresh) return ids;
+        ids = view_.columns().watchers(column);
         if (auto sent = batch.delivered.find(column); sent != batch.delivered.end())
             std::erase_if(ids, [&](auto id) { return sent->second.contains(id); });
         return ids;
@@ -489,9 +493,9 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         }
         if (!pistons.empty() && !players_.empty()) short_pulses(engine, pistons);
     }
-    const auto send = [&](std::optional<std::size_t> action, std::vector<ConnId> ids, const protocol::Writer& packet) {
+    const auto send = [&](std::optional<std::size_t> action, const std::vector<ConnId>& ids, const protocol::Writer& packet) {
         auto frame = out.share(packet.bytes());
-        if (action) pistons[*action].after.emplace_back(std::move(ids), std::move(frame));
+        if (action) pistons[*action].after.emplace_back(ids, std::move(frame));
         else out.send(ids, frame);
     };
     // One fill can exceed the per-peer frame limit even though all its
@@ -568,12 +572,25 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         }
     }
     constexpr auto section_volume = 16 * 16 * 16;
+    std::optional<ChunkKey> last_column;
+    bool skip_column = false;
+    protocol::Writer packet;
     for (const auto& change : blocks) {
         if (!projects(change.level)) continue;
         const ignition::Position at{change.level, change.pos};
         if (prefix_) {
             const auto sent = prefix_->blocks.find(at);
             if (sent != prefix_->blocks.end() && sent->second.state == change.state) continue;
+        }
+        // Newly delivered chunks already contain their final state. Leave
+        // deferred grazing and the grouping threshold for other chunks alone.
+        if (blocks.size() >= section_volume && bites.empty()) {
+            const ChunkKey column{change.level, chunk_of(change.pos)};
+            if (last_column != column) {
+                last_column = column;
+                skip_column = old(column).empty();
+            }
+            if (skip_column) continue;
         }
         if (spawners && gameplay::editor_cell::kind(change.state) != gameplay::editor_cell::Kind::none) editors[at] = false;
         if (spawners && gameplay::brushable(change.state)) excavations[at] = false;
@@ -610,9 +627,9 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             sections[{action, flame, {}, {change.level, chunk_of(change.pos)}, change.pos.y >> 4}].push_back(&change);
             continue;
         }
-        auto ids = old({change.level, chunk_of(change.pos)});
+        const auto& ids = old({change.level, chunk_of(change.pos)});
         if (ids.empty()) continue;
-        protocol::Writer packet;
+        packet.clear();
         wire_.block_update(packet, wire_pos(change.pos), palette().wire(change.state));
         // Both the bucket user and observers see a fish appear before the water.
         const auto release = fish_water.find(at);
@@ -623,14 +640,16 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         }
         if (!action && !replacements.empty()) {
             const auto it = replacements.find(at);
-            if (it != replacements.end() && std::erase(ids, it->second)) {
+            if (it != replacements.end() && std::ranges::binary_search(ids, it->second)) {
+                auto others = ids;
+                std::erase(others, it->second);
                 auto frame = out.share(packet.bytes());
-                if (!ids.empty()) out.send(ids, frame);
+                if (!others.empty()) out.send(others, frame);
                 buckets.emplace_back(it->second, std::move(frame));
                 continue;
             }
         }
-        send(action, std::move(ids), packet);
+        send(action, ids, packet);
     }
     // A previously open End portal can be broken and recreated in the
     // same command. Such cells are absent from the net change feed. The
@@ -654,7 +673,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     for (auto& [section, changes] : sections) {
         const auto& [action, flame, interaction, key, y] = section;
         const auto column = key.pos;
-        auto ids = old(key);
+        const auto& ids = old(key);
         if (ids.empty()) continue;
         // Two or more arrivals in the same section share an update.
         if ((interaction || blocks.size() < section_volume) && changes.size() == 1) {
@@ -667,7 +686,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             if (!interactions.at({key.dimension, changes.front()->pos}).first) std::swap(changes.front(), changes.back());
             order_slots(changes);
         }
-        send(action, std::move(ids), section_packet(wire_, palette(), column, y, changes));
+        send(action, ids, section_packet(wire_, palette(), column, y, changes));
     }
     // Persistent play updates the menu properties when the levels
     // change. The block entity packet accompanies placement and entry.
@@ -677,7 +696,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         for (const auto& [cell, standalone] : excavations) {
             const auto& [level, at] = cell;
             if (!projects(level)) continue;
-            const auto ids = old({level, chunk_of(at)});
+            const auto& ids = old({level, chunk_of(at)});
             if (ids.empty()) continue;
             const auto state = engine.block(level, at);
             const auto be = engine.block_entity(level, at);
@@ -689,7 +708,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         for (const auto& [cell, standalone] : editors) {
             const auto& [level, at] = cell;
             if (!projects(level)) continue;
-            const auto ids = old({level, chunk_of(at)});
+            const auto& ids = old({level, chunk_of(at)});
             if (ids.empty()) continue;
             const auto state = engine.block(level, at);
             const auto be = engine.block_entity(level, at);
@@ -702,7 +721,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         for (const auto& [cell, standalone] : trials) {
             const auto& [level, at] = cell;
             if (!projects(level)) continue;
-            const auto ids = old({level, chunk_of(at)});
+            const auto& ids = old({level, chunk_of(at)});
             if (ids.empty()) continue;
             const auto state = engine.block(level, at);
             const auto be = engine.block_entity(level, at);
@@ -715,7 +734,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         for (const auto& [cell, standalone] : conduits) {
             const auto& [level, at] = cell;
             if (!projects(level)) continue;
-            const auto ids = old({level, chunk_of(at)});
+            const auto& ids = old({level, chunk_of(at)});
             if (ids.empty()) continue;
             const auto be = engine.block_entity(level, at);
             if (!be || !*be || !(*be)->conduit) continue;
@@ -729,7 +748,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         }
         for (const auto& [level, at] : banners) {
             if (!projects(level)) continue;
-            const auto ids = old({level, chunk_of(at)});
+            const auto& ids = old({level, chunk_of(at)});
             if (ids.empty()) continue;
             const auto be = engine.block_entity(level, at);
             if (be && *be)
@@ -739,7 +758,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         for (const auto& [cell, standalone] : signs) {
             const auto& [level, at] = cell;
             if (!projects(level)) continue;
-            const auto ids = old({level, chunk_of(at)});
+            const auto& ids = old({level, chunk_of(at)});
             if (ids.empty()) continue;
             const auto be = engine.block_entity(level, at);
             if (!be || !*be || !(*be)->sign) continue;
@@ -755,7 +774,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         for (const auto& [cell, standalone] : campfires) {
             const auto& [level, at] = cell;
             if (!projects(level)) continue;
-            const auto ids = old({level, chunk_of(at)});
+            const auto& ids = old({level, chunk_of(at)});
             if (ids.empty()) continue;
             const auto be = engine.block_entity(level, at);
             if (!be || !*be || !(*be)->campfire) continue;
@@ -769,7 +788,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
         }
         for (const auto& [level, at] : placed_pots) {
             if (!projects(level)) continue;
-            const auto ids = old({level, chunk_of(at)});
+            const auto& ids = old({level, chunk_of(at)});
             if (ids.empty()) continue;
             const auto be = engine.block_entity(level, at);
             if (!be || !*be || !(*be)->pot_sherds) continue;
@@ -783,7 +802,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             const bool gateway = spawners && gameplay::gateway::block(change.state);
             if (!gateway && !cage && !change.state.is(gameplay::BlockType::beacon)) continue;
             if (cage && cages.contains({change.level, change.pos})) continue;
-            const auto ids = old({change.level, chunk_of(change.pos)});
+            const auto& ids = old({change.level, chunk_of(change.pos)});
             if (ids.empty()) continue;
             const auto entity = engine.block_entity(change.level, change.pos);
             if (!entity || !*entity) continue;
@@ -799,7 +818,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     }
     for (const auto& [dimension, pos] : engine.changes().block_entities) {
         if (dimension != level) continue;
-        const auto ids = old({dimension, chunk_of(pos)});
+        const auto& ids = old({dimension, chunk_of(pos)});
         if (ids.empty()) continue;
         const auto entity = engine.block_entity(level, pos);
         if (entity && *entity && (*entity)->kind == gameplay::BlockType::beacon)
