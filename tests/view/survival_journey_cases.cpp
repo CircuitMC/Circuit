@@ -360,5 +360,133 @@ CIRCUIT_TEST("survival journey: scoop and pour both water and lava") {
         }
     });
 }
+
+CIRCUIT_TEST("survival journey: sleep until morning and keep the bed as home") {
+    Camp camp{};
+    const BlockPos foot{1, 0, 1}, pillow{1, 0, 2};
+    camp.site.push_back(SetDayTime{18000});
+    camp.block(foot, registry_block("red_bed", {{"facing", "south"}, {"part", "foot"}}));
+    camp.block(pillow, registry_block("red_bed", {{"facing", "south"}, {"part", "head"}}));
+    journey(camp, [&](Journey& h) {
+        h.drain();
+        h.on(foot, .5625f);
+        require(h.body().sleeping_at == pillow && h.body().respawn && h.body().respawn->position == pillow, "bound to the pillow");
+        require(h.frames("player_position") == std::vector<Bytes>{h.wire.player_position(2, {1.5, .6875, 2.5}, 0, 0)},
+                "the camera moved onto the bed");
+        h.confirm(2);
+        h.turns(105);
+        const auto time = h.engine->globals().day_time;
+        const auto a = h.body();
+        require(!a.sleeping_at && a.respawn && a.respawn->position == pillow && time >= 24000 && time < 24100,
+                "woke on the next day");
+        require(h.frames("player_position") == std::vector<Bytes>{h.wire.player_position(3, a.position, a.yaw, a.pitch)},
+                "the camera returned to the waking player");
+        h.confirm(3);
+        h.turns();
+    });
+}
+
+CIRCUIT_TEST("survival journey: till, plant, grow and harvest wheat for bread") {
+    Camp camp{{items::stone_hoe, 1}, {items::wheat_seeds, 3}, {items::bone_meal, 12}};
+    camp.table();
+    for (int x = -1; x <= 1; ++x) camp.block({x, -1, 1}, registry_block("dirt"));
+    journey(camp, [](Journey& h) {
+        for (int x = -1; x <= 1; ++x) {
+            const BlockPos soil{x, -1, 1}, plant{x, 0, 1};
+            h.select(0);
+            h.on(soil);
+            h.select(1);
+            h.on(soil, .9375f);
+            require(h.block(plant) == blocks::wheat(), "seeds became wheat");
+            h.select(2);
+            for (int i = 0; i < 4 && h.block(plant) != blocks::wheat(7); ++i) h.on(plant);
+            require(h.block(plant) == blocks::wheat(7), "ripe wheat");
+            h.dig(plant, 0);
+        }
+        h.turns(20);
+        for (double x : {-.5, .5, 1.5}) h.move({x, 0, 1.5});
+        h.turns(2);
+        require(h.count(items::wheat) == 3 && !h.frames("take_item_entity").empty(),
+                std::format("picked up {} of the three wheat", h.count(items::wheat)));
+        h.open();
+        h.fill(items::wheat, {1, 2, 3});
+        h.craft(items::bread);
+        h.close();
+        require(h.count(items::bread) == 1 && !h.count(items::wheat), "one loaf");
+    });
+}
+
+CIRCUIT_TEST("survival journey: breed two cows with wheat") {
+    Camp camp{{items::wheat, 2}};
+    for (double x : {-.5, 1.5})
+        camp.site.push_back(SpawnAnimal{.species = AnimalSpecies::cow, .position = {x, 0., 2.5}, .mobile_cow = true});
+    journey(camp, [](Journey& h) {
+        const auto parents = h.seen("minecraft:cow");
+        require(parents.size() == 2, "two adult cows in sight");
+        for (const int number : parents) h.interact(number);
+        require(!h.count(items::wheat), "both parents fed");
+        h.turns(70);
+        const auto calf = h.seen("minecraft:cow");
+        const auto world = h.engine->dump();
+        require(calf.size() == 1 && !std::ranges::contains(parents, calf.front()) &&
+                std::ranges::count_if(world.overworld().entities, [](const auto& animal) {
+                    return animal.kind == EntityKind::cow && animal.animal().timers.age < 0;
+                }) == 1, "one newborn, with a new tracking number");
+    });
+}
+
+CIRCUIT_TEST("survival journey: cast into a pond and reel at the bite") {
+    Camp camp{{items::fishing_rod, 1}};
+    for (int x = -2; x <= 2; ++x) for (int z = 1; z <= 7; ++z)
+        for (int y = -2; y <= -1; ++y) camp.block({x, y, z}, blocks::water_source());
+    journey(camp, [](Journey& h) {
+        h.drain();
+        h.use(0, 25);
+        const auto hooks = h.seen("minecraft:fishing_bobber");
+        require(hooks.size() == 1, "one bobber");
+        const auto bite = h.wire.fishing_metadata(hooks[0], std::nullopt, true);
+        bool ready{};
+        for (int i = 0; i < 800 && !ready; ++i) {
+            h.turns();
+            ready = std::ranges::contains(h.frames("set_entity_data"), bite);
+        }
+        require(ready, "the bobber signalled a bite");
+        h.use(0, 25);
+        require(h.seen("minecraft:item").size() == 1 && h.inventory().slots[36].damage == 1, "reeled in a catch");
+        h.turns(40);
+        require(!h.frames("take_item_entity").empty() && std::ranges::any_of(h.inventory().slots, [](const auto& stack) {
+            return !stack.empty() && stack.item != items::fishing_rod;
+        }), "the player received the catch");
+    });
+}
+
+CIRCUIT_TEST("survival journey: find and mine a monster spawner in a cave") {
+    Camp camp{{items::iron_pickaxe, 1}};
+    const BlockPos cage{0, 0, 3};
+    for (int x = -4; x <= 4; ++x) for (int z = -2; z <= 7; ++z) {
+        camp.block({x, 3, z}, blocks::stone());
+        if (x == -4 || x == 4 || z == -2 || z == 7)
+            for (int y = 0; y < 3; ++y) camp.block({x, y, z}, blocks::stone());
+    }
+    camp.site.push_back(SetDayTime{18000});
+    SetBlock spawner{cage, registry_block("spawner").raw(), std::nullopt, true,
+                     PassiveSpawner{AnimalSpecies::cow, 6, 200, 200, 1, 3, 15, 2}};
+    require(set_spawner_target(*spawner.spawner, EntityKind::zombie), "a zombie cage");
+    camp.site.push_back(spawner);
+    journey(camp, [&](Journey& h) {
+        h.turns(20);
+        const auto signals = h.selected({h.packet("add_entity"), h.packet("level_event"), h.packet("entity_event")});
+        require(signals.size() >= 3 && protocol::open_packet(signals[0])->id == h.packet("add_entity"), "one mob appeared");
+        auto spawn = protocol::open_packet(signals[0])->fields;
+        const int number = spawn.varint().value();
+        (void)spawn.uuid().value();
+        require(spawn.varint() == protocol::ContentTables::for_protocol(h.bundle.protocol)->entity_type("minecraft:zombie").value() &&
+                signals[1] == h.wire.level_event(2004, {0, 0, 3}, 0) && signals[2] == h.wire.entity_event(number, 20),
+                "the client saw the zombie, smoke and birth event");
+        h.dig(cage, 30);
+        require(!h.engine->block_entity(level, cage).value() && h.inventory().slots[36].damage == 1,
+                "the cage is gone and the tool wore");
+    });
+}
 } // namespace
 } // namespace circuit::test::avatar
