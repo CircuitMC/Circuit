@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar.hpp"
 #include "sessions.hpp"
+#include "../server/instrument_argument.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/contracts/instrument.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -33,9 +34,9 @@ std::optional<ItemCooldown> ItemCooldown::for_use(const ItemStack& stack) {
         return ItemCooldown{custom->group.empty() ? item_key(stack) : std::move(custom->group),
                             ticks >= static_cast<float>(INT32_MAX) ? INT32_MAX : static_cast<std::int32_t>(ticks)};
     }
-    using namespace gameplay::items;
-    if ((stack.item == ender_pearl || stack.item == chorus_fruit) && !contracts::removes_use_cooldown(stack.components))
-        return ItemCooldown{item_key(stack), 20};
+    const auto seconds = server::instrument_argument::cooldown_seconds(stack.item);
+    if (seconds > 0 && !contracts::removes_use_cooldown(stack.components))
+        return ItemCooldown{item_key(stack), static_cast<std::int32_t>(seconds * 20.f)};
     return {};
 }
 

@@ -11,6 +11,7 @@
 #include "block_ray.hpp"
 #include "fishing.hpp"
 #include "splash_contact.hpp"
+#include "arrow_clock.hpp"
 #include "arrow_target.hpp"
 #include "projectile_contact.hpp"
 #include "firework.hpp"
@@ -434,18 +435,10 @@ void step_arrow(RuleContext& ctx, EntityId id, Entity& e) {
         }
         // The potion ages only while embedded and continuously loaded.
         // Life survives a reload. Loaded age can also include flight.
-        if (shot && (shot->projectile.item == items::tipped_arrow || shot->projectile.item == items::arrow) &&
-            std::min<std::uint32_t>(e.arrow().life, e.tick_count) == potion_lifetime) {
-            const auto* data = ctx.data();
-            if (data && data->arrow_effects_of) {
-                const auto result = data->arrow_effects_of(shot->effect_item());
-                // Water or a custom tint alone also fades. A bare tipped
-                // item and a completely empty potion patch do not.
-                if (result && result->color.has_value()) {
-                    ctx.record(TraceKind::arrow_faded, contracts::block_of(e.position), id.value);
-                    e.fade_arrow();
-                }
-            }
+        if (shot && std::min<std::uint32_t>(e.arrow().life, e.tick_count) == potion_lifetime &&
+            arrow_has_color(*shot, ctx.data())) {
+            ctx.record(TraceKind::arrow_faded, contracts::block_of(e.position), id.value);
+            e.fade_arrow();
         }
         return;
     }

@@ -14,13 +14,10 @@ bool accepts(std::string_view key) {
     return key == "instrument" || key == "use_cooldown" || key == "jukebox_playable";
 }
 
-namespace {
 float cooldown_seconds(std::uint16_t item) {
     if (item == items::ender_pearl || item == items::chorus_fruit) return 1.f;
     return item == items::wind_charge ? 0.5f : 0.f;
 }
-
-} // namespace
 
 bool matches_cooldown(std::uint16_t item, std::span<const std::byte> bytes) {
     const auto parsed = contracts::use_cooldown_value(bytes);

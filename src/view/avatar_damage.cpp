@@ -403,9 +403,9 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
     const bool fireworks = harm == Harm::fireworks;
     const bool trident = harm == Harm::trident;
     using gameplay::EntityKind;
-    const bool mob_arrow = harm == Harm::arrow && (source_kind == EntityKind::skeleton || source_kind == EntityKind::stray ||
-                                                    source_kind == EntityKind::bogged || source_kind == EntityKind::arrow ||
-                                                    source_kind == EntityKind::pillager || source_kind == EntityKind::illusioner);
+    // Arrow feedback already resolved the archer's UUID and species.
+    // A mob arrow with a missing shooter names the projectile itself.
+    const bool mob_arrow = harm == Harm::arrow && source_kind && (source || *source_kind == EntityKind::arrow);
     if (!named && (harm == Harm::mob_attack || harm == Harm::sonic_boom || harm == Harm::guardian_ray ||
         (harm == Harm::thorns && !attacker && source_kind) || creeper || ((splash || fireworks || trident || mob_arrow || ball) && !attacker))) {
         const auto name_id = source_kind == gameplay::EntityKind::trident ? "trident" :
@@ -477,7 +477,7 @@ void Sessions::avatar_death(const Player& p, Harm harm, bool fell, const Player*
             source_kind == EntityKind::zombified_piglin ? "zombified_piglin" :
             source_kind == gameplay::EntityKind::drowned ? "drowned" :
             source_kind == gameplay::EntityKind::zombie ? "zombie" : "endermite";
-        const auto type = (ball || owned_fang) && source_kind ? std::string(gameplay::entity_kind_name(*source_kind)) :
+        const auto type = (ball || owned_fang || mob_arrow) && source_kind ? std::string(gameplay::entity_kind_name(*source_kind)) :
                                               std::string("minecraft:") + name_id;
         const auto translation = std::string("entity.minecraft.") + type.substr(10);
         auto mob = Tag::compound();
