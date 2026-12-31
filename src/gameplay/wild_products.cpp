@@ -5,6 +5,7 @@
 #include "criteria.hpp"
 #include "leash.hpp"
 #include "item_wear.hpp"
+#include "mob_reward.hpp"
 #include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
@@ -101,6 +102,7 @@ std::optional<Plan> products(RuleContext& ctx, const PlayerUseAnimal& c, const E
     auto& p = next.mob().edit_equipped().profile;
     auto pos = actor.position;
     std::optional<Entity> cow;
+    std::optional<mob_loot::Reward> mushrooms;
     TraceKind cue{};
     int variant{}, wear{}, count{};
     ItemStack product{}, drop{};
@@ -129,8 +131,14 @@ std::optional<Plan> products(RuleContext& ctx, const PlayerUseAnimal& c, const E
                 cue = TraceKind::mooshroom_shear;
                 wear = 1;
                 pos.y += 1.4f;
-                drop = {m.brown ? items::brown_mushroom : items::red_mushroom, 1};
-                count = 5;
+                if (const auto* table = mob_loot::reward_table(ctx, "minecraft:shearing/mooshroom")) {
+                    mushrooms = mob_loot::reward(ctx, actor, *table, &held);
+                    if (!mushrooms) return std::unexpected(ErrorCode::not_usable);
+                    count = static_cast<int>(mushrooms->drops.stacks.size());
+                } else {
+                    drop = {m.brown ? items::brown_mushroom : items::red_mushroom, 1};
+                    count = 5;
+                }
             } else return {};
         } else return {};
     } else if (kind == EntityKind::armadillo) {
@@ -177,6 +185,7 @@ std::optional<Plan> products(RuleContext& ctx, const PlayerUseAnimal& c, const E
         const auto cell = block_of(next.position);
         if (!next.mob().silent) ctx.record(cue, cell, next.id.value, variant);
         if (cow) {
+            if (mushrooms) mushrooms->publish(ctx);
             leads::let_go(ctx, next);
             const auto id = ctx.spawn_entity(*cow);
             record_spawn(ctx, id, *cow);
@@ -186,7 +195,7 @@ std::optional<Plan> products(RuleContext& ctx, const PlayerUseAnimal& c, const E
         for (int i = 0; i < count; ++i) {
             const auto x = ctx.random_double() * .2 - .1;
             const auto z = ctx.random_double() * .2 - .1;
-            spawn_dropped(ctx, block_of(pos), pos, {x, .2, z}, drop, 10);
+            spawn_dropped(ctx, block_of(pos), pos, {x, .2, z}, mushrooms ? mushrooms->drops.stacks[i] : drop, 10);
         }
         auto& inventory = ctx.player(c.player);
         auto& hand = inventory.slots[slot];

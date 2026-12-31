@@ -36,45 +36,42 @@ std::optional<Shearing> plan_shearing(RuleContext& ctx, const Entity& e, const I
     // Other components can change loot or consume a different stream.
     for (const auto& added : tool.components.added()) if (added.type < 1 || added.type > 4) return {};
     for (const auto removed : tool.components.removed()) if (removed < 1 || removed > 4) return {};
-    if (bogged) {
-        if (!ctx.can_spawn_linked(2)) return {};
-        auto next = ctx.preview_random_sequence(bogged_sequence, bogged_hash);
-        if (!next) return {};
-        // Two independent rolls. Both drops may be the same mushroom.
-        std::array<std::uint16_t, 2> drops{};
-        for (auto& item : drops) item = next->next_int(2) ? items::red_mushroom : items::brown_mushroom;
-        return Shearing{e.id, e.position, e.own_random, *next, 2, drops};
+    static const std::string pumpkin{"minecraft:shearing/snow_golem"};
+    const auto& key = bogged ? bogged_sequence : snow ? pumpkin : sequence;
+    mob_loot::Reward reward;
+    if (const auto* table = mob_loot::reward_table(ctx, key)) {
+        auto preview = mob_loot::reward(ctx, e, *table, &tool);
+        if (!preview) return {};
+        reward = std::move(*preview);
+    } else if (snow) {
+        reward.drops.stacks.push_back({items::carved_pumpkin, 1});
+    } else {
+        auto& drops = reward.drops;
+        drops.key = key;
+        drops.hash = bogged ? bogged_hash : hash;
+        const auto state = ctx.preview_random_sequence(key, drops.hash);
+        if (!state) return {};
+        drops.next = *state;
+        if (bogged) {
+            for (int i = 0; i < 2; ++i)
+                drops.stacks.push_back({drops.next.next_int(2) ? items::red_mushroom : items::brown_mushroom, 1});
+        } else {
+            const auto fleece = wool::items_by_color.at(e.animal().wool_color);
+            drops.stacks.assign(1 + drops.next.next_int(3), ItemStack{fleece, 1});
+        }
     }
-    // Both shearing tables contain a single unconditional carved
-    // pumpkin, independent of doMobLoot. There is no count draw.
-    if (snow) {
-        if (!ctx.can_spawn_linked(1)) return {};
-        return Shearing{e.id, e.position, e.own_random, {}, 1};
-    }
-    auto next = ctx.preview_random_sequence(sequence, hash);
-    if (!next) return {};
-    const auto wool = 1u + static_cast<unsigned>(next->next_int(3));
-    if (!ctx.can_spawn_linked(wool)) return {};
-    return Shearing{e.id, e.position, e.own_random, *next, wool};
+    if (!reward.drops.stacks.empty() && !ctx.can_spawn_linked(reward.drops.stacks.size())) return {};
+    return Shearing{e.id, e.position, e.own_random, std::move(reward)};
 }
 
 void shear(RuleContext& ctx, const Shearing& cut, contracts::PlayerKey actor) {
     auto* target = ctx.entity(cut.target);
     const bool bogged = target->kind == EntityKind::bogged;
     const bool snow = target->kind == EntityKind::snow_golem;
-    std::uint16_t fleece{};
-    if (snow) {
-        std::get<contracts::SnowGolemData>(target->mob().edit_equipped().profile.data).pumpkin = false;
-        fleece = items::carved_pumpkin;
-    } else if (bogged) {
-        target->skeleton().sheared = true;
-        ctx.random_sequence(bogged_sequence, bogged_hash) = cut.next;
-    } else {
-        auto& coat = target->animal();
-        fleece = wool::items_by_color.at(coat.wool_color);
-        coat.sheared = true;
-        ctx.random_sequence(sequence, hash) = cut.next;
-    }
+    if (snow) std::get<contracts::SnowGolemData>(target->mob().edit_equipped().profile.data).pumpkin = false;
+    else if (bogged) target->skeleton().sheared = true;
+    else target->animal().sheared = true;
+    cut.reward.publish(ctx);
     ctx.record(snow ? contracts::TraceKind::snow_golem_sheared :
                bogged ? contracts::TraceKind::bogged_sheared : contracts::TraceKind::sheep_sheared,
                contracts::block_of(cut.feet), cut.target.value, actor.hi, actor.lo);
@@ -86,10 +83,10 @@ void shear(RuleContext& ctx, const Shearing& cut, contracts::PlayerKey actor) {
         const double a = launch.next_double();
         return (a - launch.next_double()) * 0.2;
     };
-    for (unsigned i = 0; i < cut.count; ++i) {
+    for (const auto& stack : cut.reward.drops.stacks) {
         Entity drop;
         drop.position = {cut.feet.x, cut.feet.y + height, cut.feet.z};
-        drop.item().stack = {bogged ? cut.mushrooms[i] : fleece, 1};
+        drop.item().stack = stack;
         drop.item().pickup_delay = 10;
         drop.item().fire = ctx.bundle().schema.content_release == "1.21.4" ? -1 : 0;
         drop.item().rotation.yaw = launch.next_float() * 360.0f;

@@ -39,6 +39,7 @@ struct Scene {
         oracle->advance(batch);
         auto state = strict->dump();
         require(strict->trace() == oracle->trace() && strict->changes() == oracle->changes() &&
+                strict->events() == oracle->events() && strict->persistence() == oracle->persistence() &&
                 state == oracle->dump(), "event loot, draws and changes agree each tick");
         return state;
     }
@@ -231,6 +232,109 @@ CIRCUIT_TEST("event loot keeps the recorded creature pools and follows nested an
         require(streams.size() == 2 && std::ranges::find(streams, std::pair{table.sequence(), next}) != streams.end(),
                 "one shared sequence across species, no speculative species draws");
     });
+}
+
+WorldDump shear(const VersionBundle& b, const std::shared_ptr<const GameData>& game, EntityKind kind) {
+    Scene scene(b, game);
+    auto state = scene.step({SetDifficulty{2}, SetDayTime{18000}, SetGameRule{"doMobLoot", 0},
+                             SetPlayerSlot{alex, 36, {items::shears, 1}}});
+    auto& animal = species::put(state, kind, {8.5, 32., 6.5}, 4411, true);
+    if (kind == EntityKind::sheep) {
+        const auto& table = *game->reward_tables.at("minecraft:shearing/sheep");
+        state.level(DimensionId::overworld).sequences.emplace_back(table.sequence(), RandomSequence::create(0, table.sequence_hash(), {}));
+    }
+    if (kind == EntityKind::bogged)
+        state.level(DimensionId::overworld).sequences.emplace_back("minecraft:shearing/bogged",
+            RandomSequence::create(0, {}, {114, false, false}));
+    if (kind == EntityKind::mooshroom) wildlife::as<wildlife::Mooshroom>(animal.mob().edit_equipped().profile).brown = true;
+    const PlayerUseAnimal use{alex, animal.id, 0, true};
+    scene.open(state);
+    auto after = scene.step({use});
+    require(after.players.front().slots[36].damage == 1, std::format("one cut of {}", entity_kind_name(kind)));
+    return after;
+}
+
+CIRCUIT_TEST("event loot shears through the parent sequence and the current variant subtable") {
+    DensityPack pack;
+    pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")}};
+    pack.save();
+    releases(pack, [](const VersionBundle& b, const server::ServerData& data) {
+        using enum EntityKind;
+        const auto fleece = shear(b, data.game, sheep);
+        require(count_items(fleece, items::white_wool) == 2 && fleece.overworld().entities.size() == 3 &&
+                fleece.overworld().sequences.size() == 1, "two separate drops at the first recorded cut");
+        const auto fungi = shear(b, data.game, bogged);
+        auto next = fungi.overworld().sequences.at(0).second;
+        require(count_items(fungi, items::red_mushroom) == 1 && count_items(fungi, items::brown_mushroom) == 1 &&
+                next.next_int(1000000) == 941680, "the two recorded bogged rolls");
+        const auto brown = shear(b, data.game, mooshroom);
+        require(count_items(brown, items::brown_mushroom) == 5 && brown.overworld().entities.size() == 6,
+                "five mushrooms and the converted cow");
+        require(count_items(shear(b, data.game, snow_golem), items::carved_pumpkin) == 1, "one pumpkin");
+    });
+    for (const auto* name : {"sheep/white", "mooshroom/brown", "bogged", "snow_golem"})
+        pack.files[std::string("data/minecraft/loot_table/shearing/") + name + ".json"] =
+            R"({"pools":[{"rolls":1,"entries":[{"type":"item","name":"emerald"}]}]})";
+    pack.save();
+    releases(pack, [](const VersionBundle& b, const server::ServerData& data) {
+        for (auto kind : {EntityKind::sheep, EntityKind::mooshroom, EntityKind::bogged, EntityKind::snow_golem})
+            require(count_items(shear(b, data.game, kind), items::emerald) == 1, "pack shearing replacement");
+    });
+}
+
+CIRCUIT_TEST("event loot rolls piglin barter at expiry and a sniffer gift at seed release") {
+    DensityPack pack;
+    pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")}};
+    for (const bool custom : {false, true}) {
+        if (custom)
+            for (const auto* name : {"piglin_bartering", "sniffer_digging"})
+                pack.files[std::string("data/minecraft/loot_table/gameplay/") + name + ".json"] =
+                    R"({"random_sequence":"lab:gift","pools":[{"rolls":1,"entries":[{"type":"item","name":"emerald"},
+                        {"type":"item","name":"diamond"}]}]})";
+        pack.save();
+        releases(pack, [&](const VersionBundle& b, const server::ServerData& data) {
+            for (const bool barter : {true, false}) {
+                Scene scene(b, data.game);
+                auto state = scene.step({SetDifficulty{2}, SetDayTime{18000}, SetGameRule{"doMobLoot", 0},
+                    SetGameRule{"mobGriefing", 0}, place({4, 31, 6}, blocks::stone()), place({6, 31, 6}, registry_block("dirt"))});
+                auto& actor = species::put(state, barter ? EntityKind::piglin : EntityKind::sniffer, {4.5, 32., 6.5});
+                actor.on_ground = true;
+                auto& gear = actor.mob().edit_equipped();
+                if (barter) {
+                    gear.profile.gear[1] = {items::gold_ingot, 1};
+                    gear.profile.drop[1] = 2.f;
+                    gear.admire = 1;
+                } else {
+                    auto& brain = wildlife::as<wildlife::Sniffer>(gear.profile);
+                    brain.goal = {6, 31, 6};
+                    brain.state = wildlife::Sniffer::digging;
+                    brain.remaining = 50;
+                    brain.drop_at = brain.release = 1;
+                }
+                const std::string key = custom ? "lab:gift" : barter ? "minecraft:gameplay/piglin_bartering" :
+                                                                       "minecraft:gameplay/sniffer_digging";
+                RandomSequence next{0, 4608};
+                state.level(DimensionId::overworld).sequences.emplace_back(key, next);
+                scene.open(state);
+                const auto result = scene.step({});
+                if (custom) {
+                    const auto expected = next.next_int(2) ? items::diamond : items::emerald;
+                    require(count_items(result, expected) == 1, "pack gift");
+                } else if (barter) {
+                    (void)next.next_int(b.protocol == 769 ? 459 : 469);
+                    const auto expected = b.protocol == 769 ? ItemStack{items::string, static_cast<std::uint8_t>(3 + next.next_int(7))}
+                                                            : ItemStack{items::dried_ghast, 1};
+                    require(dropped(result, expected.item) == expected, "release-specific barter");
+                } else {
+                    const auto expected = next.next_int(2) ? items::pitcher_pod : items::torchflower_seeds;
+                    require(count_items(result, expected) == 1, "sniffer gift");
+                }
+                const auto& streams = result.overworld().sequences;
+                require(streams.size() == 1 && streams.front() == std::pair{key, next}, "one gift stream");
+                if (barter) require(result.overworld().entities.front().mob().equipped().profile.gear[1].empty(), "ingot spent");
+            }
+        });
+    }
 }
 } // namespace
 } // namespace circuit::test

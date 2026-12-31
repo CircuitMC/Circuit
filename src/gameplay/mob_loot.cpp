@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include "mob_loot.hpp"
+#include "mob_reward.hpp"
 #include "item_wear.hpp"
 #include "patrol_captain.hpp"
 #include <circuit/gameplay/game_data.hpp>
@@ -43,12 +43,18 @@ RewardEntity subject(const Entity& body, const GameData* data, std::string_view 
         e.burning = body.hostile_mob().activity.arrow_fire > 0;
         if (body.slime_family()) e.size = body.mob().slime.size;
         if (equipped_kind(body.kind)) e.baby = body.mob().equipped().profile.young();
+        if (body.kind == EntityKind::mooshroom)
+            e.variant = contracts::wildlife::as<contracts::wildlife::Mooshroom>(body.mob().equipped().profile).brown ? "brown" : "red";
         e.captain = drops_omen(body, data);
     } else {
         e.burning = body.animal().timers.arrow_fire > 0;
         if (body.kind == EntityKind::sheep) {
             e.sheared = body.animal().sheared;
             e.color = dyes.at(body.animal().wool_color);
+        }
+        if (body.kind == EntityKind::chicken) {
+            const auto variant = body.animal().variant;
+            e.variant = variant == ChickenVariant::cold ? "cold" : variant == ChickenVariant::warm ? "warm" : "temperate";
         }
     }
     return e;
@@ -124,6 +130,57 @@ Rolled roll(RuleContext& ctx, const Entity& body, const Kill& kill, Cursors* cur
 
 void commit(RuleContext& ctx, const Rolled& rolled) {
     if (!rolled.key.empty()) ctx.random_sequence(rolled.key, rolled.hash) = rolled.next;
+}
+
+const RewardTable* reward_table(const RuleContext& ctx, std::string_view name) {
+    const auto* data = ctx.data();
+    if (!data) return nullptr;
+    const auto it = data->reward_tables.find(name);
+    return it != data->reward_tables.end() ? it->second.get() : nullptr;
+}
+
+std::optional<Reward> reward(RuleContext& ctx, const Entity& body, const RewardTable& table,
+                             const contracts::ItemStack* tool) {
+    const auto holder = body.uuid.text();
+    const auto sky = ctx.sky();
+    RewardContext env;
+    env.subject = subject(body, ctx.data(), holder);
+    env.tool = tool;
+    env.position = contracts::block_of(body.position);
+    env.biome = ctx.biome_at(*env.position);
+    env.dimension = ctx.dimension();
+    env.day_time = sky.day_time;
+    env.raining = sky.raining;
+    env.thundering = sky.thundering;
+    RewardRandom random;
+    if (!table.sequence().empty()) {
+        random.named = ctx.preview_random_sequence(table.sequence(), table.sequence_hash());
+        if (!random.named) return {};
+    } else random.level = ctx.preview_level_random();
+    auto stacks = table.roll(*ctx.data(), random, env);
+    if (!stacks) return {};
+    Reward out;
+    for (auto& stack : *stacks) {
+        if (stack.empty()) continue;
+        if (!item_wear::fits(stack, ctx.bundle().protocol)) return {};
+        // Sheep and mooshrooms release one entity for each unit.
+        const bool split = tool && (body.kind == EntityKind::sheep || body.kind == EntityKind::mooshroom);
+        const auto n = split ? stack.count : 1;
+        if (out.drops.stacks.size() + n > 1024) return {};
+        if (split) stack.count = 1;
+        out.drops.stacks.insert(out.drops.stacks.end(), n, stack);
+    }
+    if (random.named) {
+        out.drops.key = table.sequence();
+        out.drops.hash = table.sequence_hash();
+        out.drops.next = *random.named;
+    } else if (random.level.draws() != ctx.preview_level_random().draws()) out.level = random.level;
+    return out;
+}
+
+void Reward::publish(RuleContext& ctx) const {
+    commit(ctx, drops);
+    if (level) ctx.random_draws([&](LevelRandom& current) { current = *level; return true; });
 }
 
 namespace {
