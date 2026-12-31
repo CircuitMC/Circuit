@@ -3526,7 +3526,7 @@ bool Entity::valid_animal_effect_profile(const AnimalEffectProfile& profile) con
                              !profile.valid(animal_effects()) || (profile.expired_poison && tick_count))) return false;
     if (!profile.high_hit) return !std::signbit(profile.high_hit);
     const auto limit = mite ? 8.f : static_cast<float>(AnimalInjury::maximum(kind));
-    if (!(profile.high_hit > limit && profile.high_hit <= 2147483648.f)) return false;
+    if (!(profile.high_hit > limit && profile.high_hit <= AnimalEffectProfile::maximum_hit)) return false;
     if (mite) return endermite().health && endermite().hurt_time && endermite().activity.last_hit == limit;
     return animal_health() && animal().injury.hurt_time && animal_last_hit() == limit;
 }

@@ -166,4 +166,23 @@ CIRCUIT_TEST("the raw amount of a resisted wound expires before a new wound in t
         scene.save(state);
     }
 }
+
+CIRCUIT_TEST("a fully resisted command wound must fit the saved raw amount") {
+    for (const auto game : games) for (const auto kind : {EntityKind::cow, EntityKind::endermite}) {
+        Scene scene(game);
+        auto state = scene.with_player();
+        auto& body = put(state, kind, {56.5, 64., 10.}, 42, true);
+        const auto id = body.id;
+        require(body.set_splash_effects({{effects::id("resistance").value(), {{4, 200}}}}), "complete Resistance");
+        scene.save(state);
+        state = scene.step({harm(body, 4294967296.f)});
+        const auto* now = entity_in(state, id);
+        require(now && !now->animal_attacker().present() && !now->animal_effect_profile().high_hit &&
+                of_kind(scene.strict->events(), TraceKind::command_wound).empty(), "refuse before credit or feedback");
+        state = scene.step({harm(*now, 2147483648.f)});
+        now = entity_in(state, id);
+        require(now && now->animal_effect_profile().high_hit == 2147483648.f, "the largest storable hit still lands");
+        scene.save(state);
+    }
+}
 } // namespace
