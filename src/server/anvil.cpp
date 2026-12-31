@@ -2013,6 +2013,9 @@ public:
     std::expected<BlockEntity, std::string> contents(Tag saved, BlockState state) {
         const BlockPos pos{};
         for (const auto* key : {"x", "y", "z"}) saved.set(key, Tag::int_(0));
+        // Structure templates omit the chunk's packing flag. The cage
+        // reader compares the full chunk record, including that flag.
+        if (gameplay::is_passive_spawner(state) && !saved.find("keepPacked")) saved.set("keepPacked", Tag::byte(0));
         result_.state.level(dimension_).blocks.push_back({pos, state.raw()});
         if (auto ok = read_block_entity(contracts::chunk_of(pos), saved, "structure"); !ok) return std::unexpected(ok.error());
         if (!report().unsupported.empty()) return std::unexpected("unsupported " + report().unsupported.begin()->first);

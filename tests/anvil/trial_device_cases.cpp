@@ -44,6 +44,22 @@ CIRCUIT_TEST("ordinary spawner light limits keep the recorded scalar and release
     }
 }
 
+CIRCUIT_TEST("a structure template round trips a configured spawner without the chunk packing flag") {
+    const auto block = registry_block("spawner");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        BlockEntity cage;
+        cage.kind = BlockType::other;
+        cage.spawner.emplace(SpawnerMob::breeze);
+        cage.spawner->delay = 37;
+        auto tag = anvil::write_block_data(bundle, {}, block, cage).value();
+        require(!tag.find("keepPacked") && !tag.find("x"), "template omits chunk fields");
+        require(anvil::read_block_data(bundle, {}, block, tag) == cage, "species and delay survive placement");
+        tag.set("keepPacked", Tag::byte(1));
+        require(!anvil::read_block_data(bundle, {}, block, tag), "an explicit packed record stays unsupported");
+    }
+}
+
 CIRCUIT_TEST("substitution keeps the trial when an inline ominous choice carries individual gear") {
     const auto block = registry_block("trial_spawner");
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
