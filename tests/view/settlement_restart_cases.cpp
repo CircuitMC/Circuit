@@ -2,6 +2,9 @@
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
+#include <circuit/gameplay/effects.hpp>
+#include <circuit/gameplay/item_ids.hpp>
+#include <cstdlib>
 #include <circuit/runtime/strict.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <algorithm>
@@ -165,6 +168,136 @@ CIRCUIT_TEST("villagers resume panic after the threat leaves") {
         require(!h.strict->entity(level, {2}) && h.mind().panic, "the resident still remembers the danger");
         for (int i = 0; i < 25 && h.mind().panic; ++i) h.tick();
         require(!h.mind().panic, "the wait ended across restarts");
+    }
+}
+constexpr PlayerKey customer{25, 12};
+
+bool long_waits() {
+    const auto* mode = std::getenv("CIRCUIT_BEHAVIOR");
+    return mode && std::string_view(mode) == "all";
+}
+
+CIRCUIT_TEST("villagers resume with a golem about to forget an absent player") {
+    for (const auto* version : versions) {
+        Village h(version);
+        h.tick({SpawnGroundMob{.species = GroundSpecies::iron_golem, .position = {7.5,64.,8.5}, .health = 100.f}});
+        auto angry = h.strict->dump();
+        auto& guard = angry.level(level).entities.front().mob();
+        guard.angry_at = customer;
+        guard.anger_time = 2;
+        h.open(angry);
+        h.tick();
+        const auto last = h.strict->entity(level, {1});
+        require(last->mob().anger_time == 1 && last->mob().angry_at == customer, "one turn of anger remains");
+        h.tick();
+        const auto calm = h.strict->entity(level, {1});
+        require(!calm->mob().anger_time && calm->mob().angry_at == PlayerKey{}, "the golem forgot its target");
+        h.tick();
+    }
+}
+
+
+CIRCUIT_TEST("villagers resume a discounted sale, promotion and both restocks") {
+    using Action = PlayerMerchant::Action;
+    for (const auto* version : versions) {
+        Village h(version);
+        constexpr BlockPos desk{7,64,9};
+        SpawnResident seller{.position = {7.5,64.,8.5}};
+        seller.history.work = VillageSite{level, desk};
+        seller.history.last_work = 60;
+        seller.profile.data.job = Profession::farmer;
+        seller.profile.offers.push_back({{items::wheat,20}, {}, {items::emerald,1}, 0,16,10,0,0,.05f,false});
+        h.tick({place(desk, blocks::composter()), seller, PlayerPresence{customer,{7.5,64.,6.5}}, PlayerMode{customer,0}});
+        h.tick({SetPlayerSlot{customer, hotbar_first, {items::wheat,14}},
+                PlayerEffect{customer, effects::id("hero_of_the_village").value(), 0, -1}});
+        h.tick({PlayerVisit{customer,{1},0}});
+        h.tick({PlayerMerchant{customer,{1},Action::select}});
+        const auto paid = h.strict->player(customer)->merchant.read();
+        require(paid.hero == 1 && paid.payment[0] == ItemStack{items::wheat,14}, "the hero paid the quoted price");
+        h.tick({PlayerMerchant{customer,{1},Action::click,0,0,1,2}});
+        require(h.mind().promotion && h.mind().profile.offers[0].uses == 1 && h.mind().profile.data.xp == 10,
+                "the transaction queued a promotion");
+        h.tick({PlayerMerchant{customer,{1},Action::close}});
+        for (int i = 0; i < 150 && (!h.mind().restocks || h.mind().promotion); ++i) h.tick();
+        const auto first = h.mind();
+        require(first.profile.data.level == 2 && first.profile.offers.size() > 1 && first.restocks == 1 &&
+                !first.profile.offers[0].uses && first.profile.offers[0].demand == -14, "more offers and the first refill");
+        auto later = h.strict->dump();
+        if (!long_waits()) later.time = static_cast<Tick>(first.restock + 2398);
+        later.level(level).entities.front().edit_resident().profile.offers.front().uses = 16;
+        h.open(later);
+        h.tick();
+        require(h.mind().restocks == 1 && h.mind().profile.offers[0].uses == 16, "the second visit is still too early");
+        for (int i = 0; i < 2830 && h.mind().restocks != 2; ++i) h.tick();
+        require(h.mind().restocks == 2 && !h.mind().profile.offers[0].uses && h.mind().profile.offers[0].demand == 2,
+                "the second refill used the saved demand");
+        h.tick({place(desk, blocks::air())});
+        require(!h.mind().work && h.mind().profile.data.job == Profession::farmer, "experience kept the profession");
+    }
+}
+
+CIRCUIT_TEST("villagers resume courtship and give the spare bed to the child") {
+    for (const auto* version : versions) {
+        Village h(version);
+        std::vector<CommandBody> build;
+        for (int z : {5,8,11}) bed(build, {11,64,z});
+        SpawnResident first{.position = {6.5,64.,8.5}}, second{.position = {8.5,64.,8.5}};
+        first.history.home = VillageSite{level,{11,64,5}};
+        second.history.home = VillageSite{level,{11,64,11}};
+        first.history.inventory = {{items::bread,3}};
+        second.food = 12;
+        build.push_back(first);
+        build.push_back(second);
+        h.tick(std::move(build));
+        for (int i = 0; i < 50 && !h.mind().breeding; ++i) h.tick();
+        require(h.mind().mate == EntityId{2} && h.mind(2).mate == EntityId{1}, "each parent remembers the other");
+        for (int i = 0; i < 520 && !h.strict->entity(level, {3}); ++i) h.tick();
+        require(h.mind(3).age < 0 && h.mind(3).home == VillageSite{level,{11,64,8}} &&
+                h.mind().age > 5900 && h.mind(2).age > 5900 && h.mind().inventory.empty() && !h.mind(2).food,
+                "a single birth paid for by both parents");
+        h.tick();
+    }
+}
+
+CIRCUIT_TEST("villagers resume infection, the golden apple and the cure") {
+    for (const auto* version : versions) {
+        Village h(version);
+        SpawnResident patient{.position = {7.5,64.,8.5}, .health = 1.f, .no_ai = true, .persistent = true};
+        patient.profile.data = {VillagerType::taiga, Profession::cleric, 2, 41};
+        patient.profile.offers.push_back({{items::emerald,2}, {}, {items::bread,1}});
+        patient.history.gossips.push_back({{1,9}, GossipType::trading, 4});
+        patient.tags = {"t1","t2"};
+        h.tick({SetDifficulty{3}, SetDayTime{18000}, patient, SpawnZombie{.position = {8.7,64.,8.5}, .persistent = true}});
+        for (int i = 0; i < 20 && h.strict->entity(level, {1}); ++i) h.tick();
+        const auto attacker = h.strict->entity(level, {2})->uuid;
+        auto remembered = patient.history.gossips;
+        remembered.push_back({{attacker.high, attacker.low}, GossipType::minor_negative, 25});
+        const auto infected = h.strict->entity(level, {3}).value();
+        require(infected.kind == EntityKind::zombie_villager && infected.resident().profile == patient.profile &&
+                infected.resident().gossips == remembered, "the zombie kept the trades and remembers the attacker");
+        h.tick({RemoveEntity{{2}}, PlayerPresence{customer,{7.5,64.,6.5}}, PlayerMode{customer,0},
+                SetPlayerSlot{customer, hotbar_first, {items::golden_apple,1}}});
+        auto weak = h.strict->dump();
+        require(weak.level(level).entities.front().set_splash_effects({{effects::id("weakness").value(), {{0,200}}}}),
+                "prepare Weakness");
+        h.open(weak);
+        h.tick({PlayerVisit{customer,infected.id,0}});
+        require(h.mind(3).curing > 0 && h.mind(3).healer == customer && h.strict->player(customer)->slots[hotbar_first].empty(),
+                "the apple started the cure");
+        h.tick();
+        if (!long_waits()) {
+            auto ending = h.strict->dump();
+            ending.level(level).entities.front().edit_resident().curing = 5;
+            h.open(ending);
+        }
+        for (int i = 0; i < 6000 && h.strict->entity(level, {3}); ++i) h.tick();
+        const auto healed = h.strict->entity(level, {4}).value();
+        remembered.push_back({customer, GossipType::minor_positive, 25});
+        remembered.push_back({customer, GossipType::major_positive, 20});
+        require(healed.kind == EntityKind::villager && healed.resident().profile == patient.profile &&
+                healed.resident().gossips == remembered && healed.mob().tags == EntityTags::make(patient.tags).value(),
+                "the replacement kept the old memories and the healer's reputation");
+        h.tick();
     }
 }
 } // namespace
