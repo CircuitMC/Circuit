@@ -878,6 +878,37 @@ CIRCUIT_TEST("creeper landing counts the current release's final step and reserv
     }
 }
 
+CIRCUIT_TEST("gliding lowers the target of a creeper blast and clears an overhead cloud and wind charge") {
+    for (auto game : games) {
+        Field f(game);
+        auto start = f.step({PlayerPresence{player, feet}, PlayerMode{player, 0}, SetPlayerSlot{player, 6, {items::elytra, 1}}});
+        auto& avatar = *start.players.front().avatar;
+        avatar.on_ground = false;
+        avatar.clear_motion();
+        f.open(start);
+        auto flying = f.step({PlayerGlide{player}});
+        require(flying.players.front().avatar->glide.has_value(), "in flight before the blast");
+        place_cloud(flying, {{0, {{0, 400}}}}).position.y += 1.;
+        auto& shot = Field::add(flying, {54.5, 65.4, 8.5});
+        shot.set_kind(EntityKind::wind_charge);
+        shot.velocity.x = 2.2;
+        auto& c = Field::add(flying, {56.5, 64., 10.}).creeper();
+        c.ignited = true;
+        c.fuse = c.explosion_radius = 1;
+        f.open(flying);
+        const auto after = f.step();
+        const auto& bodies = after.overworld().entities;
+        require(bodies.front().area_cloud().victims.empty() &&
+                std::ranges::count(bodies, EntityKind::wind_charge, &Entity::kind) == 1, "both clear the low body");
+        const auto log = f.strict->events();
+        const auto push = std::ranges::find(log, TraceKind::player_blast, &TraceRecord::kind);
+        require(push != log.end() && log.end() - push >= 2 && push[1].kind == TraceKind::player_impulse &&
+                bits_double(push[1].c) < 0. &&
+                std::abs(bits_double(push[1].b) / -bits_double(push[1].c) - .4f / 1.5) < 1.e-10,
+                "the radial push points at the gliding player's eyes");
+    }
+}
+
 CIRCUIT_TEST("creeper blast scales raw damage before armor and preserves shield and radius boundary impulses") {
     for (auto game : games) {
         Field field(game);

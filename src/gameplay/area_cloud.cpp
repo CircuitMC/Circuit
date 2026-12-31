@@ -4,6 +4,7 @@
 #include "cow_breeding.hpp"
 #include "internal.hpp"
 #include "splash.hpp"
+#include <circuit/gameplay/player.hpp>
 #include <algorithm>
 #include <stdexcept>
 #include <tuple>
@@ -49,7 +50,7 @@ std::vector<Contact> contacts(RuleContext& ctx, const Entity& cloud) {
         if (a.living.dead || a.game_mode == 3 || a.awaiting_credits || a.dimension != ctx.dimension() ||
             a.position != p.position) continue;
         const auto pose = ctx.player_pose(p.player);
-        const auto height = a.sleeping_at ? .2f : pose == 3 ? .6f : pose == 5 ? 1.5f : 1.8f;
+        const auto height = a.sleeping_at ? .2f : static_cast<float>(player::body({}, pose).max_y);
         if (intersects(physics::box_at(p.position, .6f, height)))
             result.push_back({{p.player.hi, p.player.lo, 0, true}, p.position});
     }

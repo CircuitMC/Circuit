@@ -176,7 +176,7 @@ std::optional<ArrowPlayerHit> first_arrow_player(RuleContext& ctx, const Entity&
         if (!inv || !inv->avatar || !targetable(ctx, *inv->avatar, p)) continue;
         const auto pose = ctx.player_pose(p.player);
         const auto width = inv->avatar->sleeping_at ? 0.2f : 0.6f;
-        const auto height = inv->avatar->sleeping_at ? 0.2f : pose == 3 ? 0.6f : pose == 5 ? 1.5f : 1.8f;
+        const auto height = inv->avatar->sleeping_at ? 0.2f : static_cast<float>(player::body({}, pose).max_y);
         const auto fraction = arrow_intersection(arrow, physics::box_at(p.position, width, height), margin);
         if (fraction && *fraction < limit) {
             limit = *fraction;
