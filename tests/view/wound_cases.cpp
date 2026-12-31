@@ -95,4 +95,31 @@ CIRCUIT_TEST("a refused command wound has no source, push or player credit") {
         scene.save(state);
     }
 }
+
+CIRCUIT_TEST("a stronger command wound takes over a zero point window without another push") {
+    for (const auto game : games) for (const auto kind : {EntityKind::cow, EntityKind::endermite,
+                                                         EntityKind::skeleton, EntityKind::skeleton_horse}) {
+        Scene scene(game);
+        auto state = scene.with_player();
+        auto& body = put(state, kind, {56.5, 64., 10.}, 42, true);
+        const auto id = body.id;
+        if (kind == EntityKind::cow) body.animal().snow_contact = 6;
+        else if (kind == EntityKind::endermite) body.endermite().hurt_time = 6;
+        else if (kind == EntityKind::skeleton) body.undead().spawn_guard = 6;
+        else body.mob().spawn_guard = 6;
+        scene.save(state);
+        state = scene.step({harm(body, 2.f)});
+        const auto* now = entity_in(state, id);
+        require(now && now->velocity == Vec3{}, "no second knockback");
+        if (kind == EntityKind::cow)
+            require(now->animal_health() == 8 && now->animal().injury.hurt_time == 5, "the snowball window continues");
+        else if (kind == EntityKind::endermite)
+            require(now->endermite().health == 6 && now->endermite().hurt_time == 5, "zero does not block a stronger hit");
+        else if (kind == EntityKind::skeleton)
+            require(now->undead().spawn_guard == 5 && now->undead().activity.last_hit == 2, "protected archer");
+        else
+            require(now->mob().spawn_guard == 5 && now->mob().activity.last_hit == 2, "protected mount");
+        scene.save(state);
+    }
+}
 } // namespace

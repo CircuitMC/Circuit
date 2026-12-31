@@ -144,10 +144,10 @@ Planned hurt_user(RuleContext& ctx, const DamageAction& op, const PlayerInventor
 
 bool hurting(const Entity& body) {
     if (body.fish_family()) return body.fish().hurt_time;
-    if (body.undead_family()) return body.undead().hurt_time;
-    if (body.has_ground_body()) return body.hostile_mob().hurt_time;
+    if (body.undead_family()) return body.undead().protected_hit();
+    if (body.has_ground_body()) return body.hostile_mob().protected_hit();
     if (body.kind == EntityKind::endermite) return body.endermite().hurt_time;
-    return body.animal().injury.hurt_time;
+    return body.animal().snow_contact.value_or(body.animal().injury.hurt_time);
 }
 
 float health(const Entity& body) {

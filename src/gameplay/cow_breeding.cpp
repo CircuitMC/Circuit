@@ -2330,7 +2330,7 @@ bool vulnerable(RuleContext& ctx, const Entity& e, const NamedWound& wound, floa
     if (!mite && e.animal().snow_contact) return true;
     const auto window = mite ? e.endermite().hurt_time : e.animal().injury.hurt_time;
     const auto prior = window ? detail::prior_impact(e) : 0.f;
-    return !window || (prior && prior < amount);
+    return !window || ((mite || prior) && prior < amount);
 }
 
 void wound(RuleContext& ctx, EntityId id, const NamedWound& wound, float amount) {
