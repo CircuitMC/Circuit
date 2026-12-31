@@ -60,6 +60,23 @@ std::filesystem::path save_block(const column_fixture::Directory& dir, const Ver
     return path;
 }
 
+CIRCUIT_TEST("placed items let a lodestone replace an explicit tracker removal with a valid tracker") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto codec = protocol::ComponentCodec::for_protocol(bundle.protocol);
+        const auto type = codec->type_id("lodestone_tracker").value();
+        const auto removed = ComponentPatch::make(bundle.protocol, {}, {type}, {});
+        require(codec->check(removed, {}).has_value(), "valid input with an explicit removal");
+        PlacementTrial trial(bundle);
+        trial.step({place(floor_cell, registry_block("lodestone")),
+                    SetPlayerSlot{builder, hotbar_first, {items::compass, 1, 0, removed}}, put});
+        const auto compass = trial.strict->dump().players.front().slots[hotbar_first];
+        require(compass.components.added().size() == 1 && compass.components.added().front().type == type &&
+                compass.components.removed().empty() && codec->check(compass.components, {}).has_value(),
+                "the output compass can be sent and read back");
+    }
+}
+
 CIRCUIT_TEST("placed items let a spawn egg configure an empty player-placed spawner") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
