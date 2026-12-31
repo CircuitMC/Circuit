@@ -60,6 +60,32 @@ std::filesystem::path save_block(const column_fixture::Directory& dir, const Ver
     return path;
 }
 
+CIRCUIT_TEST("placed items let a spawn egg configure an empty player-placed spawner") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        for (auto creative : {false, true}) {
+            PlacementTrial trial(bundle);
+            auto use = put;
+            use.survival = !creative;
+            if (creative) trial.step({PlayerMode{builder, 1}});
+            trial.step({SetPlayerSlot{builder, hotbar_first, {items::spawner, 1}}, use});
+            const auto before = trial.strict->dump();
+            const auto* cage = block_entity_at(before, target);
+            require(cage && !cage->spawner, "placed with no mob");
+            use.pos = target;
+            const ItemStack egg{items::pig_spawn_egg, 1};
+            trial.step({SetPlayerSlot{builder, hotbar_first, egg}, use});
+            const auto after = trial.strict->dump();
+            const auto* configured = block_entity_at(after, target);
+            require(configured && configured->order == cage->order && configured->spawner &&
+                    configured->spawner->species == AnimalSpecies::pig && configured->valid_spawner() &&
+                    after.players.front().slots[hotbar_first] == (creative ? egg : ItemStack{}) &&
+                    of_kind(trial.strict->trace(), TraceKind::spawner_reset).size() == 1,
+                    "configure the existing record, spending one egg in survival");
+        }
+    }
+}
+
 CIRCUIT_TEST("placed items keep names on lecterns, ender chests, comparators, daylight detectors and shelves") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
