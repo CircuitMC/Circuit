@@ -49,9 +49,14 @@ struct Clicks : Progress {
             const auto facts = s.strict->criteria();
             require(std::ranges::equal(facts, s.oracle->criteria()), name);
             std::vector<std::string> events, expected;
+            int kills = 0;
             if (!riding && inv.avatar->vehicle.value) events.push_back("rode");
             riding = inv.avatar->vehicle.value != 0;
             for (const auto& fact : facts) {
+                if (fact.trigger == "minecraft:player_killed_entity") {
+                    require(fact.player == visitor && fact.type == kind, name);
+                    ++kills;
+                }
                 if (fact.trigger != "minecraft:player_interacted_with_entity") continue;
                 require(fact.player == visitor && fact.type == kind, name);
                 events.push_back("interacted");
@@ -64,6 +69,12 @@ struct Clicks : Progress {
             require(row.find("events") && row.string("held"), name);
             for (const auto& event : row.find("events")->items()) expected.push_back(event.as_string());
             require(events == expected, game + " events for " + name);
+            const auto* awards = row.find("awards");
+            const auto* alice = awards ? awards->find("alice") : nullptr;
+            const bool killed = alice && std::ranges::any_of(alice->items(), [](const auto& award) {
+                return award.as_string() == "adventure/root/killed_something";
+            });
+            require(kills == int(killed), game + " kill credit for " + name);
             if (held.item == items::lead && kind != "minecraft:oak_boat")
                 require(!state.overworld().entities.front().leash(), name);
             held = inv.slots[slot];
@@ -137,6 +148,20 @@ CIRCUIT_TEST("wild wolves accept beef and an adult panda accepts a second bamboo
         clicks.check("cooked_beef on wild wolf", "minecraft:wolf", wolf, {items::cooked_beef, 4}, use);
 
         clicks.check("feed panda", "minecraft:panda", still_creature(GroundSpecies::panda), {items::bamboo, 4}, use);
+    }
+}
+
+CIRCUIT_TEST("a fatal cookie credits the player feeding the parrot") {
+    for (auto game : games) {
+        const Clicks clicks(game);
+        const PlayerUseAnimal use{visitor, {1}, 0, true};
+        const ItemStack cookies{items::cookie, 4};
+        auto bird = still_creature(GroundSpecies::parrot);
+        clicks.check("cookie on wild parrot", "minecraft:parrot", bird, cookies, use);
+        wildlife::as<wildlife::Parrot>(*bird.equipment).owner = visitor;
+        clicks.check("cookie on own parrot", "minecraft:parrot", bird, cookies, use);
+        bird.health = 2.f;
+        clicks.check("cookie on own hurt parrot", "minecraft:parrot", bird, cookies, use);
     }
 }
 

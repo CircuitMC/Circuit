@@ -196,7 +196,11 @@ Plan interact(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& actor, s
             ctx.credit(key, criteria::about("minecraft:tame_animal", next));
         if (sound && !next.mob().silent)
             ctx.record(TraceKind::wild_eat, block_of(next.position), next.id.value, std::to_underlying(next.kind));
-        if (poison) expose_hostile_mob(ctx, next.id, TraceKind::animal_magic_hurt, 1000.f);
+        if (poison) {
+            expose_hostile_mob(ctx, next.id, TraceKind::animal_magic_hurt, 1000.f);
+            if (const auto* bird = ctx.peek_entity(next.id); bird && !bird->mob().health)
+                ctx.credit(key, criteria::about("minecraft:player_killed_entity", *bird));
+        }
     };
 }
 } // namespace circuit::gameplay::detail::care
