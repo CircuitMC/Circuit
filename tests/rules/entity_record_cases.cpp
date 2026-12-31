@@ -4896,6 +4896,9 @@ struct TimerContext final : circuit::test::rules::RuleStub {
     int touches{};
 
     Tick now() const override { return time; }
+    std::optional<circuit::contracts::Generation> chunk_generation(circuit::contracts::ChunkPos) override {
+        return circuit::contracts::Generation{1};
+    }
     const Entity* peek_entity(EntityId id) override { return id == animal.id ? &animal : nullptr; }
     Entity* entity(EntityId id) override {
         ++touches;
