@@ -19,16 +19,19 @@ namespace circuit::gameplay {
 void RuleContext::attack_credit(contracts::PlayerKey player, Criterion event, bool lethal) {
     event.trigger = "minecraft:player_hurt_entity";
     credit(player, event);
-    if (!lethal) return;
-    event.trigger = "minecraft:player_killed_entity";
-    credit(player, event);
-    // The catalyst has to be within its own hearing of the death. A player's
-    // death is no creature's.
-    if (event.target && event.type != "minecraft:player" && detail::catalysts::nearest(*this, *event.target)) {
-        event.trigger = "minecraft:kill_mob_near_sculk_catalyst";
+    if (lethal) {
+        event.trigger = "minecraft:player_killed_entity";
         credit(player, event);
+        // The catalyst has to be within its own hearing of the death. A player's
+        // death is no creature's.
+        if (event.target && event.type != "minecraft:player" && detail::catalysts::nearest(*this, *event.target)) {
+            event.trigger = "minecraft:kill_mob_near_sculk_catalyst";
+            credit(player, event);
+        }
     }
-    if (event.damage == "minecraft:arrow") {
+    // After the first kill even a survivor repeats the bolt's list of
+    // victims (progress/event_facts).
+    if (event.damage == "minecraft:arrow" && (lethal || !event.victims.empty())) {
         event.trigger = "minecraft:killed_by_arrow";
         credit(player, std::move(event));
     }
@@ -156,21 +159,19 @@ void parents(Criterion& fact, const Entity& parent, const Entity& partner) {
 
 // The bodies of the dead lie for a second, much longer than an arrow flies
 // from one to the next.
-std::vector<Criterion::Actor> shot_down(RuleContext& ctx, const Entity& arrow, Criterion::Actor last, contracts::EntityId id) {
+std::vector<Criterion::Actor> shot_down(RuleContext& ctx, const PlayerArrow& shot) {
     std::vector<Criterion::Actor> out;
     const auto dead = [](const Entity& e) {
         if (e.has_ground_body()) return e.hostile_mob().health <= 0;
         if (e.undead_family()) return e.undead().health <= 0;
         if (e.kind == EntityKind::endermite) return e.endermite().health <= 0;
         if (e.fish_family()) return e.fish().health <= 0;
-        return e.animal_health() <= 0;
+        return animal_species(e.kind) && e.animal_health() <= 0;
     };
-    if (arrow.kind == EntityKind::arrow && arrow.arrow().shot)
-        for (const auto earlier : arrow.arrow().shot->pierced) {
-            const auto* body = earlier == id ? nullptr : ctx.peek_entity(earlier);
-            if (body && dead(*body)) out.push_back(describe(*body));
-        }
-    out.push_back(std::move(last));
+    for (const auto earlier : shot.pierced) {
+        const auto* body = ctx.peek_entity(earlier);
+        if (body && dead(*body)) out.push_back(describe(*body));
+    }
     return out;
 }
 

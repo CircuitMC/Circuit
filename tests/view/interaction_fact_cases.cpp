@@ -10,13 +10,13 @@ constexpr Vec3 target{56.5, 64., 10.5};
 
 // Read the events themselves. A second credit can hide behind an
 // advancement that the player already has.
-struct Clicks {
+struct Progress {
     std::string game;
     std::map<std::string, auth::Json> cases;
 
-    explicit Clicks(std::string_view version) : game(version) {
-        const auto file = std::format("{}/tests/fixtures/probes/progress/interaction_items-{}.jsonl",
-                                      CIRCUIT_SOURCE_DIR, version.substr(5));
+    Progress(std::string_view version, std::string_view probe) : game(version) {
+        const auto file = std::format("{}/tests/fixtures/probes/progress/{}-{}.jsonl",
+                                      CIRCUIT_SOURCE_DIR, probe, version.substr(5));
         std::ifstream input(file);
         std::string line;
         require(bool(std::getline(input, line)), file);
@@ -28,6 +28,10 @@ struct Clicks {
                     cases.emplace(*row.string("case"), *row.find("value")).second, line);
         }
     }
+};
+
+struct Clicks : Progress {
+    explicit Clicks(std::string_view version) : Progress(version, "interaction_items") {}
 
     void check(std::string name, std::string_view kind, CommandBody spawn, ItemStack held, CommandBody click,
                bool offhand = false) const {
@@ -123,6 +127,51 @@ CIRCUIT_TEST("recorded interactions include offering a golden apple without weak
         const SpawnResident zombie{.position = target, .no_ai = true, .no_gravity = true, .infected = true};
         clicks.check("golden_apple on zombie_villager", "minecraft:zombie_villager", zombie,
                      {items::golden_apple, 4}, PlayerVisit{visitor, {1}, 0});
+    }
+}
+
+CIRCUIT_TEST("recorded piercing hits repeat the kills so far when a cow survives between phantoms") {
+    for (auto game : games) {
+        const Progress probe(game, "event_facts");
+        const auto& row = probe.cases.at("one bolt through a phantom, a survivor and a phantom");
+        require(row.find("events") && !row.find("events")->items().empty(), game);
+        std::vector<std::string> expected, events;
+        for (const auto& entry : row.find("events")->items()) {
+            require(entry.items().at(2).as_string() == "alice", game);
+            expected.push_back(entry.items().at(0).as_string());
+        }
+
+        Scene s(game);
+        auto state = s.with_player();
+        const auto phantom = [&](double z) {
+            put(state, EntityKind::phantom, {feet.x, feet.y + 1.25, z}, 42, true).hostile_mob().health = 1;
+        };
+        phantom(feet.z + 3.);
+        put(state, EntityKind::cow, {feet.x, feet.y + .8, feet.z + 4.8}, 43, true);
+        phantom(feet.z + 6.6);
+        auto& arrow = put(state, EntityKind::arrow, {feet.x, feet.y + 1.5, feet.z});
+        arrow.velocity.z = 3.15;
+        auto& shot = arrow.arrow().shot.emplace(PlayerArrow{visitor, false, false});
+        shot.weapon = {items::crossbow, 1, 9};
+        shot.pierce = 4;
+        s.open(state);
+        for (int tick = 0; tick < 3; ++tick) {
+            s.step();
+            const auto facts = s.strict->criteria();
+            require(std::ranges::equal(facts, s.oracle->criteria()), game);
+            for (const auto& fact : facts) {
+                if (fact.trigger == "minecraft:player_killed_entity") {
+                    require(fact.player == visitor && fact.type == "minecraft:phantom", game);
+                    events.push_back("killed");
+                } else if (fact.trigger == "minecraft:killed_by_arrow") {
+                    require(fact.player == visitor && !fact.victims.empty() && fact.victims.size() <= 2, game);
+                    for (const auto& victim : fact.victims) require(victim.type == "minecraft:phantom", game);
+                    events.push_back("arrow");
+                    if (fact.victims.size() == 2) events.push_back("arrow_two_victims");
+                }
+            }
+        }
+        require(events == expected, probe.game + " kills and arrow events in flight order");
     }
 }
 

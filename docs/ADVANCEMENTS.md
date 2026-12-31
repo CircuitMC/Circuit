@@ -53,8 +53,8 @@ advancements by them.
   after the use, so a piece of wolf armor is whole when the last scute goes in.
 * A spyglass finds the nearest box in the line of sight up to 101.7 blocks
   away. Glass, leaves and every other block with a shape stand in its way.
-* The victims of an arrow are those it killed. A survivor in between is not
-  one. Each kill of the same bolt repeats the event with one victim more.
+* Once a piercing bolt kills a creature, each further hit repeats
+  `killed_by_arrow` with all its kills so far. Survivors stay off the list.
 * Turtles, frogs and sniffers fire `bred_animals` when they court. The event
   has both parents and no child. Every breeding goes to the player who fed the
   parent that courts first, which follows from the numbers of the entities.

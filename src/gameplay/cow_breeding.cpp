@@ -1573,6 +1573,7 @@ bool hit_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, con
                    detail::magic_impact(projectile) ? "minecraft:indirect_magic" : "minecraft:arrow";
     if (projectile.kind == EntityKind::minecart) event.direct = "minecraft:tnt_minecart";
     if (shot) event.weapon = shot->weapon;
+    if (shot && shot->piercing()) event.victims = detail::criteria::shot_down(ctx, *shot);
     const auto victim_uuid = target->uuid;
     if (!apply_projectile(ctx, projectile, id, impact, damage, owner, shot, blast)) return false;
     const auto* remaining = ctx.peek_entity(id);
@@ -1580,7 +1581,7 @@ bool hit_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, con
     event.taken = std::max(0.f, before - after);
     const bool lethal = before > 0 && after <= 0;
     if (lethal) statistics::defeat(ctx, ctx.player(owner), event.type, victim_uuid.text());
-    if (lethal && event.damage == "minecraft:arrow") event.victims = detail::criteria::shot_down(ctx, projectile, victim, id);
+    if (lethal && event.damage == "minecraft:arrow") event.victims.push_back(victim);
     ctx.attack_credit(owner, std::move(event), lethal);
     return true;
 }
