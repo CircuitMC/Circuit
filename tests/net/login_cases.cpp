@@ -52,15 +52,17 @@ struct Host final : net::PlayHost {
     std::vector<net::ConnId> leaves;
     std::vector<std::pair<net::ConnId, Bytes>> packets;
     net::Listener* server{};
-    bool stop_on_input{};
+    bool stop_on_input{}, stray{};
     void admit(net::JoinRequest join) override {
         require(join.peer && !join.peer->closed(), "live transport at the handoff");
         joins.push_back(std::move(join));
     }
     void receive(net::ConnId from, Bytes packet) override {
-        require(server && std::ranges::any_of(joins, [from](const auto& join) {
-                    return join.peer->id() == from && !join.peer->closed();
-                }), "input for an admitted and still open peer");
+        // An exception here would only end the connection, as any input that
+        // cannot be taken.
+        if (!server || std::ranges::none_of(joins, [from](const auto& join) {
+                return join.peer->id() == from && !join.peer->closed();
+            })) stray = true;
         packets.emplace_back(from, std::move(packet));
         if (stop_on_input) server->stop();
     }
@@ -104,6 +106,7 @@ void probe(net::ListenerConfig config, Test client) {
         return client(io, endpoint, host);
     });
     require(host.joins.size() == host.leaves.size(), "balanced lifecycle");
+    require(!host.stray, "input only from an admitted and still open peer");
 }
 
 Bytes bytes(std::initializer_list<unsigned> values) {
@@ -2070,6 +2073,34 @@ CIRCUIT_TEST("network server bounds the final drain across reactors with blocked
                             return event.from == joined.peer->id() && std::holds_alternative<net::Leave>(event.payload);
                         }) == 1, "forced close also reports exactly one leave");
         }));
+    }
+}
+
+CIRCUIT_TEST("input of a session that the inbox has retired ends only its connection") {
+    for (const int version : {769, 772}) {
+        net::BoundedInbox inbox({.packets = 40});
+        with_listener({.version = version == 769 ? "java-1.21.4" : "java-1.21.8", .offline_login = true,
+                       .compression_threshold = -1, .play_input = true}, inbox,
+                      [&](pace::io_context& io, auto endpoint, net::Listener&) -> pace::task<void> {
+            const auto frame = protocol::encode_frame(play_settings(version, 0));
+            auto gone = co_await join_play(io, endpoint, inbox, -1, version);
+            auto stays = co_await join_play(io, endpoint, inbox, -1, version);
+            inbox.leave(gone.peer->id());
+            (void)inbox.take_batch();
+            Writer burst;
+            // More than one reading turn, so that the next one asks for room.
+            for (int i = 0; i < 70; ++i) burst.raw(frame);
+            co_await gone.client.socket.write_all(burst.bytes());
+            // Unread input may reset the connection. Both are its end.
+            std::array<std::byte, 1> extra;
+            try {
+                require(co_await gone.client.socket.read_some(extra) == 0, "closed");
+            } catch (const std::system_error&) {}
+            require(gone.peer->closed() && !stays.peer->closed(), "only this connection ended");
+            co_await stays.client.socket.write_all(frame);
+            co_await wait_pending(inbox, 1);
+            require(inbox.take_batch().events.at(0).from == stays.peer->id(), "the other one plays on");
+        });
     }
 }
 

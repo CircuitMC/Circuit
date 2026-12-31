@@ -298,8 +298,14 @@ private:
         std::set<contracts::EntityId> quad{};
         // Entities left out after a fault, with the publication to try again.
         std::map<contracts::EntityId, std::uint64_t> refused{};
+        // Component bytes shown lately, and entities that wait for room.
+        std::size_t shown{};
+        std::set<contracts::EntityId> waiting{};
     };
     void hide(Observer&, Candidate&, net::Outbox&);
+    // Whether the viewer has room for the item data of an entity now. If not,
+    // the entity is tried again in a later turn.
+    [[nodiscard]] static bool may_show(Observer&, const Candidate&, const gameplay::Entity&);
     Fault fault_{};
     using Slot = std::pair<std::uint16_t, std::uint32_t>;
     static Slot slot(net::ConnId id) { return {id.reactor, id.slot}; }

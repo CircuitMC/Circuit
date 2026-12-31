@@ -125,10 +125,13 @@ CIRCUIT_TEST("a merchant's trades wait for a turn that has room for them") {
         const std::vector<int> kinds{h.packet("open_screen"), h.packet("merchant_offers")};
         h.tick();
         require(h.selected(kinds).size() == 1, "the window opens, and its trades wait");
-        h.tick();
-        const auto list = h.selected(kinds);
+        std::vector<Bytes> list;
+        for (int i = 0; i < 30 && list.empty(); ++i) {
+            h.tick();
+            list = h.selected(kinds);
+        }
         require(list.size() == 1 && protocol::open_packet(list[0])->id == h.packet("merchant_offers") &&
-                !std::ranges::search(list[0], offered.added()[0].value).empty(), "the next turn sends them complete");
+                !std::ranges::search(list[0], offered.added()[0].value).empty(), "a later turn sends them complete");
         for (int i = 0; i < 3; ++i) h.tick();
         require(h.selected(kinds).empty(), "and only once");
     }

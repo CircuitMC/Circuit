@@ -191,8 +191,7 @@ VillagePlan plan_visit(RuleContext& ctx, const contracts::PlayerVisit& c) {
             return;
         }
         auto& inv = ctx.player(c.player);
-        inv.drag_stage = inv.drag_type = 0;
-        inv.drag_slots.clear();
+        end_drag(ctx, c.player);
         auto& session = inv.merchant.edit();
         session.target = c.target;
         const bool resident = next.kind == EntityKind::villager;

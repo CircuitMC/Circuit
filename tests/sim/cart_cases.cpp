@@ -109,6 +109,24 @@ CIRCUIT_TEST("a sealed cart opens on a real access, persists once and can spill 
     }
 }
 
+CIRCUIT_TEST("opening a cart forgets a drag that was begun in the own window") {
+    for (auto game : games) {
+        Track t(game);
+        t.join();
+        const auto own = [](std::int16_t slot, std::uint8_t mode = 0, std::uint8_t button = 0) {
+            return ContainerClick{rider, {}, slot, button, mode, false, {}, {}};
+        };
+        t.step({freight(false), SetPlayerSlot{rider, 40, {items::stone, 12}}, own(40)});
+        const auto begun = t.step({own(-999, 5, 0), own(10, 5, 1), own(11, 5, 1)});
+        require(begun.players.front().drag_slots.size() == 2, "two slots collected");
+        constexpr EntityId id{1};
+        const auto opened = t.step({PlayerCart{rider, id}});
+        require(opened.players.front().drag_stage == 0 && opened.players.front().drag_slots.empty(), "forgotten");
+        const auto ended = t.step({ContainerClick{rider, {}, -999, 2, 5, false, {}, {}, -1, id}});
+        require(ended.players.front().cursor == ItemStack{items::stone, 12} && t.cargo()->slots == std::vector<ItemStack>(27),
+                "the cart takes no share");
+    }
+}
 CIRCUIT_TEST("hopper cart transfers one item per tick and applies the actual load to rail drag and detector fullness") {
     for (auto game : games) {
         Track t(game);

@@ -6,6 +6,8 @@
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/runtime/strict.hpp>
+#include <format>
+#include <optional>
 
 namespace circuit::test {
 namespace {
@@ -110,6 +112,62 @@ CIRCUIT_TEST("workstation anvil feedback distinguishes a refused repair, a creat
                     "one level and exactly one wear-dependent cue");
         }
         require(broken, "seeded final repair breaks the damaged anvil");
+    }
+}
+
+CIRCUIT_TEST("end a drag only over slots of the open menu") {
+    const auto click = [](std::optional<BlockPos> menu, std::int16_t slot, std::uint8_t mode = 0, std::uint8_t button = 0) {
+        return ContainerClick{maker, menu, slot, button, mode, false, {}, {}};
+    };
+    constexpr std::optional<BlockPos> own;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Workshop w(version, portal_rules);
+        const auto carry = [&] {
+            w.step({SetPlayerSlot{maker, 44, {items::stone, 12}}, click(own, 44)});
+            require(w.state().cursor == ItemStack{items::stone, 12}, "twelve carried");
+        };
+        const auto untouched = [&](std::string_view why) {
+            const auto now = w.state();
+            require(now.cursor == ItemStack{items::stone, 12} && now.drag_stage == 0 && now.drag_slots.empty(),
+                    std::format("{}: {} carried, stage {}, {} slots", why, now.cursor.count, now.drag_stage, now.drag_slots.size()));
+            for (const auto& s : now.slots) require(s.empty(), why);
+            if (const auto be = w.strict->block_entity(DimensionId::overworld, bench); be && *be)
+                for (const auto& s : (*be)->slots) require(s.empty(), why);
+        };
+        w.step({place(bench, blocks::hopper())});
+        // The hopper's window ends before the last slots of the own one.
+        carry();
+        w.step({click(own, -999, 5, 0), click(own, 43, 5, 1), click(own, 44, 5, 1), click(own, 45, 5, 1)});
+        require(w.state().drag_slots.size() == 3, "three slots collected");
+        w.step({click(bench, -999, 5, 2)});
+        untouched("no slot of another menu takes a share");
+        // One slot alone is a click on it, and is refused in the same way.
+        w.step({click(own, -999, 5, 0), click(own, 45, 5, 1), click(bench, -999, 5, 2)});
+        untouched("nor a single one");
+
+        // Opening a menu forgets the drag even where the numbers fit both.
+        w.step({PlayerPresence{maker, {3.5, 2, 3.5}}, PlayerMode{maker, 0}});
+        w.step({click(own, -999, 5, 0), click(own, 9, 5, 1), click(own, 10, 5, 1)});
+        PlayerUse use{maker, 36, bench, Direction::south, Direction::north, Direction::north, false, true, 3, 3};
+        w.step({use});
+        untouched("opened");
+        w.step({click(bench, -999, 5, 2)});
+        untouched("ended after the opening");
+
+        // The menu may shrink under a drag.
+        const auto beside = bench.relative(Direction::east);
+        w.step({place(bench, blocks::air())});
+        w.step({place(bench, blocks::chest(Direction::south, blocks::ChestType::right)),
+                place(beside, blocks::chest(Direction::south, blocks::ChestType::left))});
+        w.step({click(bench, -999, 5, 0), click(bench, 85, 5, 1), click(bench, 86, 5, 1), click(bench, 87, 5, 1)});
+        require(w.state().drag_slots.size() == 3, "three slots of the large chest's window");
+        w.step({place(beside, blocks::air()), click(bench, -999, 5, 2)});
+        untouched("the window lost a half");
+
+        // A drag that stays in its menu still works.
+        w.step({click(own, -999, 5, 0), click(own, 40, 5, 1), click(own, 41, 5, 1), click(own, 42, 5, 1), click(own, -999, 5, 2)});
+        require(w.state().cursor.empty() && w.state().slots[40].count == 4 && w.state().slots[41].count == 4 &&
+                w.state().slots[42].count == 4, "four each");
     }
 }
 } // namespace

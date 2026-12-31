@@ -326,6 +326,7 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "difficulty") difficulty = choice(value, {"peaceful", "easy", "normal", "hard"});
     else if (key == "max-players") players = number(value, 1, 10000);
     else if (key == "max-connections") connections = number<std::size_t>(value, 1, 100000);
+    else if (key == "max-logins-per-address") waiting_per_address = number<std::size_t>(value, 0, 100000);
     else if (key == "max-queued-bytes") queued_bytes = number<std::size_t>(value, 65536, 1 << 30);
     else if (key == "view-distance") view = number<std::uint8_t>(value, 2, 32);
     else if (key == "simulation-distance") simulation = number<std::uint8_t>(value, 1, 8);
