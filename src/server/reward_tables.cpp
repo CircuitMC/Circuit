@@ -78,13 +78,17 @@ Entry Compiler::entry(const Json& node, int depth) {
         const auto& v = field(node, "value");
         e.kind = Entry::Kind::table;
         if (v.kind() != Json::Kind::string) e.nested = table(v, depth + 1);
-        else if (checking_file.empty()) e.nested = named(key(v), depth + 1);
         else {
             const auto id = key(v);
-            if (id == checking_file) invalid("recursive loot table reference");
-            const auto* files = packs.resources("loot_table");
-            if ((!files || !files->contains(id)) && !packs.external_files("loot_table").contains(id))
-                invalid("missing loot table " + id);
+            if (checking_file.empty()) e.nested = named(id, depth + 1);
+            // A valid block reference must be resolved at binding. Removing
+            // its owner here could silently select a standing table instead.
+            else if (!checking_file.starts_with("minecraft:blocks/")) {
+                if (id == checking_file) invalid("recursive loot table reference");
+                const auto* files = packs.resources("loot_table");
+                if ((!files || !files->contains(id)) && !packs.external_files("loot_table").contains(id))
+                    invalid("missing loot table " + id);
+            }
         }
     } else throw Unavailable{};
     return e;

@@ -2,6 +2,7 @@
 #include "../../app/world.hpp"
 #include "../../src/server/pack_reload.hpp"
 #include "../support/check.hpp"
+#include <circuit/gameplay/block_registry.hpp>
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -319,6 +320,10 @@ CIRCUIT_TEST("pack reload refuses an unresolved wall table even when its standin
         require(data->game->reward_tables.contains("minecraft:blocks/white_banner"), "valid standing table");
         files.write("more/data/minecraft/loot_table/blocks/white_wall_banner.json",
             R"({"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:loot_table","value":"t:absent"}]}]})");
+        const auto startup = app::load_world_data(config);
+        const auto wall = gameplay::registry::find_block(config.bundle().schema.content_release, "minecraft:white_wall_banner").value();
+        require(startup->packs->resources("loot_table")->contains("minecraft:blocks/white_wall_banner") &&
+                !startup->game->block_loot.contains(wall), "the unresolved override cannot use the standing program");
         const auto fresh = server::reload_data(config.bundle(), config.packs, *data);
         require(!fresh && fresh.error().contains("minecraft:blocks/white_wall_banner"), "the wall reference must resolve");
     }
