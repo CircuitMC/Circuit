@@ -157,7 +157,7 @@ The server uses this converter for a selected experiment. A report alone cannot 
   - Enchanting tables offer the enchantments of the tag `in_enchanting_table`, in its order, by their `weight`, `max_level`, `min_cost`, `max_cost`, `primary_items` (else `supported_items`) and `exclusive_set`; the block tags `enchantment_power_provider` and `enchantment_power_transmitter` give the bookshelves that power them and the blocks that let the power through.
 - **Block tools:** the `mineable/*` and `needs_*_tool` block tags give the effective tool and harvest tier of blocks without rules of their own. A block that needs a tool of another kind (a sword or shears) keeps that from the public data.
   - With the official packs, 44 blocks of 1.21.4 and 2 of 1.21.8 get another tool or tier than the public data gave. Most are plants, which the official tags put in `mineable/axe`; the crafter needs a stone pickaxe.
-- **Block loot:** blocks without rules of their own drop from their loot tables (`data/<namespace>/loot_table/blocks/`) when the tool harvests them; wheat drops from its table too. A wall torch, sign, hanging sign, banner or head uses the table of the standing one. Circuit compiles (`gameplay/loot.hpp`):
+- **Block loot.** The live rules consult `data/<namespace>/loot_table/blocks/` for modeled blocks as well as registry states. A wall torch, sign, hanging sign, banner or head uses the standing block's table unless it has a table of its own. The block compiler in `gameplay/loot.hpp` supports
   - constant, uniform and binomial rolls, with bonus rolls scaled by luck;
   - weighted item and empty entries with optional quality, alternatives, groups and sequences;
   - the conditions `survives_explosion`, `block_state_property`, `match_tool` (items, item tags and enchantment levels), `random_chance`, `table_bonus` (a chance for each enchantment level), `location_check` (the block at an offset, as the other half of a tall plant), `entity_properties` of the block's breaker without a predicate (a player, or an explosion's primed TNT, broke it: snow and chorus flowers), `any_of`, `all_of` and `inverted`;
@@ -169,22 +169,26 @@ The server uses this converter for a selected experiment. A report alone cannot 
 
   To survey the official resources, run the debug `content_tests` with the two official jars configured. Set `CIRCUIT_TEST_FILTER='official loot inventory'`, `CIRCUIT_REQUIRE_JARS=1` and `CIRCUIT_LOOT_REPORT` to an output path. The test writes one tab-separated row per release and resource, including features and a reason. The totals count each feature once per table. A complete table compiled and ran in the sampled contexts. Partial includes special event rules, missing context and failed rolls. A refused table has no usable program. The survey measures coverage. Official observations are tracked separately in the compatibility ledger.
 
-  With the live rules, the survey counts resources once even when several blocks use the same table. These counts include the modeled blocks. The loader's block diagnostic counts wall aliases separately and excludes most modeled blocks.
+  The survey counts each resource once, including modeled blocks. The loader counts wall aliases separately. The earlier counts come from the Loot inventory commit. The live counts use the same two releases and sample contexts.
 
-  | Official resources | Complete | Partial | Refused |
-  | --- | ---: | ---: | ---: |
-  | 1.21.4 | 917 | 318 | 2 |
-  | 1.21.8 | 925 | 319 | 2 |
+  | Release | Survey | Complete | Partial | Refused | Total |
+  | --- | --- | ---: | ---: | ---: | ---: |
+  | 1.21.4 | Before | 917 | 318 | 2 | 1,237 |
+  | 1.21.4 | Live | 1,186 | 51 | 0 | 1,237 |
+  | 1.21.8 | Before | 925 | 319 | 2 | 1,246 |
+  | 1.21.8 | Live | 1,195 | 51 | 0 | 1,246 |
 
-  The largest missing block function is `copy_components` (49 tables per release). The enchanting table and player head are refused. Other affected blocks have dedicated rules. Both bee blocks also use `copy_state`, and the decorated pot uses a `dynamic` entry for sherds. Every non-block resource compiled. A successful sample does not establish parity for every branch or caller.
+  Of 49 tables using `copy_components` per release, 46 use a reward program on block drops. This includes all 17 shulker boxes. Their slots travel in the container component. Other container slots spill on removal. The program applies the table's include and exclude lists before the old block entity goes away. The 16 banners, enchanting table and player head remain partial pending recordings of named and patterned items or profiles. Both bee blocks still use a special break rule for occupants and honey level. The decorated pot uses one for its dynamic sherds.
+
+  The other 30 partial resources per release cover four special deaths (player, armor stand, dragon and endermite), 18 creature gifts or products, five trial spawner tables and three exploration maps requiring a world search. A successful sample does not establish parity for every branch or caller. See [loot recordings still needed](../tests/fixtures/loot/README.md#needs-a-recording), including the effect of player luck on block breaks. A live break currently supplies zero luck.
 
 - **Other loot and item modifiers:** the tables that commands, containers, fishing, archaeology and similar rules roll accept the 40 functions of 1.21.4 and 1.21.8, the 19 conditions and the six number providers. A roll fails as a whole, without giving anything, when it needs something Circuit cannot supply. These cases remain:
-  - command storage, block entity data and entity data, which `storage` numbers, `copy_custom_data` and `copy_components` read, because no rule hands them to a roll yet;
-  - scores, outside the tables that `/loot` and advancement rewards roll;
+  - command storage and raw block entity or entity data for `storage` numbers and `copy_custom_data` when a caller supplies no data query;
+  - scores outside loot grants, advancement rewards and creature deaths;
   - text with a selector, score, NBT reference, click event or hover event in `set_name` and `set_lore`;
   - a component predicate other than `damage`, `enchantments`, `stored_enchantments`, `potion_contents`, `custom_data`, `jukebox_playable` and `trim`.
 
-  Built-in deaths use species rules. The live rules roll an entity table when a pack replaces it, with the attacker's Looting level and player credit kept separately.
+  Live creature deaths roll the loaded entity table, keeping player credit separate from the attacker's Looting level. A sweep or group kill carries pending draws by sequence name within each dimension. Gear, cargo and experience remain separate. Shearing, piglin barter, sniffer digging and chicken laying use the loaded reward tables too. Nested tables draw from their parent's stream. The standalone rules retain the species pools for worlds without the tables.
 - **Recipes:** every recipe is checked against the target version's format (minecraft.wiki "Recipe") and item registry:
   - crafting (shaped, shapeless, transmute and the special types);
   - smelting, blasting, smoking and campfire cooking;
