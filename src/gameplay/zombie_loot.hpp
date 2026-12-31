@@ -178,7 +178,7 @@ struct CreatureDrops {
 [[nodiscard]] std::optional<CreatureDrops> preview_weapon_drops(RuleContext&, const Entity&, bool credited,
                                                               const RandomSequence* previous, bool archer,
                                                               const contracts::ItemStack* weapon, bool direct,
-                                                              const mob_loot::Rolled* earlier = nullptr);
+                                                              mob_loot::Cursors* cursors = nullptr, bool returned_fireball = false);
 // A death can charge sculk even when no item or experience roll ran.
 void finish_creature_death(RuleContext&, const Entity&, contracts::Vec3 feet, const CreatureDrops*);
 } // namespace circuit::gameplay::detail

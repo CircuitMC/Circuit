@@ -5,6 +5,7 @@
 #include "entity_bearing.hpp"
 #include "criteria.hpp"
 #include "internal.hpp"
+#include "mob_reward.hpp"
 #include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/item_ids.hpp>
@@ -100,17 +101,28 @@ void complete(RuleContext& ctx, Entity& actor) {
     }
     static const std::string table{"minecraft:gameplay/piglin_bartering"};
     constexpr SequenceIdHash hash{0xf79b444cdb83b923ULL, 0xe09fad0dcb68166aULL};
-    auto& stream = ctx.random_sequence(table, hash);
-    auto next = stream;
-    const auto result = roll(ctx, next);
-    if (!result) {
-        // A missing component adapter must neither consume the ingot
-        // nor skip the named stream's reward.
-        a.admire = 1;
-        return;
+    mob_loot::Reward reward;
+    if (const auto* program = mob_loot::reward_table(ctx, table)) {
+        auto preview = mob_loot::reward(ctx, actor, *program);
+        if (!preview || (!preview->drops.stacks.empty() && !ctx.can_spawn_linked(preview->drops.stacks.size()))) {
+            a.admire = 1;
+            return;
+        }
+        reward = std::move(*preview);
+    } else {
+        auto next = ctx.random_sequence(table, hash);
+        auto result = roll(ctx, next);
+        if (!result) {
+            // A missing component adapter must neither consume the ingot
+            // nor skip the named stream's reward.
+            a.admire = 1;
+            return;
+        }
+        reward.drops = {{std::move(*result)}, table, hash, next};
     }
     off = {};
-    stream = next;
+    reward.publish(ctx);
+    if (reward.drops.stacks.empty()) return;
     const auto pos = actor.position;
     auto who = ctx.nearest_player(pos, 16.);
     Vec3 aim{};
@@ -126,7 +138,9 @@ void complete(RuleContext& ctx, Entity& actor) {
     const auto x = aim.x - pos.x, y = aim.y - pos.y, z = aim.z - pos.z;
     const auto length = std::hypot(x, y, z);
     const auto speed = length > .0001 ? .3f / length : 0.;
-    drop(ctx, actor, *result, {x * speed, y * speed, z * speed});
+    const auto id = actor.id;
+    for (auto& stack : reward.drops.stacks)
+        drop(ctx, *ctx.peek_entity(id), std::move(stack), {x * speed, y * speed, z * speed});
 }
 
 void collect(RuleContext& ctx, Entity& e, EntityId id) {

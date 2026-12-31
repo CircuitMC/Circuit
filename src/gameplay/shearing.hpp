@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/gameplay/context.hpp>
-#include <array>
+#include "mob_reward.hpp"
 
 namespace circuit::gameplay::detail {
 
@@ -11,9 +11,7 @@ struct Shearing {
     EntityId target;
     contracts::Vec3 feet;
     std::uint64_t seed;
-    RandomSequence next;
-    unsigned count;
-    std::array<std::uint16_t, 2> mushrooms{};
+    mob_loot::Reward reward;
 };
 [[nodiscard]] std::optional<Shearing> plan_shearing(RuleContext&, const Entity&, const ItemStack&);
 void shear(RuleContext&, const Shearing&, contracts::PlayerKey actor);

@@ -2,6 +2,7 @@
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/loot.hpp>
 #include <circuit/gameplay/loot_choices.hpp>
+#include <circuit/gameplay/reward_loot.hpp>
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -157,6 +158,22 @@ void apply(const std::vector<Function>& fs, long& count, Draw& d) {
 
 std::optional<std::vector<contracts::ItemStack>> drops(const Table& table, const BreakContext& ctx) {
     if (!(std::abs(ctx.luck) <= 1024.f)) return std::nullopt;
+    if (table.program) {
+        if (!ctx.data) return std::nullopt;
+        auto env = ctx.reward ? *ctx.reward : RewardContext{};
+        env.tool = &ctx.tool;
+        env.luck = ctx.luck;
+        env.block_drop = true;
+        env.explosion_radius = ctx.explosion_radius;
+        RewardRandom rng;
+        if (ctx.random) rng.named = *ctx.random;
+        else if (ctx.level_random) rng.level = *ctx.level_random;
+        auto result = table.program->roll(*ctx.data, rng, env);
+        if (!result || (!ctx.random && !ctx.level_random && rng.level.draws())) return std::nullopt;
+        if (ctx.random) *ctx.random = *rng.named;
+        else if (ctx.level_random) *ctx.level_random = rng.level;
+        return result;
+    }
     std::vector<contracts::ItemStack> out;
     Draw d{ctx};
     Choices<Entry, Unresolved> choices;

@@ -13,7 +13,9 @@ namespace circuit::gameplay::detail {
 }
 
 [[nodiscard]] contracts::Vec3 mature_position(RuleContext& ctx, contracts::Vec3 feet, contracts::AnimalSpecies species);
-void lay_egg(RuleContext&, contracts::Vec3, std::uint64_t, ChickenVariant = ChickenVariant::temperate);
+namespace mob_loot { struct Reward; }
+[[nodiscard]] std::optional<mob_loot::Reward> plan_eggs(RuleContext&, const Entity&);
+void lay_eggs(RuleContext&, contracts::Vec3, std::uint64_t, const mob_loot::Reward&);
 } // namespace circuit::gameplay::detail
 
 namespace circuit::gameplay::animal {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include "mob_loot.hpp"
+#include "mob_reward.hpp"
 #include "item_wear.hpp"
 #include "patrol_captain.hpp"
 #include <circuit/gameplay/game_data.hpp>
@@ -43,6 +43,8 @@ RewardEntity subject(const Entity& body, const GameData* data, std::string_view 
         e.burning = body.hostile_mob().activity.arrow_fire > 0;
         if (body.slime_family()) e.size = body.mob().slime.size;
         if (equipped_kind(body.kind)) e.baby = body.mob().equipped().profile.young();
+        if (body.kind == EntityKind::mooshroom)
+            e.variant = contracts::wildlife::as<contracts::wildlife::Mooshroom>(body.mob().equipped().profile).brown ? "brown" : "red";
         e.captain = drops_omen(body, data);
     } else {
         e.burning = body.animal().timers.arrow_fire > 0;
@@ -50,17 +52,23 @@ RewardEntity subject(const Entity& body, const GameData* data, std::string_view 
             e.sheared = body.animal().sheared;
             e.color = dyes.at(body.animal().wool_color);
         }
+        if (body.kind == EntityKind::chicken) {
+            const auto variant = body.animal().variant;
+            e.variant = variant == ChickenVariant::cold ? "cold" : variant == ChickenVariant::warm ? "warm" : "temperate";
+        }
     }
     return e;
 }
 } // namespace
 
-bool replaced(const RuleContext& ctx, EntityKind kind) {
+bool uses_table(const RuleContext& ctx, EntityKind kind) {
     const auto* data = ctx.data();
-    return data && !data->replaced_mob_tables.empty() && data->replaced_mob_tables.contains(table_of(kind));
+    if (!data || (data->reward_tables.empty() && data->replaced_mob_tables.empty())) return false;
+    const auto id = table_of(kind);
+    return data->reward_tables.contains(id) || data->replaced_mob_tables.contains(id);
 }
 
-Rolled roll(RuleContext& ctx, const Entity& body, const Kill& kill, const Rolled* earlier, LevelRandom& local) {
+Rolled roll(RuleContext& ctx, const Entity& body, const Kill& kill, Cursors* cursors, LevelRandom& local) {
     Rolled out;
     const auto& data = *ctx.data();
     const auto found = data.reward_tables.find(table_of(body.kind));
@@ -68,10 +76,9 @@ Rolled roll(RuleContext& ctx, const Entity& body, const Kill& kill, const Rolled
     const auto& table = *found->second;
     RewardRandom random{local};
     if (!table.sequence().empty()) {
-        const auto state = earlier && earlier->key == table.sequence() ? std::optional{earlier->next} :
-                           ctx.preview_random_sequence(table.sequence(), table.sequence_hash());
-        if (!state) return out;
-        random.named = *state;
+        if (cursors && cursors->contains(table.sequence())) random.named = cursors->at(table.sequence());
+        else random.named = ctx.preview_random_sequence(table.sequence(), table.sequence_hash());
+        if (!random.named) return out;
     }
     const auto holder = body.uuid.text();
     const auto sky = ctx.sky();
@@ -80,7 +87,16 @@ Rolled roll(RuleContext& ctx, const Entity& body, const Kill& kill, const Rolled
     context.subject = subject(body, &data, holder);
     if (kill.weapon) context.attacker = {.type = "minecraft:player", .smelts_loot = kill.smelts};
     else if (kill.archer) context.attacker = {.type = "minecraft:skeleton"};
-    if (kill.direct) context.direct = context.attacker;
+    if (kill.direct) {
+        context.direct = context.attacker;
+        context.damage = "minecraft:player_attack";
+    } else if (kill.returned_fireball) {
+        context.direct.type = "minecraft:fireball";
+        context.damage = "minecraft:fireball";
+    } else if (kill.archer) {
+        context.direct.type = "minecraft:arrow";
+        context.damage = "minecraft:arrow";
+    }
     context.killed_by_player = kill.credited;
     context.looting = kill.looting;
     context.day_time = sky.day_time;
@@ -107,12 +123,64 @@ Rolled roll(RuleContext& ctx, const Entity& body, const Kill& kill, const Rolled
         out.key = table.sequence();
         out.hash = table.sequence_hash();
         out.next = *random.named;
+        if (cursors) cursors->insert_or_assign(out.key, out.next);
     } else local = random.level;
     return out;
 }
 
 void commit(RuleContext& ctx, const Rolled& rolled) {
     if (!rolled.key.empty()) ctx.random_sequence(rolled.key, rolled.hash) = rolled.next;
+}
+
+const RewardTable* reward_table(const RuleContext& ctx, std::string_view name) {
+    const auto* data = ctx.data();
+    if (!data) return nullptr;
+    const auto it = data->reward_tables.find(name);
+    return it != data->reward_tables.end() ? it->second.get() : nullptr;
+}
+
+std::optional<Reward> reward(RuleContext& ctx, const Entity& body, const RewardTable& table,
+                             const contracts::ItemStack* tool) {
+    const auto holder = body.uuid.text();
+    const auto sky = ctx.sky();
+    RewardContext env;
+    env.subject = subject(body, ctx.data(), holder);
+    env.tool = tool;
+    env.position = contracts::block_of(body.position);
+    env.biome = ctx.biome_at(*env.position);
+    env.dimension = ctx.dimension();
+    env.day_time = sky.day_time;
+    env.raining = sky.raining;
+    env.thundering = sky.thundering;
+    RewardRandom random;
+    if (!table.sequence().empty()) {
+        random.named = ctx.preview_random_sequence(table.sequence(), table.sequence_hash());
+        if (!random.named) return {};
+    } else random.level = ctx.preview_level_random();
+    auto stacks = table.roll(*ctx.data(), random, env);
+    if (!stacks) return {};
+    Reward out;
+    for (auto& stack : *stacks) {
+        if (stack.empty()) continue;
+        if (!item_wear::fits(stack, ctx.bundle().protocol)) return {};
+        // Sheep and mooshrooms release one entity for each unit.
+        const bool split = tool && (body.kind == EntityKind::sheep || body.kind == EntityKind::mooshroom);
+        const auto n = split ? stack.count : 1;
+        if (out.drops.stacks.size() + n > 1024) return {};
+        if (split) stack.count = 1;
+        out.drops.stacks.insert(out.drops.stacks.end(), n, stack);
+    }
+    if (random.named) {
+        out.drops.key = table.sequence();
+        out.drops.hash = table.sequence_hash();
+        out.drops.next = *random.named;
+    } else if (random.level.draws() != ctx.preview_level_random().draws()) out.level = random.level;
+    return out;
+}
+
+void Reward::publish(RuleContext& ctx) const {
+    commit(ctx, drops);
+    if (level) ctx.random_draws([&](LevelRandom& current) { current = *level; return true; });
 }
 
 namespace {

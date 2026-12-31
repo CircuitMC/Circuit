@@ -2293,7 +2293,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
         // compared).
         std::optional<ItemStack> box;
         std::vector<ItemStack> spilled;
-        if (s.is(BlockType::shulker_box) && detail::shulker_keeps_contents(ctx))
+        const bool live = ctx.bundle().rules->id == contracts::portal_rules;
+        if ((!live || !c.survival) && s.is(BlockType::shulker_box) && detail::shulker_keeps_contents(ctx))
             box = detail::shulker_box_item(ctx, c.pos, s, spilled);
         const auto* held_contents = box ? ctx.peek_block_entity(c.pos) : nullptr;
         const bool filled = held_contents && (held_contents->loot ||
@@ -2303,10 +2304,10 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
         // A tall plant drops from the half broken before it goes (shears_break).
         const bool drops_first = c.survival && detail::tall_plant(s);
         if (drops_first) detail::drop_items(ctx, c.pos, s, tool, true);
-        // A banner or beacon takes its components from the block entity before it
-        // goes, and drops after (as the shulker box's).
+        // Copy names and components while the block entity exists. Ordinary container
+        // slots scatter separately on removal, before the block item drops.
         const auto kept = c.survival && (s.is(BlockType::beacon) || detail::keeps_name(ctx, c.pos, s) ||
-            (ctx.bundle().rules->id == contracts::portal_rules && is_banner(s)))
+            (live && (is_banner(s) || is_container(s.type()))))
                                 ? std::optional(detail::block_drops(ctx, c.pos, s, tool, false, true)) : std::nullopt;
         if (pot) {
             if (broken != s) detail::set_block_quiet(ctx, c.pos, broken);

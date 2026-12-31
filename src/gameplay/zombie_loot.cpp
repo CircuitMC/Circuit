@@ -179,7 +179,7 @@ static bool vanishes(const GameData* data, const contracts::ItemStack& item) {
 }
 
 static CreatureDrops roll_equipment(const Entity& body, RandomSequence sequence, bool credited, bool loot, bool legacy,
-                                    const GameData* data, int looting, bool smelt) {
+                                    const GameData* data, int looting, bool smelt, bool from_table = false) {
     CreatureDrops out{sequence};
     out.kind = body.kind;
     const auto kind = body.kind;
@@ -189,7 +189,7 @@ static CreatureDrops roll_equipment(const Entity& body, RandomSequence sequence,
         append_count(out, what, count);
     };
     if (loot && kind == EntityKind::wither) add(items::nether_star, 1);
-    if (loot && equipment_table(body)) {
+    if (loot && !from_table && equipment_table(body)) {
         out.named = true;
         if (kind == EntityKind::snow_golem) add(items::snowball, out.sequence.next_int(16));
         if (kind == EntityKind::shulker && out.sequence.next_float() < .5f + looting * .0625f)
@@ -300,29 +300,46 @@ CreatureDrops equipment_drops(const Entity& body, RandomSequence sequence, bool 
     return roll_equipment(body, sequence, credited, loot, legacy, data, 0, false);
 }
 
+// The enderman's carried block follows the table, independently of its yield.
+static void carried_block(CreatureDrops& result, const Entity& body) {
+    result.table_last = result.count;
+    const auto carried = body.mob().enderman.carried;
+    const auto state = physics::registry_state_of(carried);
+    if (!state || carried.is_air()) return;
+    const auto block = registry::block_of(*state);
+    if (!block) return;
+    const auto name = registry::game_name(*block);
+    if (name == "short_grass" || name == "tall_grass" || name == "fern" || name == "large_fern") return;
+    if (const auto item = items::by_name("minecraft:" + std::string(name)))
+        result.stacks[result.count++] = {*item, 1};
+}
+
+static void ground_experience(CreatureDrops& result, const Entity& body, bool credited) {
+    if (body.kind == EntityKind::villager) return;
+    auto random = own_random(body);
+    if (credited) {
+        if (body.kind == EntityKind::cat || body.fish_family()) result.experience = 1 + random.next_int(3);
+        else if (body.slime_family()) result.experience = body.mob().slime.size;
+        else if (body.kind == EntityKind::blaze || body.kind == EntityKind::breeze) result.experience = 10;
+        else if (body.kind != EntityKind::iron_golem) result.experience = 5;
+    }
+    if (body.kind != EntityKind::breeze && body.kind != EntityKind::silverfish) result.launch = random.state();
+}
+
 CreatureDrops ground_drops(const Entity& body, RandomSequence sequence, bool credited, int looting) {
     if (equipped_kind(body.kind)) return roll_equipment(body, sequence, credited, true, false, nullptr, looting, false);
     CreatureDrops result{sequence};
     result.kind = body.kind;
-    if (body.kind == EntityKind::villager) return result;
-    if (body.kind == EntityKind::silverfish) {
-        result.experience = credited ? 5 : 0;
-        return result;
-    }
+    if (body.kind == EntityKind::cat && body.mob().cat().profile.age < 0) return result;
+    ground_experience(result, body, credited);
+    if (body.kind == EntityKind::villager || body.kind == EntityKind::silverfish) return result;
     if (body.kind == EntityKind::breeze) {
-        if (credited) {
-            scaled(result, looting, items::breeze_rod, 1 + result.sequence.next_int(2));
-            result.experience = 10;
-        }
+        if (credited) scaled(result, looting, items::breeze_rod, 1 + result.sequence.next_int(2));
         return result;
     }
     if (body.kind == EntityKind::cat) {
-        if (body.mob().cat().profile.age < 0) return result;
         if (const auto count = result.sequence.next_int(3))
             result.stacks[result.count++] = {items::string, static_cast<std::uint8_t>(count)};
-        auto random = own_random(body);
-        result.experience = credited ? 1 + random.next_int(3) : 0;
-        result.launch = random.state();
         return result;
     }
     if (body.kind == EntityKind::witch) {
@@ -336,8 +353,6 @@ CreatureDrops ground_drops(const Entity& body, RandomSequence sequence, bool cre
             scaled(result, looting, item, result.sequence.next_int(3));
         }
         scaled(result, looting, items::redstone, 4 + result.sequence.next_int(5));
-        result.experience = credited ? 5 : 0;
-        result.launch = own_random(body).state();
         return result;
     }
     if (body.fire_mob()) {
@@ -348,32 +363,15 @@ CreatureDrops ground_drops(const Entity& body, RandomSequence sequence, bool cre
             scaled(result, looting, items::ghast_tear, result.sequence.next_int(2));
             scaled(result, looting, items::gunpowder, result.sequence.next_int(3));
         }
-        result.experience = credited ? (blaze ? 10 : 5) : 0;
-        result.launch = own_random(body).state();
         return result;
     }
     if (body.kind == EntityKind::warden) {
         result.stacks[result.count++] = {items::sculk_catalyst, 1};
-        result.experience = credited ? 5 : 0;
-        result.launch = own_random(body).state();
         return result;
     }
     if (body.kind == EntityKind::enderman) {
         scaled(result, looting, items::ender_pearl, result.sequence.next_int(2));
-        result.table_last = result.count;
-        // Block cargo is recovered independently of the pearl roll.
-        // A grass block returns itself, while a grass plant does not.
-        const auto carried = body.mob().enderman.carried;
-        if (const auto id = physics::registry_state_of(carried); id && !carried.is(BlockType::air)) {
-            if (const auto block = registry::block_of(*id)) {
-                const auto name = registry::game_name(*block);
-                if (name != "short_grass" && name != "tall_grass" && name != "fern" && name != "large_fern")
-                    if (const auto item = items::by_name("minecraft:" + std::string(name)))
-                        result.stacks[result.count++] = {*item, 1};
-            }
-        }
-        result.experience = credited ? 5 : 0;
-        result.launch = own_random(body).state();
+        carried_block(result, body);
         return result;
     }
     if (body.slime_family()) {
@@ -383,8 +381,6 @@ CreatureDrops ground_drops(const Entity& body, RandomSequence sequence, bool cre
         } else if (body.kind == EntityKind::magma_cube && size > 1) {
             scaled(result, looting, items::magma_cream, result.sequence.next_int(4) - 2);
         }
-        result.experience = credited ? size : 0;
-        result.launch = own_random(body).state();
         return result;
     }
     if (body.kind != EntityKind::iron_golem) throw std::invalid_argument("unknown ground loot");
@@ -393,7 +389,6 @@ CreatureDrops ground_drops(const Entity& body, RandomSequence sequence, bool cre
     if (const auto count = result.sequence.next_int(3))
         result.stacks[result.count++] = {items::poppy, static_cast<std::uint8_t>(count)};
     result.stacks[result.count++] = {items::iron_ingot, static_cast<std::uint8_t>(3 + result.sequence.next_int(3))};
-    result.launch = own_random(body).state();
     return result;
 }
 
@@ -450,6 +445,38 @@ CreatureDrops fish_drops(const Entity& body, RandomSequence sequence, bool credi
     return result;
 }
 
+static void undead_gear(CreatureDrops& result, const Entity& body, bool credited, int looting, const GameData* data) {
+    const auto& z = body.undead();
+    result.table_last = result.count;
+    auto local = own_random(body);
+    if (credited) result.experience = body.zombie_family() && body.zombie().baby ? 12 : 5;
+    if (z.loadout.present()) {
+        const auto& profile = z.loadout.get();
+        for (std::size_t i = 0; i < profile.equipment.size(); ++i) {
+            const auto& piece = profile.equipment[i];
+            if (piece.empty()) continue;
+            const auto chance = profile.drop_chances[i];
+            const bool guaranteed = chance > 1.f;
+            if (credited && !guaranteed) result.experience += 1 + local.next_int(3);
+            if (vanishes(data, piece) || (!guaranteed && (!credited || local.next_float() >= chance + looting * .01f)))
+                continue;
+            auto drop = piece;
+            // The releases return guaranteed gear unchanged. Ordinary
+            // durable drops have independently sampled wear. Preserve
+            // any explicit raw damage component that the counter cannot
+            // represent. The launch and wear stream is local to Circuit.
+            const int maximum = items::max_damage(drop);
+            if (!guaranteed && drop.components.empty() && maximum > 3 &&
+                maximum <= std::numeric_limits<std::uint16_t>::max()) {
+                const int remaining = 1 + local.next_int(1 + local.next_int(maximum - 2));
+                drop.damage = static_cast<std::uint16_t>(maximum - remaining);
+            }
+            result.stacks[result.count++] = std::move(drop);
+        }
+    }
+    result.launch = local.state();
+}
+
 CreatureDrops zombie_drops(const Entity& body, RandomSequence sequence, bool credited,
                           const contracts::ItemStack& tipped, int looting, bool smelt, const GameData* data) {
     const auto& z = body.undead();
@@ -482,34 +509,7 @@ CreatureDrops zombie_drops(const Entity& body, RandomSequence sequence, bool cre
             append_count(result, rare[result.sequence.next_int(3)], 1);
         }
     }
-    result.table_last = result.count;
-    auto local = own_random(body);
-    if (credited) result.experience = body.zombie_family() && body.zombie().baby ? 12 : 5;
-    if (z.loadout.present()) {
-        const auto& profile = z.loadout.get();
-        for (std::size_t i = 0; i < profile.equipment.size(); ++i) {
-            const auto& piece = profile.equipment[i];
-            if (piece.empty()) continue;
-            const auto chance = profile.drop_chances[i];
-            const bool guaranteed = chance > 1.f;
-            if (credited && !guaranteed) result.experience += 1 + local.next_int(3);
-            if (vanishes(data, piece) || (!guaranteed && (!credited || local.next_float() >= chance + looting * .01f)))
-                continue;
-            auto drop = piece;
-            // The releases return guaranteed gear unchanged. Ordinary
-            // durable drops have independently sampled wear. Preserve
-            // any explicit raw damage component that the counter cannot
-            // represent. The launch and wear stream is local to Circuit.
-            const int maximum = items::max_damage(drop);
-            if (!guaranteed && drop.components.empty() && maximum > 3 &&
-                maximum <= std::numeric_limits<std::uint16_t>::max()) {
-                const int remaining = 1 + local.next_int(1 + local.next_int(maximum - 2));
-                drop.damage = static_cast<std::uint16_t>(maximum - remaining);
-            }
-            result.stacks[result.count++] = std::move(drop);
-        }
-    }
-    result.launch = local.state();
+    undead_gear(result, body, credited, looting, data);
     return result;
 }
 
@@ -545,13 +545,25 @@ static std::optional<CreatureDrops> own_drops(RuleContext& ctx, const Entity& bo
     return drops;
 }
 
-static std::optional<CreatureDrops> own_drops(RuleContext&, const Entity&, bool credited, const RandomSequence* previous,
-                                              bool archer, int level, bool smelt);
+// Loaded pools replace the species rolls only. Equipment, cargo and
+// experience still use the creature's local stream, in their original order.
+static CreatureDrops outside_table(RuleContext& ctx, const Entity& body, bool credited, int level) {
+    if (equipped_kind(body.kind))
+        return roll_equipment(body, {}, credited, true, ctx.bundle().protocol == 769, ctx.data(), level, false, true);
+    CreatureDrops result{};
+    result.kind = body.kind;
+    if (body.undead_family()) undead_gear(result, body, credited, level, ctx.data());
+    else {
+        if (body.kind == EntityKind::enderman) carried_block(result, body);
+        ground_experience(result, body, credited);
+    }
+    return result;
+}
 
 std::optional<CreatureDrops> preview_weapon_drops(RuleContext& ctx, const Entity& body, bool credited,
                                                  const RandomSequence* previous, bool archer,
                                                  const contracts::ItemStack* weapon, bool direct,
-                                                 const mob_loot::Rolled* earlier) {
+                                                 mob_loot::Cursors* cursors, bool returned_fireball) {
     const auto* data = ctx.data();
     int level{};
     bool smelt{};
@@ -561,13 +573,15 @@ std::optional<CreatureDrops> preview_weapon_drops(RuleContext& ctx, const Entity
             return data->enchantment_level(*weapon, id) > 0;
         });
     }
-    auto drops = own_drops(ctx, body, credited, previous, archer, level, smelt);
+    const bool from_table = mob_loot::uses_table(ctx, body.kind);
+    auto drops = from_table ? std::optional{outside_table(ctx, body, credited, level)}
+                            : own_drops(ctx, body, credited, previous, archer, level, smelt);
     if (!drops) return {};
     auto local = drops->launch ? LevelRandom::from_state(drops->launch) : own_random(body);
-    if (mob_loot::replaced(ctx, body.kind)) {
+    if (from_table) {
         drops->replacement = std::make_shared<mob_loot::Rolled>(mob_loot::roll(
-            ctx, body, {credited, weapon, level, smelt, direct, archer}, earlier, local));
-        drops->launch = local.state();
+            ctx, body, {credited, weapon, level, smelt, direct, archer, returned_fireball}, cursors, local));
+        if (local.draws()) drops->launch = local.state();
     }
     if (credited) {
         const auto points = mob_loot::experience(ctx, body.kind, drops->experience, weapon, local);

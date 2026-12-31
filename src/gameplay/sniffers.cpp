@@ -2,6 +2,7 @@
 #include "sniffers.hpp"
 #include "entity_bearing.hpp"
 #include "internal.hpp"
+#include "mob_reward.hpp"
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/random_sequence.hpp>
@@ -76,17 +77,30 @@ bool beside(const Entity& actor, Vec3 goal) {
     return std::abs(p.y-goal.y) <= 1. && std::hypot(p.x-goal.x,p.z-goal.z) <= 2.5;
 }
 
-void release(RuleContext& ctx, Entity& actor, BlockPos p) {
-    // One uniform entry in the stock gameplay/sniffer_digging gift pool.
+bool release(RuleContext& ctx, Entity& actor, BlockPos p) {
     static const std::string name{"minecraft:gameplay/sniffer_digging"};
     constexpr SequenceIdHash hash{0x20bd0d779a2856fcULL,0x491767dc04f0109aULL};
-    auto& sequence = ctx.random_sequence(name,hash);
-    const auto item = sequence.next_int(2) ? items::pitcher_pod : items::torchflower_seeds;
+    mob_loot::Reward reward;
+    if (const auto* table = mob_loot::reward_table(ctx, name)) {
+        auto preview = mob_loot::reward(ctx, actor, *table);
+        if (!preview || (!preview->drops.stacks.empty() && !ctx.can_spawn_linked(preview->drops.stacks.size()))) return false;
+        reward = std::move(*preview);
+    } else {
+        if (!ctx.can_spawn_linked(1)) return false;
+        auto& sequence = ctx.random_sequence(name,hash);
+        const auto item = sequence.next_int(2) ? items::pitcher_pod : items::torchflower_seeds;
+        reward.drops.stacks.push_back({item,1});
+    }
+    reward.publish(ctx);
     if (!actor.mob().silent) ctx.record(TraceKind::sniffer_drop,p,actor.id.value);
     auto random = own_random(actor);
-    const Vec3 velocity{(random.next_double()-.5)*.2,.2,(random.next_double()-.5)*.2};
-    keep_random(actor,random);
-    spawn_dropped(ctx,p,above(p),velocity,{item,1},10);
+    const auto id = actor.id;
+    for (const auto& stack : reward.drops.stacks) {
+        const Vec3 velocity{(random.next_double()-.5)*.2,.2,(random.next_double()-.5)*.2};
+        keep_random(*ctx.entity(id),random);
+        spawn_dropped(ctx,p,above(p),velocity,stack,10);
+    }
+    return true;
 }
 } // namespace
 
@@ -147,14 +161,13 @@ void advance(RuleContext& ctx, Entity& actor) {
     case Sniffer::digging:
         if (!beside(actor,above(s.goal)) || !usable(ctx,s,s.goal)) return stop(20);
         if (s.release && !--s.release) {
-            if (!ctx.final_ids() || !ctx.can_spawn_linked(1)) {
+            // Digging is a gift. Both permission and mob loot can be off.
+            if (!ctx.final_ids() || !release(ctx,actor,s.goal)) {
                 s.release = 1;
                 ++s.remaining;
                 s.drop_at = std::bit_cast<std::int32_t>(actor.tick_count + 2u);
                 return;
             }
-            // Digging is a gift. Both permission and mob loot can be off.
-            release(ctx,actor,s.goal);
             return;
         }
         if (finished) {

@@ -2,13 +2,13 @@
 #pragma once
 #include "internal.hpp"
 #include <circuit/gameplay/random_sequence.hpp>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
 
-// The loot of mobs whose table a data pack replaced, and what enchantments
-// make of the experience of a kill. The tables of the game itself are written
-// out where each kind dies.
+// Loaded death tables and the experience effects of the killing weapon.
+// Without a loaded table the rules retain their standalone species pools.
 namespace circuit::gameplay::detail::mob_loot {
 
 struct Kill {
@@ -19,6 +19,7 @@ struct Kill {
     bool smelts{};
     bool direct{}; // the blow was the player's own
     bool archer{}; // a skeleton's arrow
+    bool returned_fireball{};
 };
 
 // The key and the state a table leaves behind. A table without a sequence of
@@ -30,11 +31,12 @@ struct Rolled {
     RandomSequence next{};
 };
 
-[[nodiscard]] bool replaced(const RuleContext&, EntityKind);
-// `earlier` is a death of the same kind in the same action, not yet
-// committed. A table Circuit cannot read gives nothing; it never falls back
-// to the drops of the game.
-[[nodiscard]] Rolled roll(RuleContext&, const Entity& body, const Kill&, const Rolled* earlier, LevelRandom& local);
+// A sweep or command can kill several species sharing one pack sequence.
+// Publish the cursors only after the entire action has been admitted.
+using Cursors = std::map<std::string, RandomSequence, std::less<>>;
+[[nodiscard]] bool uses_table(const RuleContext&, EntityKind);
+// A refused replacement gives nothing.
+[[nodiscard]] Rolled roll(RuleContext&, const Entity& body, const Kill&, Cursors* cursors, LevelRandom& local);
 void commit(RuleContext&, const Rolled&);
 
 [[nodiscard]] int experience(const RuleContext&, EntityKind, int points, const contracts::ItemStack* weapon, LevelRandom& local);

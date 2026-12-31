@@ -5,6 +5,7 @@
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/reward_loot.hpp>
+#include <circuit/gameplay/world_types.hpp>
 #include <fstream>
 #include <map>
 #include <set>
@@ -68,7 +69,10 @@ Result block_status(const server::ServerData& data, std::string_view release, co
             if (!loot::drops(table, ctx)) return {"partial", "unresolved block roll"};
         }
     }
-    return {"complete", "block table"};
+    if (name.ends_with("_banner")) return {"partial", "table used, named pattern transfer needs a recording"};
+    if (name == "enchanting_table" || name == "player_head")
+        return {"partial", "plain table used, block entity component transfer needs a recording"};
+    return {"complete", table.program ? "block reward program" : "block table"};
 }
 
 Result reward_status(const GameData& game, const std::string& name, const Features& used) {
@@ -105,10 +109,23 @@ Result reward_status(const GameData& game, const std::string& name, const Featur
         if (game.fishing.pools.empty()) return {"partial", "reward roll only, fishing compiler refused the graph"};
         return {"complete", "reward and fishing tables"};
     }
-    if (mob) return {"partial", "reward table available, built-in deaths use species rules"};
-    if (shear) return {"partial", "reward table available, shearing uses species rules"};
-    if (name == "minecraft:gameplay/piglin_bartering" || name == "minecraft:gameplay/sniffer_digging")
-        return {"partial", "reward table available, creature uses a fixed pool"};
+    if (mob) {
+        // The sheep's color tables run inside the same roll as the parent.
+        for (unsigned i = 1; i < entity_kind_count; ++i) {
+            const auto kind = static_cast<EntityKind>(i);
+            if (entity_kind_name(kind) != subject || kind == EntityKind::armor_stand) continue;
+            const Entity body(kind);
+            if (animal_species(kind) || body.undead_family() || body.fish_family() || body.has_ground_body())
+                return {"complete", "creature death table"};
+        }
+        return {"partial", "death outside the creature table path"};
+    }
+    if (shear && (subject == "minecraft:sheep" || subject == "minecraft:bogged" ||
+                  subject == "minecraft:snow_golem" || subject == "minecraft:mooshroom"))
+        return {"complete", "shearing table"};
+    if (shear) return {"partial", "shearing event not verified here"};
+    if (name == "minecraft:gameplay/piglin_bartering" || name == "minecraft:gameplay/sniffer_digging" ||
+        name == "minecraft:gameplay/chicken_lay") return {"complete", "creature reward table"};
     if (name.starts_with("minecraft:gameplay/") || name.starts_with("minecraft:spawners/"))
         return {"partial", "reward table available, event not verified here"};
     return {"complete", "reward table"};
