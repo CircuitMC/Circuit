@@ -590,7 +590,7 @@ std::vector<Ticket> TicketSet::list() const {
     return out;
 }
 
-const LevelDump& WorldDump::level(contracts::DimensionId dimension) const {
+const LevelDump& WorldDump::level(contracts::DimensionId dimension) const& {
     static const auto empty = [](contracts::DimensionId d) {
         LevelDump l;
         l.dimension = d;
@@ -605,7 +605,7 @@ const LevelDump& WorldDump::level(contracts::DimensionId dimension) const {
                                                            : empty_overworld;
 }
 
-LevelDump& WorldDump::level(contracts::DimensionId dimension) {
+LevelDump& WorldDump::level(contracts::DimensionId dimension) & {
     const auto it = std::ranges::lower_bound(levels, dimension, {}, &LevelDump::dimension);
     if (it != levels.end() && it->dimension == dimension) return *it;
     LevelDump fresh;

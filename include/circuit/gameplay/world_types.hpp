@@ -2831,10 +2831,14 @@ struct WorldDump {
     [[nodiscard]] bool has_saved_pearls() const;
     [[nodiscard]] bool valid_saved_pearls(const contracts::VersionBundle&) const;
     // A level's state; an empty one when the level has no column.
-    [[nodiscard]] const LevelDump& level(contracts::DimensionId dimension) const;
+    [[nodiscard]] const LevelDump& level(contracts::DimensionId dimension) const&;
     // The level's entry, added in order when absent.
-    LevelDump& level(contracts::DimensionId dimension);
-    [[nodiscard]] const LevelDump& overworld() const { return level(contracts::DimensionId::overworld); }
+    LevelDump& level(contracts::DimensionId dimension) &;
+    [[nodiscard]] const LevelDump& overworld() const& { return level(contracts::DimensionId::overworld); }
+    // A level of a temporary dump is a value: `for (auto& e : dump().overworld().entities)`
+    // would otherwise walk a dump that is already gone.
+    [[nodiscard]] LevelDump level(contracts::DimensionId dimension) && { return std::move(level(dimension)); }
+    [[nodiscard]] LevelDump overworld() && { return std::move(*this).level(contracts::DimensionId::overworld); }
 };
 // Sorts the order-insensitive sections into canonical order.
 void canonicalize(WorldDump& dump);
