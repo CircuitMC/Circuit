@@ -34,7 +34,8 @@ bool soft(std::string_view name) {
     return name == "short_grass" || name == "tall_grass" || name == "fern" || name == "large_fern" ||
            name == "snow" || name == "vine" || name == "dead_bush" || name == "bush" ||
            name == "seagrass" || name == "tall_seagrass" || name == "fire" || name == "soul_fire" ||
-           name == "glow_lichen" || name == "hanging_roots" || name == "leaf_litter" || name == "pale_hanging_moss";
+           name == "glow_lichen" || name == "hanging_roots" || name == "leaf_litter" || name == "resin_clump" ||
+           name == "short_dry_grass" || name == "tall_dry_grass";
 }
 
 } // namespace
