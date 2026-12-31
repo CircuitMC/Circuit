@@ -238,6 +238,12 @@ void journey(const Camp& camp, const std::function<void(Journey&)>& play) {
             saved = recover(bundle, state);
         }
         Journey again(version, data, saved);
+        const auto before = std::ranges::find(saved.players, player, &PlayerInventory::player);
+        const auto after = again.inventory();
+        require(before != saved.players.end() && before->avatar && after.slots == before->slots &&
+                after.xp_level == before->xp_level && after.avatar->dimension == before->avatar->dimension &&
+                after.avatar->position == before->avatar->position && after.avatar->respawn == before->avatar->respawn &&
+                after.avatar->last_death == before->avatar->last_death, "the same player, place and belongings after login");
         again.check_bag();
     }
 }
@@ -298,15 +304,27 @@ CIRCUIT_TEST("survival journey: fuel a furnace and craft an iron pickaxe") {
     });
 }
 
-CIRCUIT_TEST("survival journey: equip iron armor from the hotbar") {
-    Camp camp{{items::iron_helmet, 1}, {items::iron_chestplate, 1}, {items::iron_leggings, 1}, {items::iron_boots, 1}};
-    journey(camp, [&](Journey& h) {
-        for (int i = 0; i < 4; ++i) {
-            h.select(i);
+CIRCUIT_TEST("survival journey: craft and equip a full suit of iron armor") {
+    Camp camp{{items::iron_ingot, 24}};
+    camp.table();
+    journey(camp, [](Journey& h) {
+        h.open();
+        const auto make = [&](std::uint16_t kind, std::initializer_list<int> pattern) {
+            h.fill(items::iron_ingot, pattern);
+            h.craft(kind);
+        };
+        make(items::iron_helmet, {1, 2, 3, 4, 6});
+        make(items::iron_chestplate, {1, 3, 4, 5, 6, 7, 8, 9});
+        make(items::iron_leggings, {1, 2, 3, 4, 6, 7, 9});
+        make(items::iron_boots, {4, 6, 7, 9});
+        h.close();
+        require(!h.count(items::iron_ingot), "the whole suit cost 24 ingots");
+        int slot = 5;
+        for (auto kind : {items::iron_helmet, items::iron_chestplate, items::iron_leggings, items::iron_boots}) {
+            h.hold(kind);
             h.drain();
             h.use();
-            const auto piece = camp.inventory.slots[36 + i];
-            require(h.inventory().slots[5 + i] == piece && h.inventory().slots[36 + i].empty(), "equipped one piece");
+            require(h.inventory().slots[slot++] == ItemStack{kind, 1} && !h.count(kind), "equipped one piece");
             h.check_bag();
         }
     });
@@ -324,12 +342,34 @@ CIRCUIT_TEST("survival journey: craft a shield and guard with the off hand") {
         h.hold(items::shield);
         h.send(h.play("player_action").varint(6).position({0, 0, 0}).i8(0).varint(++h.sequence).take());
         require(h.inventory().slots[offhand_slot].item == items::shield, "swapped hands");
+        // Another survival client approaches from the front, empty handed.
+        const auto peer = h.network.connect(h.bundle.protocol);
+        const auto other = peer->id();
+        h.network.admit({peer, {protocol::Uuid{2, 6}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(other, h.play("accept_teleportation").varint(1).take());
+        h.turns();
+        h.network.receive(other, h.play("move_player_pos_rot").f64(.5).f64(0).f64(2.5).f32(180).f32(0).u8(1).take());
+        h.turns(20);
+        std::size_t read{};
+        const auto targets = h.selected(other, read, {h.packet("add_entity")});
+        require(targets.size() == 1, "the attacker sees the defender");
+        const auto target = protocol::open_packet(targets[0])->fields.varint().value();
         h.drain();
         h.use(0, 0, 1);
         h.turns(5);
         server::Wire::PlayerData flags{};
         flags.living = 3;
         require(std::ranges::contains(h.frames("set_entity_data"), h.wire.player_data(1, flags)), "raised offhand shield");
+        h.network.receive(other, h.play("interact").varint(target).varint(1).boolean(false).take());
+        h.turns();
+        require(h.body().living.health == 20 && !h.network.delivered(other).kicked, "the guard stopped the blow");
+        if (h.bundle.protocol == 769)
+            require(std::ranges::contains(h.frames("entity_event"), h.wire.entity_event(1, 29)), "shield status");
+        else
+            require(std::ranges::any_of(h.frames("sound"), [](const auto& frame) {
+                return protocol::open_packet(frame)->fields.varint() == 1299;
+            }), "shield sound");
+        h.network.leave(other);
         h.send(h.play("player_action").varint(5).position({0, 0, 0}).i8(0).varint(++h.sequence).take());
         flags.living = 2;
         require(std::ranges::contains(h.frames("set_entity_data"), h.wire.player_data(1, flags)), "lowered shield");
@@ -559,6 +599,9 @@ CIRCUIT_TEST("survival journey: light a portal and step into the Nether") {
                 "Nether respawn and cooldown");
         h.confirm(2);
         h.turns();
+        const auto feet = block_of(h.body().position);
+        require(h.block(feet) == portal && h.block(feet.relative(Direction::down)) == blocks::obsidian(),
+                "inside the new exit frame");
     });
 }
 
