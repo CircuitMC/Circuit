@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "area_cloud.hpp"
+#include "body_candidates.hpp"
 #include "cow_breeding.hpp"
 #include "internal.hpp"
 #include "splash.hpp"
@@ -31,8 +32,10 @@ std::vector<Contact> contacts(RuleContext& ctx, const Entity& cloud) {
         return body.max_y > center.y && body.min_y < center.y + .5;
     };
     std::vector<Contact> result;
-    const auto ids = ctx.entities_in_cells(contracts::block_of({center.x - radius, center.y - 2., center.z - radius}),
-                                           contracts::block_of({center.x + radius, center.y + .5, center.z + radius}));
+    // The radius tests feet, but even the top of a four-block ghast
+    // can overlap the cloud. Larger variable bodies need the wide search.
+    const auto ids = body_candidates(ctx, contracts::block_of({center.x - radius, center.y - 4., center.z - radius}),
+                                     contracts::block_of({center.x + radius, center.y + .5, center.z + radius}));
     for (const auto id : ids) {
         const auto* body = ctx.peek_entity(id);
         if (body && animal::accepts_arrow(*body) && intersects(entity_box(*body)))

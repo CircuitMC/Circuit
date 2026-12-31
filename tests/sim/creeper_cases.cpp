@@ -935,6 +935,41 @@ Entity& ground_actor(WorldDump& state, EntityKind kind, Vec3 position = feet) {
     return e;
 }
 
+CIRCUIT_TEST("lightning and creeper clouds reach the top of a tall creature below them") {
+    for (auto game : games) for (bool overlap : {false, true}) {
+        Field f(game);
+        auto state = f.step({SetGameRule{"doFireTick", 0}});
+        // Both volumes start at 64. The golem's feet stay in cell 61.
+        auto& golem = ground_actor(state, EntityKind::iron_golem, {feet.x, overlap ? 61.5 : 61.2, feet.z});
+        golem.mob().no_ai = true;
+        place_cloud(state, {{0, {{0, 400}}}});
+        f.open(state);
+        const auto after = f.step({SummonEntity{"minecraft:lightning_bolt", {feet.x, 67., feet.z}, {}}});
+        const auto& body = after.overworld().entities.front();
+        require(body.mob().health == (overlap ? 95.f : 100.f), "only an overlapping head takes the strike");
+        require(!body.animal_effects().empty() == overlap, "only an overlapping head takes the dose");
+    }
+}
+
+CIRCUIT_TEST("an End crystal cannot be placed inside a slime centered beyond the pedestal search") {
+    constexpr BlockPos base{56, 63, 10};
+    const PlayerUse use{.player = player, .slot = 36, .pos = base, .face = Direction::up,
+                        .survival = true, .reach = 3, .free = 3};
+    for (auto game : games) for (bool overlap : {false, true}) {
+        Field f(game);
+        auto state = f.step({PlayerPresence{player, {54.5, 64., 10.5}}, PlayerMode{player, 0},
+                             SetPlayerSlot{player, 36, {items::end_crystal, 1}}, place(base, blocks::obsidian())});
+        auto& slime = ground_actor(state, EntityKind::slime, {overlap ? 61.5 : 62.5, 64., 10.5});
+        slime.mob().slime.size = 20;
+        slime.mob().no_ai = true;
+        f.open(state);
+        const auto after = f.step({use});
+        require(std::ranges::count(after.overworld().entities, EntityKind::end_crystal, &Entity::kind) ==
+                    (overlap ? 0 : 1) && after.players.front().slots[36].empty() == !overlap,
+                "an obstructed placement leaves the crystal in hand");
+    }
+}
+
 BlockState structure_part(const Field& field, std::string_view name) {
     const auto block = registry::find_block(field.bundle.schema.content_release, name).value();
     return BlockState::registered(registry::block(block).default_state);
