@@ -8,6 +8,8 @@
 #include <circuit/runtime/strict.hpp>
 #include <circuit/server/anvil.hpp>
 #include <circuit/storage/checkpoint.hpp>
+#include <circuit/protocol/codec.hpp>
+#include <circuit/protocol/nbt.hpp>
 #include <format>
 #include <iostream>
 #include <map>
@@ -196,12 +198,23 @@ void round_trip(const char* release) {
     require(kept.size() + 1 == before.size(), "one spawner was placed");
     names(kept, after, "lost");
     names(after, kept, "new");
-    // And what is in them. Their order is only that of the file.
+    // And what is in them. Their order is only that of the file, which does
+    // not say either when a hopper last ticked. A record that says no more
+    // than its kind is what a block without one has.
+    const auto says_nothing = [](const circuit::contracts::Blob& saved) {
+        circuit::protocol::Reader in(saved.bytes());
+        const auto record = circuit::protocol::nbt::read_network(in);
+        return record && !in.remaining() && std::ranges::all_of(record->keys(), [&](const auto& key) {
+            return key == "id" || (key == "components" && record->find(key)->keys().empty());
+        });
+    };
     for (const auto& [at, box] : kept) {
         const auto back = std::ranges::find(after, at, [](const auto& e) { return e.first; });
         if (back == after.end()) continue;
         auto copy = back->second;
         copy.order = box.order;
+        copy.ticked = box.ticked;
+        if (box.saved.empty() && !copy.saved.empty() && says_nothing(copy.saved)) copy.saved = {};
         if (copy != box && ++differ) std::cout << std::format("{} block entity changed: {}\n", release, block_notation(state_at(placed, at)));
     }
     require(!differ, std::format("{} block entities differ in the Anvil world", differ));
