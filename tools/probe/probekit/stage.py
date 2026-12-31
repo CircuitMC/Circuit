@@ -37,6 +37,7 @@ def entity_is(**predicate):
 class Stage:
     def __init__(self, context, *names):
         self.context, self.server, self.version = context, context.server, context.version
+        self.server.patient = True   # a scene stands still between its steps
         self.kinds = context.reports.names("entity_type")
         self.players = {name: self.server.join(name, want=("advancements",)) for name in names}
         self.server.step(2)

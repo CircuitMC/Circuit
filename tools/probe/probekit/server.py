@@ -322,7 +322,7 @@ class CircuitServer(Server):
     kind = "circuit"
     CLOCK = re.compile(r"(tick|time query gametime|seed|save-all|save-on|save-off|stop)\b")
     # Refusals that only say 'not in this tick'.
-    LATER = re.compile(r"Retry after a complete tick|not yet available")
+    LATER = re.compile(r"Retry after a complete tick|not yet available|settled entity source")
 
     def __init__(self, version, work, binary, jar, **options):
         super().__init__(version, work, **options)
@@ -331,6 +331,7 @@ class CircuitServer(Server):
             raise ProbeError(f"Circuit does not serve {version}")
         self.identity = file_hash(self.binary)
         self.operator, self.packs, self.frozen = None, [], False
+        self.patient = False   # whether an answer may come from a later tick than the question
         if not jar:
             raise ProbeError(f"Circuit's answers need the texts in the jar of {version}")
         self.language = language(jar, version)
@@ -383,7 +384,7 @@ class CircuitServer(Server):
                 if self.frozen:
                     # Circuit reads the world only while its clock runs. A scene may take a few ticks longer
                     # to build, but a question must be answered for the tick it was asked in.
-                    if asking:
+                    if asking and not self.patient:
                         break
                     self.raw("tick unfreeze")
                 time.sleep(0.05 * (attempt + 1))
