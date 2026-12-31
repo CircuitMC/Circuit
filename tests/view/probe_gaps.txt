@@ -152,7 +152,6 @@ use iron_axe on oak_log
 use iron_helmet for 5 ticks
 use iron_hoe on dirt
 use iron_shovel on grass_block
-use item_frame 2 on stone
 use lead 2 on cow
 use name_tag on cow
 use red_dye 2 on sheep

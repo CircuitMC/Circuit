@@ -49,6 +49,22 @@ struct Lawn : dispenser::Rack {
     WorldDump ready;
 };
 
+CIRCUIT_TEST("placing a floor frame counts once and an occupied face refuses a second frame") {
+    for (auto game : games) {
+        Lawn lawn(game);
+        const auto place = Lawn::click({8, 63, 5});
+        const auto first = lawn.use(lawn.with({items::item_frame, 2}), place);
+        const auto again = lawn.step({place});
+        for (const auto* state : {&first, &again}) {
+            const auto& inv = Lawn::mine(*state);
+            require(Lawn::all(*state, EntityKind::item_frame).size() == 1 &&
+                    inv.slots[hotbar_first] == ItemStack{items::item_frame, 1} &&
+                    inv.statistics.get(StatisticKind::used, "minecraft:item_frame") == 1,
+                    "one frame, one item spent and one use");
+        }
+    }
+}
+
 CIRCUIT_TEST("an armor stand stands where its item is used and looks at the player") {
     constexpr std::array<std::array<float, 2>, 10> turns{{{0, 180}, {20, 180}, {30, -135}, {45, -135}, {90, -90},
                                                          {135, -45}, {180, 0}, {-160, 0}, {-90, 90}, {-45, 135}}};
