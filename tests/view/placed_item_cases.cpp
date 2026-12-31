@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../anvil/column_fixture.hpp"
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include "../../src/server/server_data.hpp"
+#include "../../src/server/wire.hpp"
+#include "../../src/view/data_command.hpp"
 #include <circuit/gameplay/items.hpp>
+#include <circuit/protocol/content.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <circuit/storage/checkpoint.hpp>
 
@@ -38,6 +42,44 @@ struct PlacementTrial {
                 strict->persistence() == oracle->persistence(), "placed item parity");
     }
 };
+
+CIRCUIT_TEST("placed items keep a jukebox container separate from its record through Anvil") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = server::load_server_data(bundle, {jar, {}}).value();
+        runtime::EngineOptions options;
+        options.data = data.game;
+        PlacementTrial trial(bundle, options);
+        const std::vector<ItemStack> contents{{items::music_disc_13, 1}};
+        const auto patch = data.game->with_container({}, contents).value();
+        trial.step({SetPlayerSlot{builder, hotbar_first, {items::jukebox, 1, 0, patch}}, put});
+        const auto state = trial.strict->dump();
+        const auto* box = block_entity_at(state, target);
+        require(box && box->jukebox_ticks && box->slots.front().empty() && box->components == patch,
+                "the container is an item component, not a playable record");
+        const server::Wire wire(bundle.protocol, data.components);
+        const auto seen = view::block_data_source(*box, target, *protocol::ContentTables::for_protocol(bundle.protocol), wire);
+        require(seen && !seen->find("RecordItem") && seen->find("components") &&
+                seen->find("components")->find("minecraft:container"), "inspect the unplayed disc");
+
+        WorldDump world;
+        world.entity_namespace = state.entity_namespace;
+        world.next_entity_id = 1;
+        auto& level = world.level(DimensionId::overworld);
+        level.chunks.push_back({.pos = {0, 0}});
+        level.blocks.emplace_back(target, state_at(state, target).raw());
+        level.next_block_entity_order = box->order + 1;
+        level.block_entities.emplace_back(target, *box);
+        column_fixture::Directory dir;
+        const auto path = dir.root / "saved";
+        const auto saved = server::anvil::export_world(world, bundle, path, {.expected_entity_namespace = world.entity_namespace});
+        require(saved.has_value(), saved ? "" : saved.error());
+        const auto loaded = server::anvil::import_world(path, bundle, {.entity_namespace = world.entity_namespace, .read_flat_biome = true});
+        require(loaded && loaded->state.overworld().block_entities.at(0).second == *box, "typed jukebox and component round trip");
+    }
+}
 
 CIRCUIT_TEST("placed items keep campfire components and refuse food that cannot fit") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {

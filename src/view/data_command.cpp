@@ -323,10 +323,15 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
     if (box.treasure) return excavation_data(box.treasure, wire, pos);
     if (box.pot_sherds) return pot_data(box, wire, pos);
     if (box.jukebox_ticks) {
-        if (!box.valid_jukebox() || !box.components.empty()) return {};
+        if (!box.valid_jukebox()) return {};
         auto root = Tag::compound();
         if (box.playing()) root.set("ticks_since_song_started", Tag::long_(*box.jukebox_ticks));
-        if (modern) root.set("components", Tag::compound());
+        if (modern || !box.components.empty()) {
+            auto extra = server::item_components({gameplay::items::jukebox, 1, 0, box.components}, tables,
+                                                 wire.components(), wire.component_context(), server::ItemComponentUse::inspection);
+            if (!extra) return {};
+            root.set("components", server::storage_order(*extra, false, false));
+        }
         root.set("x", Tag::int_(pos.x));
         root.set("y", Tag::int_(pos.y));
         root.set("z", Tag::int_(pos.z));
