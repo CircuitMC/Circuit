@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
 #include "waypoint_targets.hpp"
-#include <circuit/gameplay/items.hpp>
-#include <circuit/gameplay/living.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -19,12 +17,8 @@ bool Sessions::locator_enabled() const {
 }
 
 void Sessions::Locator::sample(const gameplay::PlayerInventory& inventory, bool teleport) {
-    using namespace gameplay;
     const auto& body = *inventory.avatar;
-    const auto head = inventory.slots[equipment::inventory_slot(equipment::Slot::head, body.held)].item;
-    static const auto invisibility = effects::id("invisibility").value();
-    concealed = living::amplifier(body.living, invisibility).has_value() ||
-                head == items::carved_pumpkin || head == items::skeleton_skull || head == items::player_head;
+    concealed = waypoint_edit::concealed(inventory);
     settings = body.locator.read();
     feet = body.position;
     position = block_of(feet);
