@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "anvil_fish.hpp"
-#include "anvil_living_fields.hpp"
-#include "anvil_animals.hpp"
+#include "anvil_actor_body.hpp"
 #include "anvil_tags.hpp"
 #include <circuit/gameplay/entity_height.hpp>
 #include <algorithm>
@@ -44,6 +43,8 @@ std::optional<std::string_view> fault(const Entity& e, const VersionBundle& bund
     if (!e.supports_animal_attacker(bundle) || (f.player_credit && !e.animal_attacker().player))
         return "unrepresentable fish attacker";
     if (f.last_hit || (f.health > 0 && f.hurt_time)) return "live damage window";
+    for (const auto& effect : e.animal_effects())
+        if (!livestock::effect_record(effect)) return "unsupported effect";
     // Both releases omit navigation and the idle clock. A physical
     // column return clears those fields too. Other timers still fail.
     if (f.inflate_ticks || f.deflate_ticks) return "active behavior timers";
@@ -58,15 +59,10 @@ void write(Tag& out, const Entity& e, const VersionBundle& bundle, bool include_
     angles.push(Tag::float_(f.pitch));
     out.set("Rotation", std::move(angles));
     out.set("Fire", Tag::short_(f.fire));
-    out.set("Air", Tag::short_(static_cast<std::int16_t>(e.air)));
-    if (e.frozen_ticks > 0) out.set("TicksFrozen", Tag::int_(e.frozen_ticks));
+    living_nbt::write_life(out, e); // fault() checked the effects
     out.set("Health", Tag::float_(f.health));
     out.set("HurtTime", Tag::short_(f.health > 0 ? f.restored_hurt : f.hurt_time));
     out.set("DeathTime", Tag::short_(f.death_time));
-    livestock::write_attacker(out, e);
-    out.set("PortalCooldown", Tag::int_(0));
-    out.set("AbsorptionAmount", Tag::float_(0));
-    out.set("FallFlying", Tag::boolean(false));
     out.set("CanPickUpLoot", Tag::boolean(false));
     out.set("FromBucket", Tag::boolean(f.from_bucket));
     out.set("LeftHanded", Tag::boolean(f.left_handed));
@@ -162,8 +158,8 @@ std::optional<Entity> read(const Tag& source, EntityKind species, entity::Uuid u
         if (!chances || chances->type() != TagType::list || chances->items().size() != 2) return {};
         f.zero_chances = chances->items().front().real() == 0;
     }
-    reason = "unsupported fish attacker";
-    if (!livestock::read_attacker(source, result, bundle)) return {};
+    reason = "unsupported fish effects or attacker";
+    if (!living_nbt::read_life(source, result, bundle)) return {};
     if (const auto failure = fault(result, bundle, level)) {
         reason = *failure;
         return {};
