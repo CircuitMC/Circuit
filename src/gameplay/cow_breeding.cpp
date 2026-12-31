@@ -2135,29 +2135,33 @@ void check_cauldron(RuleContext& ctx, EntityId id, contracts::Vec3 opening) {
     const auto& moved = *ctx.peek_entity(id);
     if (immune_to_fire(moved.kind)) return;
     const bool mite = moved.kind == EntityKind::endermite;
-    const auto timer = [mite](auto& e) -> auto& {
-        if (e.has_ground_body()) return e.hostile_mob().activity.arrow_fire;
-        if (e.undead_family()) return e.undead().activity.arrow_fire;
-        return mite ? e.endermite().activity.arrow_fire : e.animal().timers.arrow_fire;
+    const auto visit = [mite](auto& e, auto&& use) {
+        if (e.fish_family()) use(e.fish().fire); // idle at 0 or -1
+        else if (e.has_ground_body()) use(e.hostile_mob().activity.arrow_fire);
+        else if (e.undead_family()) use(e.undead().activity.arrow_fire);
+        else if (mite) use(e.endermite().activity.arrow_fire);
+        else use(e.animal().timers.arrow_fire);
     };
-    const auto contact = detail::cauldron_contact(ctx, detail::entity_box(moved), timer(moved) != 0, true, opening);
+    bool burning{};
+    visit(moved, [&](const auto& fire) { burning = fire > 0; });
+    const auto contact = detail::cauldron_contact(ctx, detail::entity_box(moved), burning, true, opening);
     if (!contact.in_lava && !contact.extinguished) return;
     auto& active = *ctx.entity(id);
-    auto& fire = timer(active);
     if (contact.extinguished) {
-        fire = 0;
+        burning = false;
+        visit(active, [](auto& fire) { fire = 0; });
         using contracts::cauldron_event::Action;
         const auto what = animal_species(active.kind) ? Action::neutral_extinguished : Action::hostile_extinguished;
         ctx.record(TraceKind::cauldron_contact, contracts::block_of(active.position), id.value, 0,
                    contracts::cauldron_event::payload(what, active.position));
     }
     if (!contact.in_lava) return;
-    if (!fire) {
+    if (!burning) {
         using contracts::cauldron_event::Action;
         ctx.record(TraceKind::cauldron_contact, contracts::block_of(active.position), id.value, 0,
                    contracts::cauldron_event::payload(Action::creature_ignited, active.position));
     }
-    fire = std::max<std::uint16_t>(fire, 300);
+    visit(active, [](auto& fire) { if (fire < 300) fire = 300; });
     note_ignition(active);
     lava_hurt(ctx, id);
 }
@@ -2168,6 +2172,10 @@ void expose(RuleContext& ctx, EntityId id, TraceKind type, float points, bool he
         const auto& list = ctx.peek_entity(id)->animal_effects();
         static const auto immune = effects::id("fire_resistance").value();
         if (std::ranges::find(list, immune, &effects::Effect::id) != list.end()) return;
+    }
+    if (ctx.peek_entity(id)->fish_family()) {
+        detail::expose_fish(ctx, id, type, points, source);
+        return;
     }
     if (ctx.peek_entity(id)->has_ground_body()) {
         detail::expose_hostile_mob(ctx, id, type, points, source);
@@ -2329,8 +2337,7 @@ bool vulnerable(RuleContext& ctx, const Entity& e, const NamedWound& wound, floa
 }
 
 void wound(RuleContext& ctx, EntityId id, const NamedWound& wound, float amount) {
-    if (ctx.peek_entity(id)->fish_family()) detail::expose_fish(ctx, id, wound.kind, amount, wound.source);
-    else expose(ctx, id, wound.kind, amount, wound.heat, wound.source);
+    expose(ctx, id, wound.kind, amount, wound.heat, wound.source);
 }
 
 namespace {

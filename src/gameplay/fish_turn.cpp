@@ -2,6 +2,8 @@
 #include "fish_turn.hpp"
 #include "fish_swim.hpp"
 #include "animal_attacker.hpp"
+#include "animal_environment.hpp"
+#include "entity_turn.hpp"
 #include "fish_hit.hpp"
 #include "cow_breeding.hpp"
 #include <circuit/contracts/game_mode.hpp>
@@ -65,17 +67,18 @@ void burn(RuleContext& ctx, EntityId id, bool water) {
     auto& f = e.fish();
     const bool old = ctx.bundle().protocol == 769;
     const auto before = f.fire;
-    if (before <= 0) {
-        f.fire = old ? -1 : 0;
-        return;
+    // Lava is looked for as the turn starts, after a pulse that is due.
+    const bool lava = ctx.bundle().rules->lava == contracts::LavaContact::tick_start && e.tick_count > 1 && f.health && in_lava(ctx, entity_box(e));
+    if (before <= 0) f.fire = old ? -1 : 0;
+    else {
+        const bool wet = water || climate::rain_at(ctx, contracts::block_of(e.position));
+        f.fire = wet ? (old ? -1 : 0) : before - 1;
+        if (before % 20 == 0 && !lava && (!old || !wet)) animal::burn_creature(ctx, id);
     }
-    const bool wet = water || climate::rain_at(ctx, contracts::block_of(e.position));
-    f.fire = wet ? (old ? -1 : 0) : before - 1;
-    if (before % 20 == 0 && (!old || !wet)) {
-        static const auto immune = effects::id("fire_resistance").value();
-        if (std::ranges::find(e.animal_effects(), immune, &effects::Effect::id) == e.animal_effects().end())
-            expose_fish(ctx, id, TraceKind::animal_arrow_burn, 1.f);
-    }
+    if (!lava) return;
+    auto& fire = ctx.entity(id)->fish().fire;
+    fire = std::max<std::int16_t>(fire, 300);
+    animal::lava_hurt(ctx, id);
 }
 
 void puff(RuleContext& ctx, Entity& e, std::uint8_t stage) {
@@ -274,6 +277,7 @@ void run_fish(RuleContext& ctx, EntityId id, Entity& e) {
         ctx.remove_entity(id);
         return;
     }
+    const auto opening = e.position;
     const auto water = water_at(ctx, entity_box(e));
     // Any lethal pulse can create drops and move the whole entity table.
     burn(ctx, id, water.inside);
@@ -281,6 +285,10 @@ void run_fish(RuleContext& ctx, EntityId id, Entity& e) {
     const auto* body = ctx.peek_entity(id);
     if (body->fish().health && !body->animal_effects().empty()) tick_effects(ctx, id);
     move_fish(ctx, id, water);
+    if (ctx.bundle().rules->id == contracts::portal_rules) {
+        animal::check_floor(ctx, *ctx.peek_entity(id), opening);
+        animal::check_cauldron(ctx, id, opening);
+    }
     if (ctx.peek_entity(id)->kind == EntityKind::pufferfish) tick_pufferfish(ctx, *ctx.entity(id));
     check_animal_plates(ctx, *ctx.peek_entity(id));
 }
