@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include "../sim/saved_fixture.hpp"
 #include "../support/engine_under_test.hpp"
 #include "../../src/view/trial_data.hpp"
 #include <circuit/contracts/trial_event.hpp>
+#include <ranges>
 
 namespace circuit::test::avatar {
 namespace {
@@ -44,6 +46,58 @@ CIRCUIT_TEST("trial device updates omit future rewards, disabled clocks and part
                     !visible.find("normal_config"), "only an active cage reports its next spawn");
             if (active) require(*visible.find("next_mob_spawns_at") == Tag::long_(77), "absolute spawn deadline");
         }
+    }
+}
+
+CIRCUIT_TEST("an ominous vault resumes its reserved reward without exposing the queue or spending another key") {
+    constexpr BlockPos pos{7, 64, 7};
+    for (auto game : saved::games) {
+        saved::Host h(game, level);
+        const auto* jar = official_jar(h.bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = server::load_server_data(h.bundle, {jar, {}}).value();
+        h.options.data = data.game;
+        h.open(h.strict->dump());
+        const server::Wire wire(h.bundle.protocol, data.components);
+        trial::Vault vault;
+        vault.key = {items::by_name("minecraft:ominous_trial_key").value(), 1};
+        vault.loot = "minecraft:chests/trial_chambers/reward_ominous";
+        const auto block = trial_cell::update(h.part("vault"), trial_cell::Phase::inactive, true);
+        SetBlock set{pos, block.raw(), {}, true};
+        set.trial = trial::Record(vault);
+        h.step({SetGameRule{"doMobSpawning", 0}, PlayerPresence{saved::user, {4.5, 64, 7.5}},
+                PlayerMode{saved::user, 0}, set});
+        PlayerUse use{saved::user, hotbar_first, pos, Direction::up, Direction::east, Direction::east, false, true, 3, 3};
+        use.vault_key_only = true;
+        const auto reserved = h.saved_step({SetPlayerSlot{saved::user, hotbar_first, {vault.key.item, 2}}, use});
+        const auto& record = reserved.overworld().block_entities.at(0).second.trial;
+        const auto& queue = *record.vault();
+        require(!queue.pending.empty() && queue.rewarded == std::vector{saved::user} && queue.display == queue.pending.back(),
+                "one saved reservation");
+        const auto state = h.strict->block(level, pos).value();
+        const auto visible = view::trial_data(record, state, wire);
+        require(trial_cell::read(state).ominous && visible.find("shared_data") &&
+                visible.find("shared_data")->find("display_item") && !visible.find("server_data") && !visible.find("config"),
+                "only public display data on restart");
+        // Compare the actual stacks, including any generated components, with
+        // the reservation. The chest shuffle is not a vault payout order.
+        const auto resume = [&] {
+            const auto cell = h.strict->block_entity(level, pos).value().value();
+            const auto due = cell.trial.vault()->resumes;
+            require(due > h.strict->time() && due - h.strict->time() <= 20, "bounded vault delay");
+            while (h.strict->time() + 1 < due) h.step();
+            h.step();
+        };
+        resume();
+        for (const auto& expected : std::views::reverse(queue.pending)) {
+            resume();
+            const auto events = of_kind(h.strict->events(), TraceKind::entity_spawned);
+            require(events.size() == 1, "one ejection");
+            const auto drop = h.strict->appearance(level, {events.front().a});
+            require(drop && drop->kind == EntityKind::item && drop->item().stack == expected, "the reserved stack");
+        }
+        require(h.strict->block_entity(level, pos).value()->trial.vault()->pending.empty() &&
+                h.strict->player(saved::user)->slots[hotbar_first] == vault.key, "queue exhausted with one debit");
     }
 }
 
