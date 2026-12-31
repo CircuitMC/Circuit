@@ -217,6 +217,8 @@ void PropertiesFile::select_generator(Config& c) {
 
 storage::Status PropertiesFile::save() const {
     const auto text = values_.write(std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+    if (text.size() > server::Properties::max_bytes)
+        return std::unexpected("writing server.properties would exceed 1 MiB");
     // The file can hold a password. Never make it readable to more users
     // than before, not even for a moment.
     struct stat old {};

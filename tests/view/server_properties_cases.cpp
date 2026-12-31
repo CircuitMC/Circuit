@@ -159,6 +159,16 @@ CIRCUIT_TEST("writing server properties keeps the permissions, unknown keys and 
     require(created.config().world == fresh.path / "world", "default world name");
 }
 
+CIRCUIT_TEST("an oversized rewrite leaves the original server properties readable") {
+    const Directory at;
+    const std::string original = "other=" + std::string(Properties::max_bytes / 2, '!');
+    at.put(original);
+    app::PropertiesFile file(at.file());
+    require(!file.save(true, 9) && at.get() == original, "escaping the value would exceed the read limit");
+    require(!file.values().flag("white-list") && !file.values().number("player-idle-timeout"),
+            "the failed edit leaves both settings alone");
+}
+
 CIRCUIT_TEST("bad resource pack and link properties are left out one by one") {
     const Directory at;
     at.put("resource-pack=http\\://127.0.0.1\\:1/a.zip\nresource-pack-id=xyz\nresource-pack-sha1=xyz\nresource-pack-prompt={bad\n"

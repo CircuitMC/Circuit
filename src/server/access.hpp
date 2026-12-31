@@ -20,6 +20,8 @@ namespace circuit::server::access {
 
 using Time = std::chrono::sys_seconds;
 using Uuid = protocol::Uuid;
+inline constexpr std::size_t max_file_bytes = 16 * 1024 * 1024;
+
 struct Operator {
     std::string name;
     // As written in the file. Above 4 it counts as 4.

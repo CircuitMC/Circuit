@@ -179,6 +179,24 @@ CIRCUIT_TEST("operator files read the recorded oddities and are written in the o
     }
 }
 
+CIRCUIT_TEST("rewriting operator names cannot leave an unreadable list for the next start") {
+    MemoryFilesystem disk;
+    disk.create_directories("server").value();
+    std::string original = "[";
+    const std::string name(32767, '&'); // six bytes each in the official layout
+    for (std::uint64_t i = 1; i <= 86; ++i) {
+        if (i > 1) original += ',';
+        original += std::format(R"({{"uuid":"{}","name":"{}","level":4}})", Uuid{1, i}.text(), name);
+    }
+    original += ']';
+    put(disk, "ops.json", original);
+    Book book(disk, "server");
+    require(book.entries().operators.size() == 86, "the compact input fits");
+    bool stopped = false;
+    try { book.settle(); } catch (const std::runtime_error&) { stopped = true; }
+    require(stopped && get(disk, "ops.json") == original, "the original file stays intact");
+}
+
 CIRCUIT_TEST("a broken whitelist starts empty and stays on disk while a broken ban list stops the start") {
     for (auto file : {"whitelist.json", "banned-players.json", "banned-ips.json"}) {
         MemoryFilesystem disk;

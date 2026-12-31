@@ -157,6 +157,8 @@ storage::Status Book::reload_whitelist() {
 
 // Puts the file in its place without making that durable.
 static storage::Status place(storage::Filesystem& disk, const storage::Path& path, std::string_view text) {
+    // Escaping and indentation can make a readable list too big to reopen.
+    if (text.size() > max_file_bytes) return std::unexpected("the file is too large");
     auto stage = path;
     stage += ".pending-";
     for (auto byte : auth::random_bytes(12)) stage += std::format("{:02x}", std::to_integer<unsigned>(byte));
