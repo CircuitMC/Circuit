@@ -28,6 +28,24 @@ struct Temp {
     }
 };
 
+CIRCUIT_TEST("Anvil checks statistic objectives against the target release before exporting scores") {
+    const auto& older = **BundleRegistry::select_for_replay("java-1.21.4", portal_rules);
+    const auto& newer = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);
+    Temp temp;
+    const auto target = temp.root / "world";
+    WorldDump world;
+    Scoreboard board;
+    const auto* criterion = "minecraft.custom:minecraft.happy_ghast_one_cm";
+    require(board.create("travel", {}, criterion) && board.set({"Op", "travel"}, 7), "statistic and score");
+    world.scores = ScoreSnapshot(board.image());
+    const auto refused = anvil::export_world(world, older, target);
+    require(!refused && refused.error().contains(criterion) && refused.error().contains("travel") &&
+            !fs::exists(target) && !fs::exists(target.string() + ".partial"), "unknown in 1.21.4");
+    require(anvil::export_world(world, newer, target).has_value(), "available in 1.21.8");
+    const auto back = anvil::import_world(target, newer);
+    require(back && back->state.scores.image() == world.scores.image(), "the same criterion and score");
+}
+
 CIRCUIT_TEST("Anvil imports scores, display slots and teams under v15 and refuses malformed global data") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);

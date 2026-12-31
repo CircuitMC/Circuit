@@ -3,6 +3,7 @@
 #include "anvil_tags.hpp"
 #include "anvil_experiment.hpp"
 #include "anvil_scores.hpp"
+#include "score_criterion.hpp"
 #include "anvil_command_storage.hpp"
 #include "anvil_players.hpp"
 #include "cart_data.hpp"
@@ -5192,6 +5193,10 @@ public:
         if (!world_.scores.empty() && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
             !gameplay::Scoreboard::restore(world_.scores.image())))
             return std::unexpected("invalid or inactive global scoreboard");
+        for (const auto& objective : world_.scores.image().objectives)
+            if (!valid_criterion(objective.settings.criterion, bundle_.protocol))
+                return std::unexpected(std::format("unsupported scoreboard criterion {} for objective {}",
+                                                   objective.settings.criterion, objective.name));
         if (!world_.scores.image().holders.empty())
             report_.notes.push_back("Anvil rebuilds the scoreboard holder index from saved scores");
         if (world_.end_fight && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
