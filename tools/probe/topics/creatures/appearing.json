@@ -2,7 +2,7 @@
   "schema": "circuit-probe-1",
   "title": "What a client sees of every kind of entity from a summon to a kill by command",
   "families": [
-    "V20",
+    "V19",
     "V31"
   ],
   "needs": [

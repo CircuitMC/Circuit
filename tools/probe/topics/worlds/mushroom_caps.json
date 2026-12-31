@@ -1,0 +1,28 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What the cap of a huge mushroom replaces with, without and with an empty tag",
+  "families": [
+    "V13"
+  ],
+  "needs": [
+    "ticks"
+  ],
+  "requires": [],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  }
+}
