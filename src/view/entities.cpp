@@ -2968,9 +2968,18 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
         // same change feed. A new viewer also gets the visible snapshots.
         // Never read a new column or resolve a hidden target for a look.
         std::map<std::pair<EntityKind, entity::Uuid>, Vec3> mates;
-        if (portal_view_ && std::ranges::any_of(shown, [](const Entity* e) {
-                return gameplay::animal_species(e->kind) && e->animal().activity.walking();
-            })) {
+        // A target and a walking animal need not belong to the same pair.
+        bool walking = false, courting = false;
+        if (portal_view_) {
+            for (const auto* e : shown) {
+                if (!gameplay::animal_species(e->kind)) continue;
+                const auto& activity = e->animal().activity;
+                walking |= activity.walking();
+                courting |= activity.target != entity::Uuid{};
+                if (walking && courting) break;
+            }
+        }
+        if (walking && courting) {
             for (const auto* e : shown)
                 if (gameplay::animal_species(e->kind)) mates.emplace(std::pair{e->kind, e->uuid}, e->position);
         }
@@ -2983,8 +2992,11 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
                 observer.waiting.insert(e->id);
                 continue;
             }
-            const auto mate = mates.empty() || !gameplay::animal_species(e->kind) ?
-                mates.end() : mates.find({e->kind, e->animal().activity.target});
+            auto mate = mates.end();
+            if (!mates.empty() && gameplay::animal_species(e->kind)) {
+                const auto target = e->animal().activity.target;
+                if (target != entity::Uuid{}) mate = mates.find({e->kind, target});
+            }
             display(observer, observer.candidates.at(e->id), *e, out, false,
                     mate == mates.end() ? nullptr : &mate->second, nullptr, !paused_after_tick, shooter, {},
                     send_paths && e->kind == EntityKind::minecart ? engine.cart_path(level, e->id) :
