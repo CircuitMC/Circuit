@@ -812,13 +812,16 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
             if (event.kind >= TraceKind::lead_tie && event.kind <= TraceKind::knot_break && !leash_start)
                 throw std::logic_error("foreign frozen leash sound");
             if (event.kind == TraceKind::loot_granted) {
-                const auto target = distribution && distribution->mode == LootGrant::Mode::give ? place->from :
+                const auto* slots = distribution && distribution->slots ? &*distribution->slots : nullptr;
+                const auto target = distribution && (slots || distribution->mode == LootGrant::Mode::give) ? place->from :
                     distribution ? block_of(distribution->destination) : BlockPos{};
                 if (!distribution || loot_result || !may_feed || event.pos != target || !placement->result.value(true) ||
                     event.a != placement->result.changed || event.b > 4096 ||
-                    event.a > event.b * std::max<std::size_t>(1, distribution->recipients.size()) ||
+                    (slots ? event.b != 1 || event.a != slots->targets.size() * slots->count.value_or(1) :
+                             event.a > event.b * std::max<std::size_t>(1, distribution->recipients.size())) ||
                     (!event.a && event.c) || (event.a == 1 && event.c != placement->result.single.count) ||
-                    event.c < event.a || event.c > event.a * max_stack_size)
+                    event.c < (slots ? slots->targets.size() : event.a) ||
+                    event.c > (slots ? slots->targets.size() : event.a) * max_stack_size)
                     throw std::logic_error("inconsistent frozen loot distribution");
                 loot_result = true;
             }

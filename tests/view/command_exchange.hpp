@@ -390,8 +390,15 @@ inline void replay(Server& server, const std::string& name) {
     std::optional<long long> clock[2];
     for (std::size_t i = 0; i < lines.size();) {
         const char kind = lines[i][0];
-        const bool gap = kind == '-' || lines[i].starts_with("%-");
         const auto text = lines[i].substr(2);
+        // Keep the recorder's original gap marks. These exchanges now
+        // require exact agreement with the recorded replies, including the
+        // follow-up modification and the legacy hand readback.
+        const bool loot_reply = (name == "irep-1.21.4" || name == "irep-1.21.8") &&
+            (text.starts_with("loot replace entity ") ||
+             text == "item modify entity @e[tag=z] weapon {function:\"set_count\",count:7}" ||
+             text == "data get entity @e[tag=z,limit=1] HandItems");
+        const bool gap = !loot_reply && (kind == '-' || lines[i].starts_with("%-"));
         ++i;
         // A file for the reload that follows. No packs are read again here.
         if (kind == '$') continue;

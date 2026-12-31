@@ -1007,6 +1007,9 @@ struct LootLine {
     LootGrant::Mode mode;
     std::string player{}, table{};
     std::array<std::string, 3> axes{};
+    std::optional<Position> mine{};
+    std::uint16_t first{};
+    std::optional<std::uint32_t> count{};
 };
 struct InventoryLine {
     std::string text;
@@ -1483,14 +1486,42 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         if (args[1] == "give") {
             if (!valid_execution_target(args[2], true)) return std::unexpected("expected loot recipients");
             line.player = args[2];
+        } else if (args[1] == "replace" && args[2] == "entity" && args.size() >= 7) {
+            const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
+            if (!tables || (args[3].starts_with('@') && selector::check(args[3], *tables, true))) {
+                if (tables) explain_target(text, args[3], *tables, true, false, error);
+                return std::unexpected("invalid loot target");
+            }
+            line.mode = Mode::replace_entity;
+            line.player = args[3];
+            const auto slot = parse_item_slot(args[4], bundle.protocol == 772);
+            if (!slot) return std::unexpected("invalid loot slot");
+            line.first = static_cast<std::uint16_t>(slot->number);
+            next = 5;
+            if (args[next] != "loot") {
+                const auto word = args[next++];
+                const auto end = word.data() + word.size();
+                const auto [stop, ec] = std::from_chars(word.data(), end, line.count.emplace());
+                if (ec != std::errc{} || stop != end || *line.count > StoredPlacement::max_cells)
+                    return std::unexpected("invalid loot slot count");
+            }
+            if (args.size() != next + 2) return std::unexpected("expected a named loot table");
         } else if ((args[1] == "spawn" || args[1] == "insert") && args.size() >= 7) {
             line.mode = args[1] == "spawn" ? Mode::spawn : Mode::insert;
             for (unsigned i = 0; i < 3; ++i) line.axes[i] = args[i + 2];
             next = 5;
-        } else return std::unexpected("expected give, spawn or insert");
+        } else return std::unexpected("expected a loot destination");
+        if (line.mode == Mode::spawn && args[next] == "mine") {
+            if (args.size() != next + 5 || !line.mine.emplace().parse(args.subspan(next + 1, 3), bundle) ||
+                (args.back() != "diamond_pickaxe" && args.back() != "minecraft:diamond_pickaxe"))
+                return std::unexpected("expected a block position and diamond pickaxe");
+            step.action = std::move(line);
+            return step;
+        }
         if (args[next++] != "loot") return std::unexpected("expected a loot table source");
         auto id = args[next];
         if (id.starts_with('{')) {
+            if (line.mode == Mode::replace_entity) return std::unexpected("expected a named loot table");
             auto literal = storage_literal(text.substr(id.data() - text.data()), bundle.protocol == 772);
             const auto* pools = literal ? literal->find("pools") : nullptr;
             if (!literal || literal->type() != protocol::nbt::TagType::compound ||
@@ -4819,14 +4850,33 @@ struct Plan {
         body.from = body.to = block_of(origin(frame));
         auto& grant = body.loot.emplace();
         grant.mode = line.mode;
-        if (const auto* actor = frame.actor ? frame.actor : caller(); actor && !frame.entity)
-            grant.source = actor->key;
+        const auto* actor = frame.actor ? frame.actor : caller();
+        if (line.mine || line.mode == LootGrant::Mode::replace_entity) {
+            if (frame.entity) grant.executor = BoundActor{frame.entity->id, frame.entity->uuid.high,
+                                                         frame.entity->uuid.low, frame.entity->dimension};
+            else if (actor) grant.executor = BoundActor{{}, actor->key.hi, actor->key.lo, actor->dimension};
+        } else if (actor && !frame.entity) grant.source = actor->key;
         if (!line.table.empty()) {
             if (!source.inventory_data || !source.inventory_data->reward_tables.contains(line.table))
                 return std::unexpected("Unknown loot table.");
             grant.tables.push_back(line.table);
         }
-        if (line.mode == LootGrant::Mode::give) {
+        if (line.mode == LootGrant::Mode::replace_entity) {
+            if (source.sender.online.size() > max_source_modifiers - inventory_work)
+                return std::unexpected("Too many loot targets.");
+            inventory_work += source.sender.online.size();
+            const auto targets = everyone(frame, line.player);
+            if (!targets) return std::unexpected(targets.error());
+            if (targets->empty()) return refuse({"argument.entity.notfound.entity"}, frame, top, fork);
+            auto& slots = grant.slots.emplace();
+            slots.first = line.first;
+            slots.count = line.count;
+            for (const auto& who : *targets) {
+                if (!who.id.value) return std::unexpected("Player loot replacement is unavailable.");
+                slots.targets.push_back({who.id, who.uuid.high, who.uuid.low, who.dimension});
+            }
+            if (body.work() > max_writes - report.writes) return std::unexpected("Too many loot slots.");
+        } else if (line.mode == LootGrant::Mode::give) {
             if (source.sender.online.size() > max_source_modifiers - inventory_work)
                 return std::unexpected("Too many loot recipients.");
             inventory_work += source.sender.online.size();
@@ -4847,6 +4897,12 @@ struct Plan {
             auto point = view::command_point(axes, *start, yaw, pitch, line.mode == LootGrant::Mode::spawn);
             if (!point) return std::unexpected("Invalid loot destination.");
             grant.destination = *point;
+            if (line.mine) {
+                auto& mine = grant.mine.emplace();
+                mine.pos = body.from;
+                if (!stored_position(*line.mine, frame, mine.pos)) return std::unexpected("Invalid loot source.");
+                mine.tool = {gameplay::items::diamond_pickaxe, 1};
+            }
         }
         return defer_operation(std::move(body), frame, top, fork);
     }
@@ -6166,6 +6222,7 @@ std::expected<CommandReport, std::string> Functions::execute(
     if (words.empty() || (!source.block_source && words.front() != "function" && words.front() != "execute" && words.front() != "place" &&
                           !(words.front() == "return" && source.sender.allowed) &&
                           !(words.front() == "locate" && source.sender.allowed) &&
+                          !(words.front() == "loot" && source.spoken && source.sender.allowed && source.inventory_access.loot) &&
                           !((words.front() == "team" || words.front() == "trigger") && source.sender.allowed && source.scores) &&
                           !(words.front() == "data" && words.size() >= 6 && words[2] == "block" &&
                             words[1] != "get" && source.sender.allowed && source.read_block) &&

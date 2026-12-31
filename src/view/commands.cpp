@@ -465,7 +465,10 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return default_mode_command(sender, text, out);
     if (root == "clear" && config_.command_help && clear_command_enabled(*config_.command_help))
         return clear_command(sender, text, args, engine, out);
-    if (root == "loot" && config_.command_help && loot_command_enabled(*config_.command_help))
+    const bool framed_loot = root == "loot" && config_.command_help && loot_command_enabled(*config_.command_help) &&
+        args.size() >= 3 && ((args[1] == "replace" && args[2] == "entity") ||
+                             (args[1] == "spawn" && args.size() >= 6 && args[5] == "mine"));
+    if (root == "loot" && !framed_loot && config_.command_help && loot_command_enabled(*config_.command_help))
         return loot_command(sender, text, args, out);
     if (root == "give" && bundle_.rules->id == portal_rules && config_.command_help &&
         give_command_enabled(*config_.command_help))
@@ -634,7 +637,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         if (!to || !within_border(*to)) return true;
         return n > 7 && args[facing] == "facing" && args[facing + 1] == "entity" && !one(args[facing + 2]);
     };
-    if (!args.empty() && (team || entity_status || loaded_summon || body_item || general_movement() || entity_score || change_block || choose_entity || component || args.front() == "function" || args.front() == "execute" ||
+    if (!args.empty() && (team || entity_status || loaded_summon || body_item || framed_loot || general_movement() || entity_score || change_block || choose_entity || component || args.front() == "function" || args.front() == "execute" ||
                           (scores_ && args.front() == "locate" && config_.command_help && locate_commands(*config_.command_help)) ||
                           (scores_ && args.front() == "return") ||
                           (operations && (server::operation_command(args.front()) || root == "setblock" || root == "fill")) ||
@@ -686,7 +689,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             source.allow_operations = source.allow_modes && (reward || operations);
             if (source.allow_operations)
                 source.forced = [&] { return runtime::ForcedChunks{forced_, next_ticket_}; };
-            source.spoken = operations && !reward;
+            source.spoken = (operations || framed_loot) && !reward;
             source.permission = reward ? std::uint8_t{2} : permission(sender);
             source.force_game_mode = config_.force_game_mode;
             source.allow_default_mode = reward || default_mode_command_enabled(*config_.command_help);
