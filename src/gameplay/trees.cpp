@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "growth.hpp"
+#include <circuit/gameplay/bonus_chest.hpp>
 #include <circuit/gameplay/world_generator.hpp>
 #include <algorithm>
 #include <array>
@@ -198,6 +199,8 @@ bool grow_feature(RuleContext& ctx, std::string_view id, BlockPos pos, bool tree
     std::erase_if(made->blocks, [&](const GrownBlock& b) {
         return !ctx.world().contains_y(b.pos.y) || ctx.block(b.pos).is_unloaded();
     });
+    for (const auto& b : made->blocks)
+        if (b.object && b.object->loot && !can_open_loot(ctx.data(), b.object->loot)) return false;
     for (const auto& b : made->blocks) {
         if (tree) put(ctx, b.pos, is_leaves(b.state) ? with(b.state, "distance", "7") : b.state);
         else set_block_quiet(ctx, b.pos, b.state);

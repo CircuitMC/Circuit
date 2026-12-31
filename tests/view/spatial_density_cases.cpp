@@ -41,6 +41,13 @@ double cell(const std::vector<double>& column, int x, int y, int z) {
     return column.at(((y + 64) * 16 + z) * 16 + x);
 }
 
+CIRCUIT_TEST("spatial density rounds the gradient product before the zero threshold") {
+    const auto field = profile(R"({"type":"y_clamped_gradient","from_y":0,"to_y":3,"from_value":1,"to_value":-2})").value();
+    std::vector<double> work;
+    require(field.point(0, 1, 0, work) == 0. && cell(field.column({}), 0, 1, 0) == 0.,
+            "separate rounding keeps the surface below Y=1");
+}
+
 CIRCUIT_TEST("spatial density reproduces the three named terrain profiles across distant and adjacent columns") {
     // Stone counts for the ten observed chunks from each custom preset.
     // Each pair of release servers generated the chunks in opposite order.

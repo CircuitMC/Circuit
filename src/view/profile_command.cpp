@@ -33,6 +33,22 @@ void Sessions::finish_profile(net::Outbox& out) {
     out.send(perf_.owner, wire_.system_chat(red_line(translated("commands.perf.reportFailed"))));
 }
 
+std::vector<Tag> command_feedback::version_reply() {
+    constexpr bool modern = true;
+    std::vector<Tag> lines;
+    // The values of the official release, as its own command prints them.
+    lines.push_back(translated("commands.version.header"));
+    for (const auto key : {"id", "name"}) lines.push_back(translated(std::format("commands.version.{}", key), strings({"1.21.8"})));
+    lines.push_back(numeric_arguments("commands.version.data", {4440}, modern));
+    lines.push_back(translated("commands.version.series", strings({"main"})));
+    lines.push_back(typed_arguments("commands.version.protocol", {Tag::int_(772), Tag::string("0x304")}, modern));
+    lines.push_back(translated("commands.version.build_time", strings({"Thu Jul 17 13:00:57 BST 2025"})));
+    lines.push_back(numeric_arguments("commands.version.pack.resource", {64}, modern));
+    lines.push_back(numeric_arguments("commands.version.pack.data", {81}, modern));
+    lines.push_back(translated("commands.version.stable.yes"));
+    return lines;
+}
+
 bool Sessions::profile_command(const Player& sender, std::string_view text, net::Outbox& out) {
     const auto root = text.substr(0, text.find(' '));
     const bool modern = bundle_.protocol == 772;
@@ -55,16 +71,7 @@ bool Sessions::profile_command(const Player& sender, std::string_view text, net:
     if (root == "version") {
         in.finish();
         if (!in.ok()) return failed();
-        // The values of the official release, as its own command prints them.
-        say(translated("commands.version.header"));
-        for (const auto key : {"id", "name"}) say(translated(std::format("commands.version.{}", key), strings({"1.21.8"})));
-        say(numeric_arguments("commands.version.data", {4440}, modern));
-        say(translated("commands.version.series", strings({"main"})));
-        say(typed_arguments("commands.version.protocol", {Tag::int_(772), Tag::string("0x304")}, modern));
-        say(translated("commands.version.build_time", strings({"Thu Jul 17 13:00:57 BST 2025"})));
-        say(numeric_arguments("commands.version.pack.resource", {64}, modern));
-        say(numeric_arguments("commands.version.pack.data", {81}, modern));
-        say(translated("commands.version.stable.yes"));
+        for (auto& line : command_feedback::version_reply()) say(std::move(line));
         return true;
     }
     in.need();

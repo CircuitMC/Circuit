@@ -156,6 +156,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
     for (const auto level : contracts::level_order) {
         const auto& pass = structure_programs[static_cast<std::size_t>(level)];
         const auto* field = spatial ? spatial->select(level) : nullptr;
+        if (field) field->check_loot(packs.get());
         if (field && field->structures() && field->structures() != pass)
             invalid("missing or replaced structure stage");
         if (pass && (bundle.rules->id != contracts::portal_rules || void_start_platform || options.flat_tree ||

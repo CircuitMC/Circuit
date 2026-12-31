@@ -50,6 +50,10 @@ struct Basin {
 Action lake(const Compiler& c, const Json& data) {
     fields(data, 2);
     auto filling = c.palette(field(data, "fluid")), rim = c.palette(field(data, "barrier"));
+    if (!c.plan.ground)
+        for (std::size_t i = 0; i < c.plan.materials.slots.size(); ++i)
+            if (filling.values[i] && c.plan.materials[i].name == "water")
+                unsupported("a water lake requires a terrain profile");
     const auto air = c.block("minecraft:cave_air"), ice = c.block("minecraft:ice");
     auto protect = protected_cells(c);
     auto fixed = targets(c, "minecraft:lava_pool_stone_cannot_replace", {});

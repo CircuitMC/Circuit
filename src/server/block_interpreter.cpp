@@ -17,6 +17,9 @@
 #include <circuit/gameplay/placement.hpp>
 #include <circuit/protocol/nbt_text.hpp>
 #include "../view/message_text.hpp"
+#include "../view/named_message.hpp"
+#include "../view/seed_reply.hpp"
+#include "../view/player_label.hpp"
 #include "wire.hpp"
 #include "world_codec.hpp"
 #include "../view/data_command.hpp"
@@ -208,9 +211,10 @@ std::optional<std::int32_t> prepare_message(const CommandSource& source, const S
     const auto root = words.front();
     const bool broadcast = root == "say" || root == "me";
     const bool whisper = root == "tell" || root == "msg" || root == "w";
-    if (!broadcast && !whisper && root != "tellraw" && root != "title") return {};
+    const bool team = root == "teammsg" || root == "tm";
+    if (!team && !broadcast && !whisper && root != "tellraw" && root != "title") return {};
     const bool modern = source.bundle.protocol == 772;
-    const auto offset = broadcast ? 1u : 2u;
+    const auto offset = broadcast || team ? 1u : 2u;
     if (words.size() <= offset) return {};
     const auto cursor = static_cast<std::size_t>(words[offset].data() - command.data());
     const auto payload = command.substr(cursor);
@@ -229,6 +233,40 @@ std::optional<std::int32_t> prepare_message(const CommandSource& source, const S
         return view::command_feedback::display_player({player.key.hi, player.key.lo}, std::string(player.name), modern);
     };
     const auto actor = std::ranges::find(context.online, context.player, &CommandPlayer::name);
+    if (team) {
+        if (!context.scores || !text_source || !text_source->names) return {};
+        const auto* group = context.scores->team_for(context.player);
+        if (actor == context.online.end() || !group) {
+            if (failure) failure->key = "commands.teammsg.failed.noteam";
+            return 0;
+        }
+        const auto& tables = *protocol::ContentTables::for_protocol(source.bundle.protocol);
+        auto text = view::expand_message(command, cursor, tables, [&](std::string_view token, const auto&) {
+            return text_source->names(token);
+        });
+        if (!text) {
+            if (failure) *failure = std::move(text.error());
+            return 0;
+        }
+        const auto body = text->value_or(Tag::string(std::string(payload)));
+        const auto name = view::player_label(context.scores, {actor->key.hi, actor->key.lo}, std::string(actor->name), modern);
+        const auto label = view::team_text::label(context.scores->membership(context.player), *group, modern, true);
+        runtime::BlockEffects staged;
+        const auto send = [&](Kind kind, std::vector<PlayerKey> audience) {
+            runtime::BlockMessage line{.audience = std::move(audience)};
+            line.packet = wire.command_chat(kind, body, name, &label);
+            line.minimal = wire.system_chat(view::message_text::minimal(kind, body, name, &label));
+            return staged.send(std::move(line));
+        };
+        std::vector<PlayerKey> peers;
+        for (const auto& player : context.online)
+            if (player.key != actor->key && group->members.contains(player.name)) peers.push_back(player.key);
+        const auto size = static_cast<std::int32_t>(peers.size() + 1);
+        if (!send(Kind::team_outgoing, {actor->key}) ||
+            (!peers.empty() && !send(Kind::team_incoming, std::move(peers))) ||
+            !effects.append_messages(std::move(staged))) return {};
+        return size;
+    }
     std::vector<const CommandPlayer*> recipients;
     if (!broadcast) {
         for (const auto name : targets(words[1])) {
@@ -343,6 +381,7 @@ namespace {
 struct Codecs {
     std::optional<Wire> wire;
     std::optional<BlockPalette> palette;
+    std::shared_ptr<const view::CommandHelp> help;
     std::set<std::string, std::less<>> roots; // of the commands a block may use
 };
 
@@ -529,6 +568,48 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     CommandSource caller{pos, world.bundle(), data.fingerprint(), source.rules, engine, source.day_time,
                          queue.next_admission(), false, world.dimension(), &source.scores, {true, {}, roster.players}};
     caller.block_source = true;
+    const auto menu = [&]() -> const view::CommandHelp& {
+        if (!codecs.help) {
+            view::ExtraCommands all;
+            all.effects = all.spawnpoint = all.recipes = all.spectate = all.attributes = all.items = all.clear = true;
+            all.default_mode = all.give = all.data = all.advancements = all.loot = all.locate = all.teams = true;
+            all.dialogs = all.waypoints = all.operations = true;
+            all.permission = 2;
+            codecs.help = view::operator_menu(world.bundle(), 2, true, true, all).help;
+            for (const auto child : codecs.help->nodes.front().children) codecs.roots.insert(codecs.help->nodes.at(child).name);
+        }
+        return *codecs.help;
+    };
+    caller.read_session = [&](std::string_view query, CommandSource::Replies* replies) -> std::optional<std::int32_t> {
+        if (query == "help" || query.starts_with("help ")) {
+            auto lines = view::command_usage(menu(), query.size() > 4 ? query.substr(5) : std::string_view{});
+            if (!lines) return {};
+            if (replies) for (auto& line : *lines) replies->push_back(Tag::string(std::move(line)));
+            return static_cast<std::int32_t>(lines->size());
+        }
+        if (query == "list" || query == "list uuids") {
+            // The world knows the count, but only a live directory has
+            // join order and configured capacity for a visible reply.
+            if (replies && !quiet && (memory.track || source.player != PlayerKey{})) return {};
+            return static_cast<std::int32_t>(roster.players.size());
+        }
+        if (query != "seed") return {};
+        const auto seed = static_cast<std::int64_t>(world.end_seed());
+        if (replies) replies->push_back(view::command_feedback::seed_reply(seed, modern));
+        return static_cast<std::int32_t>(seed);
+    };
+    caller.forced = [&] {
+        if (source.effects.forced) return *source.effects.forced;
+        runtime::ForcedChunks marks;
+        for (const auto& ticket : source.tickets.list()) {
+            marks.next = std::max(marks.next, std::uint64_t{ticket.id} + 1);
+            if (ticket.type == TicketType::forced && !ticket.radius && ticket.level == 31 && !ticket.expires)
+                marks.columns.at(std::to_underlying(ticket.dimension))[ticket.center].push_back(ticket.id);
+        }
+        return marks;
+    };
+    caller.bars = &source.bars;
+    caller.allow_attributes = true;
     if (metered) caller.work = &source.work;
     caller.start = from.start;
     caller.split_call = [&](std::string_view name) { return script.splits(name) != nullptr; };
@@ -562,6 +643,9 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         command.contains("clear") || command.contains("item") || command.contains("loot"))
         caller.summon_wire = &wire();
     caller.message_wire = wire;
+    // At most 4096 messages in a tick. Share one seed between listeners
+    // without drawing from a level's RNG or retaining a session counter.
+    caller.sound_seed = (world.now() << 13) + source.effects.messages.size();
     caller.message_author = source.server ? nullptr : &memory;
     caller.inventory_access = {true, true, true, true, true, true};
     caller.open_inventory = [&](PlayerKey key, gameplay::PlayerInventory& result) {
@@ -611,7 +695,23 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         }
         return *draft;
     };
-    caller.answer_data = [](const DataAnswer&) { return true; };
+    std::optional<Tag> data_reply;
+    caller.answer_data = [&](const DataAnswer& answer) {
+        if (quiet || (!memory.track && source.player == PlayerKey{})) return true;
+        Tag label;
+        if (const auto* key = std::get_if<PlayerKey>(&answer.subject)) {
+            const auto player = std::ranges::find(roster.players, *key, &CommandPlayer::key);
+            if (player == roster.players.end()) return false;
+            label = view::player_label(&source.scores, {key->hi, key->lo}, std::string(player->name), modern);
+        } else if (const auto* ref = std::get_if<EntityTarget>(&answer.subject)) {
+            const auto actor = engine.entity(ref->dimension, ref->id);
+            auto name = actor ? view::data_entity_name(*actor, tables) : std::nullopt;
+            if (!name) return false;
+            label = view::entity_label(&source.scores, {ref->uuid.high, ref->uuid.low}, std::move(*name));
+        }
+        data_reply = view::data_get_reply(answer, engine, tables, std::move(label));
+        return data_reply.has_value();
+    };
     caller.answer_structure = [](const StructureAnswer&) { return true; };
     caller.read_storage = [&](std::string_view id) {
         if (metered) source.work.take(source.storage.get(id).bytes().size() / runtime::FunctionBudget::bytes_per_step);
@@ -620,11 +720,13 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     caller.store_numeric = [&](std::string_view id, std::string_view path, Tag value, std::uint64_t admission) {
         return edits().assign(id, path, std::move(value), admission);
     };
-    caller.modify_storage = [&](const storage_syntax::Instruction& op, Field field, std::uint64_t admission, bool)
+    caller.modify_storage = [&](const storage_syntax::Instruction& op, Field field, std::uint64_t admission, bool visible)
         -> CommandSource::StorageAttempt {
         auto result = view::storage::evaluate(op, modern, edits().values(), std::move(field));
         if (!result && result.error().reason.type() == protocol::nbt::TagType::string)
             return std::unexpected("Unsupported storage operation.");
+        if (visible && !quiet)
+            data_reply = result ? result->message : view::command_feedback::diagnostic(command, result.error(), modern).message;
         CommandSource::StorageOutcome answer;
         if (result) {
             answer.count = result->modified;
@@ -641,15 +743,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
             script.cut = true;
             if (!from.script) return exhausted(0);
         }
-        if (codecs.roots.empty()) {
-            view::ExtraCommands all;
-            all.effects = all.spawnpoint = all.recipes = all.spectate = all.attributes = all.items = all.clear = true;
-            all.default_mode = all.give = all.data = all.advancements = all.loot = all.locate = all.teams = true;
-            all.dialogs = all.waypoints = all.operations = true;
-            all.permission = 2;
-            const auto menu = view::operator_menu(world.bundle(), 2, true, true, all).help;
-            for (const auto child : menu->nodes.front().children) codecs.roots.insert(menu->nodes.at(child).name);
-        }
+        (void)menu();
         std::optional<CommandError> why;
         if (!codecs.roots.contains(words.front())) why = CommandError{translated("command.unknown.command"), 0};
         else if (const auto id = Script::called(words); !id.empty() && !data.functions.known(Script::named(id)))
@@ -701,6 +795,17 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     // writes. Messages retain execution order, even under nested forks.
     if (!source.effects.append_messages(std::move(planned->notifications)))
         return reply(source, memory, 0, "Too many messages");
+    if (planned->forced) source.effects.forced = std::move(*planned->forced);
+    if (data_reply) planned->feedback.push_back(std::move(*data_reply));
+    for (const auto& line : planned->feedback) {
+        const auto* key = line.find("translate");
+        if (key && view::broadcast_reply(key->text())) report(line);
+        else if (!quiet) {
+            last = line;
+            if (source.player != PlayerKey{} && rule("sendCommandFeedback"))
+                (void)source.effects.send({.audience = {source.player}, .packet = wire().system_chat(line)});
+        }
+    }
     const auto writes = queue.drain();
     std::size_t applied{};
     auto successes = static_cast<std::int32_t>(planned->block_tests);

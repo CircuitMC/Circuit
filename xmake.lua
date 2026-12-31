@@ -93,6 +93,8 @@ target("circuit_gameplay")
     world_headers()
     set_kind("static")
     add_files("src/gameplay/*.cpp")
+    add_files("src/gameplay/structure_layout.cpp", "src/gameplay/terrain_trees.cpp",
+              {cxflags = "-ffp-contract=off"})
     add_deps("circuit_contracts", "circuit_codec", "circuit_json")
 target_end()
 
@@ -270,6 +272,14 @@ target("circuit_server")
     world_headers()
     set_kind("static")
     add_files("src/server/*.cpp", "src/view/*.cpp")
+    -- Keep the intermediate rounding of generator arithmetic on FMA hosts.
+    -- A one-bit change at a density threshold can invalidate a saved column.
+    for _, source in ipairs({"spatial_density", "terrain_noise", "density", "density_preset", "surface_column",
+                              "biome_source", "aquifer", "ore_*", "carver_*", "feature_*", "flat_tree",
+                              "structure_*", "settlement_*", "mine_blocks", "mansion_blocks", "portal_blocks",
+                              "ruin_slice", "monument_blocks", "stronghold_blocks", "trial_blocks", "city_blocks"}) do
+        add_files("src/server/" .. source .. ".cpp", {cxflags = "-ffp-contract=off"})
+    end
     add_deps("circuit_protocol", "circuit_auth", "circuit_evidence", "circuit_storage", "circuit_data")
 target_end()
 

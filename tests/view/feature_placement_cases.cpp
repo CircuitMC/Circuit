@@ -4,7 +4,11 @@
 #include "../../src/server/sensor_data.hpp"
 #include "../../src/server/density_preset.hpp"
 #include "../../src/server/tile_cache.hpp"
+#include "../oracle/oracle_engine.hpp"
 #include "../support/density_pack.hpp"
+#include "../support/scenario.hpp"
+#include <circuit/gameplay/items.hpp>
+#include <circuit/runtime/strict.hpp>
 #include "../support/jigsaw_pack.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/physics.hpp>
@@ -184,6 +188,21 @@ CIRCUIT_TEST("a simple block can leave a turn of its own, and none in a block th
                         *gameplay::physics::registry_state_of(state)).value()) == block, "the block");
             require(queue == (turn && block == "closed_eyeblossom" ? Source::FluidUpdates{{{6, 3, 6}, state, 0, true}} : Source::FluidUpdates{}), "its turn");
         }
+    }
+}
+
+CIRCUIT_TEST("scheduled providers can use a sparse subset of the material palette") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        Features pack;
+        pack.place(9, "turn", R"({"type":"minecraft:simple_block","config":{"schedule_tick":true,
+            "to_place":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:stone"}}}})",
+            R"([{"type":"minecraft:fixed_placement","positions":[[2,70,2]]}])");
+        pack.finish();
+        const auto terrain = pack.make(bundle).value();
+        require(terrain->palette().size() < Source::material_limit, "partly filled palette");
+        const auto cells = terrain->column({});
+        require(name(terrain->palette()[cells[cell(2, 70, 2)]]) == "stone", "the existing material");
     }
 }
 
@@ -409,6 +428,51 @@ std::string at_feature(int xz, int y) {
         R"(,"y_spread":0},{"type":"minecraft:biome"}])";
 }
 
+CIRCUIT_TEST("leaf distance cannot cross a rejected leaf in the neighbouring stone") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        Features pack;
+        slab(pack);
+        pack.place(9, "isolated_oak", R"({"type":"minecraft:tree","config":{
+            "trunk_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_log"}},
+            "dirt_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:dirt"}},
+            "foliage_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:oak_leaves"}},
+            "trunk_placer":{"type":"minecraft:straight_trunk_placer","base_height":4,"height_rand_a":2,"height_rand_b":0},
+            "foliage_placer":{"type":"minecraft:blob_foliage_placer","height":3,"offset":0,"radius":2},
+            "minimum_size":{"type":"minecraft:two_layers_feature_size","limit":1,"lower_size":0,"upper_size":1},
+            "ignore_vines":true,"force_dirt":false,"decorators":[]}})",
+            R"([{"type":"minecraft:fixed_placement","positions":[[0,34,0]]},{"type":"minecraft:biome"}])");
+        const auto place = [&](std::string id, std::string block, int x) {
+            pack.place(9, id, R"({"type":"minecraft:simple_block","config":{"to_place":{
+                "type":"minecraft:simple_state_provider","state":{"Name":"minecraft:)" + block + R"("}}}})",
+                R"([{"type":"minecraft:fixed_placement","positions":[[)" + std::to_string(x) + ",26,8]]}]");
+        };
+        place("clear", "air", 15);
+        place("west", "oak_leaves", 15);
+        place("east", "oak_leaves", 16);
+        place("wood", "oak_log", 17);
+        pack.finish();
+        pack.save();
+        const auto files = data::DataPacks::load(b, {{}, {pack.root}}, {}).value();
+        const auto previous = server::read_spatial_preset(b, files, "lab:hollow", 41, true,
+            gameplay::ClimateTies::column, false, server::GeneratorRevision::revised).value();
+        const auto old = previous->palette()[previous->column({})[cell(15, 26, 8)]];
+        const auto saved = gameplay::registry::properties(*gameplay::physics::registry_state_of(old));
+        require(std::ranges::contains(saved, gameplay::registry::Property{"distance", "2"}), "revision 2 columns stay reproducible");
+        for (bool reverse : {false, true}) {
+            const auto terrain = server::read_spatial_preset(b, files, "lab:hollow", 41, true,
+                gameplay::ClimateTies::column, false, server::GeneratorRevision::latest).value();
+            const auto at = [&](int x) { return terrain->palette()[terrain->column({x / 16, 0})[cell(x, 26, 8)]]; };
+            if (reverse) (void)at(16);
+            const auto leaf = at(15);
+            require(name(leaf) == "oak_leaves" && name(at(16)) == "stone" && name(at(17)) == "oak_log",
+                    "the log is separated by stone");
+            const auto props = gameplay::registry::properties(*gameplay::physics::registry_state_of(leaf));
+            require(std::ranges::contains(props, gameplay::registry::Property{"distance", "7"}), "unsupported leaf");
+        }
+    }
+}
+
 CIRCUIT_TEST("End spike ring sizes use a separate shuffle and place exactly one crystal per center") {
     constexpr std::array<Chunk, 10> centers{{
         {42, 0}, {33, 24}, {12, 39}, {-13, 39}, {-34, 24}, {-42, -1}, {-34, -25}, {-13, -40}, {12, -40}, {33, -25}
@@ -592,6 +656,22 @@ CIRCUIT_TEST("cave profiles preserve measured shell sizes, lake banks and multif
     }
 }
 
+CIRCUIT_TEST("weeping vines keep the saved palette order even without a roof") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        Features pack;
+        pack.place(9, "hanging", R"({"type":"minecraft:weeping_vines","config":{}})", at_feature(7, 202));
+        pack.finish();
+        const auto terrain = pack.make(b).value();
+        const auto palette = terrain->palette();
+        const auto first = std::ranges::find(palette, "weeping_vines_plant", name);
+        const auto wart = std::ranges::find(palette, "nether_wart_block", name);
+        require(wart != palette.end() && wart - first == 11, "plant, default tip, nine ages, then wart");
+        require(std::ranges::all_of(first + 1, wart, [](auto v) { return name(v) == "weeping_vines"; }),
+                "all tip states precede the wart");
+    }
+}
+
 CIRCUIT_TEST("nether roof growth and replacement blobs retain the observed center and extents") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& b = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
@@ -618,6 +698,44 @@ CIRCUIT_TEST("nether roof growth and replacement blobs retain the observed cente
         for (int x = 0; x < 16; ++x) for (int z = 0; z < 16; ++z) for (int y = -7; y <= 7; ++y)
             black += name(t->palette()[cells[cell(x, y, z)]]) == "blackstone";
         require(black == 535, "a clipped taxicab ball in solid netherrack");
+    }
+}
+
+CIRCUIT_TEST("room features require their loot tables before either engine generates a column") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        for (const auto type : {"bonus_chest", "monster_room"}) {
+            Features pack;
+            pack.place(4, "room", std::string(R"({"type":"minecraft:)") + type + R"(","config":{}})");
+            pack.finish();
+            runtime::EngineOptions options;
+            options.terrain = Source::cache_columns(pack.make(bundle).value());
+            for (const auto& factory : {runtime::strict_engine_factory(), oracle::oracle_engine_factory()}) {
+                bool refused = false;
+                try { (void)factory(bundle, 41, options, nullptr); }
+                catch (const std::invalid_argument& e) { refused = std::string_view(e.what()).contains("loot"); }
+                require(refused, "missing feature loot is a startup error");
+            }
+            if (std::string_view(type) != "bonus_chest") continue;
+            auto rules = std::make_shared<gameplay::GameData>();
+            rules->bonus_chest = {{1, {{gameplay::items::apple, 1, 1, 1}}}};
+            options.data = rules;
+            gameplay::WorldDump fresh;
+            fresh.entity_namespace = entity::Uuid{17, 8};
+            fresh.next_entity_id = 1;
+            auto strict = runtime::strict_engine_factory()(bundle, 41, options, &fresh);
+            auto reference = oracle::oracle_engine_factory()(bundle, 41, options, &fresh);
+            test::Admissions admit;
+            const auto tick = admit({contracts::AddTicket{1, {}, 0, contracts::TicketType::unknown, 33}});
+            strict->advance(tick);
+            reference->advance(tick);
+            const auto saved = strict->dump();
+            require(saved == reference->dump() && strict->trace() == reference->trace(), "same generated column");
+            const auto& boxes = saved.overworld().block_entities;
+            require(boxes.size() == 1 && boxes.front().second.loot, "a sealed chest");
+            for (const auto& factory : {runtime::strict_engine_factory(), oracle::oracle_engine_factory()})
+                require(factory(bundle, 41, options, &saved)->dump() == saved, "reopen the unopened chest");
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/entity_clock.hpp>
+#include "../gameplay/generated_column.hpp"
 #include "world_store.hpp"
 #include "../gameplay/nether_travel.hpp"
 #include "../gameplay/entity_travel.hpp"
@@ -551,9 +552,8 @@ std::optional<std::size_t> ColumnStore::pending_after(
 
 void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick now,
                              const std::function<void()>& drop_cursor, bool live_columns,
-                             const gameplay::Terrain* terrain, gameplay::Terrain::FluidUpdates* pending,
+                             const gameplay::Terrain* terrain, gameplay::GeneratedColumn* generated,
                              std::uint64_t* next_order, gameplay::StructureBirth* birth) {
-    if (pending) pending->clear();
     visit(pos);
     const auto next = gameplay::status_of(levels.load);
     auto it = columns_.find(pos);
@@ -574,10 +574,10 @@ void ColumnStore::set_levels(ChunkPos pos, gameplay::ChunkLevels levels, Tick no
             // Finish every section before making the new column visible.
             // The source has checked all palette slots and the full height.
             const auto shape = terrain->shape();
-            if (shape.min_y != shape_.min_y || shape.height != shape_.height || !flat_.entries.empty())
+            if (!generated || shape.min_y != shape_.min_y || shape.height != shape_.height || !flat_.entries.empty())
                 throw std::logic_error("unexpected spatial terrain source");
-            const auto columns = terrain->column(pos, pending);
-            objects = terrain->initial_blocks(pos, columns);
+            const auto& columns = generated->cells;
+            objects = std::move(generated->objects);
             if (!objects.empty() && (!next_order || objects.size() > UINT64_MAX - *next_order))
                 throw std::overflow_error("strict: exhausted generated block entity order");
             const auto palette = terrain->palette();

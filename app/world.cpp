@@ -10,6 +10,7 @@
 #include "../src/server/biome_zoom.hpp"
 #include "../src/server/flat_tree.hpp"
 #include "../src/server/density_preset.hpp"
+#include <circuit/gameplay/structure_window.hpp>
 #include "../src/server/structure_program.hpp"
 #include "../src/server/wire.hpp"
 #include "../src/server/storage_edit.hpp"
@@ -1235,7 +1236,31 @@ void World::restore(storage::Recovery& recovery, bool play) {
     if (!structures_.flat_sets.empty() && fingerprint != data_->fingerprint() &&
         (fingerprint != "none" || !config_.packs.packs.empty()))
         throw std::runtime_error("flat structures require their original data packs");
-    if (play || !recovery.inputs.empty()) select_structures(fingerprint);
+    if (play || !recovery.inputs.empty()) {
+        select_structures(fingerprint);
+        for (const auto& level : recovery.checkpoint.state.levels) {
+            if (level.pending_structures.empty()) continue;
+            const auto& program = programs_[static_cast<std::size_t>(level.dimension)];
+            if (!program)
+                throw std::runtime_error("unfinished columns require a matching generation program");
+            // Ordinary tickets have no command preflight. Verify retained
+            // work before accepting any input that could load its column.
+            const auto complete = [&](ChunkPos pos) -> std::optional<gameplay::ColumnStructures> {
+                const auto found = std::ranges::lower_bound(level.chunks, pos, {}, [](const auto& c) { return c.pos; });
+                if (found != level.chunks.end() && found->pos == pos) return found->structures;
+                return {};
+            };
+            std::size_t bytes{};
+            for (const auto& [pos, stage] : level.pending_structures) bytes += stage.bytes().size();
+            for (const auto& [pos, stage] : level.pending_structures) {
+                if (program->proposal(pos, stage)) continue;
+                gameplay::StructureWindow window;
+                if (!window.prepare(bundle_, level.dimension, std::span{&pos, 1}, program.get(),
+                                    level.pending_structures, bytes, complete))
+                    throw std::runtime_error(std::format("cannot resume unfinished column {} {} at {}", pos.x, pos.z, stage.status()));
+            }
+        }
+    }
     replay(recovery, play);
     // A version 4 checkpoint may precede its startup cleanup. A replayed
     // first tick consumes it just as an uninterrupted one does.

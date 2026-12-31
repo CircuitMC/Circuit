@@ -433,9 +433,10 @@ Plan plan(RuleContext& ctx, const contracts::InsertItem& c) {
     const auto existing = be->loot ? opened[c.slot] : be->slots[c.slot];
     auto after = c.stack;
     if (c.replace) {
-        // Other inventories have their own slot rules and derived state.
+        // The stand refreshes its bottles and checks for a changed
+        // ingredient during its block entity tick.
         if (!deck && !pot && (ctx.bundle().rules->id != contracts::portal_rules ||
-            (be->kind != BlockType::chest && be->kind != BlockType::barrel) ||
+            (be->kind != BlockType::chest && be->kind != BlockType::barrel && be->kind != BlockType::brewing_stand) ||
             be->kind != ctx.block(c.pos).type() || be->slots.size() != container_size(be->kind)))
             return std::unexpected(ErrorCode::unsupported);
         if (after.empty() ? after != ItemStack{} :

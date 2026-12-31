@@ -341,6 +341,9 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
     std::string_view id;
     switch (box.kind) {
     case gameplay::BlockType::chest: id = "minecraft:chest"; break;
+    case gameplay::BlockType::brewing_stand: id = "minecraft:brewing_stand"; break;
+    case gameplay::BlockType::furnace: id = "minecraft:furnace"; break;
+    case gameplay::BlockType::crafter: id = "minecraft:crafter"; break;
     case gameplay::BlockType::barrel: id = "minecraft:barrel"; break;
     case gameplay::BlockType::dispenser: id = "minecraft:dispenser"; break;
     case gameplay::BlockType::hopper: id = "minecraft:hopper"; break;
@@ -375,6 +378,25 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
     root.set("y", Tag::int_(pos.y));
     // An empty shulker box has no list, unlike the other containers.
     if (box.kind != gameplay::BlockType::shulker_box || !list.items().empty()) root.set("Items", std::move(list));
+    if (box.kind == gameplay::BlockType::brewing_stand) {
+        root.set("BrewTime", Tag::short_(static_cast<std::int16_t>(box.cook_time)));
+        root.set("Fuel", Tag::byte(static_cast<std::int8_t>(box.lit_time)));
+    } else if (box.kind == gameplay::BlockType::furnace) {
+        auto recipes = Tag::compound();
+        for (const auto& [id, count] : box.recipes_used) recipes.set(id, Tag::int_(count));
+        root.set("RecipesUsed", std::move(recipes));
+        root.set("cooking_time_spent", Tag::short_(static_cast<std::int16_t>(box.cook_time)));
+        root.set("cooking_total_time", Tag::short_(static_cast<std::int16_t>(box.cook_total)));
+        root.set("lit_time_remaining", Tag::short_(static_cast<std::int16_t>(box.lit_time)));
+        root.set("lit_total_time", Tag::short_(static_cast<std::int16_t>(box.lit_total)));
+    } else if (box.kind == gameplay::BlockType::crafter) {
+        std::vector<std::int32_t> disabled;
+        for (int i = 0; i < 9; ++i)
+            if (box.disabled >> i & 1) disabled.push_back(i);
+        root.set("disabled_slots", Tag::int_array(std::move(disabled)));
+        root.set("crafting_ticks_remaining", Tag::int_(box.crafting_ticks));
+        root.set("triggered", Tag::int_(0));
+    }
     root.set("z", Tag::int_(pos.z));
     root.set("id", Tag::string(std::string(id)));
     if (box.kind == gameplay::BlockType::hopper) root.set("TransferCooldown", Tag::int_(box.cooldown));

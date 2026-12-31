@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/game_data.hpp>
 #include <set>
+#include "../../src/gameplay/generated_column.hpp"
 #include "../../src/gameplay/boat.hpp"
 #include "../../src/gameplay/wall_mount.hpp"
 #include "../../src/gameplay/village_site.hpp"
@@ -243,7 +244,7 @@ public:
         return {*this, o_.interpreter_, o_.game_rules_, o_.day_time_, o_.weather_,
             o_.batch_->weather, o_.difficulty_, o_.default_game_mode_, o_.world_spawn_, o_.scoreboard_, o_.command_store_,
             o_.placement_budget_, o_.store_number_, o_.score_updates_, o_.storage_updates_, o_.placement_updates_,
-            o_.boss_updates_.size(), o_.block_effects_, o_.function_budget_, o_.batch_->poses, o_.batch_->hands};
+            o_.tickets_, [](contracts::DimensionId) {}, o_.bossbars_, o_.boss_updates_, o_.block_effects_, o_.function_budget_, o_.batch_->poses, o_.batch_->hands};
     }
     gameplay::command_cell::Reply run_command_block(BlockPos pos, const contracts::CommandMemory& memory, EntityId vehicle) override {
         return command_program().run(pos, memory, vehicle);
@@ -727,6 +728,7 @@ Oracle::Oracle(const contracts::VersionBundle& bundle, std::uint64_t seed, const
         throw std::invalid_argument("oracle: mismatched spatial generator");
     for (const auto level : contracts::level_order) {
         const auto* field = spatial_ ? spatial_->select(level) : nullptr;
+        if (field) field->check_loot(data_.get());
         if (field && field->structures() && field->structures().get() != structure_program(level))
             throw std::invalid_argument("oracle: missing or replaced structure stage");
         if (const auto* pass = structure_program(level); pass &&
@@ -1683,7 +1685,7 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
             throw std::runtime_error("unfinished structure column requires its generation stage");
         contracts::Generation generation{};
         Tick resumes{};
-        const Terrain* created{};
+        std::optional<gameplay::GeneratedColumn> created;
         std::optional<gameplay::StructureBirth> structures;
         auto pending_size = lv.pending_bytes;
         if (const auto* pass = structure_program(level); pass && !lv.chunks.contains(c)) {
@@ -1713,6 +1715,7 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
                     stage == lv.pending_structures.end() ? nullptr : &stage->second, existing, partial,
                     [&](const auto& birth) { return room(birth).has_value(); }));
             }
+            gameplay::check_structure_loot(data_.get(), *structures);
             const auto size = room(*structures);
             if (!size) throw std::runtime_error("structure origin budget or ownership");
             pending_size = *size;
@@ -1730,10 +1733,9 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
             for (auto& [id, e] : lv.entities)
                 if (contracts::chunk_of(contracts::block_of(e.position)) == c) e.returns = time_ + gameplay::entity_return;
         } else if (const auto* profile = spatial_ ? spatial_->select(level) : nullptr) {
-            created = profile;
-            Terrain::FluidUpdates updates;
-            const auto cells = profile->column(c, &updates);
-            auto objects = profile->initial_blocks(c, cells);
+            created.emplace(*profile, c, *ctx_);
+            auto& objects = created->objects;
+            const auto& cells = created->cells;
             if (objects.size() > UINT64_MAX - lv.next_block_entity_order)
                 throw std::overflow_error("oracle: exhausted generated block entity order");
             for (auto& [p, box] : objects) {
@@ -1742,7 +1744,7 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
                     throw std::logic_error("oracle: generated block entity collision");
             }
             const auto states = profile->palette();
-            for (const auto& update : updates) {
+            for (const auto& update : created->fluids) {
                 const auto type = update.state.type();
                 const Tick delay = update.delay ? *update.delay : type == BlockType::water ? 5 : level == DimensionId::the_nether &&
                                    bundle_.rules->id == contracts::portal_rules ? 10 : 30;
@@ -1826,7 +1828,7 @@ void Oracle::set_column_levels(DimensionId level, ChunkPos c, ChunkLevels levels
         arriving = {generation, want, levels, 0, resumes, arriving.biomes, arriving.inhabited_time, arriving.structures};
         ++lv.light_version;
         ctx_->record(TraceKind::chunk_loaded, origin, generation.value, static_cast<std::uint64_t>(want), 0);
-        if (created) created->install_entities(*ctx_, c);
+        if (created) Terrain::install_entities(*ctx_, created->residents);
         if (structures) structures->install_residents(*ctx_);
         if (created && native_plains_habitat_) gameplay::animal::first_animals(*ctx_, c, seed_);
     } else if (want == ChunkLevel::unloaded) {

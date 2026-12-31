@@ -18,6 +18,8 @@ gameplay::WorldDump with_bonus_chest(const contracts::VersionBundle& bundle, std
     empty.next_entity_id = 1;
     empty.entity_namespace = fresh.entity_namespace;
     empty.game_rules = fresh.game_rules;
+    empty.host_rules = fresh.host_rules;
+    if (empty.host_rules.hardcore) empty.difficulty = contracts::max_difficulty;
     empty.spawn_monsters = fresh.spawn_monsters;
     empty.spawn_water_ambient = fresh.spawn_water_ambient;
     if (!bundle.rules || bundle.rules->id != contracts::portal_rules || !fresh.entity_namespace ||

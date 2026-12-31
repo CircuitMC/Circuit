@@ -1276,6 +1276,12 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
         if (const auto home = engine.globals().world_spawn) publish_world_spawn(*home, out);
     if (advanced) {
         const auto& commands = engine.block_effects();
+        if (const auto& marks = commands.forced) {
+            next_ticket_ = std::max(next_ticket_, marks->next);
+            forced_ = marks->columns;
+            for (std::size_t i = 0; i < marks->save.size(); ++i)
+                if (marks->save[i]) save_forced_chunks_[i] = *marks->save[i];
+        }
         for (const auto& rule : commands.rules) {
             gameplay::set_game_rule(bundle_, game_rules_, rule);
             announce_rule(rule, out);

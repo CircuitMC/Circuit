@@ -7,6 +7,7 @@
 #include "entity_data.hpp"
 #include "storage_command.hpp"
 #include "../server/command_target.hpp"
+#include "../server/command_data.hpp"
 #include "../server/functions.hpp"
 #include <stdexcept>
 
@@ -36,6 +37,7 @@ void Sessions::data_storage(Player& sender, std::string_view text, std::span<con
             if ((*box)->kind != state->type()) return unavailable();
             auto root = block_data_source(**box, *pos, tables_, wire_);
             if (!root) return unavailable();
+            server::apply_container_variant(*root, *state);
             return std::move(*root);
         }
         if (!player_data_commands(*config_.command_help)) return unavailable();

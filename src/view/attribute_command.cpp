@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
 #include "avatar.hpp"
+#include "attribute_query.hpp"
 #include "command_error.hpp"
 #include "command_feedback.hpp"
 #include "../server/command_target.hpp"
@@ -15,19 +16,14 @@ namespace circuit::view {
 namespace {
 using namespace command_feedback;
 namespace attr = gameplay::attributes;
-struct Request {
-    std::string_view target;
-    attr::Attribute attribute;
-    bool base{};
-    std::string modifier{};
-};
-
 std::string canonical(std::string_view key) {
     if (key.starts_with(':')) key.remove_prefix(1);
     return (key.contains(':') ? "" : "minecraft:") + std::string(key);
 }
 
-std::expected<Request, CommandError> parse(std::string_view text, std::span<const std::string_view> args) {
+} // namespace
+
+std::expected<AttributeQuery, CommandError> parse_attribute(std::string_view text, std::span<const std::string_view> args) {
     const auto at = [&](std::size_t i) -> std::size_t {
         return i < args.size() ? args[i].data() - text.data() : text.size();
     };
@@ -57,7 +53,7 @@ std::expected<Request, CommandError> parse(std::string_view text, std::span<cons
         return std::unexpected(CommandError{translated("argument.resource.not_found", strings({key, "minecraft:attribute"})),
                                             at(2) + args[2].size()});
     if (args.size() < 4) return unexpected(3);
-    Request request{args[1], *attribute};
+    AttributeQuery request{args[1], *attribute};
     std::size_t i = 4;
     if (args[3] == "base") {
         if (i >= args.size() || args[i] != "get") return unexpected(i);
@@ -89,6 +85,7 @@ std::expected<Request, CommandError> parse(std::string_view text, std::span<cons
     return request;
 }
 
+namespace {
 Tag wrapped(Tag value) {
     auto entry = Tag::compound();
     entry.set("", std::move(value));
@@ -147,7 +144,7 @@ void Sessions::attribute_command(Player& sender, std::string_view text, std::spa
         out.send(sender.id, wire_.system_chat(error.message));
         if (error.context) out.send(sender.id, wire_.system_chat(*error.context));
     };
-    const auto query = parse(text, args);
+    const auto query = parse_attribute(text, args);
     if (!query) return fail(query.error());
     auto* player = command_target(sender, query->target);
     if (!player || !current_roster(*player)) return fail({translated("argument.entity.notfound.entity")});
@@ -157,33 +154,40 @@ void Sessions::attribute_command(Player& sender, std::string_view text, std::spa
         return;
     }
 
+    auto reply = attribute_reply(*query, player->profile.name, *current);
+    if (!reply) return fail(reply.error());
+    out.send(sender.id, wire_.system_chat(*reply));
+}
+
+std::expected<Tag, CommandError> attribute_reply(const AttributeQuery& query, std::string_view name,
+                                                  const attr::Instance& current) {
     auto fields = Tag::list(TagType::compound);
-    fields.push(translated("attribute.name." + std::string(attr::name(query->attribute))));
-    fields.push(wrapped(Tag::string(player->profile.name)));
+    fields.push(translated("attribute.name." + std::string(attr::name(query.attribute))));
+    fields.push(wrapped(Tag::string(std::string(name))));
     const auto key = [&](std::string reason, Tag data) {
         auto line = Tag::compound();
         line.set("with", std::move(data));
         line.set("translate", Tag::string(std::move(reason)));
-        out.send(sender.id, wire_.system_chat(line));
+        return line;
     };
-    if (query->modifier.empty()) {
-        fields.push(wrapped(Tag::double_(query->base ? attr::base(query->attribute) : attr::value(*current))));
-        return key(query->base ? "commands.attribute.base_value.get.success" : "commands.attribute.value.get.success",
+    if (query.modifier.empty()) {
+        fields.push(wrapped(Tag::double_(query.base ? attr::base(query.attribute) : attr::value(current))));
+        return key(query.base ? "commands.attribute.base_value.get.success" : "commands.attribute.value.get.success",
                    std::move(fields));
     }
-    const auto found = std::ranges::find_if(current->modifiers, [&](const auto& mod) {
-        return canonical(mod.id) == query->modifier;
+    const auto found = std::ranges::find_if(current.modifiers, [&](const auto& mod) {
+        return canonical(mod.id) == query.modifier;
     });
-    auto id = wrapped(Tag::string(query->modifier));
-    if (found == current->modifiers.end()) {
+    auto id = wrapped(Tag::string(query.modifier));
+    if (found == current.modifiers.end()) {
         fields.push(std::move(id));
-        return fail({translated("commands.attribute.failed.no_modifier", std::move(fields))});
+        return std::unexpected(CommandError{translated("commands.attribute.failed.no_modifier", std::move(fields))});
     }
     auto result = Tag::list(TagType::compound);
     result.push(std::move(id));
     for (const auto& field : fields.items()) result.push(field);
     result.push(wrapped(Tag::double_(found->amount)));
-    key("commands.attribute.modifier.value.get.success", std::move(result));
+    return key("commands.attribute.modifier.value.get.success", std::move(result));
 }
 
 bool Sessions::attribute_matches(Player& sender, const server::Wire::Completion& input, const runtime::Engine& engine,
