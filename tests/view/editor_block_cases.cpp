@@ -23,6 +23,7 @@
 #include <array>
 #include <filesystem>
 #include <format>
+#include <limits>
 
 namespace {
 using namespace circuit::test;
@@ -600,6 +601,24 @@ Blob saved_contents(const circuit::protocol::nbt::Tag& tag) {
     circuit::protocol::Writer w;
     circuit::protocol::nbt::write_network(w, circuit::protocol::nbt::canonical(tag));
     return Blob(w.take());
+}
+
+CIRCUIT_TEST("a structure without a block palette still checks every entity before saving") {
+    ed::Template t;
+    t.size = {1, 1, 1};
+    t.actors.push_back({{.5, 0., .5}, {}, saved_contents(circuit::protocol::nbt::Tag::compound())});
+    ed::TemplateLibrary library;
+    const auto saved = std::make_shared<const ed::Template>(t);
+    require(library.store("t:room", saved) && ed::decode_template(ed::encode(t)) == t, "an entity alone survives");
+    const auto refused = [&] {
+        return !ed::decode_template(ed::encode(t)) && !library.store("t:room", std::make_shared<const ed::Template>(t)) &&
+               library.find("t:room") == saved;
+    };
+    t.actors[0].at.x = std::numeric_limits<double>::infinity();
+    require(refused(), "an invalid position leaves the saved structure intact");
+    t.actors[0].at.x = .5;
+    t.actors[0].data = {};
+    require(refused(), "an empty record leaves the saved structure intact");
 }
 
 // 48 blocks to a side, each a sign with two full texts.
