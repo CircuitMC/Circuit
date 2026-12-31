@@ -1,65 +1,51 @@
-# Compatibility ledger data
+# Reading and maintaining the compatibility ledger
 
-This directory holds the machine-readable status of Circuit against the full server-side game of Java Edition 1.21.4 and 1.21.8. After the restructuring of November 2026 its states describe the code that was kept; what lived only in the first generation's server (tag `pre-refactor`) is `missing` or `data_only` and names the packages that bring it back (see the note in the [ledger summary](../docs/VANILLA_LEDGER.md)). The [vanilla completion roadmap](../docs/VANILLA_COMPLETION.md) defines the target; the generated [ledger summary](../docs/VANILLA_LEDGER.md) presents this data.
+The [ledger](../docs/VANILLA_LEDGER.md) reports support for Java Edition 1.21.4 and 1.21.8. The [completion guide](../docs/VANILLA_COMPLETION.md) describes the target and the observations still needed. The report reads the current checkout. It does not run a server or certify that the test suite passed on a particular machine.
 
-| File | Kind | Contents |
-| --- | --- | --- |
-| `versions/<bundle>.json` | hand-written | Release, protocol, DataVersion, pack formats, the official server and client artifacts with their hashes, the default and experimental profiles, and the public-data commit |
-| `families/<Vnn>/_family.json` | hand-written | A family's name, its milestones and the order of its mechanics |
-| `families/<Vnn>/<mechanic>.json` | hand-written | One named mechanic: its milestone and per-version status, cases and gaps |
-| `families/_inventories_unknown.json` | hand-written | Inventories not yet collected |
-| `families/_index.json`, `resources/_index.json`, `cases/_index.json` | hand-written | Schema names and, for the families, the target versions |
-| `resources/<kind>/_kind.json` | hand-written | The default status of a kind of enumerated resource, and the ordered rules assigning each of its names to a family |
-| `resources/<kind>/<name>.json` | hand-written | Status of the resource of that name, where it differs from its kind's default |
-| `cases/<id>.json` | hand-written | One behavior case other than the reference traces: a client script, a round trip or a planned acceptance case |
-| `packages.json` | hand-written | Work packages: id, title, content, size, hard and evidence prerequisites, state; for the holding entry, the mechanics it holds |
-| `inventory/<bundle>.json` | generated | Blocks, items, entity types, effects, enchantments, attributes, biomes, particles, commands, damage types and packets, with counts of block states, sound events, recipes and instruments |
-| `ledger.json` | generated | One feature per mechanic and per enumerated resource, with a record per version: implementation state, evidence state, cases and gaps |
-| [`PACKAGES.md`](PACKAGES.md) | generated | The work packages with their prerequisites and, per version, the mechanics still open in each; open mechanics per milestone |
+## Reproduce the report
 
-The hand-written data holds one entry per file. An entry's id is its path: `families/V14/dust.json` is the mechanic `V14.dust`, `resources/block/stone.json` the block `stone`, `resources/packet/play/serverbound/container_click.json` a packet, and `cases/client/windows.json` the case `client/windows`. Branches that add or change different entries therefore merge without conflicts, and two branches adding the same entry conflict on its file. A new mechanic needs only its file: mechanics listed in `_family.json` come first in the listed order, the others follow by id. Files are JSON with two-space indentation as `format` writes them; `check` refuses other layouts, keys given twice, and any file that is neither an entry nor one of the files named in the table. The generated files are written where branches are integrated; a branch validates its own changes with `check --sources-only` and does not commit `ledger.json`, `PACKAGES.md` or `docs/VANILLA_LEDGER.md`.
-
-Each feature has a stable id: `V14.dust` for a mechanic, `block/minecraft:stone` for a resource, `play/serverbound/container_click` under `packet/` for a packet. A record is `implemented`, `partial`, `data_only`, `missing` or `not_applicable` (with a reason), and its evidence is `compared`, `reference_only`, `documented`, `mismatch` or `none`. Compared evidence names a passing case, mismatch evidence a failing one, and reference-only evidence an official observation. The target-version traces are cases `trace/<name>`: passing ones in `tests/fixtures/harness*/`, linked to the blocks they place, and failing or unsupported ones in `tests/fixtures/open*/`.
-
-A mechanic is open in a version while it is `partial`, `data_only` or `missing` there. Every open mechanic lists, as `packages`, the work packages of `packages.json` that its remaining gaps wait for; when a package's part of a mechanic is done, the package leaves that list, and a mechanic that is implemented lists none. `check` refuses an open mechanic without a package, an unknown package id, a package marked `closed` that an open mechanic still names, and a package marked `closed` before its hard prerequisites. A package is `planned`, `active` or `closed`. The original `UNASSIGNED` list is empty. New work needs an explicit package.
-
-Two branches that each take a different package off the list of the same mechanic conflict on that file when the two packages are neighbors in the list. The resolution is to take both removals; `check` then validates the result.
+Run these commands from the repository root. They use the Python standard library and the checked-in data.
 
 ```bash
-python3 tools/compat_ledger.py check      # validate; fails when the generated files are stale
-python3 tools/compat_ledger.py check --sources-only   # validate without comparing the generated files
-python3 tools/compat_ledger.py generate   # write ledger.json, docs/VANILLA_LEDGER.md and PACKAGES.md
-python3 tools/compat_ledger.py format     # rewrite the hand-written files in canonical form
-python3 tools/compat_ledger.py inventory --mcdata <dir>   # rebuild the inventories
+python3 -B tools/compat_ledger.py check
+python3 -B tools/vanilla_coverage.py --summary
+python3 -B tools/vanilla_coverage.py
+python3 -B tests/tools/compat_ledger_tests.py
 ```
 
-`inventory` reads PrismarineJS minecraft-data (MIT) at the commit the manifests pin: `<dir>/dataPaths.json` and `<dir>/<release>/tables/<table>.json`. Where minecraft-data maps a release to an older table, the inventory is marked approximate. Packets and damage types come from Circuit's own tables, which cite their sources. The manifests' values were read from the official jars after checking their hashes against Mojang's published version metadata; the jars themselves are not part of this repository.
+The short report emits one JSON object per release. The full JSON Lines report has a row for each profile, feature, interaction and case. Select rows by `bundle`, `profile` and `id`. The default profile row includes `totals` and `observations`. An experiment has its own case links. An unverified feature there stays `unknown`. The owner, package, source and test directories identify who maintains an area. Individual `sources` name the implementation and test files reviewed for a mechanic.
 
-## Coverage by version and profile
+In [ledger.json](ledger.json), look up a feature by ID, for instance `V26.navigation`, `entity/minecraft:cow` or `packet/play/serverbound/container_click`. Follow the cases for one release. The case gives a location, scope, status and evidence basis. In the JSON Lines report each case ID has a `case/` prefix and lists its linked features. Trace rows include the exact release path and file digest.
 
-Run `python3 -B tools/vanilla_coverage.py` to stream JSON Lines from the current
-source documents. Select a row by its `bundle`, `profile` and `id`. Each feature
-names its work group, owner, packages, code and test areas. These are assignments,
-not claims of implementation. The default rows link cases to the corresponding
-version's evidence file. A case can be unlinked or still failing. Experimental
-profiles never inherit default results. Cross-system checks are separate from
-the individual features they exercise.
+### Counting features
 
-With both server jars configured as in [Development](../docs/DEVELOPMENT.md),
-add `--official` to verify their hashes, run the official generators in temporary
-directories and enumerate command paths, registry entries, block states,
-packet names, property names, pack formats and built-in data files. File
-digests retain each contributor, including both sides of a tag merge. This is
-a resource inventory. Availability, merged values and behavior in each profile
-need independent observations. For example, the command report includes
-`minecartMaxSpeed` even when the default game rules do not.
+- `totals` separates `mechanic`, `resources`, each kind of resource and `all`. `applicable` equals `implemented` plus `partial` plus `data_only` plus `missing`. `with_code` is the sum of the first two. `not_applicable` has a reason and stays outside the denominator. Inventories of unknown size are separate.
+- `compared` counts features with a passing recording comparison and no linked failure. `external` counts features with an earlier outside comparison and no current recording comparison. `known_difference` counts features with a failing case, even if another case passes. Their feature rows say `mismatch`. These three columns are mutually exclusive. They can overlap any implementation category.
+- A local round trip is `local`. An official observation awaiting comparison is `reference_only`. Documentation alone is `documented`. A feature with no qualifying case can still have local implementation tests. The report leaves its evidence at `none`.
+- `observations` counts individual answers, marked exchanges, exceptions and narrowly scoped checks. Several features can link to one case. A feature can also have thousands of recorded answers. Never add the two units together.
 
-The public command list for 1.21.4 uses an older table. Its manifest adds
-`rotate` from that release's official `commands.json`. The official run checks
-all top-level command names along with the packet, block, item, entity, effect,
-particle and attribute inventories. The empty stack marker `minecraft:air`
-appears only in the official item report.
+### How the report finds evidence
 
-V36 separates behavior verification (A6) from the single-thread performance
-comparison (B1) and the two later parallel execution models. Inventory totals
-are not completion percentages or release criteria.
+[compat_sources.py](../tools/compat_sources.py) reads the simulation enum and descriptors, client registries, component schemas and selected gameplay tables. It checks release-specific names such as thrown potions. Dispatch and typed item uses establish partial support. The report also links items and blocks to recorded placements, positive fuel times, brewing ingredients, equipment modifiers and deterministic harvests. Block traces contribute only states set or changed in a default-profile trace.
+
+[compat_recordings.py](../tools/compat_recordings.py) follows the navigation answer columns, village exception lists, command replays, declaration exclusions, skipped suggestions, creative-slot allowances, block drops and open trace outcomes. It checks game rule names against the non-experimental version table. The command replay counts `-` and `%-` as marked differences, `~` as unexamined and `*`, `@` and `^` as masked. It counts the separate stored-score exception once. The operator echo file uses different notation.
+
+A recording can be a trace, a fixture or an expected answer embedded in a named black-box test. Client scripts and worlds cited only as external evidence stay in the historical column. A local regression mentioned alongside an external script does not make the script reproducible. Passing cases describe only the fields checked. A failing case records a disagreement that the tests can guard successfully. Sampled runs, jar-dependent checks and experiments have different prerequisites. See [Development](../docs/DEVELOPMENT.md).
+
+## Update a claim
+
+| Input | Role |
+| --- | --- |
+| [versions](versions/) and [inventory](inventory/) | Version manifests, artifact hashes, public table revisions, enumerated names and counts. Earlier public tables are marked approximate. |
+| [families](families/) | One mechanic per file. The family index gives display order. Source paths document reviewed scope. |
+| [resources](resources/) | Defaults and family classification by kind, with per-name exceptions. |
+| [cases](cases/) | Observations outside the generated trace and recording groups. A `checks` list can identify the exact C++ tests holding expected answers. |
+| [differences.json](differences.json) | Reviewed counts and identity digests for each release, including comparisons deliberately limited or skipped. |
+| [packages.json](packages.json) | Work still assigned to each area, with prerequisites and package status. |
+
+1. Change the smallest applicable source entry. Preserve the release and profile. A mechanic is open if it is partial, data only or missing in either release. Each open mechanic names at least one package. A closed package can have no open dependents among its mechanics and must have closed its hard prerequisites.
+2. Run `python3 -B tools/compat_ledger.py check --sources-only`. This checks inputs even on a branch that leaves the generated files to integration. Use `format` for canonical JSON with two-space indentation.
+3. If the known differences change, run `python3 -B tools/compat_ledger.py review`. Inspect the affected recordings and test exclusions, including the exact identities. Review the corresponding test results before changing the affected entries in `differences.json`. A replacement can leave the count unchanged. Generation never rewrites this review.
+4. At integration run `python3 -B tools/compat_ledger.py generate` and then `check`. Commit the generated [ledger](ledger.json), [summary](../docs/VANILLA_LEDGER.md) and [package table](PACKAGES.md) together with the inputs that changed them.
+
+`inventory --mcdata <dir>` rebuilds the public inventories from the pinned minecraft-data tables and Circuit's packet and registry tables. The 1.21.4 manifest supplements the older command table with `rotate`. The separate `vanilla_coverage.py --official` mode requires the configured server artifacts and runs the official data generators. It compares inventories and lists pack contributors. Behavior and merged values still need observations for the selected profile.
