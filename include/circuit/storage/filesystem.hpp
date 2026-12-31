@@ -49,7 +49,7 @@ public:
 };
 
 // The host file system, with fsync for file contents and directories.
-class PosixFilesystem final : public Filesystem {
+class PosixFilesystem : public Filesystem {
 public:
     Status create_directories(const Path& dir) override;
     Status write_file(const Path& file, std::span<const std::byte> data) override;

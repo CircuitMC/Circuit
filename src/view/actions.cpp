@@ -527,7 +527,9 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         Action action{id};
         action.creative_slot = {slot, stack(item)};
         const auto admission = commands_.next_admission();
-        admit(SetPlayerSlot{p.key(), static_cast<std::uint8_t>(slot), item}, std::move(action));
+        SetPlayerSlot write{p.key(), static_cast<std::uint8_t>(slot), item};
+        write.guarded = bundle_.rules->id == portal_rules;
+        admit(std::move(write), std::move(action));
         if (config_.tool_seed) {
             const auto size = gameplay::items::max_stack(item);
             const auto limit = gameplay::items::max_damage(item);
