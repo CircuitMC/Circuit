@@ -127,5 +127,45 @@ CIRCUIT_TEST("villagers resume a trip home and keep the worker separate from the
         require(!h.mind().home && h.mind().meeting, "only the missing bed is forgotten at night");
     }
 }
+CIRCUIT_TEST("villagers resume gossip and call a single golem while calm") {
+    for (const auto* version : versions) {
+        Village h(version);
+        std::vector<CommandBody> group{SetDayTime{11000}};
+        for (int i = 0; i < 5; ++i) {
+            SpawnResident speaker{.position = {5.5+i,64.,8.5}};
+            speaker.history.last_slept = 1;
+            if (!i) speaker.history.gossips.push_back({{1,9}, GossipType::major_negative, 90});
+            group.push_back(speaker);
+        }
+        h.tick(std::move(group));
+        auto before = h.strict->dump();
+        before.time = 1400;
+        for (auto& e : before.level(level).entities) e.tick_count = 1390;
+        h.open(before);
+        for (int i = 0; i < 15; ++i) h.tick();
+        const auto after = h.strict->dump();
+        require(h.mind(2).gossips == std::vector<VillageGossip>{{{1,9}, GossipType::major_negative, 80}},
+                "the listener heard the story once");
+        require(std::ranges::count(after.overworld().entities, EntityKind::iron_golem, &Entity::kind) == 1 &&
+                h.mind().golem_delay && h.mind(5).golem_delay, "one protector and a shared wait");
+    }
+}
+
+CIRCUIT_TEST("villagers resume panic after the threat leaves") {
+    for (const auto* version : versions) for (auto kind : {GroundSpecies::vindicator, GroundSpecies::zoglin, GroundSpecies::illusioner}) {
+        Village h(version);
+        const double distance = kind == GroundSpecies::illusioner ? 11.3 : 9.3;
+        SpawnGroundMob danger{.species = kind, .position = {2.5+distance,64.,8.5}, .no_ai = true, .persistent = true};
+        danger.equipment = EquipmentProfile::initial(kind);
+        // The escape route crosses the west edge of the starting chunk.
+        h.tick({ticket(12, {-1,0}, 0), SetDayTime{18000}, SpawnResident{.position = {2.5,64.,8.5}}, danger});
+        for (int i = 0; i < 15 && !h.mind().panic; ++i) h.tick();
+        require(h.mind().panic, "a visible threat started a flight");
+        h.tick({RemoveEntity{{2}}});
+        require(!h.strict->entity(level, {2}) && h.mind().panic, "the resident still remembers the danger");
+        for (int i = 0; i < 25 && h.mind().panic; ++i) h.tick();
+        require(!h.mind().panic, "the wait ended across restarts");
+    }
+}
 } // namespace
 } // namespace circuit::test

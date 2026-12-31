@@ -413,6 +413,17 @@ void defend(RuleContext& ctx, Entity& actor, std::int64_t now, unsigned required
     }
 }
 
+int danger_range(EntityKind kind) {
+    using enum EntityKind;
+    switch (kind) {
+    case zombie: case husk: case drowned: case zombie_villager: case vex: return 8;
+    case vindicator: case zoglin: return 10;
+    case evoker: case illusioner: case ravager: return 12;
+    case pillager: return 15;
+    default: return 0;
+    }
+}
+
 std::optional<Vec3> danger(RuleContext& ctx, Entity& e) {
     auto& v = e.edit_resident();
     if (!v.panic && (e.tick_count + e.id.value) % 10) return {};
@@ -427,12 +438,9 @@ std::optional<Vec3> danger(RuleContext& ctx, Entity& e) {
             v.golem_delay = 600;
             continue;
         }
-        const bool invasion = raid_actor(target->kind) && target->mob().health > 0.f;
-        if (!invasion && (!target->zombie_family() || target->kind == EntityKind::zombified_piglin ||
-            target->zombie().health <= 0.f)) continue;
+        const int radius = danger_range(target->kind);
+        if (!radius || (target->zombie_family() ? target->zombie().health : target->mob().health) <= 0.f) continue;
         const auto d = distance2(pos, target->position);
-        const auto radius = target->kind == EntityKind::pillager ? 15 : target->kind == EntityKind::ravager ? 12 :
-                            target->kind == EntityKind::evoker ? 12 : 8;
         if (d >= best || d > radius*radius || !see(ctx, e, *target)) continue;
         best = d;
         threat = target->position;
@@ -444,7 +452,7 @@ std::optional<Vec3> danger(RuleContext& ctx, Entity& e) {
     return Vec3{pos.x + x*8/n, pos.y, pos.z + z*8/n};
 }
 
-std::optional<Vec3> socialize(RuleContext& ctx, Entity& e, std::int64_t now, bool gathering) {
+std::optional<Vec3> socialize(RuleContext& ctx, Entity& e, std::int64_t now) {
     auto& v = e.edit_resident();
     if (v.age || e.tick_count == 0) {
         v.stop_courtship();
@@ -476,13 +484,18 @@ std::optional<Vec3> socialize(RuleContext& ctx, Entity& e, std::int64_t now, boo
     auto& partner = *ctx.entity(other->id);
     auto& mate = partner.edit_resident();
     if (talk && range <= 4.) {
-        auto rng = own_random(e);
-        const auto original = v.gossips;
-        exchange(mate.gossips, v, rng);
-        exchange(original, mate, rng);
-        keep_random(e, rng);
+        // The first exchange waits for both speakers. Five rested
+        // villagers can call a golem even after meeting hours (11000).
+        const bool converse = e.tick_count >= 1200 && partner.tick_count >= 1200;
+        if (converse) {
+            auto rng = own_random(e);
+            const auto original = v.gossips;
+            exchange(mate.gossips, v, rng);
+            exchange(original, mate, rng);
+            keep_random(e, rng);
+        }
         share(ctx, e, partner);
-        if (gathering) defend(ctx, e, now, 5);
+        if (converse) defend(ctx, e, now, 5);
     }
     if (!court || !ready(mate) || !ready(v)) {
         v.stop_courtship();
@@ -612,7 +625,7 @@ std::optional<Vec3> turn(RuleContext& ctx, Entity& e) {
         return {};
     }
     if (!resting) {
-        const auto peer = socialize(ctx, e, now, gathering);
+        const auto peer = socialize(ctx, e, now);
         if (peer || m.activity.search_delay) return peer;
     }
     if (visible(ctx, v.potential_job)) return center(v.potential_job->position);
