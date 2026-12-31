@@ -27,7 +27,7 @@ namespace circuit::test {
 using storage::Path;
 using storage::Status;
 
-class MemoryFilesystem final : public storage::Filesystem {
+class MemoryFilesystem : public storage::Filesystem {
 public:
     struct File {
         std::vector<std::byte> durable, current;
@@ -51,6 +51,19 @@ public:
     void fail_read_once(Path path) { failed_read_ = std::move(path); }
 
     const std::vector<std::string>& writes() const { return writes_; }
+
+    // The process died, but the kernel still has the entire page cache.
+    MemoryFilesystem process_crash() const {
+        MemoryFilesystem after;
+        for (const auto& [name, file] : current_)
+            after.current_[name] = std::make_shared<File>(*file);
+        for (const auto& [name, file] : durable_) {
+            const auto it = current_.find(name);
+            after.durable_[name] = it != current_.end() && it->second == file ?
+                after.current_.at(name) : std::make_shared<File>(*file);
+        }
+        return after;
+    }
 
     // Also exercise unsynced directory changes that did reach the disk.
     MemoryFilesystem crashed(std::mt19937_64* torn = nullptr, bool visible_names = false) const {

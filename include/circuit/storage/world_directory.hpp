@@ -131,6 +131,8 @@ struct PendingCheckpoint {
     std::string base_checkpoint, base_sha; // the checkpoint that was current when it began
 };
 
+class LiveWriter;
+
 class WorldDirectory {
 public:
     // Persistent rules require the namespace obtained independently of
@@ -223,6 +225,8 @@ public:
 
     // The next finished check, in order. Never waits for a running one.
     std::optional<GenerationReport> next_report();
+    // A switch only advances the fallback. On failure both sets of files stay.
+    std::string take_switch_error();
 
     // Waits until the current generation was checked and the files of older
     // ones are gone. The report is still delivered.
@@ -312,6 +316,8 @@ public:
     static std::expected<std::optional<Identity>, std::string> identity(const Filesystem& fs, const Path& root);
 
 private:
+    friend class LiveWriter;
+    Status prepare_snapshot(std::move_only_function<Checkpoint()> snapshot, std::optional<FlatColumns> flat, bool hint);
     struct Manifest {
         std::string checkpoint, checkpoint_sha;
         std::string previous, previous_sha;
@@ -369,15 +375,15 @@ private:
     };
     enum class SegmentKind { ordinary, activation, framed };
     Status save_columns(Checkpoint, const contracts::TickInput* first, std::string* preparation_error,
-                        std::optional<FlatColumns> flat);
-    Status encode_record(const contracts::TickInput&, bool prefix, bool framed, Progress&,
+                        std::optional<FlatColumns> flat, LiveWriter* live = nullptr);
+    Status encode_record(const contracts::TickInput&, bool prefix, bool framed, std::uint64_t last_tick, Progress&,
                          std::vector<std::byte>& out) const;
     Status append_record(const contracts::TickInput& input, bool sync, bool prefix);
     // Read complete records after `tick` and advance it. Report torn tails in
     // notes. Only the last segment can show that a torn tail was synced: a
     // later one has to continue from the tick reached.
     Status read_segment(const std::string& name, std::uint64_t& tick, Recovery& out, std::set<std::string>& damaged,
-                        SegmentKind kind, Progress& progress, bool last, std::uint64_t sync_interval) const;
+                        SegmentKind kind, Progress& progress, std::optional<std::uint64_t> cut, std::uint64_t sync_interval) const;
     void remove_unreferenced(const Manifest& m);
     // Without waiting, only a finished one. An interrupted one ends after the
     // file it is at.
@@ -409,6 +415,7 @@ private:
     MakeGenerationCheck make_check_;
     std::optional<RunningCheck> check_;
     std::optional<RunningSwitch> switch_;
+    std::string switch_error_;
     std::optional<RunningCleanup> cleanup_;
     std::deque<GenerationReport> reports_;
     std::optional<FlatColumns> last_flat_;
