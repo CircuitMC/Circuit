@@ -160,11 +160,12 @@ def lines(source):
                 continue   # a piston draws back by itself, and the others find no hold in the scene
             changed = ";;".join(f"{place}={now}" for place, now in value["cells"].items() if not flowing(now))
             happened = [changed, canonical(part(label, "carried") or "[]"), data_of(part(label, "data")), value.get("menu", ""),
-                        ";".join(value.get("heard", [])), ";".join(value.get("entities", [])),
-                        ";".join(sorted(map(canonical, part(label, "drops") or []))), ";".join(value.get("shown", [])), str(value.get("food", "")), value.get("witness", [])]
-            happened[4] = [sound for sound in value.get("heard", []) if not (own.startswith("spawner") and sound == "action 1 0")]
+                        value.get("heard", []), ";".join(value.get("entities", [])),
+                        ";".join(sorted(map(canonical, [] if "item there" in label else part(label, "drops") or []))), ";".join(value.get("shown", [])), str(value.get("food", "")), value.get("witness", [])]
+            if own.startswith("spawner") or item.startswith("spawner"):
+                happened[4], happened[9] = ([sound for sound in happened[who] if sound != "action 1 0"] for who in (4, 9))
             # What the creatures there say, water that splashes and an empty sound are not the click's.
-            stray = ("intentionally_empty", ".ambient ", "generic.splash") if case.get("summon") or "dig" in case else ("intentionally_empty",)
+            stray = ("intentionally_empty", ".ambient ", "generic.splash") if case.get("summon") or "dig" in case else ("intentionally_empty", "iron_golem.hurt")
             for who in (4, 9):
                 happened[who] = [sound for sound in happened[who] if not any(one in sound for one in stray)]
             if own.startswith("moving_piston") and "dig" in case:

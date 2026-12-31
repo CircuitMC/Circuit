@@ -1118,6 +1118,12 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         if (!in_world(ctx.world(), second->first)) return std::unexpected(ErrorCode::occupied);
         if (auto ok = check_loaded(ctx, second->first); !ok) return std::unexpected(ok.error());
         if (!goes_into(ctx, ctx.block(second->first), held.item)) return std::unexpected(ErrorCode::occupied);
+        // A bed looks for room where the player looks, also when its item
+        // turns it another way (clicking_keepsakes).
+        if (detail::growth::live(ctx) && !detail::growth::value_of(state, "part").empty()) {
+            const auto ahead = target.relative(c.horizontal);
+            if (ctx.chunk_generation(contracts::chunk_of(ahead)) && !goes_into(ctx, ctx.block(ahead), held.item)) return std::unexpected(ErrorCode::occupied);
+        }
     }
     // A block entity of a block without rules of its own starts empty
     // (written out as its type's defaults).
@@ -1153,7 +1159,9 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         // Those with a record of their own are heard by that.
         if (!(cake_or_candle || sponge || is_sign(state) || bulb::present(state) || held.item == items::campfire || held.item == items::soul_campfire ||
               held.item == items::dried_ghast || held.item == items::conduit || held.item == items::bell))
-            detail::play_block_sound(ctx, target, contracts::SoundEvent::block_placed, state, 1.0f, c.player);
+            detail::play_block_sound(ctx, target, contracts::SoundEvent::block_placed,
+                                     // A golem has taken it: that is heard as stone (clicking_operator).
+                                     ctx.block(target).is_air() ? blocks::stone() : state, 1.0f, c.player);
         if (!vibration::dampens(state)) vibration::block(ctx, vibration::Event::block_place, target, c.player);
         if (ctx.bundle().rules->id == contracts::portal_rules)
             statistics::item(ctx, ctx.player(c.player), statistics::used, held.item);

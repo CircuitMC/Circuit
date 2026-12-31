@@ -172,8 +172,10 @@ void support(RuleContext& ctx, BlockPos p, BlockState s, Direction side) {
         else kept = true;
     }
     if (!removed && kept) return; // one without any face goes too
-    if (!kept) set_block(ctx,p,wet ? blocks::water_source() : blocks::air());
-    else set_block(ctx,p,BlockState::registered(registry::state_of(*registry::block_of(s.registry_state()),props).value()));
+    if (!kept) {
+        ctx.record(contracts::TraceKind::level_event, p, 2001, s.raw()); // clicking_pops
+        set_block(ctx,p,wet ? blocks::water_source() : blocks::air());
+    } else set_block(ctx,p,BlockState::registered(registry::state_of(*registry::block_of(s.registry_state()),props).value()));
 }
 
 void create(RuleContext& ctx, BlockPos p) {

@@ -53,6 +53,8 @@ def cells(changed, item, scene):
         x, y, z = map(int, place.split())
         if max(abs(x), abs(z)) > 3 or not -3 <= y <= 4 or (scene == "in bubbles" and place == "0 1 0"):
             continue   # water that left the scene, or the column above
+        if scene == "beside cactus" and place == "0 0 -1" and state == "air":
+            continue   # it goes a tick after something solid is put beside it
         if state.startswith(f"dead_{item}") or "vault_state=active" in state:
             continue   # the scene's own coral died in the air, its own vault saw the player
         if re.fullmatch(r"water\[level=([1-9]|1\d)\]", state) or state.startswith("bubble_column[") or state.startswith("pale_moss_carpet[bottom=false"):

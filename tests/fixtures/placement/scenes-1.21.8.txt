@@ -1316,7 +1316,7 @@ item|oak_sign|oak_sign|
 put|survival|4|0 0 0=oak_sign[rotation=0,waterlogged=false]|0 9-10 26 34 38 128 132
 put|survival|5||1 89-96
 put|survival|4|0 0 0=oak_wall_sign[facing=south,waterlogged=false]|2 25 49-50 121 127 131
-put|survival|4|0 0 0=oak_wall_sign[facing=west,waterlogged=false]|14 17 40-41 81-88 123 137-150 152-181 183-185
+put|survival|4|0 0 0=oak_wall_sign[facing=west,waterlogged=false]|14 17 40-41 81-88 123 137-150 152-185
 put|survival|4|0 0 0=oak_wall_sign[facing=north,waterlogged=false]|15 135
 put|survival|4|0 0 0=oak_wall_sign[facing=east,waterlogged=false]|16 27 107 125 133
 put|survival|4|0 0 0=oak_wall_sign[facing=south,waterlogged=true]|18
@@ -1327,12 +1327,11 @@ put|survival|4|0 0 0=oak_sign[rotation=14,waterlogged=false]|39 119-120 134
 put|survival|4|0 0 0=oak_sign[rotation=10,waterlogged=false]|117-118 126
 put|survival|4|0 0 0=oak_sign[rotation=2,waterlogged=false]|122
 put|survival|4|0 0 0=oak_sign[rotation=6,waterlogged=false]|124 136
-put|survival|4|0 0 -1=air;0 0 0=oak_wall_sign[facing=west,waterlogged=false]|182
 item|white_banner|white_banner|
 put|survival|4|0 0 0=white_banner[rotation=0]|0 9-10 26 34 38 128 132
 put|survival|5||1 89-96
 put|survival|4|0 0 0=white_wall_banner[facing=south]|2 18 25 49-50 121 127 131
-put|survival|4|0 0 0=white_wall_banner[facing=west]|14 17 40-41 81-88 123 137-150 152-181 183-185
+put|survival|4|0 0 0=white_wall_banner[facing=west]|14 17 40-41 81-88 123 137-150 152-185
 put|survival|4|0 0 0=white_wall_banner[facing=north]|15 135
 put|survival|4|0 0 0=white_wall_banner[facing=east]|16 27 107 125 133
 put|survival|4|0 0 0=white_banner[rotation=12]|35 129-130
@@ -1342,7 +1341,6 @@ put|survival|4|0 0 0=white_banner[rotation=14]|39 119-120 134
 put|survival|4|0 0 0=white_banner[rotation=10]|117-118 126
 put|survival|4|0 0 0=white_banner[rotation=2]|122
 put|survival|4|0 0 0=white_banner[rotation=6]|124 136
-put|survival|4|0 0 -1=air;0 0 0=white_wall_banner[facing=west]|182
 item|skeleton_skull|skeleton_skull|
 put|survival|4|0 0 0=skeleton_skull[powered=false,rotation=8]|0-1 9-10 26 34 38 91-95 128 132
 put|survival|4|0 0 0=skeleton_wall_skull[facing=south,powered=false]|2 18 25 49-50 121 127 131
@@ -1458,8 +1456,7 @@ put|creative|5|0 1 0=resin_clump[down=false,east=false,north=false,south=false,u
 put|creative|5|0 0 0=resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false];0 1 0=air;1 0 0=air|33
 put|creative|5||43 45 47-48
 item|sculk_vein|sculk_vein|
-put|survival|4|0 0 0=sculk_vein[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|14 17 40 81-82 85-89 108 137-150 152-181 183-185
-put|survival|4|0 0 -1=air;0 0 0=sculk_vein[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|182
+put|survival|4|0 0 0=sculk_vein[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|14 17 40 81-82 85-89 108 137-150 152-185
 put|survival|4|0 0 0=sculk_vein[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]|0 4-10 20-24 26 28-29 31-32 34-39 42 44 46 52 54-60 62 65-68 70 72 78-79 112-116
 put|survival|4|0 0 0=sculk_vein[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]|1 11-13 49 91-93
 put|survival|4|0 0 0=sculk_vein[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]|2 25 41 50 110

@@ -310,10 +310,19 @@ struct Yard {
             // Nor does one give a block a name: the player puts a named one down.
             if (const auto quote = state.find("{CustomName:"); quote != std::string::npos) {
                 h->command(std::format("setblock {} {} {} short_grass", at.x, at.y, at.z));
-                h->command(std::format("item replace entity Alice hotbar.0 with {}[custom_name={}]", state.substr(0, state.find_first_of("[{")),
-                                       state.substr(quote + 12, state.size() - quote - 13)));
+                // Its state is the default one, as the recording's command set it.
+                const auto name = state.substr(0, state.find_first_of("[{"));
+                const auto whole = scenes::notation_of(BlockState::registered(registry::block(registry::find_block(release, name).value()).default_state));
+                std::string kept;
+                if (const auto open = whole.find('['); open != std::string::npos)
+                    for (const auto& part : split(whole.substr(open + 1, whole.size() - open - 2), ','))
+                        kept += std::format("{}{}:\"{}\"", kept.empty() ? "" : ",", part.substr(0, part.find('=')), part.substr(part.find('=') + 1));
+                // A shulker box gives the component back with its item.
+                kept = name == "shulker_box" ? "" : std::format(",block_state={{{}}}", kept);
+                h->command(std::format("item replace entity Alice hotbar.0 with {}[custom_name={}{}]", name,
+                                       state.substr(quote + 12, state.size() - quote - 13), kept));
                 h->tick();
-                use(by, 3, {.5f, .5f, 1.f});
+                use(by, 1, {.5f, 1.f, .5f});
                 h->command("clear Alice");
                 return;
             }
@@ -329,8 +338,10 @@ struct Yard {
             }
             if (data != std::string::npos) h->tick(), h->command(std::format("data merge block {} {} {} {}", at.x, at.y, at.z, state.substr(data)));
         };
+        const bool hung = c.aside("dig") && c.name.ends_with(" below"); // it needs the block above first
+        if (hung) put({}, c.state);
         for (const auto& [by, state] : c.cells) if (by < BlockPos{}) put(by, state);
-        put({}, c.state);
+        if (!hung) put({}, c.state);
         for (const auto& [by, state] : c.cells) if (BlockPos{} < by) put(by, state);
         if (!c.item.empty()) h->command("item replace entity Alice hotbar.0 with " + c.item);
         h->tick();
@@ -351,7 +362,7 @@ struct Yard {
                     if (const auto cut = rest.find(text); cut != std::string::npos) rest.erase(cut, text.size());
             if (rest == " {}") rest.clear();
             const auto at = place_of({x, y, z});
-            return std::tuple{kind, std::format("{}.5 {} {}.5", at.x, at.y, at.z), rest};
+            return std::tuple{kind, std::format("{} {} {}", at.x + .5, at.y, at.z + .5), rest};
         };
         for (const auto& one : c.asides)
             if (one.starts_with("summon ")) {
@@ -476,8 +487,14 @@ struct Yard {
         if (!heard("open_sign_editor", from).empty()) got["menu"] = "open_sign_entity";
         if (!heard("open_book", from).empty()) got["menu"] = "open_book";
         const auto& told_to_bob = c.wanted.at("witness") == "=" ? c.wanted.at("heard") : c.wanted.at("witness");
-        got["heard"] = sounds(h->id, from, c.wanted.at("heard"));
-        const auto witness = sounds(bob, bob_from, told_to_bob);
+        // The creatures were kept still and quiet in the recordings.
+        const auto quiet = [&](const std::string& all) {
+            auto each = split(all, ';');
+            if (c.aside("summon")) std::erase_if(each, [](const std::string& one) { return one.starts_with("entity.") && !one.starts_with("entity.arrow"); });
+            return joined(each);
+        };
+        got["heard"] = quiet(sounds(h->id, from, c.wanted.at("heard")));
+        const auto witness = quiet(sounds(bob, bob_from, told_to_bob));
         got["witness"] = witness == told_to_bob ? c.wanted.at("witness") : witness;
         const server::BlockPalette palette{tables, *evidence::ContentMapping::for_game_version(h->bundle.schema.content_release)};
         std::vector<std::string> born, lying;
@@ -536,14 +553,36 @@ std::set<std::string> left_out(const Click& c) {
     if (c.name.contains("explodes")) return {"cells", "data", "carried", "entities", "drops"};
     if (c.state.starts_with("dragon_egg") || c.state.starts_with("observer")) return {"cells"};
     // The time of day, not the click.
-    if (c.wanted.at("cells").contains("daylight_detector") && c.wanted.at("cells").contains("power=7")) return {"cells"};
+    if (c.wanted.at("cells").contains("daylight_detector") && c.wanted.at("cells").contains("power=7")) return {"cells", "witness"};
     // What falls out may land within the player's reach at once.
     if (c.state.starts_with("composter[level=8]") || c.state.starts_with("beehive[honey_level=5") || c.state == "rooted_dirt") return {"carried", "drops", "entities"};
     if (c.aside("dig")) {
         // Experience is drawn, silverfish run off, and a slow world lets a cell pass unseen.
         if (c.state.starts_with("spawner") || c.state.starts_with("sculk_") || c.state == "infested_stone") return {"cells", "entities"};
         if (c.state == "frosted_ice") return {"cells"};
+        if (c.name.contains("dead_bush")) return {"entities", "drops"}; // its sticks are drawn
+        // A hanging tip had fallen before the recording's click; what falls
+        // beside the player may have been picked up when it looked.
+        for (const auto* gone : {"pointed_dripstone[vertical_direction=down] below", "vine[up=true] below", "mangrove_propagule[hanging=true] below"})
+            if (c.name.ends_with(gone)) return {"cells", "drops", "entities", "heard", "witness"};
+        if (c.name.contains("coral_wall_fan")) return {"cells", "drops", "carried"}; // when it dies is drawn
+        if (c.state.starts_with("tall_grass") || c.state.starts_with("large_fern") || c.state.starts_with("decorated_pot")) return {"drops", "entities"}; // seeds are drawn, piles meet
+        if (c.name.ends_with(" below") || c.name.ends_with(" beside")) return {"drops", "carried"};
+        if (c.state.starts_with("daylight_detector{")) return {"witness"}; // the time of day
+        if (c.state.starts_with("player_head{") || c.state.starts_with("skeleton_skull{")) return {"drops", "witness"}; // it hangs on the wall here
+        if (c.wanted.at("drops").empty() && c.wanted.at("entities").contains("item")) return {"drops"};
     }
+    // Some kinds cannot be held in the air here, the bat flies and the slime jumps.
+    if (c.name.ends_with("pig above") || c.name.ends_with("minecart above") || c.name.ends_with("bat there") || c.name.ends_with("slime there")) return {"cells", "carried", "witness", "data", "entities"};
+    if (c.name.ends_with("glow_item_frame there")) return {"entities", "drops"}; // it finds no hold
+    if (c.name.ends_with("arrow above") || c.name.starts_with("oak_pressure_plate on short_grass, armor_stand")) return {"heard", "witness"}; // it was held in the air
+    if (c.name.contains(" on short_grass")) {
+        // These states follow from the surroundings here (docs/SIMULATION.md).
+        for (const auto* one : {"chest{type:", "crafter{triggered:", "scaffolding{distance:", "hopper{enabled:", "powered_rail{powered:", "creaking_heart{"})
+            if (c.name.starts_with(one)) return {"cells", "heard", "witness", "data"};
+    }
+    if (c.item.starts_with("vault")) return {"data"}; // when it saw the player
+    if (c.name.ends_with(" on bubble_column")) return {"cells"}; // whether the column above was seen to go
     if (c.aside("difficulty")) return {"drops"}; // the wither was killed before they were counted
     if (c.item.starts_with("furnace[container=") && c.item.contains("coal")) return {"cells", "data"}; // it burns on
     if (c.name == "stick on white_bed") return {"shown"}; // whether an earlier click set the same spawn

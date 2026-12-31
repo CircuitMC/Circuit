@@ -123,6 +123,7 @@ void adjust(RuleContext& ctx, BlockPos pos, BlockState s, Direction side) {
         if (side != (next.mount == Mount::floor ? Direction::down : Direction::up) || support(ctx, pos, side)) return;
     }
     // Losing the support drops the bell even without a pickaxe.
+    ctx.record(TraceKind::level_event, pos, 2001, ctx.block(pos).raw()); // clicking_pops
     if (ctx.game_rule("doTileDrops")) detail::pop_resource(ctx, pos, {items::bell, 1});
     set_block(ctx, pos, blocks::air());
     vibration::block(ctx, vibration::Event::block_destroy, pos); // sensor_breaks

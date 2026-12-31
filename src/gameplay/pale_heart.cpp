@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "pale_heart.hpp"
+#include "growth.hpp"
 #include "creaking.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/block_registry.hpp>
@@ -226,10 +227,11 @@ void support(RuleContext& ctx, BlockPos pos, BlockState s) {
         if (property(s,side(d)) != "true") continue;
         const auto p = pos.relative(d);
         const auto block = ctx.world().contains_y(p.y) && within_border(p) ? ctx.block(p) : blocks::air();
-        if (block.is_unloaded() || face_sturdy(ctx, block,opposite(d))) left = true;
+        if (block.is_unloaded() || growth::holds_side(ctx, p, d)) left = true;
         else next = with(next,side(d),"false");
     }
     if (!left) {
+        ctx.record(TraceKind::level_event, pos, 2001, s.raw()); // clicking_pops
         drop_items(ctx,pos,s,{},false);
         next = waterlogged(s) ? blocks::water_source() : blocks::air();
     }
