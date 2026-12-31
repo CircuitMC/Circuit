@@ -468,4 +468,28 @@ CIRCUIT_TEST("program commands retain summon Thrower and NoAI without inventing 
             [](const auto& actor) { return actor.kind == EntityKind::arrow; }), "no synthetic weapon or ownerless arrow");
     }
 }
+
+CIRCUIT_TEST("program commands keep a known arrow owner with its recorded launch weapon") {
+    using circuit::protocol::nbt::Tag;
+    Pack pack;
+    pack.add("owner", "data modify storage p:test archer set from entity @n[type=arrow] Owner");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        require(!impulse(m, "summon arrow 10 80 10 {Owner:[I;0,31,0,3],pickup:1b}").success,
+                "even a connected owner needs a weapon");
+        m.step({place(cell, blocks::air())});
+        require(impulse(m, "summon arrow 10 80 10 {Owner:[I;0,31,0,3],pickup:1b,weapon:{id:'minecraft:bow',count:1}}").success,
+                "a player shot with its bow");
+        const auto state = m.step({m.run("function p:owner")});
+        const auto root = document(state);
+        require(root.find("archer") && *root.find("archer") == Tag::int_array({0, 31, 0, 3}),
+                "the player's identity survives the first flight tick");
+        const auto& actors = state.level(DimensionId::overworld).entities;
+        require(actors.size() == 1 && actors.front().kind == EntityKind::arrow && actors.front().arrow().shot &&
+                actors.front().arrow().shot->owner == bob && !actors.front().arrow().shot->ownerless,
+                "only one owned arrow");
+        m.kept("player arrow with a weapon");
+    }
+}
 } // namespace
