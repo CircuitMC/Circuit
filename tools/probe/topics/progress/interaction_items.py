@@ -7,6 +7,7 @@ FOOD = {"cow": "wheat", "pig": "carrot", "chicken": "wheat_seeds", "sheep": "whe
         "axolotl": "tropical_fish_bucket", "bee": "poppy", "fox": "sweet_berries", "goat": "wheat", "hoglin": "crimson_fungus", "panda": "bamboo",
         "strider": "warped_fungus", "camel": "cactus", "sniffer": "torchflower_seeds", "armadillo": "spider_eye", "mooshroom": "wheat", "ocelot": "cod",
         "horse": "golden_carrot", "llama": "hay_block", "tadpole": "slime_ball"}
+SINGLE = ("saddle", "iron_horse_armor", "wolf_armor", "shears", "flint_and_steel", "brush", "iron_helmet", "white_harness")
 OWNED = 'Owner:[I;$owner],Tame:1b'
 
 
@@ -30,6 +31,8 @@ def run(context):
     def click(kind, item="air", data="", clicks=1, count=4, sneak=False, offhand=False):
         stage.clear((0, 0), height=9)
         other = stage.summon(kind, 0.5, FLOOR, 2.2, still + ("," + data.replace("$owner", owner) if data else ""))
+        if item in SINGLE:
+            count = 1
         if item != "air":
             stage.hold("alice", f"{item} {count}", "weapon.offhand" if offhand else "weapon.mainhand")
         server.step(2)
@@ -94,7 +97,6 @@ def run(context):
             ("interaction", "stick", "width:1f,height:1f"), ("end_crystal", "stick", ""), ("experience_orb", "stick", ""), ("squid", "bucket", ""), ("happy_ghast", "white_harness", ""),
             ("happy_ghast", "snowball", ""), ("ghastling", "snowball", "")):
         if kind in kinds:
-            context.case(f"{item} on {kind}" + (f" {{{data}}}" if data else ""), lambda: click(kind, item, data, count=1 if "bucket" in item and item != "bucket" or item in (
-                "shears", "saddle", "flint_and_steel", "brush", "iron_helmet", "white_harness") else 4))
+            context.case(f"{item} on {kind}" + (f" {{{data}}}" if data else ""), lambda: click(kind, item, data, count=1 if item.endswith("_bucket") else 4))
     context.case("wheat in the other hand on cow", lambda: click("cow", "wheat", offhand=True))
     context.case("boarding a cart twice", lambda: click("minecart", clicks=2))

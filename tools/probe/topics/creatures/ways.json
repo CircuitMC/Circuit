@@ -1,0 +1,20 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Ways of creatures whose earlier recordings disagreed with each other, eight times each, and the course of some of them",
+  "families": ["V25"],
+  "needs": ["console", "ticks"],
+  "requires": [],
+  "minutes": 12,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 47, 511], "properties": {"difficulty": "normal"}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "mob_griefing": false},
+  "defaults": {
+    "copies": 8,
+    "courses": [
+      "cost/candle/1/7 cow", "cost/cobweb/0/7 cow", "cost/cobweb/0/7 pig", "cost/cobweb/0/7 strider", "shapes/gap_1_carpet/7 rabbit",
+      "water/land_from_deep/9 cow", "water/land_from_deep/9 chicken", "water/pool_bank_up1/9 cow", "water/pool_bank_up1/9 chicken",
+      "steps/step_0875_soul_sand/11 spider", "steps/step_1500_stone_slab/11 spider", "drops/stone/15 drop_hard_husk_20of20@hard"
+    ]
+  }
+}
