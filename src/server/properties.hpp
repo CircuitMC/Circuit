@@ -27,6 +27,8 @@ public:
     [[nodiscard]] bool flag(std::string_view key) const;
     [[nodiscard]] std::int64_t number(std::string_view key) const;
     [[nodiscard]] bool is_default(std::string_view key) const;
+    // An explicit setting can have the same value as the default.
+    [[nodiscard]] bool specified(std::string_view key) const;
     void set(std::string_view key, std::string value);
 
     // All known keys and the unknown ones of the file, in alphabetical order.
@@ -34,7 +36,11 @@ public:
     [[nodiscard]] const std::vector<std::string>& warnings() const { return warnings_; }
 
 private:
-    std::map<std::string, std::string, std::less<>> values_;
+    struct Value {
+        std::string text;
+        bool specified{};
+    };
+    std::map<std::string, Value, std::less<>> values_;
     std::vector<std::string> warnings_;
 };
 

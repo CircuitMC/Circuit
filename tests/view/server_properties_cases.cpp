@@ -269,6 +269,24 @@ CIRCUIT_TEST("choosing terrain keeps independent server properties for a new v15
     }
 }
 
+CIRCUIT_TEST("a survival bonus chest disables the structure default but leaves explicit choices alone") {
+    const Directory at;
+    const auto with_chest = [&](std::string_view text) {
+        at.put(text);
+        app::PropertiesFile file(at.file());
+        auto c = app::parse_config(survival, file.config());
+        file.create_world(c);
+        c.bonus_chest = true;
+        c.apply_survival_defaults();
+        return c;
+    };
+    const auto implicit = with_chest("");
+    require(implicit.generate_structures == false && implicit.bundle().rules->id == contracts::portal_rules,
+            "a missing property leaves the choice to survival");
+    const auto both = with_chest("generate-structures=true\n");
+    require(both.generate_structures == true && fails([&] { (void)both.bundle(); }), "two explicit requests conflict");
+}
+
 CIRCUIT_TEST("survival defaults use v15 and preserve explicit properties in either order") {
     const Directory at;
     auto c = app::parse_config(survival);

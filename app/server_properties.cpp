@@ -184,6 +184,8 @@ void PropertiesFile::create_world(Config& c) {
     // A flat world can generate structures only with explicit structure sets.
     if (!c.use_v15) return;
     if (!c.spawn_monsters) c.spawn_monsters = values_.flag("spawn-monsters");
+    // Survival decides its structure default after the --bonus-chest option.
+    if (c.survival_defaults && !values_.specified("generate-structures")) return;
     if (!c.generate_structures && (!c.density_preset.empty() || !c.structure_sets.empty()))
         c.generate_structures = values_.flag("generate-structures");
 }
