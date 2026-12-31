@@ -9,7 +9,8 @@ Each file holds what an official server did in one scene of [tools/probe](../../
 | `progress/event_facts` | both | Which players the advancement triggers of variants, ages, gear, victims, helpers and passengers name. | `tests/view/advancement_creature_cases.cpp` repeats its cases |
 | `progress/interaction_items` | both | Which clicks with an item or an empty hand on a creature tell the interaction triggers, whether the event names the item and its count, and what is left in the hand. | nothing yet |
 | `progress/statistics` | both | Which statistics grow by how much for breaking, using, crafting, damage, death, trade, containers and each way to move. | nothing yet |
-| `progress/told` | 1.21.8 | What is sent when advancements, recipes and rewards arrive, are revoked and arrive again: tree, progress, flags, chat, items and the order, with announcements on and off. | nothing yet |
+| `progress/told` | both | What is sent when advancements, recipes and rewards arrive, are revoked and arrive again: tree, progress, flags, chat, items and the order, with announcements on and off. | nothing yet |
+| `villages/offers` | 1.21.4 | Which offers each profession has at each level, by village type: goods, costs, uses, experience and price multiplier, over many villagers. | nothing yet |
 | `villages/hero_gifts` | both | When and what villagers throw to a hero of the village, by profession, age, level, time of day and what stands between. The delays are random, the tables and their order are not. | `tests/content/hero_gift_cases.cpp` |
 | `villages/hero_breaks` | both | What stops the wait for a gift: a column that leaves and comes back starts it anew (three of six times on 1.21.4 the villager had not left the memory yet and went on), a nearer player without the effect or a hero 16 blocks away holds it, and a try ends 100 ticks after it began. | nothing yet |
 
