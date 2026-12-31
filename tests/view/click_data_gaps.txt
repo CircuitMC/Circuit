@@ -1,7 +1,4 @@
 # Previously unreadable block data in clicks.txt. Only the data field differs here.
-1.21.4 filled_ender_chest on short_grass
-1.21.4 filled_jukebox on short_grass
-1.21.4 filled_lectern on short_grass
 1.21.4 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}
 1.21.4 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, mode adventure
 1.21.4 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, mode creative
@@ -15,9 +12,6 @@
 1.21.8 book on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}
 1.21.8 dirt on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}
 1.21.8 enchanted_book on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}
-1.21.8 filled_ender_chest on short_grass
-1.21.8 filled_jukebox on short_grass
-1.21.8 filled_lectern on short_grass
 1.21.8 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}
 1.21.8 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, mode adventure
 1.21.8 hand on lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}, mode creative

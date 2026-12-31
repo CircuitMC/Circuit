@@ -102,6 +102,9 @@ CIRCUIT_TEST("a reload of the data packs waits for a save of the old data") {
         c.packs.packs = {directory.path / "base"};
         World w(c, World::Open::play);
         w.advance();
+        // Only a stack that changed has to wait: the same data meets any save.
+        fs::create_directories(directory.path / "base/data/t/function");
+        std::ofstream(directory.path / "base/data/t/function/new.mcfunction") << "say new\n";
         hold(w);
         std::atomic<bool> prepared{};
         auto done = std::async(std::launch::async, [&] {

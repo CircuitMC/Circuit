@@ -1160,8 +1160,11 @@ CIRCUIT_TEST("only the current v15 hand can shear a live adult, once, even acros
         const auto& inputs = w.journal.back().commands;
         const auto first = split->apply_command_prefix({inputs[0]});
         const auto repeat = split->apply_command_prefix({inputs[1]});
-        require(repeat.events.size() == 1 && repeat.events.front().kind == TraceKind::command_rejected &&
-                repeat.slots.empty(), "no duplicate delivery or wear");
+        // Shears on a shorn adult count as a use (progress/interaction_items); they cut and wear nothing.
+        require((rules == portal_rules || (repeat.events.size() == 1 && repeat.events.front().kind == TraceKind::command_rejected)) &&
+                std::ranges::none_of(repeat.events, [](const auto& e) {
+                    return e.kind == TraceKind::sheep_sheared || e.kind == TraceKind::entity_spawned;
+                }) && repeat.slots.empty(), "no duplicate delivery or wear");
         split->advance({});
         require(split->dump() == w.saved.state, "split and continuous shearing agree");
         if (rules == player_rules) {
