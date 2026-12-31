@@ -62,8 +62,7 @@ CIRCUIT_TEST("pack commands and the item and place branches match the recorded d
 }
 
 CIRCUIT_TEST("every permission level sees the official command declarations") {
-    // Absent roots, and roots without one of their branches (docs/SERVER.md).
-    const std::set<std::string, std::less<>> absent{"test"}, partial{"datapack", "debug"};
+    const std::set<std::string, std::less<>> absent{"test"}, partial{};
     for (const auto* version : {"1.21.4", "1.21.8"}) {
         const auto& bundle = **contracts::BundleRegistry::find(std::string("java-") + version);
         std::ifstream file(std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/tree-" + version + ".txt");

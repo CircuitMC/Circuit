@@ -5,6 +5,7 @@
 #include <circuit/protocol/framing.hpp>
 #include <algorithm>
 #include <iomanip>
+#include <iostream>
 #include <sstream>
 #include <utility>
 
@@ -78,6 +79,9 @@ void Sessions::pack_command(const Player& sender, std::string_view text, net::Ou
         if (text != "datapack list enabled") reply(list("Available data packs", pack_list(false)));
         return;
     }
+    if (bundle_.protocol == 772 && permission(sender) >= 4 &&
+        (text == "datapack create" || text.starts_with("datapack create ")))
+        return reply("Creating data pack files is unavailable on this server.");
     if (pack_request_) return reply("A data pack reload is already pending.");
     auto names = pack_list(true);
     if (text != "reload") {
@@ -85,16 +89,31 @@ void Sessions::pack_command(const Player& sender, std::string_view text, net::Ou
         if (!words || !select(names, pack_list(false), *words)) return reply("Invalid data pack selection.");
     }
     if (!names.empty() && names.front() == "vanilla") names.erase(names.begin());
-    pack_request_.emplace(sender.id, std::move(names));
+    try {
+        pack_request_.emplace(sender.id, config_.reload(names));
+    } catch (const std::exception& e) {
+        std::cerr << "Data pack reload failed. " << e.what() << '\n';
+        reply("Cannot start the data pack reload.");
+    }
 }
 
-void Sessions::apply_pack_request(net::Outbox& out) {
+void Sessions::apply_pack_request(net::Outbox& out, bool saving) {
     if (!pack_request_) return;
-    const auto request = std::move(*std::exchange(pack_request_, {}));
+    // Even after a disconnect, never destroy a running async job here.
+    if (pack_request_->ready.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+    auto request = std::move(*std::exchange(pack_request_, {}));
     if (!can_control(request.sender, "reload")) return;
     const auto fail = [&](std::string message) {
         control_reply(request.sender, protocol::nbt::colored_text(std::move(message), "red"), out);
     };
+    if (!saving) return fail("Reload needs a checkpoint.");
+    ApplyPacks apply;
+    try {
+        apply = request.ready.get();
+    } catch (const std::exception& e) {
+        std::cerr << "Data pack reload failed. " << e.what() << '\n';
+        return fail("Cannot read the selected data packs.");
+    }
     if (prefix_ || !waiting_commands_.empty() || !pending_reward_functions_.empty() || commands_.size())
         return fail("Data pack reload needs a completed tick. Try again.");
     // Build all new indices and all packets before letting the world
@@ -115,7 +134,8 @@ void Sessions::apply_pack_request(net::Outbox& out) {
                 throw std::length_error("Data pack update exceeds the packet limit.");
             return out.share(bytes);
         };
-        if (config.command_help && config.command_help->extra.operations) {
+        if (config.command_help && config.command_help->extra.operations &&
+            (!config.local_command_tree || config.command_help->extra.loot != !config.data->game->reward_tables.empty())) {
             auto extra = config.command_help->extra;
             extra.loot = !config.data->game->reward_tables.empty();
             for (std::uint8_t level = 0; level < config.permission_help.size(); ++level) {
@@ -156,8 +176,13 @@ void Sessions::apply_pack_request(net::Outbox& out) {
         }
         return {};
     };
-    const auto status = config_.reload(request.selection, next_ticket(), prepare);
-    if (!status) return fail("Data pack reload failed. The previous packs are still active.");
+    const auto status = apply(next_ticket(), prepare);
+    if (!status) {
+        std::cerr << "Data pack reload failed. " << status.error() << '\n';
+        if (status.error().starts_with("World generation is fixed") && status.error().size() <= 1024)
+            return fail(status.error());
+        return fail("Data pack reload failed. The previous packs are still active.");
+    }
     if (!draft) throw std::logic_error("data packs committed without client preparation");
     config_.data = std::move(draft->config_.data);
     config_.tool_seed = draft->config_.tool_seed;

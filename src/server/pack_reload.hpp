@@ -20,7 +20,8 @@ using PackList = std::vector<std::string>;
                                                    const std::string& fingerprint, const data::PackOptions&);
 
 [[nodiscard]] std::expected<std::shared_ptr<const ServerData>, std::string>
-reload_data(const contracts::VersionBundle&, const data::PackOptions&, const ServerData& active);
+reload_data(const contracts::VersionBundle&, const data::PackOptions&, const ServerData& active,
+            const data::DataPacks::TagReads& generator_tags = {});
 
 // Bind rule ordinals through recipe names before changing the data of a
 // live world. Leave all other state in the dump, including command storage.

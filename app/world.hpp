@@ -8,6 +8,7 @@
 #include <circuit/storage/world_directory.hpp>
 #include <array>
 #include <cstddef>
+#include <future>
 #include <map>
 #include <memory>
 #include <optional>
@@ -35,8 +36,11 @@ public:
     // An embedded owner may supply data that outlives this world.
     World(const Config& config, const server::ServerData& data, Open mode);
     [[nodiscard]] std::shared_ptr<const server::ServerData> loaded_data() const { return loaded_; }
-    // Only between published ticks. A successful reload replaces the engine.
+    // Reading the files takes no world snapshot. Invoke the returned
+    // operation once, on this owner between published ticks.
     using PreparePacks = std::function<storage::Status(std::shared_ptr<const server::ServerData>)>;
+    using ApplyPacks = std::function<storage::Status(std::uint64_t, const PreparePacks&)>;
+    [[nodiscard]] std::future<ApplyPacks> prepare_reload(const std::vector<std::string>& selection);
     [[nodiscard]] storage::Status reload(const std::vector<std::string>& selection, std::uint64_t next_ticket,
                                           const PreparePacks& prepare = {});
     // Like the constructor. If the state of the current checkpoint is
@@ -157,8 +161,15 @@ private:
         gameplay::StructurePrograms programs;
         gameplay::WorldGenerator::Handle generator;
         gameplay::TemplateHost::Handle templates;
+        std::optional<std::int32_t> surface;
+        std::string preset;
+        std::optional<gameplay::FlatTree> tree;
     };
     [[nodiscard]] std::shared_ptr<const Generators> generators() const;
+    void recover_selection(const std::string& fingerprint);
+    storage::Status install_packs(Config settings, std::shared_ptr<const server::ServerData> next,
+                                  std::shared_ptr<const Generators> shared, std::uint64_t next_ticket,
+                                  const PreparePacks& prepare);
     // During a start the world that was read back takes the place of the one
     // in memory. Set and read only while no check runs.
     struct Handover {
@@ -215,6 +226,7 @@ private:
     std::vector<runtime::SavedStructure> replayed_saves_;
     std::string density_preset_;
     gameplay::Terrain::Handle terrain_;
+    std::optional<std::int32_t> surface_;
     bool stored_biomes_{};
     std::uint32_t ticket_{1000};
     // Preserve the original generator origin across commands and log replay.
@@ -243,6 +255,7 @@ private:
     std::optional<std::string> fault_;
     bool fell_back_{}, probe_{};
     Recipe recipe_; // of terrain_
+    data::DataPacks::TagReads generator_tags_;
     std::shared_ptr<const Generators> shared_;
     const std::atomic<bool>* interrupt_{};
     std::optional<storage::GenerationReport> checked_;

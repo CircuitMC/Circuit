@@ -19,6 +19,7 @@
 #include <chrono>
 #include <deque>
 #include <functional>
+#include <future>
 #include <map>
 #include <memory>
 #include <random>
@@ -52,6 +53,7 @@ public:
     using Clock = std::chrono::steady_clock;
     using PackStatus = std::expected<void, std::string>;
     using PreparePacks = std::function<PackStatus(std::shared_ptr<const server::ServerData>)>;
+    using ApplyPacks = std::function<PackStatus(std::uint64_t, const PreparePacks&)>;
     struct Config {
         std::int32_t max_players;
         std::uint8_t view_distance, simulation_distance;
@@ -133,7 +135,7 @@ public:
         // state. Without it the mismatch is thrown, as tests need it.
         std::function<void(std::string_view)> presentation_fault{};
         std::vector<std::string> pack_catalogue{};
-        std::function<PackStatus(const std::vector<std::string>&, std::uint64_t, const PreparePacks&)> reload{};
+        std::function<std::future<ApplyPacks>(const std::vector<std::string>&)> reload{};
     };
 
     struct Ticking {
@@ -218,7 +220,7 @@ public:
     void console_transfer(std::string_view text, net::Outbox& out);
     void console_admin(std::string_view text, net::Outbox& out);
     // After publication, with no borrowed engine or player references.
-    void apply_pack_request(net::Outbox& out);
+    void apply_pack_request(net::Outbox& out, bool saving = true);
     [[nodiscard]] bool can_control(net::ConnId sender, std::string_view root) const;
     void control_reply(net::ConnId recipient, const protocol::nbt::Tag&, net::Outbox&) const;
     // The owner has committed the complete admitted group for the next
@@ -319,7 +321,7 @@ private:
     std::vector<WaitingCommand> waiting_commands_{};
     struct PackRequest {
         net::ConnId sender;
-        std::vector<std::string> selection;
+        std::future<ApplyPacks> ready;
     };
     std::optional<PackRequest> pack_request_{};
     bool packs_changed_{};

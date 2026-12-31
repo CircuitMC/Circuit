@@ -856,7 +856,44 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
     return out;
 }
 
+thread_local DataPacks::ObserveTags* DataPacks::ObserveTags::current_{};
+
+DataPacks::ObserveTags::ObserveTags(const DataPacks& packs, TagReads& reads)
+    : previous_(current_), packs_(packs), reads_(reads) {
+    current_ = this;
+}
+
+DataPacks::ObserveTags::~ObserveTags() { current_ = previous_; }
+
+std::optional<std::string> DataPacks::changed_generator_input(const DataPacks& next, const TagReads& reads) const {
+    // Compare the effective files after overlays, filters and precedence.
+    // A byte-identical replacement can still lose its verified origin.
+    if (base_version_ != next.base_version_ || builtin_experiment_ != next.builtin_experiment_) return "base pack";
+    if (base_noise_settings_ != next.base_noise_settings_) return "built-in noise settings";
+    if (biome_parameters_ != next.biome_parameters_) return "biome parameters";
+    if (bool(templates_) != bool(next.templates_) || (templates_ && templates_->paths != next.templates_->paths))
+        return "built-in structure templates";
+    const auto fixed = [](std::string_view kind) {
+        return kind == "dimension" || kind == "dimension_type" || kind == "structure" || kind.starts_with("worldgen/");
+    };
+    for (const auto& [kind, files] : resources_) {
+        if (!fixed(kind)) continue;
+        const auto* after = next.resources(kind);
+        if (!after || *after != files) return kind;
+    }
+    for (const auto& [kind, files] : next.resources_)
+        if (fixed(kind) && !resources_.contains(kind)) return kind;
+    for (const auto& [registry, name, ordered] : reads) {
+        const auto* before = ordered ? ordered_tag(registry, name) : tag(registry, name);
+        const auto* after = ordered ? next.ordered_tag(registry, name) : next.tag(registry, name);
+        if (bool(before) != bool(after) || (before && *before != *after)) return registry + " tag #" + name;
+    }
+    return {};
+}
+
 const std::vector<std::string>* DataPacks::tag(std::string_view registry, std::string_view name) const {
+    if (auto* scope = ObserveTags::current_; scope && &scope->packs_ == this)
+        scope->reads_.emplace(std::string(registry), with_namespace(name), false);
     const auto r = tags_.find(std::string(registry));
     if (r == tags_.end()) return nullptr;
     const auto t = r->second.find(with_namespace(name));
@@ -864,6 +901,8 @@ const std::vector<std::string>* DataPacks::tag(std::string_view registry, std::s
 }
 
 const std::vector<std::string>* DataPacks::ordered_tag(std::string_view registry, std::string_view name) const {
+    if (auto* scope = ObserveTags::current_; scope && &scope->packs_ == this)
+        scope->reads_.emplace(std::string(registry), with_namespace(name), true);
     const auto r = ordered_tags_.find(std::string(registry));
     if (r == ordered_tags_.end()) return nullptr;
     const auto t = r->second.find(with_namespace(name));

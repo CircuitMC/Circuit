@@ -141,10 +141,14 @@ data::PackOptions restore_pack_list(const storage::Filesystem& fs, const storage
 }
 
 std::expected<std::shared_ptr<const ServerData>, std::string>
-reload_data(const contracts::VersionBundle& bundle, const data::PackOptions& options, const ServerData& active) {
+reload_data(const contracts::VersionBundle& bundle, const data::PackOptions& options, const ServerData& active,
+            const data::DataPacks::TagReads& generator_tags) {
     try {
         auto next = load_server_data(bundle, options);
         if (!next) return std::unexpected(next.error());
+        if (active.packs && next->packs)
+            if (const auto changed = active.packs->changed_generator_input(*next->packs, generator_tags))
+                return std::unexpected("World generation is fixed while the world is open. Changed " + *changed + ".");
         if (auto ok = check(bundle, active, *next); !ok) return std::unexpected(ok.error());
         return std::make_shared<const ServerData>(std::move(*next));
     } catch (const std::exception& e) {

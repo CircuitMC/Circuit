@@ -20,12 +20,8 @@ constexpr std::string_view modern_tree =
 #include "command_tree_1_21_8.inc"
     ;
 
-// Paths whose command does not exist here. Remove an entry together with
-// the change that implements it.
-constexpr std::string_view missing[]{
-    "test", "datapack create",
-    "debug function",
-};
+// Paths without a declaration in Circuit.
+constexpr std::string_view missing[]{"test"};
 
 struct Row {
     Node node;

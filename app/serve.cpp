@@ -180,12 +180,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     options.template_file = [&world](std::string_view name) { return world.template_file(name); };
     if (reloadable) {
         options.pack_catalogue = server::pack_names(config.packs);
-        options.reload = [&](const auto& names, auto ticket, const auto& prepare) -> storage::Status {
-            if (!saving) return std::unexpected("Reload needs a checkpoint.");
-            auto status = world.reload(names, ticket, prepare);
-            if (!status) std::cerr << "Data pack reload failed. " << status.error() << '\n';
-            return status;
-        };
+        options.reload = [&world](const auto& names) { return world.prepare_reload(names); };
     }
     Sessions sessions(bundle, std::move(options), world.commands());
     sessions.restore(world.session_state());
@@ -526,7 +521,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
         }
         backlogged = !run && world.pending_commands() >= World::command_capacity / 2;
         sessions.publish(world.read_engine(), *out);
-        sessions.apply_pack_request(*out);
+        sessions.apply_pack_request(*out, saving);
         // Publishing can retire a player. Sample after both phases, even while paused.
         publish_listing();
         out->flush();

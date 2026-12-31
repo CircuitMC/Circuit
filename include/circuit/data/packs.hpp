@@ -8,6 +8,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -61,6 +62,30 @@ public:
     [[nodiscard]] const std::vector<std::string>* tag(std::string_view registry, std::string_view name) const;
     // The same entries in the order the tag files list them (each at its first place).
     [[nodiscard]] const std::vector<std::string>* ordered_tag(std::string_view registry, std::string_view name) const;
+    // Include missing tags (which can select a default) and distinguish
+    // membership tests from choices by position in the declaration.
+    struct TagRead {
+        std::string registry, name;
+        bool ordered;
+        auto operator<=>(const TagRead&) const = default;
+    };
+    using TagReads = std::set<TagRead>;
+    // Observe the synchronous compiler on this thread only. Other users
+    // of the immutable pack stack, including save checks, are independent.
+    class ObserveTags {
+    public:
+        ObserveTags(const DataPacks&, TagReads&);
+        ~ObserveTags();
+        ObserveTags(const ObserveTags&) = delete;
+        ObserveTags& operator=(const ObserveTags&) = delete;
+    private:
+        friend class DataPacks;
+        static thread_local ObserveTags* current_;
+        ObserveTags* previous_;
+        const DataPacks& packs_;
+        TagReads& reads_;
+    };
+    [[nodiscard]] std::optional<std::string> changed_generator_input(const DataPacks& next, const TagReads&) const;
     // Owned by this stack, keyed by namespaced ID. Most kinds contain JSON.
     // "function" holds source text. "structure" holds external .nbt file
     // bytes, including embedded NULs, without interpreting the template.
