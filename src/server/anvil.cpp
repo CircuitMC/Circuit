@@ -3135,7 +3135,16 @@ private:
                     const auto id = text(be, "id").value_or("without an id");
                     const At spot(*this, position ? in_level(std::format("block {} {} {}", position->x, position->y, position->z)) : place_,
                                   subject(be));
-                    if (auto ok = spare(read_block_entity(c.pos, be, where), "block entity " + id); !ok) return ok;
+                    auto saved = read_block_entity(c.pos, be, where);
+                    if (!saved && options_.unsupported == Unsupported::substitute &&
+                        (id == "minecraft:mob_spawner" || id == "minecraft:trial_spawner")) {
+                        std::vector<std::string> lost;
+                        if (const auto fixed = without_spawn_gear(be, lost); fixed && read_block_entity(c.pos, *fixed, where)) {
+                            for (const auto& field : lost) unsupported(id + " field " + field);
+                            continue;
+                        }
+                    }
+                    if (auto ok = spare(std::move(saved), "block entity " + id); !ok) return ok;
                 }
         std::map<BlockPos, std::string> registry_targets;
         for (const auto& [key, fluid] : {std::pair{"block_ticks", false}, std::pair{"fluid_ticks", true}})
@@ -4139,6 +4148,17 @@ private:
     static std::optional<Tag> repair_actor(const Tag& record, std::string_view id, int protocol,
                                             std::vector<std::string>& fields) {
         if (id == "minecraft:zombie") return undead::repair_zombie(record, protocol, fields);
+        if (id == "minecraft:spawner_minecart") return without_spawn_gear(record, fields);
+        if (id == "minecraft:chest_minecart" && record.find("DisplayState")) {
+            auto cart = Tag::compound();
+            for (std::size_t i = 0; i < record.keys().size(); ++i) {
+                const auto& key = record.keys()[i];
+                if (key == "CustomDisplayTile" || key == "DisplayState" || key == "DisplayOffset")
+                    fields.push_back("field " + key);
+                else cart.set(key, record.items()[i]);
+            }
+            return cart;
+        }
         const bool legacy = protocol == 769;
         const bool crystal = id == "minecraft:end_crystal";
         const bool resident = id == "minecraft:villager";

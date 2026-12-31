@@ -208,6 +208,20 @@ CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
                     const auto& drop = same_actor(now, back->state, "f_item1");
                     require(!drop.item().stack.components.empty(), "dropped stack name");
                 }
+                const auto& cage = same_block(now, back->state, 5, 13);
+                require(cage.spawner && cage.spawner->delay == 50 && cage.plan && cage.plan->potentials.size() == 2 &&
+                        cage.plan->potentials[0].weight == 3 && cage.plan->potentials[1].data.creature.id == "minecraft:horse" &&
+                        cage.plan->current.creature.equipment == "minecraft:equipment/trial_chamber" &&
+                        cage.plan->current.creature.drop_chance == .5f &&
+                        cage.plan->current.light == circuit::contracts::cage_plan::LightRule{3, 3, 0, 7}, "weighted spawner and light rules");
+                const auto* trial = same_block(now, back->state, 25, 13).trial.spawner();
+                require(trial && trial->players.size() == 1 && trial->spawned == 2 && trial->radius == 9 &&
+                        trial->cooldown == 99 && trial->selected && trial->selected->id == "minecraft:zombie", "active trial");
+                const auto& cargo = same_actor(now, back->state, "f_cart1").minecart().load;
+                const auto& cart = same_actor(now, back->state, "f_cart2").minecart().load;
+                const auto rolling = recorded_actor(saved_world::directory(world), 3, 3, "f_cart2");
+                require(cargo && cargo->slots.at(3).count == 4 && cart && cart->cage &&
+                        cart->cage->delay == rolling.find("Delay")->integer(), "minecart cargo and spawner");
                 const auto& banner = same_block(now, back->state, 5, 28).slots.at(19);
                 require(banner.components.added().size() == 1, "mixed inline and registry banner patterns");
                 if (world == std::string_view(release)) {
