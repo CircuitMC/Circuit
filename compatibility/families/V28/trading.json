@@ -4,6 +4,12 @@
   "packages": [
     "MB5"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "observation/village_stock"
+  ],
+  "deviations": [
+    "The comparison covers one farmer offer. Generated trades, promotion, customer discounts and demand across skipped work periods need separate recordings."
+  ]
 }

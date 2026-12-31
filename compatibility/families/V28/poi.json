@@ -4,6 +4,12 @@
   "packages": [
     "WG4"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "observation/village_sites"
+  ],
+  "deviations": [
+    "Claim ordering after sites change between searches and ownership across column unloads are unverified."
+  ]
 }
