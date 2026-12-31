@@ -3,6 +3,7 @@
 #include "recipe_book.hpp"
 #include "wire.hpp"
 #include <circuit/auth/json.hpp>
+#include <circuit/contracts/text.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <algorithm>
 #include <array>
@@ -71,6 +72,9 @@ std::optional<std::int64_t> date(std::string_view s) {
     if (!day.ok()) return {};
     const auto zone = (hours{zone_hour} + minutes{zone_minute}) * (s[20] == '-' ? -1 : 1);
     const auto value = sys_days{day} + hours{hour} + minutes{minute} + seconds{second} - zone;
+    // The journal stores UTC. The offset can push a four-digit local
+    // date outside the range that can be written back.
+    if (value < sys_days{year{1}/January/1} || value >= sys_days{year{10000}/January/1}) return {};
     return duration_cast<milliseconds>(value.time_since_epoch()).count();
 }
 
@@ -86,7 +90,13 @@ std::string timestamp(std::int64_t ms) {
 }
 
 using Completion = std::map<std::string, bool>;
-bool read_advancement(KnowledgeData::Criteria& entries, const Json& record, std::vector<std::string>& malformed) {
+using Malformed = std::vector<KnowledgeData::Criteria::iterator>;
+
+bool criterion_name(std::string_view key) {
+    return !key.empty() && key.size() <= Knowledge::max_criterion_bytes && !key.contains('\0') && contracts::utf16_length(key);
+}
+
+bool read_advancement(KnowledgeData::Criteria& entries, const Json& record, Malformed& malformed) {
     if (record.kind() != Json::Kind::object || record.members().size() != 2) return false;
     const auto* criteria = record.find("criteria");
     const auto* flag = record.find("done");
@@ -96,7 +106,7 @@ bool read_advancement(KnowledgeData::Criteria& entries, const Json& record, std:
         const auto [it, inserted] = entries.try_emplace(key);
         if (!inserted) return false;
         const auto ms = value.kind() == Json::Kind::string ? date(value.as_string()) : std::nullopt;
-        if (!ms) malformed.push_back(key);
+        if (!ms || !criterion_name(key)) malformed.push_back(it);
         else it->second = *ms;
     }
     return entries.size() != malformed.size();
@@ -114,7 +124,7 @@ bool read_advancements(KnowledgeData& data, Completion& done, std::string_view t
             continue;
         }
         KnowledgeData::Criteria entries;
-        std::vector<std::string> malformed;
+        Malformed malformed;
         if (!read_advancement(entries, record, malformed)) {
             if (!omitted) return false;
             omitted(name, "malformed");
@@ -124,10 +134,10 @@ bool read_advancements(KnowledgeData& data, Completion& done, std::string_view t
         remaining -= entries.size();
         // Keep the other acquisition dates. Completion is recomputed from
         // the surviving criteria after binding to this world's definitions.
-        for (const auto& key : malformed) {
+        for (const auto it : malformed) {
             if (!omitted) return false;
-            omitted(name, "malformed criterion " + key);
-            entries.erase(key);
+            omitted(name, criterion_name(it->first) ? "malformed criterion " + it->first : "malformed criterion name");
+            entries.erase(it);
         }
         data.advancements.emplace(name, std::move(entries));
     }

@@ -97,6 +97,26 @@ CIRCUIT_TEST("a malformed criterion leaves the other acquisition dates and recip
     }
 }
 
+CIRCUIT_TEST("a bad criterion name or UTC year leaves the rest of the advancement readable") {
+    const auto book = definitions();
+    const server::anvil::PlayerFiles available{&book};
+    for (const auto* id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        for (const auto* bad : {R"("b":"0001-01-01 00:00:00 +0100")", R"("b":"9999-12-31 23:59:59 -0100")",
+                                R"("":"1970-01-01 00:00:00 +0000")", R"("b\u0000":"1970-01-01 00:00:00 +0000")"}) {
+            const auto progress = "{\"DataVersion\":" + std::to_string(bundle.data_version) +
+                R"(,"pack:travel":{"criteria":{"a":"1970-01-01 00:00:00 +0000",)" + bad + R"(},"done":false}})";
+            PlayerInventory p;
+            require(!players::read_progress(p, nullptr, progress, bundle, available), "strict import fails");
+            std::vector<std::string> losses;
+            const auto report = [&](const auto&, const auto& why) { losses.push_back(why); };
+            require(players::read_progress(p, nullptr, progress, bundle, available, report) &&
+                    p.knowledge.data().advancements.at("pack:travel") == KnowledgeData::Criteria{{"a", 0}} &&
+                    losses.size() == 1 && losses.front().contains("malformed criterion"), bad);
+        }
+    }
+}
+
 CIRCUIT_TEST("Anvil player progress refuses duplicate criteria, false completion and invalid settings atomically") {
     auto book = definitions();
     server::anvil::PlayerFiles available{&book};
