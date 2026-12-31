@@ -6,6 +6,7 @@
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/runtime/strict.hpp>
+#include <circuit/storage/checkpoint.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -158,6 +159,35 @@ CIRCUIT_TEST("a bottle samples only a reachable dragon cloud, including the wait
                 slots[36].count == (creative ? 3 : 2) && std::ranges::count(slots, breath, &ItemStack::item) == 1 &&
                 events.size() == 1 && container_use_data(events[0])->action == ContainerUse::bottle_breath,
                 "one bottle and one neutral sound, even when waiting");
+    }
+}
+
+CIRCUIT_TEST("bottled dragon breath can be saved before the cloud's next turn") {
+    for (auto game : games) {
+        Arena arena(game);
+        auto world = arena.step({PlayerPresence{owner, {.5, 64., 2.5}}, PlayerMode{owner, 0},
+            SetPlayerSlot{owner, 36, {items::glass_bottle, 1}}}, surface);
+        auto& dragon = add(world, EntityKind::ender_dragon, {.5, 94., 12.5});
+        dragon.dragon().no_ai = true;
+        const auto uuid = dragon.uuid;
+        auto& cloud = add(world, EntityKind::area_effect_cloud, {-.5, 64., 2.5});
+        auto& breath = cloud.area_cloud();
+        breath.dragon_mode = DragonCloud::impact;
+        breath.dragon_owner = uuid;
+        breath.age = 20;
+        breath.radius = 3.f + 4.f / 600.f - 5 * .5f;
+        arena.open(world);
+        // The player can reach across the edge of the ticking columns.
+        const PlayerUseItem use{owner, 36, {}, 0, 0, 4.5, true, {}, true};
+        const auto after = arena.step({RemoveTicket{21}, ticket(22, {}, 0), use}, surface);
+        const auto* left = entity_in(after, cloud.id);
+        require(left && left->area_cloud().age == 20 && left->area_cloud().radius == breath.radius - .5f &&
+                after.players.front().slots[36].item == items::dragon_breath, "filled before expiry");
+        const circuit::storage::Checkpoint point{game, std::string(portal_rules), 0, after, {}};
+        const auto saved = circuit::storage::decode_checkpoint(circuit::storage::encode_checkpoint(point));
+        require(saved && *saved == point, "the depleted cloud survives a checkpoint");
+        arena.open(saved->state);
+        require(!entity_in(arena.step({ticket(23, {}, 1)}, surface), cloud.id), "expires when it ticks again");
     }
 }
 

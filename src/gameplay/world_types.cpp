@@ -3862,7 +3862,9 @@ bool AreaCloudPayload::valid() const noexcept {
             if (dragon_owner == entity::Uuid{} || radius > 5.f) return false;
         } else {
             const auto active = age < wait_ticks() ? 0U : age - wait_ticks() + 1;
-            if (active && radius < .5f) return false;
+            // A bottle can drain an owned cloud in a loaded column
+            // where entities will not check for expiry until later.
+            if (active && radius < .5f && dragon_owner == entity::Uuid{}) return false;
             // Addition is repeated at float precision. Bottle use can
             // reduce the radius before or after any individual addition.
             if (radius > 3.f + active * (4.f / 600.f) + (active ? .0002f : 0.f)) return false;
