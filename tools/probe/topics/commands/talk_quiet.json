@@ -1,0 +1,90 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What a player hears and what is stored while `sendCommandFeedback` is off",
+  "families": [
+    "V30",
+    "V31"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "defaults": {
+    "packs": {
+      "quiet": {
+        "function:t/roll.mcfunction": "random roll 1..2 t:q\nrandom value 1..2 t:q\ntime query daytime\n",
+        "function:t/back.mcfunction": "return 7\n"
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "feedback off",
+      "lines": [
+        "~ random reset * 0",
+        "> gamerule sendCommandFeedback false",
+        "> random roll 1..2 t:q",
+        "> random roll 1..2 t:q",
+        "> random roll 1..100 t:q",
+        "> random roll 1..2 t:q",
+        "> random value 1..2 t:q",
+        ": random roll 1..2 t:q",
+        ": random value 1..100 t:q",
+        "> time query daytime",
+        "> tag @s add aa",
+        "> tag @s add aa",
+        "> tag @s remove nope",
+        "> seed",
+        "> say hello",
+        "> tell alice hello",
+        "> me waves",
+        "> tellraw @s \"plain\"",
+        "> title @s actionbar \"plain\"",
+        "> data get entity @s Health",
+        "> data get entity @s Nope",
+        "> execute if entity @s",
+        "> execute if entity @e[type=pig]",
+        "> function t:roll",
+        "> function t:back",
+        "> give @s stick 2",
+        "> clear @s stick",
+        "> clear @s stick",
+        "> scoreboard players set alice zR 5",
+        "> scoreboard players get alice zR",
+        "> list",
+        "> gamemode creative @s",
+        "> gamemode survival @s",
+        "> kill @e[type=pig]",
+        "> nope",
+        "> setblock 0 -60 0 command_block{Command:\"random roll 1..2 t:q\",auto:1b}",
+        ". 5",
+        "> data get block 0 -60 0 SuccessCount",
+        "> data get block 0 -60 0 LastOutput",
+        "> gamerule sendCommandFeedback",
+        "> gamerule sendCommandFeedback true",
+        "> random roll 1..2 t:q",
+        "> gamerule logAdminCommands false",
+        "> random roll 1..2 t:q",
+        "> tag @s add bb",
+        "> gamerule logAdminCommands true"
+      ]
+    }
+  ]
+}

@@ -94,7 +94,7 @@ def run(context):
             ("furnace_minecart", "coal", ""), ("furnace_minecart", "stick", ""), ("tnt_minecart", "flint_and_steel", ""), ("tnt_minecart", "air", ""),
             ("item_frame", "stick", "Facing:3b"), ("item_frame", "air", 'Facing:3b,Item:{id:"minecraft:stick",count:1}'), ("glow_item_frame", "stick", "Facing:3b"),
             ("armor_stand", "iron_helmet", ""), ("armor_stand", "air", ""), ("armor_stand", "stick", "ShowArms:1b"), ("leash_knot", "air", ""), ("interaction", "stick", "width:1f,height:1f,response:1b"),
-            ("interaction", "stick", "width:1f,height:1f"), ("end_crystal", "stick", ""), ("stick", ""), ("squid", "bucket", ""), ("happy_ghast", "white_harness", ""),
+            ("interaction", "stick", "width:1f,height:1f"), ("end_crystal", "stick", ""), ("squid", "bucket", ""), ("happy_ghast", "white_harness", ""),
             ("happy_ghast", "snowball", ""), ("ghastling", "snowball", "")):
         if kind in kinds:
             context.case(f"{item} on {kind}" + (f" {{{data}}}" if data else ""), lambda: click(kind, item, data, count=1 if item.endswith("_bucket") else 4))
