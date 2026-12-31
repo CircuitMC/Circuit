@@ -69,7 +69,9 @@ std::optional<PlayerTrip> player_portal_turn(RuleContext& ctx, contracts::Player
                                               PlayerAvatar& a, player::Pose pose, BlockPos spawn) {
     auto& portal = a.portal;
     if (portal.cooldown) --portal.cooldown;
-    if (a.game_mode == 3 || a.vehicle.value) {
+    // Lying down clears pending travel. Sampling the standing box above
+    // the pillow can recreate an entry that is invalid on a sleeping avatar.
+    if (a.game_mode == 3 || a.vehicle.value || a.sleeping_at) {
         portal.charge = 0;
         portal.nether_entry.reset();
         portal.end_entry = false;
