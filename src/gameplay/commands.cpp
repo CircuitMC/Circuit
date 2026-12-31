@@ -1122,7 +1122,10 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         // turns it another way (clicking_keepsakes).
         if (detail::growth::live(ctx) && !detail::growth::value_of(state, "part").empty()) {
             const auto ahead = target.relative(c.horizontal);
-            if (ctx.chunk_generation(contracts::chunk_of(ahead)) && !goes_into(ctx, ctx.block(ahead), held.item)) return std::unexpected(ErrorCode::occupied);
+            if (ahead != second->first) {
+                if (auto ok = check_loaded(ctx, ahead); !ok) return std::unexpected(ok.error());
+                if (!goes_into(ctx, ctx.block(ahead), held.item)) return std::unexpected(ErrorCode::occupied);
+            }
         }
     }
     // A block entity of a block without rules of its own starts empty

@@ -37,6 +37,34 @@ struct PlacementTrial {
     }
 };
 
+CIRCUIT_TEST("placed items require room in both directions when a bed turns at a column edge") {
+    constexpr BlockPos edge{2, 2, -32};
+    constexpr auto level = DimensionId::overworld;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        runtime::EngineOptions options;
+        options.data = server::load_server_data(bundle, {jar, {}}).value().game;
+        PlacementTrial trial(bundle, options);
+        const auto type = protocol::ComponentCodec::for_protocol(bundle.protocol)->type_id("block_state").value();
+        const auto facing = protocol::Writer{}.varint(1).string("facing").string("east").take();
+        const ItemStack bed{items::by_name("minecraft:red_bed").value(), 1, 0,
+                            ComponentPatch::make(bundle.protocol, {{type, facing}}, {}, {})};
+        auto use = put;
+        use.pos = edge.relative(Direction::down);
+        trial.step({place(use.pos, blocks::stone()), SetPlayerSlot{builder, hotbar_first, bed}});
+        require(trial.strict->block(level, edge).has_value() && !trial.strict->block(level, edge.relative(Direction::north)),
+                "the player's direction crosses into an unloaded column");
+        trial.step({use});
+        const auto state = trial.strict->dump();
+        const auto refused = of_kind(trial.strict->trace(), TraceKind::command_rejected);
+        require(refused.size() == 1 && refused[0].b == std::to_underlying(ErrorCode::unloaded_chunk) &&
+                state.players.front().slots[hotbar_first] == bed && state_at(state, edge).is_air() &&
+                state_at(state, edge.relative(Direction::east)).is_air(), "neither half placed, bed still in hand");
+    }
+}
+
 CIRCUIT_TEST("placed items stay protected from a stale strike across command prefixes") {
     constexpr PlayerKey miner{24, 84};
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
