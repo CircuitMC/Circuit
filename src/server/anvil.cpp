@@ -2569,7 +2569,9 @@ private:
                                          static_cast<std::int32_t>(pos->array()[1]),
                                          static_cast<std::int32_t>(pos->array()[2])};
                     if (key == "banners") {
-                        const auto color = gameplay::banner_dye(text(attachment, "color").value_or(""));
+                        // Both releases omit the dye of the white banner at 31 -60 92.
+                        const auto color = gameplay::banner_dye(attachment.find("color") ?
+                            text(attachment, "color").value_or("") : "white");
                         if (!color) return fail("invalid map banner color");
                         gameplay::MapBanner pin{point, *color};
                         if (const auto* name = attachment.find("name")) {
@@ -3133,7 +3135,16 @@ private:
                     const auto id = text(be, "id").value_or("without an id");
                     const At spot(*this, position ? in_level(std::format("block {} {} {}", position->x, position->y, position->z)) : place_,
                                   subject(be));
-                    if (auto ok = spare(read_block_entity(c.pos, be, where), "block entity " + id); !ok) return ok;
+                    auto saved = read_block_entity(c.pos, be, where);
+                    if (!saved && options_.unsupported == Unsupported::substitute &&
+                        (id == "minecraft:mob_spawner" || id == "minecraft:trial_spawner")) {
+                        std::vector<std::string> lost;
+                        if (const auto fixed = without_spawn_gear(be, lost); fixed && read_block_entity(c.pos, *fixed, where)) {
+                            for (const auto& field : lost) unsupported(id + " field " + field);
+                            continue;
+                        }
+                    }
+                    if (auto ok = spare(std::move(saved), "block entity " + id); !ok) return ok;
                 }
         std::map<BlockPos, std::string> registry_targets;
         for (const auto& [key, fluid] : {std::pair{"block_ticks", false}, std::pair{"fluid_ticks", true}})
@@ -3630,6 +3641,35 @@ private:
             ++report().block_entities;
             return {};
         }
+        const auto read_components = [&] {
+            std::vector<contracts::ComponentPatch::Added> extra;
+            if (const auto* name = be.find("CustomName")) {
+                auto value = content_.custom_name(*name);
+                if (value) extra.push_back(std::move(*value));
+                else unsupported(std::format("block entity {} with {}", id, value.error()));
+            }
+            bool locked{};
+            if (const auto* lock = be.find("lock"); lock && (lock->type() != TagType::compound || !lock->keys().empty())) {
+                // Both recordings use the single-item predicate. It is
+                // stored as a component, independent of the custom name.
+                if ((id == "minecraft:beacon" || id == "minecraft:chest") &&
+                    lock->keys().size() == 1 && child(*lock, "items", TagType::string)) {
+                    auto component = Tag::compound();
+                    component.set("minecraft:lock", *lock);
+                    if (auto value = content_.patch(&component); value && value->rest.added().size() == 1) {
+                        extra.push_back(value->rest.added().front());
+                        locked = true;
+                    }
+                }
+                if (!locked) unsupported(std::format("block entity {} with lock", id));
+            }
+            if (auto patch = content_.patch(be.find("components"), std::move(extra)); !patch || patch->damage)
+                unsupported(std::format("block entity {} with {}", id, patch ? "a damage component" : patch.error()));
+            else {
+                out.components = std::move(patch->rest);
+                if (locked) note(std::format("{} {} {}: {} lock preserved but not enforced during play", pos.x, pos.y, pos.z, id));
+            }
+        };
         // The creation flag belongs to the world. A chest may have been
         // moved, opened or removed, or the same table set independently.
         // A table the server does not have leaves an empty chest, as on the
@@ -3660,10 +3700,11 @@ private:
                 if (key == "id" || key == "x" || key == "y" || key == "z" ||
                     key == "LootTable" || key == "LootTableSeed" || (hopper && key == "TransferCooldown")) continue;
                 if (key == "keepPacked" && child(be, key, TagType::byte_) && !be.find(key)->integer()) continue;
-                if (key == "components" && child(be, key, TagType::compound) && be.find(key)->keys().empty()) continue;
+                if (key == "CustomName" || key == "components" || key == "lock") continue;
                 unsupported(std::format("sealed block entity {} with {}", id, key));
             }
             out = {block->type(), 0, std::vector<contracts::ItemStack>(gameplay::container_size(block->type())), 0};
+            read_components();
             if (hopper && be.find("TransferCooldown")) {
                 const auto cooldown = integer(be, "TransferCooldown");
                 if (!cooldown || *cooldown < -1 || *cooldown > 255)
@@ -3686,21 +3727,11 @@ private:
             ++report().block_entities;
             return {};
         }
-        for (const auto* field : {"LootTable", "LootTableSeed", "lock"})
+        for (const auto* field : {"LootTable", "LootTableSeed"})
             if (const auto* f = be.find(field); f && !(f->type() == TagType::compound && f->keys().empty()))
                 unsupported(std::format("block entity {} with {}", id, field));
         if (integer(be, "keepPacked").value_or(0) != 0) unsupported(std::format("block entity {} with keepPacked", id));
-        // A custom name and other components are kept as components.
-        std::vector<contracts::ComponentPatch::Added> named;
-        if (const auto* name = be.find("CustomName")) {
-            auto value = content_.custom_name(*name);
-            if (value) named.push_back(std::move(*value));
-            else unsupported(std::format("block entity {} with {}", id, value.error()));
-        }
-        if (auto patch = content_.patch(be.find("components"), std::move(named)); !patch || patch->damage)
-            unsupported(std::format("block entity {} with {}", id, patch ? "a damage component" : patch.error()));
-        else
-            out.components = std::move(patch->rest);
+        read_components();
         const auto components = out.components;
         if ((id == "minecraft:chest" || id == "minecraft:trapped_chest") && expect(BlockType::chest)
             && (block->variant() == 1) == (id == "minecraft:trapped_chest")) {
@@ -4110,15 +4141,103 @@ private:
     static std::optional<Tag> without_idle_chances(const Tag& actor) {
         const auto* chances = child(actor, "drop_chances", TagType::compound);
         if (!chances) return {};
+        const auto id = text(actor, "id").value_or("");
+        if (undead::kind(id) || id == "minecraft:zombie_villager") return {};
         const auto* worn = child(actor, "equipment", TagType::compound);
         auto rest = Tag::compound();
-        for (std::size_t i = 0; i < chances->keys().size(); ++i)
-            if (worn && worn->find(chances->keys()[i])) rest.set(chances->keys()[i], chances->items()[i]);
+        // The upgrade writes zero for empty legacy slots. No other
+        // value or slot can be assumed to be an unused default.
+        constexpr std::string_view slots[]{"mainhand", "offhand", "feet", "legs", "chest", "head"};
+        for (std::size_t i = 0; i < chances->keys().size(); ++i) {
+            const auto& key = chances->keys()[i];
+            const auto& value = chances->items()[i];
+            if ((worn && worn->find(key)) || !std::ranges::contains(slots, key) || value != Tag::float_(0.f))
+                rest.set(key, value);
+        }
         if (rest.keys().size() == chances->keys().size() && !rest.keys().empty()) return {};
         auto out = Tag::compound();
         for (std::size_t i = 0; i < actor.keys().size(); ++i)
             if (actor.keys()[i] != "drop_chances") out.set(actor.keys()[i], actor.items()[i]);
         if (!rest.keys().empty()) out.set("drop_chances", std::move(rest));
+        return out;
+    }
+
+    // Keep a complete body when a legacy counter or a small group
+    // of related fields is unrepresentable. The ordinary reader still
+    // has to accept the entire record before any substitution is used.
+    static std::optional<Tag> repair_actor(const Tag& record, std::string_view id, int protocol,
+                                            std::vector<std::string>& fields) {
+        if (id == "minecraft:zombie") return undead::repair_zombie(record, protocol, fields);
+        if (id == "minecraft:arrow" && record.find("Owner") && integer(record, "pickup") == 1 &&
+            integer(record, "inGround") == 1 && record.find("inBlockState")) {
+            // The recorded embedded bow shot has a piercing level and
+            // custom damage. Neither fits a collectible player bow shot.
+            const auto* weapon = child(record, "weapon", TagType::compound);
+            const auto* pierce = child(record, "PierceLevel", TagType::byte_);
+            const auto* damage = child(record, "damage", TagType::double_);
+            if (!weapon || text(*weapon, "id") != "minecraft:bow" || !pierce || !damage ||
+                !std::isfinite(damage->real()) || damage->real() < 0) return {};
+            auto bolt = record;
+            if (pierce->integer()) {
+                fields.push_back(std::format("field PierceLevel ({} read as 0)", pierce->integer()));
+                bolt.set("PierceLevel", Tag::byte(0));
+            }
+            if (damage->real() != 2.) {
+                fields.push_back(std::format("field damage ({} read as 2)", damage->real()));
+                bolt.set("damage", Tag::double_(2.));
+            }
+            if (fields.empty()) return {};
+            return bolt;
+        }
+        if (id == "minecraft:spawner_minecart") return without_spawn_gear(record, fields);
+        if (id == "minecraft:chest_minecart" && record.find("DisplayState")) {
+            auto cart = Tag::compound();
+            for (std::size_t i = 0; i < record.keys().size(); ++i) {
+                const auto& key = record.keys()[i];
+                if (key == "CustomDisplayTile" || key == "DisplayState" || key == "DisplayOffset")
+                    fields.push_back("field " + key);
+                else cart.set(key, record.items()[i]);
+            }
+            return cart;
+        }
+        const bool legacy = protocol == 769;
+        const bool crystal = id == "minecraft:end_crystal";
+        const bool resident = id == "minecraft:villager";
+        const bool animal = id == "minecraft:pig" || id == "minecraft:horse" || id == "minecraft:strider";
+        if (record.keys().size() > 80 || (!crystal && !resident && !animal && id != "minecraft:chicken")) return {};
+
+        // A sleeping resident needs a home. The three coordinates form
+        // one field in the newer release and must be handled together.
+        const bool bed = legacy && resident && record.find("SleepingX") && record.find("SleepingY") && record.find("SleepingZ");
+        auto out = Tag::compound();
+        for (std::size_t i = 0; i < record.keys().size(); ++i) {
+            const auto& key = record.keys()[i];
+            if (bed && (key == "SleepingX" || key == "SleepingY" || key == "SleepingZ")) continue;
+            out.set(key, record.items()[i]);
+        }
+        if (bed) fields.emplace_back("field SleepingX/Y/Z");
+        // The upgraded world retains Fire = -1 on already active mobs.
+        const auto* fire = record.find("Fire");
+        const auto idle = Tag::short_(legacy && crystal ? -1 : 0);
+        if (fire && ((crystal && *fire == Tag::short_(legacy ? 0 : -1)) ||
+                     ((!legacy || id == "minecraft:pig") && (resident || animal) && *fire == Tag::short_(-1)))) {
+            out.set("Fire", idle);
+            fields.push_back(std::format("field Fire ({} read as {})", fire->integer(), idle.integer()));
+        }
+        if (id == "minecraft:chicken" && integer(record, "IsChickenJockey") == 1) {
+            out.set("IsChickenJockey", Tag::boolean(false));
+            fields.emplace_back("field IsChickenJockey");
+        }
+        if (legacy && (id == "minecraft:pig" || resident))
+            for (const auto& [key, size] : {std::pair{"HandDropChances", 2U}, {"ArmorDropChances", 4U}}) {
+                const auto* list = child(record, key, TagType::list);
+                if (!list || list->items().size() != size ||
+                    !std::ranges::all_of(list->items(), [](const Tag& t) { return t == Tag::float_(.085f); })) continue;
+                auto& zeros = out.set(key, Tag::list(TagType::float_));
+                for (unsigned i = 0; i < size; ++i) zeros.push(Tag::float_(0.f));
+                fields.push_back(std::string("field ") + key);
+            }
+        if (fields.empty()) return {};
         return out;
     }
 
@@ -4219,6 +4338,18 @@ private:
                 return {};
             }
             record = *clean;
+        }
+        if (!strict) {
+            std::vector<std::string> fields;
+            const auto fixed = repair_actor(record, id, bundle_.protocol, fields);
+            again.clear();
+            if (fixed && attempt(*fixed, again, ignored)) {
+                for (const auto& part : lost) unsupported(part);
+                for (const auto& field : fields) unsupported(id + " " + field);
+                commit(again);
+                unseat();
+                return {};
+            }
         }
         // Each try copies and reads the whole record. A mob of the releases
         // has fewer than 80 fields.
@@ -5369,7 +5500,7 @@ private:
             return std::unexpected("invalid loot chest or host");
         for (const auto& [pos, be] : state_.block_entities) {
             if (be.loot && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
-                            !world_.entity_namespace || !be.components.empty() ||
+                            !world_.entity_namespace ||
                             !bundle_.shape(state_.dimension).contains_y(pos.y)))
                 return std::unexpected("unsupported deferred loot chest state or release");
             if (!be.spawner) continue;
@@ -5469,7 +5600,7 @@ private:
             ticks[owner].push_back(&entry);
         }
         std::set<contracts::EntityId> ids;
-        std::size_t cold_fish{}, cold_endermen{}, cold_breezes{}, cold_fliers{}, cold_residents{}, cold_village{}, cold_undead{}, cold_equipped{}, cold_carts{}, cold_boats{}, cold_drives{}, cold_clouds{}, cold_balls{}, cold_ominous{}, cold_fangs{}, cold_wall{}, cold_eyes{}, cold_display{}, unbound_vexes{}, lost_contacts{};
+        std::size_t cold_fish{}, cold_ground{}, cold_endermen{}, cold_breezes{}, cold_fliers{}, cold_residents{}, cold_village{}, cold_undead{}, cold_equipped{}, cold_carts{}, cold_boats{}, cold_drives{}, cold_clouds{}, cold_balls{}, cold_ominous{}, cold_fangs{}, cold_wall{}, cold_eyes{}, cold_display{}, unbound_vexes{}, lost_contacts{};
         auto counted = terrain.size() + state_.pending_structures.size();
         if (counted > ImportOptions{}.max_chunks)
             return std::unexpected("too many terrain and structure columns for default import");
@@ -5501,6 +5632,7 @@ private:
             if (e.hanging() && (e.wall().support_ticks || (bundle_.protocol == 769 &&
                 e.wall().object.item.empty() && (e.wall().object.rotation || e.wall().object.chance != 1.f)))) ++cold_wall;
             if (e.kind == gameplay::EntityKind::area_effect_cloud && !e.area_cloud().victims.empty()) ++cold_clouds;
+            if (hostile_living::ground(e.kind) && hostile_living::cold(e)) ++cold_ground;
             if (e.kind == gameplay::EntityKind::enderman && hostile_living::cold(e)) ++cold_endermen;
             if (e.kind == gameplay::EntityKind::breeze && hostile_living::cold(e)) ++cold_breezes;
             if (e.fire_mob() && hostile_living::cold(e)) ++cold_fliers;
@@ -5603,6 +5735,8 @@ private:
             std::format("Anvil resets the previous water contact of {} fireballs", cold_balls));
         if (cold_equipped) report_.notes.push_back(
             std::format("Anvil resets temporary movement or interaction state for {} equipped actors", cold_equipped));
+        if (cold_ground) report_.notes.push_back(
+            std::format("Anvil resets temporary navigation, combat and action timers for {} ground mobs", cold_ground));
         if (cold_undead) report_.notes.push_back(
             std::format("Anvil resets temporary undead navigation and combat state for {} creatures", cold_undead));
         if (cold_village) report_.notes.push_back(
@@ -5702,7 +5836,8 @@ private:
                 for (const auto& pin : map.banners) {
                     auto entry = Tag::compound();
                     entry.set("pos", Tag::int_array({pin.pos.x, pin.pos.y, pin.pos.z}));
-                    entry.set("color", Tag::string(std::string(gameplay::banner_color(pin.dye))));
+                    const auto color = gameplay::banner_color(pin.dye);
+                    if (color != "white") entry.set("color", Tag::string(std::string(color)));
                     if (!pin.label.empty()) {
                         auto name = content_.map_name(pin.label);
                         if (!name) return std::unexpected(name.error());
@@ -6327,6 +6462,15 @@ private:
         std::optional<Tag> name;
         Tag components;
         if (auto ok = content_.save(be.components, std::nullopt, components, &name); !ok) ++refused_[ok.error()];
+        if (const auto* lock = components.find("minecraft:lock"); lock &&
+            (be.kind == BlockType::chest || be.kind == BlockType::beacon) &&
+            lock->keys().size() == 1 && child(*lock, "items", TagType::string)) {
+            t.set("lock", *lock);
+            auto rest = Tag::compound();
+            for (std::size_t i = 0; i < components.keys().size(); ++i)
+                if (components.keys()[i] != "minecraft:lock") rest.set(components.keys()[i], components.items()[i]);
+            components = std::move(rest);
+        }
         if (bundle_.protocol != 769 || !components.keys().empty()) t.set("components", std::move(components));
         if (name) t.set("CustomName", std::move(*name));
         t.set("keepPacked", Tag::boolean(false));

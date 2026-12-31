@@ -35,7 +35,10 @@ double attribute_base(const Entity& e, Attr which) {
     case Attr::follow: return body.follow;
     case Attr::attack_knockback: return e.kind == EntityKind::ravager ? 1.5 : e.kind == EntityKind::hoglin || e.kind == EntityKind::zoglin ? 1. : 0.;
     case Attr::jump: return horse ? horse->jump : .42;
-    case Attr::damage: return body.attack;
+    case Attr::damage:
+        // Variant 99 changes a rabbit's attack, not the saved attribute base.
+        if (e.kind == EntityKind::rabbit) return gameplay::ground_mob_profile(e.kind)->attack;
+        return body.attack;
     case Attr::armor:
         if (e.kind == EntityKind::rabbit && wildlife::as<wildlife::Rabbit>(p).variant == 99) return 8.;
         return e.kind == EntityKind::wither ? 4. : 0.;

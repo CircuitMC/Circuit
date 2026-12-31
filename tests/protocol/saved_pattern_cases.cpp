@@ -71,6 +71,20 @@ CIRCUIT_TEST("named banner patterns preserve ordered layers, registry names and 
         layer.set("pattern", Tag::string("minecraft:cross"));
         layer.set("color", Tag::string("blue"));
         layers.push(layer);
+        auto direct = Tag::compound();
+        direct.set("asset_id", Tag::string("minecraft:creeper"));
+        direct.set("translation_key", Tag::string("k"));
+        auto mixed = layers;
+        layer.set("pattern", direct);
+        layer.set("color", Tag::string("lime"));
+        mixed.push(layer);
+        const auto inline_bytes = Writer{}.varint(2).varint(2).varint(11).varint(0).string("minecraft:creeper").string("k").varint(5).take();
+        require(codec.from_save(type, mixed, ctx) == inline_bytes && codec.to_save(type, inline_bytes, ctx) == mixed,
+                "a registry entry followed by the inline layer of the official save");
+        direct.set("extra", Tag::byte(1));
+        layer.set("pattern", direct);
+        mixed.push(layer);
+        require(!codec.from_save(type, mixed, ctx), "a third field in the definition must not be discarded");
         layer.set("pattern", Tag::string("minecraft:stripe_top"));
         layer.set("color", Tag::string("red"));
         layers.push(layer);

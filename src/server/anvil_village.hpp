@@ -17,6 +17,6 @@ using ItemWriter = decltype(projectiles::Projection::item);
 // A view of a live actor may contain ongoing motion, damage and contacts.
 // Saving to a region additionally requires a reversible item encoding.
 [[nodiscard]] bool project(protocol::nbt::Tag&, const gameplay::Entity&, const contracts::VersionBundle&,
-                           const ItemWriter&);
+                           const ItemWriter&, bool region = false);
 [[nodiscard]] bool read_profile(const protocol::nbt::Tag&, gameplay::Entity&, const Stacks&);
 } // namespace circuit::server::anvil::village

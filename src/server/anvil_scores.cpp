@@ -123,13 +123,22 @@ Tag write_teams(const Board::Teams& teams, bool modern) {
 using Kind = ScoreFormat::Kind;
 using Action = ScoreControl::Action;
 
+// In both official scoreboards the plain fixed number is an NBT
+// string. Keep reading the quoted or styled JSON of older Circuit
+// exports, including a literal that starts with a JSON delimiter.
+bool plain_number(std::string_view value) {
+    const auto start = value.find_first_not_of(" \t\r\n");
+    return start == value.npos || (value[start] != '"' && value[start] != '{' && value[start] != '[');
+}
+
 std::optional<ScoreFormat> read_format(const Tag& tag, bool modern, Plain* plain) {
     if (tag.type() != TagType::compound) return {};
     const auto* kind = string(tag, "type");
     if (!kind) return {};
     if (*kind == "minecraft:blank" && tag.keys().size() == 1) return ScoreFormat{Kind::blank};
     if (*kind == "minecraft:fixed" && tag.keys().size() == 2 && tag.find("value")) {
-        auto text = title(*tag.find("value"), modern, plain);
+        const auto& value = *tag.find("value");
+        auto text = title(value, modern || (value.type() == TagType::string && plain_number(value.text())), plain);
         if (text) return ScoreFormat{Kind::fixed, std::move(*text)};
     }
     if (*kind != "minecraft:styled" || tag.find("text")) return {};
@@ -152,7 +161,11 @@ void write_format(Tag& target, const ScoreFormat& value, bool modern) {
     const auto kind = value.kind == Kind::blank ? "minecraft:blank" :
                       value.kind == Kind::fixed ? "minecraft:fixed" : "minecraft:styled";
     result.set("type", Tag::string(kind));
-    if (value.kind == Kind::fixed) result.set("value", component(value.value, modern));
+    if (value.kind == Kind::fixed) {
+        const auto& title = value.value;
+        const bool literal = title.color.empty() && !title.present && plain_number(title.text);
+        result.set("value", component(title, modern || literal));
+    }
     target.set("format", std::move(result));
 }
 

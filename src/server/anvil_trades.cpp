@@ -98,6 +98,11 @@ Tag brain(const gameplay::VillageState& v) {
     if (v.last_work) add("last_worked_at_poi", Tag::long_(*v.last_work));
     if (v.last_slept) add("last_slept", Tag::long_(*v.last_slept));
     if (v.last_woken) add("last_woken", Tag::long_(*v.last_woken));
+    if (v.golem_delay) {
+        auto& seen = memories.set("minecraft:golem_detected_recently", Tag::compound());
+        seen.set("value", Tag::boolean(true));
+        seen.set("ttl", Tag::long_(v.golem_delay));
+    }
     auto out = Tag::compound();
     out.set("memories", std::move(memories));
     return out;
@@ -105,7 +110,7 @@ Tag brain(const gameplay::VillageState& v) {
 
 bool read_brain(const Tag& source, gameplay::VillageState& state) {
     const auto memories = source.find("memories");
-    if (!memories || memories->type() != TagType::compound || memories->keys().size() > 7) return false;
+    if (!memories || memories->type() != TagType::compound || memories->keys().size() > 8) return false;
     const auto site = [&](const Tag& x, std::optional<VillageSite>& s) {
         const auto dim = x.find("dimension"), p = x.find("pos");
         if (!dim || !p || p->type() != TagType::int_array || p->array().size() != 3) return false;
@@ -121,7 +126,12 @@ bool read_brain(const Tag& source, gameplay::VillageState& state) {
         if (name == "minecraft:last_worked_at_poi") state.last_work = v->integer();
         else if (name == "minecraft:last_slept") state.last_slept = v->integer();
         else if (name == "minecraft:last_woken") state.last_woken = v->integer();
-        else if (name == "minecraft:home") { if (!site(*v, state.home)) return false; }
+        else if (name == "minecraft:golem_detected_recently") {
+            const auto* ttl = memories->find(name)->find("ttl");
+            if (*v != Tag::boolean(true) || !ttl || ttl->type() != TagType::long_ ||
+                ttl->integer() <= 0 || !std::in_range<std::uint16_t>(ttl->integer())) return false;
+            state.golem_delay = static_cast<std::uint16_t>(ttl->integer());
+        } else if (name == "minecraft:home") { if (!site(*v, state.home)) return false; }
         else if (name == "minecraft:job_site") { if (!site(*v, state.work)) return false; }
         else if (name == "minecraft:meeting_point") { if (!site(*v, state.meeting)) return false; }
         else if (name == "minecraft:potential_job_site") { if (!site(*v, state.potential_job)) return false; }

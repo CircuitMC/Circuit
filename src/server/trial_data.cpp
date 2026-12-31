@@ -201,6 +201,58 @@ std::optional<contracts::trial::Config> read_trial_config(const Tag& body) {
     return out;
 }
 
+// A spawn plan has a loot table for equipment, but no individual
+// inventory slots. Leave the table, custom light and weights in place.
+// The caller validates the complete device again before accepting it.
+std::optional<Tag> without_spawn_gear(const Tag& source, std::vector<std::string>& lost) {
+    const auto clean = [&](const Tag& row, const std::string& path) {
+        const auto* body = row.find("entity");
+        const auto* id = body ? body->find("id") : nullptr;
+        if (!id || id->type() != TagType::string) return row;
+        auto mob = Tag::compound();
+        for (std::size_t i = 0; i < body->keys().size(); ++i) {
+            const auto& key = body->keys()[i];
+            if (key == "HandItems" || key == "ArmorItems" || key == "SaddleItem" ||
+                key == "equipment" || key == "drop_chances" || key == "saddle")
+                lost.push_back(path + ".entity." + key + " of " + id->text());
+            else mob.set(key, body->items()[i]);
+        }
+        auto result = row;
+        result.set("entity", std::move(mob));
+        // The official worlds use a scalar and a pair for the two
+        // light ranges. Compare the same limits in the writer's form.
+        contracts::cage_plan::Candidate parsed;
+        if (result.find("custom_spawn_rules") && candidate(result, parsed) && parsed.light) {
+            const auto saved = spawner_candidate(parsed);
+            result.set("custom_spawn_rules", *saved.find("custom_spawn_rules"));
+        }
+        return result;
+    };
+    const auto choices = [&](Tag& target, const std::string& key) {
+        const auto* list = target.find(key);
+        if (!list || list->type() != TagType::list || list->element() != TagType::compound ||
+            list->items().size() > max_choices) return;
+        auto kept = Tag::list(TagType::compound);
+        for (auto row : list->items()) {
+            if (const auto* data = row.find("data"))
+                row.set("data", clean(*data, key + "[" + std::to_string(kept.items().size()) + "].data"));
+            kept.push(std::move(row));
+        }
+        target.set(key, std::move(kept));
+    };
+    auto result = source;
+    for (const auto* key : {"SpawnData", "spawn_data"})
+        if (const auto* row = source.find(key)) result.set(key, clean(*row, key));
+    choices(result, "SpawnPotentials");
+    if (const auto* profile = source.find("normal_config")) {
+        auto normal = *profile;
+        choices(normal, "spawn_potentials");
+        result.set("normal_config", std::move(normal));
+    }
+    if (lost.empty()) return {};
+    return result;
+}
+
 bool read_spawner_plan(const Tag& t, contracts::PassiveSpawner& cage, contracts::cage_plan::Record& out) {
     contracts::cage_plan::Plan plan;
     if (t.type() != TagType::compound) return false;

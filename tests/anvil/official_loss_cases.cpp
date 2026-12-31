@@ -90,8 +90,59 @@ CIRCUIT_TEST("a world of the official servers imports with a named list of losse
         std::size_t at = 0;
         while (at < lines.size() && at < wanted.size() && lines[at] == wanted[at]) ++at;
         const auto start = lines.rfind('\n', at ? at - 1 : 0) + 1;
-        require(lines == wanted, std::format("{}: first difference: {}", world, lines.substr(start, 300)));
+        if (lines != wanted)
+            note_fault(std::format("{}: first difference: {}", world, lines.substr(start, 300)), golden.string());
     }
+}
+
+// Entity files are regrouped by chunk. Only the local id and the random
+// stream initialized from it can change between the two fresh imports.
+void same_entity(const circuit::gameplay::Entity& actor, const std::vector<circuit::gameplay::Entity>& second,
+                 std::string_view tag) {
+    const auto copy = std::ranges::find(second, actor.uuid, &circuit::gameplay::Entity::uuid);
+    require(copy != second.end(), std::format("reimport {}", tag));
+    auto expected = actor;
+    expected.id = copy->id;
+    if (actor.seeded) {
+        require(actor.own_random == circuit::gameplay::animal::birth_random(actor.id), std::format("fresh seed of {}", tag));
+        expected.own_random = circuit::gameplay::animal::birth_random(copy->id);
+    }
+    require(expected == *copy, std::format("round trip of {}", tag));
+}
+
+const circuit::gameplay::Entity& same_actor(const circuit::gameplay::WorldDump& before,
+                                          const circuit::gameplay::WorldDump& after, std::string_view tag) {
+    const auto& first = before.overworld().entities;
+    const auto& second = after.overworld().entities;
+    const auto actor = std::ranges::find_if(first, [&](const auto& e) { return std::ranges::contains(e.tags().values(), tag); });
+    require(actor != first.end(), std::format("import {}", tag));
+    same_entity(*actor, second, tag);
+    return *actor;
+}
+
+Tag recorded_actor(const fs::path& path, unsigned x, unsigned z, std::string_view label) {
+    const auto column = column_fixture::read(path, "entities", x + 32 * z);
+    for (const auto& actor : column.find("Entities")->items())
+        if (const auto* tags = actor.find("Tags"); tags && std::ranges::contains(tags->items(), Tag::string(std::string(label))))
+            return circuit::protocol::nbt::canonical(actor);
+    throw std::runtime_error(std::format("no {} in {}", label, path.string()));
+}
+
+const circuit::gameplay::BlockEntity& same_block(const circuit::gameplay::WorldDump& before,
+                                               const circuit::gameplay::WorldDump& after, int x, int z) {
+    const auto at = [&](const auto& state) -> const circuit::gameplay::BlockEntity& {
+        const auto& records = state.overworld().block_entities;
+        const auto found = std::ranges::find_if(records, [&](const auto& entry) {
+            return entry.first == circuit::contracts::BlockPos{x, -60, z};
+        });
+        require(found != records.end(), std::format("block entity at {} -60 {}", x, z));
+        return found->second;
+    };
+    const auto& record = at(before);
+    auto copy = at(after);
+    copy.order = record.order; // assigned by the importer
+    require(record == copy, std::format("round trip of block entity at {} -60 {}", x, z));
+    return record;
 }
 
 // Such a world goes on in the engine, survives a save and leaves again. What
@@ -141,6 +192,145 @@ CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
             strict.unsupported = anvil::Unsupported::reject;
             const auto back = anvil::import_world(target, bundle, strict);
             require(back.has_value(), back ? "" : std::format("{} {}: {}", world, when, back.error()));
+            if (when == "as imported") {
+                const auto& equipped = same_actor(now, back->state, "f_zequip");
+                const auto& gear = equipped.undead().loadout.get();
+                require(gear.drop_chances == std::array{.1f, 2.f, .085f, .3f, 1.f, 0.f} &&
+                        !gear.equipment[0].components.empty() && gear.equipment[3].empty(), "enchanted sword and empty leggings");
+                require(!equipped.animal_name().empty() && equipped.animal_name_visible(), "clickable zombie name");
+                if (bundle.protocol == 769) {
+                    const auto& chest = same_block(now, back->state, 1, 28);
+                    for (unsigned i = 4; i <= 17; ++i)
+                        require(chest.slots.at(i).components.added().size() == 2, "both the name and the lore");
+                    const auto& books = same_block(now, back->state, 3, 28);
+                    require(!books.slots.at(16).components.empty() && !books.slots.at(19).components.empty(), "book and nested stack");
+                    same_block(now, back->state, 3, 13);
+                    same_block(now, back->state, 5, 28);
+                    for (const auto& [x, z] : {std::pair{13, 13}, {23, 4}})
+                        require(!same_block(now, back->state, x, z).components.empty(), "container name");
+                    const auto& drop = same_actor(now, back->state, "f_item1");
+                    require(!drop.item().stack.components.empty(), "dropped stack name");
+                }
+                const auto& sealed = same_block(now, back->state, 3, 4);
+                require(sealed.loot && !sealed.components.empty(), "name and unopened loot on the same barrel");
+                require(std::ranges::count_if(read->report.notes, [](const auto& line) {
+                    return line.contains("lock preserved but not enforced");
+                }) == 2, "the saved predicates are not access controls in Circuit");
+                for (const int x : {5, 23}) {
+                    const auto& locked = same_block(now, back->state, x, 4);
+                    require(locked.components.added().size() == 2, "name and lock both retained");
+                    const auto column = column_fixture::read(target, "region", x / 16);
+                    const auto& boxes = column.find("block_entities")->items();
+                    const auto box = std::ranges::find_if(boxes, [&](const Tag& b) {
+                        return b.find("x")->integer() == x && b.find("z")->integer() == 4;
+                    });
+                    require(box != boxes.end() && box->find("lock") && box->find("lock")->find("items") &&
+                            box->find("lock")->find("items")->text() == "minecraft:stick", "lock on the official field");
+                }
+                const auto& cage = same_block(now, back->state, 5, 13);
+                require(cage.spawner && cage.spawner->delay == 50 && cage.plan && cage.plan->potentials.size() == 2 &&
+                        cage.plan->potentials[0].weight == 3 && cage.plan->potentials[1].data.creature.id == "minecraft:horse" &&
+                        cage.plan->current.creature.equipment == "minecraft:equipment/trial_chamber" &&
+                        cage.plan->current.creature.drop_chance == .5f &&
+                        cage.plan->current.light == circuit::contracts::cage_plan::LightRule{3, 3, 0, 7}, "weighted spawner and light rules");
+                const auto* trial = same_block(now, back->state, 25, 13).trial.spawner();
+                require(trial && trial->players.size() == 1 && trial->spawned == 2 && trial->radius == 9 &&
+                        trial->cooldown == 99 && trial->selected && trial->selected->id == "minecraft:zombie", "active trial");
+                const auto& cargo = same_actor(now, back->state, "f_cart1").minecart().load;
+                const auto& cart = same_actor(now, back->state, "f_cart2").minecart().load;
+                const auto rolling = recorded_actor(saved_world::directory(world), 3, 3, "f_cart2");
+                require(cargo && cargo->slots.at(3).count == 4 && cart && cart->cage &&
+                        cart->cage->delay == rolling.find("Delay")->integer(), "minecart cargo and spawner");
+                const auto& banner = same_block(now, back->state, 5, 28).slots.at(19);
+                require(banner.components.added().size() == 1, "mixed inline and registry banner patterns");
+                if (world == std::string_view(release)) {
+                    require(now.maps.size() == 1 && now.maps == back->state.maps, "map pixels, frame and banner");
+                    require(now.scores.image() == back->state.scores.image(), "objectives, teams, slots and scores");
+                    const auto board = saved_world::load(target / "data/scoreboard.dat");
+                    const auto& definitions = board.find("data")->find("Objectives")->items();
+                    const auto fixed = std::ranges::find_if(definitions, [](const auto& objective) {
+                        return objective.find("Name")->text() == "b";
+                    });
+                    require(fixed != definitions.end() && fixed->find("format") && fixed->find("format")->find("value") &&
+                            *fixed->find("format")->find("value") == Tag::string("N"), "plain fixed score on disk");
+                    const auto owner = std::ranges::find_if(now.players, [](const auto& player) {
+                        return player.player.hi == 0x83450b92796c35b3ULL && player.player.lo == 0x8382f4e4e7dac4ddULL;
+                    });
+                    require(owner != now.players.end() && owner->avatar && !owner->saved_boat.empty() &&
+                            std::ranges::contains(back->state.players, *owner), "player and parked boat");
+                    require(column_fixture::names(read->report, "83450b92", "player.ender_pearls"), "name the absent pearl");
+                    const auto& map = now.maps.front();
+                    require(map.frames.size() == 1 && map.banners.size() == 1 &&
+                            map.banners.front().pos == circuit::contracts::BlockPos{31, -60, 92} &&
+                            !map.banners.front().label.empty() && map.banners.front().dye == 0, "named white map banner");
+                }
+                const auto& natural = same_actor(now, back->state, "n_zombie");
+                require(natural.undead().loadout.get().drop_chances[0] == .085f, "default on an empty hand");
+                const auto original = saved_world::directory(world);
+                require(recorded_actor(original, 2, 5, "n_zombie") == recorded_actor(target, 2, 5, "n_zombie"),
+                        "natural attributes and damage history");
+                if (bundle.protocol == 772)
+                    require(recorded_actor(original, 0, 3, "f_zequip") == recorded_actor(target, 0, 3, "f_zequip"),
+                            "all equipment and drop chances");
+                const auto& arrow = same_actor(now, back->state, "f_arrow1").arrow();
+                require(arrow.in_ground && arrow.life == 44 && arrow.shot && arrow.shot->critical &&
+                        arrow.shot->shake == 3 && !arrow.shot->projectile.components.empty(), "tipped arrow in stone");
+                auto embedded = recorded_actor(original, 1, 3, "f_arrow1");
+                embedded.set("damage", Tag::double_(2.));
+                embedded.set("PierceLevel", Tag::byte(0));
+                require(embedded == recorded_actor(target, 1, 3, "f_arrow1"), "only damage and piercing change");
+                const auto& ordinary = same_actor(now, back->state, "d_zombie");
+                require(ordinary.undead().loadout.get().drop_chances[0] == (world == std::string_view("1.21.8") ? .085f : 0.f),
+                        "explicit zeros survive an upgrade");
+                const auto& villager = same_actor(now, back->state, "f_villager1").resident();
+                require(villager.golem_delay == 55 && villager.last_slept == 77 && villager.profile.offers.size() == 1 &&
+                        villager.inventory.size() == 1 && villager.gossips.size() == 1, "golem memory, trade, inventory and gossip");
+                const auto librarian = recorded_actor(original, 2, 3, "f_villager1");
+                const auto restored = recorded_actor(target, 2, 3, "f_villager1");
+                for (const auto* field : {"Brain", "Offers", "Gossips", "Inventory"})
+                    require(restored.find(field) && *restored.find(field) == *librarian.find(field), field);
+                for (const auto* label : {"d_eye_of_ender", "f_eye1", "d_enderman", "f_enderman1", "f_rabbit1", "d_creeper", "f_creeper1", "d_iron_golem", "f_iron1", "d_spider", "d_cave_spider",
+                                          "d_silverfish", "d_warden", "f_warden1", "d_slime", "f_slime1", "d_magma_cube"}) {
+                    const auto& mob = same_actor(now, back->state, label);
+                    if (world == std::string_view(release)) {
+                        const auto column = circuit::contracts::chunk_of(circuit::contracts::block_of(mob.position));
+                        require(recorded_actor(original, column.x, column.z, label) == recorded_actor(target, column.x, column.z, label),
+                                std::format("all recorded fields of {} in {}", label, world));
+                    }
+                }
+                for (const auto* label : {"n_pig", "n_horse", "n_villager", "f_sleeper", "d_end_crystal", "f_crystal1"})
+                    same_actor(now, back->state, label);
+                const auto& chicken = same_actor(now, back->state, "f_chicken1");
+                require(chicken.animal().timers.egg_lay_time == 444 &&
+                        column_fixture::names(read->report, "1.5 -60.0 58.5", "IsChickenJockey"), "laying clock survives");
+                if (world != std::string_view(release)) {
+                    using enum circuit::contracts::DimensionId;
+                    using Kind = circuit::gameplay::EntityKind;
+                    const auto family = [&](auto level, auto kind, unsigned count) {
+                        unsigned found{};
+                        for (const auto& e : now.level(level).entities)
+                            if (e.kind == kind && (kind != Kind::villager || std::ranges::contains(e.tags().values(), "resident"))) {
+                                same_entity(e, back->state.level(level).entities, "upgraded mob");
+                                ++found;
+                            }
+                        require(found == count, "all upgraded actors with a legacy fire counter");
+                    };
+                    family(overworld, Kind::villager, 3);
+                    family(the_nether, Kind::strider, 3);
+                    family(the_end, Kind::end_crystal, 4);
+                }
+                const auto& affected = same_actor(now, back->state, "f_zeffect");
+                const auto& z = affected.zombie();
+                require(z.baby && z.can_break_doors && z.silent && z.invulnerable && z.glowing && z.no_gravity &&
+                        z.restored_hurt == 3 && !z.hurt_time && z.activity.arrow_fire == 55 && z.health == 20.f &&
+                        affected.gateway_wait == 33 && affected.air == 200 && affected.frozen_ticks == 20, "wounded baby zombie");
+                const auto& effects = affected.animal_effects();
+                require(effects.size() == 2 && effects[0].levels.size() == 2 && effects[0].levels[0].duration == 500 &&
+                        effects[0].levels[1].duration == 900 && effects[1].levels[0].duration == -1, "hidden and permanent effects");
+                for (const auto* part : {"DeathLootTable", "DeathLootTableSeed", "HasVisualFire", "minecraft:max_health",
+                                         "Health (44 limited to 20)", "minecraft:movement_speed", "minecraft:attack_damage"})
+                    require(column_fixture::names(read->report, "3.5 -60.0 49.5", part), part);
+            }
             // The official servers do not save lightning.
             for (const auto& level : now.levels)
                 require(std::cmp_equal(back->state.level(level.dimension).entities.size(),
@@ -217,6 +407,54 @@ std::string all(const anvil::ImportReport& report) {
 }
 void named(const anvil::ImportReport& report, std::string_view text) {
     require(all(report).contains(text), std::format("expected \"{}\" in:\n{}", text, all(report)));
+}
+
+CIRCUIT_TEST("undead attributes are substituted only on request and empty slots keep their chances") {
+    World w;
+    column_fixture::write(w.root, w.column());
+    const auto source = saved_world::directory("1.21.8");
+    auto zombie = recorded_actor(source, 0, 3, "f_zeffect");
+    zombie.set("Pos", at(1, 70, 1));
+    zombie.set("drop_chances", object({{"head", Tag::float_(0.f)}, {"legs", Tag::float_(.3f)}}));
+    w.entities({zombie});
+    auto strict = options();
+    strict.unsupported = anvil::Unsupported::reject;
+    const auto refused = anvil::import_world(w.root, w.bundle, strict);
+    require(!refused && refused.error().contains("zombie"), "strict import refuses the custom maximum");
+    const auto kept = w.read();
+    named(kept.report, "minecraft:max_health");
+    require(kept.report.entities == 1, all(kept.report));
+    const auto& gear = kept.state.overworld().entities.front().undead().loadout.get();
+    require(gear.drop_chances == std::array{.085f, .085f, .085f, .3f, .085f, 0.f}, "chances survive a retry");
+
+    auto pig = recorded_actor(source, 0, 2, "d_pig");
+    pig.set("Pos", at(1, 70, 1));
+    pig.set("drop_chances", object({{"legs", Tag::float_(.3f)}}));
+    w.entities({pig});
+    named(w.read().report, "minecraft:pig field drop_chances");
+}
+
+CIRCUIT_TEST("an unsupported warden listener is named and costs no neighboring creeper") {
+    World w;
+    column_fixture::write(w.root, w.column());
+    const auto source = saved_world::directory("1.21.8");
+    auto warden = recorded_actor(source, 0, 3, "f_warden1");
+    warden.set("Pos", at(1, 70, 1));
+    auto listener = *warden.find("listener");
+    listener.set("event_delay", Tag::int_(2));
+    warden.set("listener", listener);
+    auto creeper = recorded_actor(source, 0, 3, "f_creeper1");
+    creeper.set("Pos", at(3, 70, 1));
+    w.entities({warden, creeper});
+    auto strict = options();
+    strict.unsupported = anvil::Unsupported::reject;
+    const auto refused = anvil::import_world(w.root, w.bundle, strict);
+    require(!refused && refused.error().contains("warden"), "no silent listener reset");
+    const auto kept = w.read();
+    named(kept.report, "entity minecraft:warden");
+    const auto& actors = kept.state.overworld().entities;
+    require(actors.size() == 1 && actors.front().kind == circuit::gameplay::EntityKind::creeper &&
+            actors.front().creeper().powered && actors.front().creeper().fuse == 20, "charged creeper");
 }
 
 CIRCUIT_TEST("a cut off chunk record is named and the others are read") {
