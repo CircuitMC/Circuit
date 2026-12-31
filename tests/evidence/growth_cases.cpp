@@ -8,6 +8,7 @@
 #include "../../src/gameplay/growth.hpp"
 #include <circuit/evidence/content.hpp>
 #include <circuit/gameplay/block_registry.hpp>
+#include <circuit/gameplay/game_data.hpp>
 #include <map>
 #include <sstream>
 
@@ -48,6 +49,20 @@ void compare(const char* release, const char* scenes = "growth", const std::vect
 
 CIRCUIT_TEST("blocks grow, hold and fall as in the official recordings (1.21.8)") { compare("1.21.8"); }
 CIRCUIT_TEST("blocks grow, hold and fall as in the official recordings (1.21.4)") { compare("1.21.4"); }
+
+CIRCUIT_TEST("pale carpet walls lose support as recorded even with no block loot tables") {
+    // Only the floor drops a carpet. Keep all the recorded entities and
+    // random draws, with an empty data set in place of the official packs.
+    const auto empty = [](const auto&) { return std::make_shared<circuit::gameplay::GameData>(); };
+    for (const auto release : {"1.21.4", "1.21.8"}) {
+        const auto trace = read_fixture(fs::path(CIRCUIT_SOURCE_DIR) / "tests/fixtures/growth" / release / "pale_carpet_walls.ctrace");
+        for (const bool reference : {false, true}) {
+            const auto executor = newest_executor(reference ? circuit::oracle::oracle_engine_factory() : engine_under_test(), empty);
+            const auto report = circuit::evidence::evaluate_fixture(trace, executor);
+            require(report.outcome == Outcome::passed, std::format("{} {} {}", release, reference ? "oracle" : "engine", report.detail));
+        }
+    }
+}
 
 // Fire in humid biomes, lava in the Nether and in the overworld, and the
 // overworld's fire and lava under the newest rules.

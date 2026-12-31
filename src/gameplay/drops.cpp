@@ -264,26 +264,6 @@ static std::vector<ItemStack> plain_drops(RuleContext& ctx, BlockPos pos, BlockS
                 if (name == "conduit") return {{items::conduit, 1}};
                 if (name == "sponge") return {{items::sponge, 1}};
                 if (name == "wet_sponge") return {{items::wet_sponge, 1}};
-                // Support loss without a loot table (attached_support,
-                // pale_carpet_walls, vine_hosts). Only the floor of a carpet
-                // drops. The traces cover one remaining face of resin and
-                // one or two segments of leaf litter.
-                if (!exploded && !by_entity) {
-                    if (name == "pale_moss_carpet" && growth::value_of(destroyed, "bottom") == "true")
-                        return {{items::pale_moss_carpet, 1}};
-                    if (name == "resin_clump") {
-                        const auto faces = std::ranges::count_if(registry::properties(destroyed.registry_state()), [](const auto& p) {
-                            return p.first != "waterlogged" && p.second == "true";
-                        });
-                        if (faces == 1) return {{items::resin_clump, 1}};
-                    }
-                    if (name == "cactus_flower") return {{items::cactus_flower, 1}};
-                    if (name == "leaf_litter") {
-                        const auto amount = growth::value_of(destroyed, "segment_amount");
-                        if (amount == "1") return {{items::leaf_litter, 1}};
-                        if (amount == "2") return {{items::leaf_litter, 2}};
-                    }
-                }
             }
         }
         if (ctx.bundle().rules->id == contracts::portal_rules)
@@ -332,6 +312,32 @@ void pop_resource(RuleContext& ctx, BlockPos pos, ItemStack stack) { spawn(ctx, 
 // A destroyed block's drops.
 void drop_items(RuleContext& ctx, BlockPos pos, BlockState destroyed, ItemStack tool, bool by_entity) {
     for (auto& d : block_drops(ctx, pos, destroyed, tool, false, by_entity)) spawn(ctx, pos, std::move(d));
+}
+
+// These recordings cover support loss only. Pistons and water can also
+// break a block without a tool. Always defer to a compiled loot table,
+// including when its roll gives nothing.
+void growth::drop_unsupported(RuleContext& ctx, BlockPos pos, BlockState s) {
+    const auto id = registry::block_of(s.registry_state());
+    const auto* data = ctx.data();
+    if (!id || !live(ctx) || (data && data->block_loot.contains(*id)) || !ctx.game_rule("doTileDrops") || !harvests(s, {}, data))
+        return drop_items(ctx, pos, s);
+    const auto name = registry::game_name(*id);
+    // attached_support, pale_carpet_walls and vine_hosts.
+    if (name == "pale_moss_carpet") {
+        if (value_of(s, "bottom") == "true") spawn(ctx, pos, {items::pale_moss_carpet, 1});
+    } else if (name == "resin_clump") {
+        const auto faces = std::ranges::count_if(registry::properties(s.registry_state()), [](const auto& p) {
+            return p.first != "waterlogged" && p.second == "true";
+        });
+        if (faces == 1) spawn(ctx, pos, {items::resin_clump, 1});
+    } else if (name == "cactus_flower") {
+        spawn(ctx, pos, {items::cactus_flower, 1});
+    } else if (name == "leaf_litter") {
+        const auto amount = value_of(s, "segment_amount");
+        if (amount == "1") spawn(ctx, pos, {items::leaf_litter, 1});
+        if (amount == "2") spawn(ctx, pos, {items::leaf_litter, 2});
+    } else drop_items(ctx, pos, s);
 }
 
 void drop_without_tool(RuleContext& ctx, BlockPos pos, BlockState destroyed) {

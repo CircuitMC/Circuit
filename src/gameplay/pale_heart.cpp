@@ -232,7 +232,7 @@ void support(RuleContext& ctx, BlockPos pos, BlockState s) {
     }
     if (!left) {
         ctx.record(TraceKind::level_event, pos, 2001, s.raw()); // clicking_pops
-        drop_items(ctx,pos,s,{},false);
+        growth::drop_unsupported(ctx,pos,s);
         next = waterlogged(s) ? blocks::water_source() : blocks::air();
     }
     if (next != s) set_block(ctx,pos,next);

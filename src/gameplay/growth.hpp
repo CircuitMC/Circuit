@@ -100,6 +100,10 @@ bool water_bone_meal(RuleContext& ctx, BlockPos pos);
 bool bamboo_stalk(BlockState s);
 bool stands_on(BlockState s, BlockState below, std::string_view release);
 void attached_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d);
+// Support loss of attached plants and carpets. Resin uses the same drops
+// but handles its own removal when the last face goes.
+void lose_support(RuleContext& ctx, BlockPos pos);
+void drop_unsupported(RuleContext& ctx, BlockPos pos, BlockState s);
 // ---- coral_blocks.cpp ----
 bool dead_coral_plant(BlockState s);
 bool living_coral(BlockState s);

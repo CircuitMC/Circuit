@@ -109,7 +109,7 @@ void attached_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Directi
                   : (d == Direction::up && !other_half(s, beside, "upper")) || !stays(ctx, pos, s, below)) destroy_block(ctx, pos);
         return;
     }
-    if (!stays(ctx, pos, s, below)) destroy_block(ctx, pos);
+    if (!stays(ctx, pos, s, below)) lose_support(ctx, pos);
 }
 
 } // namespace circuit::gameplay::detail::growth

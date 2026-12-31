@@ -310,18 +310,26 @@ void destroy(RuleContext& ctx, BlockPos pos, void (*drop)(RuleContext&, BlockPos
     const bool wet = waterlogged(s) || (growth::live(ctx) && growth::sea_plant(s));
     set_block(ctx, pos, wet ? blocks::water_source() : blocks::air());
 }
-} // namespace
 
-void destroy_block(RuleContext& ctx, BlockPos pos, bool told) {
+void destroy_and_notify(RuleContext& ctx, BlockPos pos, bool told, void (*drop)(RuleContext&, BlockPos, BlockState)) {
     const auto gone = ctx.block(pos);
     // Dust, repeaters, comparators and rails go without a word.
     const bool silent = gone.is(BlockType::redstone_wire) || gone.is(BlockType::repeater) || gone.is(BlockType::comparator) || gone.is(BlockType::rail);
     if (told && growth::live(ctx) && !silent && !gone.is_air() && !gone.is_unloaded() && ctx.updater().unheard != pos)
         ctx.record(TraceKind::level_event, pos, 2001, gone.raw());
-    destroy(ctx, pos, [](RuleContext& level, BlockPos at, BlockState s) { drop_items(level, at, s); });
+    destroy(ctx, pos, drop);
     // Nor do sensors hear these, or wool and carpets (sensor_breaks).
     if (!gone.is_air() && !gone.is_unloaded() && !vibration::dampens(gone) && !silent)
         vibration::block(ctx, vibration::Event::block_destroy, pos);
+}
+} // namespace
+
+void destroy_block(RuleContext& ctx, BlockPos pos, bool told) {
+    destroy_and_notify(ctx, pos, told, [](RuleContext& level, BlockPos at, BlockState s) { drop_items(level, at, s); });
+}
+
+void growth::lose_support(RuleContext& ctx, BlockPos pos) {
+    destroy_and_notify(ctx, pos, true, drop_unsupported);
 }
 
 void destroy_by_command(RuleContext& ctx, BlockPos pos) {
