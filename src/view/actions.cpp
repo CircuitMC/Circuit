@@ -58,7 +58,7 @@ bool hidden_command(std::string_view root, bool portal, ChunkProjection projecti
     static constexpr std::string_view operators[]{
         "bossbar", "function", "return", "seed", "difficulty", "forceload", "gamerule", "scoreboard", "team", "time", "weather",
         "spawnpoint", "rotate", "tp", "teleport", "place", "setblock", "fill", "summon", "xp", "experience",
-        "effect", "kill", "playsound", "stopsound", "particle", "say"};
+        "effect", "kill", "playsound", "stopsound", "particle", "say", "reload", "datapack"};
     return std::ranges::contains(previous, root) ||
            (portal && std::ranges::contains(extended, root)) ||
            (portal && projection == ChunkProjection::current && std::ranges::contains(operators, root));

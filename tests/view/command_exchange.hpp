@@ -202,7 +202,8 @@ struct Server {
     view::Suggestions offer{-1, -1, {}};
 
     explicit Server(const char* version, std::shared_ptr<const server::ServerData> data = {},
-                    std::shared_ptr<server::access::Book> access = {}, bool hardcore = false)
+                    std::shared_ptr<server::access::Book> access = {}, bool hardcore = false,
+                    std::function<void(view::Sessions::Config&)> setup = {})
         : bundle(**BundleRegistry::select_for_replay(version, portal_rules)),
           sessions(bundle, [&] {
               view::Sessions::Config config{4, 2, 1, 64, 1000, [](const auto&) { return Vec3{0.5, 0, 0.5}; }, 0};
@@ -214,6 +215,7 @@ struct Server {
               all.default_mode = all.give = all.block_source = all.block_target = all.data = all.player_data = true;
               all.storage = all.entity_data = all.advancements = all.loot = all.locate = all.teams = all.criteria = true;
               all.dialogs = all.waypoints = all.transfer = all.administration = all.operations = true;
+              all.packs = bool(setup);
               config.command_help = view::operator_menu(bundle, 2, true, true, all).help;
               for (std::uint8_t level = 0; level < 5; ++level) {
                   all.permission = level;
@@ -226,6 +228,7 @@ struct Server {
               config.command_blocks = true;
               config.local_seed = 1;
               config.max_players = 20;
+              if (setup) setup(config);
               return config;
           }(), queue), wire(bundle.protocol) {
         WorldDump initial{};

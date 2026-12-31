@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "command_exchange.hpp"
+#include "../../src/server/pack_reload.hpp"
+#include "../../src/server/world_generator.hpp"
+#include "../../src/view/command_node.hpp"
+#include <circuit/gameplay/physics.hpp>
+#include <filesystem>
+
+namespace {
+using namespace circuit;
+using test::require;
+namespace fs = std::filesystem;
+
+struct Catalogue {
+    fs::path root;
+    data::PackOptions options;
+    Catalogue() {
+        auto path = (fs::temp_directory_path() / "circuit-catalogue-XXXXXX").string();
+        require(::mkdtemp(path.data()) != nullptr, "temporary packs");
+        root = path;
+        for (const auto name : {"base", "tpack"}) {
+            const auto file = root / name;
+            options.packs.push_back(file);
+            fs::create_directories(file);
+            std::ofstream(file / "pack.mcmeta") << R"({"pack":{"pack_format":61,"supported_formats":[61,81],"description":"x"}})";
+        }
+    }
+    ~Catalogue() {
+        std::error_code error;
+        fs::remove_all(root, error);
+    }
+};
+
+CIRCUIT_TEST("pack commands change only configured names and prepare client updates between ticks") {
+    using namespace test::exchange;
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Catalogue files;
+        const auto features = files.root / "base/data/t/worldgen/configured_feature";
+        fs::create_directories(features);
+        const auto tags = files.root / "base/data/minecraft/tags/block";
+        fs::create_directories(tags);
+        std::ofstream(tags / "logs.json") << R"({"values":["minecraft:oak_log"]})";
+        std::ofstream(features / "block.json") << R"({"type":"minecraft:simple_block","config":{
+            "to_place":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:gold_block"}}}})";
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        for (std::uint8_t level = 0; level <= 4; ++level) {
+            const auto nodes = view::recorded_tree(bundle, {.packs = true, .permission = level});
+            for (const auto root : {"datapack", "reload"})
+                require(std::ranges::any_of(nodes.front().children, [&](auto i) { return nodes[i].name == root; }) == (level >= 2), root);
+        }
+        auto data = std::make_shared<const server::ServerData>(server::load_server_data(bundle, files.options).value());
+        int prepared{};
+        Server* running{};
+        Server host(version, data, {}, false, [&](view::Sessions::Config& config) {
+            config.pack_catalogue = server::pack_names(files.options);
+            config.reload = [&](const server::PackList& names, auto, const view::Sessions::PreparePacks& prepare) -> storage::Status {
+                const auto selection = server::select_packs(files.options, names);
+                require(selection.has_value(), "valid pack name");
+                auto next = server::reload_data(bundle, *selection, *data);
+                if (!next) return std::unexpected(next.error());
+                auto options = running->options;
+                options.data = (*next)->game;
+                options.generator = server::world_generator(bundle, *(*next)->packs, {}, 1);
+                options.block_interpreter = server::command_interpreter(**next);
+                options.load_entity = server::entity_loader(**next);
+                auto state = running->engine->dump();
+                if (auto ok = server::rebind_packs(state, *data, **next); !ok) return ok;
+                auto engine = runtime::server_engine_factory()(bundle, 1, options, &state);
+                if (auto ok = prepare(*next); !ok) return ok;
+                ++prepared;
+                running->engine = std::move(engine);
+                running->options = std::move(options);
+                data = std::move(*next);
+                return {};
+            };
+        });
+        running = &host;
+        const auto change = [&](std::string_view line, bool success) {
+            const auto before = prepared;
+            (void)host.command(line);
+            require(before == prepared, "no change during a command");
+            host.sessions.apply_pack_request(host.out);
+            host.out.flush();
+            auto& client = host.clients.at("alice");
+            const auto& frames = host.network.delivered(client.id).frames;
+            std::set<int> seen;
+            for (auto i = client.read; i < frames.size(); ++i) {
+                protocol::FrameDecoder decoder;
+                decoder.set_compression(host.network.threshold());
+                decoder.feed(frames[i]).value();
+                const auto body = decoder.next().value().value();
+                seen.insert(protocol::Reader(body).varint().value());
+            }
+            host.receive(client);
+            require(prepared == before + success, line);
+            for (auto packet : {"update_tags", "update_recipes", "recipe_book_add", "update_advancements", "commands"})
+                require(seen.contains(host.wire.ids().id(protocol::State::play, protocol::Bound::clientbound, packet)) == success, packet);
+        };
+        const auto offers = [&](std::string_view command) {
+            const auto offered = host.suggestions(command);
+            return std::ranges::contains(offered.matches, "\"file/tpack\"", &view::Suggestion::text);
+        };
+        require(offers("datapack disable ") && !offers("datapack enable "), "active pack completions");
+        change("datapack disable \"file/tpack\"", true);
+        (void)host.messages();
+        const auto placed = host.command("place feature t:block 2 60 2");
+        const auto block = host.engine->block(contracts::DimensionId::overworld, {2, 60, 2}).value();
+        const auto state = gameplay::physics::registry_state_of(block);
+        require(state && gameplay::registry::block_of(*state) == gameplay::registry::find_block(bundle.schema.content_release, "minecraft:gold_block"),
+                placed.empty() ? "direct placement with the selected generator" : placed.front());
+        require(!offers("datapack disable ") && offers("datapack enable "), "inactive pack completions");
+        const auto listed = host.command("datapack list available");
+        require(listed.size() == 1 && listed.front().contains("file/tpack"), "available names");
+        change("datapack enable \"file/tpack\" before \"file/base\"", true);
+        require(data->packs->packs().front().name == "tpack", "changed precedence");
+        const auto dir = files.root / "base/data/t/recipe";
+        fs::create_directories(dir);
+        std::ofstream(dir / "bad.json") << "{";
+        const auto before = data;
+        change("reload", false);
+        require(before == data && !host.messages().empty(), "failed reload keeps the old data and reports failure");
+        fs::remove(dir / "bad.json");
+        change("reload", true);
+    }
+}
+} // namespace

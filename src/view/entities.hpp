@@ -25,6 +25,7 @@ public:
                gameplay::BiomeField::Handle biomes = {}, bool stored_biomes = false,
                const gameplay::GameData* data = nullptr);
 
+    void game_data(const gameplay::GameData* data) noexcept { data_ = data; }
     // Percentage of each kind's range. Set before the first observer joins.
     void broadcast_range(std::int32_t percent) { range_percent_ = percent; }
 

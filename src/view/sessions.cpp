@@ -543,6 +543,9 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     if (synchronize) {
         out.send(id, wire_.player_abilities(mode == 3 ? 7 : mode == 1 ? 0x0d : 0, 0.05f, 0.1f));
         out.send(id, wire_.set_held_slot(p.held));
+        // The listener may have negotiated the original tags before a reload.
+        if (packs_changed_ && request.registry_layout == net::RegistryLayout::standard)
+            out.send(id, wire_.update_tags(config_.data->tags, true));
         if (has_book()) out.send(id, recipe_data());
         send_settings(p, client.live_settings, out);
         if (has_book()) book_start(p, client, inventory.value_or(gameplay::PlayerInventory{}), out);

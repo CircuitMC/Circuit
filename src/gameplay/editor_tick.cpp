@@ -176,21 +176,24 @@ void generate(RuleContext& ctx, BlockPos pos, BlockState state, const contracts:
     const JigsawRequest request{.pool = jigsaw.pool, .target = jigsaw.target, .depth = edit.levels,
                                 .pos = pos.relative(front(state)), .keep_jigsaws = edit.keep_jigsaws};
     const auto made = ctx.random_draws([&](LevelRandom& random) { return generator->jigsaw(ctx.dimension(), request, window, random); });
-    if (!made) return;
+    if (made) apply_generated(ctx, *made);
+}
+} // namespace
+
+void apply_generated(RuleContext& ctx, const GeneratedPlacement& made) {
     std::vector<BlockPos> cells;
-    for (const auto& b : made->blocks)
+    for (const auto& b : made.blocks)
         if (overwrite(ctx, {b.pos, b.state, b.object.get()})) cells.push_back(b.pos);
     settle(ctx, cells);
-    for (const auto& turn : made->turns) {
+    for (const auto& turn : made.turns) {
         const auto live = ctx.block(turn.pos);
         if (live.is_unloaded() || live.is_air()) continue;
         if (!turn.delay) detail::notify_single(ctx, turn.pos, turn.pos);
         else detail::schedule(ctx, turn.fluid ? TickList::fluid : TickList::block, turn.pos, live.type(), static_cast<std::uint32_t>(std::max(0, *turn.delay)), 0);
     }
-    if (!made->residents.empty() && ctx.can_spawn_linked(static_cast<unsigned>(made->residents.size())))
-        for (const auto& e : made->residents) detail::record_spawn(ctx, ctx.spawn_entity(*e), *e);
+    if (!made.residents.empty() && ctx.can_spawn_linked(static_cast<unsigned>(made.residents.size())))
+        for (const auto& e : made.residents) detail::record_spawn(ctx, ctx.spawn_entity(*e), *e);
 }
-} // namespace
 
 std::optional<Template> collect(RuleContext& ctx, BlockPos low, BlockPos size, bool actors) {
     Template out;

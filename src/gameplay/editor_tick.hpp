@@ -4,6 +4,7 @@
 #include <circuit/contracts/errors.hpp>
 #include <circuit/gameplay/context.hpp>
 #include <circuit/gameplay/template_host.hpp>
+#include <circuit/gameplay/world_generator.hpp>
 #include <functional>
 
 // The rules of structure blocks and jigsaw blocks.
@@ -28,5 +29,6 @@ struct Placing {
 // is larger than a template can be.
 [[nodiscard]] std::optional<contracts::editor::Template> collect(RuleContext&, contracts::BlockPos low, contracts::BlockPos size, bool actors);
 void build(RuleContext&, const contracts::editor::Template&, const Placing&);
+void apply_generated(RuleContext&, const GeneratedPlacement&);
 
 } // namespace circuit::gameplay::editor_cell

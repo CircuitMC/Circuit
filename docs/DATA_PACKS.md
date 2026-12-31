@@ -204,3 +204,11 @@ The rules read the loaded data, so a world records the fingerprint of the data i
 - **No log:** the data may change, and the world takes the new fingerprint.
 
 Without data packs the fingerprint is `none`.
+
+### A change while the server runs
+
+In a v15 world with ordinary flat terrain, a level 2 operator can use `/reload` to read the selected files again. Circuit checks the new definitions and the saved items, builds a replacement engine from the last completed tick and prepares the client updates before switching. A failed check leaves the previous definitions in use. A storage failure during checkpoint publication is fatal, as for other saves.
+
+The server retains command storage and scheduled calls. The calls resolve against the new functions. A nonempty `#minecraft:load` is due on the next turn through the scheduler. Recipe and advancement progress follows names across the change. The server refuses a change while a selected recipe or loom pattern still depends on an old list position, or if synchronized registry IDs would change.
+
+The log starts a new segment at the change. Both the checkpoint and its fallback use the new fingerprint before any more ticks run. A selection different from the launch order is stored as external pack names in `packs-data-<fingerprint>.txt` next to the manifest. Keep the configured paths and these lists with the world. The list does not contain the pack files. If you edit them again while a log needs replay, restore the files matching the last successful change before restarting.

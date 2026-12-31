@@ -53,6 +53,10 @@ std::vector<std::string> Sessions::names_for(const Player& sender, NameList list
         read.live = true;
         if (engine) names = engine->sequence_names();
         break;
+    case enabled_packs: case available_packs:
+        for (auto& name : pack_list(list == enabled_packs))
+            names.push_back(name == "vanilla" ? name : "\"" + server::json_escape(name) + "\"");
+        break;
     case scheduled:
         read.live = true;
         if (engine) names = engine->scheduled_functions();

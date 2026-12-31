@@ -7,6 +7,7 @@
 #include "../../src/server/reward_tables.hpp"
 #include "../../src/server/server_data.hpp"
 #include "../../src/server/stew_components.hpp"
+#include "command_exchange.hpp"
 #include "../support/check.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <filesystem>
@@ -136,6 +137,48 @@ void each_version(F body) {
         const auto& bundle = **contracts::BundleRegistry::select_for_replay(std::string("java-") + release, contracts::portal_rules);
         body(release, bundle, jar);
     }
+}
+
+CIRCUIT_TEST("item modify uses the loot programs for hotbar, chest and equipment writes") {
+    each_version([](std::string release, const contracts::VersionBundle& bundle, const char* jar) {
+        const TinyPack pack({
+            {"data/t/item_modifier/add.json", R"({"function":"minecraft:set_count","count":4,"add":true})"},
+            {"data/t/item_modifier/score.json", R"({"function":"minecraft:set_count","count":{"type":"minecraft:score","target":"this","score":"o"}})"},
+            {"data/t/item_modifier/stored.json", R"({"function":"minecraft:set_count","count":{"type":"minecraft:storage","storage":"t:s","path":"v"}})"},
+            {"data/t/function/change.mcfunction", "item modify entity @s hotbar.0 t:add\nitem modify entity @s hotbar.0 t:add\n"}});
+        auto data = server::load_server_data(bundle, {jar, {pack.root}});
+        require(data.has_value(), data ? "" : data.error());
+        test::exchange::Server host(("java-" + release).c_str(), std::make_shared<const server::ServerData>(std::move(*data)));
+        const auto hotbar = [&] {
+            return host.engine->player({0x8e28915920343a16ULL, 0x96b99fa637848b3bULL})->slots.at(contracts::hotbar_first);
+        };
+        const auto run = [&](std::string_view line, int count) {
+            const auto replies = host.command(line);
+            require(hotbar().count == count, std::format("{} {}: {} ({})", release, line, hotbar().count,
+                                                         replies.empty() ? "no reply" : replies.front()));
+        };
+        run("item replace entity @s hotbar.0 with stick", 1);
+        run("item modify entity @s hotbar.0 t:add", 5);
+        run("function t:change", 13);
+        run("scoreboard objectives add o dummy", 13);
+        run("scoreboard players set alice o 5", 13);
+        run("item modify entity @s hotbar.0 t:score", 5);
+        run("data modify storage t:s v set value 6", 5);
+        run("item modify entity @s hotbar.0 t:stored", 6);
+        run("item modify entity @s hotbar.0 t:missing", 6);
+        run(R"(item modify entity @s hotbar.0 {"function":"minecraft:set_count","count":150})", 64);
+        run(R"(item modify entity @s hotbar.0 {"function":"minecraft:set_count","count":0})", 0);
+        (void)host.command("setblock 9 -60 9 chest");
+        (void)host.command("item replace block 9 -60 9 container.0 with stick");
+        (void)host.command("item modify block 9 -60 9 container.0 t:add");
+        run("item replace entity @s hotbar.0 from block 9 -60 9 container.0", 5);
+        (void)host.command(R"(summon zombie 3 -60 3 {NoAI:1b,Tags:["z"],PersistenceRequired:1b})");
+        (void)host.command("item replace entity @e[tag=z] weapon with dirt");
+        const auto replies = host.command(R"(item modify entity @e[tag=z] weapon {function:"set_count",count:7})");
+        require(replies.size() == 1 && replies.front().contains("commands.item.entity.set.success.single") &&
+                replies.front().contains("minecraft:dirt") && replies.front().contains("count:7"),
+                replies.empty() ? "no equipment reply" : replies.front());
+    });
 }
 
 CIRCUIT_TEST("item modifiers change a stack as on both official servers") {

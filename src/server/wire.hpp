@@ -399,7 +399,12 @@ public:
                         const std::vector<std::pair<std::string_view, protocol::nbt::Tag>>& entries) const;
     Bytes finish_configuration() const;
     // Update Tags (configuration): tag entries are numeric ids in `registries`.
-    Bytes update_tags(const std::vector<NumberedTags>& tags) const;
+    Bytes update_tags(const std::vector<NumberedTags>& tags, bool play = false) const;
+    // Both codecs were prepared for the same version and registry layout.
+    void take_components(Wire&& next) {
+        components_ctx_ = std::move(next.components_ctx_);
+        admission_ctx_ = std::move(next.admission_ctx_);
+    }
 
     // Play.
     struct JoinGame {

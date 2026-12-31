@@ -35,6 +35,10 @@ public:
     // An embedded owner may supply data that outlives this world.
     World(const Config& config, const server::ServerData& data, Open mode);
     [[nodiscard]] std::shared_ptr<const server::ServerData> loaded_data() const { return loaded_; }
+    // Only between published ticks. A successful reload replaces the engine.
+    using PreparePacks = std::function<storage::Status(std::shared_ptr<const server::ServerData>)>;
+    [[nodiscard]] storage::Status reload(const std::vector<std::string>& selection, std::uint64_t next_ticket,
+                                          const PreparePacks& prepare = {});
     // Like the constructor. If the state of the current checkpoint is
     // refused, it opens the last good generation and replays the log.
     [[nodiscard]] static World open(const Config& config, Open mode, const server::ServerData* data = nullptr);

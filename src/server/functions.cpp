@@ -27,6 +27,7 @@
 #include "structure_query.hpp"
 #include "function_macro.hpp"
 #include "item_argument.hpp"
+#include "item_modify.hpp"
 #include "container_command.hpp"
 #include "operation_line.hpp"
 #include "command_geometry.hpp"
@@ -49,6 +50,7 @@
 #include <circuit/server/components.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include "structure_template.hpp"
+#include "place_command.hpp"
 #include "../gameplay/mount.hpp"
 #include <circuit/contracts/text.hpp>
 #include <circuit/protocol/nbt_text.hpp>
@@ -1019,11 +1021,12 @@ struct SessionRead {
 struct Locate {
     std::string name;
 };
+struct LiveGeneration {};
 struct Step {
     std::vector<Modifier> modifiers;
     std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine, TeamLine,
                  DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, ForceLine, AttributeLine, std::shared_ptr<const BarLine>, EffectLine, BlockLine,
-                 std::shared_ptr<const OperationLine>> action;
+                 std::shared_ptr<const OperationLine>, LiveGeneration> action;
     std::shared_ptr<const CallInput> arguments{};
 };
 
@@ -1504,10 +1507,13 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
         return step;
     }
     if (args.front() == "item") {
-        if (!bundle.rules || bundle.rules->id != portal_rules || args.size() < 7 || args[1] != "replace" ||
+        const bool modify = args.size() >= 6 && args[1] == "modify" && (args[2] != "block" || args.size() >= 8);
+        if (!bundle.rules || bundle.rules->id != portal_rules || (!modify && (args.size() < 7 || args[1] != "replace")) ||
             (args[2] != "block" && (args[2] != "entity" || (!valid_execution_target(args[3], true) && !args[3].starts_with("@e") &&
                                                       !args[3].starts_with("@n")))))
-            return std::unexpected("expected a v15 item replacement");
+            return std::unexpected("expected a v15 item replacement or modification");
+        if (modify && !parse_item_slot(args[args[2] == "block" ? 6 : 4], bundle.protocol == 772))
+            return std::unexpected("invalid item slot");
         step.action = InventoryLine{std::string(text.substr(args.front().data() - text.data()))};
         return step;
     }
@@ -1692,6 +1698,10 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
     } else if (args.front() == "place") {
         // Every other command below delivers its result to the frame.
         if (capture) return std::unexpected("this command has no predictable result during admission");
+        if (step.modifiers.empty() && generation_command(args, bundle)) {
+            step.action = LiveGeneration{};
+            return step;
+        }
         const auto op = parse_template(args, bundle, models);
         if (!op) return std::unexpected(op.error());
         step.action = *op;
@@ -1731,6 +1741,39 @@ struct Program {
     }
 };
 } // namespace
+
+std::optional<GenerationCommand> generation_command(std::span<const std::string_view> words, const VersionBundle& bundle,
+                                                     std::optional<Vec3> origin, float yaw, float pitch) {
+    using Kind = gameplay::WorldGenerator::Kind;
+    if (!bundle.rules || bundle.rules->id != portal_rules || words.size() < 3 || words[0] != "place") return {};
+    const bool pool = words[1] == "jigsaw";
+    if (!pool && words[1] != "feature" && words[1] != "structure") return {};
+    const auto start = pool ? 5u : 3u;
+    if (words.size() != start && words.size() != start + 3) return {};
+    auto id = function_name(words[2]);
+    if (!id) return {};
+    GenerationCommand result{pool ? Kind::pool : words[1] == "feature" ? Kind::feature : Kind::structure, std::move(*id)};
+    if (pool) {
+        auto target = function_name(words[3]);
+        const auto* end = words[4].data() + words[4].size();
+        const auto parsed = std::from_chars(words[4].data(), end, result.depth);
+        if (!target || parsed.ec != std::errc{} || parsed.ptr != end || result.depth < 1 || result.depth > 20) return {};
+        result.target = std::move(*target);
+    }
+    if (words.size() > start) {
+        const auto axes = words.subspan(start);
+        if (!Position{}.parse(axes, bundle, true)) return {};
+        if (origin) {
+            origin = view::command_point(axes, *origin, yaw, pitch, false);
+            if (!origin) return {};
+        }
+    }
+    if (origin) {
+        if (!within_border(*origin) || origin->y < -4096 || origin->y > 4096) return {};
+        result.position = block_of(*origin);
+    }
+    return result;
+}
 
 bool CommandSource::entity_reads_ready(const CommandQueue& commands) const {
     return settled && commands.next_admission() >= *settled &&
@@ -1989,10 +2032,11 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
     return result;
 }
 
-bool Functions::known(std::string_view name) const { return index_->ids.contains(std::string(name)); }
+bool Functions::known(std::string_view name) const { return index_ && index_->ids.contains(std::string(name)); }
 
 std::size_t Functions::size() const noexcept { return index_ ? index_->available : 0; }
 const std::vector<std::string>* Functions::lines(std::string_view name) const {
+    if (!index_) return nullptr;
     const auto found = index_->ids.find(std::string(name));
     if (found == index_->ids.end()) return nullptr;
     const auto& program = index_->programs[found->second];
@@ -4591,6 +4635,53 @@ struct Plan {
         return SlotRead{key, slot, stack.empty() ? ItemStack{} : stack};
     }
 
+    std::optional<ItemStack> modified(const gameplay::ItemModifier& program, const Frame& frame, const ItemStack& stack) {
+        gameplay::RewardContext context;
+        context.day_time = day_time;
+        context.dimension = frame.level;
+        context.position = block_of(origin(frame));
+        if (const auto* actor = frame.actor ? frame.actor : caller(); actor && !frame.entity) {
+            context.subject.type = "minecraft:player";
+            context.subject.player = actor->key;
+            context.subject.holder = actor->name;
+        }
+        bool unavailable{};
+        if (source.scores) context.queries.score = [&](std::string_view holder, std::string_view objective)
+            -> std::optional<std::int32_t> {
+            const auto board = read_board();
+            if (!board) {
+                unavailable = true;
+                return {};
+            }
+            const auto value = (*board)->get({holder, objective});
+            return value ? std::optional{*value} : std::nullopt;
+        };
+        auto result = modify_stack(source, program, std::move(context), stack);
+        if (unavailable) return {};
+        return result;
+    }
+
+    bool modified_reply(const ItemStack& stack, const CommandPlayer* player, BlockPos pos = {}) {
+        if (!source.spoken) return true;
+        const auto modern = source.bundle.protocol == 772;
+        auto fields = Tag::list(protocol::nbt::TagType::compound);
+        if (player) {
+            fields.push(view::player_label(source.scores, {player->key.hi, player->key.lo}, std::string(player->name), modern));
+        } else {
+            for (const auto n : {pos.x, pos.y, pos.z}) {
+                auto arg = Tag::compound();
+                arg.set("", Tag::int_(n));
+                fields.push(std::move(arg));
+            }
+        }
+        fields.push(view::stack_label(stack, modern, *protocol::ContentTables::for_protocol(source.bundle.protocol), source.summon_wire));
+        auto reply = view::command_feedback::translated(
+            player ? "commands.item.entity.set.success.single" : "commands.item.block.set.success", std::move(fields));
+        if (!feedback_budget.spend(reply)) return false;
+        report.feedback.push_back(std::move(reply));
+        return true;
+    }
+
     std::expected<void, std::string> replace_action(const InventoryLine& line, const Frame& frame, bool top) {
         const auto args = command_words(line.text);
         const auto& access = source.inventory_access;
@@ -4598,6 +4689,11 @@ struct Plan {
         const auto request = view::replacement_line(line.text, args, *source.summon_wire,
                                                      access.read_container, access.write_container);
         if (!request) return std::unexpected("Invalid replacement item or slot.");
+        std::shared_ptr<const gameplay::ItemModifier> modifier;
+        if (!request->modifier.empty()) {
+            modifier = modifier_argument(source, request->modifier);
+            if (!modifier) return std::unexpected("Unknown or invalid item modifier.");
+        }
         if (top) report.reply = Reply::group;
         auto stack = request->stack;
         std::optional<SlotRead> read;
@@ -4634,6 +4730,12 @@ struct Plan {
         if (!request->target.empty()) {
             auto dest = projected_slot(frame, request->target, slot.number, true);
             if (!dest) return std::unexpected(dest.error());
+            if (modifier) {
+                auto value = modified(*modifier, frame, dest->stack);
+                if (!value) return std::unexpected("Cannot modify this container slot.");
+                stack = std::move(*value);
+                if (top && !modified_reply(stack, nullptr, dest->position)) return std::unexpected("Item reply too large.");
+            }
             if (!queue_body(frame.level, InsertItem{dest->position, static_cast<std::uint8_t>(slot.number), stack, true, read}))
                 return std::unexpected("Too many container changes.");
             opened.at({frame.level, dest->position})[slot.number] = std::move(stack);
@@ -4648,6 +4750,19 @@ struct Plan {
         if (!op.targets.empty()) {
             if (!source.allow_operations) return std::unexpected("An authorized world operation source is required.");
             if (op.targets.size() != everybody->size()) return std::unexpected("Players and other entities need separate item commands.");
+            if (modifier) {
+                // SetActorItem carries one resulting stack for all targets.
+                std::optional<ItemStack> common;
+                for (const auto& who : *everybody) {
+                    const auto body = source.engine.entity(who.dimension, who.id);
+                    auto old = body && body->uuid == who.uuid ? gameplay::actor_item(*body, slot.number) : std::nullopt;
+                    if (!old) return std::unexpected("Cannot read this equipment slot.");
+                    auto value = modified(*modifier, frame, *old);
+                    if (!value || (common && *common != *value)) return std::unexpected("Cannot modify these equipment slots together.");
+                    common = std::move(value);
+                }
+                op.stack = std::move(*common);
+            }
             StoredPlacement job;
             job.from = job.to = block_of(origin(frame));
             job.operation = std::move(op);
@@ -4658,7 +4773,7 @@ struct Plan {
             return defer_operation(std::move(job), frame, top, false);
         }
         if (everybody->empty() && source.spoken) return refuse({"argument.entity.notfound.entity"}, frame, top, false);
-        if (!slot.index(0) || !slot.allows(stack)) return deliver(frame, false, 0);
+        if (!slot.index(0) || (!modifier && !slot.allows(stack))) return deliver(frame, false, 0);
         const auto targets = player_group(frame, args[3]);
         if (!targets) return std::unexpected(targets.error());
         for (const auto* target : *targets) {
@@ -4666,6 +4781,16 @@ struct Plan {
             if (!dest) return std::unexpected(dest.error());
             auto& inv = **dest;
             const auto index = *slot.index(inv.avatar->held);
+            if (modifier) {
+                const auto* old = slot.read(inv, inv.avatar->held);
+                if (!old) return std::unexpected("Cannot read this player slot.");
+                auto value = modified(*modifier, frame, *old);
+                if (!value || !slot.allows(*value)) return std::unexpected("Cannot modify this player slot.");
+                read = slot_read(target->key, index, *old);
+                if (!read) return std::unexpected("Too many large items.");
+                stack = std::move(*value);
+                if (top && targets->size() == 1 && !modified_reply(stack, target)) return std::unexpected("Item reply too large.");
+            }
             const bool ender = index >= ender_first && index < ender_first + ender_slots;
             const bool guarded = source.bundle.rules->id == portal_rules;
             if (!queue_body(target->dimension, SetPlayerSlot{target->key, index, stack, slot.extra, ender, guarded, read}))
@@ -5619,6 +5744,10 @@ struct Plan {
             return bar_action(**bar, frame, top, fork);
         if (const auto* effect = std::get_if<EffectLine>(&step.action))
             return effect_action(*effect, frame, top, fork);
+        // A read of terrain and the level generator must see preceding writes.
+        // Decline the private plan so the interpreter runs the lines in order.
+        if (std::holds_alternative<LiveGeneration>(step.action))
+            return std::unexpected("Generation needs the live level.");
         if (const auto* call = std::get_if<BlockLine>(&step.action)) {
             if (!source.message_wire || !source.sender.allowed)
                 return std::unexpected("No authorized message source.");

@@ -2,6 +2,8 @@
 #include <circuit/gameplay/actor_action.hpp>
 #include <deque>
 #include "block_interpreter.hpp"
+#include "place_command.hpp"
+#include "../gameplay/editor_tick.hpp"
 #include "entity_data.hpp"
 #include "text_component.hpp"
 #include "command_data.hpp"
@@ -545,6 +547,31 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         user = CallFrame{found->position, found->dimension, std::pair{found->yaw, found->pitch}, false,
                          EntityTarget{found->dimension, {}, {found->key.hi, found->key.lo}}};
         from.start = &*user;
+    }
+    if (words.front() == "place" && words.size() >= 2 && words[1] != "template") {
+        const auto at = from.start ? from.start->at :
+            Vec3{source.pos.x + 0.5, source.pos.y + 0.5, source.pos.z + 0.5};
+        const auto rotation = from.start && from.start->rotation ? *from.start->rotation : std::pair{0.0f, 0.0f};
+        const auto request = generation_command(words, world.bundle(), at, rotation.first, rotation.second);
+        const auto* generator = world.generator();
+        if (!request || !generator) return finish(0);
+        const auto level = from.start ? from.start->level : world.dimension();
+        const gameplay::CommandActorLevel scope(world, level);
+        const auto pos = request->position;
+        if (!gameplay::in_world(world.world(), pos) || !world.chunk_generation(chunk_of(pos))) return finish(0);
+        const gameplay::GenerationWindow window{
+            [&](ChunkPos chunk) { return world.chunk_generation(chunk).has_value(); },
+            [&](BlockPos p) { return world.block(p); }, [&](BlockPos p) { return world.biome_at(p); }, source.day_time};
+        const auto made = world.random_draws([&](gameplay::LevelRandom& random) {
+            using enum gameplay::WorldGenerator::Kind;
+            if (request->kind == feature) return generator->feature(level, request->id, pos, window, random);
+            if (request->kind == structure) return generator->structure(level, request->id, pos, window, random);
+            return generator->jigsaw(level, {request->id, request->target, request->depth, pos}, window, random);
+        });
+        if (!made) return finish(0);
+        source.work.take(made->blocks.size() / runtime::FunctionBudget::visits_per_step);
+        gameplay::editor_cell::apply_generated(world, *made);
+        return finish(1);
     }
     if (const auto id = Script::called(words); !id.empty()) {
         const auto name = Script::named(id);

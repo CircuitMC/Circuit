@@ -423,6 +423,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     if (root == "transfer" && !reward) return transfer_command(&sender, text, out);
     if (!reward && profile_command(sender, text, out)) return;
     if (!reward && unknown_command(sender, text, out)) return;
+    if (!reward && config_.reload && (root == "reload" || root == "datapack"))
+        return pack_command(sender, text, out);
     auto args = server::command_words(text);
     if (!reward && avatars() && config_.command_help && operation_commands(*config_.command_help) &&
         refuse_target(sender, text, args, out)) return;
@@ -485,8 +487,11 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return false;
     }();
     // So does an item that goes to or comes from somebody who is no player.
-    const bool body_item = root == "item" && args.size() >= 7 && args[1] == "replace" && server::parse_item_slot(args[4], bundle_.protocol == 772) && scores_ && avatars() &&
+    const bool body_item = root == "item" && args.size() >= 2 && scores_ && avatars() &&
         config_.command_help && operation_commands(*config_.command_help) && bundle_.rules->id == portal_rules && [&] {
+            if (args[1] == "modify") return item_commands(*config_.command_help);
+            if (args.size() < 7 || args[1] != "replace" || !server::parse_item_slot(args[4], bundle_.protocol == 772))
+                return false;
             const auto other = [](std::string_view token) {
                 return token.starts_with('@') && !server::valid_player_selector(token, false) && !server::valid_player_selector(token, true);
             };
@@ -636,7 +641,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                            (args.front() == "tp" || args.front() == "teleport") && args.size() != 4 &&
                            (args[1].starts_with("@a") || args[1].starts_with("@e"))) ||
                           (scores_ && server::geometry::local_placement(args)) ||
-                          (args.size() >= 2 && args.front() == "place" && args[1] == "template"))) {
+                          (args.size() >= 2 && args.front() == "place"))) {
         const auto message = [&](std::string text, std::string_view color = "red") {
             out.send(sender.id, wire_.system_chat(protocol::nbt::colored_text(std::move(text), color)));
         };
@@ -944,7 +949,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         // A line that needs what an earlier one changes: the world runs the
         // call line by line, like that of a command block.
         if (!result && item_error.planning && !item_error.failure && item_error.key.empty() && source.allow_operations &&
-            source.spoken && !suspended_ && splits_call(functions, args)) {
+            source.spoken && !suspended_ && (splits_call(functions, args) ||
+                (root == "place" && args.size() >= 2 && args[1] != "template" && source.permission >= 2))) {
             StoredPlacement body;
             body.from = body.to = block_of(sender.position);
             body.return_only = true;

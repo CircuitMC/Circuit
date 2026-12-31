@@ -900,6 +900,9 @@ private:
             if (command == "pardon-ip") return live(NameList::addresses);
             if (command == "tag") return live(NameList::entity_tags, argument(path, tree_, "targets"));
             if (command == "schedule") return live(NameList::scheduled);
+            if (command == "datapack")
+                return live(node.name == "name" && !argument(path, tree_, "enable").empty()
+                    ? NameList::available_packs : NameList::enabled_packs);
             if (command == "advancement") return requirements(argument(path, tree_, "advancement"));
         }
         return {};
