@@ -130,5 +130,55 @@ CIRCUIT_TEST("forced chest closure and historical projections retain explicit cu
         }
     }
 }
+
+CIRCUIT_TEST("chest close during movement returns the cursor only for the current window") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        open_chest(h);
+        carry(h);
+        h.move(.6);
+        close_menu(h, 2);
+        h.tick();
+        require(h.engine->player(player)->cursor.count == 9, "stale close ignored");
+        h.move(.7);
+        close_menu(h);
+        h.tick();
+        const auto inv = h.engine->player(player);
+        require(inv->cursor.empty() && inv->slots[36].count == 21, "return the cursor despite pending movement");
+        click(h, 0, 2, 36);
+        h.tick();
+        require(h.engine->player(player)->cursor.count == 21, "personal inventory accepts the next click");
+    }
+}
+
+CIRCUIT_TEST("forced chest closure publishes a simultaneous item pickup in the player menu") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        open_chest(h);
+        h.tick({SpawnItem{{.5, .2, .5}, {}, {items::stone, 3}}});
+        inventory_frames(h);
+        h.tick({place(chest, blocks::air())});
+        require(h.engine->player(player)->slots[36].count == 15, "the drop joined the hotbar stack");
+        require(inventory_frames(h) == std::vector<Bytes>{h.wire.close_screen(1),
+                    h.wire.container_slot(0, 2, 36, {h.item(items::stone), 15})}, "publish the pickup after closing");
+    }
+}
+
+CIRCUIT_TEST("chest close reveals a helmet equipped by a dispenser") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        open_chest(h);
+        constexpr BlockPos dispenser{-1, 0, 0};
+        h.tick({place(dispenser, blocks::dispenser(Direction::east)), insert(dispenser, 0, items::iron_helmet, 1)});
+        h.tick({place({-2, 0, 0}, blocks::redstone_block())});
+        for (int i = 0; i < 4; ++i) h.tick();
+        require(h.engine->player(player)->slots[5] == ItemStack{items::iron_helmet, 1}, "dispenser equipped the helmet");
+        require(inventory_frames(h).empty(), "no armor slot in the chest");
+        close_menu(h);
+        h.tick();
+        require(inventory_frames(h) == std::vector<Bytes>{h.wire.container_slot(0, 2, 5, {h.item(items::iron_helmet), 1})},
+                "returning to the player menu reveals the helmet once");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

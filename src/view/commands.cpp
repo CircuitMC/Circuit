@@ -15,6 +15,7 @@
 #include "command_help.hpp"
 #include "data_command.hpp"
 #include "player_label.hpp"
+#include "player_level.hpp"
 #include "seed_reply.hpp"
 #include "score_feedback.hpp"
 #include "storage_draft.hpp"
@@ -336,12 +337,13 @@ std::uint8_t Sessions::publish_mode(Player& p, std::uint8_t mode, net::Outbox& o
         client.avatar->flight = {};
         client.avatar->flight.ignore_before = commands_.next_admission();
     }
-    std::uint8_t flags = mode == 3 ? 7 : mode == 1 ? 0x0d : 0;
+    bool flying = false;
     if (client.avatar && config_.chunk_projection == ChunkProjection::current) {
         // Re-entering creative from spectator retains flight.
         client.avatar->flying = mode == 3 || (mode == 1 && (hidden || client.avatar->flying));
-        if (client.avatar->flying) flags |= 2;
+        flying = client.avatar->flying;
     }
+    const auto flags = ability_flags(mode, flying);
     if (!deferred) mode_frames(p, mode, flags, out);
     if (mode != 3) {
         client.pending_camera.reset();

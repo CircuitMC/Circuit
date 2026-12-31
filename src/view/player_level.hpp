@@ -4,6 +4,11 @@
 #include "../server/server_data.hpp"
 
 namespace circuit::view {
+inline std::uint8_t ability_flags(std::uint8_t mode, bool flying = false) {
+    if (mode == 1) return flying ? 0x0f : 0x0d;
+    return mode == 3 ? 7 : 0;
+}
+
 // Resolve spawn fields for the same registry layout that the peer
 // received during configuration. A dimension key is not a type index.
 inline server::Wire::JoinGame player_level(const contracts::VersionBundle& bundle, const Sessions::Config& config,

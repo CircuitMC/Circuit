@@ -376,7 +376,8 @@ bool Sessions::menu_action(const Player& p, const server::Intent& intent, bool p
                              static_cast<std::uint8_t>(click->mode), p.profile.game_mode == 1, position, velocity,
                              bundle_click(c, *click), w ? w->cart : EntityId{}}, std::move(action));
     } else if (const auto* close = std::get_if<input::ContainerClose>(&intent)) {
-        if (!pending && close->window == id) close_window(p, out, false);
+        // Closing an open window needs no reach check, even during a move.
+        if (close->window == id && (w || !pending)) close_window(p, out, false);
     } else if (const auto* change = std::get_if<input::SlotState>(&intent)) {
         if (w && !w->cart.value && !w->merchant.value && w->id == change->window && !spectator && change->slot >= 0 && change->slot < 9)
             admit(SetSlotEnabled{p.key(), w->pos, static_cast<std::uint8_t>(change->slot), change->enabled}, {p.id});

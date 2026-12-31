@@ -826,6 +826,12 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     }
 }
 
+double Sessions::player_range(std::uint8_t radius) const {
+    const double limit = config_.tracking_distance;
+    if (config_.broadcast_range == 100) return limit;
+    return std::min(limit * config_.broadcast_range / 100., 16. * radius);
+}
+
 void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& out) {
     for (const auto& [id, removed] : departed_) out.send(id, wire_.remove_entities(removed));
     departed_.clear();
@@ -840,18 +846,22 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
     };
     for (const auto& [column, ids] : batch.delivered)
         for (auto id : ids) introduce(id, column);
-    for (auto subject : moved_) {
+    const auto reconsider = [&](ConnId subject, bool moved) {
         const auto& player = players_.at(subject);
         const auto at = chunk_of(block_of(player.position));
-        for (auto id : view_.columns().watchers({player.dimension, at})) pending[id].insert(subject);
+        if (moved)
+            for (auto id : view_.columns().watchers({player.dimension, at})) pending[id].insert(subject);
         const int radius = player.view_distance + 1;
         for (int x = -radius; x <= radius; ++x)
             for (int z = -radius; z <= radius; ++z) introduce(subject, {player.dimension, {at.x + x, at.z + z}});
-    }
+        for (const auto& [other, _] : clients_.at(subject).others) pending[subject].insert(other);
+    };
+    for (auto id : resized_) if (!moved_.contains(id)) reconsider(id, false);
+    resized_.clear();
     for (auto id : moved_) {
+        reconsider(id, true);
         if (auto it = followers_.find(id); it != followers_.end())
             for (auto viewer : it->second) pending[viewer].insert(id);
-        for (const auto& [subject, _] : clients_.at(id).others) pending[id].insert(subject);
     }
     for (auto id : batch.forgot)
         for (const auto& [subject, _] : clients_.at(id).others) pending[id].insert(subject);
@@ -879,9 +889,7 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
         const auto& viewer = players_.at(id);
         const auto outside = [&](const Player& p, const Client& peer) {
             const auto dx = p.position.x - viewer.position.x, dz = p.position.z - viewer.position.z;
-            double limit = config_.tracking_distance;
-            if (config_.broadcast_range != 100)
-                limit = std::min(limit * config_.broadcast_range / 100., 16. * viewer.view_distance);
+            const auto limit = player_range(viewer.view_distance);
             return p.dimension != viewer.dimension ||
                    (peer.avatar && peer.avatar->previous && peer.avatar->previous->awaiting_credits) ||
                    (client.avatar && client.avatar->previous && client.avatar->previous->awaiting_credits) ||
@@ -994,7 +1002,7 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
         if (c.resync) c.hidden_slots.clear();
         else if (c.window && avatars()) {
             for (int slot : c.dirty)
-                if (slot == offhand_slot || (c.window->menu == 17 && slot >= 9 && slot < offhand_slot))
+                if (slot >= 5 && slot <= offhand_slot && (slot < 9 || slot == offhand_slot || c.window->menu == 17))
                     c.hidden_slots.try_emplace(slot, c.items[slot]);
         }
         c.items = inventory.slots;
@@ -1033,19 +1041,22 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
         }
         if (!c.window && inventory.merchant.read().open())
             open_merchant(players_.at(id), c, inventory, engine, out);
-        if (c.window) sync_window(players_.at(id), c, inventory, engine, out);
-        else if (!c.resync) {
+        const bool was_open = c.window.has_value();
+        if (was_open) sync_window(players_.at(id), c, inventory, engine, out);
+        if (!c.window && !c.resync) {
             // Large stacks held back by an earlier turn. A later value replaces them.
             auto held = std::exchange(c.postponed, {});
             // Each changed crafting input advances the result state id,
             // even if the result matches the prediction or is unchanged.
             for (std::size_t i = 0; i < c.grid_resends; ++i)
                 if (!send_slot(id, c, 0, next(), 0, stack(c.items[0]), out)) c.postponed.insert(0);
+            // A forced close publishes fresh pickups now. Hidden slots
+            // wait for the close command to settle in the next turn.
             for (const auto& [slot, previous] : c.hidden_slots) {
-                if (previous != c.items[slot]) c.dirty.insert(slot);
+                if (!was_open && previous != c.items[slot]) c.dirty.insert(slot);
                 else c.dirty.erase(slot);
             }
-            c.hidden_slots.clear();
+            if (!was_open) c.hidden_slots.clear();
             c.dirty.merge(held);
             for (const auto& [slot, _] : c.predictions) c.dirty.insert(slot);
             if (c.grid_resends) c.dirty.erase(0);

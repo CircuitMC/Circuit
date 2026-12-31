@@ -258,7 +258,7 @@ void Sessions::follow(const runtime::Engine& engine, net::Outbox& out) {
                 const auto* other = find(*target);
                 const auto inventory = other ? engine.player(other->key()) : std::nullopt;
                 if (other && other->dimension == p.dimension && inventory && inventory->avatar &&
-                    !inventory->avatar->living.dead && (!c.camera->command || c.others.contains(*target)) &&
+                    !inventory->avatar->living.dead && c.others.contains(*target) &&
                     relocate_camera(p, other->position)) {
                     if (c.camera->command) {
                         p.yaw = other->yaw;
