@@ -8,7 +8,7 @@ namespace circuit::server::rewards {
 Modifiers Compiler::modifiers(const Json& node, int depth) {
     Modifiers out;
     if (const auto* list = node.find("functions")) {
-        require(list->kind() == Json::Kind::array);
+        if (list->kind() != Json::Kind::array) invalid("functions is not a list");
         for (const auto& v : list->items()) out.push_back(modifier(v, depth + 1));
     }
     return out;
@@ -106,6 +106,7 @@ Modifier Compiler::modifier(const Json& node, int depth) {
 }
 
 std::optional<Json> Compiler::resource(std::string_view kind, const std::string& name) const {
+    if (!checking_file.empty()) return {};
     const auto* files = packs.resources(kind);
     if (!files) return {};
     const auto it = files->find(name);

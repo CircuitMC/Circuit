@@ -20,7 +20,7 @@
 #include "hive_data.hpp"
 #include "fishing_loot.hpp"
 #include "bonus_loot.hpp"
-#include "reward_tables.hpp"
+#include "reward_program.hpp"
 #include "trial_data.hpp"
 #include "item_argument.hpp"
 #include "placed_container.hpp"
@@ -1443,6 +1443,16 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             }
         }
         levels("minecraft:on_random_loot", game->fishing.enchantments);
+        if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {
+            const auto checked = rewards::check_files(*packs, *game, *tables, *codec, predicates, bundle.schema.content_release);
+            if (!checked) return std::unexpected(checked.error());
+            // The block reader accepts some malformed tables as empty. Rebind
+            // wall aliases too, keeping the first pass's refusal counts.
+            const auto* files = packs->resources("loot_table");
+            if (std::ranges::any_of(packs->external_files("loot_table"), [&](const auto& row) {
+                    return row.first.starts_with("minecraft:blocks/") && !files->contains(row.first);
+                })) game->block_loot = compile_block_loot(*packs, bundle, out.registries).tables;
+        }
         game->fishing.pools = fishing_loot(*packs, *tables, *game);
         if (bundle.rules && bundle.rules->id == contracts::portal_rules) {
             game->bonus_chest = bonus_loot(*packs, *tables);

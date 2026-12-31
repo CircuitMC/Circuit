@@ -292,7 +292,7 @@ Modifier Compiler::copy(const Json& node, std::string_view kind, int depth) {
         // Block tables with a tool have their own program (loot.hpp).
         return [](Draw& d, Draft&) { require(!d.context.tool); };
     }
-    throw Unavailable{};
+    unsupported("function minecraft:" + std::string(kind));
 }
 
 StackTest Compiler::stack_test(const Json& node, int depth) {

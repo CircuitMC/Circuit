@@ -4,6 +4,7 @@
 #include <circuit/auth/json.hpp>
 #include <circuit/contracts/command_storage.hpp>
 #include <circuit/gameplay/items.hpp>
+#include <circuit/protocol/codec.hpp>
 #include <algorithm>
 #include <cmath>
 #include <functional>
@@ -20,41 +21,49 @@ using gameplay::RewardTable;
 // Exceptions are private to the compiler and a single transactional roll.
 // The caller can distinguish an unsupported definition from an empty roll.
 struct Unavailable {};
+// Only a definite input error can remove a file. An implementation limit
+// or a missing execution context is not evidence of malformed data.
+struct Invalid : Unavailable { std::string reason; };
+struct Unsupported : Unavailable { std::string feature; };
+[[noreturn]] inline void invalid(std::string reason) { throw Invalid{{}, std::move(reason)}; }
+[[noreturn]] inline void unsupported(std::string feature) { throw Unsupported{{}, std::move(feature)}; }
 inline void require(bool ok) { if (!ok) throw Unavailable{}; }
 inline const Json& field(const Json& obj, std::string_view key) {
     const auto* v = obj.find(key);
-    require(v != nullptr);
+    if (!v) invalid("missing " + std::string(key));
     return *v;
 }
 inline std::string key(std::string_view raw) {
     std::string result = raw.find(':') == std::string_view::npos ? "minecraft:" + std::string(raw) : std::string(raw);
+    if (!protocol::valid_identifier(result)) invalid("invalid identifier");
     require(contracts::valid_storage_id(result));
     return result;
 }
 inline std::string key(const Json& v) {
-    require(v.kind() == Json::Kind::string);
+    if (v.kind() != Json::Kind::string) invalid("expected an identifier");
     return key(std::string_view(v.as_string()));
 }
 inline std::string type(const Json& obj, std::string_view name = "type") {
     auto raw = key(field(obj, name));
-    require(raw.starts_with("minecraft:"));
+    if (!raw.starts_with("minecraft:")) unsupported(std::string(name) + " " + raw);
     return raw.substr(10);
 }
 inline bool flag(const Json& obj, std::string_view name, bool fallback = false) {
     const auto* v = obj.find(name);
     if (!v) return fallback;
-    require(v->kind() == Json::Kind::boolean);
+    if (v->kind() != Json::Kind::boolean) invalid(std::string(name) + " is not a boolean");
     return v->as_bool();
 }
 inline int integer(const Json& v, int lo, int hi) {
     const double f = v.as_number();
-    require(v.kind() == Json::Kind::number && f >= lo && f <= hi && std::trunc(f) == f);
+    if (v.kind() != Json::Kind::number || std::trunc(f) != f) invalid("expected an integer");
+    require(f >= lo && f <= hi);
     return static_cast<int>(f);
 }
 inline void fields(const Json& v, std::initializer_list<std::string_view> names) {
-    require(v.kind() == Json::Kind::object);
+    if (v.kind() != Json::Kind::object) invalid("expected an object");
     for (const auto& [name, value] : v.members())
-        require(std::ranges::find(names, name) != names.end());
+        if (std::ranges::find(names, name) == names.end()) unsupported("field " + name);
 }
 
 struct Draw {
@@ -184,7 +193,12 @@ struct Compiler {
     std::vector<std::string> ids(std::string_view registry, const Json& spec) const;
 
     std::shared_ptr<const Kit> shared{};
+    std::string_view checking_file{}; // validate one external file before linking references
 };
+
+[[nodiscard]] std::expected<void, std::string> check_files(data::DataPacks&, const GameData&,
+    const protocol::ContentTables&, const protocol::ComponentCodec&, const protocol::ComponentContext&,
+    std::string_view release);
 
 // The entity in a role, or nothing when the roll has none.
 [[nodiscard]] const gameplay::RewardEntity* entity_in(const RewardContext&, gameplay::RewardSource);

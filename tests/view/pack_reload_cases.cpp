@@ -143,6 +143,74 @@ CIRCUIT_TEST("broken recipe overrides stay absent across pack reload and restart
     }
 }
 
+// The reload observation is from 1.21.4. Use the same rule for 1.21.8 until recorded.
+CIRCUIT_TEST("broken reward overrides mask lower files at startup and on pack reload") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Packs files;
+        const auto config = files.config(version);
+        const std::map<std::string, std::string> good{
+            {"predicate", R"({"condition":"minecraft:random_chance","chance":1})"},
+            {"item_modifier", R"({"function":"minecraft:set_count","count":2})"},
+            {"loot_table", R"({"pools":[{"rolls":1,"entries":[{"type":"item","name":"apple"}]}]})"}};
+        for (const auto& [kind, text] : good) {
+            files.write("base/data/t/" + kind + "/gift.json", text);
+            files.write("more/data/t/" + kind + "/other.json", text);
+        }
+        const auto active = app::load_world_data(config);
+        for (const auto& [kind, text] : good) {
+            require(active->packs->resources(kind)->contains("t:gift"), "lower file available");
+            files.write("more/data/t/" + kind + "/gift.json", "{");
+        }
+        const auto check = [&](const server::ServerData& data) {
+            for (const auto& [kind, text] : good) {
+                const auto& resources = *data.packs->resources(kind);
+                require(resources.size() == 1 && resources.at("t:other") == text, kind);
+                const auto prefix = "Skipping file/more (data/t/" + kind + "/gift.json): ";
+                require(std::ranges::count_if(data.packs->notes(), [&](const std::string& note) {
+                    return note.starts_with(prefix) && note.size() > prefix.size();
+                }) == 1, "one diagnostic for " + kind);
+            }
+            require(data.game->reward_tables.size() == 1 && data.game->reward_tables.contains("t:other") &&
+                    data.game->item_modifiers.size() == 1 && data.game->item_modifiers.contains("t:other"),
+                    "no stale programs");
+        };
+        check(*app::load_world_data(config));
+        const auto broken = server::reload_data(config.bundle(), config.packs, *active).value();
+        check(*broken);
+        files.write("more/data/t/loot_table/gift.json", R"({"pools":[{"rolls":1}]})");
+        files.write("more/data/t/predicate/gift.json", R"([{"condition":"random_chance"}])");
+        files.write("more/data/t/item_modifier/gift.json", R"([{"function":"set_lore","lore":["A"]}])");
+        check(*server::reload_data(config.bundle(), config.packs, *broken).value());
+        for (const auto& [kind, text] : good) files.write("more/data/t/" + kind + "/gift.json", text);
+        const auto fixed = server::reload_data(config.bundle(), config.packs, *broken).value();
+        require(fixed->game->reward_tables.contains("t:gift") && fixed->game->item_modifiers.contains("t:gift") &&
+                fixed->packs->resources("predicate")->contains("t:gift") && fixed->packs->notes().empty(), "repair");
+    }
+}
+
+CIRCUIT_TEST("unsupported pack functions and conditions fail reload with a Circuit diagnostic") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Packs files;
+        const auto config = files.config(version);
+        const auto active = app::load_world_data(config);
+        const auto refused = [&](std::string path, std::string_view text, std::string_view reason) {
+            files.write("more/data/t/" + path, text);
+            const auto loaded = server::load_server_data(config.bundle(), config.packs);
+            const auto next = server::reload_data(config.bundle(), config.packs, *active);
+            require(!loaded && !next && loaded.error() == next.error() && next.error().contains("Circuit") &&
+                    next.error().contains("file/more") && next.error().contains(path) && next.error().contains(reason),
+                    next ? "unexpected success" : next.error());
+            fs::remove(files.root / "more/data/t" / path);
+        };
+        refused("item_modifier/name.json", R"({"function":"set_name","name":{"selector":"@s"}})", "dynamic item text");
+        refused("predicate/sneaking.json",
+                R"({"condition":"entity_properties","entity":"this","predicate":{"flags":{"is_sneaking":true}}})", "is_sneaking");
+        refused("loot_table/gift.json",
+                R"({"pools":[{"rolls":1,"entries":[{"type":"item","name":"apple","functions":[{"function":"set_name","name":{"selector":"@s"}}]}]}]})",
+                "dynamic item text");
+    }
+}
+
 CIRCUIT_TEST("pack reload rebinds crafting positions by name with the official base pack") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const Packs files;

@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "reward_program.hpp"
 #include <circuit/auth.hpp>
+#include <circuit/gameplay/block_registry.hpp>
+#include <format>
+#include <iostream>
 
 namespace circuit::server {
 namespace rewards {
 
 std::uint16_t Compiler::item(std::string_view name) const {
     const auto id = gameplay::items::by_name(name);
-    require(id && *id && tables.item_id(name));
+    if (!tables.item_id(name)) invalid("unknown item " + std::string(name));
+    require(id && *id);
     return *id;
 }
 
@@ -34,7 +38,7 @@ Entry Compiler::entry(const Json& node, int depth) {
         e.kind = kind == "group" ? Entry::Kind::group :
                  kind == "sequence" ? Entry::Kind::sequence : Entry::Kind::alternatives;
         const auto& children = field(node, "children");
-        require(children.kind() == Json::Kind::array);
+        if (children.kind() != Json::Kind::array) invalid("children is not a list");
         for (const auto& child : children.items()) e.children.push_back(entry(child, depth + 1));
         return e;
     }
@@ -73,7 +77,15 @@ Entry Compiler::entry(const Json& node, int depth) {
         fields(node, {"type", "conditions", "weight", "quality", "functions", "value"});
         const auto& v = field(node, "value");
         e.kind = Entry::Kind::table;
-        e.nested = v.kind() == Json::Kind::string ? named(key(v), depth + 1) : table(v, depth + 1);
+        if (v.kind() != Json::Kind::string) e.nested = table(v, depth + 1);
+        else if (checking_file.empty()) e.nested = named(key(v), depth + 1);
+        else {
+            const auto id = key(v);
+            if (id == checking_file) invalid("recursive loot table reference");
+            const auto* files = packs.resources("loot_table");
+            if ((!files || !files->contains(id)) && !packs.external_files("loot_table").contains(id))
+                invalid("missing loot table " + id);
+        }
     } else throw Unavailable{};
     return e;
 }
@@ -92,7 +104,7 @@ std::shared_ptr<const Table> Compiler::table(const Json& node, int depth) {
     result->methods = modifiers(node, depth + 1);
     const auto* pools = node.find("pools");
     if (!pools) return result;
-    require(pools->kind() == Json::Kind::array);
+    if (pools->kind() != Json::Kind::array) invalid("pools is not a list");
     for (const auto& v : pools->items()) {
         consume(depth + 1);
         fields(v, {"rolls", "bonus_rolls", "conditions", "entries", "functions"});
@@ -102,7 +114,7 @@ std::shared_ptr<const Table> Compiler::table(const Json& node, int depth) {
         if (const auto* b = v.find("bonus_rolls")) pool.bonus = number(*b, depth + 1);
         pool.methods = modifiers(v, depth + 1);
         const auto& entries = field(v, "entries");
-        require(entries.kind() == Json::Kind::array);
+        if (entries.kind() != Json::Kind::array) invalid("entries is not a list");
         for (const auto& v2 : entries.items()) pool.entries.push_back(entry(v2, depth + 1));
     }
     return result;
@@ -124,6 +136,60 @@ std::shared_ptr<const Table> Compiler::named(const std::string& name, int depth)
     const auto json = Json::parse(resource->second);
     require(json.has_value());
     return it->second = table(*json, depth + 1);
+}
+
+// Inspect the winning definitions before any consumer binds a reference.
+// In particular, a malformed predicate must behave like an absent one even
+// when the table referring to it sorts first.
+std::expected<void, std::string> check_files(data::DataPacks& packs, const GameData& game,
+    const protocol::ContentTables& tables, const protocol::ComponentCodec& codec,
+    const protocol::ComponentContext& context, std::string_view release) {
+    Compiler compiler{packs, tables, codec, context, game};
+    for (const std::string kind : {"predicate", "item_modifier", "loot_table"}) {
+        const auto* files = packs.resources(kind);
+        for (const auto& [id, file] : packs.external_files(kind)) {
+            const auto node = Json::parse(files->at(id));
+            if (!node) {
+                packs.skip_resource(kind, id, node.error());
+                continue;
+            }
+            compiler.remaining = 32768;
+            compiler.checking_file = kind == "loot_table" ? id : kind;
+            std::string feature;
+            try {
+                if (kind == "loot_table") {
+                    if (!node->members().empty() && !node->find("type") && !node->find("pools") &&
+                        !node->find("functions") && !node->find("random_sequence")) invalid("no loot table fields");
+                    (void)compiler.table(*node, 0);
+                } else if (kind == "item_modifier") {
+                    (void)compiler.modifier(*node, 0);
+                } else if (node->kind() == Json::Kind::array) {
+                    for (const auto& test : node->items()) (void)compiler.condition(test, 0);
+                } else (void)compiler.condition(*node, 0);
+                continue;
+            } catch (const Invalid& error) {
+                packs.skip_resource(kind, id, error.reason);
+                continue;
+            } catch (const Unsupported& error) {
+                feature = error.feature;
+            } catch (const Unavailable&) {
+                // The original reload checks also cover unresolved programs.
+            } catch (const std::logic_error&) {
+                // Keep the compiler's refusal for values outside its bounds.
+            }
+            // A block table may use a condition only its own compiler understands.
+            if (kind == "loot_table" && id.starts_with("minecraft:blocks/")) {
+                const auto block = gameplay::registry::find_block(release, "minecraft:" + id.substr(17));
+                if (block && game.block_loot.contains(*block)) continue;
+            }
+            if (!feature.empty()) {
+                std::ranges::replace_if(feature, [](unsigned char c) { return c < 32 || c == 127; }, '?');
+                return std::unexpected(std::format("Circuit does not support {} in {}.", feature, file));
+            }
+            std::cerr << std::format("Circuit cannot compile {} {}.\n", kind, file);
+        }
+    }
+    return {};
 }
 } // namespace rewards
 
