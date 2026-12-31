@@ -1,0 +1,19 @@
+# A horse is hit shortly before its rider disconnects and comes back.
+version java-1.21.8
+seed 17
+every 20
+expect advance: invalid animal attacker transition
+Alice join
+Bob join
+wait 2
+Alice op gamerule doMobSpawning false
+Alice op summon horse 8.5 -60 10.5 {Tame:1b}
+wait 110
+Alice touch horse 0 0 0
+wait 3
+Bob hit horse 0
+wait 3
+Alice leave
+wait 2
+Alice join
+wait 10

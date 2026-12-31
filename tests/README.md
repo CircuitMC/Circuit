@@ -15,6 +15,7 @@ file of the directory into it.
 | `content_tests` | `tests/content/` |
 | `storage_tests` | `tests/storage/` |
 | `anvil_tests` | `tests/anvil/` |
+| `soak_tests` | `tests/soak/`, see [its guide](soak/README.md) |
 
 When adding a program, register its `*_tests` target in `xmake.lua` and
 `GATE_PROGRAMS` in `tools/gate/lib.sh` in the same commit. The gate checks

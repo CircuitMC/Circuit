@@ -336,6 +336,22 @@ target("circuit-server")
     add_deps("circuit_net")
 target_end()
 
+-- Random play on a whole saved world beside the oracle (tests/soak/README.md).
+-- The program notes the options of the world's engine and where the last
+-- exception came from.
+target("soak_tests")
+    set_kind("binary")
+    set_default(false)
+    set_strip("none") -- names for the places in a release build
+    add_files("tests/soak/*.cpp", "app/config.cpp", "app/server_properties.cpp", "app/world.cpp", "app/fault_repair.cpp")
+    add_ldflags("-Wl,--wrap=_ZN7circuit7runtime21server_engine_factoryEv", "-Wl,--wrap=__cxa_throw",
+        "-Wl,--wrap=fsync", "-Wl,--wrap=fdatasync", "-Wl,--wrap=syncfs", "-Wl,--wrap=sync_file_range", {force = true})
+    add_deps("circuit_server", "circuit_oracle")
+    on_config(function (target)
+        target:add("defines", format('CIRCUIT_SOURCE_DIR="%s"', os.projectdir()))
+    end)
+target_end()
+
 -- The server program after a fault inside a tick. The tests are linked with a
 -- whole server, whose main() and unit hook they replace.
 target("restart_tests")
