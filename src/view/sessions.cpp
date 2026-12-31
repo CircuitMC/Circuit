@@ -384,7 +384,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     if (config_.access) {
         const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
         // The login read the same lists. Only a change since then gets here.
-        if (const auto why = config_.access->refusal(*uuid, request.remote_address, full, now)) {
+        const bool allow_operator = identity.verified || config_.local_operators;
+        if (const auto why = config_.access->refusal(*uuid, request.remote_address, full, now, allow_operator)) {
             out.kick(id, why->why == server::access::Denial::banned_player ? "translate:multiplayer.disconnect.banned" :
                          why->why == server::access::Denial::banned_address ? "translate:multiplayer.disconnect.ip_banned" :
                          "translate:" + std::string(why->key()));

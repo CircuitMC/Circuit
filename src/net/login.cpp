@@ -167,7 +167,7 @@ pace::task<void> PacketStream::write(const Bytes& frames) {
 Login::Login(const contracts::VersionBundle& bundle, const ListenerConfig& config)
     : verify_(config.verify_session), wire_(bundle.protocol), release_(bundle.game_version),
       threshold_(config.compression_threshold), online_(config.online_players), capacity_(config.max_players),
-      accepts_transfers_(config.accepts_transfers), access_(config.access) {
+      accepts_transfers_(config.accepts_transfers), local_operators_(config.local_operators), access_(config.access) {
     if (config.resource_pack) validate_resource_pack_offer(*config.resource_pack);
     auto tables = config.data;
     if (online_) {
@@ -332,7 +332,8 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
         const auto uuid = server::access::uuid(join.identity.uuid);
         if (!uuid) co_return std::nullopt;
         const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
-        if (const auto why = access_->refusal(*uuid, join.remote_address, full, now)) {
+        const bool allow_operator = join.identity.verified || local_operators_;
+        if (const auto why = access_->refusal(*uuid, join.remote_address, full, now, allow_operator)) {
             const auto refusal = protocol::encode_frame(wire_.login_refused(why->json()));
             co_await stream.write(refusal);
             co_return std::nullopt;

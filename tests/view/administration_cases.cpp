@@ -41,6 +41,37 @@ CIRCUIT_TEST("command help and declarations share the permission-filtered tree")
     }
 }
 
+CIRCUIT_TEST("only a verified or local operator can bypass the whitelist and player limit") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool local : {false, true}) {
+        auto book = std::make_shared<server::access::Book>();
+        server::access::Lists lists;
+        lists.operators[{1, 5}] = {"Alice", 4, true};
+        require(book->commit(server::access::File::operators, lists).has_value(), "operator with a reserved slot");
+        book->configure(true, {});
+        Host h(game, portal_rules, nullptr, 0, false, {}, false, 0, false, runtime::server_engine_factory(),
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, book, {},
+               [local](view::Sessions::Config& config) { config.local_operators = local; });
+        h.join();
+        h.tick();
+        if (local) {
+            require(h.sessions.find(h.id), "loopback operator gets both exemptions");
+            continue;
+        }
+        require(h.network.delivered(h.id).kicked == "translate:multiplayer.disconnect.not_whitelisted",
+                "the operator entry alone is insufficient");
+        lists.allowed[{1, 5}] = "Alice";
+        require(book->commit(server::access::File::allowed, lists).has_value(), "explicitly listed");
+        h.join();
+        h.tick();
+        require(h.network.delivered(h.id).kicked == "translate:multiplayer.disconnect.server_full",
+                "whitelist membership grants no reserved slot");
+        const auto peer = h.network.connect(h.bundle.protocol);
+        h.network.admit({peer, {protocol::Uuid{1, 5}.text(), "Alice", true, {}}, "en_us", 2, 127, 1});
+        h.tick();
+        require(h.sessions.find(peer->id()), "verified operator gets the reserved slot");
+    }
+}
+
 CIRCUIT_TEST("console operator edits take effect immediately and removing a whitelist exemption closes only that peer") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         auto book = std::make_shared<server::access::Book>();

@@ -102,7 +102,9 @@ public:
     [[nodiscard]] bool listed(Uuid player) const { return current_.allowed.contains(player); }
     // Called on PACE reactors and on admission. No reference into the
     // mutable simulation-thread lists survives this call.
-    [[nodiscard]] std::optional<Refusal> refusal(Uuid, std::string_view ip, bool full, Time now) const;
+    // Unverified UUIDs outside a loopback listener get no operator exemptions.
+    [[nodiscard]] std::optional<Refusal> refusal(Uuid, std::string_view ip, bool full, Time now,
+                                                 bool allow_operator = true) const;
     // A file that cannot be read leaves the whitelist empty.
     [[nodiscard]] storage::Status reload_whitelist();
     [[nodiscard]] storage::Status commit(File file, Lists next);

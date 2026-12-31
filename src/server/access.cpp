@@ -101,12 +101,12 @@ void Book::publish() {
     published_.store(std::make_shared<const Lists>(current_));
 }
 
-std::optional<Refusal> Book::refusal(Uuid id, std::string_view ip, bool full, Time now) const {
+std::optional<Refusal> Book::refusal(Uuid id, std::string_view ip, bool full, Time now, bool allow_operator) const {
     const auto snapshot = published_.load();
     const auto& data = *snapshot;
     if (const auto it = data.banned.find(id); it != data.banned.end() && it->second.active(now))
         return Refusal{Denial::banned_player, it->second.reason, it->second.expires};
-    const auto op = data.operators.find(id);
+    const auto op = allow_operator ? data.operators.find(id) : data.operators.end();
     if (data.whitelist && op == data.operators.end() && !data.allowed.contains(id)) return Refusal{Denial::not_listed};
     if (!data.addresses.empty()) {
         if (const auto key = address(ip)) {

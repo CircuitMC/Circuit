@@ -52,6 +52,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     listener.max_waiting_per_address = config.waiting_per_address;
     listener.timeout = seconds(config.login_timeout);
     listener.offline_login = config.offline;
+    listener.local_operators = config.offline && (config.address == "127.0.0.1" || config.address == "::1");
     std::shared_ptr<auth::ChatTrust> chat_trust;
     if (!config.offline) {
         chat_trust = std::make_shared<auth::ChatTrust>();
@@ -153,7 +154,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
         .broadcast_console = !properties || properties->values().flag("broadcast-console-to-ops"),
         .broadcast_range = config.broadcast_range,
         .spawn_protection = config.spawn_protection,
-        .local_operators = config.offline && (config.address == "127.0.0.1" || config.address == "::1"),
+        .local_operators = listener.local_operators,
     };
     options.presentation_fault = [](std::string_view report) { std::cerr << report << std::endl; };
     // Each permission level shares immutable wire bytes and the same

@@ -46,6 +46,7 @@ private:
     std::shared_ptr<const std::atomic_uint32_t> online_;
     std::uint32_t capacity_;
     bool accepts_transfers_;
+    bool local_operators_;
     std::shared_ptr<const server::access::Book> access_;
     struct Configuration {
         Bytes frames;
