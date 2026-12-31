@@ -253,6 +253,30 @@ CIRCUIT_TEST("pack reload finishes a later save under the old packs before prepa
     }
 }
 
+CIRCUIT_TEST("pack reload cannot publish a new generation from a read-only recovery") {
+    using app::World;
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Packs files;
+        const auto config = files.config(version);
+        {
+            World world(config, World::Open::play);
+            world.advance();
+            world.save(world.next_ticket(), World::SavePoint::shutdown);
+        }
+        storage::PosixFilesystem disk;
+        const auto manifest = disk.read_file(config.world / "manifest").value();
+        World reader(config, World::Open::existing);
+        const auto old = reader.loaded_data();
+        bool prepared = false;
+        const auto status = reader.reload({"file/base"}, reader.next_ticket(), [&](auto) -> storage::Status {
+            prepared = true;
+            return {};
+        });
+        require(!status && !prepared && reader.loaded_data() == old &&
+                disk.read_file(config.world / "manifest").value() == manifest, "no client or disk publication");
+    }
+}
+
 CIRCUIT_TEST("pack reload keeps one due load across two installs and discards an unapplied selection on stop") {
     using app::World;
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {

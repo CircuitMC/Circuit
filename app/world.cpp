@@ -1733,6 +1733,7 @@ storage::Status World::install_packs(Config settings, std::shared_ptr<const serv
                                      const PreparePacks& prepare) {
     if (prepared_ || stopped_ || pending_commands() || deferred_ || lifecycle_ != runtime::ChunkLifecycle::live)
         return std::unexpected("Data packs can only change between completed ticks.");
+    if (directory_ && !writer_) return std::unexpected("World opened for reading.");
     // A check can start another check of a newer save. Drain both under
     // the old packs before changing the checker. Even an unchanged reload
     // must see a save or log failure before preparing a client reply.
