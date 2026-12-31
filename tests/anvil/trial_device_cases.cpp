@@ -44,6 +44,39 @@ CIRCUIT_TEST("ordinary spawner light limits keep the recorded scalar and release
     }
 }
 
+CIRCUIT_TEST("substitution keeps the trial when an inline ominous choice carries individual gear") {
+    const auto block = registry_block("trial_spawner");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto column = fixture::read(saved_world::directory(bundle.schema.content_release), "region", 1);
+        const auto& boxes = column.find("block_entities")->items();
+        const auto cage = std::ranges::find_if(boxes, [](const Tag& tag) {
+            return tag.find("x")->integer() == 25 && tag.find("z")->integer() == 13;
+        });
+        require(cage != boxes.end(), "recorded trial spawner");
+        std::vector<std::string> lost;
+        auto copy = circuit::server::without_spawn_gear(*cage, lost).value();
+        const auto baseline = circuit::server::read_trial_cell(bundle, copy, block).value();
+        auto expected = *baseline.trial.spawner();
+        require(expected.players.size() == 1 && expected.spawned == 2 && expected.cooldown == 99 &&
+                std::holds_alternative<std::string>(expected.ominous), "history and named profile retained");
+
+        // Put the same recorded zombie in the other profile, leaving
+        // only the gear in the ominous choice to be removed.
+        copy.set("ominous_config", *cage->find("normal_config"));
+        expected.ominous = expected.normal;
+        require(!circuit::server::read_trial_cell(bundle, copy, block), "strict mode still refuses individual slots");
+        lost.clear();
+        const auto fixed = circuit::server::without_spawn_gear(copy, lost);
+        require(fixed && lost.size() == (bundle.protocol == 769 ? 2u : 1u) &&
+                std::ranges::all_of(lost, [](const auto& field) {
+                    return field.starts_with("ominous_config.spawn_potentials[0].data.entity.") && field.ends_with(" of minecraft:zombie");
+                }), "report only the individual gear fields");
+        const auto kept = circuit::server::read_trial_cell(bundle, *fixed, block);
+        require(kept && kept->trial == trial::Record(expected), "preserve the encounter and both profiles");
+    }
+}
+
 CIRCUIT_TEST("trial Anvil state preserves visible histories and clears only the private replay guards") {
     constexpr BlockPos pos{7, 74, 3};
     for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool vault : {false, true}) {

@@ -228,14 +228,14 @@ std::optional<Tag> without_spawn_gear(const Tag& source, std::vector<std::string
         }
         return result;
     };
-    const auto choices = [&](Tag& target, const std::string& key) {
+    const auto choices = [&](Tag& target, const std::string& key, const std::string& prefix = "") {
         const auto* list = target.find(key);
         if (!list || list->type() != TagType::list || list->element() != TagType::compound ||
             list->items().size() > max_choices) return;
         auto kept = Tag::list(TagType::compound);
         for (auto row : list->items()) {
             if (const auto* data = row.find("data"))
-                row.set("data", clean(*data, key + "[" + std::to_string(kept.items().size()) + "].data"));
+                row.set("data", clean(*data, prefix + key + "[" + std::to_string(kept.items().size()) + "].data"));
             kept.push(std::move(row));
         }
         target.set(key, std::move(kept));
@@ -244,10 +244,13 @@ std::optional<Tag> without_spawn_gear(const Tag& source, std::vector<std::string
     for (const auto* key : {"SpawnData", "spawn_data"})
         if (const auto* row = source.find(key)) result.set(key, clean(*row, key));
     choices(result, "SpawnPotentials");
-    if (const auto* profile = source.find("normal_config")) {
-        auto normal = *profile;
-        choices(normal, "spawn_potentials");
-        result.set("normal_config", std::move(normal));
+    for (const auto* key : {"normal_config", "ominous_config"}) {
+        const auto* profile = source.find(key);
+        if (!profile || profile->type() != TagType::compound) continue;
+        auto config = *profile;
+        // Keep the existing loss paths for the normal profile.
+        choices(config, "spawn_potentials", std::string_view(key) == "ominous_config" ? "ominous_config." : "");
+        result.set(key, std::move(config));
     }
     if (lost.empty()) return {};
     return result;
