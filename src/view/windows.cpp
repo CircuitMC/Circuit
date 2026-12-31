@@ -350,8 +350,11 @@ bool Sessions::menu_action(const Player& p, const server::Intent& intent, bool p
         }
         // The prediction is kept until the click has run, which can be long
         // after it arrived while the world is frozen.
-        std::size_t bytes = click->carried ? click->carried->components.value_bytes() : 0;
-        for (const auto& [_, stack] : click->changed) if (stack) bytes += stack->components.value_bytes();
+        const auto retained = [](const std::optional<server::WireStack>& stack) {
+            return stack ? stack->components.value_bytes() + stack->components.removed().size_bytes() : 0;
+        };
+        std::size_t bytes = retained(click->carried);
+        for (const auto& [_, stack] : click->changed) bytes += retained(stack);
         if (!reserve_payload(bytes)) {
             if (w) w->resync = true;
             else c.resync = true;

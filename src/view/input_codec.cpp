@@ -178,9 +178,8 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
         // Window, state id, slot, button and click type, then the slots the
         // client predicted to change and its predicted carried stack. The
         // server applies the click itself; the prediction only tells it which
-        // slots the client may now show wrongly. Protocol 772 sends hashed
-        // stacks, whose components the server cannot compare; 769 sends whole
-        // stacks with their components.
+        // slots the client may now show wrongly. Protocol 772 hashes added
+        // values, but still sends the removed types in full.
         TRY(window, r.varint());
         TRY(state, r.varint());
         TRY(slot_index, r.i16());
@@ -192,8 +191,8 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
         click.slot = *slot_index;
         click.button = *button;
         click.mode = *mode;
-        // A predicted stack: nullopt when unreadable; a nullopt inside when
-        // its components are hashed.
+        // An unreadable boundary loses the rest of the prediction. An
+        // unknown stack (inner nullopt) costs just that slot or the cursor.
         using Predicted = std::optional<std::optional<WireStack>>;
         const auto predicted = [&]() -> Predicted {
             if (protocol_ >= 770) {
@@ -208,11 +207,21 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
                     if (!r.varint() || !r.i32()) return std::nullopt;
                 const auto removed = r.varint();
                 if (!removed || *removed < 0 || *removed > 256) return std::nullopt;
-                for (std::int32_t k = 0; k < *removed; ++k)
-                    if (!r.varint()) return std::nullopt;
-                // Component values are hashed: only a stack without any is known.
-                if (*added != 0 || *removed != 0) return std::optional<WireStack>{};
-                return std::optional<WireStack>{WireStack{*item, *count, 0}};
+                // No added-value hash encoding is recorded yet (PROTOCOL_DATA.md).
+                // Never substitute the simulation's whole-patch fingerprint.
+                bool known = *added == 0 && *count > 0 && static_cast<std::size_t>(*removed) <= components_->type_count();
+                std::vector<std::uint16_t> types;
+                if (known) types.reserve(*removed);
+                for (std::int32_t k = 0; k < *removed; ++k) {
+                    const auto type = r.varint();
+                    if (!type) return std::nullopt;
+                    if (*type < 0 || static_cast<std::size_t>(*type) >= components_->type_count()) known = false;
+                    if (known) types.push_back(static_cast<std::uint16_t>(*type));
+                }
+                if (!known) return std::optional<WireStack>{};
+                std::ranges::sort(types);
+                if (std::ranges::adjacent_find(types) != types.end()) return std::optional<WireStack>{};
+                return WireStack{*item, *count, 0, contracts::ComponentPatch::make(protocol_, {}, std::move(types), {})};
             }
             const auto count = r.varint();
             if (!count) return std::nullopt;
@@ -221,9 +230,7 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
             if (!item) return std::nullopt;
             auto patch = components_->read(r, components_ctx_, false, work);
             if (!patch) return std::nullopt; // refused components leave the rest unreadable
-            auto stack = projected_stack(protocol_, *item, *count, std::move(*patch));
-            if (!stack) return std::nullopt;
-            return stack;
+            return projected_stack(protocol_, *item, *count, std::move(*patch));
         };
         const auto n = r.varint();
         if (!n || *n < 0 || *n > 128) {
