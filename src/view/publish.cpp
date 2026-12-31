@@ -1022,8 +1022,8 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
         }
         if (!c.window && inventory.merchant.read().open())
             open_merchant(players_.at(id), c, inventory, engine, out);
-        if (c.window) sync_window(players_.at(id), c, inventory, engine, out);
-        // A forced close leaves this turn's player slots for menu zero.
+        const bool was_open = c.window.has_value();
+        if (was_open) sync_window(players_.at(id), c, inventory, engine, out);
         if (!c.window && !c.resync) {
             // Large stacks held back by an earlier turn. A later value replaces them.
             auto held = std::exchange(c.postponed, {});
@@ -1031,11 +1031,13 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
             // even if the result matches the prediction or is unchanged.
             for (std::size_t i = 0; i < c.grid_resends; ++i)
                 if (!send_slot(id, c, 0, next(), 0, stack(c.items[0]), out)) c.postponed.insert(0);
+            // A forced close publishes fresh pickups now. Hidden slots
+            // wait for the close command to settle in the next turn.
             for (const auto& [slot, previous] : c.hidden_slots) {
-                if (previous != c.items[slot]) c.dirty.insert(slot);
+                if (!was_open && previous != c.items[slot]) c.dirty.insert(slot);
                 else c.dirty.erase(slot);
             }
-            c.hidden_slots.clear();
+            if (!was_open) c.hidden_slots.clear();
             c.dirty.merge(held);
             for (const auto& [slot, _] : c.predictions) c.dirty.insert(slot);
             if (c.grid_resends) c.dirty.erase(0);
