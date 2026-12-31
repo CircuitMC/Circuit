@@ -23,6 +23,7 @@ struct PathBody {
     bool opens_doors{};
     bool floats{};      // keeps to the surface of water
     bool dives{};       // moves up and down in water
+    bool flies{};       // needs no floor
     bool treads_lava{}; // walks on lava
     bool treads_powder{}; // plans over powder snow, though it sinks in
     // Costs only count where the way enters the first of a run of costly

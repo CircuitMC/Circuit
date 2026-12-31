@@ -678,8 +678,19 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     }
     // Airborne drowned sink before moving. This also applies on dry
     // land and with NoGravity. Ground contact skips the next impulse.
-    if (e.kind == EntityKind::drowned && !e.on_ground) v.y -= .008;
     const bool pursuing = m.activity.target != contracts::PlayerKey{};
+    const bool ways = ctx.bundle().rules->id == contracts::portal_rules;
+    // A drowned swims toward what is in water itself, and walks on the bottom
+    // toward the shore (nav_water).
+    std::optional<Vec3> diving;
+    if (ways && alive && e.kind == EntityKind::drowned && water.inside) {
+        diving = prey;
+        if (const auto target = !prey && pursuing ? ctx.presence_of(m.activity.target) : std::nullopt) diving = target->position;
+        const auto at = contracts::block_of(diving.value_or(p));
+        if (!ctx.world().contains_y(at.y) || !holds_water_fluid(ctx.block(at))) diving.reset();
+    }
+    bool glided = false;
+    if (e.kind == EntityKind::drowned && !e.on_ground && !diving) v.y -= .008;
     const bool in_reach = e.uses_mob_payload() && e.mob().victim != entity::Uuid{} && !prey;
     const bool cat = e.kind == EntityKind::cat;
     if (cat && e.mob().cat().crouching) profile.speed *= .6f;
@@ -704,8 +715,16 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     const bool walking = alive && !occupied && !watching && !in_reach && (e.kind != EntityKind::creeper || e.creeper().swell_dir < 0);
     // A trip toward a target goes on through water; an idle one ends there.
     const bool hunting = pursuing || prey;
+    const bool amphibious = ways && alive && water.inside && !profile.no_ai &&
+        (e.kind == EntityKind::turtle || e.kind == EntityKind::frog ||
+         (e.kind == EntityKind::axolotl &&
+          !contracts::wildlife::as<contracts::wildlife::Axolotl>(e.mob().equipped().profile).playing));
+    const bool returning = ways && finishing(e);
+    // On land a turtle crawls at a third of its speed (nav_water).
+    if (ways && e.kind == EntityKind::turtle && !water.inside) profile.speed *= .33f;
     if (const auto trip = e.ground_roam(); trip &&
-        (!walking || (hunting ? e.tick_count - trip->started >= GroundRoam::limit - 1 : water.inside || m.activity.idle_ticks >= 100)))
+        (!walking || (hunting ? e.tick_count - trip->started >= GroundRoam::limit - 1 :
+                      !returning && (water.inside || m.activity.idle_ticks >= 100))))
         cancel_roam(e);
     if (ctx.bundle().rules->id == contracts::portal_rules) m.activity.waypoint = 0;
     if (e.kind == EntityKind::breeze && (pursuing || prey || e.mob().breeze().landing ||
@@ -724,7 +743,8 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
         cancel_roam(e);
         if (alive) goats::drive(e,v);
     } else if (flight::winged(e.kind)) {
-        cancel_roam(e);
+        if (!ways || e.kind != EntityKind::bee) cancel_roam(e);
+        else glided = true;
         if (alive) {
             flight::steer(ctx, e, v, water.inside, prey);
             if (e.kind == EntityKind::bat && contracts::wildlife::as<contracts::wildlife::Bat>(e.mob().equipped().profile).hanging) {
@@ -733,6 +753,25 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
                 return {};
             }
         }
+    } else if (amphibious && (prey || returning)) {
+        const GroundWalker self{profile.width, profile.height, profile.speed, profile.follow};
+        if (const auto to = prey ? next_stop(ctx, e, self, *prey, Medium::water) : last_leg(ctx, e, self, Medium::water)) {
+            // Recorded to level off at .1, .15 and .2 blocks a tick (nav_water).
+            const double push = e.kind == EntityKind::turtle ? .01 : e.kind == EntityKind::frog ? .015 : .02;
+            glide(p, *to, push, push, m.yaw, v);
+            m.head_yaw = m.yaw;
+        }
+        glided = true;
+    } else if (walking && diving) {
+        // The .02 of every push in a fluid times its speed (nav_water).
+        const double push = profile.speed * .02;
+        // It throws its trident from where it is, as on land.
+        const bool throws = e.drowned().sight_ticks == 5 &&
+                            std::hypot(diving->x - p.x, diving->y - p.y, diving->z - p.z) <= 10.;
+        if (throws) cancel_roam(e);
+        else if (const auto to = next_stop(ctx, e, {profile.width, profile.height, profile.speed, profile.follow}, *diving, Medium::water))
+            glide(p, *to, push, push, m.yaw, v);
+        glided = true;
     } else if (marine::glides(e.kind, water.inside)) {
         cancel_roam(e);
         if (alive) marine::steer(ctx, e, v, water.inside, prey);
@@ -778,10 +817,10 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     } else if (walking && pursuing) {
         // Line of sight gates attacks, not movement toward a remembered target.
         pursue_player(ctx, e, v, profile, water.inside);
-    } else if (walking && !water.inside && (raider(e.kind) || e.kind == EntityKind::witch || m.activity.idle_ticks < 100)) {
+    } else if (walking && !water.inside && (raider(e.kind) || e.kind == EntityKind::witch || m.activity.idle_ticks < 100 || returning)) {
         const GroundWalker walker{profile.width, profile.height, profile.speed, profile.follow};
         if (((!raider(e.kind) && e.kind != EntityKind::witch) || !raiders::march(ctx, e, walker, v)) &&
-            m.activity.idle_ticks < 100)
+            (m.activity.idle_ticks < 100 || returning))
             roam_ground(ctx, e, walker, m.yaw, m.head_yaw, v);
     }
     if (walking && e.kind == EntityKind::rabbit && e.on_ground && !water.inside &&
@@ -794,8 +833,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
         } else v.x = v.z = 0.;
     }
     // What does not sink keeps swimming up, and out where the bank stops it.
-    if (walking && water.inside && !profile.no_gravity && water.depth > .4 && swims_up(e.kind) &&
-        ctx.bundle().rules->id == contracts::portal_rules) v.y += .04;
+    if (walking && water.inside && !profile.no_gravity && water.depth > .4 && swims_up(e.kind) && ways) v.y += .04;
     const auto under = ground_cell(ctx, physics::box_at(p, profile.width, profile.height), p, {}, e.on_ground, .5000001);
     const auto drag = e.on_ground && ctx.world().contains_y(under.y) ? slipperiness(ctx.block(under)) * .91f : .91f;
     Vec3 moved{};
@@ -858,15 +896,22 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
         e.velocity = {v.x * scale, v.y * (e.kind == EntityKind::parrot && v.y < 0. ? .6 : scale), v.z * scale};
     } else if (e.kind == EntityKind::phantom && alive) {
         e.velocity = v;
-    } else if (water.inside && marine::swimmer(e.kind) && !profile.no_ai && alive) {
+    } else if (water.inside && (glided || marine::swimmer(e.kind)) && !profile.no_ai && alive) {
         constexpr auto scale = .9f;
-        const auto sink = profile.no_gravity || prey || e.kind == EntityKind::dolphin ||
+        const auto sink = profile.no_gravity || prey || glided || e.kind == EntityKind::dolphin ||
                           e.kind == EntityKind::squid || e.kind == EntityKind::glow_squid ? 0. : .005;
         e.velocity = {v.x * scale, v.y * scale - sink, v.z * scale};
     } else if (water.inside && guardians::aquatic(e.kind) && !profile.no_ai && alive) {
         const auto& aim = e.mob().equipped().aim.read();
         const auto sink = aim.swimming || aim.target[0] ? 0. : .005;
         e.velocity = {v.x * .9f, v.y * .9f - sink, v.z * .9f};
+    } else if (double depth = 0; ways && !water.inside && e.kind != EntityKind::strider && !e.fire_mob() && !e.slime_family() &&
+               !flight::winged(e.kind) && ctx.world().contains_y(contracts::block_of(e.position).y) &&
+               is_lava(ctx.block(contracts::block_of(e.position))) && in_lava(ctx, entity_box(e), &depth)) {
+        // Recorded wither skeletons keep half of their speed, but fall more
+        // freely while less than .4 deep (nav_water, air_over_lava).
+        const double gravity = profile.no_gravity ? 0. : .08;
+        e.velocity = {v.x * .5, (depth <= .4 ? v.y * .8f - gravity / 16. : v.y * .5) - gravity / 4., v.z * .5};
     } else if (water.inside) {
         e.velocity = {v.x * .8f, v.y * .8f - (profile.no_gravity ? 0. : .005), v.z * .8f};
         // Against a bank it rises, if there is room above the edge: exactly
@@ -892,7 +937,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     const bool entered = path_anchor(p, wide) != path_anchor(e.position, wide);
     if ((water.inside && entered) || (e.on_ground && (!grounded || entered))) {
         m.activity.waypoint = 0;
-        advance_roam(e);
+        if (!glided) advance_roam(e);
     }
     const bool single = e.has_ground_body() && !climbing && moved.y < 0 &&
                         ctx.bundle().rules->falls == contracts::FallDistance::with_landing;

@@ -1,7 +1,8 @@
 # Ways of creatures on official servers, 1.21.4 and 1.21.8 (recordings nav_shapes, nav_shapes_tall,
 # nav_cost, nav_reach_35, nav_water, nav_doors and nav_drops of 2026-12-23, exported by script).
 # body name kind {data} target-kind {data}: a creature with its usual behavior and what it walks to. The
-#   recorded ones had 1024 health, those of nav_drops the health given here. The
+#   recorded ones had 1024 health, those of nav_drops the health given here, and all
+#   targets had 1024: here they are invulnerable where the summons allows it. The
 #   enderman is left out: no command here summons the endermite it follows.
 # scene name / commands relative to its corner / way: where the creature and its target start.
 #   "after n" runs a command, or moves the target, n ticks after the summons.
@@ -9,51 +10,51 @@
 #   far x: it got beyond x. low y: it came below y. reach x y: within 2.2 of that point.
 #   route z x: "ring" when it went around beyond z and got beyond x, "direct" when it only got there.
 #   A trailing "open:<version>" marks an answer that still differs here; the case fails once it agrees.
-body husk husk {PersistenceRequired:1b,CanPickUpLoot:0b} villager {NoAI:1b,PersistenceRequired:1b}
-body drowned drowned {PersistenceRequired:1b,CanPickUpLoot:0b} villager {NoAI:1b,PersistenceRequired:1b}
-body vindicator vindicator {PersistenceRequired:1b} villager {NoAI:1b,PersistenceRequired:1b}
+body husk husk {PersistenceRequired:1b,CanPickUpLoot:0b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drowned drowned {PersistenceRequired:1b,CanPickUpLoot:0b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body vindicator vindicator {PersistenceRequired:1b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 body wolf wolf {PersistenceRequired:1b} sheep {NoAI:1b,PersistenceRequired:1b}
 body ocelot ocelot {PersistenceRequired:1b} chicken {NoAI:1b,PersistenceRequired:1b}
-body spider spider {PersistenceRequired:1b} iron_golem {NoAI:1b,PersistenceRequired:1b}
-body wither_skeleton wither_skeleton {PersistenceRequired:1b} iron_golem {NoAI:1b,PersistenceRequired:1b}
+body spider spider {PersistenceRequired:1b} iron_golem {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body wither_skeleton wither_skeleton {PersistenceRequired:1b} iron_golem {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 body iron_golem iron_golem {PersistenceRequired:1b} husk {NoAI:1b,PersistenceRequired:1b}
-body ravager ravager {PersistenceRequired:1b} villager {NoAI:1b,PersistenceRequired:1b}
+body ravager ravager {PersistenceRequired:1b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 body cow cow {PersistenceRequired:1b,InLove:60000} cow {NoAI:1b,PersistenceRequired:1b,InLove:60000}
 body chicken chicken {PersistenceRequired:1b,InLove:60000} chicken {NoAI:1b,PersistenceRequired:1b,InLove:60000}
-body rabbit rabbit {PersistenceRequired:1b,InLove:600} rabbit {NoAI:1b,PersistenceRequired:1b,InLove:600}
-body strider strider {PersistenceRequired:1b,InLove:600} strider {NoAI:1b,PersistenceRequired:1b,InLove:600}
-body bee bee {PersistenceRequired:1b,InLove:600} bee {NoAI:1b,PersistenceRequired:1b,InLove:600}
-body turtle turtle {PersistenceRequired:1b,InLove:600} turtle {NoAI:1b,PersistenceRequired:1b,InLove:600}
+body rabbit rabbit {PersistenceRequired:1b,InLove:600} rabbit {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b,InLove:600}
+body strider strider {PersistenceRequired:1b,InLove:600} strider {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b,InLove:600}
+body bee bee {PersistenceRequired:1b,InLove:600} bee {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b,InLove:600}
+body turtle turtle {PersistenceRequired:1b,InLove:600} turtle {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b,InLove:600}
 body fox fox {PersistenceRequired:1b} chicken {NoAI:1b,PersistenceRequired:1b}
 body pig pig {PersistenceRequired:1b,InLove:60000} pig {NoAI:1b,PersistenceRequired:1b,InLove:60000}
-body husk_35 husk {PersistenceRequired:1b,CanPickUpLoot:0b} villager {NoAI:1b,PersistenceRequired:1b}
-body drowned_35 drowned {PersistenceRequired:1b,CanPickUpLoot:0b} villager {NoAI:1b,PersistenceRequired:1b}
-body zombie zombie {PersistenceRequired:1b,CanPickUpLoot:0b} villager {NoAI:1b,PersistenceRequired:1b}
+body husk_35 husk {PersistenceRequired:1b,CanPickUpLoot:0b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drowned_35 drowned {PersistenceRequired:1b,CanPickUpLoot:0b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body zombie zombie {PersistenceRequired:1b,CanPickUpLoot:0b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 body wandering_trader wandering_trader {PersistenceRequired:1b,wander_target:[I;13,1,1],DespawnDelay:0} - {}
 body villager villager {PersistenceRequired:1b,VillagerData:{profession:"minecraft:none",level:1,type:"minecraft:plains"},Brain:{memories:{"minecraft:home":{value:{pos:[I;13,1,1],dimension:"minecraft:overworld"}}}}} - {}
 body villager_baby villager {PersistenceRequired:1b,VillagerData:{profession:"minecraft:none",level:1,type:"minecraft:plains"},Brain:{memories:{"minecraft:home":{value:{pos:[I;13,1,1],dimension:"minecraft:overworld"}}}},Age:-1000000} - {}
-body vindicator_johnny vindicator {PersistenceRequired:1b,Johnny:1b} villager {NoAI:1b,PersistenceRequired:1b}
-body zombie_breaker zombie {PersistenceRequired:1b,CanPickUpLoot:0b,CanBreakDoors:1b} villager {NoAI:1b,PersistenceRequired:1b}
-body husk_breaker husk {PersistenceRequired:1b,CanPickUpLoot:0b,CanBreakDoors:1b} villager {NoAI:1b,PersistenceRequired:1b}
+body vindicator_johnny vindicator {PersistenceRequired:1b,Johnny:1b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body zombie_breaker zombie {PersistenceRequired:1b,CanPickUpLoot:0b,CanBreakDoors:1b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body husk_breaker husk {PersistenceRequired:1b,CanPickUpLoot:0b,CanBreakDoors:1b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 body piglin piglin {PersistenceRequired:1b,IsImmuneToZombification:1b} wither_skeleton {NoAI:1b,PersistenceRequired:1b}
 body piglin_brute piglin_brute {PersistenceRequired:1b,IsImmuneToZombification:1b} wither_skeleton {NoAI:1b,PersistenceRequired:1b}
-body drop_husk_20of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:20f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_husk_15of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:15f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_husk_10of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:10f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_husk_7of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:7f} villager {NoAI:1b,PersistenceRequired:1b}
+body drop_husk_20of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:20f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_husk_15of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:15f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_husk_10of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:10f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_husk_7of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:7f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 body drop_cow cow {PersistenceRequired:1b,InLove:60000} cow {NoAI:1b,PersistenceRequired:1b,InLove:60000}
 body drop_chicken chicken {PersistenceRequired:1b,InLove:60000} chicken {NoAI:1b,PersistenceRequired:1b,InLove:60000}
 body drop_pig pig {PersistenceRequired:1b,InLove:60000} pig {NoAI:1b,PersistenceRequired:1b,InLove:60000}
-body drop_rabbit rabbit {PersistenceRequired:1b,InLove:600} rabbit {NoAI:1b,PersistenceRequired:1b,InLove:600}
-body drop_goat goat {PersistenceRequired:1b,InLove:600} goat {NoAI:1b,InLove:600}
-body drop_turtle turtle {PersistenceRequired:1b,InLove:600} turtle {NoAI:1b,PersistenceRequired:1b,InLove:600}
-body drop_hoglin hoglin {PersistenceRequired:1b,InLove:600} hoglin {NoAI:1b,PersistenceRequired:1b,InLove:600}
-body drop_easy_husk_20of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:20f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_hard_husk_20of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:20f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_hard_husk_14of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:14f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_easy_husk_14of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:14f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_normal_husk_16of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:16f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_normal_husk_18of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:18f} villager {NoAI:1b,PersistenceRequired:1b}
+body drop_rabbit rabbit {PersistenceRequired:1b,InLove:600} rabbit {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b,InLove:600}
+body drop_goat goat {PersistenceRequired:1b,InLove:600} goat {Invulnerable:1b,NoAI:1b,InLove:600}
+body drop_turtle turtle {PersistenceRequired:1b,InLove:600} turtle {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b,InLove:600}
+body drop_hoglin hoglin {PersistenceRequired:1b,InLove:600} hoglin {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b,InLove:600}
+body drop_easy_husk_20of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:20f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_hard_husk_20of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:20f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_hard_husk_14of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:14f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_easy_husk_14of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:14f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_normal_husk_16of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:16f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_normal_husk_18of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:18f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 scene shapes/head_2500_slab_top/11
 fill 0 -7 0 12 4 2 stone
 fill 1 1 1 11 3 1 air
@@ -4716,7 +4717,7 @@ try drops/stone/4 drop_turtle 600 low 4.2 no no
 try drops/water/2 drop_turtle 600 low 2.2 yes yes
 try drops/water/3 drop_turtle 600 low 3.2 no no
 try shapes/carpet_head_2000/7 bee 400 far 5.4 yes yes
-try shapes/climb3_ladder/7 bee 400 far 5.4 yes yes open:1.21.4 open:1.21.8
+try shapes/climb3_ladder/7 bee 400 far 5.4 yes yes
 try shapes/climb3_vine/7 bee 400 far 5.4 yes yes
 try shapes/diag_gap/7 bee 400 far 5.4 no no
 try shapes/gap_1/7 bee 400 far 5.4 yes yes
@@ -4743,8 +4744,8 @@ try shapes/lane_3_low2/7 bee 400 far 5.4 yes yes
 try shapes/pane_half/7 bee 400 far 5.4 yes yes
 try shapes/pinch_posts/7 bee 400 far 5.4 yes yes
 try shapes/scaffold_up3/7 bee 400 far 5.4 yes yes
-try shapes/step_low_ceiling/7 bee 400 far 5.4 yes yes open:1.21.4 open:1.21.8
-try shapes/zigzag/7 bee 400 far 5.4 no no
+try shapes/step_low_ceiling/7 bee 400 far 5.4 yes yes
+try shapes/zigzag/7 bee 400 far 5.4 no no open:1.21.4 open:1.21.8
 try shapes/carpet_head_2000/7 chicken 400 far 5.4 yes yes
 try shapes/climb3_ladder/7 chicken 400 far 5.4 no no
 try shapes/climb3_vine/7 chicken 400 far 5.4 no no
@@ -5485,7 +5486,7 @@ try steps/two_full/11 spider 800 far 9.4 yes yes open:1.21.4 open:1.21.8
 try steps/half_step_1_5/7 strider 800 far 5.4 yes yes
 try steps/plateau_slab/7 strider 800 far 5.4 yes yes
 try steps/plateau_snow5/7 strider 800 far 5.4 yes yes
-try steps/plateau_soul_sand/7 strider 800 far 5.4 yes yes open:1.21.8
+try steps/plateau_soul_sand/7 strider 800 far 5.4 yes yes
 try steps/slab_then_full/7 strider 800 far 5.4 yes yes
 try steps/slab_then_full_slab/7 strider 800 far 5.4 yes yes
 try steps/stairs_up_down/7 strider 800 far 5.4 yes yes
@@ -5502,7 +5503,7 @@ try steps/step_0625_snow6/7 strider 800 far 5.4 yes yes
 try steps/step_0750_enchant/7 strider 800 far 5.4 yes ?
 try steps/step_0750_snow7/7 strider 800 far 5.4 yes yes
 try steps/step_0875_snow8/7 strider 800 far 5.4 yes yes
-try steps/step_0875_soul_sand/7 strider 800 far 5.4 yes yes open:1.21.8
+try steps/step_0875_soul_sand/7 strider 800 far 5.4 yes yes
 try steps/step_0937_dirt_path/7 strider 800 far 5.4 yes yes
 try steps/step_0937_honey/7 strider 800 far 5.4 no no
 try steps/step_1000_full/7 strider 800 far 5.4 yes yes
@@ -5518,12 +5519,12 @@ try steps/step_1500_stone_snow5/7 strider 800 far 5.4 no no
 try steps/step_1625_stone_snow6/7 strider 800 far 5.4 no no
 try steps/step_1750_stone_snow7/7 strider 800 far 5.4 no no
 try steps/two_full/7 strider 800 far 5.4 no no
-try steps/half_step_1_5/7 turtle 800 far 5.4 no no open:1.21.4 open:1.21.8
+try steps/half_step_1_5/7 turtle 800 far 5.4 no no
 try steps/plateau_slab/7 turtle 800 far 5.4 yes yes
 try steps/plateau_snow5/7 turtle 800 far 5.4 yes yes
 try steps/plateau_soul_sand/7 turtle 800 far 5.4 yes yes
 try steps/slab_then_full/7 turtle 800 far 5.4 yes yes
-try steps/slab_then_full_slab/7 turtle 800 far 5.4 yes yes open:1.21.4
+try steps/slab_then_full_slab/7 turtle 800 far 5.4 yes yes open:1.21.4 open:1.21.8
 try steps/stairs_up_down/7 turtle 800 far 5.4 yes yes open:1.21.4 open:1.21.8
 try steps/step_0000_snow1/7 turtle 800 far 5.4 yes yes
 try steps/step_0125_snow2/7 turtle 800 far 5.4 yes yes
@@ -5665,9 +5666,9 @@ try steps/two_full/11 wolf 800 far 9.4 no no
 try water/air_over_lava/9 bee 600 reach 8.5 1 yes yes
 try water/air_target_up/9 bee 600 reach 8.5 6 yes yes
 try water/air_through_water/9 bee 600 reach 8.5 0 no no
-try water/air_wall_hole/9 bee 600 reach 8.5 0 yes yes open:1.21.4 open:1.21.8
-try water/air_wall_hole2/9 bee 600 reach 8.5 0 yes yes open:1.21.4 open:1.21.8
-try water/air_wall_over/9 bee 600 reach 8.5 0 yes yes open:1.21.4 open:1.21.8
+try water/air_wall_hole/9 bee 600 reach 8.5 0 yes yes
+try water/air_wall_hole2/9 bee 600 reach 8.5 0 yes yes
+try water/air_wall_over/9 bee 600 reach 8.5 0 yes yes
 try water/deep_bubble_up/9 bee 600 reach 8.5 3 no no
 try water/deep_target_above/9 bee 600 reach 8.5 6 yes yes open:1.21.4 open:1.21.8
 try water/deep_target_below/9 bee 600 reach 8.5 0 no no
@@ -5726,9 +5727,9 @@ try water/air_through_water/17 drowned 600 reach 15.5 0 no no
 try water/air_wall_hole/17 drowned 600 reach 15.5 0 no no
 try water/air_wall_hole2/17 drowned 600 reach 15.5 0 no no
 try water/air_wall_over/17 drowned 600 reach 15.5 0 no no
-try water/deep_bubble_up/17 drowned 600 reach 15.5 3 no yes open:1.21.8
-try water/deep_target_above/17 drowned 600 reach 15.5 6 yes yes open:1.21.4 open:1.21.8
-try water/deep_target_below/17 drowned 600 reach 15.5 0 yes yes open:1.21.4 open:1.21.8
+try water/deep_bubble_up/17 drowned 600 reach 15.5 3 no yes open:1.21.4
+try water/deep_target_above/17 drowned 600 reach 15.5 6 yes yes
+try water/deep_target_below/17 drowned 600 reach 15.5 0 yes yes
 try water/deep_wall_hole/17 drowned 600 reach 15.5 1 no no
 try water/deep_wall_hole2/17 drowned 600 reach 15.5 1 no ?
 try water/deep_wall_over/17 drowned 600 reach 15.5 1 no no
@@ -5768,7 +5769,7 @@ try water/air_wall_hole2/17 iron_golem 600 reach 15.5 0 no no
 try water/air_wall_over/17 iron_golem 600 reach 15.5 0 no no
 try water/deep_bubble_up/17 iron_golem 600 reach 15.5 3 no no
 try water/deep_target_above/17 iron_golem 600 reach 15.5 6 no no
-try water/deep_target_below/17 iron_golem 600 reach 15.5 0 no no open:1.21.4 open:1.21.8
+try water/deep_target_below/17 iron_golem 600 reach 15.5 0 no no
 try water/deep_wall_hole/17 iron_golem 600 reach 15.5 1 no no
 try water/deep_wall_hole2/17 iron_golem 600 reach 15.5 1 no no
 try water/deep_wall_over/17 iron_golem 600 reach 15.5 1 no no
@@ -5826,21 +5827,21 @@ try water/air_through_water/9 turtle 600 reach 8.5 0 no no
 try water/air_wall_hole/9 turtle 600 reach 8.5 0 no no
 try water/air_wall_hole2/9 turtle 600 reach 8.5 0 no no
 try water/air_wall_over/9 turtle 600 reach 8.5 0 no no
-try water/deep_bubble_up/9 turtle 600 reach 8.5 3 yes yes open:1.21.4 open:1.21.8
+try water/deep_bubble_up/9 turtle 600 reach 8.5 3 yes yes
 try water/deep_target_above/9 turtle 600 reach 8.5 6 yes yes
-try water/deep_target_below/9 turtle 600 reach 8.5 0 yes yes open:1.21.4 open:1.21.8
+try water/deep_target_below/9 turtle 600 reach 8.5 0 yes yes
 try water/deep_wall_hole/9 turtle 600 reach 8.5 1 no no
-try water/deep_wall_hole2/9 turtle 600 reach 8.5 1 yes yes open:1.21.4 open:1.21.8
-try water/deep_wall_over/9 turtle 600 reach 8.5 1 yes yes open:1.21.4 open:1.21.8
+try water/deep_wall_hole2/9 turtle 600 reach 8.5 1 yes yes
+try water/deep_wall_over/9 turtle 600 reach 8.5 1 yes yes
 try water/dry_floor/9 turtle 600 reach 8.5 0 yes yes
 try water/land_from_deep/9 turtle 600 reach 8.5 7 no no
 try water/lava_lake/9 turtle 600 reach 8.5 2 no no
 try water/pool1_shore/9 turtle 600 reach 8.5 2 yes yes
 try water/pool_bank_low_water/9 turtle 600 reach 8.5 3 ? no open:1.21.8
-try water/pool_bank_up1/9 turtle 600 reach 8.5 3 no ? open:1.21.4
+try water/pool_bank_up1/9 turtle 600 reach 8.5 3 no ?
 try water/pool_or_walk/9 turtle 600 reach 8.5 2 yes yes
 try water/pool_surface_to_shore/9 turtle 600 reach 8.5 2 yes yes
-try water/air_over_lava/17 wither_skeleton 600 reach 15.5 1 no no open:1.21.4 open:1.21.8
+try water/air_over_lava/17 wither_skeleton 600 reach 15.5 1 no no
 try water/air_target_up/17 wither_skeleton 600 reach 15.5 6 no no
 try water/air_through_water/17 wither_skeleton 600 reach 15.5 0 no no
 try water/air_wall_hole/17 wither_skeleton 600 reach 15.5 0 no no
@@ -5848,7 +5849,7 @@ try water/air_wall_hole2/17 wither_skeleton 600 reach 15.5 0 no no
 try water/air_wall_over/17 wither_skeleton 600 reach 15.5 0 no no
 try water/deep_bubble_up/17 wither_skeleton 600 reach 15.5 3 yes no open:1.21.4
 try water/deep_target_above/17 wither_skeleton 600 reach 15.5 6 no no
-try water/deep_target_below/17 wither_skeleton 600 reach 15.5 0 no no open:1.21.4 open:1.21.8
+try water/deep_target_below/17 wither_skeleton 600 reach 15.5 0 no no
 try water/deep_wall_hole/17 wither_skeleton 600 reach 15.5 1 no no
 try water/deep_wall_hole2/17 wither_skeleton 600 reach 15.5 1 no no
 try water/deep_wall_over/17 wither_skeleton 600 reach 15.5 1 no no
