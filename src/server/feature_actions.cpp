@@ -64,9 +64,10 @@ Action simple(const Compiler& c, const Json& config) {
     // turn would change nothing, and a saved world refuses it.
     StateMask turns;
     for (std::size_t i = 0; turn && i < state.values.size(); ++i) {
+        if (!state.values[i]) continue;
         const auto& block = materials[i].block;
-        if (state.values[i] && (!block.is(gameplay::BlockType::other) ||
-                                gameplay::detail::block_job(block, true) != gameplay::detail::BlockJob::none))
+        if (!block.is(gameplay::BlockType::other) ||
+            gameplay::detail::block_job(block, true) != gameplay::detail::BlockJob::none)
             turns.set(i);
     }
     c.plan.turns |= turns.any();

@@ -191,6 +191,21 @@ CIRCUIT_TEST("a simple block can leave a turn of its own, and none in a block th
     }
 }
 
+CIRCUIT_TEST("scheduled providers can use a sparse subset of the material palette") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        Features pack;
+        pack.place(9, "turn", R"({"type":"minecraft:simple_block","config":{"schedule_tick":true,
+            "to_place":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:stone"}}}})",
+            R"([{"type":"minecraft:fixed_placement","positions":[[2,70,2]]}])");
+        pack.finish();
+        const auto terrain = pack.make(bundle).value();
+        require(terrain->palette().size() < Source::material_limit, "partly filled palette");
+        const auto cells = terrain->column({});
+        require(name(terrain->palette()[cells[cell(2, 70, 2)]]) == "stone", "the existing material");
+    }
+}
+
 CIRCUIT_TEST("nested selections, a support check and column truncation share a placement stream") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& b = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
