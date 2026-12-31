@@ -4,6 +4,7 @@
 #include <circuit/gameplay/block.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/gameplay/random_sequence.hpp>
+#include <algorithm>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -71,6 +72,7 @@ struct Condition {
 };
 
 struct Function {
+    static constexpr long max_count = 1L << 20;
     enum class Kind : std::uint8_t { set_count, limit_count, explosion_decay, ore_bonus, uniform_bonus, binomial_bonus };
     Kind kind{};
     Number count{};  // set_count
@@ -81,6 +83,20 @@ struct Function {
     std::optional<long> min{}, max{}; // limit_count
     std::uint32_t enchantment{};      // the bonuses: the enchantment whose level gives them (fortune)
     std::vector<Condition> conditions{};
+
+    // The same draw order for an inline block pool and a referenced one.
+    long bonus(long amount, long level, auto& draw) const {
+        if (kind == Kind::ore_bonus) {
+            if (level > 0) amount *= std::max(0, draw.next_int(static_cast<int>(level + 2)) - 1) + 1;
+        } else if (kind == Kind::uniform_bonus) {
+            // Drawn at level 0 too (loot_many).
+            amount += draw.next_int(static_cast<int>(multiplier * level + 1));
+        } else if (kind == Kind::binomial_bonus) {
+            for (long i = 0; i < level + extra; ++i)
+                if (draw.next_float() < static_cast<float>(probability)) ++amount;
+        }
+        return amount;
+    }
 };
 
 struct Entry {

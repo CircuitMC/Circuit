@@ -142,6 +142,11 @@ std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos
         env.block = &source;
         env.position = pos;
         env.dimension = ctx.dimension();
+        const auto sky = ctx.sky();
+        env.day_time = sky.day_time;
+        env.raining = sky.raining;
+        env.thundering = sky.thundering;
+        env.biome = ctx.biome_at(pos);
         env.queries.components = [&, be](RewardSource from) -> std::optional<contracts::ComponentPatch> {
             if (!be || from != RewardSource::block) return {};
             if (s.is(BlockType::shulker_box) && shulker_keeps_contents(ctx)) {
@@ -185,23 +190,24 @@ bool keeps_name(RuleContext& ctx, BlockPos pos, BlockState s) {
 
 static std::vector<ItemStack> plain_drops(RuleContext&, BlockPos, BlockState, const ItemStack&, bool, bool, ExplosionDecay*);
 
-static bool has_table(const GameData* data, BlockState s) {
-    const auto state = data ? physics::registry_state_of(s) : std::nullopt;
-    const auto block = state ? registry::block_of(*state) : std::nullopt;
-    return block && data->block_loot.contains(*block);
-}
-
 std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState destroyed, const ItemStack& tool, bool exploded,
                                    bool by_entity, ExplosionDecay* decay) {
     auto out = plain_drops(ctx, pos, destroyed, tool, exploded, by_entity, decay);
     const auto* data = ctx.data();
-    // A loaded table copies names itself, or leaves them out on purpose.
-    if (out.size() == 1 && !has_table(data, destroyed) && keeps_name(ctx, pos, destroyed) && data && data->with_component_from)
+    if (out.size() == 1 && keeps_name(ctx, pos, destroyed) && data && data->with_component_from) {
+        // A loaded container table chooses its own components. The plain
+        // head and enchanting table still have separate keepsake rules.
+        if (const auto block = physics::registry_state_of(destroyed).and_then(registry::block_of)) {
+            const auto table = data->block_loot.find(*block);
+            if (table != data->block_loot.end() && (table->second.program || is_container(destroyed.type()) ||
+                out.front().item != (players_head(destroyed) ? items::player_head : items::enchanting_table))) return out;
+        }
         for (const auto* kept : {"custom_name", "profile", "note_block_sound"}) {
             if (auto next = data->with_component_from(out.front().components, ctx.peek_block_entity(pos)->components, kept))
                 out.front().components = std::move(*next);
             if (!players_head(destroyed)) break;
         }
+    }
     return out;
 }
 

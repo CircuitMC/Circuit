@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "registries.hpp"
+#include <circuit/auth/json.hpp>
 #include <circuit/contracts/version.hpp>
 #include <circuit/data/packs.hpp>
 #include <circuit/gameplay/loot.hpp>
@@ -10,6 +11,9 @@
 #include <unordered_map>
 
 namespace circuit::server {
+
+// The general reward compiler also needs the block bonus parameters.
+std::optional<gameplay::loot::Function> block_bonus(std::string_view formula, const auth::Json* parameters);
 
 struct LootCompilation {
     // Per internal registry block: its loot table,

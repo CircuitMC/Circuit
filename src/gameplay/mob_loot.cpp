@@ -76,8 +76,7 @@ Rolled roll(RuleContext& ctx, const Entity& body, const Kill& kill, Cursors* cur
     const auto& table = *found->second;
     RewardRandom random{local};
     if (!table.sequence().empty()) {
-        if (cursors && cursors->contains(table.sequence())) random.named = cursors->at(table.sequence());
-        else random.named = ctx.preview_random_sequence(table.sequence(), table.sequence_hash());
+        random.named = preview(ctx, table.sequence(), table.sequence_hash(), cursors);
         if (!random.named) return out;
     }
     const auto holder = body.uuid.text();

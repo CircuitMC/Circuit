@@ -316,7 +316,7 @@ static void carried_block(CreatureDrops& result, const Entity& body) {
 }
 
 static void ground_experience(CreatureDrops& result, const Entity& body, bool credited) {
-    if (body.kind == EntityKind::villager) return;
+    if (body.kind == EntityKind::villager || (body.kind == EntityKind::cat && body.mob().cat().profile.age < 0)) return;
     auto random = own_random(body);
     if (credited) {
         if (body.kind == EntityKind::cat || body.fish_family()) result.experience = 1 + random.next_int(3);
@@ -514,20 +514,19 @@ CreatureDrops zombie_drops(const Entity& body, RandomSequence sequence, bool cre
     return result;
 }
 
-std::optional<CreatureDrops> preview_creature_drops(RuleContext& ctx, const Entity& body, bool credited,
-                                                const RandomSequence* previous, bool archer) {
-    return preview_weapon_drops(ctx, body, credited, previous, archer, nullptr, false);
+std::optional<CreatureDrops> preview_creature_drops(RuleContext& ctx, const Entity& body, bool credited) {
+    return preview_weapon_drops(ctx, body, credited, nullptr, false, nullptr, false);
 }
 
 static std::optional<CreatureDrops> own_drops(RuleContext& ctx, const Entity& body, bool credited,
-                                              const RandomSequence* previous, bool archer, int level, bool smelt) {
+                                              const mob_loot::Cursors* cursors, bool archer, int level, bool smelt) {
     if (body.kind == EntityKind::silverfish || body.kind == EntityKind::villager)
         return ground_drops(body, {}, credited);
     const auto* data = ctx.data();
     if (equipped_kind(body.kind) && !equipment_table(body))
         return roll_equipment(body, {}, credited, true, ctx.bundle().protocol == 769, data, level, smelt);
     const auto& key = pools[creature_pool(body.kind)];
-    const auto state = previous ? std::optional{*previous} : ctx.preview_random_sequence(key.table, key.hash);
+    const auto state = mob_loot::preview(ctx, key.table, key.hash, cursors);
     if (!state) return {};
     if (equipped_kind(body.kind))
         return roll_equipment(body, *state, credited, true, ctx.bundle().protocol == 769, data, level, smelt);
@@ -562,9 +561,8 @@ static CreatureDrops outside_table(RuleContext& ctx, const Entity& body, bool cr
 }
 
 std::optional<CreatureDrops> preview_weapon_drops(RuleContext& ctx, const Entity& body, bool credited,
-                                                 const RandomSequence* previous, bool archer,
-                                                 const contracts::ItemStack* weapon, bool direct,
-                                                 mob_loot::Cursors* cursors, bool returned_fireball) {
+                                                 mob_loot::Cursors* cursors, bool archer,
+                                                 const contracts::ItemStack* weapon, bool direct, bool returned_fireball) {
     const auto* data = ctx.data();
     int level{};
     bool smelt{};
@@ -576,13 +574,16 @@ std::optional<CreatureDrops> preview_weapon_drops(RuleContext& ctx, const Entity
     }
     const bool from_table = mob_loot::uses_table(ctx, body.kind);
     auto drops = from_table ? std::optional{outside_table(ctx, body, credited, level)}
-                            : own_drops(ctx, body, credited, previous, archer, level, smelt);
+                            : own_drops(ctx, body, credited, cursors, archer, level, smelt);
     if (!drops) return {};
     auto local = drops->launch ? LevelRandom::from_state(drops->launch) : own_random(body);
     if (from_table) {
         drops->replacement = std::make_shared<mob_loot::Rolled>(mob_loot::roll(
             ctx, body, {credited, weapon, level, smelt, direct, archer, returned_fireball}, cursors, local));
         if (local.draws()) drops->launch = local.state();
+    } else if (cursors && (!equipped_kind(body.kind) || drops->named)) {
+        const auto& name = pools[creature_pool(body.kind)].table;
+        if (!name.empty()) cursors->insert_or_assign(name, drops->sequence);
     }
     if (credited) {
         const auto points = mob_loot::experience(ctx, body.kind, drops->experience, weapon, local);

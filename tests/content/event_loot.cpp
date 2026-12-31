@@ -105,10 +105,108 @@ CIRCUIT_TEST("event loot uses modeled block tables for mining, pistons and TNT")
     });
 }
 
+CIRCUIT_TEST("event loot keeps the breaker and level conditions in a nested block table") {
+    DensityPack pack;
+    const std::string nested = R"({"type":"minecraft:block","pools":[{"rolls":1,
+        "entries":[{"type":"minecraft:loot_table","value":"lab:break"}]}]})";
+    pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")},
+        {"data/minecraft/loot_table/blocks/slime_block.json", nested},
+        {"data/minecraft/loot_table/blocks/redstone_wire.json", nested},
+        {"data/lab/loot_table/break.json", R"({"pools":[
+            {"rolls":1,"conditions":[{"condition":"entity_properties","entity":"this","predicate":{}}],
+             "entries":[{"type":"item","name":"apple"}]},
+            {"rolls":1,"conditions":[{"condition":"time_check","value":{"min":17000,"max":19000}},
+                                     {"condition":"weather_check","raining":false}],
+             "entries":[{"type":"item","name":"diamond"}]}]})"}};
+    pack.save();
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto data = server::load_server_data(b, {{}, {pack.root}}).value();
+        Scene scene(b, data.game);
+        constexpr BlockPos pos{2, 32, 2};
+        scene.step({SetDayTime{18000}, place(pos, blocks::slime()), place({4, 31, 12}, blocks::stone()),
+                    place({3, 32, 12}, blocks::piston(Direction::east)), place({4, 32, 12}, blocks::wire())});
+        auto state = scene.step({PlayerBreak{alex, pos, true}});
+        require(count_items(state, items::apple) == 1 && count_items(state, items::diamond) == 1, "player in a dry night");
+        state = scene.step({place({2, 32, 12}, blocks::redstone_block())});
+        require(count_items(state, items::apple) == 1 && count_items(state, items::diamond) == 2, "piston has no breaker");
+    }
+}
+
+CIRCUIT_TEST("event loot applies all three Fortune formulas in nested block pools in draw order") {
+    DensityPack pack;
+    const std::string direct = R"({"type":"minecraft:block","random_sequence":"lab:bonus","pools":[{"rolls":1,
+        "entries":[{"type":"minecraft:item","name":"minecraft:coal","functions":[
+            {"function":"minecraft:apply_bonus","enchantment":"minecraft:fortune","formula":"minecraft:ore_drops"},
+            {"function":"minecraft:apply_bonus","enchantment":"minecraft:fortune","formula":"minecraft:uniform_bonus_count",
+             "parameters":{"bonusMultiplier":2}},
+            {"function":"minecraft:apply_bonus","enchantment":"minecraft:fortune","formula":"minecraft:binomial_with_bonus_count",
+             "parameters":{"extra":1,"probability":0.5}}]}]}]})";
+    pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")},
+        {"data/minecraft/loot_table/blocks/dirt.json", direct},
+        {"data/minecraft/loot_table/blocks/gravel.json", R"({"type":"minecraft:block","random_sequence":"lab:bonus",
+            "pools":[{"rolls":1,"entries":[{"type":"minecraft:loot_table","value":"minecraft:blocks/dirt"}]}]})"}};
+    pack.save();
+    releases(pack, [](const VersionBundle& b, const server::ServerData& data) {
+        const auto fortune = server::item_argument(b.protocol == 769 ? "iron_shovel[enchantments={levels:{fortune:3}}]"
+                                                                    : "iron_shovel[enchantments={fortune:3}]",
+            *protocol::ContentTables::for_protocol(b.protocol), *protocol::ComponentCodec::for_protocol(b.schema.component_schema),
+            data.components).value().stack;
+        const auto& game = *data.game;
+        const auto& direct = game.block_loot.at(*registry::find_block(b.schema.content_release, "minecraft:dirt"));
+        const auto& nested = game.block_loot.at(*registry::find_block(b.schema.content_release, "minecraft:gravel"));
+        for (const auto& tool : {ItemStack{}, fortune}) {
+            auto first = RandomSequence::create(seed, direct.sequence_hash, {}), second = first;
+            loot::BreakContext ctx;
+            ctx.data = &game;
+            ctx.tool = tool;
+            ctx.enchantment_level = [&](std::uint32_t id) { return game.enchantment_level(tool, id); };
+            for (int i = 0; i < 32; ++i) {
+                ctx.random = &first;
+                const auto plain = loot::drops(direct, ctx);
+                ctx.random = &second;
+                require(plain && plain->size() == 1 && loot::drops(nested, ctx) == plain && first == second,
+                        "same coal and saved sequence as the inline pool");
+            }
+        }
+    });
+}
+
 ItemStack dropped(const WorldDump& state, std::uint16_t item) {
     for (const auto& e : state.overworld().entities)
         if (e.kind == EntityKind::item && e.item().stack.item == item) return e.item().stack;
     return {};
+}
+
+CIRCUIT_TEST("event loot leaves a named container's plain replacement unnamed") {
+    DensityPack pack;
+    pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")},
+        {"data/minecraft/loot_table/blocks/barrel.json", R"({"type":"minecraft:block","pools":[{"rolls":1,
+            "entries":[{"type":"minecraft:item","name":"minecraft:stick"}]}]})"},
+        {"data/minecraft/loot_table/blocks/chest.json", R"({"type":"minecraft:block","pools":[{"rolls":1,
+            "entries":[{"type":"minecraft:item","name":"minecraft:diamond","functions":[{"function":"minecraft:copy_components",
+            "source":"block_entity","include":["minecraft:custom_name"]}]}]},
+            {"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:emerald"}]}]})"}};
+    pack.save();
+    releases(pack, [](const VersionBundle& b, const server::ServerData& data) {
+        Scene scene(b, data.game);
+        constexpr BlockPos pos{2, 32, 2};
+        auto state = scene.step({place(pos, blocks::barrel(Direction::up)), insert(pos, 3, items::apple, 2)});
+        for (auto& [at, be] : state.level(DimensionId::overworld).block_entities)
+            if (at == pos) be.components = named(items::barrel, 1, "Store", 0, b.protocol).components;
+        scene.open(state);
+        state = scene.step({PlayerBreak{alex, pos, true}});
+        require(dropped(state, items::stick) == ItemStack{items::stick, 1} && !count_items(state, items::barrel) &&
+                count_items(state, items::apple) == 2, "only the table's stick and the loose apples");
+        state = scene.step({place(pos, blocks::chest(Direction::north))});
+        const auto patch = named(items::chest, 1, "Store", 0, b.protocol).components;
+        for (auto& [at, be] : state.level(DimensionId::overworld).block_entities)
+            if (at == pos) be.components = patch;
+        scene.open(state);
+        state = scene.step({PlayerBreak{alex, pos, true}});
+        require(dropped(state, items::diamond).components == patch && dropped(state, items::emerald) == ItemStack{items::emerald, 1},
+                "only the diamond asks for the chest's name");
+    });
 }
 
 CIRCUIT_TEST("event loot copies selected components before removal and keeps container slots separate") {
@@ -190,6 +288,65 @@ WorldDump kill_group(const VersionBundle& b, std::shared_ptr<const GameData> gam
     auto result = scene.step({kill});
     require(of_kind(scene.strict->trace(), TraceKind::command_kill).size() == kinds.size(), "all selected deaths ran");
     return result;
+}
+
+CIRCUIT_TEST("event loot shares pending pack rolls with standalone animal and monster pools") {
+    DensityPack pack;
+    const std::string root = "data/minecraft/loot_table/entities/";
+    pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")},
+        {root + "cow.json", R"({"random_sequence":"minecraft:entities/pig","pools":[{"rolls":1,"entries":[
+            {"type":"item","name":"diamond","functions":[{"function":"set_count","count":{"min":1,"max":8}}]}]}]})"},
+        {root + "skeleton.json", R"({"random_sequence":"minecraft:entities/zombie","pools":[{"rolls":1,"entries":[
+            {"type":"item","name":"apple","functions":[{"function":"set_count","count":{"min":1,"max":8}}]}]}]})"}};
+    pack.save();
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto data = server::load_server_data(b, {{}, {pack.root}}).value();
+        using enum EntityKind;
+        const auto result = kill_group(b, data.game, {cow, pig, cow, zombie, skeleton, zombie});
+        const auto& streams = result.overworld().sequences;
+        const auto& beef = *data.game->reward_tables.at("minecraft:entities/cow");
+        auto pigs = RandomSequence::create(seed, beef.sequence_hash(), {});
+        unsigned diamonds = 1 + pigs.next_int(8);
+        const unsigned pork = 1 + pigs.next_int(3);
+        diamonds += 1 + pigs.next_int(8);
+        require(count_items(result, items::diamond) == diamonds && count_items(result, items::porkchop) == pork &&
+                std::ranges::find(streams, std::pair{beef.sequence(), pigs}) != streams.end(), "cow, pig, cow");
+        const auto& bones = *data.game->reward_tables.at("minecraft:entities/skeleton");
+        auto zombies = RandomSequence::create(seed, bones.sequence_hash(), {});
+        unsigned flesh = zombies.next_int(3);
+        const unsigned apples = 1 + zombies.next_int(8);
+        flesh += zombies.next_int(3);
+        require(count_items(result, items::rotten_flesh) == flesh && count_items(result, items::apple) == apples &&
+                streams.size() == 2 && std::ranges::find(streams, std::pair{bones.sequence(), zombies}) != streams.end(),
+                "zombie, skeleton, zombie");
+    }
+}
+
+CIRCUIT_TEST("event loot awards no experience for a credited kitten with a loaded cat table") {
+    DensityPack pack;
+    pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")}};
+    pack.save();
+    releases(pack, [](const VersionBundle& b, const server::ServerData& data) {
+        const auto kill = [&](std::shared_ptr<const GameData> game) {
+            Scene scene(b, game);
+            auto state = scene.step({SetGameRule{"doMobLoot", 1}});
+            auto& cat = species::put(state, EntityKind::cat, {2.5, 32., 2.5}, 4411, true);
+            cat.mob().edit_cat().profile.age = -100;
+            cat.mob().player_credit = 20;
+            StoredPlacement order{};
+            order.return_only = true;
+            order.actors.push_back({cat.id, cat.uuid.high, cat.uuid.low, DimensionId::overworld});
+            scene.open(state);
+            auto result = scene.step({order});
+            require(of_kind(scene.strict->trace(), TraceKind::command_kill).size() == 1, "kitten killed");
+            return result;
+        };
+        const auto loaded = kill(data.game);
+        const auto standalone = kill({});
+        require(loaded.overworld().entities == standalone.overworld().entities && loaded.overworld().entities.size() == 1 &&
+                loaded.overworld().sequences.empty(), "no orbs, stacks or cat sequence");
+    });
 }
 
 CIRCUIT_TEST("event loot keeps the recorded creature pools and follows nested and shared pack tables") {

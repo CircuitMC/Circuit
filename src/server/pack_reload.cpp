@@ -176,9 +176,9 @@ storage::Status rebind_packs(gameplay::WorldDump& state, const ServerData& activ
                 player.known_crafting.push_back(static_cast<std::uint32_t>(i));
     }
     if (const auto* tag = next.packs->tag("function", "minecraft:load"); tag && !tag->empty()) {
-        const auto before = state.schedule.entries().size();
-        if (state.time > INT64_MAX || !state.schedule.add({static_cast<std::int64_t>(state.time), true, "minecraft:load"}, true) ||
-            before == state.schedule.entries().size()) return std::unexpected("No room to run the load functions.");
+        // A load already due at this time will resolve against the new stack.
+        if (state.time > INT64_MAX || !state.schedule.add({static_cast<std::int64_t>(state.time), true, "minecraft:load"}, true))
+            return std::unexpected("No room to run the load functions.");
     }
     return {};
 }

@@ -172,13 +172,11 @@ struct CreatureDrops {
 [[nodiscard]] CreatureDrops fish_drops(const Entity&, RandomSequence, bool credited, bool smelt = false);
 [[nodiscard]] CreatureDrops zombie_drops(const Entity&, RandomSequence, bool credited,
                                       const contracts::ItemStack& tipped = {}, int looting = 0, bool smelt = false, const GameData* data = nullptr);
-[[nodiscard]] std::optional<CreatureDrops> preview_creature_drops(RuleContext&, const Entity&, bool credited,
-                                                              const RandomSequence* previous = nullptr,
-                                                              bool archer = false);
+[[nodiscard]] std::optional<CreatureDrops> preview_creature_drops(RuleContext&, const Entity&, bool credited);
 [[nodiscard]] std::optional<CreatureDrops> preview_weapon_drops(RuleContext&, const Entity&, bool credited,
-                                                              const RandomSequence* previous, bool archer,
+                                                              mob_loot::Cursors* cursors, bool archer,
                                                               const contracts::ItemStack* weapon, bool direct,
-                                                              mob_loot::Cursors* cursors = nullptr, bool returned_fireball = false);
+                                                              bool returned_fireball = false);
 // A death can charge sculk even when no item or experience roll ran.
 void finish_creature_death(RuleContext&, const Entity&, contracts::Vec3 feet, const CreatureDrops*);
 } // namespace circuit::gameplay::detail

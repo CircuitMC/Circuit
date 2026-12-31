@@ -49,8 +49,9 @@
 
 namespace circuit::server {
 namespace {
-void bind_block_rewards(gameplay::GameData& game, LootCompilation& loot, std::string_view release) {
+void bind_block_rewards(gameplay::GameData& game, LootCompilation& loot, const data::DataPacks& packs, std::string_view release) {
     namespace registry = gameplay::registry;
+    const auto* tables = packs.resources("loot_table");
     // Use one program for the entire table, including any referenced tables.
     // Keep the original diagnostic if the general compiler cannot resolve it.
     std::erase_if(loot.refusals_by_block, [&](const auto& row) {
@@ -58,9 +59,10 @@ void bind_block_rewards(gameplay::GameData& game, LootCompilation& loot, std::st
         if (reason != "function minecraft:copy_components" && reason != "entry minecraft:loot_table") return false;
         std::string name(registry::game_name(id));
         if (name == "beehive" || name == "bee_nest" || name == "decorated_pot") return false;
-        auto it = game.reward_tables.find("minecraft:blocks/" + name);
-        if (const auto wall = name.find("wall_"); it == game.reward_tables.end() && wall != std::string::npos)
-            it = game.reward_tables.find("minecraft:blocks/" + name.erase(wall, 5));
+        // An explicit wall table still owns the block if compilation failed.
+        if (const auto wall = name.find("wall_"); wall != std::string::npos && tables && !tables->contains("minecraft:blocks/" + name))
+            name.erase(wall, 5);
+        const auto it = game.reward_tables.find("minecraft:blocks/" + name);
         if (it == game.reward_tables.end()) return false;
         const auto& program = it->second;
         auto& table = game.block_loot[id];
@@ -1469,7 +1471,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             }
             if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {
                 compile_reward_tables(*game, *packs, *tables, *codec, component_context(bundle, out.registries));
-                bind_block_rewards(*game, out.loot, bundle.schema.content_release);
+                bind_block_rewards(*game, out.loot, *packs, bundle.schema.content_release);
             }
         }
         const auto blocks_of = [&](std::string_view tag) {

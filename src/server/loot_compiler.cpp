@@ -28,8 +28,8 @@ std::string with_namespace(std::string_view id) {
 class Compiler {
 public:
     Compiler(const data::DataPacks& packs, const protocol::ContentTables& tables, const std::vector<RegistryEntries>& registries,
-             std::string_view release)
-        : packs_(packs), tables_(tables), registries_(registries), release_(release) {}
+             std::string_view release, bool live)
+        : packs_(packs), tables_(tables), registries_(registries), release_(release), live_(live) {}
 
     // The table of `block` ("minecraft:stone").
     loot::Table table(const Json& j, std::string block) {
@@ -48,6 +48,28 @@ public:
                 for (int i = 0; i < 8; ++i) t.sequence_hash[half] = t.sequence_hash[half] << 8 | digest[half * 8 + i];
         }
         return t;
+    }
+
+    static void bonus(loot::Function& fn, std::string_view formula, const Json* parameters) {
+        const auto parameter = [&](std::string_view key) {
+            const auto* v = parameters ? parameters->find(key) : nullptr;
+            if (!v || v->kind() != Json::Kind::number) refuse(std::format("apply_bonus without {}", key));
+            // Drawn below bonusMultiplier * level + 1, so it cannot be negative.
+            if (v->as_number() < 0) refuse(std::format("negative {}", key));
+            return bounded(v->as_number(), key);
+        };
+        if (formula == "minecraft:ore_drops") {
+            fn.kind = loot::Function::Kind::ore_bonus;
+        } else if (formula == "minecraft:uniform_bonus_count") {
+            fn.kind = loot::Function::Kind::uniform_bonus;
+            fn.multiplier = std::lround(parameter("bonusMultiplier"));
+        } else if (formula == "minecraft:binomial_with_bonus_count") {
+            fn.kind = loot::Function::Kind::binomial_bonus;
+            fn.extra = std::lround(parameter("extra"));
+            fn.probability = parameter("probability");
+        } else {
+            refuse(std::format("apply_bonus {}", formula));
+        }
     }
 
 private:
@@ -328,6 +350,15 @@ private:
         for (const auto& f : array(j, "functions")) {
             const auto* kind = f.string("function");
             if (!kind) refuse("function without a kind");
+            // Older histories copy keepsakes in block_drops. Live tables
+            // apply even a short include list to the selected stack only.
+            if (!live_ && *kind == "minecraft:copy_components" && !f.find("conditions")) {
+                const auto* source = f.string("source");
+                static constexpr std::array<std::string_view, 3> kept{"minecraft:custom_name", "minecraft:profile", "minecraft:note_block_sound"};
+                if (source && *source == "block_entity" && f.find("include") && std::ranges::all_of(array(f, "include"), [](const Json& name) {
+                        return name.kind() == Json::Kind::string && std::ranges::find(kept, std::string_view(name.as_string())) != kept.end();
+                    })) continue;
+            }
             loot::Function fn;
             fn.conditions = conditions(f);
             if (*kind == "minecraft:set_count") {
@@ -351,26 +382,7 @@ private:
                 const auto* formula = f.string("formula");
                 const auto* name = f.string("enchantment");
                 if (!formula || !name) refuse("apply_bonus without a formula");
-                const auto* parameters = f.find("parameters");
-                const auto parameter = [&](std::string_view key) {
-                    const auto* v = parameters ? parameters->find(key) : nullptr;
-                    if (!v || v->kind() != Json::Kind::number) refuse(std::format("apply_bonus without {}", key));
-                    // Drawn below bonusMultiplier * level + 1, so it cannot be negative.
-                    if (v->as_number() < 0) refuse(std::format("negative {}", key));
-                    return bounded(v->as_number(), key);
-                };
-                if (*formula == "minecraft:ore_drops") {
-                    fn.kind = loot::Function::Kind::ore_bonus;
-                } else if (*formula == "minecraft:uniform_bonus_count") {
-                    fn.kind = loot::Function::Kind::uniform_bonus;
-                    fn.multiplier = std::lround(parameter("bonusMultiplier"));
-                } else if (*formula == "minecraft:binomial_with_bonus_count") {
-                    fn.kind = loot::Function::Kind::binomial_bonus;
-                    fn.extra = std::lround(parameter("extra"));
-                    fn.probability = parameter("probability");
-                } else {
-                    refuse(std::format("apply_bonus {}", *formula));
-                }
+                bonus(fn, *formula, f.find("parameters"));
                 fn.enchantment = enchantment(*name);
             } else {
                 refuse(std::format("function {}", *kind));
@@ -384,9 +396,20 @@ private:
     const protocol::ContentTables& tables_;
     const std::vector<RegistryEntries>& registries_;
     std::string_view release_;
+    bool live_;
     std::string block_;
 };
 } // namespace
+
+std::optional<loot::Function> block_bonus(std::string_view formula, const Json* parameters) {
+    loot::Function fn;
+    try {
+        Compiler::bonus(fn, formula, parameters);
+        return fn;
+    } catch (const Refused&) {
+        return {};
+    }
+}
 
 LootCompilation compile_block_loot(const data::DataPacks& packs, const contracts::VersionBundle& bundle,
                                    const std::vector<RegistryEntries>& registries) {
@@ -396,10 +419,11 @@ LootCompilation compile_block_loot(const data::DataPacks& packs, const contracts
     const auto* content = protocol::ContentTables::for_protocol(bundle.protocol);
     if (!content) return out;
     const auto release = bundle.schema.content_release;
-    Compiler compiler(packs, *content, registries, release);
+    const bool live = bundle.rules && bundle.rules->id == contracts::portal_rules;
+    Compiler compiler(packs, *content, registries, release, live);
     for (std::uint32_t b = 0; b < registry::block_count(); ++b) {
         // Older histories only consulted these three modeled blocks' tables.
-        if ((!bundle.rules || bundle.rules->id != contracts::portal_rules) && gameplay::modeled_block(b) &&
+        if (!live && gameplay::modeled_block(b) &&
             registry::game_name(b) != "wheat" && registry::game_name(b) != "ender_chest"
             && registry::game_name(b) != "chiseled_bookshelf")
             continue;

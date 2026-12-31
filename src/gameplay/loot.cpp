@@ -110,7 +110,6 @@ bool test(const Condition& c, Draw& d) {
 }
 
 // Functions of a pack can multiply a count, and rolls repeat it.
-constexpr long max_count = 1L << 20;
 constexpr std::size_t max_stacks = 4096;
 
 void apply(const std::vector<Function>& fs, long& count, Draw& d) {
@@ -134,23 +133,13 @@ void apply(const std::vector<Function>& fs, long& count, Draw& d) {
                 count = kept;
             }
             break;
-        case Function::Kind::ore_bonus: {
-            // Fortune multiplies by 1 + max(0, an int below level + 2, less 1)
-            // (minecraft.wiki "Loot table"); nothing is drawn at level 0.
-            const long level = d.enchantment(f.enchantment);
-            if (level > 0) count *= std::max(0, d.next_int(static_cast<int>(level + 2)) - 1) + 1;
-            break;
-        }
+        case Function::Kind::ore_bonus:
         case Function::Kind::uniform_bonus:
-            // Drawn at level 0 too (loot_many).
-            count += d.next_int(static_cast<int>(f.multiplier * d.enchantment(f.enchantment) + 1));
-            break;
         case Function::Kind::binomial_bonus:
-            for (long i = 0, n = d.enchantment(f.enchantment) + f.extra; i < n; ++i)
-                if (d.next_float() < static_cast<float>(f.probability)) ++count;
+            count = f.bonus(count, d.enchantment(f.enchantment), d);
             break;
         }
-        count = std::clamp(count, -max_count, max_count);
+        count = std::clamp(count, -Function::max_count, Function::max_count);
     }
 }
 
@@ -164,6 +153,7 @@ std::optional<std::vector<contracts::ItemStack>> drops(const Table& table, const
         env.tool = &ctx.tool;
         env.luck = ctx.luck;
         env.block_drop = true;
+        env.by_entity = ctx.by_entity;
         env.explosion_radius = ctx.explosion_radius;
         RewardRandom rng;
         if (ctx.random) rng.named = *ctx.random;

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "reward_program.hpp"
 #include "item_argument.hpp"
+#include "loot_compiler.hpp"
 #include "nbt_path.hpp"
 #include "storage_edit.hpp"
 #include <circuit/gameplay/item_ids.hpp>
@@ -287,10 +288,20 @@ Modifier Compiler::copy(const Json& node, std::string_view kind, int depth) {
     }
     if (kind == "apply_bonus") {
         fields(node, {"function", "conditions", "enchantment", "formula", "parameters"});
-        (void)key(field(node, "enchantment"));
-        (void)key(field(node, "formula"));
-        // Block tables with a tool have their own program (loot.hpp).
-        return [](Draw& d, Draft&) { require(!d.context.tool); };
+        const auto name = key(field(node, "enchantment"));
+        auto bonus = block_bonus(key(field(node, "formula")), node.find("parameters"));
+        require(bonus.has_value());
+        bonus->enchantment = context.id_of ? context.id_of("enchantment", name).value_or(UINT32_MAX) : UINT32_MAX;
+        return [fn = std::move(*bonus)](Draw& d, Draft& s) {
+            // A command without a tool leaves the stack alone. An empty
+            // hand on a block still takes the level-zero draws.
+            if (!d.context.tool) return;
+            require(d.context.block_drop);
+            const auto& tool = *d.context.tool;
+            const long level = tool.empty() || !d.data.enchantment_level ? 0 :
+                std::clamp(d.data.enchantment_level(tool, fn.enchantment), 0L, 255L);
+            s.count = static_cast<int>(std::clamp(fn.bonus(s.count, level, d), -fn.max_count, fn.max_count));
+        };
     }
     unsupported("function minecraft:" + std::string(kind));
 }
