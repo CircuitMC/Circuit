@@ -1,11 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "dispenser_fixture.hpp"
+#include "../../src/gameplay/dust.hpp"
 
 namespace {
 using namespace circuit::test;
 using namespace circuit::gameplay::blocks;
 constexpr auto surface = DimensionId::overworld;
 constexpr auto games = {"java-1.21.4", "java-1.21.8"};
+
+CIRCUIT_TEST("ordinary dust keeps hash bucket order and insertion order on ties") {
+    namespace rules = circuit::gameplay::detail;
+    for (int x : {-29999998, -65536, -1, 0, 65535, 29999998})
+        for (int y : {-64, -1, 0, 319})
+            for (int z = -32; z <= 32; ++z) {
+                const BlockPos pos{x, y, z};
+                std::vector<BlockPos> around{pos};
+                for (auto d : all_directions) around.push_back(pos.relative(d));
+                require(std::ranges::equal(rules::dust::power_order(pos), rules::hash_order(around, around.size())),
+                        "same seven positions in order");
+            }
+}
 
 struct Line : dispenser::Rack {
     explicit Line(const char* game) : Rack(game, surface) {
