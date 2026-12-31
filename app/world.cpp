@@ -896,6 +896,7 @@ void World::report_checks() {
 
 void World::finish_check() {
     finish_save();
+    if (writer_) require(writer_->settle_log());
     if (directory_) directory_->finish_check();
     report_checks();
 }
@@ -1732,10 +1733,10 @@ storage::Status World::install_packs(Config settings, std::shared_ptr<const serv
                                      const PreparePacks& prepare) {
     if (prepared_ || stopped_ || pending_commands() || deferred_ || lifecycle_ != runtime::ChunkLifecycle::live)
         return std::unexpected("Data packs can only change between completed ticks.");
-    // A running save holds the old data. Its check must not meet the new one,
-    // and the pack list may only change beside a finished generation. A save
-    // that failed ends the server; it is not an answer to the reload.
-    if (next != loaded_) finish_save();
+    // A check can start another check of a newer save. Drain both under
+    // the old packs before changing the checker. Even an unchanged reload
+    // must see a save or log failure before preparing a client reply.
+    finish_check();
     try {
         if (next == loaded_) return prepare ? prepare(next) : storage::Status{};
         // Validate against the tick that actually finished, even if other

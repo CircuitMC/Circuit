@@ -219,6 +219,40 @@ CIRCUIT_TEST("unsupported pack functions and conditions fail reload with a Circu
     }
 }
 
+CIRCUIT_TEST("pack reload finishes a later save under the old packs before preparing clients") {
+    using app::World;
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Packs files;
+        const auto config = files.config(version);
+        World world(config, World::Open::play);
+        world.advance();
+        const auto original = world.loaded_data();
+        auto stale = world.prepare_reload(server::pack_names(config.packs));
+        auto change = world.prepare_reload({"file/base"});
+        world.advance();
+        const auto cut = world.engine().time();
+        world.request_save(world.next_ticket(), {true, true, true});
+        const auto before = world.engine().dump();
+        const auto status = change.get()(world.next_ticket(), [&](auto) -> storage::Status {
+            require(world.loaded_data() == original && world.checked() && world.checked()->trusted &&
+                    world.checked()->tick == cut, "the intervening save was checked with its own packs");
+            throw std::runtime_error("client preparation failed");
+        });
+        require(!status && status.error() == "client preparation failed" && world.loaded_data() == original &&
+                world.engine().dump() == before, "a client exception leaves the latest tick intact");
+        world.reload({"file/base"}, world.next_ticket()).value();
+        const auto installed = world.loaded_data();
+        const auto after = world.engine().dump();
+        bool prepared = false;
+        const auto refused = stale.get()(world.next_ticket(), [&](auto) -> storage::Status {
+            prepared = true;
+            return {};
+        });
+        require(!refused && !prepared && installed != original && world.loaded_data() == installed &&
+                world.engine().dump() == after, "an older result cannot reinstall its selection");
+    }
+}
+
 CIRCUIT_TEST("pack reload keeps one due load across two installs and discards an unapplied selection on stop") {
     using app::World;
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
