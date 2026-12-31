@@ -150,5 +150,18 @@ CIRCUIT_TEST("chest close during movement returns the cursor only for the curren
         require(h.engine->player(player)->cursor.count == 21, "personal inventory accepts the next click");
     }
 }
+
+CIRCUIT_TEST("forced chest closure publishes a simultaneous item pickup in the player menu") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        open_chest(h);
+        h.tick({SpawnItem{{.5, .2, .5}, {}, {items::stone, 3}}});
+        inventory_frames(h);
+        h.tick({place(chest, blocks::air())});
+        require(h.engine->player(player)->slots[36].count == 15, "the drop joined the hotbar stack");
+        require(inventory_frames(h) == std::vector<Bytes>{h.wire.close_screen(1),
+                    h.wire.container_slot(0, 2, 36, {h.item(items::stone), 15})}, "publish the pickup after closing");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

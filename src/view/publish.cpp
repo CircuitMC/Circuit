@@ -1015,7 +1015,8 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
         if (!c.window && inventory.merchant.read().open())
             open_merchant(players_.at(id), c, inventory, engine, out);
         if (c.window) sync_window(players_.at(id), c, inventory, engine, out);
-        else if (!c.resync) {
+        // A forced close leaves this turn's player slots for menu zero.
+        if (!c.window && !c.resync) {
             // Large stacks held back by an earlier turn. A later value replaces them.
             auto held = std::exchange(c.postponed, {});
             // Each changed crafting input advances the result state id,
