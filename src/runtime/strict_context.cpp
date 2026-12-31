@@ -351,6 +351,13 @@ std::vector<EntityId> StrictWorld::entities_in_cells(BlockPos low, BlockPos high
                 if (lv.store.generation({x, z}))
                     if (const auto* data = lv.store.payload({x, z}))
                         for (const auto& e : data->entities) collect(*e);
+    } else if (lv.loaded.size() < lv.by_id.size()) {
+        // Population censuses cover the entire level. Include border
+        // columns, but avoid probing the owner of every suspended entity.
+        for (const auto& [pos, levels] : lv.loaded)
+            if (pos.x >= from.x && pos.x <= to.x && pos.z >= from.z && pos.z <= to.z)
+                if (const auto* data = lv.store.payload(pos))
+                    for (const auto& e : data->entities) collect(*e);
     } else {
         for (const auto& [id, e] : lv.by_id)
             if (lv.store.generation(owner(*e))) collect(*e);
