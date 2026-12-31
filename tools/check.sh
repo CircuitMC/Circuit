@@ -38,7 +38,8 @@ while (($#)); do
 done
 
 if [[ -z $gate ]]; then
-    unset CIRCUIT_TEST_FILTER CIRCUIT_TEST_SHARD CIRCUIT_TEST_LIST CIRCUIT_LOSSES_OUT
+    unset CIRCUIT_TEST_FILTER CIRCUIT_TEST_SHARD CIRCUIT_TEST_LIST CIRCUIT_LOSSES_OUT CIRCUIT_BEHAVIOR
+    export CIRCUIT_SAVED_TICKS=1
     export XMAKE_GLOBALDIR="${XMAKE_GLOBALDIR:-$PWD/.xmake-global}"
     xmake f -m debug -y
     xmake build -y --all

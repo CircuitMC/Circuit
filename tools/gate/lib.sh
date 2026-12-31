@@ -201,7 +201,8 @@ gate_shards_of() {
 gate_launch() {
     local tree=$1 mode=$2 bin=$3 program=$4 log=$5 jars=$6 shard=$7
     local command=() arguments=() start rc child
-    local environment=(-u CIRCUIT_TEST_FILTER -u CIRCUIT_TEST_SHARD -u CIRCUIT_TEST_LIST -u CIRCUIT_TEST_TIMES -u CIRCUIT_LOSSES_OUT)
+    local environment=(-u CIRCUIT_TEST_FILTER -u CIRCUIT_TEST_SHARD -u CIRCUIT_TEST_LIST -u CIRCUIT_TEST_TIMES
+                       -u CIRCUIT_LOSSES_OUT -u CIRCUIT_BEHAVIOR CIRCUIT_SAVED_TICKS=1)
     case $program in
         evidence_tests) arguments=("$tree/tests/fixtures") ;;
     esac

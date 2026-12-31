@@ -16,6 +16,7 @@ cat >"$bin/probe_tests" <<'EOF'
 #!/usr/bin/env bash
 set -eu
 if [[ -n ${CIRCUIT_LOSSES_OUT:-} ]]; then exit 3; fi
+if [[ ${CIRCUIT_SAVED_TICKS:-1} != 1 || -n ${CIRCUIT_BEHAVIOR:-} ]]; then exit 4; fi
 # Like Suite::finish(), filter and shard before listing or executing.
 # "message passed" also catches a gate accepting a name as a completion line.
 names=()
@@ -85,6 +86,7 @@ expect() {
 }
 
 expect pass whole 1
+CIRCUIT_SAVED_TICKS=0 CIRCUIT_BEHAVIOR=none expect pass inherited-diagnostics 1
 CIRCUIT_LOSSES_OUT=$work expect pass inherited-loss-output 1
 CIRCUIT_TEST_FILTER=me expect pass inherited-filter 1
 CIRCUIT_TEST_SHARD=1/2 expect pass inherited-shard 1
