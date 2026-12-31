@@ -335,15 +335,17 @@ private:
         if (in.ok()) line.operation = std::move(op);
     }
 
-    // Every registry state the predicate accepts. Block entity data is not
-    // part of a state and is refused.
-    void block_filter(StateFilter& out) {
+    // Resolve states at parse time. Only the live world can inspect contents.
+    void block_filter(StateFilter& out, bool fill = false) {
         if (!in.ok()) return;
         const auto start = in.cursor();
         const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
         const auto pattern = tables ? read_block(in, *tables, packs, true) : std::nullopt;
         if (!pattern) return;
-        if (pattern->data) return in.refuse("Block data is not supported in this filter.");
+        if (pattern->data) {
+            if (!fill) return in.refuse("Block data is not supported in this filter.");
+            line.filter_data = *pattern->data;
+        }
         std::vector<std::uint32_t> states;
         for (const auto& id : pattern->blocks) {
             const auto block = registry_states().find(id);
@@ -481,7 +483,7 @@ private:
                     modern() ? in.literal({"outline", "hollow", "destroy", "strict"}) : in.literal({"outline", "hollow", "destroy"});
                 if (word == 4 && in.more()) {
                     op.filtered = true;
-                    block_filter(op.filter);
+                    block_filter(op.filter, true);
                     // 1.21.8 lets a mode follow the filter.
                     word = modern() && in.more() ? in.literal({"outline", "hollow", "destroy", "strict"}) : 3;
                     op.strict = in.ok() && word == 3 && in.cursor() && in.text().substr(0, in.cursor()).ends_with(" strict");

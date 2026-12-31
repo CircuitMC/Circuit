@@ -2206,6 +2206,7 @@ struct Invocation {
     const Invocation* parent{};
     bool needs_value{};
     std::optional<Branch> branch{};
+    bool placements_only{};
 };
 
 struct Frame {
@@ -4611,6 +4612,15 @@ struct Plan {
             Invocation scope{{}, condition ? 0 : caller.stores,
                              !condition && caller.forwarding ? caller.invocation : nullptr,
                              aggregate && caller.stores != 0};
+            // A straight-line body of live placements has no deferred
+            // writes. Each placement and the final return see the changes
+            // made by the preceding one.
+            scope.placements_only = source.live && caller.invocation == root_invocation && !condition &&
+                !program.tag && !body.macro && std::ranges::all_of(body.steps, [](const Step& step) {
+                    const auto* op = std::get_if<std::shared_ptr<const OperationLine>>(&step.action);
+                    return op && (*op)->placement && (step.modifiers.empty() ||
+                        (step.modifiers.size() == 1 && std::holds_alternative<ReturnRun>(step.modifiers.front())));
+                });
             Frame frame = caller;
             frame.stores = 0;
             frame.forwarding = false;
@@ -5614,6 +5624,50 @@ struct Plan {
         return {};
     }
 
+    // A replayed fill carries a state mask. Narrow it on the world thread,
+    // immediately before the fill runs. If two cells of the very same state
+    // disagree, no such mask exists. Never let that broaden a replacement.
+    std::expected<void, std::string> filter_contents(FillBlocks& op, const Tag& pattern, const Frame& frame) {
+        if (!source.live) {
+            if (source.item_error) source.item_error->live = true;
+            return std::unexpected("A fill with block data needs the running world.");
+        }
+        if (frame.invocation != root_invocation || !report.placements.empty() || !source.read_block)
+            return std::unexpected("Block data needs a single live fill.");
+        const auto a = op.first, b = op.last;
+        if (!within_border(a) || !within_border(b) || !source.bundle.shape(frame.level).contains_y(a.y) ||
+            !source.bundle.shape(frame.level).contains_y(b.y))
+            return std::unexpected("The fill crosses the world limits.");
+        const auto volume = (std::int64_t{1} + std::abs(a.x - b.x)) * (1 + std::abs(a.y - b.y)) * (1 + std::abs(a.z - b.z));
+        if (std::cmp_greater(volume, max_source_modifiers - area_work))
+            return std::unexpected("Block comparison work limit exceeded.");
+        area_work += static_cast<std::size_t>(volume);
+        std::map<std::uint32_t, bool> accepted;
+        for (int y = std::min(a.y, b.y); y <= std::max(a.y, b.y); ++y)
+            for (int z = std::min(a.z, b.z); z <= std::max(a.z, b.z); ++z)
+                for (int x = std::min(a.x, b.x); x <= std::max(a.x, b.x); ++x) {
+                    const BlockPos pos{x, y, z};
+                    const auto state = source.engine.block(frame.level, pos);
+                    if (!state || state->is_unloaded()) return std::unexpected("The fill needs loaded blocks.");
+                    const auto id = gameplay::registry_equivalent(*state);
+                    if (!id || !op.filter.contains(*id)) continue;
+                    const auto box = source.engine.block_entity(frame.level, pos);
+                    if (!box) return std::unexpected("Block contents are unavailable.");
+                    const auto root = *box ? source.read_block(**box, *state, pos, {}) :
+                        implicit_block_data(*state, pos, source.bundle.protocol == 772);
+                    if (!root && (*box || !gameplay::registry::block_entity_type(*id).empty()))
+                        return std::unexpected("Block contents are unavailable.");
+                    const bool hit = root && nbt_path::matches(*root, pattern);
+                    const auto [it, fresh] = accepted.try_emplace(*id, hit);
+                    if (!fresh && it->second != hit)
+                        return std::unexpected("Cannot filter different contents of the same state.");
+                }
+        std::vector<std::uint32_t> states;
+        for (const auto& [id, hit] : accepted) if (hit) states.push_back(id);
+        op.filter = *StateFilter::of(states);
+        return {};
+    }
+
     std::expected<void, std::string> operation_action(const OperationLine& line, const Frame& frame, bool top, bool fork) {
         if (!authorized_actor() || !source.allow_operations) return std::unexpected("An authorized world operation source is required.");
         std::vector<std::vector<EntityTarget>> groups;
@@ -5697,6 +5751,10 @@ struct Plan {
         } else if (auto* fill = std::get_if<FillBlocks>(&op)) {
             if (!operation_corner(line.positions.front(), frame, fill->first) || !operation_corner(line.positions.back(), frame, fill->last))
                 return std::unexpected("The placement needs a settled source.");
+            if (line.filter_data) {
+                if (fork) return std::unexpected("A fill with block data cannot fork.");
+                if (auto ok = filter_contents(*fill, *line.filter_data, frame); !ok) return ok;
+            }
         } else if (auto* biome = std::get_if<FillBiome>(&op)) {
             if (!operation_corner(line.positions[0], frame, biome->first) || !operation_corner(line.positions[1], frame, biome->last))
                 return std::unexpected("The biome region needs a settled source.");
@@ -5724,7 +5782,8 @@ struct Plan {
             return std::unexpected("This command needs the running world.");
         }
         // The lines before it are not in the world yet.
-        if (frame.invocation != root_invocation) return std::unexpected("Generation needs the live level.");
+        if (frame.invocation != root_invocation && !frame.invocation->placements_only)
+            return std::unexpected("Generation needs the live level.");
         auto at = block_of(origin(frame));
         if (!line.positions.empty() && !operation_corner(line.positions.front(), frame, at))
             return std::unexpected("The placement needs a settled source.");

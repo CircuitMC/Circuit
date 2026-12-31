@@ -752,7 +752,7 @@ $ lab/function:lab/go.mcfunction "place feature lab:block 9 -60 9\nreturn run pl
 = 1 0
 < {translate:"commands.reload.success"}
 . 3
-- function lab:go
+> function lab:go
 = 1 1
 < {translate:"commands.function.scheduled.single",with:["lab:go"]}
 < {translate:"commands.function.result",with:[{"":"lab:go"},{"":1}]}
