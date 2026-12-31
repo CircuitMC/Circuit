@@ -171,7 +171,7 @@ CIRCUIT_TEST("placed items keep names and custom data beside live block records 
             const auto* box = block_entity_at(placed, target);
             require(box && box->bound_inventory() && box->components == stack.components, item);
             if (box->sign) require(box->sign->front.lines[0] == "a", "sign stays editable");
-            const auto seen = circuit::view::block_data_source(*box, target, tables, wire);
+            const auto seen = circuit::view::block_data_source(*box, state_at(placed, target), target, tables, wire);
             require(seen.has_value(), "can inspect the placed block");
             check(*seen);
             check(reload_block(world, options, stack.components));

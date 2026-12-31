@@ -167,7 +167,7 @@ CIRCUIT_TEST("placed items keep a jukebox container separate from its record thr
         require(box && box->jukebox_ticks && box->slots.front().empty() && box->components == patch,
                 "the container is an item component, not a playable record");
         const server::Wire wire(bundle.protocol, data.components);
-        const auto seen = view::block_data_source(*box, target, *protocol::ContentTables::for_protocol(bundle.protocol), wire);
+        const auto seen = view::block_data_source(*box, state_at(state, target), target, *protocol::ContentTables::for_protocol(bundle.protocol), wire);
         require(seen && !seen->find("RecordItem") && seen->find("components") &&
                 seen->find("components")->find("minecraft:container"), "inspect the unplayed disc");
 
