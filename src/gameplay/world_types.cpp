@@ -1342,6 +1342,7 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
         return "game rules: set only in the second";
     }
     if (a.day_time != b.day_time) return std::format("day time {} != {}", a.day_time, b.day_time);
+    if (a.darkness != b.darkness) return "darkness of the last tick";
     if (a.spawn_monsters != b.spawn_monsters) return "monster spawning";
     if (a.traders != b.traders) return "wandering trader schedule";
     if (a.schedule != b.schedule) return "scheduled functions";
@@ -1665,6 +1666,7 @@ std::uint64_t digest(const WorldDump& d) {
         h.add(0x7472616465727301ULL);
         h.add(t.delay); h.add(t.chance); h.add(t.interval); h.add(t.last.high); h.add(t.last.low);
     }
+    if (d.darkness) { h.add(0x6461726b6e657373ULL); h.add(*d.darkness); }
     if (d.insomnia_delay) { h.add(0x696e736f6d6e6961ULL); h.add(d.insomnia_delay); }
     if (const auto& s = d.siege; s != SiegeState{}) {
         h.add(0x7369656765ULL); h.add(s.spot); h.add(s.left); h.add(s.delay); h.add(std::to_underlying(s.stage));

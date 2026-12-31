@@ -2771,6 +2771,9 @@ struct WorldDump {
     // overworld has a daylight cycle. It advances by one each tick after the
     // commands while doDaylightCycle is on.
     std::int64_t day_time{};
+    // How dark the last tick made the sky, if the day time, the weather and
+    // the rules do not say so: a block or function changed them after that.
+    std::optional<std::uint8_t> darkness{};
     // The world's difficulty (contracts::SetDifficulty), peaceful until set.
     std::uint8_t difficulty{};
     // A journalled host option. Never inferred from imported block data.

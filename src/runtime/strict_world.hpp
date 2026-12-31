@@ -500,6 +500,7 @@ private:
     gameplay::CommandStore command_store;
     contracts::editor::TemplateLibrary structure_library;
     std::uint8_t darken{};
+    [[nodiscard]] std::uint8_t settled_darkness() const;
     std::array<std::unique_ptr<StrictLevel>, contracts::dimension_count> levels;
     mutable std::array<std::unique_ptr<StartLight>, contracts::dimension_count> lights;
     gameplay::TicketSet tickets;

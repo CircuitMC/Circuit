@@ -844,8 +844,8 @@ void Oracle::restore(const WorldDump& state) {
     if (!valid_weather(state.weather)) bad("weather");
     weather_ = state.weather;
     sequence_settings_ = state.sequence_settings;
-    // As the last tick computed it, from the day time before it advanced.
-    sky_darken_ = sky_darken(weather_, day_time_ - (game_rule_value(bundle_, game_rules_, "doDaylightCycle") != 0 ? 1 : 0));
+    if (state.darkness && (!extended_players || *state.darkness > 11)) bad("darkness");
+    sky_darken_ = state.darkness.value_or(usual_darkness());
     std::optional<DimensionId> previous;
     std::set<EntityId> entity_ids; // over all levels, present or returning
     for (const auto& l : state.levels) {
@@ -2289,6 +2289,12 @@ void Oracle::run_block_entities(DimensionId level) {
     }
 }
 
+// As a tick computes it, from the day time before it advances. Commands of
+// blocks and functions run after that and can change what it follows from.
+std::uint8_t Oracle::usual_darkness() const {
+    return sky_darken(weather_, day_time_ - (game_rule_value(bundle_, game_rules_, "doDaylightCycle") != 0 ? 1 : 0));
+}
+
 WorldDump Oracle::dump() const {
     WorldDump d;
     d.time = time_;
@@ -2301,6 +2307,7 @@ WorldDump Oracle::dump() const {
     d.command_storage = StorageSnapshot(command_store_.image());
     d.templates = templates_;
     d.day_time = day_time_;
+    if (sky_darken_ != usual_darkness()) d.darkness = sky_darken_;
     d.difficulty = difficulty_;
     d.command_blocks = command_blocks_;
     d.forced_modes = forced_modes_;

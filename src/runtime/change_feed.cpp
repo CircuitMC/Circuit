@@ -50,6 +50,7 @@ bool detail::world_changed(const gameplay::WorldDump& before, const gameplay::Wo
         || before.insomnia_delay != after.insomnia_delay
         || before.patrol_delay != after.patrol_delay
         || before.siege != after.siege
+        || before.darkness != after.darkness
         || before.raids != after.raids
         || before.spawn_water_ambient != after.spawn_water_ambient
         || before.end_fight != after.end_fight

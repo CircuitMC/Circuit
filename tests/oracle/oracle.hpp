@@ -262,6 +262,7 @@ private:
     bool spawn_water_ambient_{};
     std::optional<gameplay::EndFight> end_fight_;
     gameplay::Weather weather_;
+    [[nodiscard]] std::uint8_t usual_darkness() const;
     std::uint8_t sky_darken_{}; // as the overworld's last tick computed it
     struct Batch {
         explicit Batch(gameplay::Rng rng) : weather(rng) {}
