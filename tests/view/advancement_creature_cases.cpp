@@ -103,6 +103,22 @@ CIRCUIT_TEST("feeding and giving tell the young from the grown, and what the pla
     });
 }
 
+CIRCUIT_TEST("recorded interactions with a boat match both age predicates") {
+    const Probes probes({
+        {"adult", {"player_interacted_with_entity", R"({"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_baby":false}}}]})"}},
+        {"baby", {"player_interacted_with_entity", R"({"entity":[{"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_baby":true}}}]})"}},
+    });
+    for (auto version : versions) {
+        auto t = Trial::open(version, probes);
+        if (!t) continue;
+        Play p{std::move(*t)};
+        p.t.run("summon oak_boat 2.5 0 2.5");
+        p.t.h->tick({contracts::PlayerBoat{player, p.find(EntityKind::boat).id, contracts::PlayerBoat::Action::board}});
+        p.t.ticks(2);
+        require(p.t.has("adult") && p.t.has("baby"), "board an empty boat");
+    }
+}
+
 CIRCUIT_TEST("a boat tells of the goat that sat in it first") {
     const auto board = [](const std::string& first, bool tells) {
         each([&](Play& p) {
@@ -178,6 +194,35 @@ CIRCUIT_TEST("a captain is told by the exact banner on its head") {
         require(!kill("pillager", "armor.head", banner("cross", named)), "with another layer");
         require(!kill("pillager", "weapon.offhand", banner("rhombus", named)), "in the hand");
         require(!kill("zombie", "armor.head", banner("rhombus", named)), "on a zombie");
+    });
+}
+
+CIRCUIT_TEST("recorded pots fire twice per shift-clicked result and once on the cursor") {
+    each([](Play& p) {
+        p.t.run("setblock 0 0 2 crafting_table");
+        p.t.use(0, 0, 2);
+        constexpr BlockPos table{0, 0, 2};
+        constexpr std::array parts{"angler_pottery_sherd", "archer_pottery_sherd", "arms_up_pottery_sherd", "blade_pottery_sherd"};
+        const auto click = [&](std::int16_t slot, std::uint8_t mode = 0) {
+            p.t.h->tick({contracts::ContainerClick{player, table, slot, 0, mode, false, {}, {}}});
+        };
+        for (const auto sets : {1, 2, 3, 0}) {
+            const auto count = static_cast<std::uint8_t>(sets ? sets : 1);
+            for (std::size_t i = 0; i < parts.size(); ++i) {
+                const auto item = items::by_name("minecraft:" + std::string(parts[i])).value();
+                p.t.h->tick({SetPlayerSlot{player, static_cast<std::uint8_t>(hotbar_first + i), {item, count}}});
+                click(static_cast<std::int16_t>(37 + i));
+                click(static_cast<std::int16_t>(2 + 2 * i));
+            }
+            click(0, sets ? 1 : 0);
+            int credits = 0;
+            for (const auto& fact : p.t.h->engine->criteria()) if (fact.trigger == "minecraft:recipe_crafted") {
+                require(fact.player == player && fact.id == "minecraft:decorated_pot" && fact.ingredients.size() == 4,
+                        "the same player, recipe and four ingredients");
+                ++credits;
+            }
+            require(credits == (sets ? 2 * sets : 1), std::format("craft events for {} pots", count));
+        }
     });
 }
 

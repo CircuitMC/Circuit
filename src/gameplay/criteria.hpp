@@ -21,8 +21,8 @@ void name(Criterion&, const Entity&);
 [[nodiscard]] std::optional<std::pair<contracts::PlayerKey, bool>> seat(const Entity&);
 // Adds the parents of a young animal, an egg or a pregnancy.
 void parents(Criterion&, const Entity& parent, const Entity& partner);
-// An arrow's victims, with those of the same flight that it killed before.
-[[nodiscard]] std::vector<Criterion::Actor> shot_down(RuleContext&, const Entity& arrow, Criterion::Actor last, contracts::EntityId);
+// Victims of earlier hits on the same flight.
+[[nodiscard]] std::vector<Criterion::Actor> shot_down(RuleContext&, const PlayerArrow&);
 
 // A player's item lost durability. `after` is what is left in its place:
 // nothing, or another item, when it broke.
