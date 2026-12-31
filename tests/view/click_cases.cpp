@@ -679,9 +679,11 @@ void set_blocks(const char* release) {
     std::string report;
     for (const auto& [scene, cells] : scenery)
         for (std::uint16_t i = 0; i < gameplay::registry::block_count(); ++i) {
+            // The two creaking hearts have one command name and different default states.
+            const std::string name(gameplay::registry::game_name(i));
+            if (gameplay::registry::find_block(release, name) != i) continue;
+            if (name.ends_with("air") || name == "moving_piston" || name == "daylight_detector" || !tables.block_id("minecraft:" + name)) continue;
             const auto& block = gameplay::registry::block(i);
-            const std::string name(block.name);
-            if (name.ends_with("air") || name == "moving_piston" || name == "daylight_detector" || (name == "creaking_heart" && h.bundle.protocol == 769) || !tables.block_id("minecraft:" + name)) continue;
             if (const auto* only = std::getenv("CIRCUIT_CLICK"); only && !(name + " " + scene).contains(only)) continue;
             yard.calm();
             std::vector<CommandBody> clear;
