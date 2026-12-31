@@ -414,12 +414,14 @@ LootCompilation compile_block_loot(const data::DataPacks& packs, const contracts
         const auto json = Json::parse(it->second);
         if (!json) {
             ++out.refused["invalid JSON"];
+            out.refusals_by_block.emplace(b, "invalid JSON");
             continue;
         }
         try {
             out.tables.emplace(b, compiler.table(*json, "minecraft:" + name));
         } catch (const Refused& r) {
             ++out.refused[r.reason];
+            out.refusals_by_block.emplace(b, r.reason);
         }
     }
     return out;
