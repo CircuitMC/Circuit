@@ -13,7 +13,6 @@ from probekit.stage import FLOOR, Stage
 def run(context):
     server = context.server
     stage = Stage(context, "alice")
-    revive = lambda: stage.players["alice"].send("client_command", actionId=0)
 
     def reset(time=3000, wide=16, deep=16):
         stage.setup("?kill @e[type=!player]", "gamemode creative alice", f"tp alice 100.5 {FLOOR} -30.5")
@@ -147,7 +146,6 @@ def run(context):
         log = [anger(one)]
         stage.setup("kill alice")
         server.step(5)
-        revive()
         server.step(5)
         log.append(anger(one))
         stage.setup("gamemode survival alice", f"tp alice 16.5 {FLOOR} 8.5", "effect give alice resistance infinite 4 true")
