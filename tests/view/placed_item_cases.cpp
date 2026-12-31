@@ -60,6 +60,24 @@ std::filesystem::path save_block(const column_fixture::Directory& dir, const Ver
     return path;
 }
 
+CIRCUIT_TEST("placed items merge the offhand lodestone result into the selected hotbar stack first") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        PlacementTrial trial(bundle);
+        trial.step({place(floor_cell, registry_block("lodestone")), SetPlayerSlot{builder, hotbar_first, {items::compass, 1}}, put});
+        const auto tracked = trial.strict->dump().players.front().slots[hotbar_first];
+        require(!tracked.components.empty(), "one linked compass");
+        auto use = put;
+        use.slot = offhand_slot;
+        trial.step({PlayerResume{builder, 1}, SetPlayerSlot{builder, hotbar_first + 1, tracked},
+                    SetPlayerSlot{builder, offhand_slot, {items::compass, 2}}, use});
+        const auto slots = trial.strict->dump().players.front().slots;
+        require(slots[hotbar_first] == tracked && slots[hotbar_first + 1].same_kind(tracked) &&
+                slots[hotbar_first + 1].count == 2 && slots[offhand_slot] == ItemStack{items::compass, 1},
+                "selected slot 37 has priority over slot 36");
+    }
+}
+
 CIRCUIT_TEST("placed items let a lodestone replace an explicit tracker removal with a valid tracker") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
