@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "path_search.hpp"
+#include "recent_paths.hpp"
 #include <algorithm>
 #include <cmath>
 #include <utility>
@@ -363,7 +364,9 @@ BlockPos path_anchor(contracts::Vec3 feet, std::uint8_t wide) noexcept {
 }
 
 Way find_way(RuleContext& ctx, const PathBody& body, BlockPos start, BlockPos goal) {
-    return search(WorldCells{ctx}, body, start, goal);
+    thread_local RecentPaths<PathBody, PathCell, Way> recent;
+    return recent.find(ctx, body, start, goal, WorldCells{ctx},
+                       [&](auto read) { return search(read, body, start, goal); });
 }
 
 Way find_way(const PathCells& cells, const PathBody& body, BlockPos start, BlockPos goal) {
