@@ -126,6 +126,25 @@ CIRCUIT_TEST("a player who died in a hardcore world returns as a spectator") {
         }
 }
 
+CIRCUIT_TEST("creative flight on respawn follows the new body's mode") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) for (const bool hardcore : {false, true}) {
+        Hard h(version, hardcore);
+        h.tick({PlayerMode{player, 3}});
+        h.tick({PlayerMode{player, 1}});
+        require(h.engine->player(player)->profile.flying, "flight retained on leaving spectator mode");
+        h.tick({PlayerHurt{player, 100, static_cast<std::uint8_t>(Harm::kill)}});
+        h.skip();
+        h.send(h.play("client_command").varint(0));
+        h.tick();
+        const auto inv = h.engine->player(player).value();
+        require(!inv.avatar->living.dead && inv.avatar->game_mode == (hardcore ? 3 : 1) &&
+                inv.valid_profile() && inv.profile.flying == !hardcore, "only creative stores the flight flag");
+        const auto abilities = h.packets("player_abilities");
+        require(!abilities.empty() && abilities.back() == h.wire.player_abilities(hardcore ? 7 : 0x0f, .05f, .1f),
+                "spectator has implicit flight and creative keeps the stored ability");
+    }
+}
+
 CIRCUIT_TEST("a full queue only delays the rule that follows a hardcore life") {
     for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
         Hard h(version, true);

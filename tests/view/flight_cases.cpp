@@ -27,6 +27,31 @@ void expires(Host& h) {
             "disconnect on the 81st tick of unsupported hovering");
 }
 
+CIRCUIT_TEST("flight at login uses the saved creative ability for both the packet and glide requests") {
+    for (const auto version : versions) for (const bool flying : {false, true}) {
+        WorldDump saved;
+        saved.entity_namespace = ns;
+        saved.next_entity_id = 1;
+        auto& inv = saved.players.emplace_back();
+        inv.player = player;
+        inv.avatar.emplace().position = spawn;
+        inv.avatar->game_mode = 1;
+        inv.profile.flying = flying;
+        Host h(version, portal_rules, &saved, 0, false, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick();
+        require(h.selected({h.packet("player_abilities")}) ==
+                std::vector<Bytes>{h.wire.player_abilities(flying ? 0x0f : 0x0d, .05f, .1f)}, "saved abilities on login");
+        h.input(h.play("player_command").varint(h.sessions.find(h.id)->number)
+                .varint(h.bundle.protocol == 769 ? 8 : 6).varint(0).take());
+        h.sessions.process(h.network, h.out, *h.engine);
+        const auto glide = std::ranges::any_of(h.queue.drain(), [](const auto& input) {
+            return contracts::holds_alternative<PlayerGlide>(input.body);
+        });
+        require(glide == !flying, "the session agrees with the flag it sent");
+    }
+}
+
 CIRCUIT_TEST("flight command relocation precedes the first void health loss") {
     for (const auto version : versions) {
         FlightHost h(version, true);

@@ -384,6 +384,8 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
             auto& profile = resumed.profile;
             profile.enter();
             profile.entered_nether.reset();
+            // Hardcore can change the mode without a PlayerMode command.
+            if (fresh.game_mode != 1) profile.flying = false;
             if (prior.living.dead) profile.contact = {};
             if (prior.living.dead && !ctx.game_rule("keepInventory") && prior.game_mode != 3) {
                 profile.score = 0;

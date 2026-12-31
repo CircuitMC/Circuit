@@ -478,6 +478,9 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         if (saved) {
             auto& a = AvatarView::of(client.avatar);
             a.returning = true;
+            // A forced switch from spectator to creative also retains flight.
+            a.flying = bundle_.rules->id == portal_rules && mode == 1 &&
+                       (inventory->profile.flying || saved->game_mode == 3);
             if (auto past = known_attributes_.extract(*uuid)) a.known = std::move(past.mapped());
             p.held = saved->held;
             p.yaw = std::fmod(saved->yaw, 360.0f);
@@ -549,7 +552,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
             out.send(peer, basic && !current_roster(other) ? basic : joined);
     };
     if (synchronize) {
-        out.send(id, wire_.player_abilities(ability_flags(mode), 0.05f, 0.1f));
+        out.send(id, wire_.player_abilities(ability_flags(mode, client.avatar && client.avatar->flying), 0.05f, 0.1f));
         out.send(id, wire_.set_held_slot(p.held));
         // The listener may have negotiated the original tags before a reload.
         if (packs_changed_ && request.registry_layout == net::RegistryLayout::standard)
