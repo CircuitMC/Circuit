@@ -286,7 +286,7 @@ A checkpoint can be readable and still hold a state that the engine does not acc
 
 ### Input that cannot be executed
 
-The server logs an input before executing it. If the simulation throws an exception inside a tick, no later tick can run in that process. The log ends with the input. The server prints a `FAULT` line with the tick, the unit of work that was running and the error, closes the world and starts itself again. Players have to reconnect. After three such restarts within 10 minutes the server stays down. A server without a world directory and one that is already stopping do not restart.
+The server logs an input before executing it. If the simulation throws an exception inside a tick, no later tick can run in that process. The log ends with the input. The server prints a `FAULT` line with the tick, the unit of work that was running and the error, closes the world and starts itself again. Players have to reconnect. Console commands that were read but not yet carried out follow after the restart. After three such restarts within 10 minutes the server stays down. A server without a world directory and one that is already stopping do not restart.
 
 The next start, automatic or not, withdraws the input if all of these hold:
 - it is the last record of the log;

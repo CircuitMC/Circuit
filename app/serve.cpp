@@ -26,7 +26,7 @@
 
 namespace circuit::app {
 
-void serve(const Config& config, bool read_console, PropertiesFile* properties) {
+void serve(const Config& config, bool read_console, PropertiesFile* properties, std::string console_input) {
     using namespace std::chrono;
     using view::Sessions;
     const auto& bundle = config.bundle();
@@ -196,12 +196,14 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     };
     // A fault while the server stops ends the program: nobody asked it to run on.
     bool stopping = false;
+    Console console(read_console ? STDIN_FILENO : -1, std::move(console_input));
     const auto simulate = [&](auto&& run) {
         try {
             return run();
         } catch (const std::exception&) {
             if (!world.fault()) throw;
-            throw SimulationFault(*world.fault(), config.contain_faults && !config.world.empty() && !stopping && !server.stop_requested());
+            throw SimulationFault(*world.fault(), config.contain_faults && !config.world.empty() && !stopping && !server.stop_requested(),
+                                  console.unread());
         }
     };
     const auto advance = [&] {
@@ -230,7 +232,6 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         world.save(sessions.next_ticket(), World::SavePoint::checkpoint, sessions.forced_chunk_saves());
         save_names();
     };
-    Console console(read_console ? STDIN_FILENO : -1);
     TickControl control;
     using Notice = Sessions::TickNotice;
     const auto notify = [&](Notice notice) {
@@ -408,16 +409,15 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
         }
         return true;
     };
-    std::optional<ConsoleCommand> deferred;
     const auto poll_console = [&] {
         // A short batch of controls can replace or cancel a request before
         // the first step. Keep a single nonblocking read and cap work even
         // with a regular file as input. Save and stop retain their own turns.
         for (int i = 0; i < 16; ++i) {
-            const auto command = deferred ? std::exchange(deferred, std::nullopt) : console.next(i == 0);
+            const auto command = console.next(i == 0);
             if (!command) break;
             if (i && !command->clock()) {
-                deferred = command;
+                console.defer(*command);
                 break;
             }
             if (!handle(*command)) return false;

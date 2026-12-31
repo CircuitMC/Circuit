@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "console.hpp"
+#include <algorithm>
 #include "../src/server/access_command.hpp"
 #include <cerrno>
 #include <charconv>
@@ -67,9 +68,9 @@ ConsoleCommand duration(ConsoleCommand::Kind kind, std::string_view text) {
 } // namespace
 
 std::optional<ConsoleCommand> Console::finish_line() {
+    last_ = std::exchange(line_, {});
     if (std::exchange(overlong_, false)) return ConsoleCommand::too_long;
-    auto text = std::exchange(line_, {});
-    return parse(text);
+    return parse(last_);
 }
 
 std::optional<ConsoleCommand> Console::parse(std::string_view rest) {
@@ -112,8 +113,24 @@ std::optional<ConsoleCommand> Console::parse(std::string_view rest) {
     return ConsoleCommand::invalid;
 }
 
+std::string Console::unread() const {
+    auto text = deferred_ ? last_ + '\n' : std::string();
+    // The rest of a line that is too long must not become a command.
+    text += overlong_ ? std::string(bytes_.size() + 1, '?') : line_;
+    text.append(bytes_.data() + pos_, end_ - pos_);
+    text += inherited_;
+    std::ranges::replace(text, '\0', '\1');
+    return text;
+}
+
 std::optional<ConsoleCommand> Console::next(bool allow_read) {
+    if (deferred_) return std::exchange(deferred_, std::nullopt);
     if (input_ < 0) return {};
+    if (pos_ == end_ && !inherited_.empty()) {
+        pos_ = 0;
+        end_ = inherited_.copy(bytes_.data(), bytes_.size());
+        inherited_.erase(0, end_);
+    }
     if (pos_ == end_) {
         if (!allow_read) return {};
         pollfd fd{input_, POLLIN, 0};

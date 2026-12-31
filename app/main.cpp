@@ -39,6 +39,7 @@ constexpr auto usage =
     "         --properties <server.properties> (an official file, with --serve; --config and options replace its values)\n"
     "Use --config <file> for server, Anvil and data commands. Anvil requires the matching world version.\n";
 
+constexpr auto console_variable = "CIRCUIT_CONSOLE_INPUT";
 int run(int argc, char** argv) {
     std::string command, anvil, file, official;
     std::vector<std::pair<std::string, std::string>> settings;
@@ -148,7 +149,12 @@ int run(int argc, char** argv) {
         std::cout << *report;
         return 0;
     }
-    if (command == "--serve") serve(config, console, properties ? &*properties : nullptr);
+    if (command == "--serve") {
+        std::string unread;
+        if (const auto* saved = std::getenv(console_variable)) unread = saved;
+        ::unsetenv(console_variable);
+        serve(config, console, properties ? &*properties : nullptr, std::move(unread));
+    }
     else if (command == "--import-anvil") {
         const auto report = import_from(config, *load_world_data(config), anvil, substitute, activate_spawners, activate_mobs, local_player);
         if (report.experiment) std::cout << "Imported built-in pack " << report.experiment->name << '\n';
@@ -168,8 +174,9 @@ int run(int argc, char** argv) {
 
 // Replaces this program with a fresh one after a fault inside a tick. The
 // start repairs the world. The times of earlier restarts travel in the
-// environment, so that a fault that comes back at once ends the server.
-int restart_after_fault(char** argv) {
+// environment, so that a fault that comes back at once ends the server. So
+// does the console input that this program has read but not carried out.
+int restart_after_fault(char** argv, const std::string& console) {
     constexpr auto variable = "CIRCUIT_FAULT_RESTARTS";
     constexpr std::size_t most = 3;
     constexpr std::int64_t window = 600;
@@ -189,7 +196,7 @@ int restart_after_fault(char** argv) {
     for (const auto at : times) text += std::to_string(at) + ' ';
     std::cerr << "FAULT restart " << times.size() << " of " << most << std::endl;
     std::cout.flush();
-    if (::setenv(variable, text.c_str(), 1) == 0) ::execv("/proc/self/exe", argv);
+    if (::setenv(variable, text.c_str(), 1) == 0 && ::setenv(console_variable, console.c_str(), 1) == 0) ::execv("/proc/self/exe", argv);
     std::cerr << "circuit-server: cannot restart: " << std::strerror(errno) << '\n';
     return 1;
 }
@@ -202,7 +209,7 @@ int main(int argc, char** argv) {
     } catch (const circuit::app::SimulationFault& e) {
         // Everything of the failed run is closed here.
         std::cerr << "FAULT " << e.what() << '\n';
-        return e.restart ? circuit::app::restart_after_fault(argv) : 1;
+        return e.restart ? circuit::app::restart_after_fault(argv, e.console) : 1;
     } catch (const std::exception& e) {
         std::cerr << "circuit-server: " << e.what() << '\n';
         return 1;
