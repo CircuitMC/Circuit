@@ -505,9 +505,19 @@ CommandSource::LiveAnswer live_placement(BlockSource& source, const OperationLin
         one.palettes = {{op.state}};
         one.cells = {{.data = 1}};
         one.data = {saved_form(*line.contents)};
-        if (!state || !host || !host->contents(*state, one.data.front()))
+        const auto contents = state && host ? host->contents(*state, one.data.front()) : std::nullopt;
+        if (!contents)
             return {false, protocol::nbt::colored_text("This block data is not supported here.", "red")};
         if (op.mode == FillBlocks::Mode::keep && !world.block(pos).is_air()) return refuse("commands.setblock.failed");
+        // Repeating the same chest placement fails. Compare the saved
+        // contents without the creation order or the players viewing it.
+        if (op.mode == FillBlocks::Mode::replace && !op.strict && state->is(gameplay::BlockType::chest) &&
+            world.block(pos) == *state) {
+            if (const auto* current = world.peek_block_entity(pos)) {
+                const auto before = host->save(*state, *current);
+                if (!before.empty() && before == host->save(*state, *contents)) return refuse("commands.setblock.failed");
+            }
+        }
         if (op.mode == FillBlocks::Mode::destroy) {
             StoredPlacement clear;
             clear.from = clear.to = pos;
