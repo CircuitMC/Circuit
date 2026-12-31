@@ -349,4 +349,28 @@ CIRCUIT_TEST("program commands read machine fields from the physical block entit
         }
     }
 }
+
+CIRCUIT_TEST("program commands remove filtered storage members and reset command memory fields") {
+    using circuit::protocol::nbt::Tag;
+    Pack pack;
+    pack.add("remove", "data merge storage p:test {a:[{n:1},{n:2},{n:1}],words:[I;3,2,1]}\n"
+                       "execute store result score value out run data remove storage p:test a[{n:1}]\n"
+                       "data remove storage p:test words[-1]");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        auto state = m.step({m.run("function p:remove")});
+        const auto root = document(state);
+        require(result(state) == 2 && root.find("a") && root.find("a")->items().size() == 1 &&
+                root.find("words") && *root.find("words") == Tag::int_array({3, 2}), "two matches and one signed index");
+        m.step({m.run("setblock 9 65 8 command_block{Command:'say old',SuccessCount:6}")});
+        require(impulse(m, "data remove block 9 65 8 Command").success, "remove an editable key");
+        const auto box = m.strict->block_entity(DimensionId::overworld, {9, 65, 8});
+        require(box && *box && (**box).program && (**box).program->command.empty() && (**box).program->success == 6,
+                "the independent success count survives");
+        m.step({place(cell, blocks::air())});
+        require(!impulse(m, "data remove block 9 65 8 id").success, "the block identity cannot be removed");
+        m.kept("filtered removals");
+    }
+}
 } // namespace
