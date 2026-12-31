@@ -2,8 +2,13 @@
 // Every block item of both versions put down by a player, saved, loaded and
 // broken again, under the newest rules on the runtime and the oracle.
 #include "../oracle/oracle_engine.hpp"
+#include "../storage/format_records.hpp"
 #include "../support/placement_scenes.hpp"
+#include "../../src/server/item_argument.hpp"
 #include "../../src/server/server_data.hpp"
+#include "../../src/server/wire.hpp"
+#include "../../src/storage/columns.hpp"
+#include "../../src/view/data_command.hpp"
 #include "column_fixture.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/runtime/strict.hpp>
@@ -19,6 +24,7 @@
 namespace {
 using namespace circuit::test;
 namespace anvil = circuit::server::anvil;
+namespace server = circuit::server;
 namespace runtime = circuit::runtime;
 namespace storage = circuit::storage;
 constexpr auto surface = DimensionId::overworld;
@@ -89,6 +95,9 @@ column_fixture::Tag reload_block(Pair& world, const runtime::EngineOptions& opti
     level.blocks.emplace_back(target, state_at(restored->state, target).raw());
     level.next_block_entity_order = box->order + 1;
     level.block_entities.emplace_back(target, *box);
+    const auto bytes = storage::detail::encode_column(level, storage::detail::player_format);
+    require(storage::detail::decode_column(bytes, {surface, chunk_of(target)}, storage::detail::player_format) ==
+            column_payload(level), "native column keeps the block and its components");
     column_fixture::Directory dir;
     const auto path = dir.root / "world";
     const auto out = anvil::export_world(column, bundle, path, {.expected_entity_namespace = space});
@@ -108,7 +117,7 @@ CIRCUIT_TEST("placed items apply chest facing and barrel openness without storin
         const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
         if (!jar) continue;
         runtime::EngineOptions options;
-        options.data = circuit::server::load_server_data(bundle, {jar, {}}).value().game;
+        options.data = server::load_server_data(bundle, {jar, {}}).value().game;
         const auto type = circuit::protocol::ComponentCodec::for_protocol(bundle.protocol)->type_id("block_state").value();
         for (const auto kind : {items::chest, items::barrel}) {
             Pair world{bundle, {}, {}, {}};
@@ -126,6 +135,99 @@ CIRCUIT_TEST("placed items apply chest facing and barrel openness without storin
             const auto broken = world.state();
             require(count_items(broken, kind) == 1 && broken.overworld().entities.front().saved_stack() == name,
                     "the dropped container has just its name");
+        }
+    }
+}
+
+CIRCUIT_TEST("placed items keep names and custom data beside live block records through both saves") {
+    using column_fixture::Tag;
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = server::load_server_data(bundle, {jar, {}}).value();
+        runtime::EngineOptions options;
+        options.data = data.game;
+        const server::Wire wire(bundle.protocol, data.components);
+        const auto& tables = *circuit::protocol::ContentTables::for_protocol(bundle.protocol);
+        // clicking_keepsakes: both fields are components, including the name.
+        const auto check = [](const Tag& root) {
+            const auto* fields = root.find("components");
+            const auto* name = fields ? fields->find("minecraft:custom_name") : nullptr;
+            const auto* custom = fields ? fields->find("minecraft:custom_data") : nullptr;
+            require(!root.find("CustomName") && name && *name == Tag::string("\"Hoard\"") &&
+                    custom && custom->find("a") && *custom->find("a") == Tag::int_(1) && fields->keys().size() == 2,
+                    "recorded custom_name and custom_data");
+        };
+        for (const auto kind : {"oak_sign", "conduit", "sculk_sensor", "calibrated_sculk_sensor",
+                                "beehive", "bee_nest", "suspicious_sand", "suspicious_gravel"}) {
+            Pair world{bundle, {}, {}, {}};
+            const auto item = std::string(kind) + R"([custom_name='"Hoard"',custom_data={a:1}])";
+            const auto stack = server::item_argument(item, tables, wire.components(), data.components).value().stack;
+            place_item(world, options, stack);
+            if (stack.item == items::oak_sign)
+                step(world, {PlayerSignUpdate{alice, target, true, {"a", "", "", ""}}});
+            const auto placed = world.state();
+            const auto* box = block_entity_at(placed, target);
+            require(box && box->bound_inventory() && box->components == stack.components, item);
+            if (box->sign) require(box->sign->front.lines[0] == "a", "sign stays editable");
+            const auto seen = circuit::view::block_data_source(*box, target, tables, wire);
+            require(seen.has_value(), "can inspect the placed block");
+            check(*seen);
+            check(reload_block(world, options, stack.components));
+            step(world, {SetPlayerSlot{alice, hotbar_first, {items::netherite_pickaxe, 1}}, PlayerBreak{alice, target, true}});
+            const auto broken = world.state();
+            require(state_at(broken, target).is_air() && !block_entity_at(broken, target), "the block and record are gone");
+            if (stack.item == items::suspicious_gravel || stack.item == items::calibrated_sculk_sensor) continue;
+            std::vector<ItemStack> drops;
+            for (const auto& entity : broken.overworld().entities)
+                if (entity.kind == EntityKind::item) drops.push_back(entity.saved_stack());
+            const bool plain = box->sign || box->conduit || stack.item == items::beehive;
+            require(plain ? drops == std::vector<ItemStack>{{stack.item, 1}} : drops.empty(), "ordinary mining of " + item);
+        }
+    }
+}
+
+CIRCUIT_TEST("placed items keep live hive residents separate from item components on a silk touch break") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = server::load_server_data(bundle, {jar, {}}).value();
+        runtime::EngineOptions options;
+        options.data = data.game;
+        const auto& tables = *circuit::protocol::ContentTables::for_protocol(bundle.protocol);
+        const auto& codec = *circuit::protocol::ComponentCodec::for_protocol(bundle.protocol);
+        const auto tool = server::item_argument(bundle.protocol == 772 ? "diamond_pickaxe[enchantments={silk_touch:1}]"
+            : "diamond_pickaxe[enchantments={levels:{silk_touch:1}}]", tables, codec, data.components).value().stack;
+        for (const auto kind : {items::beehive, items::bee_nest}) {
+            Pair world{bundle, {}, {}, {}};
+            apiary::Hive hive;
+            hive.bees.emplace_back().ticks = 5;
+            const auto patch = data.game->hive_components(hive, 5).value();
+            place_item(world, options, {kind, 1, 0, patch});
+            const auto row = reload_block(world, options, {});
+            require(row.find("bees") && row.find("bees")->items().size() == 1 &&
+                    (!row.find("components") || row.find("components")->keys().empty()), "one live list and no stale copy");
+            const auto before = world.state();
+            const auto* box = block_entity_at(before, target);
+            require(box && box->hive && box->hive->bees.size() == 1 && box->hive->bees.front().ticks > 5,
+                    "the bee's clock runs after a reload");
+            // kept_data: Silk Touch takes the current resident and honey level.
+            const auto current = data.game->hive_components(*box->hive, 5).value();
+            step(world, {SetPlayerSlot{alice, hotbar_first, tool}, PlayerBreak{alice, target, true}});
+            const auto broken = world.state();
+            require(broken.overworld().entities.size() == 1 &&
+                    broken.overworld().entities.front().saved_stack() == ItemStack{kind, 1, 0, current},
+                    "one hive item with the current clock and honey");
+
+            const auto name = named(kind, 1, "Hoard", 0, bundle.protocol).components;
+            const auto mixed = data.game->with_component_from(patch, name, "custom_name").value();
+            place_item(world, options, {kind, 1, 0, mixed});
+            const auto named_hive = reload_block(world, options, name);
+            require(named_hive.find("bees") && named_hive.find("bees")->items().size() == 1 &&
+                    named_hive.find("components") && named_hive.find("components")->find("minecraft:custom_name"),
+                    "the name belongs to the hive beside the live resident");
         }
     }
 }

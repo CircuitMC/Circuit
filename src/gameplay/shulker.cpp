@@ -104,10 +104,20 @@ std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemS
 // The placed state already carries the item's block_state (clicking_keepsakes).
 void keep_components(BlockEntity* be, const contracts::ComponentPatch& patch) {
     if (!be || !be->saved.empty()) return;
-    if (be->bound_inventory() && !be->jukebox_ticks && !be->campfire) return;
+    if (be->bound_inventory() && !be->jukebox_ticks && !be->campfire && !be->sign &&
+        !be->sensor && !be->conduit && !be->hive && !be->treasure) return;
+    // The hive's live occupants have their own clocks. Keeping the original
+    // bees component as well would save a second, stale list.
     const auto state_type = patch.protocol() == 769 ? 63 : 67;
+    const auto applied = [&](const auto& field) {
+        return field.type == state_type || (be->hive && field.type == state_type + 1);
+    };
+    if (std::ranges::none_of(patch.added(), applied)) {
+        be->components = patch;
+        return;
+    }
     std::vector<contracts::ComponentPatch::Added> added;
-    for (const auto& field : patch.added()) if (field.type != state_type) added.push_back(field);
+    std::ranges::remove_copy_if(patch.added(), std::back_inserter(added), applied);
     const auto removed = patch.removed();
     be->components = contracts::ComponentPatch::make(patch.protocol(), std::move(added), {removed.begin(), removed.end()}, patch.typed());
 }
