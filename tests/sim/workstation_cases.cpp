@@ -26,6 +26,8 @@ struct Workshop {
 
     Workshop(const char* version, std::string_view rules) : bundle(**BundleRegistry::select_for_replay(version, rules)) {
         auto data = std::make_shared<GameData>();
+        const recipes::Ingredient plank{{items::oak_planks}};
+        data->crafting.push_back({recipes::Recipe::Kind::shaped, "minecraft:stick", 1, 2, {plank, plank}, {items::stick, 4}});
         data->stonecutting.push_back({"test:slabs", {{items::stone}}, {items::stone_slab, 2}});
         data->repair_materials[items::iron_pickaxe] = {items::iron_ingot};
         data->repair_cost_of = [](const ComponentPatch&) { return 0; };
@@ -62,6 +64,25 @@ struct Workshop {
     }
     PlayerInventory state() const { return strict->player(maker).value(); }
 };
+
+CIRCUIT_TEST("throwing a crafting result credits one craft and drops the whole stack") {
+    using enum StatisticKind;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Workshop w(version, portal_rules);
+        const auto click = [](std::int16_t slot, std::uint8_t button, std::uint8_t mode) {
+            return ContainerClick{maker, bench, slot, button, mode, false, {3.5, 3, 2.5}, {}};
+        };
+        w.step({place(bench, registry_block("crafting_table")), SetPlayerSlot{maker, 36, {items::oak_planks, 2}},
+                click(37, 0, 0), click(2, 1, 0), click(5, 1, 0)});
+        require(w.state().table[0] == ItemStack{items::stick, 4}, "four sticks ready");
+        w.step({click(0, 0, 4)});
+        const auto inv = w.state();
+        require(inv.cursor.empty() && std::ranges::all_of(inv.table, &ItemStack::empty) &&
+                count_items(w.strict->dump(), items::stick) == 4, "one recipe consumed and four sticks on the ground");
+        require(inv.statistics.get(crafted, "minecraft:stick") == 1 && inv.statistics.get(dropped, "minecraft:stick") == 4 &&
+                inv.statistics.get(custom, "minecraft:drop") == 1, "recorded crafting and drop counters");
+    }
+}
 
 CIRCUIT_TEST("workstation feedback follows a take and excludes rejected inventory moves and legacy commands") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
