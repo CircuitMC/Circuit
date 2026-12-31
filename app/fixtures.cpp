@@ -182,8 +182,10 @@ int fixtures(int argc, char** argv, const runtime::EngineFactory& engine) {
             } else if (arg == "--game-version") game_version = value();
             else if (arg == "--vanilla-jar") packs.vanilla_jar = value();
             else if (arg == "--data-pack") packs.packs.emplace_back(value());
-            else if (arg == "--experiment") experiment = value();
-            else if (arg == "--rules") rules = value();
+            else if (arg == "--experiment") {
+                if (!experiment.empty()) throw std::invalid_argument("duplicate --experiment");
+                experiment = value();
+            } else if (arg == "--rules") rules = value();
             else if (arg == "--live-rules") rules = contracts::portal_rules;
             else if (arg == "--restart-every") {
                 const auto text = value();

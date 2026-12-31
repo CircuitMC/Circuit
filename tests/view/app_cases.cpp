@@ -351,6 +351,10 @@ CIRCUIT_TEST("server fixture commands reject ambiguous actions and invalid toler
         require(run({"fixture", "--diff-fixtures", path, path, "--tolerance", ok}) == 0, ok);
     require(run({"fixture", "--diff-fixtures", path, path, "--check-fixture", "missing"}) == 2, "mixed commands");
     require(run({"fixture", "--diff-fixtures", path, path, "--diff-fixtures", path, path}) == 2, "repeated command");
+    // A diff parses the selection without opening the jar.
+    for (const auto second : {"minecart_improvements", "redstone_experiments"})
+        require(run({"fixture", "--experiment", "minecart_improvements", "--vanilla-jar", "unused.jar",
+                     "--diff-fixtures", path, path, "--experiment", second}) == 2, "one experiment per invocation");
     require(run({"fixture", "--check-fixture", path, "--tolerance", "1"}) == 2, "unused tolerance");
     require(run({"fixture", "--check-fixture", path, "--output", path}) == 2, "unused output");
     require(run({"fixture", "--check-fixture", path, "--check-fixture", path}) == 0, "repeatable check");

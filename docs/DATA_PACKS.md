@@ -37,7 +37,7 @@ The report loads vanilla first, then the named experiment, then any external pac
 
 The experiment's file count covers its JSON resources. Its SHA-256 also covers `pack.mcmeta`, so even the two experiments with only a feature declaration have distinct fingerprints. The trade experiment adds enchantment providers and tags and overrides loot tables.
 
-A report is read-only. To select an experiment for a new world or an Anvil import, see [server settings](SERVER.md#built-in-experiments). The server requires an unmodified jar without external packs. The fixture commands do not accept this option.
+A report is read-only. To select an experiment for a new world or an Anvil import, see [server settings](SERVER.md#built-in-experiments). The server requires an unmodified jar without external packs. To check or record a fixture, use `--vanilla-jar` and a single `--experiment <name>` with the same selection as the recording.
 
 ## Loading
 
