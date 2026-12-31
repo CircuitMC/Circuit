@@ -10,6 +10,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <format>
+#include <fstream>
 #include <map>
 #include <optional>
 #include <fcntl.h>
@@ -74,11 +75,17 @@ CIRCUIT_TEST("a world of the official servers imports with a named list of losse
         }
         require(counted == read->report.unsupported, "every counted loss has a place");
         const auto golden = saved_world::directory(std::string(world) + ".losses.txt");
-        if (const char* out = std::getenv("CIRCUIT_LOSSES_OUT"); out && *out) {
-            saved_world::put(fs::path(out) / golden.filename(), std::as_bytes(std::span{lines}));
-            continue;
-        }
         const auto expected = saved_world::bytes(golden);
+        // A direct run can also export candidates. Never replace an existing
+        // file, even through a link to the recordings.
+        if (const char* out = std::getenv("CIRCUIT_LOSSES_OUT"); out && *out) {
+            fs::create_directories(out);
+            const auto file = fs::path(out) / golden.filename();
+            std::ofstream candidate(file, std::ios::binary | std::ios::noreplace);
+            candidate << lines;
+            candidate.close();
+            require(candidate.good(), "write a new candidate " + file.string());
+        }
         const std::string_view wanted{reinterpret_cast<const char*>(expected.data()), expected.size()};
         std::size_t at = 0;
         while (at < lines.size() && at < wanted.size() && lines[at] == wanted[at]) ++at;
