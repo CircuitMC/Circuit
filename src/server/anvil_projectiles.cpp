@@ -210,7 +210,8 @@ bool supported(const Entity& e, const VersionBundle& bundle, DimensionId level) 
     // Legacy saves lack the launch flag and impact history. A block
     // placed around an arrow makes it stick without a direct impact.
     // The official actor has no lists of targets already pierced.
-    if (!shot.has_origin || a.fire < 0 || (!a.in_ground && a.life) ||
+    // Rain can leave the 769 default Fire value on the live arrow.
+    if (!shot.has_origin || a.fire < (bundle.protocol == 769 ? -1 : 0) || (!a.in_ground && a.life) ||
         (a.in_ground && !a.life && shot.last_impact == gameplay::BlockState{}) ||
         !shot.pierced.empty() || !shot.pierced_players.empty()) return false;
     return e.supports_crossbow(bundle, 0);

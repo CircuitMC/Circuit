@@ -844,6 +844,33 @@ CIRCUIT_TEST("Anvil keeps bow and crossbow launch history through covering, deta
     }
 }
 
+CIRCUIT_TEST("Anvil accepts the negative fire counter of a rain-soaked arrow only on 1.21.4") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(version);
+        const auto& bundle = items.bundle;
+        auto state = range();
+        auto& arrow = bolt(state, items).arrow();
+        arrow.shot->launched = arrow.shot->left_owner = true;
+        arrow.fire = -1;
+        fixture::Directory dir;
+        const auto path = dir.root / "range";
+        const auto out = anvil::export_world(state, bundle, path, output);
+        if (bundle.protocol == 772) {
+            require(!out, "no negative arrow fire in the newer format");
+            continue;
+        }
+        require(out && out->entities == 1, out ? "one arrow" : out.error());
+        const auto root = saved(path);
+        require(field(field(root, "Entities").items().front(), "Fire") == Tag::short_(-1), "dry fire counter");
+        const auto read = anvil::import_world(path, bundle, {.entity_namespace = realm});
+        const auto copy = dir.root / "copy";
+        require(read && anvil::export_world(read->state, bundle, copy, output) && saved(copy) == root,
+                "the default fire value stays distinct from explicit zero on resave");
+        arrow.fire = -2;
+        require(!anvil::export_world(state, bundle, dir.root / "invalid", output), "no other negative counter");
+    }
+}
+
 CIRCUIT_TEST("Anvil keeps rejecting incomplete arrows, embedded arrows and crossbows with pierced targets") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const Items items(version);
