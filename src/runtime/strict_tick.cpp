@@ -87,7 +87,7 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
         throw std::invalid_argument("strict: unsupported command");
     failed = true;
     if (!pending) begin_tick(changes);
-    auto& [weather, ignitions, poses, hands, index, pearl_returns, cut_lines] = *pending;
+    auto& [weather, ignitions, poses, hands, index, pearl_returns, strays, cut_lines] = *pending;
     for (const auto& input : inputs) {
         enter(input.dimension);
         root(Phase::commands, index++);
@@ -131,8 +131,15 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
         } else if (const auto* move = contracts::get_if<contracts::PlayerTransport>(&body)) {
             if (!transport_player(*move, input.dimension)) result = std::unexpected(contracts::ErrorCode::not_usable);
         } else if (gameplay::avatar_input(body)) {
+            if (auto stray = gameplay::detail::boats::left_behind(*this, body, pearl_returns)) strays.push_back(std::move(*stray));
             const auto check = gameplay::detail::check_pearl_return(*this, body, header.next_entity_id);
             auto parked = gameplay::detail::boats::parking(*this, body);
+            if (const auto from = check ? gameplay::departure(*this, body) : std::nullopt) {
+                const auto to = dimension();
+                enter(*from);
+                gameplay::depart(*this, contracts::get<contracts::PlayerPresence>(body).player);
+                enter(to);
+            }
             const auto p = check ? gameplay::apply_avatar(*this, body, poses, hands) :
                                    contracts::Result<contracts::PlayerPresence>(std::unexpected(check.error()));
             if (!p) result = std::unexpected(p.error());
@@ -718,10 +725,6 @@ void StrictWorld::publish_party(Party party, float turned, std::vector<Presence>
             gameplay::detail::travel::enter_level(e, dimension());
             gameplay::detail::order_mob(lv.players, lv.section_occupants(), e, e.position, true);
         }
-        if (auto* list = lv.listed(e.kind)) list->insert(e.id);
-        if (e.kind == gameplay::EntityKind::boat) lv.boats[chunk_of(block_of(e.position))].insert(e.id);
-        if (gameplay::indexed_actor(e) && e.uuid != entity::Uuid{} && !lv.shooters.emplace(e.uuid, e.id).second)
-            throw std::logic_error("strict: duplicate shooter identity");
         const auto id = e.id;
         publish_traveller(std::move(member));
         if (rider) bind_vehicle(id, lead);
@@ -815,7 +818,7 @@ void StrictWorld::publish_traveller(std::unique_ptr<Entity> item) {
     const auto target = chunk_of(block_of(e.position));
     if (!lv.store.generation(target)) throw std::logic_error("strict: missing portal landing");
     if (!lv.by_id.emplace(e.id, &e).second) throw std::logic_error("strict: duplicate traveller");
-    if (e.kind == gameplay::EntityKind::ender_pearl) lv.pearls.insert(e.id);
+    if (const auto* taken = lv.enlist(e)) throw std::logic_error(std::string("strict: ") + taken);
     lv.store.entities(target).push_back(std::move(item));
     lv.update_activity(target);
     appearances.emplace(std::pair{dimension(), e.id}, e);
@@ -951,16 +954,18 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
     // Wait for the last command before allocating IDs. A join followed
     // by another disconnect keeps the flights in the player record.
     std::vector<std::pair<DimensionId, Entity>> returning;
+    const auto bring_back = [&](DimensionId host, std::vector<Entity> group) {
+        const auto column = chunk_of(block_of(group.front().position));
+        if (!gameplay::detail::boats::hold_root(tickets, column, host, header.time, bundle().limits))
+            throw std::overflow_error("strict: no ticket for returning boat");
+        level(host).tickets_changed = true;
+        for (auto& e : gameplay::detail::boats::resume_root(std::move(group), header.next_entity_id, bundle()))
+            returning.emplace_back(host, std::move(e));
+    };
+    for (auto& stray : pending->strays) bring_back(stray.host, std::move(stray.group));
     for (const auto& [owner, host] : pending->pearl_returns) {
         auto& account = player(owner);
-        if (!account.saved_boat.empty()) {
-            const auto column = chunk_of(block_of(account.saved_boat.front().position));
-            if (!gameplay::detail::boats::hold_root(tickets, column, host, header.time, bundle().limits))
-                throw std::overflow_error("strict: no ticket for returning boat");
-            level(host).tickets_changed = true;
-            for (auto& e : gameplay::detail::boats::resume_root(account, host, header.next_entity_id))
-                returning.emplace_back(host, std::move(e));
-        }
+        if (!account.saved_boat.empty()) bring_back(host, std::exchange(account.saved_boat, {}));
         auto& saved = account.pearls;
         for (const auto& p : saved) {
             if (header.next_entity_id == UINT64_MAX ||
@@ -982,15 +987,13 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
         for (auto& [host, e] : returning) {
             if (host != id) continue;
             active().last_active = header.time;
-            gameplay::detail::boats::recheck_root(*this, e);
+            gameplay::detail::boats::seat_returned(*this, e);
             if (e.is_vehicle()) {
                 for (const auto& seat : e.vehicle_ride().read().seats)
                     if (seat.creature.value) bind_vehicle(seat.creature, e.id);
             } else if (e.kind != gameplay::EntityKind::ender_pearl) {
                 auto& host_level = active();
                 gameplay::detail::order_mob(host_level.players, host_level.section_occupants(), e, e.position, true);
-                if (gameplay::indexed_actor(e) && !host_level.shooters.emplace(e.uuid, e.id).second)
-                    throw std::logic_error("strict: duplicate passenger shooter");
             }
             publish_traveller(std::make_unique<Entity>(std::move(e)));
         }

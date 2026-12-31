@@ -7,6 +7,7 @@
 #include "../server/access_command.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/protocol/nbt_text.hpp>
+#include <circuit/contracts/replay.hpp>
 #include <circuit/gameplay/campfire.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/gameplay/spawn_eggs.hpp>
@@ -661,6 +662,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             return;
         }
         if (edit.valid()) {
+            if (!reserve_payload(edit.command.size())) {
+                out.send(id, wire_.system_chat(protocol::nbt::colored_text("Command queue is full.", "red")));
+                return;
+            }
             Action action{id};
             if (!edit.command.empty()) action.command_edit = edit.command;
             admit(std::move(edit), std::move(action));
@@ -723,7 +728,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         // can still authorize submission while world ticks are frozen.
         if (client.avatar && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
             PlayerSignUpdate update{p.key(), block(text->pos), text->front, text->lines};
-            if (update.valid()) admit(std::move(update), {id});
+            if (update.valid() && reserve_payload(encoded_size(update, p.dimension))) admit(std::move(update), {id});
         }
         return;
     } else if (const auto* use = std::get_if<input::UseOn>(&intent)) {

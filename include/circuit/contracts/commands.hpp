@@ -2344,6 +2344,12 @@ public:
             if (!accept(id, entry.first, entry.second)) return false;
         return true;
     }
+    // Reads what has been admitted from `first` on, in the same order.
+    template<class Visit>
+    void visit_from(std::uint64_t first, Visit&& visit) const {
+        for (auto it = pending_.lower_bound(first); it != pending_.end(); ++it)
+            visit(it->first, it->second.first, it->second.second);
+    }
     std::vector<Command> drain() {
         std::vector<Command> out;
         out.reserve(pending_.size());

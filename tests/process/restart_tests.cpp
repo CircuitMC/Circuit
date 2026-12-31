@@ -407,6 +407,23 @@ CIRCUIT_TEST("a killed server comes back from the save before a damaged one") {
     }
 }
 
+// The first line runs the tick that fails, and the second one was read with it.
+CIRCUIT_TEST("a restart keeps the console input that was already read") {
+    for (const auto version : versions) {
+        const Temp directory;
+        Server server(directory, version, {});
+        (void)server.serving();
+        server.command("tick freeze");
+        (void)server.line("Ticking frozen");
+        server.fault("once");
+        server.command("tick step 1\nseed\nstop");
+        require(server.line("FAULT ").contains("injected"), "the report");
+        (void)server.serving();
+        (void)server.line("Seed: ");
+        require(server.exit_status() == 0 && server.log().contains("Stopped at tick"), "a clean stop:\n" + server.log());
+    }
+}
+
 extern "C" int __wrap_main(int argc, char** argv) {
     if (argc > 1 && std::string_view(argv[1]) == "--serve") return __real_main(argc, argv);
     std::signal(SIGPIPE, SIG_IGN);

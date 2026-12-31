@@ -1,0 +1,16 @@
+# Somebody who sits in a minecart uses a bed.
+version java-1.21.8
+seed 17
+every 1
+expect encode: invalid checkpoint players
+Alice join
+wait 2
+Alice op summon minecart 8.5 -60 9.5
+Alice op time set midnight
+Alice op setblock 10 -60 9 red_bed[part=head,facing=east]
+Alice op setblock 9 -60 9 red_bed[part=foot,facing=east]
+wait 1
+Alice touch minecart 0 0 0
+wait 2
+Alice useon 9 -60 9 1 0
+wait 5

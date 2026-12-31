@@ -182,6 +182,12 @@ public:
     [[nodiscard]] std::uint64_t next_ticket() const { return next_ticket_; }
     [[nodiscard]] bool save_forced_chunks() const { return save_forced_chunks_.front(); }
     [[nodiscard]] auto forced_chunk_saves() const { return save_forced_chunks_; }
+    // Under strain, connections and operators' controls of the clock are
+    // served as ever, and everything that would add to the tick is refused.
+    void strain(bool on) noexcept { strained_ = on; }
+    // Whether players left whose last commands found no room in the queue.
+    // Each further tick admits some of them.
+    [[nodiscard]] bool departures_wait() const noexcept { return !releases_.empty(); }
     [[nodiscard]] const Player* find(net::ConnId id) const;
 
     // Call after publish(), even during a freeze. A null result keeps
@@ -715,6 +721,7 @@ private:
     void count_chat(net::ConnId id);
     [[nodiscard]] bool chats_too_much(const Player& player) const;
     // Room for component or text payloads in the next tick's log record.
+    [[nodiscard]] bool payload_fits(std::size_t bytes, std::size_t copies = 1) const;
     [[nodiscard]] bool reserve_payload(std::size_t bytes, std::size_t copies = 1);
     // The fields and the structure file of an edit, as the log holds them.
     [[nodiscard]] bool reserve_edit(const contracts::EditEditor&);
@@ -877,6 +884,12 @@ private:
     gameplay::Rng spawn_rng_{0};
     std::int32_t spawn_radius_{};
     std::optional<contracts::SetWorldSpawn> published_spawn_{};
+    // Of the last admitted world spawn that no tick has published yet.
+    std::optional<contracts::ChunkPos> admitted_spawn_{};
+    // Where the start ticket will be when the next command runs.
+    [[nodiscard]] std::optional<contracts::ChunkPos> spawn_column(net::ConnId id) const {
+        return admitted_spawn_ ? admitted_spawn_ : clients_.at(id).world_spawn_column;
+    }
     contracts::Vec3 spawn_point(contracts::Vec3 home, const runtime::Engine& engine);
     void retire(Player&);
     // Where the world takes players without a point of their own.
@@ -1023,6 +1036,7 @@ private:
     std::map<net::ConnId, Client> clients_;
     std::size_t turn_work_{}, shown_{}; // sums over all clients
     std::size_t payload_{}; // admitted since the last world tick
+    bool strained_{};
     // Structure files read since then by their names, also those not found.
     static constexpr std::size_t max_offers = 64;
     std::map<std::string, contracts::editor::TemplateHandle, std::less<>> offers_{};

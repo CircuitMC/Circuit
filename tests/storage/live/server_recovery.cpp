@@ -1008,9 +1008,11 @@ CIRCUIT_TEST("layer metadata is bounded and cannot silently replace a legacy flo
 }
 
 CIRCUIT_TEST("the saved force-load selection is independent in each dimension and never replaces the live journal") {
-    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool clean : {false, true}) {
+    // Without local commands, operators from the access lists do the same.
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool clean : {false, true}) for (bool local : {false, true}) {
         Temp temp;
-        auto c = app::parse_config("allow-local-commands=true\nonline-mode=false\ngame-rule.spawnChunkRadius=0\nlog-sync-ticks=1\n");
+        auto c = app::parse_config("online-mode=false\ngame-rule.spawnChunkRadius=0\nlog-sync-ticks=1\n");
+        c.allow_local_commands = local;
         c.version = game;
         c.set("entity-namespace", ns);
         c.set("player-rules", "v15");

@@ -1395,6 +1395,9 @@ struct BoatRide {
     std::uint8_t paddles{}, submerged{};
     [[nodiscard]] bool valid(bool chest) const noexcept;
     [[nodiscard]] bool active() const noexcept { return seats[0].occupied() || paddles || submerged; }
+    // Whoever sits behind moves up, and nobody steers any more once the
+    // front seat has changed.
+    void vacate(std::size_t seat) noexcept;
     bool operator==(const BoatRide&) const = default;
 };
 
@@ -2777,6 +2780,9 @@ struct WorldDump {
     // overworld has a daylight cycle. It advances by one each tick after the
     // commands while doDaylightCycle is on.
     std::int64_t day_time{};
+    // How dark the last tick made the sky, if the day time, the weather and
+    // the rules do not say so: a block or function changed them after that.
+    std::optional<std::uint8_t> darkness{};
     // The world's difficulty (contracts::SetDifficulty), peaceful until set.
     std::uint8_t difficulty{};
     // A journalled host option. Never inferred from imported block data.

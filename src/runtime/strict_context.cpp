@@ -389,6 +389,17 @@ void StrictLevel::drop_boat(ChunkPos pos, EntityId id) {
     if (it != boats.end() && it->second.erase(id) && it->second.empty()) boats.erase(it);
 }
 
+const char* StrictLevel::enlist(const Entity& e) {
+    if (auto* list = listed(e.kind)) list->insert(e.id);
+    if (e.kind == gameplay::EntityKind::boat) boats[owner(e)].insert(e.id);
+    if (e.kind == gameplay::EntityKind::ender_pearl) pearls.insert(e.id);
+    if (e.kind == gameplay::EntityKind::fishing_bobber && !lines.emplace(e.fishing().owner, e.id).second)
+        return "duplicate fishing line";
+    if (gameplay::indexed_actor(e) && e.uuid != entity::Uuid{} && !shooters.emplace(e.uuid, e.id).second)
+        return "duplicate shooter identity";
+    return nullptr;
+}
+
 EntityId StrictWorld::spawn_entity(const Entity& prototype) {
     return enter_entity(prototype, false);
 }
@@ -405,13 +416,7 @@ EntityId StrictWorld::enter_entity(const Entity& prototype, bool returning) {
     appearances.emplace(std::pair{dimension(), e.id}, e);
     ++header.next_entity_id;
     lv.by_id.emplace(e.id, &e);
-    if (auto* list = lv.listed(e.kind)) list->insert(e.id);
-    if (e.kind == gameplay::EntityKind::boat) lv.boats[c].insert(e.id);
-    if (e.kind == gameplay::EntityKind::fishing_bobber &&
-        !lv.lines.emplace(e.fishing().owner, e.id).second) throw std::logic_error("strict: duplicate fishing line");
-    if (gameplay::indexed_actor(e) && e.uuid != entity::Uuid{} &&
-        !lv.shooters.emplace(e.uuid, e.id).second) throw std::logic_error("strict: duplicate shooter identity");
-    if (e.kind == gameplay::EntityKind::ender_pearl) lv.pearls.insert(e.id);
+    if (const auto* taken = lv.enlist(e)) throw std::logic_error(std::string("strict: ") + taken);
     lv.update_activity(c);
     return e.id;
 }
@@ -501,10 +506,11 @@ MapData* StrictWorld::map(std::int32_t id) {
     return maps.edit(id);
 }
 
-std::vector<std::int32_t> StrictWorld::map_ids() {
+std::vector<std::int32_t> StrictWorld::held_maps() {
     if (phase != Phase::commands) throw std::logic_error("strict: map enumeration outside commands");
     std::vector<std::int32_t> ids;
-    for (const auto& [id, data] : maps) ids.push_back(id);
+    for (const auto& [id, data] : maps)
+        if (!data.holders.empty()) ids.push_back(id);
     return ids;
 }
 
