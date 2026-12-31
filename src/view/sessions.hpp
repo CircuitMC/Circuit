@@ -866,6 +866,12 @@ private:
     gameplay::Rng spawn_rng_{0};
     std::int32_t spawn_radius_{};
     std::optional<contracts::SetWorldSpawn> published_spawn_{};
+    // Of the last admitted world spawn that no tick has published yet.
+    std::optional<contracts::ChunkPos> admitted_spawn_{};
+    // Where the start ticket will be when the next command runs.
+    [[nodiscard]] std::optional<contracts::ChunkPos> spawn_column(net::ConnId id) const {
+        return admitted_spawn_ ? admitted_spawn_ : clients_.at(id).world_spawn_column;
+    }
     contracts::Vec3 spawn_point(contracts::Vec3 home, const runtime::Engine& engine);
     void retire(Player&);
     // Where the world takes players without a point of their own.

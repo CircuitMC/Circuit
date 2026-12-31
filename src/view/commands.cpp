@@ -686,12 +686,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             if (source.settings) source.message_wire = [this]() -> const server::Wire& { return wire_; };
             source.difficulty = difficulty_;
             source.allow_spawnpoint = reward || spawnpoint;
-            source.world_spawn_column = clients_.at(sender.id).world_spawn_column;
-            (void)commands_.all_pending([&](auto, const CommandBody& body, auto) {
-                if (const auto* next = contracts::get_if<SetWorldSpawn>(&body))
-                    source.world_spawn_column = chunk_of(next->position);
-                return true;
-            });
+            source.world_spawn_column = spawn_column(sender.id);
             source.allow_experience = reward || experience_settled();
             source.allow_modes = source.allow_kill = avatars() && config_.chunk_projection == ChunkProjection::current;
             source.allow_effects = source.allow_modes && (reward || effect_commands(*config_.command_help));
@@ -702,7 +697,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             source.force_game_mode = config_.force_game_mode;
             source.allow_default_mode = reward || default_mode_command_enabled(*config_.command_help);
             source.spawn_radius_fits = [&](std::int32_t radius) {
-                const auto& center = clients_.at(sender.id).world_spawn_column;
+                const auto center = spawn_column(sender.id);
                 const auto level = static_cast<std::uint8_t>(32 - radius);
                 return center && gameplay::TicketSet{}.add({1, *center, 0, TicketType::start, level},
                                                           DimensionId::overworld, 0, bundle_.limits);
@@ -867,8 +862,12 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     return root;
                 };
         }
+        const auto first = commands_.next_admission();
         auto result = suspended_ && !reward ? functions.resume(*suspended_->rest, suspended_->born, source, commands_)
                                             : functions.execute(text, source, commands_);
+        commands_.visit_from(first, [&](auto, const CommandBody& body, auto) {
+            if (const auto* home = contracts::get_if<SetWorldSpawn>(&body)) admitted_spawn_ = chunk_of(home->position);
+        });
         if (result && result->suspended) {
             if (!reward && waiting_commands_.size() < max_waiting_commands)
                 waiting_commands_.push_back({sender.id, std::string(text), 0, std::move(result->suspended), std::move(result->summons)});
