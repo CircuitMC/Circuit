@@ -132,7 +132,8 @@ Plan interact(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& actor, s
             }
         } else left = items::bowl;
         m.health = std::min(p.maximum(type), m.health + 2.f * nutrition);
-    } else if (wolf && wolf->owner == key && dye && wolf->collar != *dye) {
+    } else if (wolf && wolf->owner == key && dye) {
+        if (wolf->collar == *dye) return std::unexpected(ErrorCode::not_usable);
         wolf->collar = *dye;
     } else if (kind == EntityKind::bee && (held.item == items::wither_rose || held.item == items::open_eyeblossom)) {
         LivingState status_effects;
@@ -161,6 +162,13 @@ Plan interact(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& actor, s
         p.love_cause = key;
         status = 18;
         sound = true;
+    } else if (!p.age && ((kind == EntityKind::panda && p.love && held.item == items::bamboo) ||
+               (wolf && wolf->owner == PlayerKey{} && !wolf->anger && !p.love &&
+                (held.item == items::beef || held.item == items::cooked_beef)))) {
+        // interaction_items records the meal, but no change to courtship is known.
+        return [&ctx, key, slot, creative] {
+            if (!creative) take(ctx, key, slot, 0);
+        };
     } else if ((wolf && wolf->owner == key) || (parrot && parrot->owner == key && actor.on_ground)) {
         auto& sitting = wolf ? wolf->sitting : parrot->sitting;
         sitting = !sitting;
@@ -188,7 +196,11 @@ Plan interact(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& actor, s
             ctx.credit(key, criteria::about("minecraft:tame_animal", next));
         if (sound && !next.mob().silent)
             ctx.record(TraceKind::wild_eat, block_of(next.position), next.id.value, std::to_underlying(next.kind));
-        if (poison) expose_hostile_mob(ctx, next.id, TraceKind::animal_magic_hurt, 1000.f);
+        if (poison) {
+            expose_hostile_mob(ctx, next.id, TraceKind::animal_magic_hurt, 1000.f);
+            if (const auto* bird = ctx.peek_entity(next.id); bird && !bird->mob().health)
+                ctx.credit(key, criteria::about("minecraft:player_killed_entity", *bird));
+        }
     };
 }
 } // namespace circuit::gameplay::detail::care

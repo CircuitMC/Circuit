@@ -210,6 +210,51 @@ CIRCUIT_TEST("a creature set on fire late in a tick can be saved at once") {
         }
 }
 
+CIRCUIT_TEST("short Overworld conversions keep the two recorded tags across a restart") {
+    // commands/life starts each clock close to conversion and looks again after 20 ticks.
+    constexpr std::array changes{
+        std::pair{EntityKind::hoglin, EntityKind::zoglin},
+        std::pair{EntityKind::piglin, EntityKind::zombified_piglin},
+        std::pair{EntityKind::zombie_villager, EntityKind::villager}
+    };
+    for (auto game : games) for (auto [from, to] : changes) {
+        Field f(game);
+        auto state = f.step({SetDayTime{18000}, place({56, 63, 8}, blocks::stone())});
+        const auto tags = EntityTags::make({"t1", "t2"}).value();
+        auto& actor = put(state, from);
+        require(actor.set_tags(tags), game);
+        if (from == EntityKind::zombie_villager) actor.edit_resident().curing = 5;
+        else std::get<NetherData>(actor.mob().edit_equipped().profile.data).overworld = 295;
+        f.open(state);
+        for (int tick = 1; tick <= 20; ++tick) {
+            state = f.step();
+            if (tick == 2) f.save(state);
+        }
+        const auto& bodies = state.overworld().entities;
+        require(std::ranges::count(bodies, to, &Entity::kind) == 1 &&
+                std::ranges::find(bodies, to, &Entity::kind)->tags() == tags, entity_kind_name(from));
+        f.save(state);
+    }
+}
+
+CIRCUIT_TEST("a witch keeps both tags of the villager struck by lightning") {
+    // Repeat the villager exchange in commands/life across cold restarts.
+    for (auto game : games) {
+        Field f(game);
+        auto state = f.step({place({56, 63, 8}, blocks::stone())});
+        const auto tags = EntityTags::make({"t1", "t2"}).value();
+        put(state, EntityKind::villager).mob().tags = tags;
+        f.open(state);
+        f.saved_step({SummonEntity{"minecraft:lightning_bolt", feet, {}}});
+        require(of_kind(f.trace, TraceKind::resident_conversion).empty(), "no cure or infection");
+        for (int tick = 0; tick < 10; ++tick) state = f.saved_step();
+        const auto& bodies = state.overworld().entities;
+        require(std::ranges::count(bodies, EntityKind::witch, &Entity::kind) == 1 &&
+                std::ranges::none_of(bodies, [](const Entity& e) { return e.kind == EntityKind::villager; }), game);
+        require(std::ranges::find(bodies, EntityKind::witch, &Entity::kind)->tags() == tags, game);
+    }
+}
+
 CIRCUIT_TEST("a burning arrow wounds and lights a horse") {
     for (auto game : games) {
         Field f(game);

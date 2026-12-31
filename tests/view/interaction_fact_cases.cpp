@@ -49,9 +49,14 @@ struct Clicks : Progress {
             const auto facts = s.strict->criteria();
             require(std::ranges::equal(facts, s.oracle->criteria()), name);
             std::vector<std::string> events, expected;
+            int kills = 0;
             if (!riding && inv.avatar->vehicle.value) events.push_back("rode");
             riding = inv.avatar->vehicle.value != 0;
             for (const auto& fact : facts) {
+                if (fact.trigger == "minecraft:player_killed_entity") {
+                    require(fact.player == visitor && fact.type == kind, name);
+                    ++kills;
+                }
                 if (fact.trigger != "minecraft:player_interacted_with_entity") continue;
                 require(fact.player == visitor && fact.type == kind, name);
                 events.push_back("interacted");
@@ -64,6 +69,12 @@ struct Clicks : Progress {
             require(row.find("events") && row.string("held"), name);
             for (const auto& event : row.find("events")->items()) expected.push_back(event.as_string());
             require(events == expected, game + " events for " + name);
+            const auto* awards = row.find("awards");
+            const auto* alice = awards ? awards->find("alice") : nullptr;
+            const bool killed = alice && std::ranges::any_of(alice->items(), [](const auto& award) {
+                return award.as_string() == "adventure/root/killed_something";
+            });
+            require(kills == int(killed), game + " kill credit for " + name);
             if (held.item == items::lead && kind != "minecraft:oak_boat")
                 require(!state.overworld().entities.front().leash(), name);
             held = inv.slots[slot];
@@ -121,6 +132,79 @@ CIRCUIT_TEST("recorded interactions with a lead on a zombie or creeper differ be
     }
 }
 
+CIRCUIT_TEST("recorded farm feeding distinguishes young animals, adults in love and cooldowns") {
+    for (auto game : games) {
+        const Clicks clicks(game);
+        const PlayerUseAnimal use{visitor, {1}, 0, true};
+        for (auto species : {AnimalSpecies::cow, AnimalSpecies::sheep, AnimalSpecies::pig, AnimalSpecies::chicken}) {
+            const auto type = entity_kind_name(*animal_kind(species));
+            const auto item = species == AnimalSpecies::chicken ? items::wheat_seeds :
+                              species == AnimalSpecies::pig ? items::carrot : items::wheat;
+            SpawnAnimal animal{species, target};
+            if (species == AnimalSpecies::chicken) animal.egg_lay_time = 6000;
+            clicks.check(std::format("feed {}", type.substr(10)), type, animal, {item, 4}, use);
+            animal.age = -24000;
+            clicks.check(std::format("feed young {}", type.substr(10)), type, animal, {item, 4}, use);
+        }
+        const ItemStack wheat{items::wheat, 4};
+        clicks.check("carrot on cow", "minecraft:cow", SpawnAnimal{AnimalSpecies::cow, target}, {items::carrot, 4}, use);
+        clicks.check("wheat on cow {Age:6000}", "minecraft:cow", SpawnAnimal{AnimalSpecies::cow, target, 6000}, wheat, use);
+        clicks.check("wheat on cow {InLove:600}", "minecraft:cow", SpawnAnimal{AnimalSpecies::cow, target, 0, 600}, wheat, use);
+    }
+}
+
+SpawnGroundMob still_creature(GroundSpecies species) {
+    SpawnGroundMob mob{.species = species, .position = target, .no_ai = true, .no_gravity = true, .silent = true};
+    if (equipped_species(species)) mob.equipment = EquipmentProfile::initial(species);
+    mob.health = mob.equipment ? mob.equipment->maximum(species) : ground_max_health(species);
+    return mob;
+}
+
+CIRCUIT_TEST("wild wolves accept beef and an adult panda accepts a second bamboo") {
+    for (auto game : games) {
+        const Clicks clicks(game);
+        const PlayerUseAnimal use{visitor, {1}, 0, true};
+        const auto wolf = still_creature(GroundSpecies::wolf);
+        clicks.check("beef on wild wolf", "minecraft:wolf", wolf, {items::beef, 4}, use);
+        clicks.check("cooked_beef on wild wolf", "minecraft:wolf", wolf, {items::cooked_beef, 4}, use);
+
+        clicks.check("feed panda", "minecraft:panda", still_creature(GroundSpecies::panda), {items::bamboo, 4}, use);
+    }
+}
+
+CIRCUIT_TEST("a fatal cookie credits the player feeding the parrot") {
+    for (auto game : games) {
+        const Clicks clicks(game);
+        const PlayerUseAnimal use{visitor, {1}, 0, true};
+        const ItemStack cookies{items::cookie, 4};
+        auto bird = still_creature(GroundSpecies::parrot);
+        clicks.check("cookie on wild parrot", "minecraft:parrot", bird, cookies, use);
+        wildlife::as<wildlife::Parrot>(*bird.equipment).owner = visitor;
+        clicks.check("cookie on own parrot", "minecraft:parrot", bird, cookies, use);
+        bird.health = 2.f;
+        clicks.check("cookie on own hurt parrot", "minecraft:parrot", bird, cookies, use);
+    }
+}
+
+CIRCUIT_TEST("matching collar dye counts as an item interaction only on the owner's cat") {
+    for (auto game : games) {
+        const Clicks clicks(game);
+        const PlayerUseAnimal use{visitor, {1}, 0, true};
+        const ItemStack dye{items::red_dye, 4};
+        auto cat = still_creature(GroundSpecies::cat);
+        auto wolf = still_creature(GroundSpecies::wolf);
+        clicks.check("red_dye on wild cat", "minecraft:cat", cat, dye, use);
+        clicks.check("red_dye on wild wolf", "minecraft:wolf", wolf, dye, use);
+        cat.cat.owner = visitor;
+        wildlife::as<wildlife::Wolf>(*wolf.equipment).owner = visitor;
+        clicks.check("red_dye on own cat", "minecraft:cat", cat, dye, use);
+        clicks.check("red_dye on own wolf", "minecraft:wolf", wolf, dye, use);
+        cat.health = wolf.health = 2.f;
+        clicks.check("red_dye on own hurt cat", "minecraft:cat", cat, dye, use);
+        clicks.check("red_dye on own hurt wolf", "minecraft:wolf", wolf, dye, use);
+    }
+}
+
 CIRCUIT_TEST("recorded interactions include offering a golden apple without weakness") {
     for (auto game : games) {
         Clicks clicks(game);
@@ -165,6 +249,64 @@ CIRCUIT_TEST("recorded interactions with shorn sheep leave the shears alone") {
             ++count;
         }
         require(count == 1, "shears on sheep {Sheared:1b}");
+    }
+}
+
+CIRCUIT_TEST("restored courtship credits both parents and only a live birth names a child") {
+    for (auto game : games) {
+        const Progress probe(game, "event_facts");
+        for (auto kind : {EntityKind::cat, EntityKind::frog, EntityKind::turtle}) {
+            const bool cats = kind == EntityKind::cat;
+            const auto type = entity_kind_name(kind);
+            const auto name = cats ? "breed cats of alice and alice" :
+                std::format("breed {}, fed by alice and alice", type.substr(10));
+            const auto& row = probe.cases.at(name);
+            std::vector<std::string> expected, events;
+            for (const auto& entry : row.find("events")->items()) {
+                const auto& event = entry.items().at(0).as_string();
+                if (event.starts_with("bred")) {
+                    require(entry.items().at(2).as_string() == "alice", name);
+                    expected.push_back(event);
+                }
+            }
+
+            Scene s(game);
+            auto state = s.with_player();
+            for (unsigned i = 0; i < 2; ++i) {
+                auto& body = put(state, kind, {target.x + i, target.y, target.z});
+                // Save on the last turn before birth. Cats remember a UUID,
+                // frogs and turtles a local entity number.
+                if (cats) {
+                    auto& cat = body.mob().edit_cat();
+                    cat.profile.owner = cat.profile.love_cause = visitor;
+                    cat.profile.in_love = 544;
+                    cat.mate = {21, 2 - i};
+                    cat.courtship = 57;
+                } else {
+                    auto& animal = body.mob().edit_equipped();
+                    animal.profile.love_cause = visitor;
+                    animal.profile.love = 544;
+                    animal.mate = {2 - i};
+                    animal.courtship = 1;
+                }
+            }
+            s.save(state);
+            state = s.step();
+            const auto facts = s.strict->criteria();
+            require(std::ranges::equal(facts, s.oracle->criteria()), name);
+            for (const auto& fact : facts) if (fact.trigger == "minecraft:bred_animals") {
+                require(fact.player == visitor, name);
+                events.push_back("bred");
+                if (fact.type == type && fact.baby == true) events.push_back("bred_child");
+                else require(fact.type.empty() && !fact.baby, name);
+                require(fact.actors.size() == 2 && fact.actors[0].role == "parent" &&
+                        fact.actors[1].role == "partner", name);
+                for (const auto& parent : fact.actors) require(parent.type == type && parent.baby == false, name);
+                events.push_back("bred_two");
+            }
+            require(!expected.empty() && events == expected, name);
+            s.save(state);
+        }
     }
 }
 

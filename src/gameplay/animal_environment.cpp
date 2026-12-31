@@ -9,6 +9,7 @@
 #include "internal.hpp"
 #include "leash.hpp"
 #include "precipitation.hpp"
+#include "village_life.hpp"
 #include "wither_rose.hpp"
 #include <circuit/contracts/cauldron_contact.hpp>
 #include <circuit/gameplay/block_registry.hpp>
@@ -554,6 +555,10 @@ void strike_creature(RuleContext& ctx, EntityId target, EntityId lightning) {
     if (before->kind == EntityKind::creeper) ctx.entity(target)->creeper().powered = true;
     if (before->kind == EntityKind::pig && ctx.difficulty()) {
         convert_pig(ctx, *before);
+        return;
+    }
+    if (before->kind == EntityKind::villager && ctx.difficulty()) {
+        village::strike(ctx, *before);
         return;
     }
     // A later active bolt tick can damage the replacement. Its fire
