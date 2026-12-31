@@ -79,6 +79,17 @@ expect "rebuild exit" 0 "$?"
 expect "one build" 1 "$(wc -l <"$work/calls")"
 expect "forced compilation" 1 "$(grep -c -w -- -r "$work/calls")"
 
+# A passing lane and an executable server do not cover a requested scenario.
+cp "$root/tools/gate/t1.sh" "$work/tools/gate/" || exit 1
+echo 'exit 0' >"$work/tools/check.sh"
+mkdir -p "$work/build/mock/mock/debug" || exit 1
+cp "$work/xmake" "$work/build/mock/mock/debug/circuit-server" || exit 1
+echo blocked >"$work/t1"
+CIRCUIT_WORK=$work CIRCUIT_PORT_BASE=25600 CIRCUIT_SCENARIO_MANIFEST=manifest \
+    CIRCUIT_PROBE_DIR=probes CIRCUIT_REFERENCE_DIR=refs bash "$work/tools/gate/t1.sh" probe >"$work/out" 2>&1
+expect "failed scenario preparation" 1 "$?"
+expect "scenario accounted for" yes "$(grep -q '^NOT-RUN  *scenarios ' "$work/out" && echo yes)"
+
 if ((failures)); then
     echo "gate_environment_tests: $failures failed"
     exit 1
