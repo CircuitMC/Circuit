@@ -163,5 +163,22 @@ CIRCUIT_TEST("forced chest closure publishes a simultaneous item pickup in the p
                     h.wire.container_slot(0, 2, 36, {h.item(items::stone), 15})}, "publish the pickup after closing");
     }
 }
+
+CIRCUIT_TEST("chest close reveals a helmet equipped by a dispenser") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        open_chest(h);
+        constexpr BlockPos dispenser{-1, 0, 0};
+        h.tick({place(dispenser, blocks::dispenser(Direction::east)), insert(dispenser, 0, items::iron_helmet, 1)});
+        h.tick({place({-2, 0, 0}, blocks::redstone_block())});
+        for (int i = 0; i < 4; ++i) h.tick();
+        require(h.engine->player(player)->slots[5] == ItemStack{items::iron_helmet, 1}, "dispenser equipped the helmet");
+        require(inventory_frames(h).empty(), "no armor slot in the chest");
+        close_menu(h);
+        h.tick();
+        require(inventory_frames(h) == std::vector<Bytes>{h.wire.container_slot(0, 2, 5, {h.item(items::iron_helmet), 1})},
+                "returning to the player menu reveals the helmet once");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar

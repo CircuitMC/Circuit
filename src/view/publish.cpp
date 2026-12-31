@@ -975,7 +975,7 @@ void Sessions::inventories(const runtime::Engine& engine, net::Outbox& out) {
         if (c.resync) c.hidden_slots.clear();
         else if (c.window && avatars()) {
             for (int slot : c.dirty)
-                if (slot == offhand_slot || (c.window->menu == 17 && slot >= 9 && slot < offhand_slot))
+                if (slot >= 5 && slot <= offhand_slot && (slot < 9 || slot == offhand_slot || c.window->menu == 17))
                     c.hidden_slots.try_emplace(slot, c.items[slot]);
         }
         c.items = inventory.slots;
