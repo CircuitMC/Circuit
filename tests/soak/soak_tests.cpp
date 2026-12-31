@@ -181,6 +181,10 @@ CIRCUIT_TEST("every creature is hurt by the blocks that hurt it on the official 
     for (const auto* version : {"java-1.21.4", "java-1.21.8"}) if (jars(version)) every_contact(version);
 }
 
+CIRCUIT_TEST("the blast of a creature spares the things that the official server spares") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) if (jars(version)) blasted_things(version);
+}
+
 CIRCUIT_TEST("a script of random play does the same twice") {
     for (const std::uint64_t seed : {2, 3}) {
         Tally first, second;

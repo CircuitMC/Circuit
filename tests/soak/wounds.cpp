@@ -206,4 +206,61 @@ void every_contact(const std::string& version) {
     }
 }
 
+void blasted_things(const std::string& version) {
+    // As both official servers answer the probe creatures/blast_and_griefing.
+    struct Blast {
+        std::string_view source, owner;
+        bool by_creature;
+    };
+    constexpr Blast blasts[]{{"creeper ~ ~ ~ {ignited:1b,Fuse:1s,NoAI:1b}", "", true},
+        {"wither_skull ~ ~0.1 ~ {Motion:[0d,-0.5d,0d],Owner:[I;1,2,3,4]}", "wither", true},
+        {"wither_skull ~ ~0.1 ~ {Motion:[0d,-0.5d,0d]}", "", false},
+        {"fireball ~ ~0.1 ~ {Motion:[0d,-0.5d,0d],ExplosionPower:1b,Owner:[I;1,2,3,4]}", "ghast", true},
+        {"fireball ~ ~0.1 ~ {Motion:[0d,-0.5d,0d],ExplosionPower:1b}", "", false}};
+    using enum EntityKind;
+    constexpr std::pair<EntityKind, std::string_view> things[]{{item, "item 8.5 -60 9.3 {Item:{id:\"minecraft:stick\",count:1}}"},
+        {experience_orb, "experience_orb 8.5 -60 9.3 {Value:1}"}, {minecart, "minecart 8.5 -60 9.3"}, {boat, "oak_boat 8.5 -60 9.3"},
+        {armor_stand, "armor_stand 8.5 -60 9.3"}, {item_frame, "item_frame 8 -60 9 {Facing:2b}"}};
+    for (const auto& blast : blasts) {
+        Script script;
+        script.version = version;
+        script.seed = 17;
+        script.every = 100;
+        Tally tally;
+        Rig rig(script, tally);
+        const auto op = [&](std::string command) { rig.run("Alice op " + command); };
+        rig.run("Alice join");
+        rig.run("wait 2");
+        for (const auto* line : {"gamerule doMobSpawning false", "gamerule doEntityDrops false", "gamemode creative Alice",
+                                 "time set midnight", "fill 0 -61 0 16 -61 16 obsidian", "setblock 8 -60 10 obsidian",
+                                 "tp Alice 14.5 -60 2.5"}) op(line);
+        rig.run("wait 1");
+        for (const bool griefing : {true, false}) for (const auto& [kind, thing] : things) {
+            op("kill @e[type=!player]");
+            rig.run("wait 21");
+            op("kill @e[type=!player]");
+            op(std::format("gamerule mobGriefing {}", griefing));
+            if (!blast.owner.empty())
+                op(std::format("summon {} 14.5 -50 14.5 {{NoAI:1b,NoGravity:1b,UUID:[I;1,2,3,4]}}", blast.owner));
+            op(std::format("summon {}", thing));
+            rig.run("wait 1");
+            const auto find = [&] {
+                const auto near = rig.near(contracts::DimensionId::overworld, {8.5, Rig::floor, 8.5}, 4);
+                const auto found = std::ranges::find(near, kind, &Entity::kind);
+                return found == near.end() ? std::nullopt : std::optional(found->position);
+            };
+            const auto before = find();
+            const auto name = std::format("{} and {}{}", entity_kind_name(kind), blast.source, griefing ? "" : ", no griefing");
+            require(before.has_value(), name + ": is there");
+            op(std::format("execute positioned 8.5 -60 8.2 run summon {}", blast.source));
+            rig.run("wait 5");
+            const bool spared = !griefing && kind != experience_orb && (blast.by_creature || (kind != minecart && kind != boat));
+            const auto after = find();
+            require(after.has_value() == spared && (!spared || after->z == before->z), name);
+        }
+        rig.finish();
+        if (rig.mismatch()) throw std::runtime_error(rig.mismatch()->what());
+    }
+}
+
 } // namespace circuit::test::soak
