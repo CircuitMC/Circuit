@@ -23,6 +23,7 @@
 #include <stdexcept>
 #include <string>
 #include <sys/socket.h>
+#include <sys/syscall.h>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
@@ -47,6 +48,31 @@ extern "C" void __wrap_circuit_unit_started(const circuit::runtime::FaultUnit& u
     if (kind == "once") ::unlink(path);
     else if (!from) std::ofstream(path) << kind << ' ' << unit.tick;
     throw std::runtime_error("injected");
+}
+
+// Hold one real generation sync while the console continues to drive
+// ticks. Only the test executable interposes on the system call.
+extern "C" int fsync(int fd) {
+    const char* trigger = std::getenv("CIRCUIT_TEST_FAULT");
+    if (trigger) {
+        const auto hold = std::string(trigger) + ".save";
+        if (::access(hold.c_str(), F_OK) == 0) {
+            char path[4096];
+            const auto n = ::readlink(std::format("/proc/self/fd/{}", fd).c_str(), path, sizeof path);
+            if (n > 0 && std::string_view(path, n).ends_with(".bin.tmp") &&
+                std::string_view(path, n).contains("/gen-")) {
+                constexpr char message[] = "test blocked generation sync\n";
+                const auto written = ::write(STDERR_FILENO, message, sizeof(message) - 1);
+                (void)written;
+                while (::access(hold.c_str(), F_OK) == 0) ::usleep(10000);
+                if (::access((hold + ".fail").c_str(), F_OK) == 0) {
+                    errno = EIO;
+                    return -1;
+                }
+            }
+        }
+    }
+    return static_cast<int>(::syscall(SYS_fsync, fd));
 }
 
 namespace {
@@ -405,6 +431,55 @@ CIRCUIT_TEST("a killed server comes back from the save before a damaged one") {
         require(again.exit_status() == 0, "a clean stop:\n" + again.log());
         require(!again.log().contains("cannot be used"), again.log());
     }
+}
+
+CIRCUIT_TEST("a stop drains a blocked save and never announces a failed sync") {
+    for (bool fail : {false, true}) {
+        const Temp directory;
+        Server server(directory, versions[1], {}, true, "autosave-ticks=20\nlog-sync-ticks=1\n");
+        const auto start = server.serving();
+        server.command("tick freeze");
+        (void)server.line("Ticking frozen");
+        const auto hold = directory.path / "fault.save";
+        std::ofstream(hold) << "hold";
+        server.command("save-all");
+        (void)server.line("test blocked generation sync");
+        server.command("tick step 20");
+        const auto stepped = server.line("Stepped to tick ");
+        const auto tick = std::stoull(stepped.substr(stepped.rfind(' ') + 1));
+        require(tick >= start.tick + 20 && server.log().contains("Skipping autosave"), "ticks keep committing");
+        server.command("save-all");
+        (void)server.line("Save deferred until the current save finishes");
+        server.command("stop");
+        (void)server.line("Waiting for world save");
+        require(!server.log().contains("Saved at tick"), "no premature success");
+        if (fail) std::ofstream(directory.path / "fault.save.fail") << "fail";
+        std::filesystem::remove(hold);
+        const auto code = server.exit_status();
+        require(code == (fail ? 1 : 0), server.log());
+        require(server.log().contains("Stopped at tick") != fail, server.log());
+        if (fail) require(server.log().contains("failed: fsync"), server.log());
+        Server again(directory, versions[1], {});
+        require(again.serving().tick >= tick, "every synced turn survived");
+        again.stop();
+        require(again.exit_status() == 0, "reopened world stops");
+    }
+}
+
+CIRCUIT_TEST("a stuck shutdown sync ends the process unsuccessfully within the deadline") {
+    const Temp directory;
+    Server server(directory, versions[0], {});
+    (void)server.serving();
+    std::ofstream(directory.path / "fault.save") << "hold";
+    server.command("stop");
+    (void)server.line("test blocked generation sync");
+    require(server.exit_status() == 1, "failed shutdown");
+    require(server.log().contains("timed out") && !server.log().contains("Stopped at tick"), server.log());
+    std::filesystem::remove(directory.path / "fault.save");
+    Server again(directory, versions[0], {});
+    (void)again.serving();
+    again.stop();
+    require(again.exit_status() == 0, "reopen after deadline");
 }
 
 extern "C" int __wrap_main(int argc, char** argv) {

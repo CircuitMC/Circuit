@@ -2815,6 +2815,7 @@ CIRCUIT_TEST("flat autosaves omit reproducible terrain but retain a removed bloc
                     require(terrain_files(c) == 0, "early writer and publication both skipped pristine files");
                 }
             }
+            w.finish_check();
             require(terrain_files(c) == 1 && w.engine().block(level, removed) == blocks::air(),
                     "only the edited column needs its own file");
             w.commands().admit(ticket(1110, {-32, 1}, 0)).value();
