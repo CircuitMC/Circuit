@@ -199,7 +199,9 @@ private:
         return n;
     }
     std::int32_t kind(const Node& node) const {
-        if (!node.recorded) return literal;
+        // The minecart experiment adds an integer argument to the
+        // recorded tree. Its name is a placeholder on the wire.
+        if (!node.recorded) return node.parser == menu_detail::Parser::integer ? integer : literal;
         const auto id = node.recorded->id;
         return modern_ || id < 17 ? id : id < 47 ? id + 1 : id + 2;
     }
