@@ -3,6 +3,7 @@
 #include "../../src/server/pack_reload.hpp"
 #include "../support/check.hpp"
 #include <circuit/gameplay/block_registry.hpp>
+#include <circuit/gameplay/items.hpp>
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -307,6 +308,44 @@ CIRCUIT_TEST("pack reload keeps one due load across two installs and discards an
         reopened.advance();
         const auto after = reopened.engine().dump();
         require(after.schedule.empty() && after.day_time >= 123 && after.day_time < 126, "the due tag uses the final selection");
+    }
+}
+
+CIRCUIT_TEST("pack reload skips a malformed wall table and binds the standing banner's nested reward") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Packs files;
+        const auto config = files.config(version);
+        const auto& bundle = config.bundle();
+        const auto wall = gameplay::registry::find_block(bundle.schema.content_release, "minecraft:white_wall_banner").value();
+        files.write("base/data/t/loot_table/fruit.json",
+            R"({"pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:apple"}]}]})");
+        files.write("base/data/minecraft/loot_table/blocks/white_banner.json",
+            R"({"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:loot_table","value":"t:fruit"}]}]})");
+        const std::string path = "data/minecraft/loot_table/blocks/white_wall_banner.json";
+        files.write("base/" + path,
+            R"({"type":"minecraft:block","pools":[{"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:bread"}]}]})");
+        const auto old = app::load_world_data(config);
+        const auto drop = [&](const server::ServerData& data) {
+            gameplay::loot::BreakContext ctx;
+            ctx.data = data.game.get();
+            return gameplay::loot::drops(data.game->block_loot.at(wall), ctx);
+        };
+        require(drop(*old) == std::vector<ItemStack>{{gameplay::items::bread, 1}}, "the explicit wall table wins");
+        const auto check = [&](const server::ServerData& data) {
+            const auto& packs = *data.packs;
+            require(!packs.resources("loot_table")->contains("minecraft:blocks/white_wall_banner") &&
+                    !data.game->reward_tables.contains("minecraft:blocks/white_wall_banner") &&
+                    packs.notes().size() == 1 && packs.notes().front().starts_with("Skipping file/more (" + path + ")"),
+                    "the skipped winner hides the lower wall id and names its file");
+            require(drop(data) == std::vector<ItemStack>{{gameplay::items::apple, 1}} &&
+                    data.loot.blocks == 2 && data.loot.refused.empty() && data.loot.refusals_by_block.empty(),
+                    "the standing program serves both blocks");
+        };
+        for (const auto broken : {"{", R"({"type":"minecraft:block","pools":[{"rolls":1}]})"}) {
+            files.write("more/" + path, broken);
+            check(*app::load_world_data(config));
+            check(*server::reload_data(bundle, config.packs, *old).value());
+        }
     }
 }
 

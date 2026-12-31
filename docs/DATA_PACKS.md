@@ -98,7 +98,11 @@ Precedence follows the target version:
 
 Circuit checks the winning recipe, loot table, predicate or item modifier at startup and on reload. A malformed file leaves its id absent. For example, if the top pack's `data/demo/recipe/apple.json` is missing its ingredients, `demo:apple` disappears even if the base pack has a working recipe there. Repair the file to restore the override or remove it to expose the lower recipe. Other working files stay available. The pack fingerprint still covers the selected source files.
 
-Each skipped file has a line in the server log and in `--data-report`, including the pack name, the path inside the directory or ZIP (including any overlay) and the reason. A valid loot function or condition that Circuit cannot implement can still prevent a load. The diagnostic names Circuit's limitation. A failed reload keeps the previous stack. The skip rule follows a 1.21.4 reload recording and is also used on 1.21.8 pending a recording.
+Each skipped file has a line in the server log and in `--data-report`, including the pack name, the path inside the directory or ZIP (including any overlay) and the reason. A valid loot function or condition that Circuit cannot implement can still prevent a load. The diagnostic names Circuit's limitation. A failed reload keeps the previous stack. The skip rule follows the [1.21.4 reload recording](../tests/fixtures/commands/talk_broken-1.21.4.txt) and is also used on 1.21.8 pending a recording.
+
+For example, malformed JSON in the winning `minecraft:blocks/white_wall_banner` file hides every lower file of that id. The wall block can then use the separate `minecraft:blocks/white_banner` table, including its nested rewards. A well-formed block table that names a missing table still owns its id. Circuit cannot run that program, so installing such an override fails on reload and leaves the previous packs active.
+
+**Needs a recording on both versions.** Give the standing white banner a nested apple drop and the wall banner a bread drop. Override the wall table first with `{` and then with a well-formed reference to `t:absent`. For each, record startup, `/reload`, the enabled packs, `/loot give @s loot` for both ids and the drops from breaking each banner in survival. The binding check above is a Circuit restriction.
 
 Tags are flattened: references to other tags resolve recursively. A tag of blocks, items, entity types, fluids, game events, points of interest or functions (and of cat variants on 1.21.4) is left out as a whole, with a note, when it contains:
 - a cycle;
