@@ -50,10 +50,12 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
         }
         auto data = std::make_shared<const server::ServerData>(server::load_server_data(bundle, files.options).value());
         int prepared{};
+        std::promise<view::Sessions::ApplyPacks> pending;
+        bool hold = true;
         Server* running{};
         Server host(version, data, {}, false, [&](view::Sessions::Config& config) {
             config.pack_catalogue = server::pack_names(files.options);
-            config.reload = [&](const server::PackList& names, auto, const view::Sessions::PreparePacks& prepare) -> storage::Status {
+            const auto apply = [&](const server::PackList& names, const view::Sessions::PreparePacks& prepare) -> storage::Status {
                 const auto selection = server::select_packs(files.options, names);
                 require(selection.has_value(), "valid pack name");
                 auto next = server::reload_data(bundle, *selection, *data);
@@ -73,11 +75,24 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
                 data = std::move(*next);
                 return {};
             };
+            config.reload = [&, apply](const server::PackList& names) {
+                if (hold) return pending.get_future();
+                std::promise<view::Sessions::ApplyPacks> ready;
+                ready.set_value([apply, names](auto, const auto& prepare) { return apply(names, prepare); });
+                return ready.get_future();
+            };
         });
         running = &host;
         const auto offered = host.suggestions("datapack ");
         require(std::ranges::contains(offered.matches, "create", &view::Suggestion::text) == (bundle.protocol == 772),
                 "datapack create completion follows the recorded release");
+        (void)host.command("reload");
+        host.sessions.apply_pack_request(host.out);
+        require(!prepared, "do not wait for the file reader");
+        require(!host.command("reload").empty(), "one pack request at a time");
+        pending.set_value([](auto, const auto&) -> storage::Status { throw std::logic_error("saving is off"); });
+        host.sessions.apply_pack_request(host.out, false);
+        hold = false;
         const auto change = [&](std::string_view line, bool success) {
             const auto before = prepared;
             (void)host.command(line);
