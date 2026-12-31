@@ -269,7 +269,7 @@ bool pour_fluid(RuleContext& ctx, BlockPos pos, bool lava) {
         return true;
     }
     case Pour::replace:
-        if (!s.is_air() && !s.is(BlockType::water) && !is_lava(s)) destroy_block(ctx, pos);
+        if (!s.is_air() && !s.is(BlockType::water) && !is_lava(s)) destroy_block(ctx, pos, false);
         set_block(ctx, pos, lava ? lava_source() : blocks::water_source());
         return true;
     }

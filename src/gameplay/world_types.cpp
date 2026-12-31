@@ -154,6 +154,23 @@ bool brushable(BlockState state) noexcept {
     return name == "suspicious_sand" || name == "suspicious_gravel";
 }
 
+bool answers_click(BlockState state) {
+    const auto raw = physics::registry_state_of(state);
+    const auto id = raw ? registry::block_of(*raw) : std::nullopt;
+    if (!id) return true;
+    const auto name = registry::game_name(*id);
+    if (name.starts_with("iron_") && (name.ends_with("door"))) return false;
+    for (const std::string_view end : {"door", "_fence_gate", "_button", "_bed", "shulker_box", "_sign", "command_block", "chest", "furnace",
+                                       "cake", "anvil", "_table", "hopper", "dropper", "dispenser", "redstone_ore"})
+        if (name.ends_with(end)) return true;
+    if (name.starts_with("potted_")) return true;
+    static constexpr std::array<std::string_view, 29> others{
+        "barrel", "beacon", "bell", "brewing_stand", "cave_vines", "cave_vines_plant", "chiseled_bookshelf", "comparator", "composter", "crafter",
+        "daylight_detector", "decorated_pot", "dragon_egg", "flower_pot", "grindstone", "jigsaw", "jukebox", "lectern", "lever", "loom", "note_block",
+        "redstone_wire", "repeater", "respawn_anchor", "smoker", "stonecutter", "structure_block", "sweet_berry_bush", "test_block"};
+    return std::ranges::find(others, name) != others.end() || name == "test_instance_block";
+}
+
 bool BlockEntity::valid_treasure() const {
     if (!treasure) return true;
     if (!treasure->valid()) return false;

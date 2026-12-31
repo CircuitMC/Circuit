@@ -2301,7 +2301,19 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
                                 ? std::optional(detail::block_drops(ctx, c.pos, s, tool, false, true)) : std::nullopt;
         if (pot) {
             if (broken != s) detail::set_block_quiet(ctx, c.pos, broken);
-            ctx.record(TraceKind::level_event, c.pos, 2001, broken.raw());
+        }
+        // In creative mode the other half of a door, a bed or a tall plant
+        // goes without its item. A lower half or the head of a bed is taken
+        // before the half struck, which then breaks by itself (clicking_digs).
+        const bool live = detail::growth::live(ctx);
+        const auto partner = !c.survival && live ? detail::partner_half(c.pos, s) : std::nullopt;
+        const bool partner_first = partner && (partner->y < c.pos.y || detail::growth::value_of(s, "part") == "foot");
+        const bool egg = live && c.survival && detail::growth::name_of(s) == "turtle_egg";
+        if (live && (detail::is_fire(s) || detail::is_soul_fire(s))) ctx.record(TraceKind::level_event, c.pos, 1009);
+        else if (live || pot) {
+            if (partner_first) ctx.record(TraceKind::level_event, *partner, 2001, ctx.block(*partner).raw(), 4);
+            if (partner_first || (egg && detail::growth::value_of(s, "eggs") != "1")) ctx.record(TraceKind::level_event, c.pos, 2001, s.raw());
+            ctx.record(TraceKind::level_event, c.pos, 2001, broken.raw(), 4);
         }
         const bool listener = ctx.bundle().rules->id == contracts::portal_rules &&
                               (vibration::sensor(s) || vibration::shrieker(s) || detail::catalysts::vein(s));
@@ -2315,12 +2327,16 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
         if (harvest && harvest->free) detail::hives::broken(ctx,c.pos,s,c.player);
         if (ctx.bundle().rules->id == contracts::portal_rules && heart_block(s))
             detail::hearts::remove(ctx,c.pos,true);
-        // In creative mode the other half of a door, a bed or a tall plant
-        // goes without its item (clicking_digs).
-        const auto partner = !c.survival && detail::growth::live(ctx) ? detail::partner_half(c.pos, s) : std::nullopt;
         if (partner) ctx.updater().dropless = *partner;
+        if (partner_first) ctx.updater().unheard = *partner;
         set_block(ctx, c.pos, wet ? blocks::water_source() : blocks::air());
-        if (partner) ctx.updater().dropless.reset();
+        if (partner) ctx.updater().dropless.reset(), ctx.updater().unheard.reset();
+        // One egg of several breaks at a time.
+        if (egg) {
+            detail::play_block_sound(ctx, c.pos, contracts::SoundEvent::turtle_egg_break, s, detail::free_pitch(ctx, c.pos, 0.9f, 1.1f));
+            const auto count = detail::growth::value_of(s, "eggs");
+            if (count > "1") set_block(ctx, c.pos, detail::growth::with(s, "eggs", std::string(1, static_cast<char>(count.front() - 1))));
+        }
         if (!vibration::dampens(s)) vibration::block(ctx, vibration::Event::block_destroy, c.pos, c.player);
         if (harvest) {
             if (!harvest->drop.empty()) detail::pop_resource(ctx, c.pos, harvest->drop);

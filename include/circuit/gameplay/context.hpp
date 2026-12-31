@@ -83,6 +83,7 @@ struct NeighborUpdater {
     std::uint64_t count{};       // Entries added to the current chain.
     std::uint16_t shape_depth{}; // Nesting of the shape entry being delivered; 0 otherwise.
     std::optional<BlockPos> dropless; // A block here that breaks leaves no drops.
+    std::optional<BlockPos> unheard;  // Nobody is told that a block here breaks.
     void reset() noexcept {
         stack.clear();
         layer.clear();
@@ -91,6 +92,7 @@ struct NeighborUpdater {
         count = 0;
         shape_depth = 0;
         dropless.reset();
+        unheard.reset();
     }
 };
 

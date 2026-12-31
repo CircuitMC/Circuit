@@ -800,7 +800,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                     const auto prior = prefix_->blocks.find({level, at});
                     if (prior != prefix_->blocks.end()) surface = prior->second.state;
                 }
-                if (p.sneaking || gameplay::brushable(surface) || gameplay::frozen_plain_surface(surface)) {
+                if (p.sneaking || gameplay::brushable(surface) || !gameplay::answers_click(surface)) {
                     start_brush(p, command.slot, engine);
                     correct(engine, out, id, at);
                     correct(engine, out, id, beside);

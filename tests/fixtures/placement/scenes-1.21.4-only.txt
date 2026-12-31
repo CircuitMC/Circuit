@@ -7,25 +7,17 @@ skip|survival|||0-80 112-116 211-214
 item|cactus_flower
 skip|creative|||0-5
 skip|survival|||0-80 112-116
-item|bubble_coral_fan
-put|survival|4|0 0 0=bubble_coral_fan[waterlogged=false]|33
 item|tube_coral_fan
 skip|survival|||112-116
 item|dead_tube_coral_fan
-put|survival|4|0 0 0=dead_tube_coral_fan[waterlogged=false];0 1 0=air|97
-put|survival|5||102
 skip|survival|||112-116
 item|amethyst_cluster
-put|survival|4|0 1 0=amethyst_cluster[facing=down,waterlogged=false]|102
 skip|survival|||112-116
 item|glow_lichen
 skip|survival|||112-116
 item|vine
 skip|survival|||112-116
 item|pointed_dripstone
-put|survival|4||76
-put|survival|5||98
-put|survival|4|0 1 0=pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]|102
 skip|survival|||112-116
 item|cocoa_beans
 skip|survival|||112-116
@@ -33,22 +25,16 @@ item|tube_coral
 skip|survival|||112-116
 item|skeleton_skull
 skip|survival|||143
-put|survival|4||151
 item|player_head
 skip|survival|||143
-put|survival|4|0 0 0=player_wall_head[facing=west,powered=false]|151
 item|dragon_head
 skip|survival|||143
-put|survival|4||151
 item|resin_clump
 skip|survival|||112-116 143
-put|survival|4|0 0 0=resin_clump[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|151
 item|sculk_vein
 skip|survival|||112-116 143
-put|survival|4|0 0 0=sculk_vein[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|151
 item|torch
 skip|survival|||143
-put|survival|4|0 0 0=wall_torch[facing=west]|151
 item|oak_sign
 skip|survival|||143
 item|white_banner
@@ -90,11 +76,8 @@ skip|survival|||112-116
 item|torchflower_seeds
 skip|survival|||112-116
 item|pitcher_pod
-put|survival|6||33
 skip|survival|||112-116
 item|wildflowers
 skip|survival|||0-51 211-214
-item|sea_pickle
-put|survival|4|0 1 0=water[level=0]|33
 item|water_bucket
 skip|survival|||304-307

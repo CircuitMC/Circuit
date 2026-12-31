@@ -3,6 +3,8 @@
 #include "statistics.hpp"
 #include "sensor.hpp"
 #include "internal.hpp"
+#include "growth.hpp"
+#include "block_items.hpp"
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/items.hpp>
@@ -80,7 +82,7 @@ bool supported(RuleContext& ctx, BlockPos pos, BlockState s) {
 BlockState placed(BlockState initial, BlockState here) {
     if (!candle(name_of(initial))) return initial;
     if (name_of(here) == name_of(initial)) return change(here, "candles", std::to_string(count(here) + 1));
-    return here == blocks::water_source() ? change(initial, "waterlogged", "true") : initial;
+    return block_items::in_water(here) ? change(initial, "waterlogged", "true") : initial;
 }
 
 void placement(RuleContext& ctx, const PlayerUse& use, BlockPos at, BlockState s) {

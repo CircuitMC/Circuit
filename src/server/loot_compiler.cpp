@@ -6,6 +6,7 @@
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/content.hpp>
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <format>
@@ -312,6 +313,15 @@ private:
         for (const auto& f : array(j, "functions")) {
             const auto* kind = f.string("function");
             if (!kind) refuse("function without a kind");
+            // The rules give the names of containers and what a player's head
+            // keeps back to the drop (gameplay's block_drops).
+            if (*kind == "minecraft:copy_components" && !f.find("conditions")) {
+                const auto* source = f.string("source");
+                static constexpr std::array<std::string_view, 3> kept{"minecraft:custom_name", "minecraft:profile", "minecraft:note_block_sound"};
+                if (source && *source == "block_entity" && f.find("include") && std::ranges::all_of(array(f, "include"), [](const Json& name) {
+                        return name.kind() == Json::Kind::string && std::ranges::find(kept, std::string_view(name.as_string())) != kept.end();
+                    })) continue;
+            }
             loot::Function fn;
             fn.conditions = conditions(f);
             if (*kind == "minecraft:set_count") {

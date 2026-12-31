@@ -40,6 +40,8 @@ def load(directory):
             if item in SEA_PLANTS and scene == "by itself":
                 continue   # whether the water of the scene's own plant had fallen before the click was a race
             mode = "creative" if scene.endswith(", creative") else "survival"
+            if scene == "beside water" and row["value"]["left"] == 4 and not cells(row["value"]["cells"], item, scene):
+                continue   # the water washed it away before anyone looked
             outcomes[item, scene.removesuffix(", creative"), mode] = row["value"]["left"], cells(row["value"]["cells"], item, scene)
     return version, scenes, blocks, counts, outcomes
 
@@ -80,8 +82,11 @@ def main(newer, older=None):
     print("# (tools/probe/topics/blocks/placing_*.json; written by tools/probe/placement_fixture.py).")
     if older:
         old_version, *_, recorded = load(older)
-        shown = {key: recorded.get(key) for key in outcomes if recorded.get(key) != outcomes[key]}
-        assert recorded.keys() <= outcomes.keys()
+        # What the water washed away in one of the two only says nothing of the versions.
+        known = {item for item, _, _ in recorded}
+        shown = {key: recorded.get(key) for key in outcomes
+                 if recorded.get(key) != outcomes[key] and (key in recorded or key[1] != "beside water" or key[0] not in known)}
+        assert all(key in outcomes or key[1] == "beside water" for key in recorded)
         print(f"# Java Edition {old_version}: the outcomes that differ from scenes-{version}.txt. `skip`: no such item or block.")
     else:
         shown = outcomes

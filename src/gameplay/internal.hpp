@@ -36,7 +36,9 @@ void shape_updates(RuleContext& ctx, BlockPos pos, BlockState prev, BlockState n
 // A state change that sends shape updates but no neighbor updates.
 void set_block_quiet(RuleContext& ctx, BlockPos pos, BlockState state);
 // Breaks a block: its drops, then air with full updates.
-void destroy_block(RuleContext& ctx, BlockPos pos);
+// `told`: the players near it see and hear it break. Not so where a caller
+// tells them itself, or where no recording shows that they are told.
+void destroy_block(RuleContext& ctx, BlockPos pos, bool told = true);
 // Output update of a diode-like component: its front block, then the front
 // block's neighbors except the component itself.
 void update_front(RuleContext& ctx, BlockPos pos, Direction output, std::optional<BlockState> cause = std::nullopt);

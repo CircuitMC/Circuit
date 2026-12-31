@@ -50,7 +50,8 @@ enum class TraceKind : std::uint16_t {
     player_experience_changed = 26, // a = player key high half, b = low half, c = the player's total experience points
     level_event = 27,           // pos, a = the event (1500: a composter took an item), b = its data (1: it added a layer)
                                 // For a = 2001, b is BlockState::raw() of the block just before it broke.
-                                // c = 0 for local, 1 for global, 2 only for the nine assembly cues (2001).
+                                // c = 0 for local, 1 for global, 2 only for the nine assembly cues (2001),
+                                // 4 for a block that a player mined, whose client has shown it itself (2001).
     recipe_used = 28,           // a player took what a recipe made: a = player key high half, b = low half, c = kind << 32 | index
                                 // (kind 0 crafting, 1 cooking, 2 stonecutting, 3 smithing: the index in that list of the game data)
     recipe_ghost = 29,          // a recipe a player asked to place is missing items: its ghost is shown; a, b, c as recipe_used's
@@ -1528,6 +1529,9 @@ enum class SoundEvent : std::uint8_t {
     anchor_charge = 24,
     compass_lock = 25,
     plant_crop = 26,
+    turtle_egg_break = 27,
+    piston_extend = 28,
+    piston_contract = 29,
 };
 
 struct TraceRecord {

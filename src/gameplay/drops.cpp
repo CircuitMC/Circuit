@@ -126,12 +126,16 @@ bool names_drop(BlockState s) {
     return (is_container(s.type()) && !s.is(BlockType::shulker_box) && !s.is(BlockType::crafter) && !s.is(BlockType::chiseled_bookshelf)) ||
            growth::name_of(s) == "enchanting_table";
 }
+bool players_head(BlockState s) {
+    const auto n = growth::name_of(s);
+    return n == "player_head" || n == "player_wall_head";
+}
 } // namespace
 
 // Whether what this block drops has the name of the block entity, as most
 // containers do (clicking_keepsakes; a crafter does not).
 bool keeps_name(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (!growth::live(ctx) || !names_drop(s)) return false;
+    if (!growth::live(ctx) || !(names_drop(s) || players_head(s))) return false;
     const auto* be = ctx.peek_block_entity(pos);
     return be && !be->components.empty();
 }
@@ -143,8 +147,11 @@ std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState de
     auto out = plain_drops(ctx, pos, destroyed, tool, exploded, by_entity);
     const auto* data = ctx.data();
     if (out.size() == 1 && keeps_name(ctx, pos, destroyed) && data && data->with_component_from)
-        if (auto name = data->with_component_from(out.front().components, ctx.peek_block_entity(pos)->components, "custom_name"))
-            out.front().components = std::move(*name);
+        for (const auto* kept : {"custom_name", "profile", "note_block_sound"}) {
+            if (auto next = data->with_component_from(out.front().components, ctx.peek_block_entity(pos)->components, kept))
+                out.front().components = std::move(*next);
+            if (!players_head(destroyed)) break;
+        }
     return out;
 }
 

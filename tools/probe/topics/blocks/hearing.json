@@ -143,6 +143,13 @@
     },
     "click": "0 -1 0",
     "face": "up"
+   },
+   {
+    "cells": {
+     "0 -1 0": "clay"
+    },
+    "click": "0 -1 0",
+    "face": "up"
    }
   ],
   "opened": [

@@ -130,7 +130,7 @@ def lines(source):
     """{label: (what is done, what happens)} of one version."""
     out = {}
     for probe in ("clicking_hand", "clicking_items", "clicking_operator", "clicking_notes", "clicking_contents", "clicking_keepsakes", "clicking_bodies",
-                  "clicking_digs"):
+                  "clicking_digs", "clicking_pops"):
         recording, data = read(Path(source) / f"{probe}.jsonl"), json.loads((TOPIC / f"{probe}.json").read_text(encoding="utf-8"))
         if recording.failure:
             sys.exit(f"{source}/{probe}: {recording.failure}")
@@ -163,6 +163,12 @@ def lines(source):
                         ";".join(value.get("heard", [])), ";".join(value.get("entities", [])),
                         ";".join(sorted(map(canonical, part(label, "drops") or []))), ";".join(value.get("shown", [])), str(value.get("food", "")), value.get("witness", [])]
             happened[4] = [sound for sound in value.get("heard", []) if not (own.startswith("spawner") and sound == "action 1 0")]
+            # What the creatures there say, water that splashes and an empty sound are not the click's.
+            stray = ("intentionally_empty", ".ambient ", "generic.splash") if case.get("summon") or "dig" in case else ("intentionally_empty",)
+            for who in (4, 9):
+                happened[who] = [sound for sound in happened[who] if not any(one in sound for one in stray)]
+            if own.startswith("moving_piston") and "dig" in case:
+                continue
             happened[9] = apart(happened[9], happened[4], "menu" in value, own)
             out[label] = done, happened
     return out

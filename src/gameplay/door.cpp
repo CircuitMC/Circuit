@@ -14,6 +14,7 @@
 // does; commands use blocks as a player facing south would (the reference
 // harness's player). A fence gate between walls on its sides is in a wall.
 #include "internal.hpp"
+#include "growth.hpp"
 #include "sensor.hpp"
 #include <array>
 #include <string>
@@ -158,6 +159,9 @@ std::optional<registry::BlockInfo> modeled_info(BlockState s) {
 BlockState placed_opening(RuleContext& ctx, BlockPos pos, BlockState s, const contracts::PlayerUse& use) {
     const bool on = s.is(BlockType::door) ? has_neighbor_signal(ctx, pos) || has_neighbor_signal(ctx, pos.relative(Direction::up))
                                           : has_neighbor_signal(ctx, pos);
+    // Into a cell clicked from the side it lies under the top, turned to the player.
+    if (s.is(BlockType::trapdoor) && growth::live(ctx) && pos == use.pos && contracts::is_horizontal(use.face))
+        s = blocks::trapdoor(static_cast<blocks::DoorKind>(s.variant()), contracts::opposite(use.horizontal), true);
     auto out = with_powered(s, on).with_flag(on);
     if (s.is(BlockType::fence_gate)) out = out.with_level(gate_in_wall(ctx, pos, s) ? 1 : 0);
     if (s.is(BlockType::door)) {

@@ -68,7 +68,7 @@ void tick_leaves(RuleContext& ctx, BlockPos pos, BlockState s) {
 }
 
 void leaves_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (property(s, "persistent") == 0 && property(s, "distance") == 7) destroy_block(ctx, pos);
+    if (property(s, "persistent") == 0 && property(s, "distance") == 7) destroy_block(ctx, pos, false);
 }
 
 } // namespace circuit::gameplay::detail

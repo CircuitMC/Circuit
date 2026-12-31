@@ -41,7 +41,7 @@ void clear_space(RuleContext& ctx, BlockPos foot, bool silent) {
                 const auto old = ctx.block(p);
                 if (!can_break(old)) continue;
                 ctx.record(TraceKind::level_event, p, 2001, old.raw());
-                destroy_block(ctx, p);
+                destroy_block(ctx, p, false);
                 broken = true;
             }
         }
