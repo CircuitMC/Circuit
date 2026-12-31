@@ -46,7 +46,9 @@ Modifier Compiler::modifier(const Json& node, int depth) {
             require(looting);
             if (!d.context.looting) return;
             const int extra = static_cast<int>(std::floor(d.context.looting * n(d, false) + .5f));
-            s.count += extra;
+            // As in the death rules, a negative eye or coal roll gives
+            // an empty stack. Looting can still add items to it.
+            s.count = std::max(0, s.count) + extra;
             if (limit) s.count = std::min(s.count, limit);
             require(std::abs(s.count) <= 1'000'000);
         };

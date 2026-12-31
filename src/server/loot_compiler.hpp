@@ -13,10 +13,11 @@ namespace circuit::server {
 
 struct LootCompilation {
     // Per internal registry block without rules of its own: its loot table,
-    // when it is in the deterministic subset (gameplay/loot.hpp).
+    // when it is in the supported subset (gameplay/loot.hpp).
     std::unordered_map<std::uint32_t, gameplay::loot::Table> tables;
     std::size_t blocks{};   // block loot tables of the release's blocks without rules
     std::map<std::string, std::size_t> refused; // why tables did not compile, by reason
+    std::map<std::uint32_t, std::string> refusals_by_block;
 };
 
 // Compiles the block loot tables of `packs` (data/<ns>/loot_table/blocks/<block>.json)
