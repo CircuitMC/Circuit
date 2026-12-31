@@ -39,7 +39,8 @@ The generated report carries no official program code and is not a fixture.
 The recipe counts include the manual root. Only the newer pack uses
 `player_sheared_equipment`. Variants and spyglass targeting each affect
 three advancements. Baby flags and multi-victim arrows each affect two.
-Each remaining gap affects one, with two gaps in `bred_all_animals`.
+Each remaining gap affects one. The parent and kitten gaps overlap in
+`bred_all_animals`. Cats also lack a taming event for `complete_catalogue`.
 
 ## Statistics
 

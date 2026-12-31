@@ -179,6 +179,59 @@ CIRCUIT_TEST("all statistic categories and custom ids survive Anvil, checkpoint 
     }
 }
 
+// Inventory size, water, highlights and learning a removed recipe by
+// crafting it, from compatibility/cases/client/recipes.json.
+CIRCUIT_TEST("the live recipe book follows occupied slots, water, seeing and crafting a removed recipe") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto* jar = official_jar(bundle.protocol == 772 ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+        if (!jar) continue;
+        const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        const auto& book = *data->recipe_book;
+        auto host = full_host(version, data);
+        auto& h = *host;
+        const auto saved = [&] { return h.engine->player(player)->knowledge; };
+        const auto additions = [&] { return h.selected({h.packet("recipe_book_add")}); };
+        h.join();
+        for (int i = 0; i < 3; ++i) h.tick();
+        std::vector<CommandBody> nine;
+        for (std::uint8_t i = 9; i < 18; ++i) nine.push_back(SetPlayerSlot{player, i, {items::dirt, 1}});
+        h.tick(std::move(nine));
+        h.tick();
+        require(!saved().data().recipes.contains("minecraft:chest"), "nine occupied slots");
+        additions();
+        h.tick({SetPlayerSlot{player, 18, {items::dirt, 1}}});
+        h.tick();
+        require(saved().data().recipes.at("minecraft:chest") && additions().size() == 1, "tenth occupied slot");
+        h.input(h.play("recipe_book_seen_recipe").varint(static_cast<int>(book.by_id.at("minecraft:chest"))).take());
+        h.tick();
+        require(!saved().data().recipes.at("minecraft:chest"), "acknowledged chest recipe");
+        const auto dry = saved();
+        h.tick({place({0, 0, 0}, blocks::water_source())});
+        h.tick();
+        const auto wet = saved();
+        require(!book.in_water.empty() && additions().size() == book.in_water.size(), "water unlock packets");
+        for (const auto& [index, criterion] : book.in_water) {
+            const auto& entry = book.advancements.at(index);
+            require(!dry.data().advancements.contains(entry.id) &&
+                    wet.data().advancements.at(entry.id).contains(entry.criteria.at(criterion).name), entry.id);
+            for (const auto recipe : entry.rewards) require(wet.data().recipes.at(book.recipes.at(recipe).id), entry.id);
+        }
+        h.tick();
+        require(additions().empty() && saved() == wet, "staying in the water grants nothing twice");
+        h.tick({SetPlayerSlot{player, hotbar_first, {items::oak_log, 1}}});
+        h.tick({SetPlayerSlot{player, hotbar_first, {}}, SetPlayerSlot{player, 1, {items::oak_log, 1}}});
+        require(saved().data().recipes.contains("minecraft:oak_planks"), "log moved from inventory to grid");
+        h.command("recipe take @s oak_planks");
+        h.tick();
+        require(!saved().data().recipes.contains("minecraft:oak_planks"), "recipe taken away");
+        h.tick({ContainerClick{player, {}, 0, 0, 1, false, {}, {}}});
+        h.tick();
+        require(saved().data().recipes.at("minecraft:oak_planks") && !saved().data().recipes.at("minecraft:chest"),
+                "crafting restores the removed recipe and leaves the seen recipe alone");
+    }
+}
+
 CIRCUIT_TEST("recorded advancement and recipe progress survives death, relog and restart") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);

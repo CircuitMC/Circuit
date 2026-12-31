@@ -338,6 +338,7 @@ struct Example {
                 if (key == "lightning") who.type = "minecraft:lightning_bolt";
                 actor(who, value);
                 if (key == "child" && who.type == "minecraft:cat") row.missing.insert("breeding.kitten");
+                if (local(row.trigger) == "tame_animal" && who.type == "minecraft:cat") row.missing.insert("taming.cat");
                 event.actors[key] = &who;
             } else if (key == "num_bees_inside" || key == "level" || key == "signal_strength" || key == "unique_entity_types") {
                 event.numbers[key] = bound(value);
