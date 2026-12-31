@@ -2622,12 +2622,10 @@ Plan plan(RuleContext& ctx, const contracts::WearHeld& c) {
 Plan plan(RuleContext& ctx, const contracts::LoseExperience& c) {
     const auto* inv = ctx.peek_player(c.player);
     const auto amount = inv && c.drops ? static_cast<std::int32_t>(std::min<std::int64_t>(std::int64_t{inv->xp_level} * 7, contracts::max_death_experience)) : 0;
-    const bool loaded = contracts::within_border(c.at) && ctx.chunk_generation(contracts::chunk_of(contracts::block_of(c.at))).has_value() &&
-                        (ctx.bundle().rules->id == contracts::portal_rules || ctx.world().contains_position_y(c.at.y));
     const Vec3 at{c.at.x, entity_height(ctx.world(), c.at.y), c.at.z};
-    return [&ctx, c, amount, loaded, at] {
+    return [&ctx, c, amount, at] {
         if (!ctx.peek_player(c.player)) return; // nothing to lose
-        if (amount > 0 && loaded) detail::award_experience(ctx, at, amount);
+        if (amount > 0 && detail::holds_drops(ctx, c.at)) detail::award_experience(ctx, at, amount);
         auto& player = ctx.player(c.player);
         const auto before = player.xp_total;
         player.xp_level = 0;

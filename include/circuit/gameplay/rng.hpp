@@ -4,8 +4,34 @@
 #include <circuit/contracts/time.hpp>
 #include <cstdint>
 #include <initializer_list>
+#include <string_view>
 
 namespace circuit::gameplay {
+
+// Austin Appleby's MurmurHash64A of a text (public domain), over its bytes in
+// little-endian words: a seed part that is the same with every compiler,
+// library and run, as std::hash need not be. It gives what libstdc++'s
+// std::hash<std::string> gave the histories recorded before.
+constexpr std::uint64_t text_seed(std::string_view text) noexcept {
+    constexpr std::uint64_t factor = 0xC6A4A7935BD1E995ULL;
+    const auto word = [&](std::size_t from, std::size_t bytes) {
+        std::uint64_t w = 0;
+        for (std::size_t k = 0; k < bytes; ++k)
+            w |= std::uint64_t{static_cast<unsigned char>(text[from + k])} << (8 * k);
+        return w;
+    };
+    std::uint64_t h = 0xC70F6907ULL ^ (text.size() * factor);
+    const auto whole = text.size() / 8 * 8;
+    for (std::size_t at = 0; at < whole; at += 8) {
+        auto w = word(at, 8) * factor;
+        w ^= w >> 47;
+        h = (h ^ (w * factor)) * factor;
+    }
+    if (whole != text.size()) h = (h ^ word(whole, text.size() - whole)) * factor;
+    h ^= h >> 47;
+    h *= factor;
+    return h ^ (h >> 47);
+}
 
 // SplitMix64 stream. Deterministic, cheap to derive, and value-copyable so a
 // retried computation can restart from the same state. It is Circuit's own

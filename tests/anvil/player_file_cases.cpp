@@ -352,6 +352,24 @@ CIRCUIT_TEST("Anvil player files round trip held, armor and ender slots with typ
     }
 }
 
+// Copying makes such stacks, and both official servers load them again
+// (tools/probe items/stack_ownership).
+CIRCUIT_TEST("Anvil player files keep copied maps above the stack limit the map carries") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(game);
+        auto state = home(items);
+        auto& copies = state.players.front().slots[40];
+        copies = items.parse("filled_map[max_stack_size=2]");
+        copies.count = 3;
+        fixture::Directory temp;
+        const auto target = temp.root / "copies";
+        const auto report = anvil::export_world(state, items.bundle, target, output());
+        require(report && report->players == 1, report ? "one player" : report.error());
+        const auto restored = anvil::import_world(target, items.bundle, input());
+        require(restored && restored->state.players == state.players, restored ? "all three maps" : restored.error());
+    }
+}
+
 CIRCUIT_TEST("Anvil Data.Player has a single explicit local identity and independent guest files") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         const Items items(game);

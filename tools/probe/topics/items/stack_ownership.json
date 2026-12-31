@@ -1,0 +1,32 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Stacks at awkward moments: death and departure after a distant teleport, /give beside a hopper, copies above their own stack limit",
+  "families": ["V13"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31], "properties": {"function-permission-level": 4}},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false},
+  "cases": [
+    {"name": "death where the player stands", "kind": "leave", "act": ["kill alice"], "at": [8, 8]},
+    {"name": "death after a distant teleport", "kind": "leave", "act": ["tp alice ${x} -60 ${z}", "kill alice"], "at": [10000, 10000]},
+    {"name": "death after a teleport to another level", "kind": "leave", "act": ["execute in minecraft:the_nether run tp alice ${x} 200 ${z}", "kill alice"], "at": [10000, 10000], "level": "the_nether"},
+    {"name": "departure where the player stands", "kind": "leave", "act": ["kick alice"], "at": [8, 8]},
+    {"name": "departure where the player stands, one slot free", "kind": "leave", "free": 1, "act": ["kick alice"], "at": [8, 8]},
+    {"name": "departure after a distant teleport", "kind": "leave", "act": ["tp alice ${x} -60 ${z}", "kick alice"], "at": [12000, 10000]},
+    {"name": "departure after a distant teleport, one slot free", "kind": "leave", "free": 1, "act": ["tp alice ${x} -60 ${z}", "kick alice"], "at": [14000, 10000]},
+    {"name": "a distant teleport", "kind": "leave", "act": ["tp alice ${x} -60 ${z}"], "at": [16000, 10000]},
+    {"name": "give above a hopper minecart", "kind": "give", "block": "rail", "cart": true, "give": "diamond 1"},
+    {"name": "give two stacks above a hopper minecart", "kind": "give", "block": "rail", "cart": true, "give": "diamond 128"},
+    {"name": "give above a hopper", "kind": "give", "block": "hopper", "cart": false, "give": "diamond 1"},
+    {"name": "give crouching above a hopper", "kind": "give", "block": "hopper", "cart": false, "crouch": true, "give": "diamond 1"},
+    {"name": "clone a map by number key", "kind": "copy", "grid": ["filled_map[map_id=0,max_stack_size=1]", "map"], "take": {"button": 4, "mode": 2}},
+    {"name": "clone a map by shift click", "kind": "copy", "grid": ["filled_map[map_id=0,max_stack_size=1]", "map"], "take": {"button": 0, "mode": 1}},
+    {"name": "clone a map by left click", "kind": "copy", "grid": ["filled_map[map_id=0,max_stack_size=1]", "map"], "take": {"button": 0, "mode": 0}, "put": true},
+    {"name": "clone a map with two empty maps, limit two", "kind": "copy", "grid": ["filled_map[map_id=0,max_stack_size=2]", "map", "map"], "take": {"button": 4, "mode": 2}},
+    {"name": "copy a book by number key", "kind": "copy", "grid": ["written_book[max_stack_size=1,written_book_content={title:\"t\",author:\"a\",pages:[]}]", "writable_book", "writable_book"], "take": {"button": 4, "mode": 2}},
+    {"name": "copy a map on a cartography table", "kind": "copy", "table": true, "grid": ["filled_map[map_id=0,max_stack_size=1]", "map"], "take": {"button": 4, "mode": 2}}
+  ]
+}
