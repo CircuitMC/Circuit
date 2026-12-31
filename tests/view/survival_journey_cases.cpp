@@ -1,0 +1,364 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "avatar_fixture.hpp"
+#include "../oracle/oracle_engine.hpp"
+#include <circuit/gameplay/spawner.hpp>
+#include <circuit/storage/checkpoint.hpp>
+#include <algorithm>
+#include <array>
+#include <map>
+
+namespace circuit::test::avatar {
+namespace {
+constexpr BlockPos bench{1, 0, 2};
+
+// Each stop has an independent save. Only this preparation describes the
+// site and supplies. The player has no commands or creative inventory.
+struct Camp {
+    PlayerInventory inventory{};
+    std::vector<CommandBody> site;
+
+    Camp(std::initializer_list<ItemStack> hotbar) {
+        inventory.player = player;
+        auto& body = inventory.avatar.emplace();
+        body.position = spawn;
+        body.game_mode = 0;
+        body.on_ground = true;
+        std::ranges::copy(hotbar, inventory.slots.begin() + hotbar_first);
+        for (int x = -4; x <= 5; ++x)
+            for (int z = -4; z <= 8; ++z) site.push_back(place({x, -1, z}, blocks::stone()));
+    }
+    void block(BlockPos p, BlockState state) { site.push_back(place(p, state)); }
+    void table() { block(bench, registry_block("crafting_table")); }
+};
+
+// Leave the rest of the world empty. In particular the oracle need not
+// copy a floor in every column of the camera on every turn of a furnace.
+auto make_engine(const VersionBundle& bundle, const server::ServerData& data, const WorldDump& state, bool reference) {
+    runtime::EngineOptions options;
+    options.data = data.game;
+    auto make = reference ? oracle::oracle_engine_factory() : runtime::strict_engine_factory();
+    return make(bundle, 7, options, &state);
+}
+
+Bytes image(const VersionBundle& bundle, const WorldDump& state) {
+    return storage::encode_checkpoint({std::string(bundle.id), std::string(portal_rules), 7, state, {}});
+}
+
+WorldDump recover(const VersionBundle& bundle, const WorldDump& state) {
+    const auto bytes = image(bundle, state);
+    auto saved = storage::decode_checkpoint(bytes, {.expected_entity_namespace = ns});
+    require(saved.has_value(), saved ? "" : saved.error());
+    require(saved->state == state && image(bundle, saved->state) == bytes, "the checkpoint round trip is exact");
+    return std::move(saved->state);
+}
+
+WorldDump prepare(const VersionBundle& bundle, const server::ServerData& data, Camp camp) {
+    WorldDump state{};
+    state.entity_namespace = ns;
+    state.next_entity_id = 1;
+    state.players.push_back(std::move(camp.inventory));
+    auto world = make_engine(bundle, data, state, false);
+    Admissions input;
+    world->advance(input({ticket(1, {}, 1), SetDifficulty{2}, SetGameRule{"randomTickSpeed", 0}}));
+    world->advance(input(std::move(camp.site)));
+    return recover(bundle, world->dump());
+}
+
+struct Journey : Host {
+    std::unique_ptr<runtime::Engine> reference;
+    int window{}, sequence{};
+
+    Journey(const char* version, const std::shared_ptr<const server::ServerData>& data, const WorldDump& saved)
+        : Host(version, portal_rules, &saved, 0, false, data, false, 2, false,
+               [&](const auto& bundle, auto, const auto&, const auto* state) { return make_engine(bundle, *data, *state, false); }),
+          reference(make_engine(bundle, *data, saved, true)) {
+        require(engine->dump() == saved && reference->dump() == saved, "both engines resume the same save");
+        join();
+        turns(2);
+        require(!body().game_mode && !body().living.dead, "joined in survival");
+    }
+
+    PlayerInventory inventory() const { return engine->player(player).value(); }
+    PlayerAvatar body() const { return inventory().avatar.value(); }
+    BlockState block(BlockPos p) const { return engine->block(body().dimension, p).value(); }
+    int count(std::uint16_t kind) const {
+        int n{};
+        const auto inv = inventory();
+        for (int i = 9; i <= 44; ++i) if (inv.slots[i].item == kind) n += inv.slots[i].count;
+        return n;
+    }
+
+    void turns(int n = 1) {
+        while (n-- > 0) {
+            sessions.process(network, out, *engine);
+            sessions.prepare_tick(*engine);
+            const auto commands = queue.drain();
+            engine->advance(commands);
+            reference->advance(commands);
+            require(engine->trace() == reference->trace() && engine->changes() == reference->changes() &&
+                    engine->events() == reference->events() && engine->dump() == reference->dump(),
+                    std::format("{} differs from the oracle at tick {}", bundle.id, engine->time()));
+            sessions.publish(*engine, out);
+            out.flush();
+            require(!network.delivered(id).kicked, "the player stays connected");
+            for (const auto& frame : selected(id, replies, {packet("keep_alive")}))
+                input(play("keep_alive").i64(protocol::open_packet(frame)->fields.i64().value()).take());
+        }
+    }
+    std::size_t replies{};
+
+    std::vector<Bytes> frames(std::string_view name) { return selected({packet(name)}); }
+    void drain() { selected({}); }
+    void send(Bytes bytes) {
+        input(std::move(bytes));
+        turns();
+    }
+    void select(int hotbar) {
+        send(play("set_carried_item").i16(hotbar).take());
+        require(body().held == hotbar, "selected hotbar slot");
+    }
+    void hold(std::uint16_t kind) {
+        const auto inv = inventory();
+        const auto i = std::ranges::find(inv.slots, kind, &ItemStack::item) - inv.slots.begin();
+        require(i >= hotbar_first && i < offhand_slot, items::info(kind)->name);
+        select(static_cast<int>(i - hotbar_first));
+    }
+    void expect_slot(int index, ItemStack expected) {
+        const auto messages = frames("container_set_slot");
+        const auto stack = expected.empty() ? server::WireStack{} :
+            server::WireStack{item(expected.item), expected.count, expected.damage, expected.components};
+        require(std::ranges::any_of(messages, [&](const auto& frame) {
+            auto fields = protocol::open_packet(frame)->fields;
+            if (fields.varint() != window) return false;
+            return frame == wire.container_slot(window, fields.varint().value(), index, stack);
+        }), std::format("client sees slot {} in window {}", index, window));
+    }
+    void use(float yaw = 0, float pitch = 0, int hand = 0) {
+        send(play("use_item").varint(hand).varint(++sequence).f32(yaw).f32(pitch).take());
+    }
+    void on(BlockPos p, float height = 1.f) {
+        send(play("use_item_on").varint(0).position({p.x, p.y, p.z}).varint(1).f32(.5f).f32(height).f32(.5f)
+             .boolean(false).boolean(false).varint(++sequence).take());
+    }
+    void move(Vec3 to, bool ground = true) {
+        send(play("move_player_pos").f64(to.x).f64(to.y).f64(to.z).u8(ground).take());
+        require(body().position == to, "accepted movement");
+    }
+    void dig(BlockPos p, int ticks) {
+        const auto action = [&](int status) {
+            send(play("player_action").varint(status).position({p.x, p.y, p.z}).i8(1).varint(++sequence).take());
+        };
+        action(0);
+        if (ticks) {
+            turns(ticks);
+            action(2);
+        }
+        require(block(p).is_air(), "harvested the block");
+    }
+    void interact(int number) {
+        send(play("interact").varint(number).varint(0).varint(0).boolean(false).take());
+    }
+    std::vector<int> seen(std::string_view kind) {
+        const auto type = protocol::ContentTables::for_protocol(bundle.protocol)->entity_type(kind).value();
+        std::vector<int> numbers;
+        for (const auto& frame : frames("add_entity")) {
+            auto fields = protocol::open_packet(frame)->fields;
+            const int number = fields.varint().value();
+            (void)fields.uuid().value();
+            if (fields.varint() == type) numbers.push_back(number);
+        }
+        return numbers;
+    }
+    void opened() {
+        const auto menus = frames("open_screen");
+        require(menus.size() == 1, "one window opened");
+        window = protocol::open_packet(menus[0])->fields.varint().value();
+    }
+    void open(BlockPos at = bench) {
+        drain();
+        on(at);
+        opened();
+    }
+    void close() {
+        send(play("container_close").varint(window).take());
+        window = 0;
+    }
+    void click(int slot, int button = 0, int mode = 0) {
+        send(play("container_click").varint(window).varint(0).i16(slot).i8(button).varint(mode).varint(0).u8(0).take());
+    }
+    void shift(int slot) { click(slot, 0, 1); }
+    void fill(std::uint16_t kind, std::initializer_list<int> cells) {
+        const auto inv = inventory();
+        const auto from = std::ranges::find(inv.slots, kind, &ItemStack::item);
+        require(from >= inv.slots.begin() + 9 && from < inv.slots.begin() + 45, items::info(kind)->name);
+        const int slot = static_cast<int>(from - inv.slots.begin()) + table_slots - 9;
+        click(slot);
+        for (int cell : cells) click(cell, 1);
+        if (!inventory().cursor.empty()) click(slot);
+    }
+    void craft(std::uint16_t kind) {
+        require(inventory().table[0].item == kind, items::info(kind)->name);
+        shift(0);
+        require(count(kind) > 0, "took crafting output");
+    }
+
+    // Login, equipping armor and changing a bucket all send the whole menu.
+    void check_bag() {
+        const auto stack = [&](const ItemStack& s) {
+            return s.empty() ? server::WireStack{} : server::WireStack{item(s.item), s.count, s.damage, s.components};
+        };
+        const auto inv = inventory();
+        std::vector<server::WireStack> slots;
+        for (const auto& s : inv.slots) slots.push_back(stack(s));
+        const auto contents = frames("container_set_content");
+        require(std::ranges::any_of(contents, [&](const auto& frame) {
+            auto fields = protocol::open_packet(frame)->fields;
+            if (fields.varint() != 0) return false;
+            return frame == wire.container_content(0, fields.varint().value(), slots, stack(inv.cursor));
+        }), "the client sees the complete inventory, wear and components");
+    }
+};
+
+void journey(const Camp& camp, const std::function<void(Journey&)>& play) {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto* jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        static std::map<std::string, std::shared_ptr<const server::ServerData>> packs;
+        auto& data = packs[version];
+        if (!data) data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        auto saved = prepare(bundle, *data, camp);
+        {
+            Journey h(version, data, saved);
+            play(h);
+            h.network.leave(h.id);
+            h.turns();
+            const auto state = h.engine->dump();
+            require(image(bundle, state) == image(bundle, h.reference->dump()), "identical checkpoint bytes");
+            saved = recover(bundle, state);
+        }
+        Journey again(version, data, saved);
+        again.check_bag();
+    }
+}
+
+CIRCUIT_TEST("survival journey: a stone pickaxe and the first iron ore") {
+    Camp camp{{items::cobblestone, 3}, {items::stick, 2}};
+    camp.table();
+    const BlockPos ore{0, 0, 1};
+    camp.block(ore, registry_block("iron_ore"));
+    journey(camp, [&](Journey& h) {
+        h.open();
+        h.fill(items::cobblestone, {1, 2, 3});
+        h.fill(items::stick, {5, 8});
+        h.craft(items::stone_pickaxe);
+        h.close();
+        h.hold(items::stone_pickaxe);
+        h.drain();
+        h.dig(ore, 30);
+        h.move({.5, 0, 1.5});
+        h.turns(20);
+        require(h.count(items::raw_iron) == 1 && h.inventory().slots[36 + h.body().held].damage == 1,
+                "the stone pick harvested one raw iron");
+        require(h.frames("take_item_entity").size() == 1, "one pickup reached the player");
+    });
+}
+
+CIRCUIT_TEST("survival journey: fuel a furnace and craft an iron pickaxe") {
+    Camp camp{{items::cobblestone, 8}, {items::raw_iron, 3}, {items::coal, 1}, {items::stick, 2}};
+    camp.table();
+    journey(camp, [](Journey& h) {
+        h.open();
+        h.fill(items::cobblestone, {1, 2, 3, 4, 6, 7, 8, 9});
+        h.craft(items::furnace);
+        h.close();
+        h.hold(items::furnace);
+        const BlockPos oven{-1, 0, 2};
+        h.on(oven.relative(Direction::down));
+        h.open(oven);
+        h.shift(31);
+        h.shift(32);
+        const auto furnace = [&] { return h.engine->block_entity(level, oven).value().value(); };
+        const auto burning = furnace();
+        require(burning.lit_time > 0 && burning.slots[1].empty() && burning.cook_time > 0, "coal started the furnace");
+        const auto bars = h.frames("container_set_data");
+        require(std::ranges::contains(bars, h.wire.container_data(h.window, 0, burning.lit_time)) &&
+                std::ranges::contains(bars, h.wire.container_data(h.window, 2, burning.cook_time)), "burn and progress bars");
+        h.turns(600);
+        require(furnace().slots[0].empty() && furnace().slots[2] == ItemStack{items::iron_ingot, 3}, "all the ore cooked");
+        h.expect_slot(2, {items::iron_ingot, 3});
+        h.shift(2);
+        h.close();
+        h.open();
+        h.fill(items::iron_ingot, {1, 2, 3});
+        h.fill(items::stick, {5, 8});
+        h.craft(items::iron_pickaxe);
+        h.close();
+        require(!h.count(items::iron_ingot) && !h.count(items::stick), "the pick used all the materials");
+    });
+}
+
+CIRCUIT_TEST("survival journey: equip iron armor from the hotbar") {
+    Camp camp{{items::iron_helmet, 1}, {items::iron_chestplate, 1}, {items::iron_leggings, 1}, {items::iron_boots, 1}};
+    journey(camp, [&](Journey& h) {
+        for (int i = 0; i < 4; ++i) {
+            h.select(i);
+            h.drain();
+            h.use();
+            const auto piece = camp.inventory.slots[36 + i];
+            require(h.inventory().slots[5 + i] == piece && h.inventory().slots[36 + i].empty(), "equipped one piece");
+            h.check_bag();
+        }
+    });
+}
+
+CIRCUIT_TEST("survival journey: craft a shield and guard with the off hand") {
+    Camp camp{{items::oak_planks, 6}, {items::iron_ingot, 1}};
+    camp.table();
+    journey(camp, [](Journey& h) {
+        h.open();
+        h.fill(items::oak_planks, {1, 3, 4, 5, 6, 8});
+        h.fill(items::iron_ingot, {2});
+        h.craft(items::shield);
+        h.close();
+        h.hold(items::shield);
+        h.send(h.play("player_action").varint(6).position({0, 0, 0}).i8(0).varint(++h.sequence).take());
+        require(h.inventory().slots[offhand_slot].item == items::shield, "swapped hands");
+        h.drain();
+        h.use(0, 0, 1);
+        h.turns(5);
+        server::Wire::PlayerData flags{};
+        flags.living = 3;
+        require(std::ranges::contains(h.frames("set_entity_data"), h.wire.player_data(1, flags)), "raised offhand shield");
+        h.send(h.play("player_action").varint(5).position({0, 0, 0}).i8(0).varint(++h.sequence).take());
+        flags.living = 2;
+        require(std::ranges::contains(h.frames("set_entity_data"), h.wire.player_data(1, flags)), "lowered shield");
+    });
+}
+
+CIRCUIT_TEST("survival journey: scoop and pour both water and lava") {
+    Camp camp{{items::bucket, 1}};
+    camp.block({0, 1, 2}, blocks::water_source());
+    camp.block({0, 1, -2}, lava_source());
+    for (int z : {-2, 2}) {
+        camp.block({0, 0, z}, blocks::stone());
+        camp.block({0, 1, z < 0 ? -3 : 3}, blocks::stone());
+    }
+    journey(camp, [](Journey& h) {
+        for (const int z : {2, -2}) {
+            const BlockPos p{0, 1, z};
+            const auto source = z > 0 ? blocks::water_source() : lava_source();
+            const auto filled = z > 0 ? items::water_bucket : items::lava_bucket;
+            const float yaw = z > 0 ? 0.f : 180.f;
+            h.drain();
+            h.use(yaw);
+            require(h.block(p).is_air() && h.inventory().slots[36].item == filled, "scooped the source");
+            h.check_bag();
+            h.use(yaw);
+            require(h.block(p) == source && h.inventory().slots[36].item == items::bucket, "restored the source");
+            h.check_bag();
+        }
+    });
+}
+} // namespace
+} // namespace circuit::test::avatar
