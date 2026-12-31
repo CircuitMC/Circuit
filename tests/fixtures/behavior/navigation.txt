@@ -1,7 +1,8 @@
 # Ways of creatures on official servers, 1.21.4 and 1.21.8 (recordings nav_shapes, nav_shapes_tall,
 # nav_cost, nav_reach_35, nav_water, nav_doors and nav_drops of 2026-12-23, exported by script).
 # body name kind {data} target-kind {data}: a creature with its usual behavior and what it walks to. The
-#   recorded ones had 1024 health, those of nav_drops the health given here. The
+#   recorded ones had 1024 health, those of nav_drops the health given here, and all
+#   targets had 1024: here they are invulnerable where the summons allows it. The
 #   enderman is left out: no command here summons the endermite it follows.
 # scene name / commands relative to its corner / way: where the creature and its target start.
 #   "after n" runs a command, or moves the target, n ticks after the summons.
@@ -9,51 +10,51 @@
 #   far x: it got beyond x. low y: it came below y. reach x y: within 2.2 of that point.
 #   route z x: "ring" when it went around beyond z and got beyond x, "direct" when it only got there.
 #   A trailing "open:<version>" marks an answer that still differs here; the case fails once it agrees.
-body husk husk {PersistenceRequired:1b,CanPickUpLoot:0b} villager {NoAI:1b,PersistenceRequired:1b}
-body drowned drowned {PersistenceRequired:1b,CanPickUpLoot:0b} villager {NoAI:1b,PersistenceRequired:1b}
-body vindicator vindicator {PersistenceRequired:1b} villager {NoAI:1b,PersistenceRequired:1b}
+body husk husk {PersistenceRequired:1b,CanPickUpLoot:0b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drowned drowned {PersistenceRequired:1b,CanPickUpLoot:0b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body vindicator vindicator {PersistenceRequired:1b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 body wolf wolf {PersistenceRequired:1b} sheep {NoAI:1b,PersistenceRequired:1b}
 body ocelot ocelot {PersistenceRequired:1b} chicken {NoAI:1b,PersistenceRequired:1b}
-body spider spider {PersistenceRequired:1b} iron_golem {NoAI:1b,PersistenceRequired:1b}
-body wither_skeleton wither_skeleton {PersistenceRequired:1b} iron_golem {NoAI:1b,PersistenceRequired:1b}
+body spider spider {PersistenceRequired:1b} iron_golem {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body wither_skeleton wither_skeleton {PersistenceRequired:1b} iron_golem {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 body iron_golem iron_golem {PersistenceRequired:1b} husk {NoAI:1b,PersistenceRequired:1b}
-body ravager ravager {PersistenceRequired:1b} villager {NoAI:1b,PersistenceRequired:1b}
+body ravager ravager {PersistenceRequired:1b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 body cow cow {PersistenceRequired:1b,InLove:60000} cow {NoAI:1b,PersistenceRequired:1b,InLove:60000}
 body chicken chicken {PersistenceRequired:1b,InLove:60000} chicken {NoAI:1b,PersistenceRequired:1b,InLove:60000}
-body rabbit rabbit {PersistenceRequired:1b,InLove:600} rabbit {NoAI:1b,PersistenceRequired:1b,InLove:600}
-body strider strider {PersistenceRequired:1b,InLove:600} strider {NoAI:1b,PersistenceRequired:1b,InLove:600}
-body bee bee {PersistenceRequired:1b,InLove:600} bee {NoAI:1b,PersistenceRequired:1b,InLove:600}
-body turtle turtle {PersistenceRequired:1b,InLove:600} turtle {NoAI:1b,PersistenceRequired:1b,InLove:600}
+body rabbit rabbit {PersistenceRequired:1b,InLove:600} rabbit {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b,InLove:600}
+body strider strider {PersistenceRequired:1b,InLove:600} strider {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b,InLove:600}
+body bee bee {PersistenceRequired:1b,InLove:600} bee {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b,InLove:600}
+body turtle turtle {PersistenceRequired:1b,InLove:600} turtle {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b,InLove:600}
 body fox fox {PersistenceRequired:1b} chicken {NoAI:1b,PersistenceRequired:1b}
 body pig pig {PersistenceRequired:1b,InLove:60000} pig {NoAI:1b,PersistenceRequired:1b,InLove:60000}
-body husk_35 husk {PersistenceRequired:1b,CanPickUpLoot:0b} villager {NoAI:1b,PersistenceRequired:1b}
-body drowned_35 drowned {PersistenceRequired:1b,CanPickUpLoot:0b} villager {NoAI:1b,PersistenceRequired:1b}
-body zombie zombie {PersistenceRequired:1b,CanPickUpLoot:0b} villager {NoAI:1b,PersistenceRequired:1b}
+body husk_35 husk {PersistenceRequired:1b,CanPickUpLoot:0b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drowned_35 drowned {PersistenceRequired:1b,CanPickUpLoot:0b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body zombie zombie {PersistenceRequired:1b,CanPickUpLoot:0b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 body wandering_trader wandering_trader {PersistenceRequired:1b,wander_target:[I;13,1,1],DespawnDelay:0} - {}
 body villager villager {PersistenceRequired:1b,VillagerData:{profession:"minecraft:none",level:1,type:"minecraft:plains"},Brain:{memories:{"minecraft:home":{value:{pos:[I;13,1,1],dimension:"minecraft:overworld"}}}}} - {}
 body villager_baby villager {PersistenceRequired:1b,VillagerData:{profession:"minecraft:none",level:1,type:"minecraft:plains"},Brain:{memories:{"minecraft:home":{value:{pos:[I;13,1,1],dimension:"minecraft:overworld"}}}},Age:-1000000} - {}
-body vindicator_johnny vindicator {PersistenceRequired:1b,Johnny:1b} villager {NoAI:1b,PersistenceRequired:1b}
-body zombie_breaker zombie {PersistenceRequired:1b,CanPickUpLoot:0b,CanBreakDoors:1b} villager {NoAI:1b,PersistenceRequired:1b}
-body husk_breaker husk {PersistenceRequired:1b,CanPickUpLoot:0b,CanBreakDoors:1b} villager {NoAI:1b,PersistenceRequired:1b}
+body vindicator_johnny vindicator {PersistenceRequired:1b,Johnny:1b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body zombie_breaker zombie {PersistenceRequired:1b,CanPickUpLoot:0b,CanBreakDoors:1b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body husk_breaker husk {PersistenceRequired:1b,CanPickUpLoot:0b,CanBreakDoors:1b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 body piglin piglin {PersistenceRequired:1b,IsImmuneToZombification:1b} wither_skeleton {NoAI:1b,PersistenceRequired:1b}
 body piglin_brute piglin_brute {PersistenceRequired:1b,IsImmuneToZombification:1b} wither_skeleton {NoAI:1b,PersistenceRequired:1b}
-body drop_husk_20of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:20f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_husk_15of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:15f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_husk_10of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:10f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_husk_7of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:7f} villager {NoAI:1b,PersistenceRequired:1b}
+body drop_husk_20of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:20f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_husk_15of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:15f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_husk_10of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:10f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_husk_7of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:7f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 body drop_cow cow {PersistenceRequired:1b,InLove:60000} cow {NoAI:1b,PersistenceRequired:1b,InLove:60000}
 body drop_chicken chicken {PersistenceRequired:1b,InLove:60000} chicken {NoAI:1b,PersistenceRequired:1b,InLove:60000}
 body drop_pig pig {PersistenceRequired:1b,InLove:60000} pig {NoAI:1b,PersistenceRequired:1b,InLove:60000}
-body drop_rabbit rabbit {PersistenceRequired:1b,InLove:600} rabbit {NoAI:1b,PersistenceRequired:1b,InLove:600}
-body drop_goat goat {PersistenceRequired:1b,InLove:600} goat {NoAI:1b,InLove:600}
-body drop_turtle turtle {PersistenceRequired:1b,InLove:600} turtle {NoAI:1b,PersistenceRequired:1b,InLove:600}
-body drop_hoglin hoglin {PersistenceRequired:1b,InLove:600} hoglin {NoAI:1b,PersistenceRequired:1b,InLove:600}
-body drop_easy_husk_20of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:20f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_hard_husk_20of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:20f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_hard_husk_14of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:14f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_easy_husk_14of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:14f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_normal_husk_16of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:16f} villager {NoAI:1b,PersistenceRequired:1b}
-body drop_normal_husk_18of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:18f} villager {NoAI:1b,PersistenceRequired:1b}
+body drop_rabbit rabbit {PersistenceRequired:1b,InLove:600} rabbit {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b,InLove:600}
+body drop_goat goat {PersistenceRequired:1b,InLove:600} goat {Invulnerable:1b,NoAI:1b,InLove:600}
+body drop_turtle turtle {PersistenceRequired:1b,InLove:600} turtle {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b,InLove:600}
+body drop_hoglin hoglin {PersistenceRequired:1b,InLove:600} hoglin {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b,InLove:600}
+body drop_easy_husk_20of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:20f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_hard_husk_20of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:20f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_hard_husk_14of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:14f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_easy_husk_14of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:14f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_normal_husk_16of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:16f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
+body drop_normal_husk_18of20 husk {PersistenceRequired:1b,CanPickUpLoot:0b,Health:18f} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 scene shapes/head_2500_slab_top/11
 fill 0 -7 0 12 4 2 stone
 fill 1 1 1 11 3 1 air
@@ -3554,29 +3555,29 @@ after 200 fill 4 11 1 4 13 3 air
 after 200 target 7.5 1 2.5
 way 2.5 11 2.5 7.5 11 2.5
 try cost/azalea_sides/0/7 cow 1500 route 3.1 5 direct direct
-try cost/bamboo/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/bed/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/bamboo/0/7 cow 1500 route 3.1 5 direct direct
+try cost/bed/0/7 cow 1500 route 3.1 5 direct direct
 try cost/berry0/0/7 cow 1500 route 3.1 5 no no
-try cost/berry0/5/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/berry0/5/7 cow 1500 route 3.1 5 ring ring
 try cost/berry3/0/7 cow 1500 route 3.1 5 no no
-try cost/brewing_stand/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/brewing_stand/0/7 cow 1500 route 3.1 5 direct direct
 try cost/cactus/0/7 cow 1500 route 3.1 5 no no
 try cost/cactus/5/7 cow 1500 route 3.1 5 ring ring
-try cost/cake/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/cake/0/7 cow 1500 route 3.1 5 direct direct
 try cost/campfire_lit/0/7 cow 1500 route 3.1 5 no no
 try cost/campfire_lit/5/7 cow 1500 route 3.1 5 ring ring
-try cost/campfire_out/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/candle/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/campfire_out/0/7 cow 1500 route 3.1 5 direct direct
+try cost/candle/0/7 cow 1500 route 3.1 5 direct direct
 try cost/candle/1/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
-try cost/carpet/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/cauldron/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/chain/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/chest/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/carpet/0/7 cow 1500 route 3.1 5 direct direct
+try cost/cauldron/0/7 cow 1500 route 3.1 5 direct direct
+try cost/chain/0/7 cow 1500 route 3.1 5 direct direct
+try cost/chest/0/7 cow 1500 route 3.1 5 direct direct
 try cost/cobweb/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
 try cost/cocoa_age2/0/7 cow 1500 route 3.1 5 no no
-try cost/composter/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/composter/0/7 cow 1500 route 3.1 5 direct direct
 try cost/conduit/0/7 cow 1500 route 3.1 5 no no
-try cost/daylight/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/daylight/0/7 cow 1500 route 3.1 5 direct direct
 try cost/door_copper_closed/0/7 cow 1500 route 3.1 5 no no
 try cost/door_copper_closed/5/7 cow 1500 route 3.1 5 ring ring
 try cost/door_iron_closed/0/7 cow 1500 route 3.1 5 no no
@@ -3586,62 +3587,62 @@ try cost/door_wood_closed/0/7 cow 1500 route 3.1 5 no no
 try cost/door_wood_closed/5/7 cow 1500 route 3.1 5 ring ring
 try cost/door_wood_open/0/7 cow 1500 route 3.1 5 no no
 try cost/dripstone/0/7 cow 1500 route 3.1 5 no no
-try cost/enchanting_table/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/end_rod/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/enchanting_table/0/7 cow 1500 route 3.1 5 direct direct
+try cost/end_rod/0/7 cow 1500 route 3.1 5 direct direct
 try cost/fence/0/7 cow 1500 route 3.1 5 no no
 try cost/fence/5/7 cow 1500 route 3.1 5 ring ring
 try cost/fire/0/7 cow 1500 route 3.1 5 no no
 try cost/fire/5/7 cow 1500 route 3.1 5 ring ring
 try cost/floor_air_pit1/0/7 cow 1500 route 3.1 5 direct direct
-try cost/floor_dirt_path/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_farmland/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_hay_block/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/floor_dirt_path/0/7 cow 1500 route 3.1 5 direct direct
+try cost/floor_farmland/0/7 cow 1500 route 3.1 5 direct direct
+try cost/floor_hay_block/0/7 cow 1500 route 3.1 5 direct direct
 try cost/floor_hay_block/1/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
-try cost/floor_honey_block/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_honey_block/12/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/floor_honey_block/0/7 cow 1500 route 3.1 5 direct direct
+try cost/floor_honey_block/12/7 cow 1500 route 3.1 5 direct direct
 try cost/floor_honey_block/9/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
-try cost/floor_ice/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/floor_ice/0/7 cow 1500 route 3.1 5 direct direct
 try cost/floor_lava/0/7 cow 1500 route 3.1 5 no no
 try cost/floor_lava/5/7 cow 1500 route 3.1 5 ring ring
 try cost/floor_magma_block/0/7 cow 1500 route 3.1 5 no no
 try cost/floor_magma_block/5/7 cow 1500 route 3.1 5 ring ring
-try cost/floor_mud/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/floor_mud/0/7 cow 1500 route 3.1 5 direct direct
 try cost/floor_mud/1/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
-try cost/floor_netherrack/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_powder_snow/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_slime_block/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_soul_sand/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_soul_soil/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_water/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/floor_netherrack/0/7 cow 1500 route 3.1 5 direct direct
+try cost/floor_powder_snow/0/7 cow 1500 route 3.1 5 direct direct
+try cost/floor_slime_block/0/7 cow 1500 route 3.1 5 direct direct
+try cost/floor_soul_sand/0/7 cow 1500 route 3.1 5 direct direct
+try cost/floor_soul_soil/0/7 cow 1500 route 3.1 5 direct direct
+try cost/floor_water/0/7 cow 1500 route 3.1 5 direct direct
 try cost/full/0/7 cow 1500 route 3.1 5 direct direct
 try cost/gate_closed/0/7 cow 1500 route 3.1 5 no no
 try cost/gate_closed/5/7 cow 1500 route 3.1 5 ring ring
-try cost/gate_open/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/gate_open/0/7 cow 1500 route 3.1 5 direct direct
 try cost/honey_feet/0/7 cow 1500 route 3.1 5 no no
 try cost/honey_feet/4/7 cow 1500 route 3.1 5 ring ring
-try cost/hopper/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/iron_trapdoor_bottom/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/hopper/0/7 cow 1500 route 3.1 5 direct direct
+try cost/iron_trapdoor_bottom/0/7 cow 1500 route 3.1 5 direct direct
 try cost/ladder/0/7 cow 1500 route 3.1 5 no no
-try cost/lantern/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/lantern/0/7 cow 1500 route 3.1 5 direct direct
 try cost/lantern/1/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
 try cost/lava_cauldron/0/7 cow 1500 route 3.1 5 no no
 try cost/lava_cauldron/5/7 cow 1500 route 3.1 5 ring ring
-try cost/leaves/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/leaves/0/7 cow 1500 route 3.1 5 direct direct
 try cost/leaves/1/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
-try cost/leaves/12/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/lever/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/moss_carpet/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/mud_floor2/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/leaves/12/7 cow 1500 route 3.1 5 direct direct
+try cost/lever/0/7 cow 1500 route 3.1 5 direct direct
+try cost/moss_carpet/0/7 cow 1500 route 3.1 5 direct direct
+try cost/mud_floor2/0/7 cow 1500 route 3.1 5 direct direct
 try cost/plain/0/7 cow 1500 route 3.1 5 direct direct
 try cost/plate/0/7 cow 1500 route 3.1 5 direct direct
-try cost/pot/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/pot/0/7 cow 1500 route 3.1 5 direct direct
 try cost/powder_snow_feet/0/7 cow 1500 route 3.1 5 no no
-try cost/powder_snow_feet/5/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/powder_snow_feet/5/7 cow 1500 route 3.1 5 ring ring
 try cost/rail/0/7 cow 1500 route 3.1 5 no no
 try cost/rail/5/7 cow 1500 route 3.1 5 ring ring
-try cost/scaffolding/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/sculk_sensor/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/sea_pickle/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/scaffolding/0/7 cow 1500 route 3.1 5 direct direct
+try cost/sculk_sensor/0/7 cow 1500 route 3.1 5 direct direct
+try cost/sea_pickle/0/7 cow 1500 route 3.1 5 direct direct
 try cost/side_berry/0/7 cow 1500 route 3.1 5 direct direct
 try cost/side_campfire/0/7 cow 1500 route 3.1 5 direct direct
 try cost/side_campfire/12/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
@@ -3656,107 +3657,107 @@ try cost/side_magma/0/7 cow 1500 route 3.1 5 direct direct
 try cost/side_magma/12/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
 try cost/side_powder/0/7 cow 1500 route 3.1 5 direct direct
 try cost/side_rose/0/7 cow 1500 route 3.1 5 direct direct
-try cost/slab/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/slab_top/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/slab_water/0/7 cow 1500 route 3.1 5 no no
-try cost/snow1/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/snow2/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/snow5/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/snow7/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/slab/0/7 cow 1500 route 3.1 5 direct direct
+try cost/slab_top/0/7 cow 1500 route 3.1 5 direct direct
+try cost/slab_water/0/7 cow 1500 route 3.1 5 no no open:1.21.4 open:1.21.8
+try cost/snow1/0/7 cow 1500 route 3.1 5 direct direct
+try cost/snow2/0/7 cow 1500 route 3.1 5 direct direct
+try cost/snow5/0/7 cow 1500 route 3.1 5 direct direct
+try cost/snow7/0/7 cow 1500 route 3.1 5 direct direct
 try cost/soul_fire/0/7 cow 1500 route 3.1 5 no no
 try cost/soul_fire/5/7 cow 1500 route 3.1 5 ring ring
-try cost/stairs/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/stairs_back/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/torch/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_bottom/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_floor_open/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/stairs/0/7 cow 1500 route 3.1 5 direct direct
+try cost/stairs_back/0/7 cow 1500 route 3.1 5 direct direct
+try cost/torch/0/7 cow 1500 route 3.1 5 direct direct
+try cost/trapdoor_bottom/0/7 cow 1500 route 3.1 5 direct direct
+try cost/trapdoor_floor_open/0/7 cow 1500 route 3.1 5 direct direct
 try cost/trapdoor_open/0/7 cow 1500 route 3.1 5 no no
 try cost/trapdoor_open_side/0/7 cow 1500 route 3.1 5 no no
 try cost/trapdoor_top/0/7 cow 1500 route 3.1 5 no no
-try cost/turtle_egg/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/turtle_egg/0/7 cow 1500 route 3.1 5 direct direct
 try cost/two_berry/0/7 cow 1500 route 3.1 5 no no
-try cost/two_berry/5/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/two_berry/5/7 cow 1500 route 3.1 5 ring ring
 try cost/two_fire/0/7 cow 1500 route 3.1 5 no no
 try cost/two_fire/5/7 cow 1500 route 3.1 5 ring ring
-try cost/two_honey/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/two_honey/0/7 cow 1500 route 3.1 5 direct direct
 try cost/two_lava/0/7 cow 1500 route 3.1 5 no no
 try cost/two_lava/5/7 cow 1500 route 3.1 5 ring ring
 try cost/two_magma/0/7 cow 1500 route 3.1 5 no no
 try cost/two_magma/5/7 cow 1500 route 3.1 5 ring ring
 try cost/two_rail/0/7 cow 1500 route 3.1 5 no no
 try cost/two_rail/5/7 cow 1500 route 3.1 5 ring ring
-try cost/two_water/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/vine/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/two_water/0/7 cow 1500 route 3.1 5 direct direct
+try cost/vine/0/7 cow 1500 route 3.1 5 direct direct
 try cost/wall/0/7 cow 1500 route 3.1 5 no no
 try cost/wall/5/7 cow 1500 route 3.1 5 ring ring
 try cost/water_feet/0/7 cow 1500 route 3.1 5 no no
-try cost/wither_rose/0/7 cow 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/wither_rose/0/7 cow 1500 route 3.1 5 direct direct
 try cost/azalea_sides/0/11 drowned 1500 route 3.1 9 direct direct
-try cost/bamboo/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/bed/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/bamboo/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/bed/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/berry0/0/11 drowned 1500 route 3.1 9 no no
 try cost/berry3/0/11 drowned 1500 route 3.1 9 no no
-try cost/brewing_stand/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/brewing_stand/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/cactus/0/11 drowned 1500 route 3.1 9 no no
-try cost/cake/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/campfire_lit/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/campfire_out/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/candle/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/carpet/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/cauldron/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/chain/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/chest/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/cobweb/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/cocoa_age2/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/composter/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/conduit/0/11 drowned 1500 route 3.1 9 no no
-try cost/daylight/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/cake/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/campfire_lit/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/campfire_out/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/candle/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/carpet/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/cauldron/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/chain/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/chest/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/cobweb/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/cocoa_age2/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/composter/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/conduit/0/11 drowned 1500 route 3.1 9 no no open:1.21.4 open:1.21.8
+try cost/daylight/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/door_copper_closed/0/11 drowned 1500 route 3.1 9 no no
 try cost/door_iron_closed/0/11 drowned 1500 route 3.1 9 no no
-try cost/door_iron_open/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/door_iron_open/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/door_wood_closed/0/11 drowned 1500 route 3.1 9 no no
-try cost/door_wood_open/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/dripstone/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/enchanting_table/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/end_rod/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/door_wood_open/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/dripstone/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/enchanting_table/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/end_rod/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/fence/0/11 drowned 1500 route 3.1 9 no no
-try cost/fire/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/floor_air_pit1/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/floor_dirt_path/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/floor_farmland/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/fire/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/floor_air_pit1/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/floor_dirt_path/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/floor_farmland/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/floor_hay_block/0/11 drowned 1500 route 3.1 9 direct direct
-try cost/floor_honey_block/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_honey_block/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/floor_ice/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/floor_lava/0/11 drowned 1500 route 3.1 9 no no
-try cost/floor_magma_block/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/floor_mud/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_magma_block/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/floor_mud/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/floor_netherrack/0/11 drowned 1500 route 3.1 9 direct direct
-try cost/floor_powder_snow/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_powder_snow/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/floor_slime_block/0/11 drowned 1500 route 3.1 9 direct direct
-try cost/floor_soul_sand/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_soul_sand/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/floor_soul_soil/0/11 drowned 1500 route 3.1 9 direct direct
-try cost/floor_water/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/full/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_water/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/full/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/gate_closed/0/11 drowned 1500 route 3.1 9 no no
-try cost/gate_open/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/honey_feet/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/hopper/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/iron_trapdoor_bottom/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/ladder/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/lantern/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/lava_cauldron/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/leaves/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/lever/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/moss_carpet/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/mud_floor2/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/gate_open/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/honey_feet/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/hopper/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/iron_trapdoor_bottom/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/ladder/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/lantern/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/lava_cauldron/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/leaves/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/lever/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/moss_carpet/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/mud_floor2/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/plain/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/plate/0/11 drowned 1500 route 3.1 9 direct direct
-try cost/pot/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/pot/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/powder_snow_feet/0/11 drowned 1500 route 3.1 9 no no
 try cost/rail/0/11 drowned 1500 route 3.1 9 no no
-try cost/scaffolding/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/sculk_sensor/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/sea_pickle/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/scaffolding/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/sculk_sensor/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/sea_pickle/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/side_berry/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/side_campfire/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/side_door/0/11 drowned 1500 route 3.1 9 direct direct
@@ -3768,105 +3769,105 @@ try cost/side_floor_water/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/side_magma/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/side_powder/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/side_rose/0/11 drowned 1500 route 3.1 9 direct direct
-try cost/slab/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/slab_top/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/slab_water/0/11 drowned 1500 route 3.1 9 no no
-try cost/snow1/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/snow2/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/snow5/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/snow7/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/soul_fire/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/stairs/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/stairs_back/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/torch/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_bottom/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_floor_open/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_open/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_open_side/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_top/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/turtle_egg/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/slab/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/slab_top/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/slab_water/0/11 drowned 1500 route 3.1 9 no no open:1.21.4 open:1.21.8
+try cost/snow1/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/snow2/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/snow5/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/snow7/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/soul_fire/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/stairs/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/stairs_back/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/torch/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/trapdoor_bottom/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/trapdoor_floor_open/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/trapdoor_open/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/trapdoor_open_side/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/trapdoor_top/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/turtle_egg/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/two_berry/0/11 drowned 1500 route 3.1 9 no no
-try cost/two_fire/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/two_honey/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/two_fire/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/two_honey/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/two_lava/0/11 drowned 1500 route 3.1 9 no no
-try cost/two_magma/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/two_magma/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/two_rail/0/11 drowned 1500 route 3.1 9 no no
-try cost/two_water/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/vine/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/two_water/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/vine/0/11 drowned 1500 route 3.1 9 direct direct
 try cost/wall/0/11 drowned 1500 route 3.1 9 no no
-try cost/water_feet/0/11 drowned 1500 route 3.1 9 no no
-try cost/wither_rose/0/11 drowned 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/fence/15/11 drowned_35 1500 route 3.1 9 ring ring open:1.21.4
+try cost/water_feet/0/11 drowned 1500 route 3.1 9 no no open:1.21.4 open:1.21.8
+try cost/wither_rose/0/11 drowned 1500 route 3.1 9 direct direct
+try cost/fence/15/11 drowned_35 1500 route 3.1 9 ring ring
 try cost/fence/16/11 drowned_35 1500 route 3.1 9 no no
 try cost/azalea_sides/0/11 fox 1500 route 3.1 9 direct direct
-try cost/bamboo/0/11 fox 1500 route 3.1 9 direct no open:1.21.4
-try cost/bed/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/berry0/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/berry3/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/brewing_stand/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/bamboo/0/11 fox 1500 route 3.1 9 direct no open:1.21.8
+try cost/bed/0/11 fox 1500 route 3.1 9 direct direct
+try cost/berry0/0/11 fox 1500 route 3.1 9 direct direct
+try cost/berry3/0/11 fox 1500 route 3.1 9 direct direct
+try cost/brewing_stand/0/11 fox 1500 route 3.1 9 direct direct
 try cost/cactus/0/11 fox 1500 route 3.1 9 no no
-try cost/cake/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/cake/0/11 fox 1500 route 3.1 9 direct direct
 try cost/campfire_lit/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/campfire_out/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/candle/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/carpet/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/cauldron/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/chain/0/11 fox 1500 route 3.1 9 no direct open:1.21.8
-try cost/chest/0/11 fox 1500 route 3.1 9 no direct open:1.21.8
-try cost/cobweb/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/campfire_out/0/11 fox 1500 route 3.1 9 direct direct
+try cost/candle/0/11 fox 1500 route 3.1 9 direct direct
+try cost/carpet/0/11 fox 1500 route 3.1 9 direct direct
+try cost/cauldron/0/11 fox 1500 route 3.1 9 direct direct
+try cost/chain/0/11 fox 1500 route 3.1 9 no direct open:1.21.4
+try cost/chest/0/11 fox 1500 route 3.1 9 no direct open:1.21.4
+try cost/cobweb/0/11 fox 1500 route 3.1 9 direct direct
 try cost/cocoa_age2/0/11 fox 1500 route 3.1 9 no no
-try cost/composter/0/11 fox 1500 route 3.1 9 no no
+try cost/composter/0/11 fox 1500 route 3.1 9 no no open:1.21.4 open:1.21.8
 try cost/composter/1/11 fox 1500 route 3.1 9 ring ring
-try cost/conduit/0/11 fox 1500 route 3.1 9 no no
-try cost/daylight/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/conduit/0/11 fox 1500 route 3.1 9 no no open:1.21.4 open:1.21.8
+try cost/daylight/0/11 fox 1500 route 3.1 9 direct direct
 try cost/door_copper_closed/0/11 fox 1500 route 3.1 9 no no
 try cost/door_iron_closed/0/11 fox 1500 route 3.1 9 no no
-try cost/door_iron_open/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/door_iron_open/0/11 fox 1500 route 3.1 9 direct direct
 try cost/door_wood_closed/0/11 fox 1500 route 3.1 9 no no
 try cost/door_wood_closed/5/11 fox 1500 route 3.1 9 ring ring
-try cost/door_wood_open/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/door_wood_open/0/11 fox 1500 route 3.1 9 direct direct
 try cost/dripstone/0/11 fox 1500 route 3.1 9 no direct open:1.21.8
-try cost/enchanting_table/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/end_rod/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/enchanting_table/0/11 fox 1500 route 3.1 9 direct direct
+try cost/end_rod/0/11 fox 1500 route 3.1 9 direct direct
 try cost/fence/0/11 fox 1500 route 3.1 9 no no
 try cost/fire/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
 try cost/floor_air_pit1/0/11 fox 1500 route 3.1 9 direct direct
-try cost/floor_dirt_path/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/floor_farmland/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_dirt_path/0/11 fox 1500 route 3.1 9 direct direct
+try cost/floor_farmland/0/11 fox 1500 route 3.1 9 direct direct
 try cost/floor_hay_block/0/11 fox 1500 route 3.1 9 direct direct
-try cost/floor_honey_block/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_honey_block/0/11 fox 1500 route 3.1 9 direct direct
 try cost/floor_honey_block/4/11 fox 1500 route 3.1 9 ring ring
 try cost/floor_ice/0/11 fox 1500 route 3.1 9 direct direct
 try cost/floor_lava/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
 try cost/floor_magma_block/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/floor_mud/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_mud/0/11 fox 1500 route 3.1 9 direct direct
 try cost/floor_netherrack/0/11 fox 1500 route 3.1 9 direct direct
-try cost/floor_powder_snow/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_powder_snow/0/11 fox 1500 route 3.1 9 direct direct
 try cost/floor_slime_block/0/11 fox 1500 route 3.1 9 direct direct
-try cost/floor_soul_sand/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_soul_sand/0/11 fox 1500 route 3.1 9 direct direct
 try cost/floor_soul_soil/0/11 fox 1500 route 3.1 9 direct direct
-try cost/floor_water/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/full/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_water/0/11 fox 1500 route 3.1 9 direct direct
+try cost/full/0/11 fox 1500 route 3.1 9 direct direct
 try cost/gate_closed/0/11 fox 1500 route 3.1 9 no no
-try cost/gate_open/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/gate_open/0/11 fox 1500 route 3.1 9 direct direct
 try cost/honey_feet/0/11 fox 1500 route 3.1 9 no no
-try cost/hopper/0/11 fox 1500 route 3.1 9 direct no open:1.21.4
-try cost/iron_trapdoor_bottom/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/ladder/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/lantern/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/hopper/0/11 fox 1500 route 3.1 9 direct no open:1.21.8
+try cost/iron_trapdoor_bottom/0/11 fox 1500 route 3.1 9 direct direct
+try cost/ladder/0/11 fox 1500 route 3.1 9 direct direct
+try cost/lantern/0/11 fox 1500 route 3.1 9 direct direct
 try cost/lava_cauldron/0/11 fox 1500 route 3.1 9 no no
-try cost/leaves/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/lever/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/moss_carpet/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/mud_floor2/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/leaves/0/11 fox 1500 route 3.1 9 direct direct
+try cost/lever/0/11 fox 1500 route 3.1 9 direct direct
+try cost/moss_carpet/0/11 fox 1500 route 3.1 9 direct direct
+try cost/mud_floor2/0/11 fox 1500 route 3.1 9 direct direct
 try cost/plain/0/11 fox 1500 route 3.1 9 direct direct
 try cost/plate/0/11 fox 1500 route 3.1 9 direct direct
-try cost/pot/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/pot/0/11 fox 1500 route 3.1 9 direct direct
 try cost/powder_snow_feet/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
 try cost/rail/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/scaffolding/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/sculk_sensor/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/sea_pickle/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/scaffolding/0/11 fox 1500 route 3.1 9 direct direct
+try cost/sculk_sensor/0/11 fox 1500 route 3.1 9 direct direct
+try cost/sea_pickle/0/11 fox 1500 route 3.1 9 direct direct
 try cost/side_berry/0/11 fox 1500 route 3.1 9 direct direct
 try cost/side_campfire/0/11 fox 1500 route 3.1 9 direct direct
 try cost/side_door/0/11 fox 1500 route 3.1 9 direct direct
@@ -3878,104 +3879,104 @@ try cost/side_floor_water/0/11 fox 1500 route 3.1 9 direct direct
 try cost/side_magma/0/11 fox 1500 route 3.1 9 direct direct
 try cost/side_powder/0/11 fox 1500 route 3.1 9 direct direct
 try cost/side_rose/0/11 fox 1500 route 3.1 9 direct direct
-try cost/slab/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/slab_top/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/slab_water/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/snow1/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/snow2/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/snow5/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/snow7/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/slab/0/11 fox 1500 route 3.1 9 direct direct
+try cost/slab_top/0/11 fox 1500 route 3.1 9 direct direct
+try cost/slab_water/0/11 fox 1500 route 3.1 9 direct direct
+try cost/snow1/0/11 fox 1500 route 3.1 9 direct direct
+try cost/snow2/0/11 fox 1500 route 3.1 9 direct direct
+try cost/snow5/0/11 fox 1500 route 3.1 9 direct direct
+try cost/snow7/0/11 fox 1500 route 3.1 9 direct direct
 try cost/snow7/2/11 fox 1500 route 3.1 9 ring ring
 try cost/soul_fire/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/stairs/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/stairs_back/0/11 fox 1500 route 3.1 9 no direct open:1.21.8
-try cost/torch/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_bottom/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_floor_open/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/stairs/0/11 fox 1500 route 3.1 9 direct direct
+try cost/stairs_back/0/11 fox 1500 route 3.1 9 no direct open:1.21.4
+try cost/torch/0/11 fox 1500 route 3.1 9 direct direct
+try cost/trapdoor_bottom/0/11 fox 1500 route 3.1 9 direct direct
+try cost/trapdoor_floor_open/0/11 fox 1500 route 3.1 9 direct direct
 try cost/trapdoor_open/0/11 fox 1500 route 3.1 9 no no
-try cost/trapdoor_open_side/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_top/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/turtle_egg/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/two_berry/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/trapdoor_open_side/0/11 fox 1500 route 3.1 9 direct direct
+try cost/trapdoor_top/0/11 fox 1500 route 3.1 9 direct direct
+try cost/turtle_egg/0/11 fox 1500 route 3.1 9 direct direct
+try cost/two_berry/0/11 fox 1500 route 3.1 9 direct direct
 try cost/two_fire/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/two_honey/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/two_honey/0/11 fox 1500 route 3.1 9 direct direct
 try cost/two_lava/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
 try cost/two_magma/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
 try cost/two_rail/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/two_water/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/vine/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/two_water/0/11 fox 1500 route 3.1 9 direct direct
+try cost/vine/0/11 fox 1500 route 3.1 9 direct direct
 try cost/wall/0/11 fox 1500 route 3.1 9 no no
-try cost/water_feet/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/water_feet/0/11 fox 1500 route 3.1 9 direct direct
 try cost/water_feet/3/11 fox 1500 route 3.1 9 ring ring
-try cost/wither_rose/0/11 fox 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/wither_rose/0/11 fox 1500 route 3.1 9 direct direct
 try cost/azalea_sides/0/11 husk 1500 route 3.1 9 direct direct
-try cost/bamboo/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/bed/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/bamboo/0/11 husk 1500 route 3.1 9 direct direct
+try cost/bed/0/11 husk 1500 route 3.1 9 direct direct
 try cost/berry0/0/11 husk 1500 route 3.1 9 no no
 try cost/berry3/0/11 husk 1500 route 3.1 9 no no
-try cost/brewing_stand/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/brewing_stand/0/11 husk 1500 route 3.1 9 direct direct open:1.21.8
 try cost/cactus/0/11 husk 1500 route 3.1 9 no no
-try cost/cake/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/campfire_lit/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/campfire_out/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/candle/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/carpet/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/cauldron/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/chain/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/chest/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/cobweb/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/cake/0/11 husk 1500 route 3.1 9 direct direct
+try cost/campfire_lit/0/11 husk 1500 route 3.1 9 direct direct
+try cost/campfire_out/0/11 husk 1500 route 3.1 9 direct direct
+try cost/candle/0/11 husk 1500 route 3.1 9 direct direct
+try cost/carpet/0/11 husk 1500 route 3.1 9 direct direct
+try cost/cauldron/0/11 husk 1500 route 3.1 9 direct direct
+try cost/chain/0/11 husk 1500 route 3.1 9 direct direct
+try cost/chest/0/11 husk 1500 route 3.1 9 direct direct
+try cost/cobweb/0/11 husk 1500 route 3.1 9 direct direct
 try cost/cocoa_age2/0/11 husk 1500 route 3.1 9 no no
-try cost/composter/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/composter/0/11 husk 1500 route 3.1 9 direct direct
 try cost/conduit/0/11 husk 1500 route 3.1 9 no no
-try cost/daylight/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/daylight/0/11 husk 1500 route 3.1 9 direct direct
 try cost/door_copper_closed/0/11 husk 1500 route 3.1 9 no no
 try cost/door_iron_closed/0/11 husk 1500 route 3.1 9 no no
-try cost/door_iron_open/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/door_iron_open/0/11 husk 1500 route 3.1 9 direct direct
 try cost/door_wood_closed/0/11 husk 1500 route 3.1 9 no no
-try cost/door_wood_open/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/door_wood_open/0/11 husk 1500 route 3.1 9 direct direct
 try cost/dripstone/0/11 husk 1500 route 3.1 9 no direct open:1.21.8
-try cost/enchanting_table/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/end_rod/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/enchanting_table/0/11 husk 1500 route 3.1 9 direct direct
+try cost/end_rod/0/11 husk 1500 route 3.1 9 direct direct
 try cost/fence/0/11 husk 1500 route 3.1 9 no no
-try cost/fire/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/fire/0/11 husk 1500 route 3.1 9 direct direct
 try cost/floor_air_pit1/0/11 husk 1500 route 3.1 9 direct direct
-try cost/floor_dirt_path/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/floor_farmland/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_dirt_path/0/11 husk 1500 route 3.1 9 direct direct
+try cost/floor_farmland/0/11 husk 1500 route 3.1 9 direct direct
 try cost/floor_hay_block/0/11 husk 1500 route 3.1 9 direct direct
-try cost/floor_honey_block/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_honey_block/0/11 husk 1500 route 3.1 9 direct direct
 try cost/floor_honey_block/4/11 husk 1500 route 3.1 9 ring ring
 try cost/floor_ice/0/11 husk 1500 route 3.1 9 direct direct
 try cost/floor_lava/0/11 husk 1500 route 3.1 9 no no
-try cost/floor_magma_block/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/floor_mud/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_magma_block/0/11 husk 1500 route 3.1 9 direct direct
+try cost/floor_mud/0/11 husk 1500 route 3.1 9 direct direct
 try cost/floor_netherrack/0/11 husk 1500 route 3.1 9 direct direct
 try cost/floor_powder_snow/0/11 husk 1500 route 3.1 9 no no
 try cost/floor_slime_block/0/11 husk 1500 route 3.1 9 direct direct
-try cost/floor_soul_sand/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_soul_sand/0/11 husk 1500 route 3.1 9 direct direct
 try cost/floor_soul_soil/0/11 husk 1500 route 3.1 9 direct direct
-try cost/floor_water/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/full/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_water/0/11 husk 1500 route 3.1 9 direct direct
+try cost/full/0/11 husk 1500 route 3.1 9 direct direct
 try cost/gate_closed/0/11 husk 1500 route 3.1 9 no no
-try cost/gate_open/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/gate_open/0/11 husk 1500 route 3.1 9 direct direct
 try cost/honey_feet/0/11 husk 1500 route 3.1 9 no no
 try cost/honey_feet/4/11 husk 1500 route 3.1 9 ring ring
-try cost/hopper/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/iron_trapdoor_bottom/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/ladder/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/lantern/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/lava_cauldron/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/leaves/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/lever/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/moss_carpet/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/mud_floor2/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/hopper/0/11 husk 1500 route 3.1 9 direct direct
+try cost/iron_trapdoor_bottom/0/11 husk 1500 route 3.1 9 direct direct
+try cost/ladder/0/11 husk 1500 route 3.1 9 direct direct
+try cost/lantern/0/11 husk 1500 route 3.1 9 direct direct
+try cost/lava_cauldron/0/11 husk 1500 route 3.1 9 direct direct
+try cost/leaves/0/11 husk 1500 route 3.1 9 direct direct
+try cost/lever/0/11 husk 1500 route 3.1 9 direct direct
+try cost/moss_carpet/0/11 husk 1500 route 3.1 9 direct direct
+try cost/mud_floor2/0/11 husk 1500 route 3.1 9 direct direct
 try cost/plain/0/11 husk 1500 route 3.1 9 direct direct
 try cost/plate/0/11 husk 1500 route 3.1 9 direct direct
-try cost/pot/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/pot/0/11 husk 1500 route 3.1 9 direct direct
 try cost/powder_snow_feet/0/11 husk 1500 route 3.1 9 no no
 try cost/rail/0/11 husk 1500 route 3.1 9 no no
-try cost/scaffolding/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/sculk_sensor/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/sea_pickle/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/scaffolding/0/11 husk 1500 route 3.1 9 direct direct
+try cost/sculk_sensor/0/11 husk 1500 route 3.1 9 direct direct
+try cost/sea_pickle/0/11 husk 1500 route 3.1 9 direct direct
 try cost/side_berry/0/11 husk 1500 route 3.1 9 direct direct
 try cost/side_campfire/0/11 husk 1500 route 3.1 9 direct direct
 try cost/side_door/0/11 husk 1500 route 3.1 9 direct direct
@@ -3987,60 +3988,60 @@ try cost/side_floor_water/0/11 husk 1500 route 3.1 9 direct direct
 try cost/side_magma/0/11 husk 1500 route 3.1 9 direct direct
 try cost/side_powder/0/11 husk 1500 route 3.1 9 direct direct
 try cost/side_rose/0/11 husk 1500 route 3.1 9 direct direct
-try cost/slab/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/slab_top/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/slab_water/0/11 husk 1500 route 3.1 9 no no
-try cost/snow1/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/snow2/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/snow5/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/snow7/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/soul_fire/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/stairs/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/stairs_back/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/torch/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_bottom/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_floor_open/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/slab/0/11 husk 1500 route 3.1 9 direct direct
+try cost/slab_top/0/11 husk 1500 route 3.1 9 direct direct
+try cost/slab_water/0/11 husk 1500 route 3.1 9 no no open:1.21.4 open:1.21.8
+try cost/snow1/0/11 husk 1500 route 3.1 9 direct direct
+try cost/snow2/0/11 husk 1500 route 3.1 9 direct direct
+try cost/snow5/0/11 husk 1500 route 3.1 9 direct direct
+try cost/snow7/0/11 husk 1500 route 3.1 9 direct direct
+try cost/soul_fire/0/11 husk 1500 route 3.1 9 direct direct
+try cost/stairs/0/11 husk 1500 route 3.1 9 direct direct
+try cost/stairs_back/0/11 husk 1500 route 3.1 9 direct direct
+try cost/torch/0/11 husk 1500 route 3.1 9 direct direct
+try cost/trapdoor_bottom/0/11 husk 1500 route 3.1 9 direct direct
+try cost/trapdoor_floor_open/0/11 husk 1500 route 3.1 9 direct direct
 try cost/trapdoor_open/0/11 husk 1500 route 3.1 9 no no
-try cost/trapdoor_open_side/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/trapdoor_open_side/0/11 husk 1500 route 3.1 9 direct direct
 try cost/trapdoor_top/0/11 husk 1500 route 3.1 9 no no
-try cost/turtle_egg/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/turtle_egg/0/11 husk 1500 route 3.1 9 direct direct
 try cost/two_berry/0/11 husk 1500 route 3.1 9 no no
-try cost/two_fire/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/two_honey/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/two_fire/0/11 husk 1500 route 3.1 9 direct direct
+try cost/two_honey/0/11 husk 1500 route 3.1 9 direct direct
 try cost/two_lava/0/11 husk 1500 route 3.1 9 no no
-try cost/two_magma/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/two_magma/0/11 husk 1500 route 3.1 9 direct direct
 try cost/two_rail/0/11 husk 1500 route 3.1 9 no no
-try cost/two_water/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/vine/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/two_water/0/11 husk 1500 route 3.1 9 direct direct
+try cost/vine/0/11 husk 1500 route 3.1 9 direct direct
 try cost/wall/0/11 husk 1500 route 3.1 9 no no
-try cost/water_feet/0/11 husk 1500 route 3.1 9 no no
-try cost/wither_rose/0/11 husk 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/fence/15/11 husk_35 1500 route 3.1 9 ring ring open:1.21.4
+try cost/water_feet/0/11 husk 1500 route 3.1 9 no no open:1.21.4 open:1.21.8
+try cost/wither_rose/0/11 husk 1500 route 3.1 9 direct direct
+try cost/fence/15/11 husk_35 1500 route 3.1 9 ring ring
 try cost/fence/16/11 husk_35 1500 route 3.1 9 no no
 try cost/azalea_sides/0/7 pig 1500 route 3.1 5 direct direct
-try cost/bamboo/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/bed/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/berry0/0/7 pig 1500 route 3.1 5 no no open:1.21.4 open:1.21.8
-try cost/berry0/5/7 pig 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/bamboo/0/7 pig 1500 route 3.1 5 direct direct
+try cost/bed/0/7 pig 1500 route 3.1 5 direct direct
+try cost/berry0/0/7 pig 1500 route 3.1 5 no no
+try cost/berry0/5/7 pig 1500 route 3.1 5 ring ring
 try cost/berry3/0/7 pig 1500 route 3.1 5 no no
-try cost/berry3/5/7 pig 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
-try cost/brewing_stand/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/berry3/5/7 pig 1500 route 3.1 5 ring ring
+try cost/brewing_stand/0/7 pig 1500 route 3.1 5 direct direct
 try cost/cactus/0/7 pig 1500 route 3.1 5 no no
 try cost/cactus/5/7 pig 1500 route 3.1 5 ring ring
-try cost/cake/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/cake/0/7 pig 1500 route 3.1 5 direct direct
 try cost/campfire_lit/0/7 pig 1500 route 3.1 5 no no
 try cost/campfire_lit/5/7 pig 1500 route 3.1 5 ring ring
-try cost/campfire_out/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/candle/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/carpet/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/cauldron/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/chain/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/chest/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/campfire_out/0/7 pig 1500 route 3.1 5 direct direct
+try cost/candle/0/7 pig 1500 route 3.1 5 direct direct
+try cost/carpet/0/7 pig 1500 route 3.1 5 direct direct
+try cost/cauldron/0/7 pig 1500 route 3.1 5 direct direct
+try cost/chain/0/7 pig 1500 route 3.1 5 direct direct
+try cost/chest/0/7 pig 1500 route 3.1 5 direct direct
 try cost/cobweb/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
 try cost/cocoa_age2/0/7 pig 1500 route 3.1 5 no no
-try cost/composter/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/composter/0/7 pig 1500 route 3.1 5 direct direct
 try cost/conduit/0/7 pig 1500 route 3.1 5 no no
-try cost/daylight/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/daylight/0/7 pig 1500 route 3.1 5 direct direct
 try cost/door_copper_closed/0/7 pig 1500 route 3.1 5 no no
 try cost/door_copper_closed/5/7 pig 1500 route 3.1 5 ring ring
 try cost/door_iron_closed/0/7 pig 1500 route 3.1 5 no no
@@ -4050,57 +4051,57 @@ try cost/door_wood_closed/0/7 pig 1500 route 3.1 5 no no
 try cost/door_wood_closed/5/7 pig 1500 route 3.1 5 ring ring
 try cost/door_wood_open/0/7 pig 1500 route 3.1 5 no no
 try cost/dripstone/0/7 pig 1500 route 3.1 5 no no
-try cost/enchanting_table/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/enchanting_table/3/7 pig 1500 route 3.1 5 ring ring
-try cost/end_rod/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/enchanting_table/0/7 pig 1500 route 3.1 5 direct direct
+try cost/enchanting_table/3/7 pig 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/end_rod/0/7 pig 1500 route 3.1 5 direct direct
 try cost/fence/0/7 pig 1500 route 3.1 5 no no
 try cost/fence/5/7 pig 1500 route 3.1 5 ring ring
 try cost/fire/0/7 pig 1500 route 3.1 5 no no
 try cost/fire/5/7 pig 1500 route 3.1 5 ring ring
-try cost/floor_air_pit1/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_dirt_path/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_farmland/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_hay_block/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_honey_block/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_ice/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/floor_air_pit1/0/7 pig 1500 route 3.1 5 direct direct
+try cost/floor_dirt_path/0/7 pig 1500 route 3.1 5 direct direct
+try cost/floor_farmland/0/7 pig 1500 route 3.1 5 direct direct
+try cost/floor_hay_block/0/7 pig 1500 route 3.1 5 direct direct
+try cost/floor_honey_block/0/7 pig 1500 route 3.1 5 direct direct
+try cost/floor_ice/0/7 pig 1500 route 3.1 5 direct direct
 try cost/floor_lava/0/7 pig 1500 route 3.1 5 no no
 try cost/floor_lava/5/7 pig 1500 route 3.1 5 ring ring
 try cost/floor_magma_block/0/7 pig 1500 route 3.1 5 no no
 try cost/floor_magma_block/5/7 pig 1500 route 3.1 5 ring ring
-try cost/floor_mud/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_netherrack/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_powder_snow/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_slime_block/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_soul_sand/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_soul_soil/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_water/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/full/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/floor_mud/0/7 pig 1500 route 3.1 5 direct direct
+try cost/floor_netherrack/0/7 pig 1500 route 3.1 5 direct direct
+try cost/floor_powder_snow/0/7 pig 1500 route 3.1 5 direct direct
+try cost/floor_slime_block/0/7 pig 1500 route 3.1 5 direct direct
+try cost/floor_soul_sand/0/7 pig 1500 route 3.1 5 direct direct
+try cost/floor_soul_soil/0/7 pig 1500 route 3.1 5 direct direct
+try cost/floor_water/0/7 pig 1500 route 3.1 5 direct direct
+try cost/full/0/7 pig 1500 route 3.1 5 direct direct
 try cost/gate_closed/0/7 pig 1500 route 3.1 5 no no
 try cost/gate_closed/5/7 pig 1500 route 3.1 5 ring ring
-try cost/gate_open/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/gate_open/0/7 pig 1500 route 3.1 5 direct direct
 try cost/honey_feet/0/7 pig 1500 route 3.1 5 no no
 try cost/honey_feet/4/7 pig 1500 route 3.1 5 ring ring
-try cost/hopper/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/iron_trapdoor_bottom/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/hopper/0/7 pig 1500 route 3.1 5 direct direct
+try cost/iron_trapdoor_bottom/0/7 pig 1500 route 3.1 5 direct direct
 try cost/ladder/0/7 pig 1500 route 3.1 5 no no
-try cost/lantern/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/lantern/0/7 pig 1500 route 3.1 5 direct direct
 try cost/lava_cauldron/0/7 pig 1500 route 3.1 5 no no
 try cost/lava_cauldron/5/7 pig 1500 route 3.1 5 ring ring
-try cost/leaves/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/lever/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/moss_carpet/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/mud_floor2/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/leaves/0/7 pig 1500 route 3.1 5 direct direct
+try cost/lever/0/7 pig 1500 route 3.1 5 direct direct
+try cost/moss_carpet/0/7 pig 1500 route 3.1 5 direct direct
+try cost/mud_floor2/0/7 pig 1500 route 3.1 5 direct direct
 try cost/plain/0/7 pig 1500 route 3.1 5 direct direct
 try cost/plate/0/7 pig 1500 route 3.1 5 direct direct
-try cost/pot/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/pot/0/7 pig 1500 route 3.1 5 direct direct
 try cost/pot/1/7 pig 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
-try cost/powder_snow_feet/0/7 pig 1500 route 3.1 5 no no open:1.21.4 open:1.21.8
-try cost/powder_snow_feet/5/7 pig 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/powder_snow_feet/0/7 pig 1500 route 3.1 5 no no
+try cost/powder_snow_feet/5/7 pig 1500 route 3.1 5 ring ring
 try cost/rail/0/7 pig 1500 route 3.1 5 no no
 try cost/rail/5/7 pig 1500 route 3.1 5 ring ring
-try cost/scaffolding/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/sculk_sensor/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/sea_pickle/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/scaffolding/0/7 pig 1500 route 3.1 5 direct direct
+try cost/sculk_sensor/0/7 pig 1500 route 3.1 5 direct direct
+try cost/sea_pickle/0/7 pig 1500 route 3.1 5 direct direct
 try cost/side_berry/0/7 pig 1500 route 3.1 5 direct direct
 try cost/side_campfire/0/7 pig 1500 route 3.1 5 direct direct
 try cost/side_door/0/7 pig 1500 route 3.1 5 direct direct
@@ -4113,29 +4114,29 @@ try cost/side_floor_water/0/7 pig 1500 route 3.1 5 direct direct
 try cost/side_magma/0/7 pig 1500 route 3.1 5 direct direct
 try cost/side_powder/0/7 pig 1500 route 3.1 5 direct direct
 try cost/side_rose/0/7 pig 1500 route 3.1 5 direct direct
-try cost/slab/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/slab_top/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/slab_water/0/7 pig 1500 route 3.1 5 no no
-try cost/snow1/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/snow2/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/snow5/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/snow7/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/slab/0/7 pig 1500 route 3.1 5 direct direct
+try cost/slab_top/0/7 pig 1500 route 3.1 5 direct direct
+try cost/slab_water/0/7 pig 1500 route 3.1 5 no no open:1.21.4 open:1.21.8
+try cost/snow1/0/7 pig 1500 route 3.1 5 direct direct
+try cost/snow2/0/7 pig 1500 route 3.1 5 direct direct
+try cost/snow5/0/7 pig 1500 route 3.1 5 direct direct
+try cost/snow7/0/7 pig 1500 route 3.1 5 direct direct
 try cost/soul_fire/0/7 pig 1500 route 3.1 5 no no
 try cost/soul_fire/5/7 pig 1500 route 3.1 5 ring ring
-try cost/stairs/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/stairs_back/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/torch/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_bottom/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_floor_open/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/stairs/0/7 pig 1500 route 3.1 5 direct direct
+try cost/stairs_back/0/7 pig 1500 route 3.1 5 direct direct
+try cost/torch/0/7 pig 1500 route 3.1 5 direct direct
+try cost/trapdoor_bottom/0/7 pig 1500 route 3.1 5 direct direct
+try cost/trapdoor_floor_open/0/7 pig 1500 route 3.1 5 direct direct
 try cost/trapdoor_open/0/7 pig 1500 route 3.1 5 no no
 try cost/trapdoor_open_side/0/7 pig 1500 route 3.1 5 no no
 try cost/trapdoor_top/0/7 pig 1500 route 3.1 5 no no
-try cost/turtle_egg/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/turtle_egg/0/7 pig 1500 route 3.1 5 direct direct
 try cost/two_berry/0/7 pig 1500 route 3.1 5 no no
-try cost/two_berry/5/7 pig 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/two_berry/5/7 pig 1500 route 3.1 5 ring ring
 try cost/two_fire/0/7 pig 1500 route 3.1 5 no no
 try cost/two_fire/5/7 pig 1500 route 3.1 5 ring ring
-try cost/two_honey/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/two_honey/0/7 pig 1500 route 3.1 5 direct direct
 try cost/two_honey/5/7 pig 1500 route 3.1 5 ring ring
 try cost/two_lava/0/7 pig 1500 route 3.1 5 no no
 try cost/two_lava/5/7 pig 1500 route 3.1 5 ring ring
@@ -4143,97 +4144,97 @@ try cost/two_magma/0/7 pig 1500 route 3.1 5 no no
 try cost/two_magma/5/7 pig 1500 route 3.1 5 ring ring
 try cost/two_rail/0/7 pig 1500 route 3.1 5 no no
 try cost/two_rail/5/7 pig 1500 route 3.1 5 ring ring
-try cost/two_water/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/two_water/0/7 pig 1500 route 3.1 5 direct direct
 try cost/two_water/5/7 pig 1500 route 3.1 5 ring ring
-try cost/vine/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/vine/0/7 pig 1500 route 3.1 5 direct direct
 try cost/wall/0/7 pig 1500 route 3.1 5 no no
 try cost/wall/5/7 pig 1500 route 3.1 5 ring ring
-try cost/water_feet/0/7 pig 1500 route 3.1 5 no no
-try cost/wither_rose/0/7 pig 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/water_feet/0/7 pig 1500 route 3.1 5 no no open:1.21.4 open:1.21.8
+try cost/wither_rose/0/7 pig 1500 route 3.1 5 direct direct
 try cost/wither_rose/12/7 pig 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
 try cost/azalea_sides/0/7 rabbit 1500 route 3.1 5 direct direct
-try cost/bamboo/0/7 rabbit 1500 route 3.1 5 no no
-try cost/bed/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/bamboo/0/7 rabbit 1500 route 3.1 5 no no open:1.21.4 open:1.21.8
+try cost/bed/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/berry0/0/7 rabbit 1500 route 3.1 5 no no
 try cost/berry0/5/7 rabbit 1500 route 3.1 5 ring ring
 try cost/berry3/0/7 rabbit 1500 route 3.1 5 no no
 try cost/berry3/5/7 rabbit 1500 route 3.1 5 ring ring
-try cost/brewing_stand/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/brewing_stand/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/cactus/0/7 rabbit 1500 route 3.1 5 no no
 try cost/cactus/5/7 rabbit 1500 route 3.1 5 ring ring
-try cost/cake/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/cake/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/campfire_lit/0/7 rabbit 1500 route 3.1 5 no no
 try cost/campfire_lit/5/7 rabbit 1500 route 3.1 5 ring ring
-try cost/campfire_out/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/candle/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/carpet/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/campfire_out/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/candle/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/carpet/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/cauldron/0/7 rabbit 1500 route 3.1 5 no no
-try cost/chain/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/chest/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/cobweb/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/chain/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/chest/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/cobweb/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/cocoa_age2/0/7 rabbit 1500 route 3.1 5 no no
 try cost/composter/0/7 rabbit 1500 route 3.1 5 direct no open:1.21.4
-try cost/conduit/0/7 rabbit 1500 route 3.1 5 no no
-try cost/daylight/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/conduit/0/7 rabbit 1500 route 3.1 5 no no open:1.21.4 open:1.21.8
+try cost/daylight/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/door_copper_closed/0/7 rabbit 1500 route 3.1 5 no no
 try cost/door_copper_closed/5/7 rabbit 1500 route 3.1 5 ring ring
 try cost/door_iron_closed/0/7 rabbit 1500 route 3.1 5 no no
 try cost/door_iron_closed/5/7 rabbit 1500 route 3.1 5 ring ring
-try cost/door_iron_open/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/door_iron_open/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/door_wood_closed/0/7 rabbit 1500 route 3.1 5 no no
 try cost/door_wood_closed/5/7 rabbit 1500 route 3.1 5 ring ring
-try cost/door_wood_open/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/dripstone/0/7 rabbit 1500 route 3.1 5 no no
-try cost/enchanting_table/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/end_rod/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/door_wood_open/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/dripstone/0/7 rabbit 1500 route 3.1 5 no no open:1.21.4 open:1.21.8
+try cost/enchanting_table/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/end_rod/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/fence/0/7 rabbit 1500 route 3.1 5 no no
 try cost/fence/5/7 rabbit 1500 route 3.1 5 ring ring
 try cost/fire/0/7 rabbit 1500 route 3.1 5 no no
 try cost/fire/5/7 rabbit 1500 route 3.1 5 ring ring
 try cost/floor_air_pit1/0/7 rabbit 1500 route 3.1 5 direct direct
-try cost/floor_dirt_path/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_farmland/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/floor_dirt_path/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/floor_farmland/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/floor_hay_block/0/7 rabbit 1500 route 3.1 5 direct direct
-try cost/floor_honey_block/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/floor_honey_block/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/floor_ice/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/floor_lava/0/7 rabbit 1500 route 3.1 5 no no
 try cost/floor_lava/5/7 rabbit 1500 route 3.1 5 ring ring
 try cost/floor_magma_block/0/7 rabbit 1500 route 3.1 5 no no
 try cost/floor_magma_block/5/7 rabbit 1500 route 3.1 5 ring ring
-try cost/floor_mud/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/floor_mud/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/floor_netherrack/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/floor_powder_snow/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
 try cost/floor_slime_block/0/7 rabbit 1500 route 3.1 5 direct direct
-try cost/floor_soul_sand/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/floor_soul_sand/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/floor_soul_soil/0/7 rabbit 1500 route 3.1 5 direct direct
-try cost/floor_water/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/floor_water/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/full/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/gate_closed/0/7 rabbit 1500 route 3.1 5 no no
 try cost/gate_closed/5/7 rabbit 1500 route 3.1 5 ring ring
-try cost/gate_open/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/gate_open/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/honey_feet/0/7 rabbit 1500 route 3.1 5 no no
 try cost/honey_feet/4/7 rabbit 1500 route 3.1 5 ring ring
-try cost/hopper/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/iron_trapdoor_bottom/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/ladder/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/lantern/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/hopper/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/iron_trapdoor_bottom/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/ladder/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/lantern/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/lava_cauldron/0/7 rabbit 1500 route 3.1 5 no no
 try cost/lava_cauldron/5/7 rabbit 1500 route 3.1 5 ring ring
 try cost/leaves/0/7 rabbit 1500 route 3.1 5 direct direct
-try cost/lever/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/lever/1/7 rabbit 1500 route 3.1 5 ring ring
-try cost/moss_carpet/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/mud_floor2/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/lever/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/lever/1/7 rabbit 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/moss_carpet/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/mud_floor2/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/plain/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/plate/0/7 rabbit 1500 route 3.1 5 direct direct
-try cost/pot/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/pot/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/powder_snow_feet/0/7 rabbit 1500 route 3.1 5 no no
 try cost/powder_snow_feet/5/7 rabbit 1500 route 3.1 5 ring ring
 try cost/rail/0/7 rabbit 1500 route 3.1 5 no no
 try cost/rail/5/7 rabbit 1500 route 3.1 5 ring ring
-try cost/scaffolding/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/sculk_sensor/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/sea_pickle/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/scaffolding/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/sculk_sensor/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/sea_pickle/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_berry/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_campfire/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_campfire/12/7 rabbit 1500 route 3.1 5 direct direct
@@ -4249,69 +4250,69 @@ try cost/side_floor_water/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_magma/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_powder/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_rose/0/7 rabbit 1500 route 3.1 5 direct direct
-try cost/slab/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/slab_top/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/slab_top/1/7 rabbit 1500 route 3.1 5 ring ring
-try cost/slab_water/0/7 rabbit 1500 route 3.1 5 no no
-try cost/snow1/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/snow2/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/snow5/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/snow7/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/slab/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/slab_top/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/slab_top/1/7 rabbit 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/slab_water/0/7 rabbit 1500 route 3.1 5 no no open:1.21.4 open:1.21.8
+try cost/snow1/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/snow2/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/snow5/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/snow7/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/soul_fire/0/7 rabbit 1500 route 3.1 5 no no
 try cost/soul_fire/5/7 rabbit 1500 route 3.1 5 ring ring
-try cost/stairs/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/stairs/1/7 rabbit 1500 route 3.1 5 ring ring
-try cost/stairs_back/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/torch/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_bottom/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_floor_open/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/stairs/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/stairs/1/7 rabbit 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/stairs_back/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/torch/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/trapdoor_bottom/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/trapdoor_floor_open/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/trapdoor_open/0/7 rabbit 1500 route 3.1 5 no no
-try cost/trapdoor_open_side/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_top/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/turtle_egg/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/trapdoor_open_side/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/trapdoor_top/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/turtle_egg/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/two_berry/0/7 rabbit 1500 route 3.1 5 no no
 try cost/two_berry/5/7 rabbit 1500 route 3.1 5 ring ring
 try cost/two_fire/0/7 rabbit 1500 route 3.1 5 no no
 try cost/two_fire/5/7 rabbit 1500 route 3.1 5 ring ring
-try cost/two_honey/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/two_honey/12/7 rabbit 1500 route 3.1 5 ring ring
+try cost/two_honey/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/two_honey/12/7 rabbit 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
 try cost/two_lava/0/7 rabbit 1500 route 3.1 5 no no
 try cost/two_lava/5/7 rabbit 1500 route 3.1 5 ring ring
 try cost/two_magma/0/7 rabbit 1500 route 3.1 5 no no
 try cost/two_magma/5/7 rabbit 1500 route 3.1 5 ring ring
 try cost/two_rail/0/7 rabbit 1500 route 3.1 5 no no
 try cost/two_rail/5/7 rabbit 1500 route 3.1 5 ring ring
-try cost/two_water/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/vine/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/two_water/0/7 rabbit 1500 route 3.1 5 direct direct
+try cost/vine/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/wall/0/7 rabbit 1500 route 3.1 5 no no
 try cost/wall/5/7 rabbit 1500 route 3.1 5 ring ring
-try cost/water_feet/0/7 rabbit 1500 route 3.1 5 no no
-try cost/wither_rose/0/7 rabbit 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/water_feet/0/7 rabbit 1500 route 3.1 5 no no open:1.21.4 open:1.21.8
+try cost/wither_rose/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/azalea_sides/0/7 strider 1500 route 3.1 5 direct direct
-try cost/bamboo/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/bed/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/bamboo/0/7 strider 1500 route 3.1 5 direct direct
+try cost/bed/0/7 strider 1500 route 3.1 5 direct direct
 try cost/berry0/0/7 strider 1500 route 3.1 5 no no
 try cost/berry0/5/7 strider 1500 route 3.1 5 ring ring
 try cost/berry3/0/7 strider 1500 route 3.1 5 no no
 try cost/berry3/5/7 strider 1500 route 3.1 5 ring ring
-try cost/brewing_stand/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/brewing_stand/1/7 strider 1500 route 3.1 5 ring ring
+try cost/brewing_stand/0/7 strider 1500 route 3.1 5 direct direct
+try cost/brewing_stand/1/7 strider 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
 try cost/cactus/0/7 strider 1500 route 3.1 5 no no
 try cost/cactus/5/7 strider 1500 route 3.1 5 ring ring
-try cost/cake/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/campfire_lit/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/campfire_out/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/candle/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/carpet/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/cauldron/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/chain/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/chain/1/7 strider 1500 route 3.1 5 ring ring
-try cost/chest/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/cake/0/7 strider 1500 route 3.1 5 direct direct
+try cost/campfire_lit/0/7 strider 1500 route 3.1 5 direct direct
+try cost/campfire_out/0/7 strider 1500 route 3.1 5 direct direct
+try cost/candle/0/7 strider 1500 route 3.1 5 direct direct
+try cost/carpet/0/7 strider 1500 route 3.1 5 direct direct
+try cost/cauldron/0/7 strider 1500 route 3.1 5 direct direct
+try cost/chain/0/7 strider 1500 route 3.1 5 direct direct
+try cost/chain/1/7 strider 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/chest/0/7 strider 1500 route 3.1 5 direct direct
 try cost/cobweb/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
 try cost/cocoa_age2/0/7 strider 1500 route 3.1 5 no no
-try cost/composter/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/composter/0/7 strider 1500 route 3.1 5 direct direct
 try cost/conduit/0/7 strider 1500 route 3.1 5 no no
-try cost/daylight/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/daylight/0/7 strider 1500 route 3.1 5 direct direct
 try cost/door_copper_closed/0/7 strider 1500 route 3.1 5 no no
 try cost/door_copper_closed/5/7 strider 1500 route 3.1 5 ring ring
 try cost/door_iron_closed/0/7 strider 1500 route 3.1 5 no no
@@ -4321,52 +4322,52 @@ try cost/door_wood_closed/0/7 strider 1500 route 3.1 5 no no
 try cost/door_wood_closed/5/7 strider 1500 route 3.1 5 ring ring
 try cost/door_wood_open/0/7 strider 1500 route 3.1 5 no no
 try cost/dripstone/0/7 strider 1500 route 3.1 5 no no
-try cost/enchanting_table/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/end_rod/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/enchanting_table/0/7 strider 1500 route 3.1 5 direct direct
+try cost/end_rod/0/7 strider 1500 route 3.1 5 direct direct
 try cost/fence/0/7 strider 1500 route 3.1 5 no no
 try cost/fence/5/7 strider 1500 route 3.1 5 ring ring
-try cost/fire/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_air_pit1/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_dirt_path/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/floor_farmland/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/fire/0/7 strider 1500 route 3.1 5 direct direct
+try cost/floor_air_pit1/0/7 strider 1500 route 3.1 5 direct direct
+try cost/floor_dirt_path/0/7 strider 1500 route 3.1 5 direct direct
+try cost/floor_farmland/0/7 strider 1500 route 3.1 5 direct direct
 try cost/floor_hay_block/0/7 strider 1500 route 3.1 5 direct direct
-try cost/floor_honey_block/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/floor_honey_block/0/7 strider 1500 route 3.1 5 direct direct
 try cost/floor_ice/0/7 strider 1500 route 3.1 5 direct direct
 try cost/floor_lava/0/7 strider 1500 route 3.1 5 direct direct
 try cost/floor_magma_block/0/7 strider 1500 route 3.1 5 direct direct
-try cost/floor_mud/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/floor_mud/0/7 strider 1500 route 3.1 5 direct direct
 try cost/floor_netherrack/0/7 strider 1500 route 3.1 5 direct direct
 try cost/floor_powder_snow/0/7 strider 1500 route 3.1 5 no no
 try cost/floor_slime_block/0/7 strider 1500 route 3.1 5 direct direct
-try cost/floor_soul_sand/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/floor_soul_sand/0/7 strider 1500 route 3.1 5 direct direct
 try cost/floor_soul_soil/0/7 strider 1500 route 3.1 5 direct direct
 try cost/floor_water/0/7 strider 1500 route 3.1 5 no no
 try cost/floor_water/5/7 strider 1500 route 3.1 5 ring ring
-try cost/full/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/full/0/7 strider 1500 route 3.1 5 direct direct
 try cost/gate_closed/0/7 strider 1500 route 3.1 5 no no
 try cost/gate_closed/5/7 strider 1500 route 3.1 5 ring ring
-try cost/gate_open/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/gate_open/0/7 strider 1500 route 3.1 5 direct direct
 try cost/honey_feet/0/7 strider 1500 route 3.1 5 no no
 try cost/honey_feet/4/7 strider 1500 route 3.1 5 ring ring
-try cost/hopper/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/iron_trapdoor_bottom/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/hopper/0/7 strider 1500 route 3.1 5 direct direct
+try cost/iron_trapdoor_bottom/0/7 strider 1500 route 3.1 5 direct direct
 try cost/ladder/0/7 strider 1500 route 3.1 5 no no
-try cost/lantern/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/lava_cauldron/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/leaves/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/lever/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/moss_carpet/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/mud_floor2/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/lantern/0/7 strider 1500 route 3.1 5 direct direct
+try cost/lava_cauldron/0/7 strider 1500 route 3.1 5 direct direct
+try cost/leaves/0/7 strider 1500 route 3.1 5 direct direct
+try cost/lever/0/7 strider 1500 route 3.1 5 direct direct
+try cost/moss_carpet/0/7 strider 1500 route 3.1 5 direct direct
+try cost/mud_floor2/0/7 strider 1500 route 3.1 5 direct direct
 try cost/plain/0/7 strider 1500 route 3.1 5 direct direct
 try cost/plate/0/7 strider 1500 route 3.1 5 direct direct
-try cost/pot/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/pot/0/7 strider 1500 route 3.1 5 direct direct
 try cost/powder_snow_feet/0/7 strider 1500 route 3.1 5 no no
 try cost/powder_snow_feet/5/7 strider 1500 route 3.1 5 ring ring
 try cost/rail/0/7 strider 1500 route 3.1 5 no no
 try cost/rail/5/7 strider 1500 route 3.1 5 ring ring
-try cost/scaffolding/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/sculk_sensor/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/sea_pickle/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/scaffolding/0/7 strider 1500 route 3.1 5 direct direct
+try cost/sculk_sensor/0/7 strider 1500 route 3.1 5 direct direct
+try cost/sea_pickle/0/7 strider 1500 route 3.1 5 direct direct
 try cost/side_berry/0/7 strider 1500 route 3.1 5 direct direct
 try cost/side_campfire/0/7 strider 1500 route 3.1 5 direct direct
 try cost/side_door/0/7 strider 1500 route 3.1 5 direct direct
@@ -4378,28 +4379,28 @@ try cost/side_floor_water/0/7 strider 1500 route 3.1 5 direct direct
 try cost/side_magma/0/7 strider 1500 route 3.1 5 direct direct
 try cost/side_powder/0/7 strider 1500 route 3.1 5 direct direct
 try cost/side_rose/0/7 strider 1500 route 3.1 5 direct direct
-try cost/slab/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/slab_top/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/slab/0/7 strider 1500 route 3.1 5 direct direct
+try cost/slab_top/0/7 strider 1500 route 3.1 5 direct direct
 try cost/slab_water/0/7 strider 1500 route 3.1 5 no no
-try cost/snow1/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/snow2/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/snow5/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/snow7/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/soul_fire/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/stairs/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/stairs_back/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/torch/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_bottom/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_floor_open/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/snow1/0/7 strider 1500 route 3.1 5 direct direct
+try cost/snow2/0/7 strider 1500 route 3.1 5 direct direct
+try cost/snow5/0/7 strider 1500 route 3.1 5 direct direct
+try cost/snow7/0/7 strider 1500 route 3.1 5 direct direct
+try cost/soul_fire/0/7 strider 1500 route 3.1 5 direct direct
+try cost/stairs/0/7 strider 1500 route 3.1 5 direct direct
+try cost/stairs_back/0/7 strider 1500 route 3.1 5 direct direct
+try cost/torch/0/7 strider 1500 route 3.1 5 direct direct
+try cost/trapdoor_bottom/0/7 strider 1500 route 3.1 5 direct direct
+try cost/trapdoor_floor_open/0/7 strider 1500 route 3.1 5 direct direct
 try cost/trapdoor_open/0/7 strider 1500 route 3.1 5 no no
 try cost/trapdoor_open_side/0/7 strider 1500 route 3.1 5 no no
 try cost/trapdoor_top/0/7 strider 1500 route 3.1 5 no no
-try cost/turtle_egg/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/turtle_egg/0/7 strider 1500 route 3.1 5 direct direct
 try cost/two_berry/0/7 strider 1500 route 3.1 5 no no
 try cost/two_berry/5/7 strider 1500 route 3.1 5 ring ring
-try cost/two_fire/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/two_honey/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
-try cost/two_honey/12/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/two_fire/0/7 strider 1500 route 3.1 5 direct direct
+try cost/two_honey/0/7 strider 1500 route 3.1 5 direct direct
+try cost/two_honey/12/7 strider 1500 route 3.1 5 direct direct
 try cost/two_honey/5/7 strider 1500 route 3.1 5 ring ring
 try cost/two_lava/0/7 strider 1500 route 3.1 5 direct direct
 try cost/two_magma/0/7 strider 1500 route 3.1 5 direct direct
@@ -4407,84 +4408,84 @@ try cost/two_rail/0/7 strider 1500 route 3.1 5 no no
 try cost/two_rail/5/7 strider 1500 route 3.1 5 ring ring
 try cost/two_water/0/7 strider 1500 route 3.1 5 no no
 try cost/two_water/5/7 strider 1500 route 3.1 5 ring ring
-try cost/vine/0/7 strider 1500 route 3.1 5 direct direct open:1.21.4 open:1.21.8
+try cost/vine/0/7 strider 1500 route 3.1 5 direct direct
 try cost/wall/0/7 strider 1500 route 3.1 5 no no
 try cost/wall/5/7 strider 1500 route 3.1 5 ring ring
 try cost/water_feet/0/7 strider 1500 route 3.1 5 no no
-try cost/wither_rose/0/7 strider 1500 route 3.1 5 no direct open:1.21.8
+try cost/wither_rose/0/7 strider 1500 route 3.1 5 no direct open:1.21.4
 try cost/azalea_sides/0/11 wolf 1500 route 3.1 9 direct direct
-try cost/bamboo/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/bed/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/bamboo/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/bed/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/berry0/0/11 wolf 1500 route 3.1 9 no no
 try cost/berry3/0/11 wolf 1500 route 3.1 9 no no
-try cost/brewing_stand/0/11 wolf 1500 route 3.1 9 direct no open:1.21.4
+try cost/brewing_stand/0/11 wolf 1500 route 3.1 9 direct no open:1.21.8
 try cost/cactus/0/11 wolf 1500 route 3.1 9 no no
-try cost/cake/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/cake/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/campfire_lit/0/11 wolf 1500 route 3.1 9 no no
 try cost/campfire_lit/5/11 wolf 1500 route 3.1 9 ring ring
-try cost/campfire_out/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/candle/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/carpet/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/cauldron/0/11 wolf 1500 route 3.1 9 direct no open:1.21.4
-try cost/chain/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/chest/0/11 wolf 1500 route 3.1 9 no direct open:1.21.8
-try cost/cobweb/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/campfire_out/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/candle/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/carpet/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/cauldron/0/11 wolf 1500 route 3.1 9 direct no open:1.21.8
+try cost/chain/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/chest/0/11 wolf 1500 route 3.1 9 no direct open:1.21.4
+try cost/cobweb/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/cocoa_age2/0/11 wolf 1500 route 3.1 9 no no
-try cost/composter/0/11 wolf 1500 route 3.1 9 direct no open:1.21.4
-try cost/conduit/0/11 wolf 1500 route 3.1 9 no no
-try cost/daylight/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/composter/0/11 wolf 1500 route 3.1 9 direct no open:1.21.8
+try cost/conduit/0/11 wolf 1500 route 3.1 9 no no open:1.21.4 open:1.21.8
+try cost/daylight/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/door_copper_closed/0/11 wolf 1500 route 3.1 9 no no
 try cost/door_iron_closed/0/11 wolf 1500 route 3.1 9 no no
 try cost/door_iron_closed/1/11 wolf 1500 route 3.1 9 ring ring
-try cost/door_iron_open/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/door_iron_open/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/door_wood_closed/0/11 wolf 1500 route 3.1 9 no no
-try cost/door_wood_open/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/door_wood_open/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/dripstone/0/11 wolf 1500 route 3.1 9 no direct open:1.21.8
-try cost/enchanting_table/0/11 wolf 1500 route 3.1 9 direct no open:1.21.4
-try cost/end_rod/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/enchanting_table/0/11 wolf 1500 route 3.1 9 direct no open:1.21.8
+try cost/end_rod/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/fence/0/11 wolf 1500 route 3.1 9 no no
 try cost/fire/0/11 wolf 1500 route 3.1 9 no no
 try cost/floor_air_pit1/0/11 wolf 1500 route 3.1 9 no no open:1.21.4 open:1.21.8
-try cost/floor_dirt_path/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/floor_farmland/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_dirt_path/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/floor_farmland/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/floor_hay_block/0/11 wolf 1500 route 3.1 9 direct direct
-try cost/floor_honey_block/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_honey_block/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/floor_honey_block/2/11 wolf 1500 route 3.1 9 ring ring
 try cost/floor_ice/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/floor_lava/0/11 wolf 1500 route 3.1 9 no no
 try cost/floor_magma_block/0/11 wolf 1500 route 3.1 9 no no
 try cost/floor_magma_block/1/11 wolf 1500 route 3.1 9 ring ring
-try cost/floor_mud/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_mud/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/floor_netherrack/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/floor_powder_snow/0/11 wolf 1500 route 3.1 9 no no
 try cost/floor_slime_block/0/11 wolf 1500 route 3.1 9 direct direct
-try cost/floor_soul_sand/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_soul_sand/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/floor_soul_soil/0/11 wolf 1500 route 3.1 9 direct direct
-try cost/floor_water/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/floor_water/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/floor_water/1/11 wolf 1500 route 3.1 9 ring ring
 try cost/full/0/11 wolf 1500 route 3.1 9 no no open:1.21.4 open:1.21.8
 try cost/gate_closed/0/11 wolf 1500 route 3.1 9 no no
-try cost/gate_open/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/gate_open/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/honey_feet/0/11 wolf 1500 route 3.1 9 no no
 try cost/honey_feet/2/11 wolf 1500 route 3.1 9 ring ring
-try cost/hopper/0/11 wolf 1500 route 3.1 9 no direct open:1.21.8
-try cost/iron_trapdoor_bottom/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/ladder/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/lantern/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/hopper/0/11 wolf 1500 route 3.1 9 no direct open:1.21.4
+try cost/iron_trapdoor_bottom/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/ladder/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/lantern/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/lava_cauldron/0/11 wolf 1500 route 3.1 9 no no
 try cost/leaves/0/11 wolf 1500 route 3.1 9 direct no open:1.21.8
-try cost/lever/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/moss_carpet/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/mud_floor2/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/lever/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/moss_carpet/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/mud_floor2/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/plain/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/plate/0/11 wolf 1500 route 3.1 9 direct direct
-try cost/pot/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/pot/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/powder_snow_feet/0/11 wolf 1500 route 3.1 9 no no
 try cost/powder_snow_feet/1/11 wolf 1500 route 3.1 9 ring ring
 try cost/rail/0/11 wolf 1500 route 3.1 9 no no
-try cost/scaffolding/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/sculk_sensor/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/sea_pickle/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/scaffolding/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/sculk_sensor/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/sea_pickle/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/side_berry/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/side_campfire/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/side_campfire/4/11 wolf 1500 route 3.1 9 ring ring open:1.21.4 open:1.21.8
@@ -4497,38 +4498,38 @@ try cost/side_floor_water/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/side_magma/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/side_powder/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/side_rose/0/11 wolf 1500 route 3.1 9 direct direct
-try cost/slab/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/slab_top/0/11 wolf 1500 route 3.1 9 no direct open:1.21.8
-try cost/slab_water/0/11 wolf 1500 route 3.1 9 no no
-try cost/snow1/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/snow2/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/snow5/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/snow7/0/11 wolf 1500 route 3.1 9 no direct open:1.21.8
+try cost/slab/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/slab_top/0/11 wolf 1500 route 3.1 9 no direct open:1.21.4
+try cost/slab_water/0/11 wolf 1500 route 3.1 9 no no open:1.21.4 open:1.21.8
+try cost/snow1/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/snow2/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/snow5/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/snow7/0/11 wolf 1500 route 3.1 9 no direct open:1.21.4
 try cost/soul_fire/0/11 wolf 1500 route 3.1 9 no no
-try cost/stairs/0/11 wolf 1500 route 3.1 9 no direct open:1.21.8
-try cost/stairs_back/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/torch/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_bottom/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/trapdoor_floor_open/0/11 wolf 1500 route 3.1 9 no no
+try cost/stairs/0/11 wolf 1500 route 3.1 9 no direct open:1.21.4
+try cost/stairs_back/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/torch/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/trapdoor_bottom/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/trapdoor_floor_open/0/11 wolf 1500 route 3.1 9 no no open:1.21.4 open:1.21.8
 try cost/trapdoor_open/0/11 wolf 1500 route 3.1 9 no no
-try cost/trapdoor_open_side/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/trapdoor_open_side/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/trapdoor_top/0/11 wolf 1500 route 3.1 9 no no
-try cost/turtle_egg/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/turtle_egg/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/two_berry/0/11 wolf 1500 route 3.1 9 no no
 try cost/two_berry/2/11 wolf 1500 route 3.1 9 ring ring
 try cost/two_fire/0/11 wolf 1500 route 3.1 9 no no
 try cost/two_fire/1/11 wolf 1500 route 3.1 9 ring ring
-try cost/two_honey/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/two_honey/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/two_honey/1/11 wolf 1500 route 3.1 9 ring ring
 try cost/two_lava/0/11 wolf 1500 route 3.1 9 no no
 try cost/two_magma/0/11 wolf 1500 route 3.1 9 no no
 try cost/two_magma/1/11 wolf 1500 route 3.1 9 ring ring
 try cost/two_rail/0/11 wolf 1500 route 3.1 9 no no
-try cost/two_water/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
-try cost/vine/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/two_water/0/11 wolf 1500 route 3.1 9 direct direct
+try cost/vine/0/11 wolf 1500 route 3.1 9 direct direct
 try cost/wall/0/11 wolf 1500 route 3.1 9 no no
-try cost/water_feet/0/11 wolf 1500 route 3.1 9 no no
-try cost/wither_rose/0/11 wolf 1500 route 3.1 9 direct direct open:1.21.4 open:1.21.8
+try cost/water_feet/0/11 wolf 1500 route 3.1 9 no no open:1.21.4 open:1.21.8
+try cost/wither_rose/0/11 wolf 1500 route 3.1 9 direct direct
 try doors/copper_closed husk_breaker 1200 far 8.3 no no
 try doors/gate_closed husk_breaker 1200 far 8.3 no no
 try doors/gate_open husk_breaker 1200 far 8.3 yes yes
@@ -4539,13 +4540,13 @@ try doors/oak_closed husk_breaker 1200 far 8.3 no no
 try doors/oak_closed_west husk_breaker 1200 far 8.3 no no
 try doors/oak_open husk_breaker 1200 far 8.3 yes yes
 try doors/trapdoor_top_low husk_breaker 1200 far 8.3 no no
-try doors/copper_closed husk_breaker@hard 1200 far 8.3 yes ?
+try doors/copper_closed husk_breaker@hard 1200 far 8.3 yes ? open:1.21.4
 try doors/gate_closed husk_breaker@hard 1200 far 8.3 no no
 try doors/gate_open husk_breaker@hard 1200 far 8.3 yes yes
 try doors/iron_closed husk_breaker@hard 1200 far 8.3 no no
 try doors/oak_along_closed husk_breaker@hard 1200 far 8.3 yes yes
 try doors/oak_blocking_open husk_breaker@hard 1200 far 8.3 no no
-try doors/oak_closed husk_breaker@hard 1200 far 8.3 ? yes
+try doors/oak_closed husk_breaker@hard 1200 far 8.3 ? yes open:1.21.8
 try doors/oak_closed_west husk_breaker@hard 1200 far 8.3 no ?
 try doors/oak_open husk_breaker@hard 1200 far 8.3 yes yes
 try doors/trapdoor_top_low husk_breaker@hard 1200 far 8.3 no no
@@ -4571,7 +4572,7 @@ try doors/oak_open piglin_brute 1200 far 8.3 yes yes
 try doors/trapdoor_top_low piglin_brute 1200 far 8.3 no no
 try doors/copper_closed/bed villager@night 1200 far 8.3 yes yes
 try doors/gate_closed/bed villager@night 1200 far 8.3 no no
-try doors/gate_open/bed villager@night 1200 far 8.3 yes yes open:1.21.8
+try doors/gate_open/bed villager@night 1200 far 8.3 yes yes
 try doors/iron_closed/bed villager@night 1200 far 8.3 no no
 try doors/oak_along_closed/bed villager@night 1200 far 8.3 yes yes
 try doors/oak_blocking_open/bed villager@night 1200 far 8.3 no no
@@ -4611,7 +4612,7 @@ try doors/oak_open vindicator_johnny 1200 far 8.3 yes yes
 try doors/trapdoor_top_low vindicator_johnny 1200 far 8.3 no no
 try doors/copper_closed wandering_trader 1200 far 8.3 no no
 try doors/gate_closed wandering_trader 1200 far 8.3 no no
-try doors/gate_open wandering_trader 1200 far 8.3 yes yes open:1.21.8
+try doors/gate_open wandering_trader 1200 far 8.3 yes yes
 try doors/iron_closed wandering_trader 1200 far 8.3 no no
 try doors/oak_along_closed wandering_trader 1200 far 8.3 no no
 try doors/oak_blocking_open wandering_trader 1200 far 8.3 no no
@@ -4648,7 +4649,7 @@ try doors/oak_blocking_open zombie_breaker@hard 1200 far 8.3 no no
 try doors/oak_closed_west zombie_breaker@hard 1200 far 8.3 ? no
 try doors/oak_open zombie_breaker@hard 1200 far 8.3 yes yes
 try doors/trapdoor_top_low zombie_breaker@hard 1200 far 8.3 no no
-try drops/stone/3 drop_chicken 600 low 3.2 yes yes open:1.21.4 open:1.21.8
+try drops/stone/3 drop_chicken 600 low 3.2 yes yes
 try drops/stone/4 drop_chicken 600 low 4.2 no no
 try drops/water/2 drop_chicken 600 low 2.2 yes yes
 try drops/water/3 drop_chicken 600 low 3.2 no no
@@ -4668,13 +4669,13 @@ try drops/stone/5 drop_goat 600 low 5.2 yes yes
 try drops/stone/6 drop_goat 600 low 6.2 no no
 try drops/water/2 drop_goat 600 low 2.2 yes yes
 try drops/water/3 drop_goat 600 low 3.2 no no
-try drops/stone/10 drop_hard_husk_14of20@hard 600 low 10.2 yes yes
+try drops/stone/10 drop_hard_husk_14of20@hard 600 low 10.2 yes yes open:1.21.4 open:1.21.8
 try drops/water/10 drop_hard_husk_14of20@hard 600 low 10.2 no no
-try drops/water/9 drop_hard_husk_14of20@hard 600 low 9.2 yes yes
-try drops/stone/12 drop_hard_husk_20of20@hard 600 low 12.2 yes yes
-try drops/stone/15 drop_hard_husk_20of20@hard 600 low 15.2 yes ?
-try drops/water/12 drop_hard_husk_20of20@hard 600 low 12.2 yes yes
-try drops/water/13 drop_hard_husk_20of20@hard 600 low 13.2 ? yes
+try drops/water/9 drop_hard_husk_14of20@hard 600 low 9.2 yes yes open:1.21.4 open:1.21.8
+try drops/stone/12 drop_hard_husk_20of20@hard 600 low 12.2 yes yes open:1.21.4 open:1.21.8
+try drops/stone/15 drop_hard_husk_20of20@hard 600 low 15.2 yes ? open:1.21.4
+try drops/water/12 drop_hard_husk_20of20@hard 600 low 12.2 yes yes open:1.21.4 open:1.21.8
+try drops/water/13 drop_hard_husk_20of20@hard 600 low 13.2 ? yes open:1.21.8
 try drops/stone/3 drop_hoglin 600 low 3.2 yes yes
 try drops/stone/4 drop_hoglin 600 low 4.2 no no
 try drops/water/2 drop_hoglin 600 low 2.2 yes yes
@@ -4686,11 +4687,11 @@ try drops/water/3 drop_husk_10of20 600 low 3.2 no no
 try drops/stone/7 drop_husk_15of20 600 low 7.2 yes yes
 try drops/stone/8 drop_husk_15of20 600 low 8.2 no no
 try drops/water/5 drop_husk_15of20 600 low 5.2 yes yes
-try drops/water/6 drop_husk_15of20 600 low 6.2 no yes
+try drops/water/6 drop_husk_15of20 600 low 6.2 no yes open:1.21.4
 try drops/water/7 drop_husk_15of20 600 low 7.2 no no
-try drops/stone/12 drop_husk_20of20 600 low 12.2 yes yes
+try drops/stone/12 drop_husk_20of20 600 low 12.2 yes yes open:1.21.4 open:1.21.8
 try drops/water/10 drop_husk_20of20 600 low 10.2 no no
-try drops/water/9 drop_husk_20of20 600 low 9.2 yes yes
+try drops/water/9 drop_husk_20of20 600 low 9.2 yes yes open:1.21.4 open:1.21.8
 try drops/stone/3 drop_husk_7of20 600 low 3.2 yes yes
 try drops/stone/4 drop_husk_7of20 600 low 4.2 no no
 try drops/water/2 drop_husk_7of20 600 low 2.2 yes yes
@@ -4699,10 +4700,10 @@ try drops/stone/8 drop_normal_husk_16of20 600 low 8.2 yes yes
 try drops/stone/9 drop_normal_husk_16of20 600 low 9.2 no no
 try drops/water/7 drop_normal_husk_16of20 600 low 7.2 yes yes
 try drops/water/8 drop_normal_husk_16of20 600 low 8.2 no no
-try drops/stone/10 drop_normal_husk_18of20 600 low 10.2 yes no
-try drops/stone/9 drop_normal_husk_18of20 600 low 9.2 yes yes
+try drops/stone/10 drop_normal_husk_18of20 600 low 10.2 yes no open:1.21.4
+try drops/stone/9 drop_normal_husk_18of20 600 low 9.2 yes yes open:1.21.4 open:1.21.8
 try drops/water/10 drop_normal_husk_18of20 600 low 10.2 no no
-try drops/water/9 drop_normal_husk_18of20 600 low 9.2 yes yes
+try drops/water/9 drop_normal_husk_18of20 600 low 9.2 yes yes open:1.21.4 open:1.21.8
 try drops/stone/3 drop_pig 600 low 3.2 yes yes
 try drops/stone/4 drop_pig 600 low 4.2 no no
 try drops/water/2 drop_pig 600 low 2.2 yes yes
@@ -4744,13 +4745,13 @@ try shapes/pane_half/7 bee 400 far 5.4 yes yes
 try shapes/pinch_posts/7 bee 400 far 5.4 yes yes
 try shapes/scaffold_up3/7 bee 400 far 5.4 yes yes
 try shapes/step_low_ceiling/7 bee 400 far 5.4 yes yes
-try shapes/zigzag/7 bee 400 far 5.4 no no
+try shapes/zigzag/7 bee 400 far 5.4 no no open:1.21.4 open:1.21.8
 try shapes/carpet_head_2000/7 chicken 400 far 5.4 yes yes
 try shapes/climb3_ladder/7 chicken 400 far 5.4 no no
 try shapes/climb3_vine/7 chicken 400 far 5.4 no no
 try shapes/diag_gap/7 chicken 400 far 5.4 no no
 try shapes/gap_1/7 chicken 400 far 5.4 no no
-try shapes/gap_1_carpet/7 chicken 400 far 5.4 no no
+try shapes/gap_1_carpet/7 chicken 400 far 5.4 no no open:1.21.4 open:1.21.8
 try shapes/gap_1_cobweb/7 chicken 400 far 5.4 no no
 try shapes/gap_1_scaffold/7 chicken 400 far 5.4 no no
 try shapes/gap_1_trapdoor_closed/7 chicken 400 far 5.4 yes yes
@@ -4776,11 +4777,11 @@ try shapes/scaffold_up3/7 chicken 400 far 5.4 no no
 try shapes/step_low_ceiling/7 chicken 400 far 5.4 yes yes
 try shapes/zigzag/7 chicken 400 far 5.4 yes yes
 try shapes/carpet_head_2000/7 cow 400 far 5.4 yes yes
-try shapes/climb3_ladder/7 cow 400 far 5.4 no yes
+try shapes/climb3_ladder/7 cow 400 far 5.4 no yes open:1.21.8
 try shapes/climb3_vine/7 cow 400 far 5.4 no no
 try shapes/diag_gap/7 cow 400 far 5.4 no no
 try shapes/gap_1/7 cow 400 far 5.4 no no
-try shapes/gap_1_carpet/7 cow 400 far 5.4 no no
+try shapes/gap_1_carpet/7 cow 400 far 5.4 no no open:1.21.4 open:1.21.8
 try shapes/gap_1_cobweb/7 cow 400 far 5.4 no no
 try shapes/gap_1_scaffold/7 cow 400 far 5.4 no no
 try shapes/gap_1_trapdoor_closed/7 cow 400 far 5.4 yes yes
@@ -4804,13 +4805,13 @@ try shapes/pane_half/7 cow 400 far 5.4 yes yes
 try shapes/pinch_posts/7 cow 400 far 5.4 yes yes
 try shapes/scaffold_up3/7 cow 400 far 5.4 no no
 try shapes/step_low_ceiling/7 cow 400 far 5.4 no no
-try shapes/zigzag/7 cow 400 far 5.4 yes yes
+try shapes/zigzag/7 cow 400 far 5.4 yes yes open:1.21.4 open:1.21.8
 try shapes/carpet_head_2000/11 drowned 400 far 9.4 no no
 try shapes/climb3_ladder/11 drowned 400 far 9.4 no no
 try shapes/climb3_vine/11 drowned 400 far 9.4 no no
 try shapes/diag_gap/11 drowned 400 far 9.4 no no
 try shapes/gap_1/11 drowned 400 far 9.4 no no
-try shapes/gap_1_carpet/11 drowned 400 far 9.4 no no
+try shapes/gap_1_carpet/11 drowned 400 far 9.4 no no open:1.21.4 open:1.21.8
 try shapes/gap_1_cobweb/11 drowned 400 far 9.4 no no
 try shapes/gap_1_scaffold/11 drowned 400 far 9.4 no no
 try shapes/gap_1_trapdoor_closed/11 drowned 400 far 9.4 yes yes
@@ -4840,7 +4841,7 @@ try shapes/climb3_ladder/11 husk 400 far 9.4 yes ? open:1.21.4
 try shapes/climb3_vine/11 husk 400 far 9.4 no no
 try shapes/diag_gap/11 husk 400 far 9.4 no no
 try shapes/gap_1/11 husk 400 far 9.4 no no
-try shapes/gap_1_carpet/11 husk 400 far 9.4 no no
+try shapes/gap_1_carpet/11 husk 400 far 9.4 no no open:1.21.4 open:1.21.8
 try shapes/gap_1_cobweb/11 husk 400 far 9.4 no no
 try shapes/gap_1_scaffold/11 husk 400 far 9.4 no no
 try shapes/gap_1_trapdoor_closed/11 husk 400 far 9.4 yes yes
@@ -4899,7 +4900,7 @@ try shapes/climb3_ladder/11 ocelot 400 far 9.4 no ?
 try shapes/climb3_vine/11 ocelot 400 far 9.4 no no
 try shapes/diag_gap/11 ocelot 400 far 9.4 no no
 try shapes/gap_1/11 ocelot 400 far 9.4 no no
-try shapes/gap_1_carpet/11 ocelot 400 far 9.4 no no
+try shapes/gap_1_carpet/11 ocelot 400 far 9.4 no no open:1.21.4 open:1.21.8
 try shapes/gap_1_cobweb/11 ocelot 400 far 9.4 no no
 try shapes/gap_1_scaffold/11 ocelot 400 far 9.4 no no
 try shapes/gap_1_trapdoor_closed/11 ocelot 400 far 9.4 yes yes
@@ -4923,11 +4924,11 @@ try shapes/pane_half/11 ocelot 400 far 9.4 yes yes
 try shapes/pinch_posts/11 ocelot 400 far 9.4 yes yes
 try shapes/scaffold_up3/11 ocelot 400 far 9.4 no no
 try shapes/carpet_head_2000/7 rabbit 400 far 5.4 yes yes
-try shapes/climb3_ladder/7 rabbit 400 far 5.4 yes yes
+try shapes/climb3_ladder/7 rabbit 400 far 5.4 yes yes open:1.21.4 open:1.21.8
 try shapes/climb3_vine/7 rabbit 400 far 5.4 no no
 try shapes/diag_gap/7 rabbit 400 far 5.4 no no
 try shapes/gap_1/7 rabbit 400 far 5.4 no no
-try shapes/gap_1_carpet/7 rabbit 400 far 5.4 no no
+try shapes/gap_1_carpet/7 rabbit 400 far 5.4 no no open:1.21.4 open:1.21.8
 try shapes/gap_1_cobweb/7 rabbit 400 far 5.4 no no
 try shapes/gap_1_scaffold/7 rabbit 400 far 5.4 no no
 try shapes/gap_1_trapdoor_closed/7 rabbit 400 far 5.4 yes yes
@@ -4949,7 +4950,7 @@ try shapes/lane_3/7 rabbit 400 far 5.4 yes yes
 try shapes/lane_3_low2/7 rabbit 400 far 5.4 yes yes
 try shapes/pane_half/7 rabbit 400 far 5.4 yes yes
 try shapes/pinch_posts/7 rabbit 400 far 5.4 yes yes
-try shapes/scaffold_up3/7 rabbit 400 far 5.4 yes yes
+try shapes/scaffold_up3/7 rabbit 400 far 5.4 yes yes open:1.21.4 open:1.21.8
 try shapes/step_low_ceiling/7 rabbit 400 far 5.4 yes yes
 try shapes/zigzag/7 rabbit 400 far 5.4 yes yes
 try shapes/carpet_head_2000/11 ravager 400 far 9.4 no no
@@ -5017,7 +5018,7 @@ try shapes/climb3_ladder/7 strider 400 far 5.4 no no
 try shapes/climb3_vine/7 strider 400 far 5.4 no no
 try shapes/diag_gap/7 strider 400 far 5.4 no no
 try shapes/gap_1/7 strider 400 far 5.4 no no
-try shapes/gap_1_carpet/7 strider 400 far 5.4 no no
+try shapes/gap_1_carpet/7 strider 400 far 5.4 no no open:1.21.4 open:1.21.8
 try shapes/gap_1_cobweb/7 strider 400 far 5.4 no no
 try shapes/gap_1_scaffold/7 strider 400 far 5.4 no no
 try shapes/gap_1_trapdoor_closed/7 strider 400 far 5.4 yes yes
@@ -5038,7 +5039,7 @@ try shapes/lane_2_low2/7 strider 400 far 5.4 yes yes
 try shapes/lane_3/7 strider 400 far 5.4 yes yes
 try shapes/lane_3_low2/7 strider 400 far 5.4 yes yes
 try shapes/pane_half/7 strider 400 far 5.4 yes yes
-try shapes/pinch_posts/7 strider 400 far 5.4 yes yes open:1.21.4
+try shapes/pinch_posts/7 strider 400 far 5.4 yes yes
 try shapes/scaffold_up3/7 strider 400 far 5.4 no no
 try shapes/step_low_ceiling/7 strider 400 far 5.4 no no
 try shapes/zigzag/7 strider 400 far 5.4 yes yes
@@ -5077,10 +5078,10 @@ try shapes/climb3_ladder/11 vindicator 400 far 9.4 no no
 try shapes/climb3_vine/11 vindicator 400 far 9.4 no no
 try shapes/diag_gap/11 vindicator 400 far 9.4 no no
 try shapes/gap_1/11 vindicator 400 far 9.4 no no
-try shapes/gap_1_carpet/11 vindicator 400 far 9.4 no no
+try shapes/gap_1_carpet/11 vindicator 400 far 9.4 no no open:1.21.4 open:1.21.8
 try shapes/gap_1_cobweb/11 vindicator 400 far 9.4 no no
 try shapes/gap_1_scaffold/11 vindicator 400 far 9.4 no no
-try shapes/gap_1_trapdoor_closed/11 vindicator 400 far 9.4 yes yes open:1.21.8
+try shapes/gap_1_trapdoor_closed/11 vindicator 400 far 9.4 yes yes
 try shapes/gap_1_trapdoor_open/11 vindicator 400 far 9.4 yes no
 try shapes/gap_2/11 vindicator 400 far 9.4 no no
 try shapes/gap_3/11 vindicator 400 far 9.4 no no
@@ -5106,7 +5107,7 @@ try shapes/climb3_ladder/11 wither_skeleton 400 far 9.4 ? no
 try shapes/climb3_vine/11 wither_skeleton 400 far 9.4 no no
 try shapes/diag_gap/11 wither_skeleton 400 far 9.4 no no
 try shapes/gap_1/11 wither_skeleton 400 far 9.4 no no
-try shapes/gap_1_carpet/11 wither_skeleton 400 far 9.4 no no
+try shapes/gap_1_carpet/11 wither_skeleton 400 far 9.4 no no open:1.21.4 open:1.21.8
 try shapes/gap_1_cobweb/11 wither_skeleton 400 far 9.4 no no
 try shapes/gap_1_scaffold/11 wither_skeleton 400 far 9.4 no no
 try shapes/gap_1_trapdoor_closed/11 wither_skeleton 400 far 9.4 yes yes
@@ -5135,7 +5136,7 @@ try shapes/climb3_ladder/11 wolf 400 far 9.4 no no
 try shapes/climb3_vine/11 wolf 400 far 9.4 no no
 try shapes/diag_gap/11 wolf 400 far 9.4 no no
 try shapes/gap_1/11 wolf 400 far 9.4 no no
-try shapes/gap_1_carpet/11 wolf 400 far 9.4 no no
+try shapes/gap_1_carpet/11 wolf 400 far 9.4 no no open:1.21.4 open:1.21.8
 try shapes/gap_1_cobweb/11 wolf 400 far 9.4 no no
 try shapes/gap_1_scaffold/11 wolf 400 far 9.4 no no
 try shapes/gap_1_trapdoor_closed/11 wolf 400 far 9.4 yes yes
@@ -5159,35 +5160,35 @@ try shapes/pane_half/11 wolf 400 far 9.4 yes yes
 try shapes/pinch_posts/11 wolf 400 far 9.4 yes yes
 try shapes/scaffold_up3/11 wolf 400 far 9.4 no no
 try shapes/step_low_ceiling/11 wolf 400 far 9.4 ? no
-try steps/half_step_1_5/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_slab/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_snow5/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_soul_sand/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/slab_then_full/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/slab_then_full_slab/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/stairs_up_down/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0000_snow1/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0125_snow2/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0187_trapdoor/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0250_snow3/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0375_daylight/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0375_snow4/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0500_slab/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0500_snow5/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0562_stonecutter/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0625_snow6/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0750_enchant/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0750_snow7/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0875_snow8/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0875_soul_sand/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0937_dirt_path/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
+try steps/half_step_1_5/7 chicken 800 far 5.4 yes yes
+try steps/plateau_slab/7 chicken 800 far 5.4 yes yes
+try steps/plateau_snow5/7 chicken 800 far 5.4 yes yes
+try steps/plateau_soul_sand/7 chicken 800 far 5.4 yes yes
+try steps/slab_then_full/7 chicken 800 far 5.4 yes yes
+try steps/slab_then_full_slab/7 chicken 800 far 5.4 yes yes
+try steps/stairs_up_down/7 chicken 800 far 5.4 yes yes
+try steps/step_0000_snow1/7 chicken 800 far 5.4 yes yes
+try steps/step_0125_snow2/7 chicken 800 far 5.4 yes yes
+try steps/step_0187_trapdoor/7 chicken 800 far 5.4 yes yes
+try steps/step_0250_snow3/7 chicken 800 far 5.4 yes yes
+try steps/step_0375_daylight/7 chicken 800 far 5.4 yes yes
+try steps/step_0375_snow4/7 chicken 800 far 5.4 yes yes
+try steps/step_0500_slab/7 chicken 800 far 5.4 yes yes
+try steps/step_0500_snow5/7 chicken 800 far 5.4 yes yes
+try steps/step_0562_stonecutter/7 chicken 800 far 5.4 yes yes
+try steps/step_0625_snow6/7 chicken 800 far 5.4 yes yes
+try steps/step_0750_enchant/7 chicken 800 far 5.4 yes yes
+try steps/step_0750_snow7/7 chicken 800 far 5.4 yes yes
+try steps/step_0875_snow8/7 chicken 800 far 5.4 yes yes
+try steps/step_0875_soul_sand/7 chicken 800 far 5.4 yes yes
+try steps/step_0937_dirt_path/7 chicken 800 far 5.4 yes yes
 try steps/step_0937_honey/7 chicken 800 far 5.4 no no
-try steps/step_1000_full/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1000_stone_snow1/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1062_stone_carpet/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1125_stone_snow2/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1187_stone_trapdoor/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1250_stone_snow3/7 chicken 800 far 5.4 yes yes open:1.21.4 open:1.21.8
+try steps/step_1000_full/7 chicken 800 far 5.4 yes yes
+try steps/step_1000_stone_snow1/7 chicken 800 far 5.4 yes yes
+try steps/step_1062_stone_carpet/7 chicken 800 far 5.4 yes yes
+try steps/step_1125_stone_snow2/7 chicken 800 far 5.4 yes yes
+try steps/step_1187_stone_trapdoor/7 chicken 800 far 5.4 yes yes
+try steps/step_1250_stone_snow3/7 chicken 800 far 5.4 yes yes
 try steps/step_1375_stone_snow4/7 chicken 800 far 5.4 no no
 try steps/step_1500_fence/7 chicken 800 far 5.4 no no
 try steps/step_1500_stone_slab/7 chicken 800 far 5.4 no no
@@ -5195,35 +5196,35 @@ try steps/step_1500_stone_snow5/7 chicken 800 far 5.4 no no
 try steps/step_1625_stone_snow6/7 chicken 800 far 5.4 no no
 try steps/step_1750_stone_snow7/7 chicken 800 far 5.4 no no
 try steps/two_full/7 chicken 800 far 5.4 no no
-try steps/half_step_1_5/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_slab/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_snow5/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
+try steps/half_step_1_5/7 cow 800 far 5.4 yes yes
+try steps/plateau_slab/7 cow 800 far 5.4 yes yes
+try steps/plateau_snow5/7 cow 800 far 5.4 yes yes
 try steps/plateau_soul_sand/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/slab_then_full/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/slab_then_full_slab/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/stairs_up_down/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0000_snow1/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0125_snow2/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0187_trapdoor/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0250_snow3/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0375_daylight/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0375_snow4/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0500_slab/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0500_snow5/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0562_stonecutter/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0625_snow6/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0750_enchant/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0750_snow7/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0875_snow8/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
+try steps/slab_then_full/7 cow 800 far 5.4 yes yes
+try steps/slab_then_full_slab/7 cow 800 far 5.4 yes yes
+try steps/stairs_up_down/7 cow 800 far 5.4 yes yes
+try steps/step_0000_snow1/7 cow 800 far 5.4 yes yes
+try steps/step_0125_snow2/7 cow 800 far 5.4 yes yes
+try steps/step_0187_trapdoor/7 cow 800 far 5.4 yes yes
+try steps/step_0250_snow3/7 cow 800 far 5.4 yes yes
+try steps/step_0375_daylight/7 cow 800 far 5.4 yes yes
+try steps/step_0375_snow4/7 cow 800 far 5.4 yes yes
+try steps/step_0500_slab/7 cow 800 far 5.4 yes yes
+try steps/step_0500_snow5/7 cow 800 far 5.4 yes yes
+try steps/step_0562_stonecutter/7 cow 800 far 5.4 yes yes
+try steps/step_0625_snow6/7 cow 800 far 5.4 yes yes
+try steps/step_0750_enchant/7 cow 800 far 5.4 yes yes
+try steps/step_0750_snow7/7 cow 800 far 5.4 yes yes
+try steps/step_0875_snow8/7 cow 800 far 5.4 yes yes
 try steps/step_0875_soul_sand/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0937_dirt_path/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
+try steps/step_0937_dirt_path/7 cow 800 far 5.4 yes yes
 try steps/step_0937_honey/7 cow 800 far 5.4 no no
 try steps/step_1000_full/7 cow 800 far 5.4 yes yes
-try steps/step_1000_stone_snow1/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1062_stone_carpet/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1125_stone_snow2/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1187_stone_trapdoor/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1250_stone_snow3/7 cow 800 far 5.4 yes yes open:1.21.4 open:1.21.8
+try steps/step_1000_stone_snow1/7 cow 800 far 5.4 yes yes
+try steps/step_1062_stone_carpet/7 cow 800 far 5.4 yes yes
+try steps/step_1125_stone_snow2/7 cow 800 far 5.4 yes yes
+try steps/step_1187_stone_trapdoor/7 cow 800 far 5.4 yes yes
+try steps/step_1250_stone_snow3/7 cow 800 far 5.4 yes yes
 try steps/step_1375_stone_snow4/7 cow 800 far 5.4 no no
 try steps/step_1500_fence/7 cow 800 far 5.4 no no
 try steps/step_1500_stone_slab/7 cow 800 far 5.4 no no
@@ -5231,31 +5232,31 @@ try steps/step_1500_stone_snow5/7 cow 800 far 5.4 no no
 try steps/step_1625_stone_snow6/7 cow 800 far 5.4 no no
 try steps/step_1750_stone_snow7/7 cow 800 far 5.4 no no
 try steps/two_full/7 cow 800 far 5.4 no no
-try steps/half_step_1_5/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_slab/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_snow5/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_soul_sand/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/slab_then_full/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/slab_then_full_slab/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/stairs_up_down/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0000_snow1/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0125_snow2/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0187_trapdoor/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0250_snow3/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0375_daylight/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0375_snow4/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0500_slab/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0500_snow5/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0562_stonecutter/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0625_snow6/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0750_enchant/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0750_snow7/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0875_snow8/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0875_soul_sand/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0937_dirt_path/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0937_honey/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1000_full/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1000_stone_snow1/11 drowned 800 far 9.4 yes yes open:1.21.4 open:1.21.8
+try steps/half_step_1_5/11 drowned 800 far 9.4 yes yes
+try steps/plateau_slab/11 drowned 800 far 9.4 yes yes
+try steps/plateau_snow5/11 drowned 800 far 9.4 yes yes
+try steps/plateau_soul_sand/11 drowned 800 far 9.4 yes yes
+try steps/slab_then_full/11 drowned 800 far 9.4 yes yes
+try steps/slab_then_full_slab/11 drowned 800 far 9.4 yes yes
+try steps/stairs_up_down/11 drowned 800 far 9.4 yes yes
+try steps/step_0000_snow1/11 drowned 800 far 9.4 yes yes
+try steps/step_0125_snow2/11 drowned 800 far 9.4 yes yes
+try steps/step_0187_trapdoor/11 drowned 800 far 9.4 yes yes
+try steps/step_0250_snow3/11 drowned 800 far 9.4 yes yes
+try steps/step_0375_daylight/11 drowned 800 far 9.4 yes yes
+try steps/step_0375_snow4/11 drowned 800 far 9.4 yes yes
+try steps/step_0500_slab/11 drowned 800 far 9.4 yes yes
+try steps/step_0500_snow5/11 drowned 800 far 9.4 yes yes
+try steps/step_0562_stonecutter/11 drowned 800 far 9.4 yes yes
+try steps/step_0625_snow6/11 drowned 800 far 9.4 yes yes
+try steps/step_0750_enchant/11 drowned 800 far 9.4 yes yes
+try steps/step_0750_snow7/11 drowned 800 far 9.4 yes yes
+try steps/step_0875_snow8/11 drowned 800 far 9.4 yes yes
+try steps/step_0875_soul_sand/11 drowned 800 far 9.4 yes yes
+try steps/step_0937_dirt_path/11 drowned 800 far 9.4 yes yes
+try steps/step_0937_honey/11 drowned 800 far 9.4 yes yes
+try steps/step_1000_full/11 drowned 800 far 9.4 yes yes
+try steps/step_1000_stone_snow1/11 drowned 800 far 9.4 yes yes
 try steps/step_1062_stone_carpet/11 drowned 800 far 9.4 no no
 try steps/step_1125_stone_snow2/11 drowned 800 far 9.4 no no
 try steps/step_1187_stone_trapdoor/11 drowned 800 far 9.4 no no
@@ -5267,35 +5268,35 @@ try steps/step_1500_stone_snow5/11 drowned 800 far 9.4 no no
 try steps/step_1625_stone_snow6/11 drowned 800 far 9.4 no no
 try steps/step_1750_stone_snow7/11 drowned 800 far 9.4 no no
 try steps/two_full/11 drowned 800 far 9.4 no no
-try steps/half_step_1_5/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_slab/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_snow5/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_soul_sand/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/slab_then_full/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/slab_then_full_slab/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/stairs_up_down/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0000_snow1/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0125_snow2/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0187_trapdoor/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0250_snow3/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0375_daylight/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0375_snow4/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0500_slab/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0500_snow5/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0562_stonecutter/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0625_snow6/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0750_enchant/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0750_snow7/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0875_snow8/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0875_soul_sand/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0937_dirt_path/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
+try steps/half_step_1_5/11 husk 800 far 9.4 yes yes
+try steps/plateau_slab/11 husk 800 far 9.4 yes yes
+try steps/plateau_snow5/11 husk 800 far 9.4 yes yes
+try steps/plateau_soul_sand/11 husk 800 far 9.4 yes yes
+try steps/slab_then_full/11 husk 800 far 9.4 yes yes
+try steps/slab_then_full_slab/11 husk 800 far 9.4 yes yes
+try steps/stairs_up_down/11 husk 800 far 9.4 yes yes
+try steps/step_0000_snow1/11 husk 800 far 9.4 yes yes
+try steps/step_0125_snow2/11 husk 800 far 9.4 yes yes
+try steps/step_0187_trapdoor/11 husk 800 far 9.4 yes yes
+try steps/step_0250_snow3/11 husk 800 far 9.4 yes yes
+try steps/step_0375_daylight/11 husk 800 far 9.4 yes yes
+try steps/step_0375_snow4/11 husk 800 far 9.4 yes yes
+try steps/step_0500_slab/11 husk 800 far 9.4 yes yes
+try steps/step_0500_snow5/11 husk 800 far 9.4 yes yes
+try steps/step_0562_stonecutter/11 husk 800 far 9.4 yes yes
+try steps/step_0625_snow6/11 husk 800 far 9.4 yes yes
+try steps/step_0750_enchant/11 husk 800 far 9.4 yes yes
+try steps/step_0750_snow7/11 husk 800 far 9.4 yes yes
+try steps/step_0875_snow8/11 husk 800 far 9.4 yes yes
+try steps/step_0875_soul_sand/11 husk 800 far 9.4 yes yes
+try steps/step_0937_dirt_path/11 husk 800 far 9.4 yes yes
 try steps/step_0937_honey/11 husk 800 far 9.4 no no
-try steps/step_1000_full/11 husk 800 far 9.4 yes yes open:1.21.4
-try steps/step_1000_stone_snow1/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1062_stone_carpet/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1125_stone_snow2/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1187_stone_trapdoor/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1250_stone_snow3/11 husk 800 far 9.4 yes yes open:1.21.4 open:1.21.8
+try steps/step_1000_full/11 husk 800 far 9.4 yes yes
+try steps/step_1000_stone_snow1/11 husk 800 far 9.4 yes yes
+try steps/step_1062_stone_carpet/11 husk 800 far 9.4 yes yes
+try steps/step_1125_stone_snow2/11 husk 800 far 9.4 yes yes
+try steps/step_1187_stone_trapdoor/11 husk 800 far 9.4 yes yes
+try steps/step_1250_stone_snow3/11 husk 800 far 9.4 yes yes
 try steps/step_1375_stone_snow4/11 husk 800 far 9.4 no no
 try steps/step_1500_fence/11 husk 800 far 9.4 no no
 try steps/step_1500_stone_slab/11 husk 800 far 9.4 no no
@@ -5303,31 +5304,31 @@ try steps/step_1500_stone_snow5/11 husk 800 far 9.4 no no
 try steps/step_1625_stone_snow6/11 husk 800 far 9.4 no no
 try steps/step_1750_stone_snow7/11 husk 800 far 9.4 no no
 try steps/two_full/11 husk 800 far 9.4 no no
-try steps/half_step_1_5/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_slab/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_snow5/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_soul_sand/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/slab_then_full/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/slab_then_full_slab/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/stairs_up_down/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0000_snow1/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0125_snow2/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0187_trapdoor/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0250_snow3/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0375_daylight/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0375_snow4/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0500_slab/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0500_snow5/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0562_stonecutter/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0625_snow6/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0750_enchant/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0750_snow7/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0875_snow8/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0875_soul_sand/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0937_dirt_path/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0937_honey/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1000_full/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1000_stone_snow1/11 iron_golem 800 far 9.4 yes yes open:1.21.4 open:1.21.8
+try steps/half_step_1_5/11 iron_golem 800 far 9.4 yes yes
+try steps/plateau_slab/11 iron_golem 800 far 9.4 yes yes
+try steps/plateau_snow5/11 iron_golem 800 far 9.4 yes yes
+try steps/plateau_soul_sand/11 iron_golem 800 far 9.4 yes yes
+try steps/slab_then_full/11 iron_golem 800 far 9.4 yes yes
+try steps/slab_then_full_slab/11 iron_golem 800 far 9.4 yes yes
+try steps/stairs_up_down/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0000_snow1/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0125_snow2/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0187_trapdoor/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0250_snow3/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0375_daylight/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0375_snow4/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0500_slab/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0500_snow5/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0562_stonecutter/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0625_snow6/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0750_enchant/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0750_snow7/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0875_snow8/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0875_soul_sand/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0937_dirt_path/11 iron_golem 800 far 9.4 yes yes
+try steps/step_0937_honey/11 iron_golem 800 far 9.4 yes yes
+try steps/step_1000_full/11 iron_golem 800 far 9.4 yes yes
+try steps/step_1000_stone_snow1/11 iron_golem 800 far 9.4 yes yes
 try steps/step_1062_stone_carpet/11 iron_golem 800 far 9.4 no no
 try steps/step_1125_stone_snow2/11 iron_golem 800 far 9.4 no no
 try steps/step_1187_stone_trapdoor/11 iron_golem 800 far 9.4 no no
@@ -5339,35 +5340,35 @@ try steps/step_1500_stone_snow5/11 iron_golem 800 far 9.4 no no
 try steps/step_1625_stone_snow6/11 iron_golem 800 far 9.4 no no
 try steps/step_1750_stone_snow7/11 iron_golem 800 far 9.4 no no
 try steps/two_full/11 iron_golem 800 far 9.4 no no
-try steps/half_step_1_5/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_slab/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_snow5/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_soul_sand/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/slab_then_full/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/slab_then_full_slab/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/stairs_up_down/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0000_snow1/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0125_snow2/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0187_trapdoor/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0250_snow3/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0375_daylight/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0375_snow4/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0500_slab/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0500_snow5/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0562_stonecutter/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0625_snow6/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0750_enchant/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0750_snow7/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0875_snow8/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0875_soul_sand/11 ocelot 800 far 9.4 ? yes open:1.21.8
-try steps/step_0937_dirt_path/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
+try steps/half_step_1_5/11 ocelot 800 far 9.4 yes yes
+try steps/plateau_slab/11 ocelot 800 far 9.4 yes yes
+try steps/plateau_snow5/11 ocelot 800 far 9.4 yes yes
+try steps/plateau_soul_sand/11 ocelot 800 far 9.4 yes yes
+try steps/slab_then_full/11 ocelot 800 far 9.4 yes yes
+try steps/slab_then_full_slab/11 ocelot 800 far 9.4 yes yes
+try steps/stairs_up_down/11 ocelot 800 far 9.4 yes yes
+try steps/step_0000_snow1/11 ocelot 800 far 9.4 yes yes
+try steps/step_0125_snow2/11 ocelot 800 far 9.4 yes yes
+try steps/step_0187_trapdoor/11 ocelot 800 far 9.4 yes yes
+try steps/step_0250_snow3/11 ocelot 800 far 9.4 yes yes
+try steps/step_0375_daylight/11 ocelot 800 far 9.4 yes yes
+try steps/step_0375_snow4/11 ocelot 800 far 9.4 yes yes
+try steps/step_0500_slab/11 ocelot 800 far 9.4 yes yes
+try steps/step_0500_snow5/11 ocelot 800 far 9.4 yes yes
+try steps/step_0562_stonecutter/11 ocelot 800 far 9.4 yes yes
+try steps/step_0625_snow6/11 ocelot 800 far 9.4 yes yes
+try steps/step_0750_enchant/11 ocelot 800 far 9.4 yes yes
+try steps/step_0750_snow7/11 ocelot 800 far 9.4 yes yes
+try steps/step_0875_snow8/11 ocelot 800 far 9.4 yes yes
+try steps/step_0875_soul_sand/11 ocelot 800 far 9.4 ? yes
+try steps/step_0937_dirt_path/11 ocelot 800 far 9.4 yes yes
 try steps/step_0937_honey/11 ocelot 800 far 9.4 no no
 try steps/step_1000_full/11 ocelot 800 far 9.4 yes yes
-try steps/step_1000_stone_snow1/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1062_stone_carpet/11 ocelot 800 far 9.4 ? yes open:1.21.8
-try steps/step_1125_stone_snow2/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1187_stone_trapdoor/11 ocelot 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1250_stone_snow3/11 ocelot 800 far 9.4 ? yes open:1.21.8
+try steps/step_1000_stone_snow1/11 ocelot 800 far 9.4 yes yes
+try steps/step_1062_stone_carpet/11 ocelot 800 far 9.4 ? yes
+try steps/step_1125_stone_snow2/11 ocelot 800 far 9.4 yes yes
+try steps/step_1187_stone_trapdoor/11 ocelot 800 far 9.4 yes yes
+try steps/step_1250_stone_snow3/11 ocelot 800 far 9.4 ? yes
 try steps/step_1375_stone_snow4/11 ocelot 800 far 9.4 no no
 try steps/step_1500_fence/11 ocelot 800 far 9.4 no no
 try steps/step_1500_stone_slab/11 ocelot 800 far 9.4 no no
@@ -5375,67 +5376,67 @@ try steps/step_1500_stone_snow5/11 ocelot 800 far 9.4 no no
 try steps/step_1625_stone_snow6/11 ocelot 800 far 9.4 no no
 try steps/step_1750_stone_snow7/11 ocelot 800 far 9.4 no no
 try steps/two_full/11 ocelot 800 far 9.4 no no
-try steps/half_step_1_5/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_slab/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_snow5/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_soul_sand/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/slab_then_full/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/slab_then_full_slab/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/stairs_up_down/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0000_snow1/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0125_snow2/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0187_trapdoor/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0250_snow3/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0375_daylight/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0375_snow4/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0500_slab/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0500_snow5/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0562_stonecutter/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0625_snow6/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0750_enchant/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0750_snow7/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0875_snow8/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0875_soul_sand/7 rabbit 800 far 5.4 yes ? open:1.21.4
-try steps/step_0937_dirt_path/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
+try steps/half_step_1_5/7 rabbit 800 far 5.4 yes yes
+try steps/plateau_slab/7 rabbit 800 far 5.4 yes yes
+try steps/plateau_snow5/7 rabbit 800 far 5.4 yes yes
+try steps/plateau_soul_sand/7 rabbit 800 far 5.4 yes yes
+try steps/slab_then_full/7 rabbit 800 far 5.4 yes yes
+try steps/slab_then_full_slab/7 rabbit 800 far 5.4 yes yes
+try steps/stairs_up_down/7 rabbit 800 far 5.4 yes yes
+try steps/step_0000_snow1/7 rabbit 800 far 5.4 yes yes
+try steps/step_0125_snow2/7 rabbit 800 far 5.4 yes yes
+try steps/step_0187_trapdoor/7 rabbit 800 far 5.4 yes yes
+try steps/step_0250_snow3/7 rabbit 800 far 5.4 yes yes
+try steps/step_0375_daylight/7 rabbit 800 far 5.4 yes yes
+try steps/step_0375_snow4/7 rabbit 800 far 5.4 yes yes
+try steps/step_0500_slab/7 rabbit 800 far 5.4 yes yes
+try steps/step_0500_snow5/7 rabbit 800 far 5.4 yes yes
+try steps/step_0562_stonecutter/7 rabbit 800 far 5.4 yes yes
+try steps/step_0625_snow6/7 rabbit 800 far 5.4 yes yes
+try steps/step_0750_enchant/7 rabbit 800 far 5.4 yes yes
+try steps/step_0750_snow7/7 rabbit 800 far 5.4 yes yes
+try steps/step_0875_snow8/7 rabbit 800 far 5.4 yes yes
+try steps/step_0875_soul_sand/7 rabbit 800 far 5.4 yes ?
+try steps/step_0937_dirt_path/7 rabbit 800 far 5.4 yes yes
 try steps/step_0937_honey/7 rabbit 800 far 5.4 no no
-try steps/step_1000_full/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1000_stone_snow1/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1062_stone_carpet/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1125_stone_snow2/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1187_stone_trapdoor/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1250_stone_snow3/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_1375_stone_snow4/7 rabbit 800 far 5.4 yes yes open:1.21.4 open:1.21.8
+try steps/step_1000_full/7 rabbit 800 far 5.4 yes yes
+try steps/step_1000_stone_snow1/7 rabbit 800 far 5.4 yes yes
+try steps/step_1062_stone_carpet/7 rabbit 800 far 5.4 yes yes
+try steps/step_1125_stone_snow2/7 rabbit 800 far 5.4 yes yes
+try steps/step_1187_stone_trapdoor/7 rabbit 800 far 5.4 yes yes
+try steps/step_1250_stone_snow3/7 rabbit 800 far 5.4 yes yes
+try steps/step_1375_stone_snow4/7 rabbit 800 far 5.4 yes yes
 try steps/step_1500_fence/7 rabbit 800 far 5.4 no no
 try steps/step_1500_stone_slab/7 rabbit 800 far 5.4 no no
 try steps/step_1500_stone_snow5/7 rabbit 800 far 5.4 no no
 try steps/step_1625_stone_snow6/7 rabbit 800 far 5.4 no no
 try steps/step_1750_stone_snow7/7 rabbit 800 far 5.4 no no
 try steps/two_full/7 rabbit 800 far 5.4 no no
-try steps/half_step_1_5/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/plateau_slab/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/plateau_snow5/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/plateau_soul_sand/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/slab_then_full/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/slab_then_full_slab/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/stairs_up_down/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0000_snow1/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0125_snow2/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0187_trapdoor/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0250_snow3/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0375_daylight/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0375_snow4/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0500_slab/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0500_snow5/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0562_stonecutter/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0625_snow6/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0750_enchant/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0750_snow7/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0875_snow8/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0875_soul_sand/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0937_dirt_path/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_0937_honey/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_1000_full/11 ravager 800 far 9.4 yes yes open:1.21.4
-try steps/step_1000_stone_snow1/11 ravager 800 far 9.4 yes yes open:1.21.4
+try steps/half_step_1_5/11 ravager 800 far 9.4 yes yes
+try steps/plateau_slab/11 ravager 800 far 9.4 yes yes
+try steps/plateau_snow5/11 ravager 800 far 9.4 yes yes
+try steps/plateau_soul_sand/11 ravager 800 far 9.4 yes yes
+try steps/slab_then_full/11 ravager 800 far 9.4 yes yes
+try steps/slab_then_full_slab/11 ravager 800 far 9.4 yes yes
+try steps/stairs_up_down/11 ravager 800 far 9.4 yes yes
+try steps/step_0000_snow1/11 ravager 800 far 9.4 yes yes
+try steps/step_0125_snow2/11 ravager 800 far 9.4 yes yes
+try steps/step_0187_trapdoor/11 ravager 800 far 9.4 yes yes
+try steps/step_0250_snow3/11 ravager 800 far 9.4 yes yes
+try steps/step_0375_daylight/11 ravager 800 far 9.4 yes yes
+try steps/step_0375_snow4/11 ravager 800 far 9.4 yes yes
+try steps/step_0500_slab/11 ravager 800 far 9.4 yes yes
+try steps/step_0500_snow5/11 ravager 800 far 9.4 yes yes
+try steps/step_0562_stonecutter/11 ravager 800 far 9.4 yes yes
+try steps/step_0625_snow6/11 ravager 800 far 9.4 yes yes
+try steps/step_0750_enchant/11 ravager 800 far 9.4 yes yes
+try steps/step_0750_snow7/11 ravager 800 far 9.4 yes yes
+try steps/step_0875_snow8/11 ravager 800 far 9.4 yes yes
+try steps/step_0875_soul_sand/11 ravager 800 far 9.4 yes yes
+try steps/step_0937_dirt_path/11 ravager 800 far 9.4 yes yes
+try steps/step_0937_honey/11 ravager 800 far 9.4 yes yes
+try steps/step_1000_full/11 ravager 800 far 9.4 yes yes
+try steps/step_1000_stone_snow1/11 ravager 800 far 9.4 yes yes
 try steps/step_1062_stone_carpet/11 ravager 800 far 9.4 no no
 try steps/step_1125_stone_snow2/11 ravager 800 far 9.4 no no
 try steps/step_1187_stone_trapdoor/11 ravager 800 far 9.4 no no
@@ -5447,70 +5448,70 @@ try steps/step_1500_stone_snow5/11 ravager 800 far 9.4 no no
 try steps/step_1625_stone_snow6/11 ravager 800 far 9.4 no no
 try steps/step_1750_stone_snow7/11 ravager 800 far 9.4 no no
 try steps/two_full/11 ravager 800 far 9.4 no no
-try steps/half_step_1_5/11 spider 800 far 9.4 yes ? open:1.21.4
-try steps/plateau_slab/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/plateau_snow5/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/plateau_soul_sand/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/slab_then_full/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/slab_then_full_slab/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/stairs_up_down/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0000_snow1/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0125_snow2/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0187_trapdoor/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0250_snow3/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0375_daylight/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0375_snow4/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0500_slab/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0500_snow5/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0562_stonecutter/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0625_snow6/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0750_enchant/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0750_snow7/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0875_snow8/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0875_soul_sand/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0937_dirt_path/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_0937_honey/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_1000_full/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_1000_stone_snow1/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_1062_stone_carpet/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_1125_stone_snow2/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_1187_stone_trapdoor/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_1250_stone_snow3/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_1375_stone_snow4/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/step_1500_fence/11 spider 800 far 9.4 yes yes open:1.21.4
+try steps/half_step_1_5/11 spider 800 far 9.4 yes ?
+try steps/plateau_slab/11 spider 800 far 9.4 yes yes
+try steps/plateau_snow5/11 spider 800 far 9.4 yes yes
+try steps/plateau_soul_sand/11 spider 800 far 9.4 yes yes
+try steps/slab_then_full/11 spider 800 far 9.4 yes yes
+try steps/slab_then_full_slab/11 spider 800 far 9.4 yes yes
+try steps/stairs_up_down/11 spider 800 far 9.4 yes yes
+try steps/step_0000_snow1/11 spider 800 far 9.4 yes yes
+try steps/step_0125_snow2/11 spider 800 far 9.4 yes yes
+try steps/step_0187_trapdoor/11 spider 800 far 9.4 yes yes
+try steps/step_0250_snow3/11 spider 800 far 9.4 yes yes
+try steps/step_0375_daylight/11 spider 800 far 9.4 yes yes
+try steps/step_0375_snow4/11 spider 800 far 9.4 yes yes
+try steps/step_0500_slab/11 spider 800 far 9.4 yes yes
+try steps/step_0500_snow5/11 spider 800 far 9.4 yes yes
+try steps/step_0562_stonecutter/11 spider 800 far 9.4 yes yes
+try steps/step_0625_snow6/11 spider 800 far 9.4 yes yes
+try steps/step_0750_enchant/11 spider 800 far 9.4 yes yes
+try steps/step_0750_snow7/11 spider 800 far 9.4 yes yes
+try steps/step_0875_snow8/11 spider 800 far 9.4 yes yes
+try steps/step_0875_soul_sand/11 spider 800 far 9.4 yes yes
+try steps/step_0937_dirt_path/11 spider 800 far 9.4 yes yes
+try steps/step_0937_honey/11 spider 800 far 9.4 yes yes
+try steps/step_1000_full/11 spider 800 far 9.4 yes yes
+try steps/step_1000_stone_snow1/11 spider 800 far 9.4 yes yes
+try steps/step_1062_stone_carpet/11 spider 800 far 9.4 yes yes
+try steps/step_1125_stone_snow2/11 spider 800 far 9.4 yes yes
+try steps/step_1187_stone_trapdoor/11 spider 800 far 9.4 yes yes
+try steps/step_1250_stone_snow3/11 spider 800 far 9.4 yes yes
+try steps/step_1375_stone_snow4/11 spider 800 far 9.4 yes yes
+try steps/step_1500_fence/11 spider 800 far 9.4 yes yes open:1.21.4 open:1.21.8
 try steps/step_1500_stone_slab/11 spider 800 far 9.4 yes ? open:1.21.4
 try steps/step_1500_stone_snow5/11 spider 800 far 9.4 yes ? open:1.21.4
 try steps/step_1750_stone_snow7/11 spider 800 far 9.4 yes ? open:1.21.4
-try steps/two_full/11 spider 800 far 9.4 yes yes open:1.21.4
-try steps/half_step_1_5/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/plateau_slab/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/plateau_snow5/7 strider 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/plateau_soul_sand/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/slab_then_full/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/slab_then_full_slab/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/stairs_up_down/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_0000_snow1/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_0125_snow2/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_0187_trapdoor/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_0250_snow3/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_0375_daylight/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_0375_snow4/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_0500_slab/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_0500_snow5/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_0562_stonecutter/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_0625_snow6/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_0750_enchant/7 strider 800 far 5.4 yes ? open:1.21.4
-try steps/step_0750_snow7/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_0875_snow8/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_0875_soul_sand/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_0937_dirt_path/7 strider 800 far 5.4 yes yes open:1.21.4
+try steps/two_full/11 spider 800 far 9.4 yes yes open:1.21.4 open:1.21.8
+try steps/half_step_1_5/7 strider 800 far 5.4 yes yes
+try steps/plateau_slab/7 strider 800 far 5.4 yes yes
+try steps/plateau_snow5/7 strider 800 far 5.4 yes yes
+try steps/plateau_soul_sand/7 strider 800 far 5.4 yes yes
+try steps/slab_then_full/7 strider 800 far 5.4 yes yes
+try steps/slab_then_full_slab/7 strider 800 far 5.4 yes yes
+try steps/stairs_up_down/7 strider 800 far 5.4 yes yes
+try steps/step_0000_snow1/7 strider 800 far 5.4 yes yes
+try steps/step_0125_snow2/7 strider 800 far 5.4 yes yes
+try steps/step_0187_trapdoor/7 strider 800 far 5.4 yes yes
+try steps/step_0250_snow3/7 strider 800 far 5.4 yes yes
+try steps/step_0375_daylight/7 strider 800 far 5.4 yes yes
+try steps/step_0375_snow4/7 strider 800 far 5.4 yes yes
+try steps/step_0500_slab/7 strider 800 far 5.4 yes yes
+try steps/step_0500_snow5/7 strider 800 far 5.4 yes yes
+try steps/step_0562_stonecutter/7 strider 800 far 5.4 yes yes
+try steps/step_0625_snow6/7 strider 800 far 5.4 yes yes
+try steps/step_0750_enchant/7 strider 800 far 5.4 yes ?
+try steps/step_0750_snow7/7 strider 800 far 5.4 yes yes
+try steps/step_0875_snow8/7 strider 800 far 5.4 yes yes
+try steps/step_0875_soul_sand/7 strider 800 far 5.4 yes yes
+try steps/step_0937_dirt_path/7 strider 800 far 5.4 yes yes
 try steps/step_0937_honey/7 strider 800 far 5.4 no no
-try steps/step_1000_full/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_1000_stone_snow1/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_1062_stone_carpet/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_1125_stone_snow2/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_1187_stone_trapdoor/7 strider 800 far 5.4 yes yes open:1.21.4
-try steps/step_1250_stone_snow3/7 strider 800 far 5.4 yes yes open:1.21.4
+try steps/step_1000_full/7 strider 800 far 5.4 yes yes
+try steps/step_1000_stone_snow1/7 strider 800 far 5.4 yes yes
+try steps/step_1062_stone_carpet/7 strider 800 far 5.4 yes yes
+try steps/step_1125_stone_snow2/7 strider 800 far 5.4 yes yes
+try steps/step_1187_stone_trapdoor/7 strider 800 far 5.4 yes yes
+try steps/step_1250_stone_snow3/7 strider 800 far 5.4 yes yes
 try steps/step_1375_stone_snow4/7 strider 800 far 5.4 no no
 try steps/step_1500_fence/7 strider 800 far 5.4 no no
 try steps/step_1500_stone_slab/7 strider 800 far 5.4 no no
@@ -5519,30 +5520,30 @@ try steps/step_1625_stone_snow6/7 strider 800 far 5.4 no no
 try steps/step_1750_stone_snow7/7 strider 800 far 5.4 no no
 try steps/two_full/7 strider 800 far 5.4 no no
 try steps/half_step_1_5/7 turtle 800 far 5.4 no no
-try steps/plateau_slab/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/plateau_snow5/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/plateau_soul_sand/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/slab_then_full/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/slab_then_full_slab/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/stairs_up_down/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0000_snow1/7 turtle 800 far 5.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0125_snow2/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0187_trapdoor/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0250_snow3/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0375_daylight/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0375_snow4/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0500_slab/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0500_snow5/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0562_stonecutter/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0625_snow6/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0750_enchant/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0750_snow7/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0875_snow8/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0875_soul_sand/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0937_dirt_path/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_0937_honey/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_1000_full/7 turtle 800 far 5.4 yes yes open:1.21.4
-try steps/step_1000_stone_snow1/7 turtle 800 far 5.4 yes yes open:1.21.4
+try steps/plateau_slab/7 turtle 800 far 5.4 yes yes
+try steps/plateau_snow5/7 turtle 800 far 5.4 yes yes
+try steps/plateau_soul_sand/7 turtle 800 far 5.4 yes yes
+try steps/slab_then_full/7 turtle 800 far 5.4 yes yes
+try steps/slab_then_full_slab/7 turtle 800 far 5.4 yes yes open:1.21.4 open:1.21.8
+try steps/stairs_up_down/7 turtle 800 far 5.4 yes yes open:1.21.4 open:1.21.8
+try steps/step_0000_snow1/7 turtle 800 far 5.4 yes yes
+try steps/step_0125_snow2/7 turtle 800 far 5.4 yes yes
+try steps/step_0187_trapdoor/7 turtle 800 far 5.4 yes yes
+try steps/step_0250_snow3/7 turtle 800 far 5.4 yes yes
+try steps/step_0375_daylight/7 turtle 800 far 5.4 yes yes
+try steps/step_0375_snow4/7 turtle 800 far 5.4 yes yes
+try steps/step_0500_slab/7 turtle 800 far 5.4 yes yes
+try steps/step_0500_snow5/7 turtle 800 far 5.4 yes yes
+try steps/step_0562_stonecutter/7 turtle 800 far 5.4 yes yes
+try steps/step_0625_snow6/7 turtle 800 far 5.4 yes yes
+try steps/step_0750_enchant/7 turtle 800 far 5.4 yes yes
+try steps/step_0750_snow7/7 turtle 800 far 5.4 yes yes
+try steps/step_0875_snow8/7 turtle 800 far 5.4 yes yes
+try steps/step_0875_soul_sand/7 turtle 800 far 5.4 yes yes
+try steps/step_0937_dirt_path/7 turtle 800 far 5.4 yes yes
+try steps/step_0937_honey/7 turtle 800 far 5.4 yes yes
+try steps/step_1000_full/7 turtle 800 far 5.4 yes yes
+try steps/step_1000_stone_snow1/7 turtle 800 far 5.4 yes yes
 try steps/step_1062_stone_carpet/7 turtle 800 far 5.4 no no
 try steps/step_1125_stone_snow2/7 turtle 800 far 5.4 no no
 try steps/step_1187_stone_trapdoor/7 turtle 800 far 5.4 no no
@@ -5554,35 +5555,35 @@ try steps/step_1500_stone_snow5/7 turtle 800 far 5.4 no no
 try steps/step_1625_stone_snow6/7 turtle 800 far 5.4 no no
 try steps/step_1750_stone_snow7/7 turtle 800 far 5.4 no no
 try steps/two_full/7 turtle 800 far 5.4 no no
-try steps/half_step_1_5/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/plateau_slab/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/plateau_snow5/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/plateau_soul_sand/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/slab_then_full/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/slab_then_full_slab/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/stairs_up_down/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_0000_snow1/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_0125_snow2/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_0187_trapdoor/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_0250_snow3/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_0375_daylight/11 vindicator 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0375_snow4/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_0500_slab/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_0500_snow5/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_0562_stonecutter/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_0625_snow6/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_0750_enchant/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_0750_snow7/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_0875_snow8/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_0875_soul_sand/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_0937_dirt_path/11 vindicator 800 far 9.4 yes yes open:1.21.4
+try steps/half_step_1_5/11 vindicator 800 far 9.4 yes yes
+try steps/plateau_slab/11 vindicator 800 far 9.4 yes yes
+try steps/plateau_snow5/11 vindicator 800 far 9.4 yes yes
+try steps/plateau_soul_sand/11 vindicator 800 far 9.4 yes yes
+try steps/slab_then_full/11 vindicator 800 far 9.4 yes yes
+try steps/slab_then_full_slab/11 vindicator 800 far 9.4 yes yes
+try steps/stairs_up_down/11 vindicator 800 far 9.4 yes yes
+try steps/step_0000_snow1/11 vindicator 800 far 9.4 yes yes
+try steps/step_0125_snow2/11 vindicator 800 far 9.4 yes yes
+try steps/step_0187_trapdoor/11 vindicator 800 far 9.4 yes yes
+try steps/step_0250_snow3/11 vindicator 800 far 9.4 yes yes
+try steps/step_0375_daylight/11 vindicator 800 far 9.4 yes yes
+try steps/step_0375_snow4/11 vindicator 800 far 9.4 yes yes
+try steps/step_0500_slab/11 vindicator 800 far 9.4 yes yes
+try steps/step_0500_snow5/11 vindicator 800 far 9.4 yes yes
+try steps/step_0562_stonecutter/11 vindicator 800 far 9.4 yes yes
+try steps/step_0625_snow6/11 vindicator 800 far 9.4 yes yes
+try steps/step_0750_enchant/11 vindicator 800 far 9.4 yes yes
+try steps/step_0750_snow7/11 vindicator 800 far 9.4 yes yes
+try steps/step_0875_snow8/11 vindicator 800 far 9.4 yes yes
+try steps/step_0875_soul_sand/11 vindicator 800 far 9.4 yes yes
+try steps/step_0937_dirt_path/11 vindicator 800 far 9.4 yes yes
 try steps/step_0937_honey/11 vindicator 800 far 9.4 no no
-try steps/step_1000_full/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_1000_stone_snow1/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_1062_stone_carpet/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_1125_stone_snow2/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_1187_stone_trapdoor/11 vindicator 800 far 9.4 yes yes open:1.21.4
-try steps/step_1250_stone_snow3/11 vindicator 800 far 9.4 yes yes open:1.21.4
+try steps/step_1000_full/11 vindicator 800 far 9.4 yes yes
+try steps/step_1000_stone_snow1/11 vindicator 800 far 9.4 yes yes
+try steps/step_1062_stone_carpet/11 vindicator 800 far 9.4 yes yes
+try steps/step_1125_stone_snow2/11 vindicator 800 far 9.4 yes yes
+try steps/step_1187_stone_trapdoor/11 vindicator 800 far 9.4 yes yes
+try steps/step_1250_stone_snow3/11 vindicator 800 far 9.4 yes yes
 try steps/step_1375_stone_snow4/11 vindicator 800 far 9.4 no no
 try steps/step_1500_fence/11 vindicator 800 far 9.4 no no
 try steps/step_1500_stone_slab/11 vindicator 800 far 9.4 no no
@@ -5590,35 +5591,35 @@ try steps/step_1500_stone_snow5/11 vindicator 800 far 9.4 no no
 try steps/step_1625_stone_snow6/11 vindicator 800 far 9.4 no no
 try steps/step_1750_stone_snow7/11 vindicator 800 far 9.4 no no
 try steps/two_full/11 vindicator 800 far 9.4 no no
-try steps/half_step_1_5/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/plateau_slab/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/plateau_snow5/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/plateau_soul_sand/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/slab_then_full/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/slab_then_full_slab/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/stairs_up_down/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_0000_snow1/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_0125_snow2/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_0187_trapdoor/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_0250_snow3/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_0375_daylight/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_0375_snow4/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_0500_slab/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_0500_snow5/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_0562_stonecutter/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0625_snow6/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_0750_enchant/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_0750_snow7/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_0875_snow8/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_0875_soul_sand/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_0937_dirt_path/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
+try steps/half_step_1_5/11 wither_skeleton 800 far 9.4 yes yes
+try steps/plateau_slab/11 wither_skeleton 800 far 9.4 yes yes
+try steps/plateau_snow5/11 wither_skeleton 800 far 9.4 yes yes
+try steps/plateau_soul_sand/11 wither_skeleton 800 far 9.4 yes yes
+try steps/slab_then_full/11 wither_skeleton 800 far 9.4 yes yes
+try steps/slab_then_full_slab/11 wither_skeleton 800 far 9.4 yes yes
+try steps/stairs_up_down/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_0000_snow1/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_0125_snow2/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_0187_trapdoor/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_0250_snow3/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_0375_daylight/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_0375_snow4/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_0500_slab/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_0500_snow5/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_0562_stonecutter/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_0625_snow6/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_0750_enchant/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_0750_snow7/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_0875_snow8/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_0875_soul_sand/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_0937_dirt_path/11 wither_skeleton 800 far 9.4 yes yes
 try steps/step_0937_honey/11 wither_skeleton 800 far 9.4 no no
-try steps/step_1000_full/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_1000_stone_snow1/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_1062_stone_carpet/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_1125_stone_snow2/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_1187_stone_trapdoor/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
-try steps/step_1250_stone_snow3/11 wither_skeleton 800 far 9.4 yes yes open:1.21.4
+try steps/step_1000_full/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_1000_stone_snow1/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_1062_stone_carpet/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_1125_stone_snow2/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_1187_stone_trapdoor/11 wither_skeleton 800 far 9.4 yes yes
+try steps/step_1250_stone_snow3/11 wither_skeleton 800 far 9.4 yes yes
 try steps/step_1375_stone_snow4/11 wither_skeleton 800 far 9.4 no no
 try steps/step_1500_fence/11 wither_skeleton 800 far 9.4 no no
 try steps/step_1500_stone_slab/11 wither_skeleton 800 far 9.4 no no
@@ -5626,35 +5627,35 @@ try steps/step_1500_stone_snow5/11 wither_skeleton 800 far 9.4 no no
 try steps/step_1625_stone_snow6/11 wither_skeleton 800 far 9.4 no no
 try steps/step_1750_stone_snow7/11 wither_skeleton 800 far 9.4 no no
 try steps/two_full/11 wither_skeleton 800 far 9.4 no no
-try steps/half_step_1_5/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/plateau_slab/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/plateau_snow5/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/plateau_soul_sand/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/slab_then_full/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/slab_then_full_slab/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/stairs_up_down/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_0000_snow1/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_0125_snow2/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_0187_trapdoor/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_0250_snow3/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_0375_daylight/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_0375_snow4/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_0500_slab/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_0500_snow5/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_0562_stonecutter/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_0625_snow6/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_0750_enchant/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_0750_snow7/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_0875_snow8/11 wolf 800 far 9.4 yes yes open:1.21.4 open:1.21.8
-try steps/step_0875_soul_sand/11 wolf 800 far 9.4 yes ? open:1.21.4
+try steps/half_step_1_5/11 wolf 800 far 9.4 yes yes
+try steps/plateau_slab/11 wolf 800 far 9.4 yes yes
+try steps/plateau_snow5/11 wolf 800 far 9.4 yes yes
+try steps/plateau_soul_sand/11 wolf 800 far 9.4 yes yes
+try steps/slab_then_full/11 wolf 800 far 9.4 yes yes
+try steps/slab_then_full_slab/11 wolf 800 far 9.4 yes yes
+try steps/stairs_up_down/11 wolf 800 far 9.4 yes yes
+try steps/step_0000_snow1/11 wolf 800 far 9.4 yes yes
+try steps/step_0125_snow2/11 wolf 800 far 9.4 yes yes
+try steps/step_0187_trapdoor/11 wolf 800 far 9.4 yes yes
+try steps/step_0250_snow3/11 wolf 800 far 9.4 yes yes
+try steps/step_0375_daylight/11 wolf 800 far 9.4 yes yes
+try steps/step_0375_snow4/11 wolf 800 far 9.4 yes yes
+try steps/step_0500_slab/11 wolf 800 far 9.4 yes yes
+try steps/step_0500_snow5/11 wolf 800 far 9.4 yes yes
+try steps/step_0562_stonecutter/11 wolf 800 far 9.4 yes yes
+try steps/step_0625_snow6/11 wolf 800 far 9.4 yes yes
+try steps/step_0750_enchant/11 wolf 800 far 9.4 yes yes
+try steps/step_0750_snow7/11 wolf 800 far 9.4 yes yes
+try steps/step_0875_snow8/11 wolf 800 far 9.4 yes yes
+try steps/step_0875_soul_sand/11 wolf 800 far 9.4 yes ?
 try steps/step_0937_dirt_path/11 wolf 800 far 9.4 ? yes
 try steps/step_0937_honey/11 wolf 800 far 9.4 no no
 try steps/step_1000_full/11 wolf 800 far 9.4 ? yes
-try steps/step_1000_stone_snow1/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_1062_stone_carpet/11 wolf 800 far 9.4 yes yes open:1.21.4
-try steps/step_1125_stone_snow2/11 wolf 800 far 9.4 yes ? open:1.21.4
-try steps/step_1187_stone_trapdoor/11 wolf 800 far 9.4 yes ? open:1.21.4
-try steps/step_1250_stone_snow3/11 wolf 800 far 9.4 yes yes open:1.21.4
+try steps/step_1000_stone_snow1/11 wolf 800 far 9.4 yes yes
+try steps/step_1062_stone_carpet/11 wolf 800 far 9.4 yes yes
+try steps/step_1125_stone_snow2/11 wolf 800 far 9.4 yes ?
+try steps/step_1187_stone_trapdoor/11 wolf 800 far 9.4 yes ?
+try steps/step_1250_stone_snow3/11 wolf 800 far 9.4 yes yes
 try steps/step_1375_stone_snow4/11 wolf 800 far 9.4 no no
 try steps/step_1500_fence/11 wolf 800 far 9.4 no no
 try steps/step_1500_stone_slab/11 wolf 800 far 9.4 no no
@@ -5669,7 +5670,7 @@ try water/air_wall_hole/9 bee 600 reach 8.5 0 yes yes
 try water/air_wall_hole2/9 bee 600 reach 8.5 0 yes yes
 try water/air_wall_over/9 bee 600 reach 8.5 0 yes yes
 try water/deep_bubble_up/9 bee 600 reach 8.5 3 no no
-try water/deep_target_above/9 bee 600 reach 8.5 6 yes yes
+try water/deep_target_above/9 bee 600 reach 8.5 6 yes yes open:1.21.4 open:1.21.8
 try water/deep_target_below/9 bee 600 reach 8.5 0 no no
 try water/deep_wall_hole/9 bee 600 reach 8.5 1 no no
 try water/deep_wall_hole2/9 bee 600 reach 8.5 1 no no
@@ -5694,12 +5695,12 @@ try water/deep_wall_hole/9 chicken 600 reach 8.5 1 no no
 try water/deep_wall_hole2/9 chicken 600 reach 8.5 1 no no
 try water/deep_wall_over/9 chicken 600 reach 8.5 1 no no
 try water/dry_floor/9 chicken 600 reach 8.5 0 yes yes
-try water/land_from_deep/9 chicken 600 reach 8.5 7 ? yes
+try water/land_from_deep/9 chicken 600 reach 8.5 7 ? yes open:1.21.8
 try water/lava_lake/9 chicken 600 reach 8.5 2 no no
-try water/pool1_shore/9 chicken 600 reach 8.5 2 yes yes
+try water/pool1_shore/9 chicken 600 reach 8.5 2 yes yes open:1.21.4 open:1.21.8
 try water/pool_bank_up1/9 chicken 600 reach 8.5 3 ? no
-try water/pool_or_walk/9 chicken 600 reach 8.5 2 yes yes
-try water/pool_surface_to_shore/9 chicken 600 reach 8.5 2 yes yes
+try water/pool_or_walk/9 chicken 600 reach 8.5 2 yes yes open:1.21.4 open:1.21.8
+try water/pool_surface_to_shore/9 chicken 600 reach 8.5 2 yes yes open:1.21.4 open:1.21.8
 try water/air_over_lava/9 cow 600 reach 8.5 1 no no
 try water/air_target_up/9 cow 600 reach 8.5 6 no no
 try water/air_through_water/9 cow 600 reach 8.5 0 no no
@@ -5707,26 +5708,26 @@ try water/air_wall_hole/9 cow 600 reach 8.5 0 no no
 try water/air_wall_hole2/9 cow 600 reach 8.5 0 no no
 try water/air_wall_over/9 cow 600 reach 8.5 0 no no
 try water/deep_bubble_up/9 cow 600 reach 8.5 3 no no
-try water/deep_target_above/9 cow 600 reach 8.5 6 ? no
+try water/deep_target_above/9 cow 600 reach 8.5 6 ? no open:1.21.8
 try water/deep_target_below/9 cow 600 reach 8.5 0 no no
 try water/deep_wall_hole/9 cow 600 reach 8.5 1 no no
 try water/deep_wall_hole2/9 cow 600 reach 8.5 1 no no
 try water/deep_wall_over/9 cow 600 reach 8.5 1 no no
-try water/dry_floor/9 cow 600 reach 8.5 0 yes yes
-try water/land_from_deep/9 cow 600 reach 8.5 7 yes ?
+try water/dry_floor/9 cow 600 reach 8.5 0 yes yes open:1.21.4 open:1.21.8
+try water/land_from_deep/9 cow 600 reach 8.5 7 yes ? open:1.21.4
 try water/lava_lake/9 cow 600 reach 8.5 2 no no
-try water/pool1_shore/9 cow 600 reach 8.5 2 yes yes
-try water/pool_bank_low_water/9 cow 600 reach 8.5 3 yes yes
-try water/pool_bank_up1/9 cow 600 reach 8.5 3 ? yes
-try water/pool_or_walk/9 cow 600 reach 8.5 2 yes yes
-try water/pool_surface_to_shore/9 cow 600 reach 8.5 2 yes yes
+try water/pool1_shore/9 cow 600 reach 8.5 2 yes yes open:1.21.4 open:1.21.8
+try water/pool_bank_low_water/9 cow 600 reach 8.5 3 yes yes open:1.21.4 open:1.21.8
+try water/pool_bank_up1/9 cow 600 reach 8.5 3 ? yes open:1.21.8
+try water/pool_or_walk/9 cow 600 reach 8.5 2 yes yes open:1.21.4 open:1.21.8
+try water/pool_surface_to_shore/9 cow 600 reach 8.5 2 yes yes open:1.21.4 open:1.21.8
 try water/air_over_lava/17 drowned 600 reach 15.5 1 no no
 try water/air_target_up/17 drowned 600 reach 15.5 6 no no
 try water/air_through_water/17 drowned 600 reach 15.5 0 no no
 try water/air_wall_hole/17 drowned 600 reach 15.5 0 no no
 try water/air_wall_hole2/17 drowned 600 reach 15.5 0 no no
 try water/air_wall_over/17 drowned 600 reach 15.5 0 no no
-try water/deep_bubble_up/17 drowned 600 reach 15.5 3 no yes
+try water/deep_bubble_up/17 drowned 600 reach 15.5 3 no yes open:1.21.4
 try water/deep_target_above/17 drowned 600 reach 15.5 6 yes yes
 try water/deep_target_below/17 drowned 600 reach 15.5 0 yes yes
 try water/deep_wall_hole/17 drowned 600 reach 15.5 1 no no
@@ -5738,8 +5739,8 @@ try water/lava_lake/17 drowned 600 reach 15.5 2 no no
 try water/pool1_shore/17 drowned 600 reach 15.5 2 yes yes
 try water/pool_bank_low_water/17 drowned 600 reach 15.5 3 no no
 try water/pool_bank_up1/17 drowned 600 reach 15.5 3 no no
-try water/pool_or_walk/17 drowned 600 reach 15.5 2 yes yes
-try water/pool_surface_to_shore/17 drowned 600 reach 15.5 2 no yes
+try water/pool_or_walk/17 drowned 600 reach 15.5 2 yes yes open:1.21.4
+try water/pool_surface_to_shore/17 drowned 600 reach 15.5 2 no yes open:1.21.8
 try water/air_over_lava/17 husk 600 reach 15.5 1 no no
 try water/air_target_up/17 husk 600 reach 15.5 6 no no
 try water/air_through_water/17 husk 600 reach 15.5 0 no no
@@ -5781,13 +5782,13 @@ try water/pool_bank_up1/17 iron_golem 600 reach 15.5 3 no no
 try water/pool_or_walk/17 iron_golem 600 reach 15.5 2 yes yes
 try water/pool_surface_to_shore/17 iron_golem 600 reach 15.5 2 no no
 try water/air_over_lava/17 spider 600 reach 15.5 1 no no
-try water/air_target_up/17 spider 600 reach 15.5 6 yes yes
+try water/air_target_up/17 spider 600 reach 15.5 6 yes yes open:1.21.4 open:1.21.8
 try water/air_through_water/17 spider 600 reach 15.5 0 no no
 try water/air_wall_hole/17 spider 600 reach 15.5 0 no no
 try water/air_wall_hole2/17 spider 600 reach 15.5 0 no no
 try water/air_wall_over/17 spider 600 reach 15.5 0 ? no
 try water/deep_bubble_up/17 spider 600 reach 15.5 3 no no
-try water/deep_target_above/17 spider 600 reach 15.5 6 yes yes open:1.21.4
+try water/deep_target_above/17 spider 600 reach 15.5 6 yes yes
 try water/deep_target_below/17 spider 600 reach 15.5 0 no no
 try water/deep_wall_hole/17 spider 600 reach 15.5 1 no no
 try water/deep_wall_hole2/17 spider 600 reach 15.5 1 no no
@@ -5796,8 +5797,8 @@ try water/dry_floor/17 spider 600 reach 15.5 0 yes yes
 try water/land_from_deep/17 spider 600 reach 15.5 7 no no
 try water/lava_lake/17 spider 600 reach 15.5 2 no no
 try water/pool1_shore/17 spider 600 reach 15.5 2 yes yes
-try water/pool_bank_low_water/17 spider 600 reach 15.5 3 yes yes
-try water/pool_bank_up1/17 spider 600 reach 15.5 3 yes yes
+try water/pool_bank_low_water/17 spider 600 reach 15.5 3 yes yes open:1.21.4 open:1.21.8
+try water/pool_bank_up1/17 spider 600 reach 15.5 3 yes yes open:1.21.4 open:1.21.8
 try water/pool_or_walk/17 spider 600 reach 15.5 2 yes yes
 try water/pool_surface_to_shore/17 spider 600 reach 15.5 2 yes yes
 try water/air_over_lava/9 strider 600 reach 8.5 1 yes yes
@@ -5814,7 +5815,7 @@ try water/deep_wall_hole2/9 strider 600 reach 8.5 1 no no
 try water/deep_wall_over/9 strider 600 reach 8.5 1 no no
 try water/dry_floor/9 strider 600 reach 8.5 0 yes yes
 try water/land_from_deep/9 strider 600 reach 8.5 7 no no
-try water/lava_lake/9 strider 600 reach 8.5 2 ? no
+try water/lava_lake/9 strider 600 reach 8.5 2 ? no open:1.21.8
 try water/pool1_shore/9 strider 600 reach 8.5 2 no no
 try water/pool_bank_low_water/9 strider 600 reach 8.5 3 no no
 try water/pool_bank_up1/9 strider 600 reach 8.5 3 no no
@@ -5836,7 +5837,7 @@ try water/dry_floor/9 turtle 600 reach 8.5 0 yes yes
 try water/land_from_deep/9 turtle 600 reach 8.5 7 no no
 try water/lava_lake/9 turtle 600 reach 8.5 2 no no
 try water/pool1_shore/9 turtle 600 reach 8.5 2 yes yes
-try water/pool_bank_low_water/9 turtle 600 reach 8.5 3 ? no
+try water/pool_bank_low_water/9 turtle 600 reach 8.5 3 ? no open:1.21.8
 try water/pool_bank_up1/9 turtle 600 reach 8.5 3 no ?
 try water/pool_or_walk/9 turtle 600 reach 8.5 2 yes yes
 try water/pool_surface_to_shore/9 turtle 600 reach 8.5 2 yes yes
@@ -5846,7 +5847,7 @@ try water/air_through_water/17 wither_skeleton 600 reach 15.5 0 no no
 try water/air_wall_hole/17 wither_skeleton 600 reach 15.5 0 no no
 try water/air_wall_hole2/17 wither_skeleton 600 reach 15.5 0 no no
 try water/air_wall_over/17 wither_skeleton 600 reach 15.5 0 no no
-try water/deep_bubble_up/17 wither_skeleton 600 reach 15.5 3 yes no
+try water/deep_bubble_up/17 wither_skeleton 600 reach 15.5 3 yes no open:1.21.4
 try water/deep_target_above/17 wither_skeleton 600 reach 15.5 6 no no
 try water/deep_target_below/17 wither_skeleton 600 reach 15.5 0 no no
 try water/deep_wall_hole/17 wither_skeleton 600 reach 15.5 1 no no
@@ -5867,7 +5868,7 @@ try water/air_wall_hole/17 wolf 600 reach 15.5 0 no no
 try water/air_wall_hole2/17 wolf 600 reach 15.5 0 no no
 try water/air_wall_over/17 wolf 600 reach 15.5 0 no no
 try water/deep_bubble_up/17 wolf 600 reach 15.5 3 no no
-try water/deep_target_above/17 wolf 600 reach 15.5 6 yes yes
+try water/deep_target_above/17 wolf 600 reach 15.5 6 yes yes open:1.21.4 open:1.21.8
 try water/deep_target_below/17 wolf 600 reach 15.5 0 no no
 try water/deep_wall_hole/17 wolf 600 reach 15.5 1 no no
 try water/deep_wall_hole2/17 wolf 600 reach 15.5 1 no no

@@ -4,6 +4,7 @@
 #include "cow_breeding.hpp"
 #include "wild_care.hpp"
 #include "equipped_life.hpp"
+#include "ground_walk.hpp"
 #include "internal.hpp"
 #include "statistics.hpp"
 #include <circuit/gameplay/ground_mob.hpp>
@@ -121,6 +122,12 @@ std::optional<Vec3> breed(RuleContext& ctx, Entity& e) {
     if ((equine(e.kind) || e.kind == EntityKind::strider) && ctx.bundle().protocol == 769)
         --e.mob().edit_equipped().profile.age;
     cooldown(*ctx.entity(partner->id));
+    // Both finish the way to where the other one is now (nav_water).
+    if (best > 4.) {
+        const auto there = partner->position;
+        finish_courtship(ctx, *ctx.entity(partner->id), e.position);
+        finish_courtship(ctx, e, there);
+    }
     status(ctx, e, 18);
     if (baby) {
         const auto id = ctx.spawn_entity(*baby);
@@ -149,6 +156,8 @@ std::optional<Vec3> herd(RuleContext& ctx, Entity& body) {
         reset(a);
         return {};
     }
+    // First the rest of the way to its mate, then the search for a nest.
+    if (ctx.bundle().rules->id == portal_rules && finishing(body)) return {};
     if (auto place = care::site(ctx, body)) return place;
     if (eligible(body)) return breed(ctx, body);
     reset(a);

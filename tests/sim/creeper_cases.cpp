@@ -3187,7 +3187,7 @@ CIRCUIT_TEST("ground roaming continues a one-block jump through a warm restart")
 CIRCUIT_TEST("ground roaming rejects hazards, stops when the player is acquired and expires by actor age") {
     for (auto game : games) {
         Field field(game);
-        auto state = field.step({place({56, 63, 8}, blocks::stone()), place({56, 63, 9}, registry_block("magma_block")),
+        auto state = field.step({place({56, 63, 8}, blocks::stone()), place({56, 63, 9}, circuit::gameplay::lava_source()),
                                  place({56, 63, 10}, blocks::stone()), place({56, 63, 7}, blocks::stone())});
         auto& e = Field::add(state);
         e.set_kind(EntityKind::endermite);
@@ -3209,8 +3209,8 @@ CIRCUIT_TEST("ground roaming rejects hazards, stops when the player is acquired 
         const Vec3 near{feet.x, feet.y, feet.z - 1};
         const auto acquired = field.step({PlayerPresence{player, near}, PlayerMode{player, 0}});
         const auto& facing = acquired.overworld().entities.at(0);
-        require(!facing.ground_roam() && facing.endermite().activity.target == player,
-                "a target preempts the idle route");
+        require((!facing.ground_roam() || facing.ground_roam()->goal != trip.goal) &&
+                facing.endermite().activity.target == player, "a target preempts the idle route");
     }
 }
 

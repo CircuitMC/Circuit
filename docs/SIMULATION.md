@@ -469,6 +469,25 @@ A shot sweeps its path against blocks, other active players and supported animal
 
 A tipped arrow's preset effects use one eighth of their usual duration, with at least one tick. For a custom effect, 1.21.4 retains the given duration and 1.21.8 applies the same shortening as a preset. A spectral arrow grants 200 ticks of glowing. A colored potion loses its payload when both the current loaded age and the uninterrupted time in the ground reach 600 turns. The item's color can be zero. A saved bare arrow, a spectral arrow and an empty tipped stack do not undergo this change.
 
+## Ways of walking creatures under v15
+
+A walking creature plans over whole cells but over the real shapes in them (`src/gameplay/path_cells`, `src/gameplay/path_search`, `src/gameplay/ground_walk`). The rules follow recordings of both official servers: courses with one shape across the way (`nav_shapes`, `nav_shapes_tall`), a straight way against a longer one around it (`nav_cost`), doors, drops, pools and moving targets. Their answers are in `tests/fixtures/behavior/navigation.txt`, where a trailing `open:<version>` marks an answer this server does not give yet.
+
+- **Room:** a body takes floor(width) + 1 columns and floor(height) + 1 rows of cells. A diagonal step needs both cells beside it at the same level.
+- **Floors:** a shape of half a block or more fills its cell and is stood on in the cell above; a lower one is walked over within its own cell. Fences, walls and closed gates stop a body and cannot be climbed.
+- **Climbing:** a creature goes up one cell at a time. It jumps when the cell is higher than its step height, and so a creature that climbs a whole block (iron golem, turtle, drowned) stays below a carpet on one. Scaffolding only holds what stands on top of it.
+- **Falling:** three cells at once, five for a goat onto land; an attacker with a target adds what its health and the difficulty allow. The first water below ends a drop, also for creatures that sink in it. At its own height a creature crosses a gap narrower than its step without falling in.
+- **Search:** A* over the walked distance plus the cost of each entered cell, with the straight distance left weighted by 1.5. A way is shorter than the creature's follow range. Among equal ones the first found is taken, so the same blocks always give the same way.
+- **Costs in blocks:** honey and water 8, fire, campfires and magma 16; a cell beside water, thorns or fire 8. Animals never enter fire and pay 16 beside it. Lava, rails, cactus and berry bushes are not entered, with exceptions for striders, wither skeletons and foxes.
+- **Doors:** open doors and gates are passable by their state, not their shape. Villagers and piglins open closed wooden and copper doors that stop them. They do not close them yet, and nothing breaks doors yet.
+- **Not modeled:** foxes leap over what they do not enter, and a waterlogged block set by a command does not spread its water until something beside it changes; the recordings of both official servers show both.
+- **Water:** land creatures swim at the surface and rise by 0.3 against a bank with room above it; the undead and iron golems sink to the bottom before they walk on it, and only leave water one block deep.
+- **Lava:** what walks in lava pushes as in water and keeps half of its level speed each tick. It falls by the previous speed times .8 less .005 while its feet are less than .4 deep, times .5 below that, and .02 more in both cases. Striders keep their own rule; slimes, fliers and blazes are not measured.
+- **Swimming:** turtles, frogs and axolotls plan through water in three dimensions, also slantwise, where both cells beside the step are free. A drowned does so only toward a target that is in water itself; toward the shore it walks on the bottom. The push along the ground is the same on every slope: level speeds of .1 (turtle), .15 (frog), .2 (axolotl) and .046 (drowned) blocks a tick. On land a turtle crawls at a third of its speed. In 1.21.4 a drowned should stay on top of a bubble column; here it goes on.
+- **Flying:** a bee with somewhere to go plans the same way through air and never into water, and pushes by .012 a tick toward the next cell, up or down as well. Its wandering, and other fliers, still go straight.
+- **After a birth:** creatures of the wild kinds finish the way to their mate before they do something else. Cows, pigs, sheep and chickens still stop.
+- **Planning again:** when the target has moved two blocks, when the creature enters another cell, and one second after a search that found nothing nearer. A lost target ends the way to it, and a villager stops beside its bed, work site and bell.
+
 ## Mechanism footprints
 
 The first generation's region-parallel runtime ran every mechanism under the rules below. The footprints and ordering contracts in the table hold for any executor and are the input to the island design; the fallback column describes the removed runtime.
