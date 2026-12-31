@@ -1,0 +1,10 @@
+{
+  "impl": "partial",
+  "evidence": "compared",
+  "cases": [
+    "observation/village_conversion"
+  ],
+  "deviations": [
+    "The tag comparison does not cover infection odds, cure duration, nearby beds and bars, equipment or prices after a cure."
+  ]
+}

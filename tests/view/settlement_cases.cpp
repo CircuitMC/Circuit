@@ -107,7 +107,7 @@ bool any_job(const VillageState& v) { return v.potential_job || v.work; }
 
 CIRCUIT_TEST("villagers claim sites as on both official servers") {
     for (const auto* release : releases) {
-        Answers a({"6 closed sites delay the free one"});
+        Answers a({});
         {
             Hall h(release);
             const auto id = h.villager(20.5);
@@ -199,10 +199,7 @@ CIRCUIT_TEST("villagers claim sites as on both official servers") {
 
 CIRCUIT_TEST("villagers lose sites as on both official servers") {
     for (const auto* release : releases) {
-        Answers a({"by day a broken bed stays in mind for 600 ticks",
-                   "by day a broken bell stays in mind for 600 ticks",
-                   "at night a broken bell stays in mind",
-                   "a site replaced within a tick can be claimed again"});
+        Answers a({});
         const auto settled = [&](Hall& h, std::string_view data) {
             auto build = h.bed(24);
             build.push_back(h.put(18, 2, "composter"));
@@ -259,7 +256,7 @@ CIRCUIT_TEST("villagers lose sites as on both official servers") {
 
 CIRCUIT_TEST("villagers keep the hours of both official servers") {
     for (const auto* release : releases) {
-        Answers a({"a ringing bell sends them home"});
+        Answers a({});
         const auto settled = [&](Hall& h, std::string_view data) {
             auto build = h.bed(26);
             build.push_back(h.put(16, 2, "composter"));
@@ -337,7 +334,7 @@ CIRCUIT_TEST("villagers restock as on both official servers") {
 
 CIRCUIT_TEST("villagers gossip as on both official servers") {
     for (const auto* release : releases) {
-        Answers a({"the first talk comes after 1200 ticks or later"});
+        Answers a({});
         const auto value = [](const VillageState& v, GossipType type) {
             for (const auto& g : v.gossips) if (g.type == type) return g.value;
             return 0;
@@ -381,11 +378,7 @@ CIRCUIT_TEST("villagers gossip as on both official servers") {
 
 CIRCUIT_TEST("villagers breed, flee and call golems as on both official servers") {
     for (const auto* release : releases) {
-        Answers a({"5 calm villagers call a golem",
-                   "a hero is given something within 6600 ticks",
-                   "they flee vindicator from 10 blocks",
-                   "they flee zoglin from 10 blocks",
-                   "they flee illusioner from 12 blocks"});
+        Answers a({"a hero is given something within 6600 ticks"});
         struct Pair { std::string_view name; int food, beds; bool child; };
         for (const auto& c : {Pair{"12 food each and a third bed bring a child", 12, 3, true}, Pair{"11 food are too little", 11, 3, false},
                               Pair{"there is no child without a third bed", 12, 2, false}}) {

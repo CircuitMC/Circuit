@@ -1654,7 +1654,7 @@ With v15 rules, mount a bell on a solid base, under a block with center support,
 
 Use the main hand on the lower part of a bell, at a height up to 0.8124 blocks from its base. On a floor stand, strike along the facing axis. On a wall bracket, strike across it. A hanging bell accepts either horizontal axis. Projectiles follow the same rule. Power rings a bell on a rising edge, in its facing direction. A newly placed bell samples power on a neighbor notification.
 
-Each strike sounds within 32 blocks. Hits on the same side share a pending swing. During a freeze, ringing and placement on supported plain surfaces can commit immediately. The swing waits for the block event phase. Raid resonance and villager behavior are outside this interaction.
+Each strike sounds within 32 blocks. Hits on the same side share a pending swing. During a freeze, ringing and placement on supported plain surfaces can commit immediately. The swing waits for the block event phase. A [villager](SIMULATION.md#villagers-under-v15) that hears its meeting bell heads for its remembered bed. Raid resonance is outside this interaction.
 
 ### Sponges
 
@@ -1826,7 +1826,7 @@ A disturbed silverfish can call others from infested blocks within ten blocks ho
 
 To build a golem, place four iron blocks in an upright T and add a carved pumpkin or jack o'lantern on top of the center. Leave both spaces above the arms and both spaces below them empty. A golem built this way defends against nearby monsters and ignores player provocation. A golem without `PlayerCreated` can retaliate against a player. Golems avoid attacking creepers. Use an iron ingot in either hand to restore up to 25 health, to a maximum of 100. With mob loot on, a golem can drop three to five iron ingots and up to two poppies.
 
-Village population checks, villager reputation and flower offering are outside this scope.
+Five calm [villagers](SIMULATION.md#villagers-under-v15) who slept recently can call a golem when they talk. Flower offering is outside this scope.
 
 ### Summoning spiders
 

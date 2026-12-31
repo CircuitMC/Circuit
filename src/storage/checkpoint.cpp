@@ -1958,13 +1958,16 @@ void encode_village(Writer& w, const gameplay::VillageState& v, bool infected) {
     for (const auto& entry : v.gossips)
         w.uuid({entry.target.hi, entry.target.lo}).u8(std::to_underlying(entry.type)).i32(entry.value);
     for (auto attribute : v.attributes) w.u8(attribute);
+    const auto extra = static_cast<std::uint8_t>((v.mate.value != 0) | (v.stock_day.has_value() << 1) |
+        (v.released_work << 2) | (v.returning_home << 3) | ((v.skipped_jobs != 0) << 4));
     w.u8(static_cast<std::uint8_t>(v.speed_attribute | (v.cooled << 1) | (v.empty_offers << 2) |
                                   (v.empty_gossips << 3) | (v.can_pick_up << 4) | (v.sleeping << 5) |
-                                  ((v.attack_attribute != 0) << 6) | ((v.mate.value || v.stock_day) << 7)));
-    if (v.mate.value || v.stock_day) {
-        w.u8(static_cast<std::uint8_t>((v.mate.value != 0) | (v.stock_day.has_value() << 1)));
+                                  ((v.attack_attribute != 0) << 6) | ((extra != 0) << 7)));
+    if (extra) {
+        w.u8(extra);
         if (v.mate.value) w.varlong(std::bit_cast<std::int64_t>(v.mate.value));
         if (v.stock_day) w.i64(*v.stock_day);
+        if (v.skipped_jobs) w.u8(v.skipped_jobs);
     }
     if (v.attack_attribute) w.u8(v.attack_attribute);
     if (infected) {
@@ -4717,9 +4720,12 @@ bool decode_village(BodyReader& b, gameplay::VillageState& v, bool infected) {
     if (!b.get(b.r.u8(), flags)) return false;
     if (flags & 128) {
         std::uint8_t extra{};
-        if (infected || !b.get(b.r.u8(), extra) || !extra || extra > 3) return false;
+        if (infected || !b.get(b.r.u8(), extra) || !extra || extra > 31) return false;
         if ((extra & 1) && (!b.u64(v.mate.value) || !v.mate.value)) return false;
         if ((extra & 2) && !b.get(b.r.i64(), v.stock_day.emplace())) return false;
+        v.released_work = extra & 4;
+        v.returning_home = extra & 8;
+        if ((extra & 16) && (!b.get(b.r.u8(), v.skipped_jobs) || !v.skipped_jobs)) return false;
     }
     if ((flags & 64) && (!infected || !b.get(b.r.u8(), v.attack_attribute) || !v.attack_attribute)) return false;
     v.speed_attribute = flags & 1;

@@ -11,4 +11,6 @@ void infect(RuleContext&, EntityId);
 void attacked(Entity&, contracts::PlayerKey);
 void witnesses(RuleContext&, const Entity&, contracts::PlayerKey);
 void protect(RuleContext&, Entity&);
+void release_work(RuleContext&, contracts::BlockPos);
+void hear_bell(RuleContext&, contracts::BlockPos);
 } // namespace circuit::gameplay::detail::village

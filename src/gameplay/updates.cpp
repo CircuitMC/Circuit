@@ -14,6 +14,8 @@
 #include "scaffolding.hpp"
 #include "pottery.hpp"
 #include "bell.hpp"
+#include "village_life.hpp"
+#include "village_site.hpp"
 #include "growth.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/copper_bulb.hpp>
@@ -466,6 +468,9 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
 }
 
 void on_removed(RuleContext& ctx, BlockPos pos, BlockState previous) {
+    if (!previous.is_air() && ctx.bundle().rules->id == contracts::portal_rules &&
+        village::site_kind(previous) == village::SiteKind::job)
+        village::release_work(ctx, pos);
     switch (previous.type()) {
     case BlockType::redstone_wire: wire_removed(ctx, pos, previous); break;
     case BlockType::repeater: case BlockType::comparator: update_front(ctx, pos, previous.facing(), previous); break;

@@ -17,13 +17,13 @@ namespace circuit::gameplay::detail::village {
         if (!e || e->kind != EntityKind::villager || e->mob().health <= 0.f) continue;
         const auto& v = e->resident();
         for (const auto* site : {&v.home, &v.work, &v.potential_job, &v.meeting}) {
+            if (site == &v.work && v.released_work) continue;
             if (!*site || (*site)->dimension != ctx.dimension()) continue;
             const auto p = (*site)->position;
             if (std::abs(std::int64_t(p.x)-at.x) > range || std::abs(std::int64_t(p.z)-at.z) > range ||
                 std::abs(std::int64_t(p.y)-at.y) > range || !ctx.chunk_generation(contracts::chunk_of(p))) continue;
-            const auto state = ctx.block(p);
-            if (site == &v.home ? !bed_head(state) : site == &v.meeting ? site_name(state) != "bell" :
-                occupation(site_name(state)) == contracts::Profession::none) continue;
+            const auto kind = site == &v.home ? SiteKind::home : site == &v.meeting ? SiteKind::meeting : SiteKind::job;
+            if (site_kind(ctx.block(p)) != kind) continue;
             if (std::ranges::find(sites, p) == sites.end()) sites.push_back(p);
         }
     }

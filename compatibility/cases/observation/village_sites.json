@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/settlement_cases.cpp, villagers claim sites and villagers lose sites",
+  "status": "passing",
+  "description": "Both official servers measured in a hall with open and inaccessible workstations, beds and a bell. Checks cover claim times, tickets, profession loss and memories after removal or replacement."
+}

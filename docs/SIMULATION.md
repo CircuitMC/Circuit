@@ -490,6 +490,36 @@ Carpets raise a supported floor by a sixteenth of a block. A walker plans no cro
 - **After a birth:** creatures of the wild kinds finish the way to their mate before they do something else. Cows, pigs, sheep and chickens still stop.
 - **Planning again:** when the target has moved two blocks, when the creature enters another cell, and one second after a search that found nothing nearer. A lost target ends the way to it, and a villager stops beside its bed, work site and bell.
 
+## Villagers under v15
+
+[The settlement cases](../tests/view/settlement_cases.cpp) compare a stone hall on both official servers. Use `CIRCUIT_TEST_FILTER=villagers CIRCUIT_BEHAVIOR=all` with `content_tests` for the long waits on both releases. The checks compare ranges of ticks and outcomes. They do not establish identical paths or random draws.
+
+| Activity | What the recordings check |
+| --- | --- |
+| Sites | A job is claimed before the profession changes. Four inaccessible jobs leave room to try a fifth, six delay the free job until a later search. A job ordinarily serves one villager and a bell serves 32. A nitwit and a child each claim a bed without taking a job. |
+| Memory | Removing a job costs a novice with no experience the profession. Replacing the block in the same tick leaves the worker's memory intact and frees the reservation. A broken bed and bell stay in memory through 600 ticks at 6000. At 13000 the bed is forgotten promptly and the bell stays in memory through the check. |
+| Day | An adult approaches work around 2000, the meeting place around 9000 and the bed around 12000. It gets up shortly after dawn. Powering its bell during work sends it home. |
+| Restocking | The farmer's wheat offer has 16 uses. Refilling adds twice the uses spent minus 16 to demand. No sales means no refill. A second refill comes about 2400 to 2820 ticks later, with no third in the observed work period. |
+| Conversation | The first exchange takes at least about 1200 ticks. Major and minor negative gossip lose 10 and 20 in transit. Major positive gossip stays with the teller. Five calm villagers who slept recently can call a golem at 11000. Four did not. |
+| Danger | The recorded near and far tests bracket 8 blocks for zombies, husks, drowned, zombie villagers and vexes, 10 for vindicators and zoglins, 12 for evokers, illusioners and ravagers, and 15 for pillagers. Witches, zombified piglins, skeletons and creepers at five blocks caused no flight. |
+| Breeding | With 12 food points each and a third bed the pair has a child. With 11 each or only two beds it does not. |
+
+The [command recordings](../tests/fixtures/commands) check a desert farmer's profession and level (`sdata`), inventory slots (`irep`) and tags after a five-tick zombie villager conversion (`life`).
+
+Circuit resumes a failed search by skipping the jobs already counted in distance order. It checks a remembered bed during rest and a bell during gathering. A ring uses the existing 32-block sound range and sends an awake villager with that meeting point toward its bed until arrival. Gossip requires both speakers to have ticked at least 1200 times. The hall comparisons leave the limits of these rules open.
+
+The [restart cases](../tests/view/settlement_restart_cases.cpp) compare uninterrupted strict and oracle runs with a strict engine reopened from a native checkpoint after every turn. They check the world, digest, checkpoint bytes, traces, events, changes and persistence output. They cover more states than the official comparisons, including merchant payment, promotion, the end of golem anger, infection and the healer. Set `CIRCUIT_BEHAVIOR=all` to follow the full wait between restocks and every tick of the cure. A column returning after an actual unload has separate clock rules.
+
+### Needs a recording
+
+Repeat these scenes on both releases. Capture the game tick and day time alongside the entities, their memories, offers and inventory.
+
+- **Gifts.** Repeat the settlement hall at 6000 with a survival player at 20.5 and an unemployed adult at 22.5, both at z 2.5, walls at x 19 and 23 and Hero of the Village I. The comparison records only the first item's arrival window. Capture its ID, count, components, thrower, pickup delay, position and motion. Keep the effect through a second gift, then repeat for a child, a nitwit and each profession.
+- **Search and schedule.** Open the nearest of six blocked looms between searches, then swap two equidistant jobs. Unload the worker's column and let a second villager approach its job before reloading the first. Break the bed and bell just before each activity changes and inspect memory each tick. Repeat a full day with a child and a nitwit. Ring a claimed and an unclaimed bell across a wall and at 31, 32 and 33 blocks, with a reachable, blocked or missing bed. Track arrival and return to work.
+- **Conversation and danger.** Introduce the listener 1200 ticks after the teller. Record several exchanges, then remove a visible threat and time the end of panic. Compare three recently rested villagers under threat with five calm ones. Provoke a natural golem, break sight, leave range and return, then repeat after the player's death with both anger rules on and off. Record target, anger, sleep and golem memories.
+- **Trade.** For each workstation, trade from novice to master with the window open across a level threshold. Record both costs, results, uses, experience and gossip before and after closing. Exhaust one of two offers, advance dawn after zero, one or two refills, and repeat with a hero and a cured customer. Repeat the biome-dependent offers with `trade_rebalance`.
+- **Family and conversion.** Give the pair bread and vegetables in place of food points. Block or occupy the spare bed during courtship and check food, cooldowns and the child's home. Have a zombie kill a tagged adult trader and a child at each difficulty. Cure with Weakness and a golden apple, with and without nearby iron bars and beds. Record equipment, effects, age, offers, gossip and identity through both replacements and a second cure.
+
 ## Mechanism footprints
 
 The first generation's region-parallel runtime ran every mechanism under the rules below. The footprints and ordering contracts in the table hold for any executor and are the input to the island design; the fallback column describes the removed runtime.

@@ -130,6 +130,8 @@ inline void restart_entity_clock(Entity& e, const contracts::VersionBundle& bund
             v.stop_courtship();
             v.stock_day.reset();
             v.panic = v.golem_delay = v.assignment = 0;
+            v.skipped_jobs = 0;
+            v.returning_home = false;
             v.promotion = v.refusal = 0;
         }
         if (e.kind == EntityKind::cat) {

@@ -1570,6 +1570,9 @@ void add_village(Hasher& h, const VillageState& v) {
     if (v.attack_attribute) h.add(0x100u + v.attack_attribute);
     if (v.mate.value) { h.add(0x200u); h.add(v.mate.value); }
     if (v.stock_day) { h.add(0x201u); h.add(static_cast<std::uint64_t>(*v.stock_day)); }
+    if (v.released_work) h.add(0x202u);
+    if (v.returning_home) h.add(0x203u);
+    if (v.skipped_jobs) { h.add(0x204u); h.add(v.skipped_jobs); }
 }
 } // namespace
 
