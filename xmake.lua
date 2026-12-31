@@ -287,6 +287,15 @@ target("server_bench")
     end)
 target_end()
 
+-- Single-threaded navigation queries, including reads served by a cursor.
+target("path_bench")
+    set_kind("binary")
+    set_default(false)
+    add_files("tools/bench/path_bench.cpp", "tools/bench/resources.cpp")
+    add_ldflags("-Wl,--wrap=_Znwm,--wrap=_Znam,--wrap=_ZnwmRKSt9nothrow_t", {force = true})
+    add_deps("circuit_entity")
+target_end()
+
 target("anvil_tests")
     set_kind("binary")
     set_default(false)
