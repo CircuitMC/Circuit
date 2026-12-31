@@ -3,6 +3,7 @@
 // broken again, under the newest rules on the runtime and the oracle.
 #include "../oracle/oracle_engine.hpp"
 #include "../support/placement_scenes.hpp"
+#include "../../src/server/server_data.hpp"
 #include "column_fixture.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/runtime/strict.hpp>
@@ -29,9 +30,9 @@ struct Pair {
     std::unique_ptr<runtime::Engine> strict, oracle;
     Admissions admit;
 
-    void open(const WorldDump& state) {
-        strict = runtime::strict_engine_factory()(bundle, 7, {}, &state);
-        oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, {}, &state);
+    void open(const WorldDump& state, const runtime::EngineOptions& options = {}) {
+        strict = runtime::strict_engine_factory()(bundle, 7, options, &state);
+        oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, options, &state);
         require(strict->dump() == state && oracle->dump() == state, "loading keeps the world");
     }
     void advance(std::vector<CommandBody> bodies = {}) {
@@ -45,6 +46,89 @@ struct Pair {
         return out;
     }
 };
+
+constexpr BlockPos floor_cell{2, 1, 3}, target{2, 2, 3};
+
+void step(Pair& world, std::vector<CommandBody> commands) {
+    world.advance(std::move(commands));
+    require(world.strict->trace() == world.oracle->trace() && world.strict->changes() == world.oracle->changes() &&
+            world.strict->events() == world.oracle->events() && world.strict->persistence() == world.oracle->persistence(),
+            "placed item trace, changes, events and persistence");
+    (void)world.state();
+}
+
+void place_item(Pair& world, const runtime::EngineOptions& options, const ItemStack& stack) {
+    WorldDump start;
+    start.entity_namespace = space;
+    start.next_entity_id = 1;
+    world.open(start, options);
+    step(world, {ticket(1, {}, 0)});
+    step(world, {place(floor_cell, blocks::stone()), place({1, 1, 3}, blocks::stone()),
+                 PlayerPresence{alice, {1.5, 2, 3.5}}, PlayerMode{alice, 0}});
+    step(world, {SetPlayerSlot{alice, hotbar_first, stack},
+                 PlayerUse{alice, hotbar_first, floor_cell, Direction::up, Direction::north, Direction::north, false, true, 3, 3}});
+    require(world.strict->player(alice)->slots[hotbar_first].empty(), "placed the item");
+}
+
+column_fixture::Tag reload_block(Pair& world, const runtime::EngineOptions& options, const ComponentPatch& kept) {
+    const auto& bundle = world.bundle;
+    const storage::Checkpoint saved{std::string(bundle.id), std::string(portal_rules), 7, world.state(), {}};
+    const auto restored = storage::decode_checkpoint(storage::encode_checkpoint(saved));
+    require(restored && *restored == saved, "placed item checkpoint round trip");
+    world.open(restored->state, options);
+    const auto* box = block_entity_at(restored->state, target);
+    require(box && box->components == kept, "only unapplied components remain");
+
+    // Export the block with its support, independent of the player and tickets.
+    WorldDump column;
+    column.entity_namespace = space;
+    column.next_entity_id = 1;
+    auto& level = column.level(surface);
+    level.chunks.push_back({.pos = {0, 0}});
+    level.blocks.emplace_back(floor_cell, blocks::stone().raw());
+    level.blocks.emplace_back(target, state_at(restored->state, target).raw());
+    level.next_block_entity_order = box->order + 1;
+    level.block_entities.emplace_back(target, *box);
+    column_fixture::Directory dir;
+    const auto path = dir.root / "world";
+    const auto out = anvil::export_world(column, bundle, path, {.expected_entity_namespace = space});
+    require(out.has_value(), out ? "" : out.error());
+    const auto back = anvil::import_world(path, bundle, {.entity_namespace = space, .read_flat_biome = true});
+    require(back && block_entity_at(back->state, target) && *block_entity_at(back->state, target) == *box &&
+            state_at(back->state, target) == state_at(column, target), "active block and components survive Anvil");
+    world.open(back->state, options);
+    step(world, {ticket(1, {}, 0), PlayerPresence{alice, {1.5, 2, 3.5}}});
+    step(world, {PlayerMode{alice, 0}});
+    return column_fixture::read(path).find("block_entities")->items().at(0);
+}
+
+CIRCUIT_TEST("placed items apply chest facing and barrel openness without storing block_state") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        runtime::EngineOptions options;
+        options.data = circuit::server::load_server_data(bundle, {jar, {}}).value().game;
+        const auto type = circuit::protocol::ComponentCodec::for_protocol(bundle.protocol)->type_id("block_state").value();
+        for (const auto kind : {items::chest, items::barrel}) {
+            Pair world{bundle, {}, {}, {}};
+            const bool chest = kind == items::chest;
+            const auto property = circuit::protocol::Writer{}.varint(1).string(chest ? "facing" : "open").string(chest ? "east" : "true").take();
+            const auto name = named(kind, 1, "Hoard", 0, bundle.protocol);
+            const auto patch = ComponentPatch::make(bundle.protocol, {name.components.added().front(), {type, property}}, {}, {});
+            place_item(world, options, {kind, 1, 0, patch});
+            const auto placed = state_at(world.state(), target);
+            require(chest ? placed.facing() == Direction::east : placed.flag(), "the property changes the block");
+            const auto row = reload_block(world, options, name.components);
+            require(row.find("CustomName") && (!row.find("components") || row.find("components")->keys().empty()),
+                    "no second copy of the applied property in Anvil");
+            step(world, {PlayerBreak{alice, target, true}});
+            const auto broken = world.state();
+            require(count_items(broken, kind) == 1 && broken.overworld().entities.front().saved_stack() == name,
+                    "the dropped container has just its name");
+        }
+    }
+}
 
 struct Site {
     std::string item;
