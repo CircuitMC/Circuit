@@ -6,6 +6,7 @@
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/fish.hpp>
 #include <cmath>
+#include <format>
 #include <numbers>
 #include <stdexcept>
 
@@ -140,7 +141,8 @@ void Sessions::melee_contact(std::span<const TraceRecord> records, const EntityV
     ++key.seq;
     const auto hit = melee_result(records[1], records[2]);
     if (!hit || records[1].key != key || records[1].dimension != start.dimension || (hit->flags >> 32) > INT32_MAX)
-        throw std::logic_error("invalid animal strike");
+        throw std::logic_error(std::format("invalid animal strike: {}, result {:#x}", kind_name(records[1].kind),
+                                           records[1].c & UINT32_MAX));
     const bool applied = hit->flags & strike::hit;
     if (applied != (records.size() > 3 && records[3].kind == animal_strike_motion))
         throw std::logic_error("unpaired melee motion");

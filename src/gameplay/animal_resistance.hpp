@@ -23,8 +23,14 @@ inline float animal_damage(const Entity& e, float raw) {
     return level < 0 ? raw : damage::after_resistance(raw, level);
 }
 
-inline std::uint32_t resistance_flag(const Entity& e) {
-    return resistance_level(e) >= 4 ? contracts::animal_arrow_event::resisted : 0U;
+// The effect took a whole hit. Some types of damage pass it, so the
+// level alone does not tell.
+inline bool resisted(const Entity& e, float before, float after) {
+    return before == after && resistance_level(e) >= 4;
+}
+
+inline std::uint32_t resistance_flag(const Entity& e, float before, float after) {
+    return resisted(e, before, after) ? contracts::animal_arrow_event::resisted : 0U;
 }
 
 inline std::uint64_t fall_health(const Entity& e, float after) {

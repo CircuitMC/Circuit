@@ -392,7 +392,8 @@ static_assert([] {
         const auto species = ground_fall_species(after);
         const auto life = read_ground_health(species, before);
         const auto left = read_ground_health(species, after & ((1ULL << 33) - 1));
-        if (!life || !left || ((after & resisted_fall) ? *life != *left : *life <= *left)) return std::nullopt;
+        // The shell of an armadillo or the armor of a wolf can take the whole fall.
+        if (!life || !*life || !left || ((after & resisted_fall) ? *life != *left : *life < *left)) return std::nullopt;
         const auto amplifier = static_cast<std::uint8_t>(after >> 48);
         if (after != encode_ground_fall(species, *left, (after & ground_fall_silent) != 0, amplifier, small_slime_fall(after))) return std::nullopt;
         return left;

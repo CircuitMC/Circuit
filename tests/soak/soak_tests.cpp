@@ -2,6 +2,7 @@
 #include "../support/check.hpp"
 #include "shrink.hpp"
 #include "wander.hpp"
+#include "wounds.hpp"
 #include <algorithm>
 #include <chrono>
 #include <cstdlib>
@@ -171,6 +172,10 @@ int command(const std::vector<std::string>& args) {
     return hunt(o);
 }
 } // namespace
+
+CIRCUIT_TEST("every creature is shown to be hurt by every cause, with and without damage") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) if (jars(version)) every_wound(version);
+}
 
 CIRCUIT_TEST("a script of random play does the same twice") {
     for (const std::uint64_t seed : {2, 3}) {

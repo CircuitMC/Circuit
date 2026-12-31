@@ -446,7 +446,7 @@ void advance_effects(Entity& body, ArrowTurn& turn) {
                                     it->id == 6 ? contracts::animal_arrow_event::instant_damage : 0U;
                 wound.landed = false;
                 apply_health(body, hp - detail::animal_damage(body, harm - prior), std::min(limit, harm));
-                turn.magic = {hp, body.animal_health(), prior != 0, source | detail::resistance_flag(body)};
+                turn.magic = {hp, body.animal_health(), prior != 0, source};
                 if (!prior) wound.hurt_time = 10;
                 detail::remember_impact(body, harm);
                 p.activity.cancel();
@@ -648,7 +648,7 @@ publish_turn(RuleContext& ctx, const Entity& self, contracts::Vec3 start, CowUpd
         const auto& old = *ctx.peek_entity(id);
         const auto report = [&](TraceKind kind, ArrowTurn::Loss change) {
             if (!change.before) return;
-            detail::arrow_sound_origin(ctx, old, start, change.after == 0, change.guarded, change.source);
+            detail::arrow_sound_origin(ctx, old, start, {1.f, change.before, change.after, change.guarded}, change.source);
             ctx.record(kind, contracts::block_of(start), id.value,
                        contracts::encode_animal_health(change.after), contracts::encode_animal_health(change.before));
         };
@@ -657,7 +657,7 @@ publish_turn(RuleContext& ctx, const Entity& self, contracts::Vec3 start, CowUpd
         const auto after = self.animal_health();
         const bool landing = landing_distance > 0;
         const bool resisted = landing && self.on_ground && old.fall_distance > 0 &&
-                              after == before && detail::resistance_flag(self);
+                              detail::resisted(self, before, after);
         if ((after < before || resisted) && !effects.magic.before) {
             ctx.record(landing ? TraceKind::animal_fall_hurt : TraceKind::animal_void_hurt,
                        contracts::block_of(landing ? self.position : start), id.value,
@@ -1022,7 +1022,7 @@ contracts::Result<MeleeTarget> melee_target(const Entity& target, const PlayerIn
         animal.timers.grazing = 0;
     }
     event.flags |= hit::hit;
-    if (detail::resistance_flag(target)) event.flags |= hit::resisted;
+    if (detail::resisted(target, event.before, event.after)) event.flags |= hit::resisted;
     event.flags |= static_cast<std::uint64_t>(damage::damage_indicators(event.before - event.after)) << 32;
     if (!event.after) event.flags |= hit::killed;
     const auto yaw = actor.yaw * std::numbers::pi / 180;
@@ -1400,7 +1400,7 @@ bool zero_contact(RuleContext& ctx, const Entity& projectile, const Entity& targ
     live.velocity = body.velocity;
     live.own_random = body.own_random;
     const auto health = contracts::encode_animal_health(body.animal_health());
-    detail::arrow_sound_origin(ctx, body, body.position, false, false);
+    detail::arrow_sound_origin(ctx, body, body.position, {0.f, body.animal_health(), body.animal_health()});
     detail::record_indirect_source(ctx, projectile, impact, owner);
     ctx.record(projectile.kind == EntityKind::firework_rocket ? TraceKind::animal_arrow_hurt : TraceKind::animal_snowball_hit,
                contracts::block_of(body.position), id.value, health, health);
@@ -1432,7 +1432,6 @@ bool apply_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, c
     auto& wound = p.injury;
     const float limit = static_cast<float>(AnimalInjury::maximum(body.kind));
     const auto before = body.animal_health();
-    const auto resistance = detail::resistance_flag(body);
     // A stronger second arrow adds only the difference during the
     // original window. It starts neither a new countdown nor a new push.
     const float prior = wound.hurt_time ? detail::prior_impact(body) : 0.f;
@@ -1499,7 +1498,7 @@ bool apply_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, c
     detail::assign_attacker(active, body.animal_attacker());
     active.velocity = body.velocity;
     active.own_random = body.own_random;
-    detail::arrow_sound_origin(ctx, body, body.position, wound.dead(body.kind), protected_hit, resistance, &projectile);
+    detail::arrow_sound_origin(ctx, body, body.position, {damage, before, body.animal_health(), protected_hit}, 0, &projectile);
     detail::record_mob_or_projectile(ctx, body, projectile, impact, owner, shot && shot->piercing(), blast);
     ctx.record(detail::magic_impact(projectile) ? TraceKind::animal_splash_hurt : TraceKind::animal_arrow_hurt,
                contracts::block_of(body.position), id.value,
@@ -2233,7 +2232,7 @@ void expose(RuleContext& ctx, EntityId id, TraceKind type, float points, bool he
         active.animal() = body.animal();
         publish_animal_extra(active, body);
     }
-    detail::arrow_sound_origin(ctx, body, body.position, !after, window != 0, detail::resistance_flag(body) | source);
+    detail::arrow_sound_origin(ctx, body, body.position, {points, hp, after, window != 0}, source);
     ctx.record(type, contracts::block_of(body.position), id.value,
                contracts::encode_animal_health(after), contracts::encode_animal_health(hp));
     if (loot) emit_drops(ctx, body, body.position, *loot);

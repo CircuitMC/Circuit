@@ -3,7 +3,6 @@
 #include <format>
 
 namespace circuit::contracts {
-namespace {
 std::string_view kind_name(TraceKind kind) {
     switch (kind) {
     case TraceKind::command_applied: return "command_applied";
@@ -615,7 +614,6 @@ std::string_view kind_name(TraceKind kind) {
     }
     return "unknown";
 }
-} // namespace
 
 std::string describe(const TraceRecord& r) {
     // Overworld records keep their short form; other levels are named.

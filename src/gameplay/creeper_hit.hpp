@@ -11,7 +11,9 @@ void ground_reaction(Entity& body, contracts::PlayerKey target, bool call);
                                      bool armored = true, bool magical = false, bool kill = false, CreatureDefense defense = {});
 [[nodiscard]] bool hit_hostile_mob(RuleContext&, const Entity&, const Entity& projectile, contracts::PlayerKey,
                                contracts::Vec3 impact, float amount, BlastImpact blast = {});
-void expose_hostile_mob(RuleContext&, EntityId, contracts::TraceKind, float amount, std::uint32_t source = 0);
+// A guardian hurts at a distance: `beam` is the creature whose magic it is.
+void expose_hostile_mob(RuleContext&, EntityId, contracts::TraceKind, float amount, std::uint32_t source = 0,
+                        const Entity* beam = nullptr);
 [[nodiscard]] bool hit_blast_creature(RuleContext&, const Entity&, const Entity& source, float amount,
                                       contracts::PlayerKey owner = {}, EntityId initiator = {});
 

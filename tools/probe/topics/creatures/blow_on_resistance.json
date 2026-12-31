@@ -1,0 +1,17 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Whether a creature's Resistance takes the blow of a player in creative and in survival",
+  "families": ["V23"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31], "properties": {"function-permission-level": 4}},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false},
+  "defaults": {"kinds": ["zombie", "creeper", "spider", "skeleton", "enderman", "blaze", "iron_golem", "cow"], "levels": [null, 0, 4]},
+  "cases": [
+    {"name": "creative", "mode": "creative"},
+    {"name": "survival", "mode": "survival"}
+  ]
+}

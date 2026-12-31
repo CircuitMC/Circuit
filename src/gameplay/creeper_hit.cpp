@@ -172,7 +172,6 @@ bool wound_hostile_mob(Entity& body, float amount, bool credited, bool bypass, b
     }
     if (armored && points > 0.f && body.kind == EntityKind::magma_cube)
         points = damage::after_armor(points, std::min(30.f, 3.f * body.mob().slime.size), 0.f, defense.armor_adjustment);
-    if (bypass && !body.slime_family()) defense.ignore_resistance = true;
     const auto previous_health = c.health;
     c.health = kill ? 0.f : std::max(0.f, c.health - defense.reduce(body, points));
     if (credited && !kill && body.kind == EntityKind::armadillo) armadillos::startle(body);
@@ -216,7 +215,7 @@ bool wound_hostile_mob(Entity& body, float amount, bool credited, bool bypass, b
 namespace {
 bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type, std::uint32_t source,
            const Entity* projectile = nullptr, contracts::PlayerKey owner = {}, contracts::Vec3 impact = {},
-           BlastImpact blast = {}) {
+           BlastImpact blast = {}, const Entity* beam = nullptr) {
     // A refused contact is over: only an impact reports it to its source.
     if (creaking::bound(target))
         return !projectile || (amount > 0 && std::isfinite(amount) && creaking::recoil(ctx,target.id));
@@ -383,21 +382,23 @@ bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
     const auto encode = [&](float hp) {
         return body.uses_mob_payload() ? contracts::encode_ground_health(species, hp) : contracts::encode_hostile_health(hp);
     };
+    // The target can be the live body that is replaced below.
+    const Outcome outcome{amount, initial.health, c.health, guarded};
     const auto before = encode(initial.health);
-    const auto level = resistance_level(body);
     const bool fall = type == TraceKind::animal_fall_hurt;
-    const auto resisted = level >= 4 ? level : 0;
+    const auto level = resisted(body, outcome.before, outcome.after) ? resistance_level(body) : 0;
     const auto after = !fall ? encode(c.health) :
-        body.uses_mob_payload() ? contracts::encode_ground_fall(species, c.health, c.silent, resisted,
+        body.uses_mob_payload() ? contracts::encode_ground_fall(species, c.health, c.silent, level,
             body.slime_family() && body.mob().slime.size == 1) :
         body.spider_family() ? contracts::encode_spider_fall(c.health, body.kind == EntityKind::cave_spider,
-                                                              c.silent, resisted) :
-                               contracts::encode_creeper_fall(c.health, c.silent, resisted);
+                                                              c.silent, level) :
+                               contracts::encode_creeper_fall(c.health, c.silent, level);
     *ctx.entity(body.id) = body;
     if (!fall) {
-        if (amount > 0.f) source |= resistance_flag(body);
-        arrow_sound_origin(ctx, body, body.position, !c.health, guarded, source, projectile);
+        arrow_sound_origin(ctx, body, body.position, outcome, source, projectile);
         if (projectile) record_mob_or_projectile(ctx, body, *projectile, impact, owner, pierced, blast);
+        if (beam) ctx.record(TraceKind::mob_melee_source, contracts::block_of(body.position), beam->id.value,
+                             body.id.value, contracts::mob_contact::beam);
     }
     ctx.record(type, contracts::block_of(body.position), body.id.value, after, before);
     if ((body.kind == EntityKind::bee || woodland::family(body.kind)) && c.health) {
@@ -465,7 +466,8 @@ bool hit_hostile_mob(RuleContext& ctx, const Entity& target, const Entity& proje
     return hurt;
 }
 
-void expose_hostile_mob(RuleContext& ctx, EntityId id, TraceKind kind, float amount, std::uint32_t source) {
+void expose_hostile_mob(RuleContext& ctx, EntityId id, TraceKind kind, float amount, std::uint32_t source,
+                        const Entity* beam) {
     const auto& actor = *ctx.peek_entity(id);
     const auto& c = actor.hostile_mob();
     if (!c.health || c.invulnerable ||
@@ -475,7 +477,7 @@ void expose_hostile_mob(RuleContext& ctx, EntityId id, TraceKind kind, float amo
         return;
     }
     const bool tall = actor.kind == EntityKind::enderman;
-    if (!(c.protected_hit() && amount <= c.activity.last_hit) && !apply(ctx, actor, amount, kind, source))
+    if (!(c.protected_hit() && amount <= c.activity.last_hit) && !apply(ctx, actor, amount, kind, source, nullptr, {}, {}, {}, beam))
         throw std::overflow_error("cannot prepare a hostile mob wound");
     // A wet one keeps trying to leave the water, a NoAI mob included.
     if (tall) step_aside(ctx, id);
