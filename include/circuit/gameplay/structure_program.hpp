@@ -267,6 +267,9 @@ public:
         ChunkPos, const PendingStructureColumn&, const Existing&) const {
         return std::unexpected("unsupported unfinished structure column");
     }
+    // Only a proposal without terrain, residents or scheduled work may
+    // keep just its structure index if the source cannot continue it.
+    [[nodiscard]] virtual bool proposal(ChunkPos, const PendingStructureColumn&) const { return false; }
     // The same column without what a saved neighbour began and this source
     // cannot continue.
     [[nodiscard]] virtual std::expected<StructureBirth, std::string> column_apart(
@@ -277,7 +280,7 @@ public:
     // The structures of a column that enters the world now, prepared for the
     // store. A world must go on where a pack changed under it, a neighbour
     // came from elsewhere or the store has no room for more origins: the
-    // column then keeps less, at worst its saved stage or nothing. Every
+    // column may omit proposals but never retained work. Every
     // choice follows from the saved state, so a replay repeats it. `room`
     // tells whether the store takes the result.
     using Room = std::function<bool(const StructureBirth&)>;

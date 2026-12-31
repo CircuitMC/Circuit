@@ -202,6 +202,32 @@ CIRCUIT_TEST("an unfinished column with foreign data finishes without the struct
     }
 }
 
+CIRCUIT_TEST("a failed continuation never replaces unfinished work with a plain column") {
+    for (auto version : releases) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        DensityPack pack;
+        jigsaw::linked(pack, bundle);
+        const auto pass = program(bundle, pack);
+        const auto origin = pass->initial(pivot).value();
+        for (const auto field : {"block_ticks", "fluid_ticks", "block_entities", "entities"}) {
+            protocol::Reader reader(origin.bytes());
+            auto root = protocol::nbt::read_network(reader).value();
+            root.set(field, Tag::list(TagType::compound)).push(Tag::compound());
+            const auto stage = PendingStructureColumn::read(bundle, dim, pivot, structure_fixture::bytes(root)).value();
+            const auto existing = [&](ChunkPos at) -> std::optional<ColumnStructures> {
+                if (at == pivot) return stage.structures();
+                return {};
+            };
+            bool refused = false;
+            try {
+                (void)pass->settle(bundle, dim, pivot, &stage, existing,
+                    [&](ChunkPos at) { return at == pivot ? &stage : nullptr; }, [](const auto&) { return true; });
+            } catch (const std::runtime_error&) { refused = true; }
+            require(refused, field);
+        }
+    }
+}
+
 CIRCUIT_TEST("a swamp hut on ground at the build limit stands below it") {
     for (auto version : releases) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);

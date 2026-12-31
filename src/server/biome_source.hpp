@@ -53,6 +53,7 @@ struct BiomeMap {
     std::optional<contracts::ChunkPos> initial_spawn_chunk{};
     bool official{}; // selects the decoration, see GeneratorRevision
     bool revised{};  // the same
+    bool vegetation{};
 };
 
 // The caller checks each biome definition and the rest of the noise settings.

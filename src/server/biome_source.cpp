@@ -132,6 +132,7 @@ struct EndBiomes {
         const int side = 4 + 2 * margin;
         Field::Cells result((height / 4) * side * side);
         std::vector<double> work;
+        const bool fixed = erosion.constant_y();
         // The central disk includes its rim. All 16 cells in a layer
         // share the value at the centre of their own chunk. Border cells
         // therefore sample the neighbouring centre, even before it loads.
@@ -141,8 +142,9 @@ struct EndBiomes {
             const int x = static_cast<int>(cx * 16 + 8), z = static_cast<int>(cz * 16 + 8);
             const int first_x = dx < 0 ? 0 : dx > 0 ? 5 : margin;
             const int first_z = dz < 0 ? 0 : dz > 0 ? 5 : margin;
+            std::uint8_t slot{};
             for (int y = 0; y < height / 4; ++y) {
-                const auto slot = outer(erosion.point(x, bottom + 4 * y, z, work));
+                if (!y || !fixed) slot = outer(erosion.point(x, bottom + 4 * y, z, work));
                 for (int row = first_z; row < first_z + (dz ? 1 : 4); ++row)
                     std::fill_n(result.begin() + (y * side + row) * side + first_x, dx ? 1 : 4, slot);
             }

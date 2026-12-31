@@ -30,8 +30,10 @@ struct Vine {
 bool red_roof(const Material& m) { return m.name == "netherrack" || m.name == "nether_wart_block"; }
 
 Action weeping(const Compiler& c) {
-    return [vine = Vine(c, true), wart = c.block("minecraft:nether_wart_block")]
-           (Window& view, Site p, Stream& random) {
+    // Material registration order is part of a compact column's digest.
+    const Vine vine(c, true);
+    const auto wart = c.block("minecraft:nether_wart_block");
+    return [vine, wart](Window& view, Site p, Stream& random) {
         if (!view.at(p).air || !red_roof(view.at(up(p)))) return false;
         view.put(p, wart);
         for (int i = 0; i < 200; ++i) {
