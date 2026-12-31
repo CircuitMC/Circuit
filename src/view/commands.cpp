@@ -15,6 +15,7 @@
 #include "command_help.hpp"
 #include "data_command.hpp"
 #include "player_label.hpp"
+#include "seed_reply.hpp"
 #include "score_feedback.hpp"
 #include "storage_draft.hpp"
 #include "operation_feedback.hpp"
@@ -116,38 +117,6 @@ protocol::nbt::Tag structure_reply(const server::StructureAnswer& hit, bool mode
     reply.set("with", std::move(args));
     reply.set("translate", Tag::string("commands.locate.structure.success"));
     return reply;
-}
-
-protocol::nbt::Tag seed_reply(std::int64_t seed, bool modern) {
-    using protocol::nbt::Tag;
-    const auto wrap = [](std::string key, Tag value) {
-        auto values = Tag::list(protocol::nbt::TagType::compound);
-        values.push(std::move(value));
-        auto message = Tag::compound();
-        message.set("with", std::move(values));
-        message.set("translate", Tag::string(std::move(key)));
-        return message;
-    };
-    auto body = Tag::compound(), click = Tag::compound(), hover = Tag::compound(), hint = Tag::compound();
-    const auto text = std::to_string(seed);
-    click.set("action", Tag::string("copy_to_clipboard"));
-    click.set("value", Tag::string(text));
-    hint.set("translate", Tag::string("chat.copy.click"));
-    if (modern) {
-        hover.set("action", Tag::string("show_text"));
-        hover.set("value", std::move(hint));
-        body.set("click_event", std::move(click));
-    } else {
-        hover.set("contents", std::move(hint));
-        hover.set("action", Tag::string("show_text"));
-        body.set("hoverEvent", std::move(hover));
-        body.set("clickEvent", std::move(click));
-    }
-    body.set("color", Tag::string("green"));
-    body.set("insertion", Tag::string(text));
-    body.set("text", Tag::string(text));
-    if (modern) body.set("hover_event", std::move(hover));
-    return wrap("commands.seed.success", wrap("chat.square_brackets", std::move(body)));
 }
 
 using Words = std::vector<std::string_view>;
@@ -431,7 +400,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     // The packet itself carries at most 32,767 UTF-16 units.
     if (text.size() > 1024 && (reward || !config_.command_help || !operation_commands(*config_.command_help))) return;
     if (avatars() && config_.local_seed && text == "seed") {
-        out.send(sender.id, wire_.system_chat(seed_reply(*config_.local_seed, bundle_.protocol == 772)));
+        out.send(sender.id, wire_.system_chat(command_feedback::seed_reply(*config_.local_seed, bundle_.protocol == 772)));
         return;
     }
     if (difficulty_ && (text == "difficulty" || text.starts_with("difficulty ")))
@@ -738,13 +707,13 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             };
         }
         if (source.spoken)
-            source.read_session = [&](std::string_view query, server::CommandSource::Replies* visible) -> std::optional<std::int32_t> {
+            source.read_session = [&](std::string_view query, server::CommandSource::Replies* replies) -> std::optional<std::int32_t> {
                 if (query == "seed") {
                     if (!config_.local_seed) return {};
-                    if (visible) out.send(sender.id, wire_.system_chat(seed_reply(*config_.local_seed, bundle_.protocol == 772)));
+                    if (replies) replies->push_back(command_feedback::seed_reply(*config_.local_seed, bundle_.protocol == 772));
                     return static_cast<std::int32_t>(*config_.local_seed);
                 }
-                if (visible) directory_command(sender, query, out);
+                if (replies) directory_command(sender, query, out);
                 return static_cast<std::int32_t>(listing_order_.size());
             };
         const command_feedback::ActorName actor_name = [&](const BoundActor& actor) -> std::optional<protocol::nbt::Tag> {

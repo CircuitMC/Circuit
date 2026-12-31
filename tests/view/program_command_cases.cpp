@@ -180,4 +180,18 @@ CIRCUIT_TEST("program commands query a settled player attribute in the selected 
                 "missing modifier fails");
     }
 }
+
+CIRCUIT_TEST("program commands keep the seed private and return the world's low word") {
+    Pack pack;
+    pack.add("seed", "return run seed");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        const auto state = m.step({m.run("execute store result score value out run function p:seed")});
+        require(result(state) == 0, "the zero seed is a successful result");
+        const auto block = impulse(m, "seed");
+        require(block.success == 1 && !block.output.empty() && m.strict->block_effects().messages.empty(),
+                "the seed is retained by the block without an operator echo");
+    }
+}
 } // namespace

@@ -18,6 +18,7 @@
 #include <circuit/protocol/nbt_text.hpp>
 #include "../view/message_text.hpp"
 #include "../view/named_message.hpp"
+#include "../view/seed_reply.hpp"
 #include "../view/player_label.hpp"
 #include "wire.hpp"
 #include "world_codec.hpp"
@@ -566,6 +567,12 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     CommandSource caller{pos, world.bundle(), data.fingerprint(), source.rules, engine, source.day_time,
                          queue.next_admission(), false, world.dimension(), &source.scores, {true, {}, roster.players}};
     caller.block_source = true;
+    caller.read_session = [&](std::string_view query, CommandSource::Replies* replies) -> std::optional<std::int32_t> {
+        if (query != "seed") return {};
+        const auto seed = static_cast<std::int64_t>(world.end_seed());
+        if (replies) replies->push_back(view::command_feedback::seed_reply(seed, modern));
+        return static_cast<std::int32_t>(seed);
+    };
     caller.bars = &source.bars;
     caller.allow_attributes = true;
     if (metered) caller.work = &source.work;
