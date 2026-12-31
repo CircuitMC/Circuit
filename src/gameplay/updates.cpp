@@ -18,6 +18,8 @@
 #include "village_site.hpp"
 #include "growth.hpp"
 #include "internal.hpp"
+#include "dust.hpp"
+#include "wire_inputs.hpp"
 #include <circuit/gameplay/copper_bulb.hpp>
 #include "mob_blocks.hpp"
 #include "tripwire.hpp"
@@ -150,6 +152,22 @@ constexpr std::uint32_t shape_depth_limit = 512;
 
 using Kind = NeighborUpdater::Kind;
 
+// Building blocks with no neighbor or shape reaction. All other blocks
+// go through the full handlers, even those that usually do nothing.
+bool inert(BlockState s) {
+    switch (s.type()) {
+    case BlockType::air: case BlockType::stone: case BlockType::glass:
+    case BlockType::obsidian: case BlockType::redstone_block: return true;
+    case BlockType::other: {
+        const auto block = registry::block_of(s.registry_state());
+        if (!block) return false;
+        const auto name = registry::game_name(*block);
+        return name.ends_with("_wool") || name.ends_with("_planks") || name.ends_with("_concrete");
+    }
+    default: return false;
+    }
+}
+
 void enqueue(RuleContext& ctx, NeighborUpdater::Entry entry) {
     auto& u = ctx.updater();
     const auto chain = ctx.host_rules().chain;
@@ -174,6 +192,20 @@ void enqueue(RuleContext& ctx, NeighborUpdater::Entry entry) {
     u.truncated = false;
     u.count = 1;
     u.stack.push_back(entry);
+    // Keep the delivery order and count even on repeated visits. Only
+    // ordinary wire updates can borrow inputs across deliveries. A reaction
+    // that could change a source, a support or the wiring ends that run.
+    std::optional<WireInputs> inputs;
+    const auto neighbor = [&](BlockPos target, BlockPos from, BlockState cause) {
+        const auto s = ctx.block(target);
+        if (inert(s)) return;
+        if (s.is(BlockType::redstone_wire) && !dust::enabled(ctx) && can_survive(ctx, target, s)) {
+            if (!inputs) inputs.emplace();
+            return inputs->update(ctx, target, s);
+        }
+        inputs.reset();
+        on_neighbor_changed(ctx, target, from, cause);
+    };
     while (!u.stack.empty()) {
         auto& top = u.stack.back();
         if (top.kind == Kind::neighbors) {
@@ -184,13 +216,19 @@ void enqueue(RuleContext& ctx, NeighborUpdater::Entry entry) {
             const auto dir = update_order[top.next++];
             if (top.skip == static_cast<std::int8_t>(dir)) continue;
             const auto from = top.source;
-            on_neighbor_changed(ctx, from.relative(dir), from, top.cause);
+            neighbor(from.relative(dir), from, top.cause);
         } else {
             const auto e = top;
             u.stack.pop_back();
             if (e.kind == Kind::single) {
-                on_neighbor_changed(ctx, e.target, e.source, e.cause);
+                neighbor(e.target, e.source, e.cause);
             } else {
+                if (inputs) {
+                    const auto s = ctx.block(e.target);
+                    if (inert(s)) continue;
+                    // Only a shape update from below can break a wire.
+                    if (!s.is(BlockType::redstone_wire) || e.source.y < e.target.y) inputs.reset();
+                }
                 u.shape_depth = e.depth;
                 on_shape_changed(ctx, e.target, e.source);
                 u.shape_depth = 0;

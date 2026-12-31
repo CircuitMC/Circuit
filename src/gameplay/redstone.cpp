@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sensor.hpp"
 #include "dust.hpp"
+#include "wire_inputs.hpp"
 #include "internal.hpp"
 #include "tripwire.hpp"
 #include "jukebox_use.hpp"
@@ -37,29 +38,42 @@ bool connects_to(BlockState n, std::optional<Direction> d) {
 // Power dust takes from its surroundings: the strongest power its neighbors
 // give it (dust giving nothing), and one less than the strongest dust it
 // reaches on its level or one step up or down.
-std::uint8_t wire_target(RuleContext& ctx, BlockPos pos) {
-    const int best = best_neighbor_signal(ctx, pos, false);
-    int wires = 0;
-    if (best < 15) {
-        const bool open_above = !is_conductor(ctx.block(pos.relative(Direction::up)));
-        for (const auto d : plane) {
-            const auto n = pos.relative(d);
-            const auto ns = ctx.block(n);
-            wires = std::max<int>(wires, wire_power(ns));
-            if (is_conductor(ns)) {
-                if (open_above) wires = std::max<int>(wires, wire_power(ctx.block(n.relative(Direction::up))));
-            } else {
-                wires = std::max<int>(wires, wire_power(ctx.block(n.relative(Direction::down))));
-            }
-        }
+std::uint8_t wire_target(RuleContext& ctx, BlockPos pos, WireInputs::Entry* inputs = nullptr) {
+    const auto best = best_neighbor_signal(ctx, pos, false);
+    if (inputs) {
+        inputs->pos = pos;
+        inputs->external = best;
+        inputs->count = 0;
     }
-    return static_cast<std::uint8_t>(std::max(best, wires - 1));
+    if (best == 15) return best;
+    int power = best;
+    const auto read = [&](BlockPos at, BlockState s) {
+        if (!s.is(BlockType::redstone_wire)) return;
+        if (inputs) inputs->wires[inputs->count++] = at;
+        power = std::max(power, s.level() - 1);
+    };
+    const bool open_above = !is_conductor(ctx.block(pos.relative(Direction::up)));
+    for (const auto d : plane) {
+        const auto n = pos.relative(d);
+        const auto side = ctx.block(n);
+        read(n, side);
+        const bool solid = is_conductor(side);
+        if (solid && !open_above) continue;
+        const auto step = n.relative(solid ? Direction::up : Direction::down);
+        read(step, ctx.block(step));
+    }
+    return static_cast<std::uint8_t>(power);
 }
 
 // A power change updates the neighbors of the dust and of each of its six
 // neighbors, in hash-set order (observed in target-version traces).
 void power_set_updates(RuleContext& ctx, BlockPos pos) {
     for (const auto p : dust::power_order(pos)) notify_neighbors(ctx, p, std::nullopt, blocks::wire());
+}
+
+void set_wire_power(RuleContext& ctx, BlockPos pos, BlockState wire, std::uint8_t power) {
+    set_block_quiet(ctx, pos, wire.with_level(power));
+    power_set_updates(ctx, pos);
 }
 
 void check_corner(RuleContext& ctx, BlockPos pos) {
@@ -163,14 +177,31 @@ void indirect_shapes(RuleContext& ctx, BlockPos pos, BlockState s) {
     }
 }
 
+void WireInputs::update(RuleContext& ctx, BlockPos pos, BlockState wire) {
+    // Nearby positions along either horizontal axis get different slots.
+    // A collision simply makes us read the surroundings again.
+    const auto index = (pos.x + 9u * pos.z + 5u * pos.y) & 31u;
+    const auto bit = 1u << index;
+    auto& entry = entries[index];
+    int power;
+    if (!(occupied & bit) || entry.pos != pos) {
+        power = wire_target(ctx, pos, &entry);
+        occupied |= bit;
+    } else {
+        power = entry.external;
+        for (unsigned i = 0; i < entry.count; ++i)
+            power = std::max(power, ctx.block(entry.wires[i]).level() - 1);
+    }
+    if (power != wire.level()) set_wire_power(ctx, pos, wire, static_cast<std::uint8_t>(power));
+}
+
 void update_wire(RuleContext& ctx, BlockPos pos, std::optional<Direction> entry) {
     const auto s = ctx.block(pos);
     if (!s.is(BlockType::redstone_wire)) return;
     const auto power = wire_target(ctx, pos);
     if (power == s.level()) return;
     if (dust::enabled(ctx)) return dust::propagate(ctx, pos, s, power, entry);
-    set_block_quiet(ctx, pos, s.with_level(power));
-    power_set_updates(ctx, pos);
+    set_wire_power(ctx, pos, s, power);
 }
 
 void wire_placed(RuleContext& ctx, BlockPos pos) {
