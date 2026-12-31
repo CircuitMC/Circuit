@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "editor_data.hpp"
+#include "entity_data.hpp"
 #include "structure_resource.hpp"
 #include <circuit/evidence/content.hpp>
 #include <circuit/gameplay/block_registry.hpp>
@@ -461,8 +462,13 @@ public:
             }
             place = {home.x + 0.5, home.y + 0.5, home.z + 0.5};
         }
+        // A pack can supply just the non-default fields of a stand.
+        if (id == "minecraft:armor_stand" && !tag->find("Motion")) {
+            auto full = saved_entity("minecraft:armor_stand", *tag, bundle_.protocol);
+            if (!full) return {};
+            tag = std::move(full);
+        }
         tag->set("Pos", doubles({place.x, place.y, place.z}));
-        if (id == "minecraft:armor_stand" && !tag->find("Motion")) tag->set("Motion", doubles({0, 0, 0}));
         // The rules give it a new identity. A file need not hold one.
         tag->set("UUID", Tag::int_array({0, 0, 0, 1}));
         if (const auto* angles = tag->find("Rotation"); angles && angles->type() == TagType::list && angles->items().size() == 2) {
