@@ -185,4 +185,44 @@ CIRCUIT_TEST("fields of a summon are used or refused, never lost") {
             if (e.kind == EntityKind::pillager) require(!std::get<circuit::contracts::RaiderData>(e.mob().equipped().profile.data).raid, "no raid has this member");
     });
 }
+
+// The sky of a tick is computed before its functions and blocks run. What
+// they do to the time or the weather counts from the next tick on.
+CIRCUIT_TEST("a world saved after a command that changed the time keeps the sky of its last tick") {
+    on_both([](World& w, bool) {
+        constexpr BlockPos foot{8, 64, 8}, head{8, 64, 9};
+        const auto half = [](const char* part) { return registry_block("red_bed", {{"facing", "south"}, {"part", part}}); };
+        std::vector<CommandBody> room;
+        for (int x = 5; x <= 11; ++x)
+            for (int z = 6; z <= 11; ++z) room.emplace_back(place({x, 63, z}, blocks::stone()));
+        room.push_back(place(foot, half("foot")));
+        room.push_back(place(head, half("head")));
+        room.push_back(PlayerMode{alice, 0});
+        room.push_back(PlayerMove{alice, {6.5, 64, 8.5}, 0, 0, true});
+        w.step(std::move(room));
+        for (const bool night : {true, false}) {
+            const auto label = night ? "night falls" : "day breaks";
+            w.step({SetDayTime{night ? 1000 : 18000}});
+            const auto state = w.step({w.run(night ? "time set 18000" : "time set 1000")});
+            require(state.darkness == (night ? 0 : 11), std::format("{}: the sky does not know yet", label));
+            const auto back = circuit::storage::decode_checkpoint(World::image(state, w.bundle.id));
+            require(back && back->state == state, "the file keeps the sky");
+            const auto opened = rt::strict_engine_factory()(w.bundle, 0, w.options, &back->state);
+            const auto reference = circuit::oracle::oracle_engine_factory()(w.bundle, 0, w.options, &back->state);
+            const std::vector<Command> click{{100000, PlayerUse{alice, 36, foot, Direction::up, Direction::south, Direction::south, false, true, 3, 3}}};
+            w.strict->advance(click);
+            w.oracle->advance(click);
+            opened->advance(click);
+            reference->advance(click);
+            const auto now = w.strict->dump();
+            require(now == w.oracle->dump(), "both engines agree");
+            require(now.players.at(0).avatar->sleeping_at.has_value() == !night, std::format("{}: the bed goes by the old sky", label));
+            require(opened->dump() == now && reference->dump() == now && opened->events() == w.strict->events(),
+                    std::format("{}: the opened world does the same", label));
+            require(!now.darkness, "the next tick has caught up");
+            w.restore(state);
+            w.step();
+        }
+    });
+}
 } // namespace

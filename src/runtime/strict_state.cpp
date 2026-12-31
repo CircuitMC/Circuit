@@ -301,7 +301,8 @@ void StrictWorld::restore(const WorldDump& state) {
     header.weather = state.weather;
     header.sequence_settings = state.sequence_settings;
     header.last_map_id = state.last_map_id;
-    darken = gameplay::sky_darken(header.weather, header.day_time - (game_rule("doDaylightCycle") != 0));
+    if (state.darkness && (!extended_players || *state.darkness > 11)) invalid("darkness");
+    darken = state.darkness.value_or(settled_darkness());
 
     std::set<EntityId> ids;
     std::set<PlayerKey> present;
@@ -373,10 +374,14 @@ void StrictWorld::restore(const WorldDump& state) {
             !maps.restore(m.id, m)) invalid("map");
 }
 
+// What a tick computes that ended with this time, weather and rules.
+std::uint8_t StrictWorld::settled_darkness() const {
+    return gameplay::sky_darken(header.weather, header.day_time - (gameplay::game_rule_value(bundle(), header.game_rules, "doDaylightCycle") != 0));
+}
+
 WorldDump StrictWorld::headers() const {
     auto out = header;
-    out.tickets = tickets.list();
-    std::ranges::sort(out.tickets, {}, &gameplay::Ticket::id);
+    out.tickets = tickets.list(); // by id
     for (auto id : contracts::level_order) {
         const auto& src = level(id);
         if (src.store.empty() && src.players.empty() && !src.last_active && src.sequences.empty()) continue;
@@ -390,6 +395,7 @@ WorldDump StrictWorld::headers() const {
         dst.sequences.assign(src.sequences.begin(), src.sequences.end());
         for (const auto& [key, p] : src.players) dst.presences.push_back(p);
     }
+    if (darken != settled_darkness()) out.darkness = darken;
     return out;
 }
 

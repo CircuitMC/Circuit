@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "internal.hpp"
+#include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/items.hpp>
 
 namespace circuit::gameplay::detail::boats {
@@ -27,7 +28,6 @@ inline constexpr std::array<std::uint16_t, 20> hull_items{
 [[nodiscard]] Plan interact(RuleContext&, const contracts::PlayerBoat&);
 [[nodiscard]] std::optional<contracts::Vec3> aim(RuleContext&, contracts::Vec3 eye, float yaw,
                                                  float pitch, double reach);
-[[nodiscard]] bool valid_links(const WorldDump&);
 [[nodiscard]] bool valid_parked(const PlayerInventory&);
 
 // Seats a rider without the reach and pose checks of a click. The hull
@@ -41,8 +41,9 @@ void removed(RuleContext&, EntityId);
 void detach(RuleContext&, contracts::PlayerKey, bool dismount = false);
 void constrain(PlayerAvatar&, float boat_yaw);
 void follow(RuleContext&, EntityId passenger);
-// Before the column unloads: riders of a boat that lies over its edge move over
-// the middle, so that the boat and its riders are saved and return together.
+// Before the column unloads: players get off, and riders of a boat that lies
+// over its edge move over the middle, so that the boat and its riders are
+// saved and return together.
 void gather(RuleContext&, contracts::ChunkPos leaving);
 // A creature that others push: vehicles stop at it, take it along or push it
 // away. Armor stands and bats are not (kinds_stop_carts, boats_meet).

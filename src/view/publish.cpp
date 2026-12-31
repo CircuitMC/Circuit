@@ -1296,6 +1296,7 @@ void Sessions::present(const runtime::Engine& engine, net::Outbox& out, const Ob
     }
     if (advanced) {
         payload_ = 0;
+        admitted_spawn_.reset();
         offers_.clear();
         // Keep this watermark across frozen publishes. A prefix can move
         // out of the queue without becoming visible in the read engine.

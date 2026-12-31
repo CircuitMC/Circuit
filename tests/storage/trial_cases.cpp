@@ -217,6 +217,31 @@ CIRCUIT_TEST("a siege keeps its spot and the attempts to come under marker 299")
     }
 }
 
+CIRCUIT_TEST("the sky of the last tick is stored under marker 316 where the time does not tell it") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        storage::Checkpoint c{game, std::string(portal_rules), 41, {}, {}};
+        c.state.entity_namespace = circuit::entity::Uuid{14, 55};
+        c.state.next_entity_id = 1;
+        const auto plain = storage::encode_checkpoint(c);
+        const auto before = c;
+        for (const std::uint8_t dark : {0, 4, 11}) {
+            c.state.darkness = dark;
+            require(!first_difference(before.state, c.state).empty() && digest(before.state) != digest(c.state), "a comparison sees it");
+            const auto bytes = storage::encode_checkpoint(c);
+            require(bytes != plain && storage::decode_checkpoint(bytes) == c, "exact darkness");
+        }
+        const auto refused = [&] {
+            try { (void)storage::encode_checkpoint(c); }
+            catch (const std::invalid_argument&) { return true; }
+            return false;
+        };
+        c.state.darkness = 12;
+        require(refused(), "out of range");
+        c.state.darkness.reset();
+        require(storage::encode_checkpoint(c) == plain, "a usual sky keeps the earlier bytes");
+    }
+}
+
 CIRCUIT_TEST("the insomnia delay is a world clock and must belong to an enabled monster pass") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         storage::Checkpoint c{game, std::string(portal_rules), 41, {}, {}};

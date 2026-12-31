@@ -21,9 +21,10 @@ constexpr std::size_t client_work = 1u << 17, shared_work = 1u << 18;
 // Bytes that cost as much to check and copy as one unit. The limits above
 // are 8 and 16 MiB of plain data.
 constexpr std::size_t unit_bytes = 64;
-// Item payloads admitted between two world ticks. All commands of a tick
-// share one log record of 64 MiB. The rest holds the fixed part of up to
-// 65536 commands, their short texts and the storage writes.
+// Item payloads and texts admitted between two world ticks, however many
+// prefixes a freeze commits meanwhile. All commands of a tick share one log
+// record of 64 MiB. The rest holds the fixed part of up to 65536 commands,
+// their short texts and the storage writes.
 constexpr std::size_t tick_payload = 24u << 20;
 // A structure from a file can alone be larger than that.
 constexpr std::size_t structure_payload = 40u << 20;
@@ -82,8 +83,12 @@ bool Sessions::chats_too_much(const Player& player) const {
     return clients_.at(player.id).chatter >= 200 && !permission(player);
 }
 
+bool Sessions::payload_fits(std::size_t bytes, std::size_t copies) const {
+    return !copies || bytes <= remaining(payload_, tick_payload) / copies;
+}
+
 bool Sessions::reserve_payload(std::size_t bytes, std::size_t copies) {
-    if (copies && bytes > remaining(payload_, tick_payload) / copies) return false;
+    if (!payload_fits(bytes, copies)) return false;
     payload_ += bytes * copies;
     return true;
 }

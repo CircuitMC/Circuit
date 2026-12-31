@@ -97,6 +97,25 @@ public:
         require_complete();
         return after_.command_storage;
     }
+    std::vector<std::string> sequence_names() const override {
+        require_complete();
+        std::vector<std::string> names;
+        if (const auto* l = find_level(after_, DimensionId::overworld))
+            for (const auto& [name, state] : l->sequences) names.push_back(name);
+        return names;
+    }
+    std::vector<std::string> scheduled_functions() const override {
+        require_complete();
+        std::vector<std::string> names;
+        for (const auto& entry : after_.schedule.entries()) names.push_back(entry.tag ? "#" + entry.id : entry.id);
+        std::ranges::sort(names);
+        names.erase(std::ranges::unique(names).begin(), names.end());
+        return names;
+    }
+    const gameplay::RaidState* raids() const override {
+        require_complete();
+        return &after_.raids;
+    }
     std::span<const runtime::StorageUpdate> storage_updates() const override {
         require_complete();
         return oracle_->storage_updates();

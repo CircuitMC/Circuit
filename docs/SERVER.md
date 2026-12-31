@@ -70,7 +70,7 @@ Under `player-rules=v15`, [scoreboard writes](#scoreboards) can also open or joi
 
 An existing player can unlock crafting recipes from the active data packs during a freeze. The server keeps these unlocks when the world resumes. Removing recipes waits for a world step.
 
-These player turns require enough queue space for the entire group. An unsupported world command such as a container click holds the pending group and all later actions until the next advance. Earlier groups stay committed. A large backlog pauses input consumption until a step or resume, so clients can time out.
+These player turns require enough queue space for the entire group. An unsupported world command such as a container click holds the pending group and all later actions until the next advance. Earlier groups stay committed. A frozen world with half of its queue full refuses every further action of a player until a step or resume. Keepalives, logouts and the `tick`, `save-*` and `stop` commands of operators still work.
 
 A save normally writes the last completed tick. Once an interaction has opened the next tick, the console reports that the save is deferred. Use `tick step` or `tick unfreeze` to finish that tick and wait for the saved tick number. Persistent worlds log each committed group before sending the inventory updates. Shutdown drains pending commands and disconnects and can advance the clock.
 

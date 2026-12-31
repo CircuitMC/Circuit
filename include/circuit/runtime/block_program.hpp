@@ -32,12 +32,21 @@ struct TransportEffect {
     bool operator==(const TransportEffect&) const = default;
 };
 
+// A structure as a player's button saved it. Unlike what redstone saves
+// under the same name, it also belongs in a file.
+struct SavedStructure {
+    std::string name;
+    contracts::editor::TemplateHandle value;
+    bool operator==(const SavedStructure& o) const { return name == o.name && *value == *o.value; }
+};
+
 struct BlockEffects {
     std::vector<BlockMessage> messages;
     std::vector<contracts::SetGameRule> rules;
     std::optional<std::uint8_t> difficulty;
     std::vector<contracts::PlayerMode> modes{};
     std::vector<TransportEffect> transports{};
+    std::vector<SavedStructure> structures{};
     std::size_t bytes{};
     bool operator==(const BlockEffects&) const = default;
     bool append_messages(BlockEffects staged) {

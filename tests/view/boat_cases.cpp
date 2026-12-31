@@ -356,7 +356,7 @@ CIRCUIT_TEST("a player boards, turns and leaves a boat with a cow in it while th
         h.tick();
         h.selected({});
         // With the cow alone the boat waits beside the edge of a column.
-        SummonEntity shell{"minecraft:oak_boat", {.5, 1., first ? -.2 : 2.5}, {}};
+        SummonEntity shell{"minecraft:oak_boat", {.5, 1., first ? .2 : 2.5}, {}};
         shell.boat.emplace().no_gravity = true;
         h.tick({shell, SpawnAnimal{.species = AnimalSpecies::cow, .position = {8.5, 1., 8.5}}});
         const auto shown = h.selected({h.packet("add_entity")});
@@ -416,7 +416,10 @@ CIRCUIT_TEST("a player boards, turns and leaves a boat with a cow in it while th
         if (first) {
             board(h, number);
             commit(Ride::board);
-            require(cow() > 0. && cow() < .3, "the cow makes room to the front");
+            const auto twin = engine_under_test()(h.bundle, 7, options, &initial);
+            twin->advance(taken);
+            require(twin->entity(level, hull.id)->boat().ride.read().seats[0].player == player, "the player drives");
+            require(cow() < 0. && cow() > -.3, "the cow makes room behind the driver");
             h.confirm(2);
         } else {
             h.input(h.play("move_vehicle").f64(.5).f64(1.).f64(.2).f32(0.f).f32(0.f).boolean(false).take());

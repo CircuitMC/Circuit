@@ -331,6 +331,9 @@ private:
     }
     const gameplay::TemplateHost* template_host() const noexcept override { return structure_host.get(); }
     contracts::editor::TemplateLibrary* templates() noexcept override { return &structure_library; }
+    void structure_saved(const std::string& name, contracts::editor::TemplateHandle value) override {
+        block_effects.structures.push_back({name, std::move(value)});
+    }
     std::vector<BlockPos> editor_cells(BlockPos low, BlockPos high) override;
     std::optional<gameplay::ColumnBiomes> column_biomes(ChunkPos pos) const override;
     void replace_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) override;
@@ -430,7 +433,7 @@ private:
     const MapData* peek_map(std::int32_t id) override;
     MapData* map(std::int32_t id) override;
     void track_frame(std::int32_t id, gameplay::MapFrame frame, bool remove) override;
-    std::vector<std::int32_t> map_ids() override;
+    std::vector<std::int32_t> held_maps() override;
     std::int32_t add_map(MapData data) override;
     std::int32_t last_map_id() override { return header.last_map_id; }
     std::vector<Presence> presences() override;
@@ -500,6 +503,7 @@ private:
     gameplay::CommandStore command_store;
     contracts::editor::TemplateLibrary structure_library;
     std::uint8_t darken{};
+    [[nodiscard]] std::uint8_t settled_darkness() const;
     std::array<std::unique_ptr<StrictLevel>, contracts::dimension_count> levels;
     mutable std::array<std::unique_ptr<StartLight>, contracts::dimension_count> lights;
     gameplay::TicketSet tickets;

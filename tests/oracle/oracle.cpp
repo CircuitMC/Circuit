@@ -160,6 +160,9 @@ public:
     }
     const gameplay::TemplateHost* template_host() const noexcept override { return o_.template_host_.get(); }
     contracts::editor::TemplateLibrary* templates() noexcept override { return &o_.templates_; }
+    void structure_saved(const std::string& name, contracts::editor::TemplateHandle value) override {
+        o_.block_effects_.structures.push_back({name, std::move(value)});
+    }
     std::string_view biome_at(BlockPos pos) const override {
         return o_.biome_at(dimension(), pos);
     }
@@ -470,10 +473,11 @@ public:
         const auto it = o_.maps_.find(id);
         return it == o_.maps_.end() ? nullptr : &it->second;
     }
-    std::vector<std::int32_t> map_ids() override {
+    std::vector<std::int32_t> held_maps() override {
         if (phase_ != Phase::commands) throw std::logic_error("oracle: maps outside the command phase");
         std::vector<std::int32_t> ids;
-        for (const auto& [id, m] : o_.maps_) ids.push_back(id);
+        for (const auto& [id, m] : o_.maps_)
+            if (!m.holders.empty()) ids.push_back(id);
         return ids;
     }
     std::int32_t player_pose(contracts::PlayerKey key) const override {
@@ -844,8 +848,8 @@ void Oracle::restore(const WorldDump& state) {
     if (!valid_weather(state.weather)) bad("weather");
     weather_ = state.weather;
     sequence_settings_ = state.sequence_settings;
-    // As the last tick computed it, from the day time before it advanced.
-    sky_darken_ = sky_darken(weather_, day_time_ - (game_rule_value(bundle_, game_rules_, "doDaylightCycle") != 0 ? 1 : 0));
+    if (state.darkness && (!extended_players || *state.darkness > 11)) bad("darkness");
+    sky_darken_ = state.darkness.value_or(usual_darkness());
     std::optional<DimensionId> previous;
     std::set<EntityId> entity_ids; // over all levels, present or returning
     for (const auto& l : state.levels) {
@@ -1250,6 +1254,11 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
         } else if (gameplay::avatar_input(c.body)) {
             const auto check = gameplay::detail::check_pearl_return(*ctx_, c.body, next_entity_id_);
             auto parked = gameplay::detail::boats::parking(*ctx_, c.body);
+            if (const auto from = check ? gameplay::departure(*ctx_, c.body) : std::nullopt) {
+                ctx_->use_level(*from);
+                gameplay::depart(*ctx_, contracts::get<contracts::PlayerPresence>(c.body).player);
+                ctx_->use_level(c.dimension);
+            }
             const auto presence = check ? gameplay::apply_avatar(*ctx_, c.body, poses, hands) :
                                           contracts::Result<contracts::PlayerPresence>(std::unexpected(check.error()));
             if (!presence) ticket_result = std::unexpected(presence.error());
@@ -2284,6 +2293,12 @@ void Oracle::run_block_entities(DimensionId level) {
     }
 }
 
+// As a tick computes it, from the day time before it advances. Commands of
+// blocks and functions run after that and can change what it follows from.
+std::uint8_t Oracle::usual_darkness() const {
+    return sky_darken(weather_, day_time_ - (game_rule_value(bundle_, game_rules_, "doDaylightCycle") != 0 ? 1 : 0));
+}
+
 WorldDump Oracle::dump() const {
     WorldDump d;
     d.time = time_;
@@ -2296,6 +2311,7 @@ WorldDump Oracle::dump() const {
     d.command_storage = StorageSnapshot(command_store_.image());
     d.templates = templates_;
     d.day_time = day_time_;
+    if (sky_darken_ != usual_darkness()) d.darkness = sky_darken_;
     d.difficulty = difficulty_;
     d.command_blocks = command_blocks_;
     d.forced_modes = forced_modes_;

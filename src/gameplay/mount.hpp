@@ -63,6 +63,7 @@ void retaliate(Entity&, entity::Uuid culprit);
 [[nodiscard]] bool expires(RuleContext&, Entity&);
 void advance(RuleContext&, Entity&);
 void sync(RuleContext&, Entity&);
+void vacate(Entity&, std::size_t seat);
 void leave(RuleContext&, Entity&, contracts::PlayerKey, bool dismount);
 void release(RuleContext&, Entity&);
 void fall(RuleContext&, Riders riders, double distance, float transferred = 0);

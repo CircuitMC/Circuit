@@ -1,0 +1,22 @@
+# A boat that came back with its player is left, unloaded and loaded again.
+version java-1.21.8
+seed 17
+every 1
+expect advance: map::at
+Alice join
+wait 2
+Alice op summon oak_boat 40.5 -60 40.5
+Alice op tp Alice 40.5 -60 42.5
+wait 3
+Alice touch oak_boat 0 0 0
+wait 3
+Alice leave
+wait 5
+Alice join
+wait 5
+Alice steer 32
+wait 3
+Alice op tp Alice 400 -60 400
+wait 60
+Alice op tp Alice 40.5 -60 42.5
+wait 30

@@ -3,6 +3,7 @@
 #include "command_echo.hpp"
 #include "../server/access.hpp"
 #include "../server/access_command.hpp"
+#include <circuit/contracts/replay.hpp>
 #include <circuit/gameplay/shifted_shapes.hpp>
 #include <numbers>
 #include "player_level.hpp"
@@ -1502,12 +1503,20 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         }
     }
     // Commands answer for themselves when the queue is full.
-    if (!commands_.can_admit(1) && !std::holds_alternative<server::intent::Command>(intent)) return refuse(p, intent, out);
+    const auto* command = std::get_if<server::intent::Command>(&intent);
+    if (!command && (strained_ || !commands_.can_admit(1))) return refuse(p, intent, out);
+    if (command && (strained_ || !payload_fits(command->text.size())))
+        return out.send(p.id, wire_.system_chat(protocol::nbt::colored_text("Command queue is full.", "red")));
     const auto first = commands_.next_admission();
+    const auto before = payload_;
     if (dispatch) dispatch(event.arrival, p, intent);
-    // Names and values in a command's text end up in what it admits.
-    if (const auto* command = std::get_if<server::intent::Command>(&intent); command && commands_.next_admission() != first)
-        payload_ += command->text.size();
+    // Names and values in a command's text end up in what it admits, and a
+    // selector can name far more than it says. Part of it may be reserved.
+    if (command) {
+        std::size_t bytes = 0;
+        commands_.visit_from(first, [&](auto, const CommandBody& body, auto world) { bytes += encoded_size(body, world); });
+        payload_ = std::max(payload_, before + bytes);
+    }
 }
 
 std::uint64_t Sessions::take(net::Inbox& inbox, net::Outbox& out, const Dispatch& dispatch, Clock::time_point now) {

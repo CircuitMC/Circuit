@@ -14,6 +14,7 @@
 #include <circuit/gameplay/sky.hpp>
 #include <algorithm>
 #include <cmath>
+#include <format>
 #include <numbers>
 #include <set>
 
@@ -196,15 +197,13 @@ void steer(RuleContext& ctx, Entity& boat, std::uint8_t bits) {
 }
 
 void unseat(RuleContext& ctx, Entity& boat, std::size_t i, bool dismount) {
-    auto& seats = boat.vehicle_ride().edit().seats;
-    const auto seat = seats[i];
+    const auto seat = boat.vehicle_ride().read().seats[i];
     if (!seat.occupied()) return;
     if (!i) {
         if (boat.kind == EntityKind::boat) steer(ctx, boat, 0);
         else boat.minecart().input = 0;
-        seats[0] = seats[1];
     }
-    seats[1] = {};
+    boat.vehicle_ride().edit().vacate(i);
     const auto cell = block_of(boat.position);
     if (seat.creature.value) {
         ctx.bind_vehicle(seat.creature, {});
@@ -358,7 +357,9 @@ Plan seat_user(RuleContext& ctx, EntityId id, PlayerKey key) {
         auto& actor = *ctx.player(key).avatar;
         actor.clear_motion();
         actor.vehicle = id;
-        boat.vehicle_ride().edit().seats[index].player = key;
+        auto& seats = boat.vehicle_ride().edit().seats;
+        seats[index].player = key;
+        if (seats[0].creature.value) std::swap(seats[0], seats[1]); // a player sits in front of it (storage/vehicle_return)
         sync(ctx, boat);
         ctx.record(TraceKind::boat_board, block_of(boat.position), id.value, key.hi, key.lo);
     };
@@ -432,7 +433,20 @@ void gather(RuleContext& ctx, ChunkPos leaving) {
     const auto corner = contracts::chunk_origin(leaving);
     constexpr int reach = 1 << 20; // beyond every height an entity can have
     std::set<EntityId> boats;
-    for (const auto id : ctx.entities_in_cells({corner.x, -reach, corner.z}, {corner.x + 15, reach, corner.z + 15})) {
+    const auto bodies = ctx.entities_in_cells({corner.x, -reach, corner.z}, {corner.x + 15, reach, corner.z + 15});
+    // A player does not leave the level with the column: they get off.
+    for (const auto id : bodies) {
+        const auto& body = *ctx.peek_entity(id);
+        if (body.is_vehicle()) {
+            for (auto i = body.vehicle_ride().read().seats.size(); i-- > 0;)
+                if (ctx.peek_entity(id)->vehicle_ride().read().seats[i].player != PlayerKey{}) unseat(ctx, *ctx.entity(id), i, false);
+        } else if (mounts::rideable(body.kind)) {
+            const auto riders = mounts::passengers(body);
+            for (auto i = riders.size(); i-- > 0;)
+                if (riders[i] != PlayerKey{}) mounts::leave(ctx, *ctx.entity(id), riders[i], false);
+        }
+    }
+    for (const auto id : bodies) {
         const auto hull = ctx.peek_entity(id)->kind == EntityKind::boat ? id : ctx.vehicle_of(id);
         if (hull.value && ctx.peek_entity(hull)->kind == EntityKind::boat) boats.insert(hull);
     }
@@ -776,7 +790,7 @@ std::vector<Entity> resume_root(PlayerInventory& player, DimensionId host, std::
         if (seat.creature.value) seat.creature = group.at(1).id;
         if (!attached && seat.player == player.player) seat = {};
     }
-    if (!seats[0].occupied()) std::swap(seats[0], seats[1]);
+    if (!seats[0].occupied() || (seats[0].creature.value && seats[1].player != PlayerKey{})) std::swap(seats[0], seats[1]);
     return group;
 }
 
@@ -834,6 +848,49 @@ bool valid_parked(const PlayerInventory& owner) {
     return players == 1 && creatures + 1 == group.size();
 }
 
+namespace {
+// Whether the player knows of the seat that the vehicle has for them.
+bool carries(const WorldDump& world, const LevelDump& level, const Entity& hull, PlayerKey key) {
+    const auto presence = std::ranges::find(level.presences, key, &Presence::player);
+    const auto player = std::ranges::lower_bound(world.players, key, {}, &PlayerInventory::player);
+    return player != world.players.end() && player->player == key && player->avatar &&
+           presence != level.presences.end() && !presence->spectator && !hull.returns &&
+           player->avatar->vehicle == hull.id && player->avatar->dimension == level.dimension &&
+           player->avatar->position == player_seat(hull);
+}
+} // namespace
+
+std::vector<std::string> mend_links(WorldDump& world) {
+    std::vector<std::string> mended;
+    std::set<PlayerKey> seated;
+    const auto stays = [&](const LevelDump& level, const Entity& hull, PlayerKey key) {
+        if (carries(world, level, hull, key) && seated.insert(key).second) return true;
+        const auto at = block_of(hull.position);
+        mended.push_back(std::format("{} at {} {} {} had a rider who is not on it", entity_kind_name(hull.kind), at.x, at.y, at.z));
+        return false;
+    };
+    for (auto& level : world.levels) {
+        for (auto& hull : level.entities) {
+            if (!hull.matches_kind()) continue;
+            if (hull.is_vehicle()) {
+                for (auto i = hull.vehicle_ride().read().seats.size(); i-- > 0;)
+                    if (const auto key = hull.vehicle_ride().read().seats[i].player; key != PlayerKey{} && !stays(level, hull, key))
+                        hull.vehicle_ride().edit().vacate(i);
+            } else if (mounts::rideable(hull.kind)) {
+                const auto riders = mounts::passengers(hull);
+                for (auto i = riders.size(); i-- > 0;)
+                    if (riders[i] != PlayerKey{} && !stays(level, hull, riders[i])) mounts::vacate(hull, i);
+            }
+        }
+    }
+    for (auto& player : world.players)
+        if (player.avatar && player.avatar->vehicle.value && !seated.contains(player.player)) {
+            player.avatar->vehicle = {};
+            mended.push_back("a player rode something that is not there");
+        }
+    return mended;
+}
+
 bool valid_links(const WorldDump& world) {
     std::set<PlayerKey> seated;
     std::set<EntityId> carried;
@@ -848,15 +905,9 @@ bool valid_links(const WorldDump& world) {
                         !mounts::adult(boat) || !carried.insert(rider).second ||
                         it->position != mounts::jockey_seat(boat)) return false;
                 }
-                for (auto key : mounts::passengers(boat)) {
-                    if (key == PlayerKey{}) continue;
-                    const auto presence = std::ranges::find(level.presences, key, &Presence::player);
-                    const auto player = std::ranges::lower_bound(world.players, key, {}, &PlayerInventory::player);
-                    if (player == world.players.end() || player->player != key || !player->avatar ||
-                        presence == level.presences.end() || presence->spectator || boat.returns || !mounts::adult(boat) ||
-                        player->avatar->vehicle != boat.id || player->avatar->dimension != level.dimension ||
-                        player->avatar->position != mounts::seat(boat) || !seated.insert(key).second) return false;
-                }
+                for (auto key : mounts::passengers(boat))
+                    if (key != PlayerKey{} && (!mounts::adult(boat) || !carries(world, level, boat, key) || !seated.insert(key).second))
+                        return false;
                 continue;
             }
             if (!boat.is_vehicle()) continue;
@@ -865,14 +916,8 @@ bool valid_links(const WorldDump& world) {
             const bool rail = boat.kind == EntityKind::minecart;
             if (rail ? !boat.minecart().valid_seat() : !ride.valid(boat.boat().chest())) return false;
             for (const auto& seat : ride.seats) {
-                if (seat.player != PlayerKey{}) {
-                    const auto presence = std::ranges::find(level.presences, seat.player, &Presence::player);
-                    const auto player = std::ranges::lower_bound(world.players, seat.player, {}, &PlayerInventory::player);
-                    if (player == world.players.end() || player->player != seat.player || !player->avatar ||
-                        presence == level.presences.end() || presence->spectator || boat.returns ||
-                        player->avatar->vehicle != boat.id || player->avatar->dimension != level.dimension ||
-                        player->avatar->position != rider_feet(boat) || !seated.insert(seat.player).second) return false;
-                }
+                if (seat.player != PlayerKey{} && (!carries(world, level, boat, seat.player) || !seated.insert(seat.player).second))
+                    return false;
                 if (seat.creature.value) {
                     const auto it = std::ranges::lower_bound(level.entities, seat.creature, {}, &Entity::id);
                     if (it == level.entities.end() || it->id != seat.creature || !it->matches_kind() ||

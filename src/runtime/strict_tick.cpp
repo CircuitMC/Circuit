@@ -132,6 +132,12 @@ void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const 
         } else if (gameplay::avatar_input(body)) {
             const auto check = gameplay::detail::check_pearl_return(*this, body, header.next_entity_id);
             auto parked = gameplay::detail::boats::parking(*this, body);
+            if (const auto from = check ? gameplay::departure(*this, body) : std::nullopt) {
+                const auto to = dimension();
+                enter(*from);
+                gameplay::depart(*this, contracts::get<contracts::PlayerPresence>(body).player);
+                enter(to);
+            }
             const auto p = check ? gameplay::apply_avatar(*this, body, poses, hands) :
                                    contracts::Result<contracts::PlayerPresence>(std::unexpected(check.error()));
             if (!p) result = std::unexpected(p.error());

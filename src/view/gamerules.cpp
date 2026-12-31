@@ -114,7 +114,7 @@ void Sessions::gamerule_command(const Player& sender, std::string_view input, ne
     if (name == "spawnChunkRadius" && *value > 0) {
         // Test the full footprint before admitting the rule. Zero removes
         // the start ticket and therefore needs no loadable columns.
-        const auto& center = clients_.at(sender.id).world_spawn_column;
+        const auto center = spawn_column(sender.id);
         const auto ticket_level = static_cast<std::uint8_t>(32 - *value);
         if (!center || !gameplay::TicketSet{}.add({1, *center, 0, contracts::TicketType::start, ticket_level},
                                                   level, 0, bundle_.limits))

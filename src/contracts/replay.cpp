@@ -3881,6 +3881,13 @@ std::vector<std::byte> encode_tick_input(const TickInput& input) {
     return std::move(w.out);
 }
 
+std::size_t encoded_size(const CommandBody& body, DimensionId dimension) {
+    Writer counter;
+    counter.remaining = SIZE_MAX;
+    encode_command(counter, {0, body, dimension});
+    return SIZE_MAX - *counter.remaining;
+}
+
 Result<std::vector<std::byte>> encode_tick_input(const TickInput& input, const ReplayLimits& limits) {
     if (input.commands.size() > limits.max_commands_per_tick || input.commands.size() > UINT32_MAX)
         return std::unexpected(ErrorCode::record_too_large);

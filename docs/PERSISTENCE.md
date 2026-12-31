@@ -286,14 +286,14 @@ A checkpoint can be readable and still hold a state that the engine does not acc
 
 ### Input that cannot be executed
 
-The server logs an input before executing it. If the simulation throws an exception inside a tick, no later tick can run in that process. The log ends with the input. The server prints a `FAULT` line with the tick, the unit of work that was running and the error, closes the world and starts itself again. Players have to reconnect. After three such restarts within 10 minutes the server stays down. A server without a world directory and one that is already stopping do not restart.
+The server logs an input before executing it. If the simulation throws an exception inside a tick, no later tick can run in that process. The log ends with the input. The server prints a `FAULT` line with the tick, the unit of work that was running and the error, closes the world and starts itself again. Players have to reconnect. Console commands that were read but not yet carried out follow after the restart. After three such restarts within 10 minutes the server stays down. A server without a world directory and one that is already stopping do not restart.
 
 The next start, automatic or not, withdraws the input if all of these hold:
 - it is the last record of the log;
 - it fails again with the same error in a new engine at the previous tick;
 - the world at the previous tick can advance without input.
 
-The world continues from the last good tick. If clients had already received results from earlier prefixes of the same tick, those prefixes are kept when they can be executed alone. Startup prints the error and the number of withdrawn commands. Before the first save it keeps three files, which later saves never remove:
+The world continues from the last good tick. If clients had already received results from earlier prefixes of the same tick, the longest run of those prefixes that can be executed is kept. Startup prints the error and the number of withdrawn commands. Before the first save it keeps three files, which later saves never remove:
 
 | File | Content |
 | --- | --- |
@@ -1012,7 +1012,9 @@ Marker 306 selects the creature that an undead, a spider, a creeper or an enderm
 
 Marker 307 selects the clock of the sounds creatures make by themselves: for every entity the tick from which the chance of a sound grows, as a variable-length integer, or zero while the clock has not started. A world saved before the marker opens with clocks that start on the next turn. Per entity the clock comes before the target of marker 306.
 
-All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 304, 303, 302, 314, 307, 306, 301, 299, 298, 297, 295, 294.
+Marker 316 selects the darkness of the sky as the last tick computed it: one byte from 0 to 11, before the zombie siege. A tick computes it before its functions and command blocks run. It is stored only when one of those changed the time, the weather or `doDaylightCycle` afterwards, so that the saved time no longer gives the same value. A world saved before the marker opens with the darkness of its saved time.
+
+All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 304, 303, 302, 314, 307, 306, 301, 316, 299, 298, 297, 295, 294.
 
 Replay tag 309 sets these rules and has the same fields. It is valid only in the overworld. When its first byte is 2 instead of a flag, it holds the use of an item by a player whom the spawn protection binds: a flag for a fish bucket, the x and z of the protected square's center and its radius as signed 32-bit numbers, then the fields of tag 67.
 
