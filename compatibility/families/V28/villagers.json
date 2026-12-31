@@ -6,7 +6,7 @@
   ],
   "impl": "partial",
   "evidence": "compared",
-  "note": "Schedules, gossip, breeding, flight and golem calls have recorded checks.",
+  "note": "Schedules, gossip, breeding, flight, golem calls and gifts to a Hero of the Village have recorded checks.",
   "cases": [
     "observation/village_life",
     "observation/village_gifts"
@@ -14,9 +14,13 @@
   "sources": [
     "src/gameplay/village_life.cpp",
     "src/gameplay/village_food.cpp",
-    "tests/view/settlement_cases.cpp"
+    "tests/view/settlement_cases.cpp",
+    "tests/content/hero_gift_cases.cpp",
+    "tests/view/probe_village_cases.cpp",
+    "tests/view/settlement_restart_cases.cpp"
   ],
   "deviations": [
-    "A hero receives no gift. Bell range, later gossip intervals, panic duration and golem anger after leaving a village need recordings."
+    "Circuit restarts the gift wait on column reload. In 1.21.4 a quick return sometimes resumed the old wait. The 1.21.4 wait after a hero stood 12 blocks away also differs.",
+    "Bell range, later gossip intervals, panic duration and golem anger after leaving a village need recordings."
   ]
 }

@@ -1643,7 +1643,7 @@ The end of a warning applies 260 ticks of Darkness to eligible players within 40
 
 ### Witches and cats
 
-In a v15 world, use `/summon witch` or `/summon cat`, place a spawn egg, dispense one, or configure an ordinary spawner. Summoning without a compound rolls a profile. A literal `{}` creates a black cat or a witch with raid eligibility clear. With an explicit compound, a cat accepts `variant`, `Age`, `ForcedAge`, `InLove`, `CollarColor`, `Sitting`, `Owner` and `LoveCause`. Each UUID uses four integers. A witch accepts `CanJoinRaid`. Raid participation itself remains outside this implementation.
+In a v15 world, use `/summon witch` or `/summon cat`, place a spawn egg, dispense one, or configure an ordinary spawner. Summoning without a compound rolls a profile. A literal `{}` creates a black cat or a witch with raid eligibility clear. With an explicit compound, a cat accepts `variant`, `Age`, `ForcedAge`, `InLove`, `CollarColor`, `Sitting`, `Owner` and `LoveCause`. Each UUID uses four integers. A witch with `CanJoinRaid:1b` can join a nearby raid in progress. Witches in a raid can throw potions of healing or regeneration at raiders they see.
 
 Witches throw splash potions at a visible target. Range, health and existing effects influence the choice of slowness, poison, weakness or harming. A witch may instead pause to drink water breathing, fire resistance, healing or swiftness. The last holding frame occurs at zero remaining ticks. Magic and sonic attacks deal 15% of their normal damage. Potion trajectories, selection probabilities, movement and extra ingredient rolls are approximations. Loot includes four to eight redstone. Dropping a held potion remains unsupported.
 

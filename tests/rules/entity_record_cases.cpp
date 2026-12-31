@@ -4244,6 +4244,8 @@ CIRCUIT_TEST("bad omen locks the village origin, expires into a raid and can be 
         witch.mob().edit_witch().can_join_raid = true;
         witch.position = {4.5,-60,8.5};
         s.spawn_entity(witch);
+        witch.mob().edit_witch().can_join_raid = false;
+        const auto outsider = s.spawn_entity(witch);
         auto stay = of(EntityKind::vindicator);
         stay.position = {8.5,-60,10.5};
         std::get<RaiderData>(stay.mob().edit_equipped().profile.data).can_join = false;
@@ -4252,6 +4254,7 @@ CIRCUIT_TEST("bad omen locks the village origin, expires into a raid and can be 
         raids::tick(s);
         require(r.members.size() == base+1 && raids::joined(s,s.added[base]) == &r &&
                 !raids::joined(s,s.added.back()), "only eligible reinforcements join");
+        require(!raids::joined(s, *s.peek_entity(outsider)), "a witch at the same spot with CanJoinRaid clear stays out");
         raids::credit(s, s.added.front(), s.inv.player);
         for (auto& e : s.added) e.mob().health = 0;
         raids::tick(s);
