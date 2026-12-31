@@ -120,6 +120,46 @@ int main() {
         }
     });
 
+    suite.run("pack reload compares effective generator files and the tag lookups of the compiler", [] {
+        for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+            TempDir dir;
+            const auto low = dir.path / "low", high = dir.path / "high";
+            for (const auto& root : {low, high})
+                write(root / "pack.mcmeta", R"({"pack":{"pack_format":61,"supported_formats":[61,81]}})");
+            const auto& b = **circuit::contracts::BundleRegistry::select_for_simulation(version);
+            const auto load = [&] { return data::DataPacks::load(b, {{}, {low, high}}, lookup).value(); };
+            write(low / "data/t/worldgen/noise/low.json", "{}");
+            write(high / "data/t/worldgen/noise/low.json", "{ }");
+            write(low / "data/t/tags/block/first.json", R"({"values":["minecraft:dirt","minecraft:stone"]})");
+            write(low / "data/t/tags/block/outer.json", R"({"values":["#t:first"]})");
+            const auto active = load();
+            data::DataPacks::TagReads reads;
+            {
+                const data::DataPacks::ObserveTags observe(active, reads);
+                require(active.ordered_tag("block", "t:outer") && !active.tag("block", "missing"),
+                        "record a nested ordered tag and an absent default");
+            }
+            const auto changed = [&] { return active.changed_generator_input(load(), reads); };
+            write(low / "data/t/worldgen/noise/low.json", "{  }");
+            write(low / "data/t/tags/block/live.json", R"({"values":["minecraft:dirt"]})");
+            require(!changed(), "a shadowed definition and an unrelated block tag may change");
+            const auto refused = [&](const std::string& path, std::string_view text, std::string_view reason) {
+                write(high / path, text);
+                const auto result = changed();
+                require(result && result->contains(reason), path);
+                fs::remove(high / path);
+            };
+            refused("data/t/tags/block/first.json", R"({"replace":true,"values":["minecraft:stone","minecraft:dirt"]})", "t:outer");
+            refused("data/minecraft/tags/block/missing.json", R"({"values":[]})", "minecraft:missing");
+            for (const auto kind : {"dimension", "dimension_type", "worldgen/biome", "worldgen/placed_feature",
+                                    "worldgen/configured_feature", "worldgen/structure_set", "worldgen/noise_settings"})
+                refused(std::string("data/t/") + kind + "/new.json", "{}", kind);
+            refused("data/t/structure/new.nbt", "bytes", "structure");
+            fs::remove(high / "data/t/worldgen/noise/low.json");
+            require(changed() == "worldgen/noise", "removing the winning definition");
+        }
+    });
+
     suite.run("packs merge by precedence and tags flatten", [] {
         TempDir dir;
         const auto a = dir.path / "a", b = dir.path / "b";
