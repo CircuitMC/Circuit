@@ -90,12 +90,13 @@ struct StorageSession {
         sessions.publish(snapshot, host.out);
         host.out.flush();
     }
-    void tick() {
-        process(*host.engine);
-        sessions.prepare_tick(*host.engine);
+    void tick(const runtime::Engine& snapshot) {
+        process(snapshot);
+        sessions.prepare_tick(snapshot);
         host.engine->advance(host.queue.drain());
         publish(*host.engine);
     }
+    void tick() { tick(*host.engine); }
     Frames replies() {
         const int chat = host.packet("system_chat");
         require(host.selected(bob, observer, {chat}).empty(), "the other player receives no private feedback");
@@ -1116,7 +1117,8 @@ CIRCUIT_TEST("execute stores observe the changed storage, retain failed edits an
         session.publish(*baseline);
         require(session.replies().size() == 3, "each failed mutation and the later read have one private message");
         session.sessions.ticking({20, false, 0}, view::Sessions::TickNotice::none, h.out);
-        session.tick();
+        // As in World::read_engine, readers use the last closed tick until advance.
+        session.tick(*baseline);
         require(session.replies().empty(), "consuming committed writes cannot send another private message");
         root = storage_root(h);
         require(root.find("n") && *root.find("n") == Tag::int_(0) && root.find("k") && *root.find("k") == Tag::byte(0) &&
