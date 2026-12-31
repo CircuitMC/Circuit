@@ -862,6 +862,10 @@ void World::finish_check() {
 World::World(const Config& config, Open mode, const server::ServerData* data, std::string_view refused)
     : config_(config), launch_(config), bundle_(config_.bundle()), data_(data), spawn_{0, config_.floor_y, 0},
       fell_back_(!refused.empty()) {
+    // An internal generation check has no directory. Only a live open
+    // needs a destination for the new world's persistent players.
+    if (config_.survival_defaults && config_.world.empty())
+        throw std::invalid_argument("player-rules=survival requires world-directory or --world");
     if (!config_.autosave || !config_.sync)
         throw std::invalid_argument("save and log sync intervals must be positive");
     const bool saved = !config_.world.empty() && fs_.exists(config_.world / "manifest");
@@ -893,6 +897,7 @@ World::World(const Config& config, Open mode, const server::ServerData* data, st
         }
     } else {
         creating_ = directory_ != nullptr;
+        config_.apply_survival_defaults();
         if (config_.host_rules.hardcore) config_.difficulty = max_difficulty;
         density_preset_.swap(config_.density_preset);
         if (bundle_.rules->id == portal_rules) revision_ = config_.newest_generator;

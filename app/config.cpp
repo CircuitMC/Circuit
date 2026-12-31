@@ -297,9 +297,10 @@ void Config::set(std::string_view key, const std::string& value) {
     else if (key == "on-fault") contain_faults = choice(value, {"stop", "contain"}) == 1;
     else if (key == "allow-flight") allow_flight = choice(value, {"false", "true"}) == 1;
     else if (key == "player-rules") {
-        const auto mode = choice(value, {"false", "true", "v15"});
+        const auto mode = choice(value, {"false", "true", "v15", "survival"});
         player_rules = mode != 0;
-        use_v15 = mode == 2;
+        use_v15 = mode >= 2;
+        survival_defaults = mode == 3;
     } else if (key == "entity-namespace") entity_namespace = world_namespace(value);
     else if (key == "game-version") version = value;
     else if (key == "motd") motd = value;
@@ -395,6 +396,21 @@ void Config::set(std::string_view key, const std::string& value) {
     else throw std::invalid_argument("unknown config key " + std::string(key));
 }
 
+void Config::apply_survival_defaults() {
+    if (!survival_defaults) return;
+    if (!entity_namespace) throw std::invalid_argument("player-rules=survival requires a stable entity-namespace UUID");
+    if (packs.vanilla_jar.empty()) throw std::invalid_argument("player-rules=survival requires vanilla-server-jar for " + version);
+    if (packs.biome_reports.empty()) throw std::invalid_argument("player-rules=survival requires biome-reports for " + version);
+    if (density_preset.empty()) density_preset = "minecraft:normal";
+    if (!server::builtin_world_preset(density_preset) || flat_type || explicit_floor || void_preset || !flat_layers.empty())
+        throw std::invalid_argument("player-rules=survival requires a built-in noise preset without floor-y or generator-settings");
+    if (!generate_structures) generate_structures = !bonus_chest.value_or(false);
+    if (!spawn_monsters) spawn_monsters = true;
+    if (!spawn_water_ambient) spawn_water_ambient = true;
+    if (!passive_spawning) passive_spawning = true;
+    survival_defaults = false;
+}
+
 // Used at both initial selection and recovery, when level-type may be
 // omitted and the saved name is the only description of the generator.
 bool Config::preset_source(std::string_view name) const {
@@ -405,6 +421,13 @@ bool Config::preset_source(std::string_view name) const {
 }
 
 const contracts::VersionBundle& Config::bundle() const {
+    // Validate the whole preset without turning defaults into explicit
+    // overrides. On recovery the checkpoint supplies the omitted values.
+    if (survival_defaults) {
+        auto fresh = *this;
+        fresh.apply_survival_defaults();
+        return fresh.bundle();
+    }
     (void)client_pack.resolve();
     if (allow_local_commands && (!offline || (address != "127.0.0.1" && address != "::1")))
         throw std::invalid_argument("allow-local-commands requires offline login and a loopback address");

@@ -191,7 +191,9 @@ void PropertiesFile::create_world(Config& c) {
         notes_.push_back(std::format("Failed to parse level-type {}, defaulting to minecraft:normal", values_.text("level-type")));
         type = "minecraft:normal";
     }
-    if (!c.preset_source(type))
+    // The survival preset reports each missing data source by name at
+    // final validation, after all creation settings have been selected.
+    if (!c.survival_defaults && !c.preset_source(type))
         throw std::invalid_argument(std::format(
             "a new world with level-type={} needs player-rules=v15, vanilla-server-jar and biome-reports", type));
     c.set("level-type", type);

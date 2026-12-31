@@ -61,6 +61,8 @@ struct Config {
     std::string bug_report_link{};
     bool omit_pristine_columns{};
     bool use_v15{};
+    // A creation preset, never a constraint on a saved world's settings.
+    bool survival_defaults{};
     bool force_game_mode{};
     // After a fault inside a tick: repair the world and restart, or stop and
     // leave everything as it is.
@@ -89,6 +91,7 @@ struct Config {
     server::GeneratorRevision newest_generator{server::GeneratorRevision::latest};
 
     void set(std::string_view key, const std::string& value);
+    void apply_survival_defaults();
     // Settings that a base supplied. A Circuit setting replaces them once.
     std::set<std::string, std::less<>> inherited{};
     [[nodiscard]] bool preset_source(std::string_view name) const;
