@@ -567,6 +567,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
                          queue.next_admission(), false, world.dimension(), &source.scores, {true, {}, roster.players}};
     caller.block_source = true;
     caller.bars = &source.bars;
+    caller.allow_attributes = true;
     if (metered) caller.work = &source.work;
     caller.start = from.start;
     caller.split_call = [&](std::string_view name) { return script.splits(name) != nullptr; };

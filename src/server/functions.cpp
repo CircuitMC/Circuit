@@ -10,6 +10,8 @@
 #include "../view/command_point.hpp"
 #include "../view/program_effect.hpp"
 #include "../view/bossbar.hpp"
+#include "../view/attribute_query.hpp"
+#include "../view/command_error.hpp"
 #include <circuit/gameplay/actor_items.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include "../view/data_command.hpp"
@@ -877,6 +879,8 @@ using StorageAction = std::shared_ptr<const StorageOperation>;
 using CallInput = std::variant<protocol::nbt::Tag, DataRead>;
 using MacroLine = std::shared_ptr<const function_macro::Line>;
 
+struct AttributeLine { std::string text; };
+
 struct BarLine {
     std::variant<view::BossRead, BossMutation> command;
     std::string target{};
@@ -1015,7 +1019,7 @@ struct Locate {
 struct Step {
     std::vector<Modifier> modifiers;
     std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine, TeamLine,
-                 DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, std::shared_ptr<const BarLine>, EffectLine, BlockLine,
+                 DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, AttributeLine, std::shared_ptr<const BarLine>, EffectLine, BlockLine,
                  std::shared_ptr<const OperationLine>> action;
     std::shared_ptr<const CallInput> arguments{};
 };
@@ -1527,6 +1531,14 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             step.action = BlockLine{std::make_shared<const std::string>(text.substr(args.front().data() - text.data()))};
             return step;
         }
+    }
+    if (args.front() == "attribute") {
+        const auto tail = text.substr(args.front().data() - text.data());
+        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
+            std::ranges::any_of(step.modifiers, needs_number) || !view::parse_attribute(tail, args))
+            return std::unexpected("expected a supported player attribute query");
+        step.action = AttributeLine{std::string(tail)};
+        return step;
     }
     if (args.front() == "bossbar") {
         if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 || args.size() < 2)
@@ -5364,6 +5376,32 @@ struct Plan {
     std::size_t bar_writes{}, bar_members{};
     text::Budget feedback_budget{};
 
+    std::expected<void, std::string> attribute_action(const AttributeLine& line, const Frame& frame, bool top, bool fork) {
+        if (!authorized_actor() || !source.allow_attributes || !source.open_inventory ||
+            source.sender.online.size() > max_source_modifiers - inventory_work)
+            return std::unexpected("Attribute query unavailable.");
+        inventory_work += source.sender.online.size();
+        const auto query = view::parse_attribute(line.text, command_words(line.text));
+        if (!query) return std::unexpected("Invalid attribute query.");
+        const auto player = target(frame, query->target, true);
+        if (!player) return std::unexpected(std::string(player.error()));
+        if (!*player) return refuse({"argument.entity.notfound.entity"}, frame, top, fork);
+        gameplay::PlayerInventory inventory;
+        if (!report.effects.empty() || !report.modes.empty() || player_inventories.contains((*player)->key) ||
+            !source.open_inventory((*player)->key, inventory) || !inventory.avatar)
+            return std::unexpected("Wait for earlier player changes.");
+        const auto values = gameplay::player::attributes(inventory, source.inventory_data);
+        auto reply = view::attribute_reply(*query, (*player)->name, values[static_cast<std::size_t>(query->attribute)]);
+        if (top) report.reply = Reply::group;
+        if (top || (fork && reply)) {
+            auto output = reply ? std::move(*reply) :
+                view::command_feedback::diagnostic(line.text, reply.error(), source.bundle.protocol == 772).message;
+            if (!feedback_budget.spend(output)) return std::unexpected("Attribute output too large.");
+            report.feedback.push_back(std::move(output));
+        }
+        return deliver(frame, reply.has_value(), 0);
+    }
+
     std::expected<void, std::string> bar_action(const BarLine& line, const Frame& frame, bool top, bool fork) {
         if (!authorized_actor() || !source.bars || !source.allow_operations)
             return std::unexpected("Boss bars unavailable.");
@@ -5488,6 +5526,8 @@ struct Plan {
             return spawnpoint_action(*spawn, frame, top, fork);
         if (const auto* setting = std::get_if<Setting>(&step.action))
             return setting_action(*setting, frame, top && !fork);
+        if (const auto* query = std::get_if<AttributeLine>(&step.action))
+            return attribute_action(*query, frame, top, fork);
         if (const auto* bar = std::get_if<std::shared_ptr<const BarLine>>(&step.action))
             return bar_action(**bar, frame, top, fork);
         if (const auto* effect = std::get_if<EffectLine>(&step.action))

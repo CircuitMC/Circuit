@@ -685,6 +685,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             source.settings = bundle_.rules->id == portal_rules;
             if (source.settings) source.message_wire = [this]() -> const server::Wire& { return wire_; };
             if (scores_ && bar_requests_.empty() && !prefix_) source.bars = &bars_;
+            source.allow_attributes = reward || attribute_commands(*config_.command_help);
             source.sound_seed = sound_seed_;
             source.difficulty = difficulty_;
             source.allow_spawnpoint = reward || spawnpoint;

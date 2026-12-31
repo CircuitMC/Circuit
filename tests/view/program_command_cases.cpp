@@ -162,4 +162,22 @@ CIRCUIT_TEST("program commands stage bossbar changes, visible reads and ordered 
                 "removing the last bar clears the snapshot");
     }
 }
+
+CIRCUIT_TEST("program commands query a settled player attribute in the selected frame") {
+    Pack pack;
+    pack.add("value", "execute as Bob store success score value out run attribute @s movement_speed base get 10");
+    pack.add("unknown", "attribute @s nonexistent get");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        require(m.data.functions.size() == 1, "unknown attribute rejected at load");
+        require(result(m.step({m.run("function p:value")})) == 1, "the function finds Bob");
+        const auto query = impulse(m, "attribute @p movement_speed get");
+        require(query.success == 1 && !query.output.empty() && m.strict->block_effects().messages.empty(),
+                "private query has a stored reply");
+        m.step({place(cell, blocks::air())});
+        require(!impulse(m, "attribute @p movement_speed modifier value get p:absent").success,
+                "missing modifier fails");
+    }
+}
 } // namespace
