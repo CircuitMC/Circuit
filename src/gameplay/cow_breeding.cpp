@@ -445,10 +445,11 @@ void advance_effects(Entity& body, ArrowTurn& turn) {
             } else if (harm > prior && (prior || !wound.hurt_time)) {
                 const auto source = it->id == 19 ? contracts::animal_arrow_event::wither :
                                     it->id == 6 ? contracts::animal_arrow_event::instant_damage : 0U;
+                const auto window = p.snow_contact.value_or(wound.hurt_time);
                 wound.landed = false;
                 apply_health(body, hp - detail::animal_damage(body, harm - prior), std::min(limit, harm));
-                turn.magic = {hp, body.animal_health(), prior != 0, source};
-                if (!prior) wound.hurt_time = 10;
+                turn.magic = {hp, body.animal_health(), window != 0, source};
+                wound.hurt_time = window ? window : 10;
                 detail::remember_impact(body, harm);
                 p.activity.cancel();
                 p.food_follow = {};
@@ -1622,10 +1623,11 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
         // The last credited turn still rewards a lethal opening fire pulse,
         // but the clock expires before a wither pulse or a landing.
         if (auto& credit = self.animal().player_credit; credit && !wound.dead(self.kind)) --credit;
+        // Age a zero-point wound at the same time as a damaging one.
+        if (auto& timer = self.animal().snow_contact; timer && *timer) --*timer;
         advance_effects(self, effects);
         if (pushed || self.animal().fixed_motion() || self.animal_traits().held_motion) move_fixed_victim(ctx, self);
         if (auto& timer = self.animal().snow_contact; timer) {
-            if (*timer) --*timer;
             if (!*timer && (!self.animal().fixed_profile() || self.animal().fixed_wound() ||
                             self.velocity == contracts::Vec3{}))
                 timer.reset();

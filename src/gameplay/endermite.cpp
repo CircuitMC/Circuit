@@ -36,8 +36,9 @@ void advance_magic(RuleContext& ctx, Entity& e) {
             if (it->id == 9) m.health = std::min(8.f, m.health + 1.f);
             else if (it->id == 19 || (it->id == 18 && m.health > 1)) {
                 const auto before = m.health;
-                const auto prior = m.hurt_time ? prior_impact(e) : 0.f;
-                if (prior < 1 && (!m.hurt_time || prior)) {
+                const bool guarded = m.hurt_time != 0;
+                const auto prior = guarded ? prior_impact(e) : 0.f;
+                if (prior < 1) {
                     const auto after = std::max(0.f, before - animal_damage(e, 1.f - prior));
                     const bool drop = !after && m.player_credit && ctx.game_rule("doMobLoot");
                     if (!drop || (ctx.final_ids() && ctx.can_spawn_linked(1))) {
@@ -47,9 +48,9 @@ void advance_magic(RuleContext& ctx, Entity& e) {
                             m.player_credit = 0;
                         }
                         note_hostile_hit(m.activity, 1);
-                        if (!prior) begin_endermite_hurt(m);
+                        if (!guarded) begin_endermite_hurt(m);
                         const auto source = it->id == 19 ? contracts::animal_arrow_event::wither : 0U;
-                        arrow_sound_origin(ctx, e, e.position, {1.f, before, after, prior != 0}, source);
+                        arrow_sound_origin(ctx, e, e.position, {1.f, before, after, guarded}, source);
                         ctx.record(TraceKind::animal_magic_hurt, contracts::block_of(e.position), e.id.value,
                                    contracts::encode_animal_health(after), contracts::encode_animal_health(before));
                         if (!after && !catalysts::absorb(ctx, e.position, 3) && drop) award_experience(ctx, e.position, 3);

@@ -185,4 +185,27 @@ CIRCUIT_TEST("a fully resisted command wound must fit the saved raw amount") {
         scene.save(state);
     }
 }
+
+CIRCUIT_TEST("a wither pulse adds to a snowball wound without reopening protection") {
+    for (const auto game : games) for (const auto kind : {EntityKind::cow, EntityKind::endermite}) {
+        Scene scene(game);
+        auto state = scene.step();
+        auto& body = put(state, kind, feet, 42, true);
+        const auto id = body.id;
+        if (kind == EntityKind::cow) body.animal().snow_contact = 6;
+        else body.endermite().hurt_time = 6;
+        require(body.set_splash_effects({{effects::id("wither").value(), {{9, 200}}}}), "a pulse on each turn");
+        scene.save(state);
+        state = scene.step();
+        const auto* now = entity_in(state, id);
+        const auto cues = of_kind(scene.strict->events(), TraceKind::animal_arrow_sound);
+        require(now && cues.size() == 1 && (cues.front().c & 1024U), "the hit adds to an earlier one");
+        if (kind == EntityKind::cow)
+            require(now->animal_health() == 9 && now->animal().injury.hurt_time == 5, "one point in the original window");
+        else require(now->endermite().health == 7 && now->endermite().hurt_time == 5, "one point in the original window");
+        scene.save(state);
+        scene.step();
+        require(of_kind(scene.strict->events(), TraceKind::animal_magic_hurt).empty(), "an equal pulse does not add again");
+    }
+}
 } // namespace
