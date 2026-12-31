@@ -199,6 +199,39 @@ CIRCUIT_TEST("message permissions do not follow the target or an inactive cached
     }
 }
 
+CIRCUIT_TEST("turning off command feedback keeps both sides of a minimal registry whisper") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        WorldDump initial{};
+        initial.next_entity_id = 1;
+        initial.entity_namespace = ns;
+        initial.game_rules["sendCommandFeedback"] = 0;
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto menu = view::operator_menu(bundle, 2, true, true, {.operations = true});
+        Host h(version, portal_rules, &initial, 0, true, {}, false, 2, false, runtime::server_engine_factory(),
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, menu.help);
+        auto peer = h.network.connect(bundle.protocol);
+        h.id = peer->id();
+        net::JoinRequest request{peer, {Messages::ids[0], "alice", false, {}}, "en_us", 2, 127, 1};
+        request.registry_layout = net::RegistryLayout::minimal;
+        h.network.admit(std::move(request));
+        h.confirm(1);
+        h.tick();
+        h.selected({});
+        h.command("gamerule sendCommandFeedback");
+        h.command("tell alice hello");
+        h.tick();
+        const auto lines = h.selected({h.packet("system_chat")});
+        require(lines.size() == 2, "silent query and two private messages");
+        std::size_t i{};
+        for (auto key : {"commands.message.display.outgoing", "commands.message.display.incoming"}) {
+            protocol::Reader in(lines[i++]);
+            (void)in.varint();
+            const auto text = protocol::nbt::read_network(in).value();
+            require(text.find("translate") && text.find("translate")->text() == key, "echo before delivery");
+        }
+    }
+}
+
 CIRCUIT_TEST("message fallback follows the recipient registry and a rejected expansion cannot send a prefix") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Messages m(version, true, true, true);
