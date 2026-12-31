@@ -260,7 +260,9 @@ std::optional<Plan> use(RuleContext& ctx, const PlayerUseAnimal& c, const Entity
         }};
     }
     if (held.item != items::lead || held.empty()) return {};
-    if (ctx.vehicle_of(id).value) return reject();
+    // Players and entities have separate identities, but the saved leash
+    // names only a UUID. Check for a self link before dropping an old lead.
+    if (target.uuid == holder || ctx.vehicle_of(id).value) return reject();
     if (link) {
         if (!now || (!link->fence && (ctx.presence_of({link->holder.high, link->holder.low}) ||
                                      !ctx.find_leash_holder(link->holder))) ||
@@ -324,7 +326,7 @@ Plan knot(RuleContext& ctx, const PlayerUseAnimal& c) {
             const Holder to{a.position, center(player::body(a.position, ctx.player_pose(c.player)))};
             std::erase_if(group, [&](EntityId id) {
                 const auto* e = ctx.peek_entity(id);
-                return !e || !in_range(*e, to, true);
+                return !e || e->uuid == uuid(c.player) || !in_range(*e, to, true);
             });
             if (group.empty()) return reject();
             return [&ctx, group = std::move(group), p, key = c.player] {

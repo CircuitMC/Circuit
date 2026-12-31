@@ -3661,6 +3661,30 @@ CIRCUIT_TEST("links retain a single holder and a frozen copy through transfer, c
     }
 }
 
+CIRCUIT_TEST("taking a lead cannot create a self link when player and mob UUIDs coincide") {
+    using namespace circuit::contracts;
+    namespace leads = circuit::gameplay::detail::leads;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        SaddleScene s(**BundleRegistry::select_for_replay(game, portal_rules));
+        s.start(EntityKind::cow);
+        auto& e = s.actor;
+        e.uuid = {s.inv.player.hi, s.inv.player.lo};
+        auto& hand = s.inv.slots[hotbar_first];
+        hand = {items::lead, 1};
+        const auto click = [&] {
+            return leads::use(s, {s.inv.player, e.id, 0, true}, e, hotbar_first, hand, false);
+        };
+        require(!click().value() && !e.leash(), "cannot install a self link");
+        const BlockPos post{2, -60, 1};
+        require(e.set_leash(Leash{.fence = post}), "tied to a fence");
+        require(!click().value(), "cannot replace the fence with a self link");
+        if (s.bundle().protocol == 772)
+            require(!leads::knot(s, {s.inv.player, {}, 0, true, false, {}, post}), "cannot take it from the knot");
+        require(e.leash() && e.leash()->fence == post && hand == ItemStack{items::lead, 1} &&
+                s.added.empty() && s.log.empty(), "no partial detach, drop or hand change");
+    }
+}
+
 CIRCUIT_TEST("the newer knot takes and returns a group and a single shear cuts all its strands") {
     using namespace circuit::contracts;
     namespace leads = circuit::gameplay::detail::leads;
