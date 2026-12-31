@@ -2,6 +2,7 @@
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
+#include "transit.hpp"
 #include <circuit/contracts/container_use.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/level_random.hpp>
@@ -71,6 +72,28 @@ Entity& add(WorldDump& world, EntityKind kind, Vec3 at) {
     e.seeded = true;
     e.own_random = LevelRandom(77).state();
     return e;
+}
+
+CIRCUIT_TEST("a dragon summoned inside a Nether portal stays in the Overworld") {
+    // Both ender_dragon rows of tests/fixtures/travel/nether_arrivals.txt.
+    for (auto game : games) {
+        transit::Transit trial(game);
+        transit::ignite(trial, transit::lower, {{64, 64, 0}, Direction::east, 3, 4}, 11);
+        transit::ignite(trial, surface, {{512, 64, 0}, Direction::east, 2, 3}, 12);
+        SummonEntity summon{"minecraft:ender_dragon", {512.9, 64.25, .4}, {}};
+        summon.dragon.emplace().no_ai = true;
+        summon.dragon->yaw = 33.f;
+        const auto first = trial.advance(trial.admit({summon}));
+        const auto& actors = first.overworld().entities;
+        const auto dragon = std::ranges::find(actors, EntityKind::ender_dragon, &Entity::kind);
+        require(dragon != actors.end(), "the dragon is in the opening");
+        trial.open(first);
+        trial.advance({});
+        const auto after = trial.advance({});
+        require(std::ranges::contains(after.overworld().entities, dragon->uuid, &Entity::uuid) &&
+                !std::ranges::contains(after.level(transit::lower).entities, dragon->uuid, &Entity::uuid),
+                "the dragon never arrives");
+    }
 }
 
 CIRCUIT_TEST("the parent id does not attack a dragon and the eight part ids have distinct damage") {
