@@ -389,6 +389,8 @@ private:
     void remove_block_entity(BlockPos pos) override;
     std::vector<EntityId> entities_in_cell(BlockPos cell) override;
     std::vector<EntityId> entities_in_cells(BlockPos low, BlockPos high) override;
+    std::size_t count_in_cells(BlockPos low, BlockPos high, std::size_t limit,
+                               const std::function<bool(const Entity&)>& matches) override;
     bool has_wide_bodies(bool dragon_parts) const override {
         const auto& lv = active();
         return lv.wide_bodies || (dragon_parts && lv.dragons);

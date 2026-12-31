@@ -345,37 +345,57 @@ std::vector<EntityId> StrictWorld::entities_in_cell(BlockPos cell) {
     return result;
 }
 
-std::vector<EntityId> StrictWorld::entities_in_cells(BlockPos low, BlockPos high) {
-    if (low == high) return entities_in_cell(low);
-    auto& lv = active();
-    std::vector<EntityId> result;
+namespace {
+// Stop when the visitor has enough matches. Callers needing entity order
+// collect and sort the IDs before applying any effects.
+template<class Visit>
+void visit_cells(StrictLevel& lv, BlockPos low, BlockPos high, Visit visit) {
     const auto collect = [&](const Entity& e) {
+        if (e.returns) return false;
         const auto p = block_of(e.position);
-        if (p.x < low.x || p.x > high.x || p.y < low.y || p.y > high.y || p.z < low.z || p.z > high.z) return;
-        if (!e.returns) result.push_back(e.id);
+        return p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y &&
+               p.z >= low.z && p.z <= high.z && visit(e);
     };
     // A column holds the entities above and below it. Look into those the
     // box covers, unless it covers more columns than there are entities.
     const auto from = chunk_of(low), to = chunk_of(high);
     const auto width = std::int64_t{to.x} - from.x + 1, depth = std::int64_t{to.z} - from.z + 1;
-    if (width <= 0 || depth <= 0) return result;
+    if (width <= 0 || depth <= 0) return;
     if (width * depth <= static_cast<std::int64_t>(lv.by_id.size())) {
         for (int x = from.x; x <= to.x; ++x)
             for (int z = from.z; z <= to.z; ++z)
                 if (lv.store.generation({x, z}))
                     if (const auto* data = lv.store.payload({x, z}))
-                        for (const auto& e : data->entities) collect(*e);
+                        for (const auto& e : data->entities) if (collect(*e)) return;
     } else if (lv.loaded.size() < lv.by_id.size()) {
         // Population censuses cover the entire level. Include border
         // columns, but avoid probing the owner of every suspended entity.
         for (const auto& [pos, levels] : lv.loaded)
             if (pos.x >= from.x && pos.x <= to.x && pos.z >= from.z && pos.z <= to.z)
                 if (const auto* data = lv.store.payload(pos))
-                    for (const auto& e : data->entities) collect(*e);
+                    for (const auto& e : data->entities) if (collect(*e)) return;
     } else {
         for (const auto& [id, e] : lv.by_id)
-            if (lv.store.generation(owner(*e))) collect(*e);
+            if (lv.store.generation(owner(*e)) && collect(*e)) return;
     }
+}
+} // namespace
+
+std::size_t StrictWorld::count_in_cells(BlockPos low, BlockPos high, std::size_t limit,
+                                        const std::function<bool(const Entity&)>& matches) {
+    if (!limit) return 0;
+    std::size_t count{};
+    visit_cells(active(), low, high, [&](const Entity& e) { return matches(e) && ++count == limit; });
+    return count;
+}
+
+std::vector<EntityId> StrictWorld::entities_in_cells(BlockPos low, BlockPos high) {
+    if (low == high) return entities_in_cell(low);
+    std::vector<EntityId> result;
+    visit_cells(active(), low, high, [&](const Entity& e) {
+        result.push_back(e.id);
+        return false;
+    });
     std::ranges::sort(result);
     return result;
 }

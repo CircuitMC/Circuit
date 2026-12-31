@@ -14,6 +14,7 @@
 #include <circuit/gameplay/criterion.hpp>
 #include <circuit/gameplay/score_events.hpp>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <span>
@@ -299,6 +300,17 @@ public:
     // Ids of entities whose block position lies in the cells from `low` to
     // `high` (inclusive), ascending; nothing from columns not loaded.
     virtual std::vector<EntityId> entities_in_cells(BlockPos low, BlockPos high) = 0;
+    // Same bounds and visibility, in any order. The predicate may only
+    // read the world. Stop at the limit without collecting the remaining IDs.
+    virtual std::size_t count_in_cells(BlockPos low, BlockPos high, std::size_t limit,
+                                       const std::function<bool(const Entity&)>& matches) {
+        std::size_t count{};
+        for (auto id : entities_in_cells(low, high)) {
+            if (count == limit) break;
+            if (const auto* e = peek_entity(id); e && matches(*e)) ++count;
+        }
+        return count;
+    }
     // False only if the ordinary feet-cell bounds suffice throughout this level.
     [[nodiscard]] virtual bool has_wide_bodies(bool /*dragon_parts*/) const { return true; }
     // Same cell bounds, visibility and ID order, restricted to wardens.
