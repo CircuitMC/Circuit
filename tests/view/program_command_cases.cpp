@@ -115,11 +115,13 @@ CIRCUIT_TEST("program commands resolve particle coordinates and range from the a
 
 CIRCUIT_TEST("program commands play sounds at the source and project a minimum to distant listeners") {
     Pack pack;
+    pack.add("listeners", "team add amber\nteam join amber Bob\nteam modify amber color gold");
     pack.add("bell", "execute as Bob positioned 42.5 64 8.5 store success score value out run playsound bell master @s ~ ~ ~ 1 1 0.25");
     for (const auto version : versions) {
         Machine m(version, pack);
         players(m);
         const host::Wire wire(m.bundle.protocol);
+        m.step({m.run("function p:listeners")});
         const auto state = m.step({m.run("function p:bell")});
         const auto& sent = m.strict->block_effects().messages;
         auto expected = wire.play_named_sound("minecraft:bell", 0, {12.5, 64., 8.5}, .25f, 1, 0);
@@ -128,6 +130,12 @@ CIRCUIT_TEST("program commands play sounds at the source and project a minimum t
             return msg.audience == std::vector{bob} && msg.packet.size() >= expected.size() &&
                    std::ranges::equal(msg.packet | std::views::take(expected.size()), expected);
         }), "minimum volume two blocks toward the source");
+        require(impulse(m, "playsound bell music Bob").success, "one decorated listener");
+        const auto& single = m.strict->block_effects().messages;
+        require(single.size() == 2 && contains(single.back().packet, "commands.playsound.success.single") &&
+                contains(single.back().packet, "Bob") && contains(single.back().packet, "gold"),
+                "the operator sees the listener's team color");
+        m.step({place(cell, blocks::air())});
         require(!impulse(m, "playsound bell").success, "a stationary block has no default player");
         m.step({place(cell, blocks::air())});
         require(impulse(m, "playsound bell music @a").success == 1, "one invocation");

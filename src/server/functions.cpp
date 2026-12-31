@@ -5560,13 +5560,21 @@ struct Plan {
         if (!players) return std::unexpected(players.error());
         if (players->empty()) return refuse({"argument.entity.notfound.player"}, frame, top, fork);
         effect.seed = static_cast<std::int64_t>(source.sound_seed + report.sounds);
+        if ((top || fork) && effect.kind == view::CommandEffect::Kind::play && source.scores) {
+            const auto board = read_board();
+            if (!board) return std::unexpected(board.error());
+            effect.scores = *board;
+        }
         auto reply = view::stage_effect(effect, source.message_wire(), *players, report.notifications);
         if (!reply) return std::unexpected("Effect delivery exceeds the command budget.");
         if (reply->type() == protocol::nbt::TagType::end)
             return refuse({effect.kind == view::CommandEffect::Kind::play ? "commands.playsound.failed" :
                            "commands.particle.failed"}, frame, top, fork);
         if (effect.kind == view::CommandEffect::Kind::play) ++report.sounds;
-        if (top || fork) report.feedback.push_back(std::move(*reply));
+        if (top || fork) {
+            if (!feedback_budget.spend(*reply)) return std::unexpected("Effect output too large.");
+            report.feedback.push_back(std::move(*reply));
+        }
         if (top) report.reply = Reply::group;
         return deliver(frame, true, 0);
     }

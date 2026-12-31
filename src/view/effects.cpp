@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
 #include "effect_options.hpp"
+#include "player_label.hpp"
 #include "program_effect.hpp"
 #include <circuit/runtime/block_program.hpp>
 #include "command_point.hpp"
@@ -250,7 +251,7 @@ std::optional<Tag> stage_effect(const CommandEffect& effect, const server::Wire&
             if (!effects.send(std::move(message))) return {};
         }
         return play_reply(effect, wire.protocol(), players.size(), delivered,
-                          display_player({last->key.hi, last->key.lo}, std::string(last->name), wire.protocol() == 772));
+                          player_label(effect.scores, {last->key.hi, last->key.lo}, std::string(last->name), wire.protocol() == 772));
     }
     if (effect.kind == CommandEffect::Kind::particle) {
         for (const auto* player : players) {

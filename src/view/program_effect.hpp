@@ -20,6 +20,7 @@ struct CommandEffect {
     std::int32_t count{};
     bool force{};
     std::int64_t seed{};
+    const gameplay::Scoreboard* scores{};
 };
 
 [[nodiscard]] std::optional<command_feedback::CommandError> parse_effect(
