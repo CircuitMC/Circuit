@@ -144,8 +144,10 @@ VillagePlan plan_visit(RuleContext& ctx, const contracts::PlayerVisit& c) {
         list.effects = actor->animal_effects();
         const auto weak = effects::id("weakness");
         const auto strong = effects::id("strength");
-        if (!weak || !strong || !std::erase_if(list.effects, [&](const auto& effect) { return effect.id == *weak; }))
-            return std::unexpected(ErrorCode::not_usable);
+        if (!weak || !strong) return std::unexpected(ErrorCode::not_usable);
+        // Showing the apple counts even without Weakness. Only starting
+        // the cure consumes it (progress/interaction_items).
+        if (!std::erase_if(list.effects, [&](const auto& effect) { return effect.id == *weak; })) return [] {};
         auto next = *actor;
         auto random = own_random(next);
         const int duration = 3600 + random.next_int(2401);

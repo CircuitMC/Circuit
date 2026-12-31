@@ -117,5 +117,14 @@ CIRCUIT_TEST("recorded interactions with a lead on a zombie or creeper differ be
     }
 }
 
+CIRCUIT_TEST("recorded interactions include offering a golden apple without weakness") {
+    for (auto game : games) {
+        Clicks clicks(game);
+        const SpawnResident zombie{.position = target, .no_ai = true, .no_gravity = true, .infected = true};
+        clicks.check("golden_apple on zombie_villager", "minecraft:zombie_villager", zombie,
+                     {items::golden_apple, 4}, PlayerVisit{visitor, {1}, 0});
+    }
+}
+
 } // namespace
 } // namespace circuit::test::species
