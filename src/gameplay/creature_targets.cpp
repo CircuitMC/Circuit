@@ -2,6 +2,7 @@
 #include "creature_targets.hpp"
 #include "attack_pace.hpp"
 #include "block_ray.hpp"
+#include "body_candidates.hpp"
 #include "cow_breeding.hpp"
 #include "enderman_attention.hpp"
 #include "ground_walk.hpp"
@@ -187,7 +188,8 @@ std::optional<Vec3> hunt(RuleContext& ctx, Entity& source, const HostileProfile&
         if (source.kind == EntityKind::spider ? spider_bright(ctx, source).value_or(true) || (source.id.value + source.tick_count) % 5 :
             !source.undead_family() || source.kind == EntityKind::zombified_piglin ||
             (source.skeleton_family() && (source.id.value + source.tick_count) % 5)) return {};
-        for (const auto id : entities_intersecting(ctx, entity_box(source).inflate(profile.follow, 8., profile.follow))) {
+        // Every species accepted by wanted uses the ordinary cell bounds.
+        for (const auto id : fixed_bodies_intersecting(ctx, entity_box(source).inflate(profile.follow, 8., profile.follow))) {
             const auto* other = ctx.peek_entity(id);
             if (!fit(other) || !wanted(source, *other)) continue;
             if (prey) {
