@@ -262,6 +262,7 @@ std::int32_t EntityView::blast_number(ConnId id, Target target) const {
 
 std::optional<EntityView::Removal> EntityView::retire(Target target, net::Outbox& out, std::optional<ConnId> deferred) {
     forget_projectile(target);
+    frames_.erase(target);
     if (const auto hit = embedded_.find(target); hit != embedded_.end()) {
         expiry_.erase({hit->second.due, target});
         embedded_.erase(hit);

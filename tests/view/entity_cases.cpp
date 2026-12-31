@@ -1694,18 +1694,26 @@ CIRCUIT_TEST("item display replacements reach existing viewers including the emp
     }
 }
 
+namespace {
+Entity map_frame() {
+    Entity frame(EntityKind::item_frame);
+    frame.id = first;
+    frame.uuid = saved;
+    auto& wall = frame.wall().object;
+    wall.cell = {2, 0, 1};
+    wall.face = Direction::south;
+    wall.item = {items::filled_map, 1};
+    frame.position = wall.center(false);
+    return frame;
+}
+} // namespace
+
 CIRCUIT_TEST("a tracked map frame follows its attachment site within a column") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
         AnimalView s(bundle);
-        auto& frame = s.scene.entities.emplace_back(EntityKind::item_frame);
-        frame.id = first;
-        frame.uuid = saved;
+        auto& frame = s.scene.entities.emplace_back(map_frame());
         auto& wall = frame.wall().object;
-        wall.cell = {2, 0, 1};
-        wall.face = Direction::south;
-        wall.item = {items::filled_map, 1};
-        frame.position = wall.center(false);
         s.view.announce(world, frame, s.c.out, false);
         const auto sites = [&] {
             std::vector<BlockPos> result;
@@ -1748,5 +1756,24 @@ CIRCUIT_TEST("stationary animal rotation updates the body and head without a mov
         s.both({rotation(10, 25)});
         turn(0, 0);
         s.both({rotation(0, 0), s.c.wire.head_rotation(3, 0)});
+    }
+}
+
+CIRCUIT_TEST("retiring a filled map frame releases its site before the target is reused") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        AnimalView s(bundle);
+        const auto frame = map_frame();
+        s.view.announce(world, frame, s.c.out, false);
+        int visits{};
+        const auto count = [&](auto, auto, auto, auto, const auto&) { ++visits; };
+        s.view.map_frames(count);
+        require(visits == 2, "both viewers see a map at this site");
+        require(!s.view.retire({world, first}, s.c.out, {}), "whole frame removed");
+        auto drop = item(first, 2.5);
+        drop.item().stack = frame.wall().object.item;
+        s.view.announce(world, drop, s.c.out, false);
+        s.view.map_frames(count);
+        require(visits == 2, "a later loose map cannot inherit the retired frame's site");
     }
 }
