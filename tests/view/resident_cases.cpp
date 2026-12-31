@@ -4,6 +4,7 @@
 #include "../../src/view/resident_summon.hpp"
 #include "../../src/view/village_label.hpp"
 #include "../support/engine_under_test.hpp"
+#include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/item_ids.hpp>
 #include <circuit/gameplay/merchant.hpp>
 #include <algorithm>
@@ -118,6 +119,65 @@ CIRCUIT_TEST("merchant offers use count-first output and item-first cost, signed
             return server::WireStack{h.item(s.item), s.count, s.damage, s.components};
         });
         require(bytes == expected, "cost predicates and stack payloads");
+    }
+}
+
+CIRCUIT_TEST("only the trade experiment sends the local master book to the librarian's customer") {
+    for (auto release : releases) {
+        const auto& bundle = **BundleRegistry::select_for_replay(release, portal_rules);
+        const auto* jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        for (bool trade : {false, true}) {
+            auto loaded = trade ? server::load_experimental_server_data(bundle, {jar, {}}, "trade_rebalance")
+                                : server::load_server_data(bundle, {jar, {}});
+            require(loaded && loaded->game, loaded ? "missing gameplay data" : loaded.error());
+            auto data = std::make_shared<server::ServerData>(std::move(*loaded));
+            Host h(release, portal_rules, nullptr, 0, false, data, false, 2, false, engine_under_test());
+            h.join();
+            const auto peer = h.network.connect(bundle.protocol);
+            h.network.admit({peer, {protocol::Uuid{2, 6}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+            h.network.receive(peer->id(), h.play("accept_teleportation").varint(1).take());
+            h.tick({SetDifficulty{2}});
+            h.tick();
+            h.selected({});
+            SpawnResident seller;
+            seller.no_ai = true;
+            seller.position = {.5, 0., 2.5};
+            seller.profile.data = {VillagerType::swamp, Profession::librarian, 5};
+            h.tick({seller});
+            const auto births = h.selected({h.packet("add_entity")});
+            require(births.size() == 1, "master librarian in view");
+            const auto number = protocol::open_packet(births.front()).value().fields.varint().value();
+            h.input(h.play("interact").varint(number).varint(0).varint(0).boolean(false).take());
+            h.tick();
+            std::size_t read{};
+            const auto list = h.packet("merchant_offers");
+            const auto packets = h.selected({list});
+            require(packets.size() == 1 && h.selected(peer->id(), read, {list}).empty(), "only the customer sees prices");
+            auto in = protocol::open_packet(packets.front()).value().fields;
+            const auto state = h.engine->dump();
+            const auto& offers = state.overworld().entities.at(0).resident().profile.offers;
+            require(in.varint() == 1 && in.varint() == static_cast<int>(offers.size()), "the whole shop");
+            bool book{};
+            for (const auto& offer : offers) {
+                require(in.varint() == h.item(offer.buy.item) && in.varint() == offer.buy.count && in.varint() == 0 &&
+                        in.varint() == offer.sell.count && in.varint() == h.item(offer.sell.item), "cost and result");
+                const auto patch = h.wire.components().read(in, data->components).value().rest;
+                require(patch == offer.sell.components && in.boolean() == !offer.second.empty(), "result and second input");
+                if (offer.sell.item == items::enchanted_book) {
+                    const auto& pool = data->game->trades.special[std::to_underlying(VillagerType::swamp)];
+                    const auto levels = h.wire.components().enchantments_of(patch, true);
+                    require(pool.size() == 1 && levels.size() == 1 && levels.front().first == pool.front().id &&
+                            levels.front().second == pool.front().level, "stored enchantment uses the synchronized pool");
+                    require(in.varint() == h.item(items::book) && in.varint() == 1 && in.varint() == 0, "one book");
+                    book = true;
+                }
+                require(in.boolean() == false && in.i32() == offer.uses && in.i32() == offer.max_uses && in.i32() == offer.xp &&
+                        in.i32() == 0 && in.f32() == offer.price_multiplier && in.i32() == offer.demand, "fresh quote");
+            }
+            require(book == trade && in.varint() == 5 && in.varint() == 0 && in.boolean() == true && in.boolean() == true &&
+                    !in.remaining(), "only the selected pack adds the local master book");
+        }
     }
 }
 

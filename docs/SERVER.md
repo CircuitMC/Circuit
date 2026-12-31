@@ -255,7 +255,7 @@ With `player-rules=v15` and local commands, players, functions and command block
 
 **Needs a recording.** On 1.21.8 as level 4, run `datapack create "demo" "Test pack"` on an empty world, then repeat it and try an invalid id. Capture the replies, result and success counts, directory tree and exact metadata bytes. List enabled and available packs before and after reload and restart. On both releases as level 3, run `debug function lab:outer` with a nested call, a failing command and an explicit return. Repeat with a function tag, a missing function and a macro. Capture the trace filename and contents, side effects, sender and operator messages and command results.
 
-On a v15 server with data packs, level 2 operators can use `/datapack list` with optional `enabled` or `available`. The external packs are the directories and archives supplied with `--data-pack`. Use distinct file names. For example, `/datapack disable "file/example.zip"` removes one and `/datapack enable "file/example.zip" after "file/base"` puts it after another. You can also use `before`, `first` or `last`. The verified base jar stays first. At least one pack must remain active.
+On a v15 server with data packs and no built-in experiment, level 2 operators can use `/datapack list` with optional `enabled` or `available`. The external packs are the directories and archives supplied with `--data-pack`. Use distinct file names. For example, `/datapack disable "file/example.zip"` removes one and `/datapack enable "file/example.zip" after "file/base"` puts it after another. You can also use `before`, `first` or `last`. The verified base jar stays first. At least one pack must remain active.
 
 Use `/reload` to read the selected packs again. Changes require saving enabled, a completed tick and unchanged [generation inputs](DATA_PACKS.md#what-the-generator-keeps). See [how a change is saved](DATA_PACKS.md#a-change-while-the-server-runs). These are direct player commands with Circuit status messages. They do not supply function results.
 
@@ -2060,7 +2060,13 @@ For either supported release, select one of `minecart_improvements`, `redstone_e
 
 Stop the server before exporting. When you restart or export a Circuit world, supply the same jar. Circuit restores the selection from the save. It refuses a different experiment, a change from a regular save to an experiment, or an import without a matching selection. Checking `--data-report` has no effect on the world.
 
-The selection controls the [data stack, feature flags, client registries and Anvil identity](DATA_PACKS.md#inspecting-a-built-in-experiment). Experimental gameplay is incomplete. In particular the minecart speed rule cannot be changed and experimental redstone behavior is unavailable. Use a copy of your world.
+The selection controls the [data stack, feature flags, client registries and Anvil identity](DATA_PACKS.md#inspecting-a-built-in-experiment). Worlds with a built-in experiment keep their original pack stack. Circuit disables `/datapack` and `/reload` in these worlds.
+
+- `minecart_improvements` changes cart placement and motion. Use `/gamerule minecartMaxSpeed` to read the speed limit or supply a value from 1 to 1,000 blocks per second to change it. The default is 8. In v15, viewers receive movement steps along the track.
+- `redstone_experiments` changes how dust propagates power and notifies nearby blocks. The recordings cover dust shapes, steps and quasi-connectivity. The order of random draws remains open.
+- In v15, `trade_rebalance` changes librarian books and armorer equipment by village type. On 1.21.4 it also changes cartographer maps and wandering trader stock. On 1.21.8 Circuit already uses the new map and stock tables in ordinary worlds. The [merchant tests](../tests/view/resident_cases.cpp) check the offers sent to the customer. Comparison with official rebalance prices and restocking is still open.
+
+Use a copy of your world. Experimental gameplay is incomplete on both releases.
 
 ## Trace fixtures
 

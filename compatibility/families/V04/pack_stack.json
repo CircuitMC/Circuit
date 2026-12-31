@@ -8,7 +8,7 @@
   "evidence": "none",
   "note": "Vanilla from the official jar, followed by directories and archives. Format overlays select one file per path. Filters hide earlier resources. Later packs override resources and merge or replace tags.",
   "deviations": [
-    "No runtime pack selection or /reload",
+    "Runtime selection and /reload are limited to v15 worlds without a built-in experiment. Only configured external files can be enabled or disabled.",
     "Filters accept a bounded ASCII subset of Java patterns including simple character classes and ranges. Nested classes, intersections, groups, alternatives, counted repetitions, lookarounds and backreferences are rejected.",
     "A verified server pack allows one built-in experiment. Other overlays cannot be combined with it. Selection and synchronization do not establish experimental gameplay."
   ],

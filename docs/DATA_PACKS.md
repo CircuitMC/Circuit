@@ -136,7 +136,7 @@ The internal C++ entry point `load_experimental_server_data` prepares a listener
 
 The listener offers `minecraft:core` followed by the experiment, both at the selected release. Only a response matching the complete list in order selects the shared definitions. Empty, partial and reversed selections receive full definitions. Both responses have the standard registry IDs. In the feature flags packet, `minecraft:redstone_experiments` comes before `minecraft:vanilla`. The other two experiments follow vanilla. Only `trade_rebalance` changes the synchronized tags, adding 14 enchantment tags with 28 members on each release.
 
-The server uses the same verified stack for the listener, ready-to-use data and saved identity. This covers configuration and login. Experimental simulation is incomplete. Enabling the feature flag does not change the simulation rules for minecarts or redstone.
+The server uses the same verified stack for the listener, gameplay data and saved identity. The listener checks all three gameplay flags against the prepared selection, even if an embedded host supplies replacement data with the same fingerprint. See [built-in experiments](SERVER.md#built-in-experiments) for the changes to minecarts, redstone dust and trade generation.
 
 ### Single-experiment Anvil metadata
 
@@ -144,7 +144,7 @@ The ordinary reader refuses an enabled built-in experiment, even when unsupporte
 
 The separate internal converter requires a matching, verified single-experiment server configuration. It checks the enabled pack order, disabled packs and enabled feature IDs against that selection. It reports the experiment name and the fingerprint of the local pack stack used for the conversion. The fingerprint comes from the selected jar. Anvil metadata itself does not authenticate a jar.
 
-For the minecart experiment, an absent speed rule or the explicit default is accepted. Both releases store the default `minecartMaxSpeed` as the string `"8"`. The converter writes that default and refuses an unsupported nondefault setting, including when block substitution is requested.
+For the minecart experiment, a missing `minecartMaxSpeed` means 8. Both releases store the default as the string `"8"`. The converter preserves values from 1 to 1,000 and rejects malformed or out-of-range values even when block substitution is requested.
 
 The server uses this converter for a selected experiment. A report alone cannot activate a server profile.
 
@@ -225,7 +225,7 @@ Some tags are inputs to generation. Examples include block tags for carvers, ore
 
 ### A change while the server runs
 
-In a v15 world, including `player-rules=survival`, a level 2 operator can use `/reload` to read the selected files again. A helper reads and compiles one selection at a time. Play continues on the installed data. Circuit checks the saved items, builds a replacement engine from the last completed tick and prepares the client updates before switching. A failed check leaves the previous definitions in use. A storage failure during checkpoint publication is fatal, as for other saves. Built-in experiments still require their original stack.
+In a v15 world without a built-in experiment, including `player-rules=survival`, a level 2 operator can use `/reload` to read the selected files again. A helper reads and compiles one selection at a time. Play continues on the installed data. Circuit checks the saved items, builds a replacement engine from the last completed tick and prepares the client updates before switching. A failed check leaves the previous definitions in use. A storage failure during checkpoint publication is fatal, as for other saves. Built-in experiments still require their original stack.
 
 The simulation keeps the same terrain across all three dimensions. A column finishes on the generation program it started with. Pending starts, their references, residents and queued block and fluid turns travel with the world state. A compact flat structure source is bound again to the new fingerprint. A restart resolves the saved selection before reconstructing omitted columns.
 
