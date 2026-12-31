@@ -7,6 +7,7 @@
 #include "../../support/check.hpp"
 #include "../../support/density_pack.hpp"
 #include "../../support/spatial_jigsaw.hpp"
+#include "../../support/structure_fixture.hpp"
 #include "../../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/codec.hpp>
@@ -2063,6 +2064,46 @@ CIRCUIT_TEST("structure prefix replay retains disabled overrides and rejects inv
         require(encoded.size() > prefix.size() && std::ranges::equal(prefix, std::span(encoded).first(prefix.size())) &&
                 !recovered.inputs.empty(), "old modes keep both their original bytes and a journal tail");
     }
+}
+
+void retained_work(bool structures) {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        test::jigsaw::spatial(pack, bundle);
+        auto c = app::parse_config(std::string("entity-namespace=") + ns +
+            "\nplayer-rules=v15\nlevel-type=lab:hollow\nlevel-seed=543209\ngame-rule.spawnChunkRadius=0\n"
+            "omit-pristine-columns=false\nlog-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
+        c.generate_structures = structures;
+        c.version = game;
+        c.world = tmp.path;
+        const auto data = app::load_world_data(c);
+        { World w(c, *data, World::Open::play); }
+        storage::PosixFilesystem fs;
+        constexpr ChunkPos pos{2, 1};
+        using namespace structure_fixture;
+        auto root = unfinished(bundle, pos);
+        root.set("structures", index(pos, false));
+        root.set("Status", Tag::string("minecraft:initialize_light"));
+        root.set("fluid_ticks", Tag::list(TagType::compound)).push(Tag::compound());
+        const auto original = PendingStructureColumn::read(bundle, level, pos, bytes(root)).value();
+        {
+            storage::WorldDirectory dir(fs, c.world, game, std::string(portal_rules), c.entity_namespace);
+            auto saved = dir.recover().value().value().checkpoint;
+            saved.state.level(level).pending_structures.emplace(pos, original);
+            dir.checkpoint_columns(std::move(saved)).value();
+        }
+        const auto manifest = fs.read_file(c.world / "manifest").value();
+        require(refuses_start([&] { World w(c, *data, World::Open::prepare); }), "cannot resume the saved tick");
+        World read(c, *data, World::Open::existing);
+        require(read.engine().dump().overworld().pending_structures.at(pos) == original &&
+                fs.read_file(c.world / "manifest").value() == manifest, "conversion still sees the original work");
+    }
+}
+
+CIRCUIT_TEST("live structure activation refuses retained queues before the first ticket") {
+    retained_work(true);
 }
 
 CIRCUIT_TEST("spatial structure origins cross saves and Anvil before their first live activation") {
