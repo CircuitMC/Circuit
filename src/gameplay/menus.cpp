@@ -1008,7 +1008,7 @@ void use_loom(RuleContext& ctx, PlayerInventory& inv) {
 // mode).
 // The recipe whose result a player takes from a crafting grid, stonecutter
 // or smithing table, for the server's recipe book (TraceKind::recipe_used).
-void record_recipe_used(RuleContext& ctx, const Menu& menu, PlayerInventory& inv) {
+void record_recipe_used(RuleContext& ctx, const Menu& menu, PlayerInventory& inv, bool shift) {
     const auto* data = ctx.data();
     if (!data) return;
     const auto record = [&](std::uint64_t kind, std::size_t index) {
@@ -1059,6 +1059,9 @@ void record_recipe_used(RuleContext& ctx, const Menu& menu, PlayerInventory& inv
             Criterion fact{"minecraft:recipe_crafted"};
             fact.id = r.special->id;
             for (const auto& part : stacks) if (!part.empty()) fact.ingredients.push_back(part);
+            // A shift-click reports each pot twice, even for a single
+            // set of sherds (progress/event_facts). It still crafts one.
+            if (shift && r.special->kind == recipes::Special::Kind::decorated_pot) ctx.credit(inv.player, fact);
             ctx.credit(inv.player, std::move(fact));
         }
     }
@@ -1094,7 +1097,7 @@ void click_result(RuleContext& ctx, Menu& menu, const contracts::ContainerClick&
             const auto made = made_now();
             statistics::item(ctx, inv, statistics::crafted, made.item, made.count);
         }
-        record_recipe_used(ctx, menu, inv);
+        record_recipe_used(ctx, menu, inv, c.mode == 1);
         if (menu.smith()) {
             use_smith(ctx, inv);
             report(Cue::smith);

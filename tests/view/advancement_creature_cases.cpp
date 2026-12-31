@@ -197,6 +197,35 @@ CIRCUIT_TEST("a captain is told by the exact banner on its head") {
     });
 }
 
+CIRCUIT_TEST("recorded pots fire twice per shift-clicked result and once on the cursor") {
+    each([](Play& p) {
+        p.t.run("setblock 0 0 2 crafting_table");
+        p.t.use(0, 0, 2);
+        constexpr BlockPos table{0, 0, 2};
+        constexpr std::array parts{"angler_pottery_sherd", "archer_pottery_sherd", "arms_up_pottery_sherd", "blade_pottery_sherd"};
+        const auto click = [&](std::int16_t slot, std::uint8_t mode = 0) {
+            p.t.h->tick({contracts::ContainerClick{player, table, slot, 0, mode, false, {}, {}}});
+        };
+        for (const auto sets : {1, 2, 3, 0}) {
+            const auto count = static_cast<std::uint8_t>(sets ? sets : 1);
+            for (std::size_t i = 0; i < parts.size(); ++i) {
+                const auto item = items::by_name("minecraft:" + std::string(parts[i])).value();
+                p.t.h->tick({SetPlayerSlot{player, static_cast<std::uint8_t>(hotbar_first + i), {item, count}}});
+                click(static_cast<std::int16_t>(37 + i));
+                click(static_cast<std::int16_t>(2 + 2 * i));
+            }
+            click(0, sets ? 1 : 0);
+            int credits = 0;
+            for (const auto& fact : p.t.h->engine->criteria()) if (fact.trigger == "minecraft:recipe_crafted") {
+                require(fact.player == player && fact.id == "minecraft:decorated_pot" && fact.ingredients.size() == 4,
+                        "the same player, recipe and four ingredients");
+                ++credits;
+            }
+            require(credits == (sets ? 2 * sets : 1), std::format("craft events for {} pots", count));
+        }
+    });
+}
+
 CIRCUIT_TEST("a pot tells the four sherds it was made of") {
     each([](Play& p) {
         const auto make = [&](std::string_view first) {
