@@ -357,10 +357,16 @@ bool dispense(RuleContext& ctx, BlockPos cell, EntityId id) {
     return true;
 }
 
-void release(RuleContext& ctx, PlayerKey key, Vec3 pos) {
-    const auto group = attached(ctx, pos, uuid(key));
-    cut(ctx, group);
-    if (!group.empty()) sound(ctx, TraceKind::lead_snap, pos);
+Plan release_for_boost(RuleContext& ctx, PlayerKey key, Vec3 pos) {
+    if (!modern(ctx)) return [] {};
+    auto group = attached(ctx, pos, uuid(key));
+    if (group.empty()) return [] {};
+    // The rocket takes the first id before the leads drop.
+    if (!drops_fit(ctx, group.size() + 1)) return reject();
+    return [&ctx, group = std::move(group), pos] {
+        cut(ctx, group);
+        sound(ctx, TraceKind::lead_snap, pos);
+    };
 }
 
 void lose(RuleContext& ctx, EntityId id, bool drop) {

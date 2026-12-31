@@ -115,7 +115,9 @@ contracts::Result<std::function<void()>> plan_boost(RuleContext& ctx, const cont
     const auto stack = inv->slots[c.slot];
     const auto stars = rocket_payload(ctx, stack);
     if (!stars) return std::unexpected(ErrorCode::not_usable);
-    return [&ctx, c, at = a.position, stack, stars = *stars, consume = a.game_mode != 1] {
+    auto release = leads::release_for_boost(ctx, c.player, a.position);
+    if (!release) return std::unexpected(release.error());
+    return [&ctx, c, at = a.position, stack, stars = *stars, consume = a.game_mode != 1, release = std::move(*release)] {
         LevelRandom random(std::bit_cast<std::int64_t>(c.stream));
         const Vec3 start{jitter(random, .002297), .05, jitter(random, .002297)};
         auto entity = make_rocket(c.player, at, start, false, stack, stars, random);
@@ -127,7 +129,7 @@ contracts::Result<std::function<void()>> plan_boost(RuleContext& ctx, const cont
             if (!--hand.count) hand = {};
             record_slot(ctx, player, c.slot);
         }
-        if (ctx.bundle().protocol == 772) leads::release(ctx, c.player, at);
+        release();
     };
 }
 
