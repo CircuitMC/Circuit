@@ -288,6 +288,68 @@ CIRCUIT_TEST("large stacks that are asked for again and again are sent at a stea
     }
 }
 
+CIRCUIT_TEST("entities with large items appear at a steady rate and others at once") {
+    for (auto version : releases) {
+        Host h(version, portal_rules, nullptr, 1);
+        h.join();
+        h.tick();
+        const auto drop = [&](int i, ComponentPatch patch) -> CommandBody {
+            return SpawnItem{{2. + i % 14, 1., 2. + i / 14}, {}, {items::stone, 1, 0, std::move(patch)}, 32767, 0};
+        };
+        const auto data = h.packet("set_entity_data"), birth = h.packet("add_entity");
+        struct Seen { std::size_t bytes{}, births{}; };
+        const auto seen = [&](net::ConnId id, std::size_t& read) {
+            Seen sum;
+            for (const auto& p : h.selected(id, read, {data, birth})) {
+                if (protocol::open_packet(p)->id == birth) ++sum.births;
+                else sum.bytes += p.size();
+            }
+            return sum;
+        };
+        constexpr std::size_t large = 60'000, room = 4u << 20, refill = 64u << 10;
+        std::vector<CommandBody> heap;
+        for (int i = 0; i < 120; ++i) heap.push_back(drop(i, bulky(h.bundle.protocol, large, static_cast<std::uint64_t>(i) + 1)));
+        h.tick(std::move(heap));
+        auto sum = seen(h.id, h.read);
+        require(sum.births > 60 && sum.births < 120 && sum.bytes < 2 * room + refill,
+                std::format("{} births, {} bytes at once", sum.births, sum.bytes));
+        auto births = sum.births;
+        h.tick({drop(125, {})});
+        sum = seen(h.id, h.read);
+        require(sum.births >= 1 && sum.births <= 3 && sum.bytes < 4 * refill, "a plain item does not wait");
+        births += sum.births;
+        // A player who comes near has room of their own.
+        const auto peer = h.network.connect(h.bundle.protocol);
+        h.network.admit({peer, {protocol::Uuid{2, 6}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(peer->id(), h.play("accept_teleportation").varint(1).take());
+        std::size_t read{}, bytes{}, others{};
+        int turns = 0;
+        for (; turns < 80 && (births < 121 || others < 121); ++turns) {
+            h.tick();
+            births += seen(h.id, h.read).births;
+            const auto now = seen(peer->id(), read);
+            others += now.births;
+            bytes += now.bytes;
+            require(bytes < room + (static_cast<std::size_t>(turns) + 1) * refill + large + (64u << 10),
+                    std::format("{} bytes in {} turns", bytes, turns + 1));
+        }
+        require(births == 121 && others >= 121, std::format("each one appears: {} and {}", births, others));
+        require(h.sessions.find(h.id) && h.sessions.find(peer->id()), "both stay");
+    }
+}
+
+CIRCUIT_TEST("a frame or a display shows a stack with very large data as the plain item") {
+    for (auto version : releases) {
+        const Host h(version, portal_rules);
+        const auto patch = bulky(h.bundle.protocol, 900'000);
+        const server::WireStack stack{h.item(items::stone), 1, 0, patch};
+        require(h.wire.wall_metadata(5, {}, false, false, {}, {}, stack, {}).size() < 100, "a frame");
+        Exhibit shown;
+        shown.item = {items::stone, 1, 0, patch};
+        require(h.wire.exhibit_metadata(5, ExhibitType::item, shown, stack, 0).size() < 100, "a display");
+    }
+}
+
 CIRCUIT_TEST("reading the components of a used item again counts towards the limit of a turn") {
     for (auto version : releases) {
         Host h(version, portal_rules, nullptr, 0);
