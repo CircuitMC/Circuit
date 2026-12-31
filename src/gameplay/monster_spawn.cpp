@@ -346,7 +346,8 @@ void spawn_monsters(RuleContext& ctx, BlockPos spawn, std::int32_t sea_level, co
                                  weather.thunder_level * weather.rain_level > .9f);
     if (patrol_delay) patrol(ctx, *patrol_delay, players, ticking, seed);
     const auto darken = weather.thunder_level * weather.rain_level > .9f ? 10 : ctx.sky().darken;
-    if (siege) besiege(ctx, *siege, players, ticking, seed, darken);
+    if (siege && ctx.dimension() == contracts::DimensionId::overworld)
+        besiege(ctx, *siege, players, ticking, seed, darken);
     Census census(players, per_player);
     if (census.full()) return;
     constexpr auto edge = contracts::world_border;

@@ -357,6 +357,33 @@ CIRCUIT_TEST("monster spawning handles weathered grates, wooden covers and reces
                 monster_floor(registry_block("oak_slab", {{"type", "top"}}), release), "raised solid supports");
     }
 }
+CIRCUIT_TEST("monster passes in other dimensions leave the overworld siege clock alone") {
+    using circuit::gameplay::SiegeState;
+    struct Room final : circuit::test::rules::RuleStub {
+        using RuleStub::RuleStub;
+        using RuleStub::enter;
+        std::vector<Presence> presences() override { return {}; }
+        std::int32_t game_rule(std::string_view key) override { return key == "doMobSpawning"; }
+        std::uint8_t difficulty() override { return 2; }
+        Sky sky() override { return {18000, 11}; }
+        Tick now() const override { return 42; }
+    };
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Room room(**BundleRegistry::select_for_replay(game, portal_rules));
+        SiegeState siege{{32, 64, 0}, 19, 2, SiegeState::Stage::begun};
+        const auto pass = [&](DimensionId level) {
+            room.enter(level);
+            spawn_monsters(room, {0, 64, 0}, 63, {}, {{0, 0}}, 123, nullptr, nullptr, &siege);
+        };
+        pass(DimensionId::overworld);
+        require(siege.delay == 1, "one tick closer to the next zombie");
+        const auto saved = siege;
+        pass(DimensionId::the_nether);
+        pass(DimensionId::the_end);
+        require(siege == saved, "still one tick left in the overworld");
+    }
+}
+
 CIRCUIT_TEST("patrol scheduling pauses in disabled worlds and shares the section boundary convention") {
     struct Empty final : circuit::test::rules::RuleStub {
         using RuleStub::RuleStub;
