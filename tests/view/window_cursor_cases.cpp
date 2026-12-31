@@ -130,5 +130,25 @@ CIRCUIT_TEST("forced chest closure and historical projections retain explicit cu
         }
     }
 }
+
+CIRCUIT_TEST("chest close during movement returns the cursor only for the current window") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, player_rules, nullptr, 1, true);
+        open_chest(h);
+        carry(h);
+        h.move(.6);
+        close_menu(h, 2);
+        h.tick();
+        require(h.engine->player(player)->cursor.count == 9, "stale close ignored");
+        h.move(.7);
+        close_menu(h);
+        h.tick();
+        const auto inv = h.engine->player(player);
+        require(inv->cursor.empty() && inv->slots[36].count == 21, "return the cursor despite pending movement");
+        click(h, 0, 2, 36);
+        h.tick();
+        require(h.engine->player(player)->cursor.count == 21, "personal inventory accepts the next click");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar
