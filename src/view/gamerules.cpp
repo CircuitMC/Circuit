@@ -2,6 +2,8 @@
 #include "sessions.hpp"
 #include "../server/server_data.hpp"
 #include "command_feedback.hpp"
+#include <circuit/gameplay/work_limits.hpp>
+#include <algorithm>
 #include <charconv>
 #include <expected>
 
@@ -19,7 +21,8 @@ std::expected<std::int32_t, Tag> integer(std::string_view input, std::size_t& cu
     const auto [end, ec] = std::from_chars(number.data(), number.data() + number.size(), value);
     if (ec != std::errc{} || end != number.data() + number.size())
         return std::unexpected(translated("parsing.int.invalid", strings({number})));
-    const auto [low, high] = gameplay::game_rule_range(name);
+    const auto [low, maximum] = gameplay::game_rule_range(name);
+    const auto high = std::min(maximum, gameplay::rule_work_limit(name));
     if (value < low || value > high) {
         auto args = Tag::list(TagType::int_);
         args.push(Tag::int_(value < low ? low : high));

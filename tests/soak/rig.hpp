@@ -72,6 +72,12 @@ public:
     static constexpr std::size_t most_players = 3;
     static constexpr int floor = -60; // where feet stand
 
+    struct Directory {
+        std::filesystem::path path;
+        Directory();
+        ~Directory();
+    };
+
     Rig(const Script& script, Tally& tally);
     ~Rig();
     Rig(const Rig&) = delete;
@@ -103,12 +109,6 @@ private:
         std::unique_ptr<runtime::Engine> engine;
         std::uint64_t left{}; // ticks until it is replaced; 0: never
     };
-    struct Directory {
-        std::filesystem::path path;
-        Directory();
-        ~Directory();
-    };
-
     void add_oracle(const gameplay::WorldDump& state);
     void open();
     void close();

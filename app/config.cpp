@@ -2,6 +2,7 @@
 #include "config.hpp"
 #include "../src/server/density_preset.hpp"
 #include "../src/server/registries.hpp"
+#include <circuit/gameplay/work_limits.hpp>
 #include <circuit/auth/crypto.hpp>
 #include <circuit/auth/json.hpp>
 #include <circuit/gameplay/world_types.hpp>
@@ -492,9 +493,15 @@ const contracts::VersionBundle& Config::bundle() const {
         }
     } else if (!b.world.contains_y(floor_y) || !b.world.contains_y(floor_y + 2))
         throw std::invalid_argument("floor-y must leave room for spawn");
-    for (const auto& [name, value] : rules)
+    if (host_rules != gameplay::limited_updates(host_rules))
+        throw std::invalid_argument("max-chained-neighbor-updates must be between 0 and " +
+                                    std::to_string(contracts::HostRules::default_chain));
+    for (const auto& [name, value] : rules) {
+        if (const auto limit = gameplay::rule_work_limit(name); value > limit)
+            throw std::invalid_argument("Circuit limits game-rule." + name + " to " + std::to_string(limit));
         if (!gameplay::check_game_rule(b, {name, value}, builtin_pack == "minecart_improvements"))
             throw std::invalid_argument("invalid game-rule." + name);
+    }
     return b;
 }
 

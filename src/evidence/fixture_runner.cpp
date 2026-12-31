@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/work_limits.hpp>
 #include <circuit/evidence/content.hpp>
 #include <circuit/evidence/fixture_runner.hpp>
 #include <algorithm>
@@ -393,6 +394,8 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
                 return std::unexpected(report(Outcome::invalid, std::format("game rule {} needs true or false", name)));
             p.inputs[1].push_back({admission++, contracts::SetGameRule{name, value == "true" ? 1 : 0}});
         }
+    if (const auto limit = gameplay::rule_work_limit("randomTickSpeed"); speed > limit)
+        return std::unexpected(report(Outcome::invalid, std::format("Circuit limits randomTickSpeed to {}", limit)));
     if (speed != 0) p.inputs[2].push_back({admission++, contracts::SetGameRule{"randomTickSpeed", speed}});
     const auto fail_line = [](std::size_t line, const std::string& message) {
         return std::unexpected(report(Outcome::unsupported, std::format("line {}: {}", line, message)));
@@ -407,7 +410,11 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
                 if (auto read = options.commands(p.bundle, a.command); !read.empty()) bodies = std::move(read);
             if (!bodies) return fail_line(a.line, bodies.error());
             for (auto& body : *bodies) {
-                if (const auto* rule = contracts::get_if<contracts::SetGameRule>(&body); rule && rule->name == "spawnChunkRadius") {
+                const auto* rule = contracts::get_if<contracts::SetGameRule>(&body);
+                if (rule && rule->value > gameplay::rule_work_limit(rule->name))
+                    return std::unexpected(report(Outcome::invalid, std::format("line {}: Circuit limits {} to {}", a.line,
+                                                                                rule->name, gameplay::rule_work_limit(rule->name))));
+                if (rule && rule->name == "spawnChunkRadius") {
                     if (!has_spawn) return fail_line(a.line, "declare the initial spawnChunkRadius in the header");
                     if (!gameplay::check_game_rule(p.bundle, *rule))
                         return std::unexpected(report(Outcome::invalid, std::format("line {}: spawnChunkRadius must be in 0-32", a.line)));

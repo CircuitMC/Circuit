@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/work_limits.hpp>
 #include <circuit/gameplay/entity_host.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <set>
@@ -258,7 +259,8 @@ void StrictWorld::restore(const WorldDump& state, const std::atomic<bool>* inter
         identities.emplace(state);
         header.entity_namespace = identities->world_namespace();
     } else if (state.has_entity_identity()) invalid("persistent entity identities require newer rules");
-    for (const auto& [key, value] : state.game_rules)
+    header.game_rules = gameplay::limited_game_rules(bundle(), state.game_rules);
+    for (const auto& [key, value] : header.game_rules)
         if (!gameplay::check_game_rule(bundle(), {key, value}, packs && packs->minecart_improvements)) invalid("game rule");
     if (state.day_time < 0 || state.difficulty > contracts::max_difficulty || !gameplay::valid_weather(state.weather))
         invalid("world settings");
@@ -284,7 +286,6 @@ void StrictWorld::restore(const WorldDump& state, const std::atomic<bool>* inter
         scoreboard = std::move(*scores);
         header.scores = state.scores;
     }
-    header.game_rules = state.game_rules;
     header.day_time = state.day_time;
     header.difficulty = state.difficulty;
     if (state.command_blocks && !extended_players) invalid("command block setting");
@@ -292,7 +293,7 @@ void StrictWorld::restore(const WorldDump& state, const std::atomic<bool>* inter
     header.command_blocks = state.command_blocks;
     header.forced_modes = state.forced_modes;
     if (!state.host_rules.valid() || (state.host_rules != contracts::HostRules{} && !extended_players)) invalid("server rules");
-    header.host_rules = state.host_rules;
+    header.host_rules = gameplay::limited_updates(state.host_rules);
     if (state.world_spawn && (!extended_players || !state.world_spawn->valid())) invalid("overworld spawn");
     header.world_spawn = state.world_spawn;
     if (state.border != contracts::WorldBorder{} && (!extended_players || !state.border.valid())) invalid("world border");

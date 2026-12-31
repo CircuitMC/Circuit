@@ -770,6 +770,10 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
             script.cut = true;
             if (!from.script) return exhausted(0);
         }
+        if (planned.error().contains("Circuit limits ")) {
+            report(Tag::string(planned.error()));
+            return finish(0);
+        }
         (void)menu();
         std::optional<CommandError> why;
         if (!codecs.roots.contains(words.front())) why = CommandError{translated("command.unknown.command"), 0};

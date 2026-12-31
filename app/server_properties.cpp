@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "server_properties.hpp"
 #include "../src/server/density_preset.hpp"
+#include <circuit/gameplay/work_limits.hpp>
 #include <circuit/auth/crypto.hpp>
 #include <circuit/auth/json.hpp>
 #include <algorithm>
@@ -107,6 +108,11 @@ Config PropertiesFile::config() {
     c.host_rules = {.hardcore = v.flag("hardcore"), .pvp = v.flag("pvp"), .nether = v.flag("allow-nether"),
                     .size = static_cast<std::int32_t>(v.number("max-world-size")),
                     .chain = static_cast<std::int32_t>(v.number("max-chained-neighbor-updates"))};
+    if (const auto used = gameplay::limited_updates(c.host_rules); used != c.host_rules) {
+        notes_.push_back(std::format("max-chained-neighbor-updates={} is outside the supported range, using {}",
+                                     c.host_rules.chain, used.chain));
+        c.host_rules = used;
+    }
     c.enforce_whitelist = v.flag("enforce-whitelist");
     c.whitelist = v.flag("white-list");
     c.idle_minutes = small("player-idle-timeout", 0, INT32_MAX);

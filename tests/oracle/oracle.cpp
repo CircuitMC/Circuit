@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include <circuit/gameplay/work_limits.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <set>
 #include "../../src/gameplay/generated_column.hpp"
@@ -811,7 +812,8 @@ void Oracle::restore(const WorldDump& state) {
     time_ = state.time;
     next_entity_id_ = state.next_entity_id;
     started_ = state.started;
-    for (const auto& [name, value] : state.game_rules)
+    game_rules_ = gameplay::limited_game_rules(bundle_, state.game_rules);
+    for (const auto& [name, value] : game_rules_)
         if (!check_game_rule(bundle_, {name, value}, data_ && data_->minecart_improvements)) bad("game rule");
     if (!state.command_storage.empty()) {
         if (bundle_.rules->id != contracts::portal_rules) bad("inactive command storage");
@@ -829,7 +831,6 @@ void Oracle::restore(const WorldDump& state) {
         if (!restored) bad("scoreboard");
         scoreboard_ = std::move(*restored);
     }
-    game_rules_ = state.game_rules;
     if (state.day_time < 0) bad("day time");
     day_time_ = state.day_time;
     if (state.difficulty > contracts::max_difficulty) bad("difficulty");
@@ -839,7 +840,7 @@ void Oracle::restore(const WorldDump& state) {
     if (state.forced_modes && !state.command_blocks) bad("forced command modes");
     forced_modes_ = state.forced_modes;
     if (!state.host_rules.valid() || (state.host_rules != contracts::HostRules{} && !extended_players)) bad("server rules");
-    host_rules_ = state.host_rules;
+    host_rules_ = gameplay::limited_updates(state.host_rules);
     if (state.world_spawn && (!extended_players || !state.world_spawn->valid())) bad("overworld spawn");
     world_spawn_ = state.world_spawn;
     if (state.border != contracts::WorldBorder{} && (!extended_players || !state.border.valid())) bad("world border");
@@ -1356,7 +1357,7 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
             command_blocks_ = setting->enabled;
             forced_modes_ = setting->force_modes;
         } else if (const auto* host = contracts::get_if<contracts::SetHostRules>(&c.body)) {
-            host_rules_ = host->rules;
+            host_rules_ = gameplay::limited_updates(host->rules);
             if (host->rules.hardcore) difficulty_ = contracts::max_difficulty;
         } else if (const auto* set = contracts::get_if<contracts::SetDifficulty>(&c.body)) {
             if (set->difficulty > contracts::max_difficulty) ticket_result = std::unexpected(contracts::ErrorCode::invalid_argument);

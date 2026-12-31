@@ -11,6 +11,7 @@
 #include "../src/server/biome_zoom.hpp"
 #include "../src/server/flat_tree.hpp"
 #include "../src/server/density_preset.hpp"
+#include <circuit/gameplay/work_limits.hpp>
 #include <circuit/gameplay/structure_window.hpp>
 #include "../src/server/structure_program.hpp"
 #include "../src/server/wire.hpp"
@@ -962,6 +963,24 @@ std::int64_t World::hashed_seed() const {
 
 void World::restore(storage::Recovery& recovery, bool play) {
     for (const auto& note : recovery.notes) std::cerr << "world recovery: " << note << '\n';
+    // The engines cap old checkpoints and reject oversized rule writes
+    // during replay. Leave the journal and its admission numbers intact.
+    const auto& saved = recovery.checkpoint.state;
+    for (const auto& [name, value] : saved.game_rules)
+        if (const auto limit = gameplay::rule_work_limit(name); value > limit)
+            std::cerr << std::format("world recovery: limiting {} from {} to {}\n", name, value, limit);
+    const auto updates = [](const HostRules& rules) {
+        if (const auto used = gameplay::limited_updates(rules); used != rules)
+            std::cerr << std::format("world recovery: using max-chained-neighbor-updates={} for {}\n", used.chain, rules.chain);
+    };
+    updates(saved.host_rules);
+    for (const auto& input : recovery.inputs)
+        for (const auto& cmd : input.commands) {
+            if (const auto* rule = contracts::get_if<SetGameRule>(&cmd.body); rule && rule->value > gameplay::rule_work_limit(rule->name))
+                std::cerr << std::format("world recovery: ignoring {} {} at tick {} (Circuit limit {})\n",
+                                         rule->name, rule->value, input.tick, gameplay::rule_work_limit(rule->name));
+            if (const auto* host = contracts::get_if<SetHostRules>(&cmd.body)) updates(host->rules);
+        }
     config_.seed = recovery.checkpoint.seed;
     extras_ = std::move(recovery.checkpoint.extras);
     // A world is made hardcore or not. The setting counts for a new one.
