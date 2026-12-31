@@ -2,7 +2,6 @@
 version java-1.21.8
 seed 1
 every 1
-expect encode: invalid saved player pearl
 Bob join
 wait 1
 Bob op summon mule 10.5 -60 6.5 {}

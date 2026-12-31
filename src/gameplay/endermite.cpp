@@ -49,7 +49,7 @@ void advance_magic(RuleContext& ctx, Entity& e) {
                         note_hostile_hit(m.activity, 1);
                         if (!prior) begin_endermite_hurt(m);
                         const auto source = it->id == 19 ? contracts::animal_arrow_event::wither : 0U;
-                        arrow_sound_origin(ctx, e, e.position, !after, prior != 0, source | resistance_flag(e));
+                        arrow_sound_origin(ctx, e, e.position, {1.f, before, after, prior != 0}, source);
                         ctx.record(TraceKind::animal_magic_hurt, contracts::block_of(e.position), e.id.value,
                                    contracts::encode_animal_health(after), contracts::encode_animal_health(before));
                         if (!after && !catalysts::absorb(ctx, e.position, 3) && drop) award_experience(ctx, e.position, 3);
@@ -154,7 +154,7 @@ bool hit_endermite(RuleContext& ctx, const Entity& target, const Entity& project
     assign_attacker(active, body.animal_attacker());
     active.velocity = body.velocity;
     active.own_random = body.own_random;
-    arrow_sound_origin(ctx, body, body.position, !m.health, guarded, amount > 0 ? resistance_flag(body) : 0U, &projectile);
+    arrow_sound_origin(ctx, body, body.position, {amount, before, m.health, guarded}, 0, &projectile);
     const bool splash = magic_impact(projectile);
     const bool pierced = projectile.kind == EntityKind::arrow && projectile.arrow().shot && projectile.arrow().shot->piercing();
     record_mob_or_projectile(ctx, body, projectile, impact, owner, pierced, blast);

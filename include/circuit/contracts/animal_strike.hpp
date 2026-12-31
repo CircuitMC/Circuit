@@ -103,7 +103,9 @@ melee_pair(const TraceRecord& result, const TraceRecord& sound, TraceKind kind) 
         ((parsed.flags & strike::mob_smash) && (parsed.flags & (strike::sweep | strike::secondary))) ||
         bool(parsed.flags & strike::killed) != (parsed.after == 0) ||
         ((parsed.flags & strike::resisted) && (parsed.after != parsed.before || parsed.flags >> 32)) ||
-        bool(parsed.flags & strike::hit) != (parsed.after < parsed.before || (parsed.flags & strike::resisted)) ||
+        // A contact that hit may cost no health: a shell, armor or an effect
+        // took it, or too little was left of it. Only the reverse is wrong.
+        (!(parsed.flags & strike::hit) && (parsed.after < parsed.before || (parsed.flags & strike::resisted))) ||
         (!(parsed.flags & strike::hit) && ((parsed.flags & (strike::fresh | strike::knockback)) || parsed.flags >> 32)))
         return std::nullopt;
     return parsed;

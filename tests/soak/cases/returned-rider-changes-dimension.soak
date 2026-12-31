@@ -2,7 +2,6 @@
 version java-1.21.8
 seed 1
 every 1
-expect restore: strict: invalid state: boat passengers
 Bob join
 wait 1
 Bob op summon mule 10.5 -60 6.5 {}

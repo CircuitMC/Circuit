@@ -1,0 +1,16 @@
+# An axolotl fights guardians: their beam, their spikes and their bite of a fish.
+version java-1.21.8
+seed 17
+every 20
+Alice join
+wait 2
+Alice op gamerule doMobSpawning false
+Alice op gamemode creative Alice
+Alice op time set midnight
+Alice op tp Alice 8.5 -60 8.5
+Alice op fill 0 -60 0 14 -56 14 water
+Alice op summon axolotl 4.5 -59 9.5 {}
+Alice op summon elder_guardian 9.5 -58 7.5 {}
+Alice op summon cod 5.5 -59 5.5
+Alice op summon guardian 2.5 -58 3.5
+wait 160

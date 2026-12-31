@@ -265,7 +265,7 @@ enum class TraceKind : std::uint16_t {
     iron_golem_projectile_hurt = 163,
     // After an animal_arrow_sound, before the matching life change.
     // Both the actor and the victim are live ids in this dimension.
-    mob_melee_source = 169, // a = attacker, b = victim, c = 1 only for paired 212
+    mob_melee_source = 169, // a = attacker, b = victim, c = mob_contact
     iron_golem_repair = 170, // positioned cue, a = golem, b/c = position and pitch
     silverfish_smoke = 171, // a = silverfish, b = 0 after release or 1 before hiding, c = 0
     iron_golem_built = 172, // a = assembled golem, b/c = placing player or zero
@@ -949,6 +949,15 @@ enum class TraceKind : std::uint16_t {
     armor_shear = 725,
 };
 
+// How the attacker of a mob_melee_source reached its victim. The root of
+// the records is the attacker, but for the spikes of a guardian: they hurt
+// whoever bites it, in the turn of the biter.
+namespace mob_contact {
+inline constexpr std::uint64_t blow = 0;
+inline constexpr std::uint64_t sonic = 1; // paired with a warden_sonic
+inline constexpr std::uint64_t beam = 2;  // the magic of a guardian, an animal_magic_hurt
+} // namespace mob_contact
+
 // In the low word of animal_arrow_sound.c only a magic or environment
 // event can carry a cause. Magic with both source bits clear means poison.
 namespace animal_arrow_event {
@@ -1092,7 +1101,7 @@ inline constexpr std::uint32_t variant_guard = zombie | drowned | zombified_pigl
     return variant_guard | (wither_skeleton ? skeleton_mask : 0U);
 }
 [[nodiscard]] constexpr bool valid_source(TraceKind next, std::uint64_t c) noexcept {
-    const bool vex = ground_species(c) == GroundSpecies::vex;
+    const auto victim = ground_species(c);
     if ((c & coded_guard) == coded_guard) {
         if (!coded_species(ground_species(c)) || (c & creeper)) return false;
         c &= ~std::uint64_t{coded_guard | coded_mask | coded_bank | 512U};
@@ -1147,7 +1156,16 @@ inline constexpr std::uint32_t variant_guard = zombie | drowned | zombified_pigl
                             creeper | creeper_silent | undead_silent;
     const auto cause = (static_cast<std::uint32_t>(c) & ~actors) >> 14;
     const auto source = c & (wither | instant_damage);
-    if (next == TraceKind::animal_environment_hurt) return !source && cause >= 1 && (cause <= 9 || (cause == 10 && vex) || cause == 12 || cause == 13);
+    if (next == TraceKind::animal_environment_hurt) {
+        using enum Environment;
+        const auto reason = static_cast<Environment>(cause);
+        if (source || reason < drown || reason > named) return false;
+        // Two causes belong to a turn of their own: a vex outlives its
+        // time, and an axolotl or a dolphin leaves the water.
+        if (reason == starve) return victim == GroundSpecies::vex;
+        if (reason == dry_out) return victim == GroundSpecies::axolotl || victim == GroundSpecies::dolphin;
+        return true;
+    }
     if (cause) return false;
     if (next == TraceKind::animal_magic_hurt) return source != (wither | instant_damage);
     return !source && (next == TraceKind::animal_arrow_burn || next == TraceKind::animal_lava_hurt ||
@@ -1625,6 +1643,33 @@ namespace wind_event {
 }
 } // namespace wind_event
 
+// The record with which a blow, a projectile or a blast wounds a victim
+// belongs to the kind of the victim alone. Any creature can be struck by
+// any other, so no pair of kinds is refused here.
+[[nodiscard]] constexpr bool contact_wound(std::uint64_t victim, TraceKind hurt) noexcept {
+    using enum TraceKind;
+    namespace cue = animal_arrow_event;
+    const auto species = cue::ground_species(victim);
+    if (slime_species(species)) return hurt == slime_projectile_hurt;
+    if (coded_species(species) || airborne_species(species) || resident_species(species) || species == GroundSpecies::breeze)
+        return strike::ground_species(hurt) == species;
+    if (species == GroundSpecies::warden) return hurt == warden_projectile_hurt;
+    if (species == GroundSpecies::enderman) return hurt == enderman_projectile_hurt;
+    if (species != GroundSpecies{})
+        return hurt == (species == GroundSpecies::iron_golem ? iron_golem_projectile_hurt : silverfish_projectile_hurt);
+    if (cue::is_spider(victim)) return hurt == spider_projectile_hurt;
+    if (cue::is_variant(victim)) return hurt == undead_variant_projectile_hurt;
+    if (victim & cue::zombie) return hurt == hostile_projectile_hurt;
+    if (victim & cue::fish_mask) return hurt == fish_projectile_hurt;
+    return hurt == (victim & 255 ? animal_arrow_hurt : endermite_projectile_hurt);
+}
+
+namespace mob_contact {
+[[nodiscard]] constexpr bool spikes(const TraceRecord& source) noexcept {
+    return source.c == blow && source.key.root == source.b;
+}
+} // namespace mob_contact
+
 // A non-player melee hit uses the same damage payload as a projectile.
 // Confirm both adjacent records before selecting a living attacker as the
 // direct source. The source carries neither a player key nor a projectile.
@@ -1632,9 +1677,10 @@ namespace wind_event {
                                               const TraceRecord& hurt,
                                               const TraceRecord* warden = nullptr) noexcept {
     using enum TraceKind;
-    if (source.c > 1 || (source.c && !warden)) return false;
+    if (source.c > mob_contact::beam || (source.c == mob_contact::sonic && !warden) ||
+        (source.c == mob_contact::beam && warden)) return false;
     if (warden) {
-        if (warden->kind != (source.c ? warden_sonic : warden_attack) ||
+        if (warden->kind != (source.c == mob_contact::sonic ? warden_sonic : warden_attack) ||
             warden->dimension != source.dimension || warden->a != source.a ||
             warden->b != source.b || warden->c || !sound.key.seq) return false;
         auto first = sound.key;
@@ -1642,8 +1688,8 @@ namespace wind_event {
         if (first != warden->key) return false;
     }
     if (sound.kind != animal_arrow_sound || source.kind != mob_melee_source ||
-        source.key.phase != Phase::entities || !source.a || source.a != source.key.root ||
-        !source.b || source.a == source.b || sound.a != source.b || hurt.a != source.b ||
+        source.key.phase != Phase::entities || !source.a || !source.b ||
+        (source.a != source.key.root && (warden || !mob_contact::spikes(source))) || source.a == source.b || sound.a != source.b || hurt.a != source.b ||
         sound.pos != source.pos || hurt.pos != source.pos || sound.dimension != source.dimension ||
         hurt.dimension != source.dimension || source.key.seq == UINT32_MAX || !source.key.seq ||
         !animal_arrow_event::valid_source(source.kind, sound.c)) return false;
@@ -1652,24 +1698,9 @@ namespace wind_event {
     --previous.seq;
     ++next.seq;
     if (sound.key != previous || hurt.key != next) return false;
-    namespace cue = animal_arrow_event;
-    const auto species = cue::ground_species(sound.c);
-    if (slime_species(species)) return hurt.kind == slime_projectile_hurt;
-    if (coded_species(species) || airborne_species(species) || resident_species(species) || species == GroundSpecies::breeze)
-        return strike::ground_species(hurt.kind) == species;
-    if (species == GroundSpecies::warden) return !warden && hurt.kind == warden_projectile_hurt;
-    if (species == GroundSpecies::enderman) return hurt.kind == enderman_projectile_hurt;
-    if (species != GroundSpecies{})
-        return hurt.kind == (species == GroundSpecies::iron_golem ? iron_golem_projectile_hurt : silverfish_projectile_hurt);
-    if (cue::is_spider(sound.c)) return hurt.kind == spider_projectile_hurt;
-    if (cue::is_variant(sound.c)) return hurt.kind == undead_variant_projectile_hurt;
-    if (sound.c & cue::zombie) return hurt.kind == hostile_projectile_hurt;
-    if (sound.c & cue::fish_mask) return warden && hurt.kind == fish_projectile_hurt;
-    switch (hurt.kind) {
-    case animal_arrow_hurt: return (sound.c & 255) != 0;
-    case endermite_projectile_hurt: return (sound.c & 255) == 0;
-    default: return false;
-    }
+    // One warden does not strike another.
+    if (warden && hurt.kind == warden_projectile_hurt) return false;
+    return source.c == mob_contact::beam ? hurt.kind == animal_magic_hurt : contact_wound(sound.c, hurt.kind);
 }
 
 // Feedback must belong to the same successful appearance. In particular,
@@ -1787,6 +1818,7 @@ inline std::uint64_t pack_stack(const ItemStack& s) noexcept {
          | (static_cast<std::uint64_t>(s.item) << 8) | s.count;
 }
 
+[[nodiscard]] std::string_view kind_name(TraceKind kind);
 std::string describe(const TraceRecord& record);
 
 // Index of the first record that differs, or nullopt if both are identical.

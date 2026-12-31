@@ -3,7 +3,6 @@
 version java-1.21.8
 seed 17
 every 1
-expect encode: invalid player motion or incompatible rules
 Alice join
 wait 2
 Alice op item replace entity Alice armor.chest with elytra

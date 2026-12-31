@@ -184,6 +184,7 @@ void Tally::add(const Tally& o) {
     merge(riders, o.riders);
     merge(blocks, o.blocks);
     merge(mismatches, o.mismatches);
+    merge(records, o.records);
     merge(spent, o.spent);
     ticks += o.ticks;
     checks += o.checks;
@@ -207,6 +208,7 @@ std::string Tally::text() const {
     list("windows", windows);
     list("kicks", kicks);
     list("command errors", replies);
+    list("records", records);
     list("microseconds", spent);
     for (const auto& [name, n] : mismatches) out += std::format("{} times {}\n", n, name);
     return out;
@@ -599,7 +601,8 @@ void Rig::normal_turn() {
         throw;
     }
     open_tick_ = false;
-    for (const auto& e : engine().events())
+    for (const auto& e : engine().events()) {
+        ++tally_.records[std::string(contracts::kind_name(e.kind))];
         if (e.kind == TraceKind::command_rejected) {
             const auto it = std::ranges::find(batch, e.a, &Command::admission);
             if (it != batch.end())
@@ -608,6 +611,7 @@ void Rig::normal_turn() {
                     if (loud_) std::cout << "    refused " << type_name(typeid(body)) << " a=" << e.a << " " << error_name(static_cast<ErrorCode>(e.b)) << '\n';
                 }, it->body);
         }
+    }
     follow(batch);
     guard("save", [&] { w.save_if_due(s.next_ticket(), s.forced_chunk_saves()); });
 }

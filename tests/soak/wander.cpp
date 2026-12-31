@@ -88,6 +88,8 @@ Wanderer::Wanderer(std::uint64_t seed) : random_(seed * 0x9E3779B97F4A7C15u + 1)
     for (int n = between(1, 5); n > 0; --n) cast_.push_back(pick(living_));
     if (chance(50)) cast_.emplace_back(any({"horse", "donkey", "llama", "camel", "pig", "strider", "skeleton_horse", "oak_boat", "minecart", "parrot",
                                             "wolf", "villager", "happy_ghast"}));
+    if (chance(35)) // they swim, dive and fly to where they want to be
+        for (int n = between(1, 3); n > 0; --n) cast_.emplace_back(any({"turtle", "frog", "axolotl", "drowned", "bee", "dolphin", "tadpole", "cod", "parrot", "allay"}));
     if (old_) std::erase(cast_, "happy_ghast");
     if (cast_.empty()) cast_.emplace_back("horse");
     focus_ = cast_.back();
@@ -310,6 +312,19 @@ void Wanderer::prologue() {
     if (chance(20)) op(std::format("weather {}", any({"rain", "thunder"})));
     if (chance(30)) op("gamerule randomTickSpeed 100");
     if (chance(30)) op(std::format("difficulty {}", any({"easy", "hard"})));
+    if (chance(25)) { // a deep basin with a way in
+        op("fill 2 -60 2 8 -56 8 glass hollow");
+        op("fill 3 -59 3 7 -56 7 water");
+        if (chance(60)) op("fill 9 -60 4 10 -57 5 oak_stairs[facing=west]");
+        if (chance(50)) op("fill 5 -59 4 5 -58 7 stone");
+    }
+    if (chance(25)) { // walls with a gate and a step
+        op("fill 9 -60 1 9 -60 13 oak_fence");
+        op(std::format("setblock 9 -60 {} oak_fence_gate[facing=east,open=true]", between(2, 12)));
+        op("fill 11 -60 1 11 -59 13 stone");
+        op(std::format("fill 11 -59 {0} 11 -59 {0} air", between(2, 12)));
+        if (chance(50)) op(std::format("setblock 10 -60 {} {}", between(2, 12), any({"cactus", "powder_snow", "honey_block", "lava", "white_carpet", "oak_slab"})));
+    }
     for (int n = between(0, 5); n > 0; --n) {
         const int x = between(1, 13), z = between(1, 13);
         op(device(x, z));

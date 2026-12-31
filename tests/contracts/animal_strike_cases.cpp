@@ -93,7 +93,7 @@ CIRCUIT_TEST("endermite melee uses its own tag and never admits a livestock spec
     rejects([](auto&, auto& y) { ++y.key.seq; });
 }
 
-CIRCUIT_TEST("animal effect profile accepts only marked living hits with no health loss") {
+CIRCUIT_TEST("animal effect profile reads living hits with no health loss") {
     static_assert(strike::resisted == 16384 && animal_arrow_event::resisted == 8192);
     const AnimalStrike hit{{2}, AnimalSpecies::cow, false, 10, 10, strike::hit | strike::fresh | strike::resisted,
                            {0.5, 0, 0.5}};
@@ -106,7 +106,9 @@ CIRCUIT_TEST("animal effect profile accepts only marked living hits with no heal
         mutate(entry);
         require(!animal_strike_data(entry, b), "inconsistent resisted contact");
     };
-    reject([](auto& e) { e.c ^= strike::resisted; });
+    auto unmarked = a;
+    unmarked.c ^= strike::resisted;
+    require(animal_strike_data(unmarked, b).has_value(), "something other than Resistance took the hit");
     reject([](auto& e) { e.c ^= strike::hit | strike::fresh; });
     reject([](auto& e) { e.c |= strike::killed; });
     reject([](auto& e) { e.c |= std::uint64_t{1} << 32; });
@@ -932,6 +934,90 @@ CIRCUIT_TEST("ground mob melee source binds both participants, cell, sequence an
         if (i == 12) wound.kind = TraceKind::iron_golem_projectile_hurt;
         if (i == 13) wound.kind = TraceKind::hostile_projectile_hurt;
         require(!mob_melee_group(voice, actor, wound), "no cross-record identity borrowing");
+    }
+}
+
+CIRCUIT_TEST("any creature is wounded by any cause, with and without damage") {
+    namespace cue = animal_arrow_event;
+    using enum TraceKind;
+    std::vector<std::uint32_t> victims{0, cue::zombie, cue::zombie | cue::drowned, cue::zombie | cue::zombified_piglin,
+        cue::zombie | cue::creeper, cue::variant_flags(false), cue::variant_flags(true),
+        cue::spider_flags(false, false), cue::spider_flags(true, false)};
+    for (auto i = static_cast<unsigned>(AnimalSpecies::chicken); i <= static_cast<unsigned>(AnimalSpecies::pig); ++i)
+        victims.push_back(i);
+    for (unsigned i = 1; i < 8; ++i) {
+        if (valid_fish_species(static_cast<FishSpecies>(i))) victims.push_back(cue::fish_flags(static_cast<FishSpecies>(i)));
+        if (skeleton_species_valid(static_cast<SkeletonSpecies>(i)))
+            victims.push_back(cue::zombie | cue::skeleton_flags(static_cast<SkeletonSpecies>(i)));
+    }
+    const auto first = victims.size();
+    for (unsigned i = 1; i <= static_cast<unsigned>(GroundSpecies::creaking); ++i) {
+        const auto species = static_cast<GroundSpecies>(i);
+        victims.push_back(slime_species(species) ? cue::slime_flags(species == GroundSpecies::magma_cube, false, false) :
+                                                   cue::ground_flags(species, false));
+        require(cue::ground_species(victims.back()) == species, "every ground species has a sound");
+    }
+    require(first == 9 + 4 + 4 + 3, "every other family");
+    for (const auto victim : victims) {
+        auto wound = command_applied;
+        for (unsigned k = 0; k < 1024; ++k) if (contact_wound(victim, static_cast<TraceKind>(k))) {
+            require(wound == command_applied, "one record for each kind");
+            wound = static_cast<TraceKind>(k);
+        }
+        require(wound != command_applied, "a kind that nothing can strike");
+        for (const auto taken : {0U, cue::resisted, 1024U}) {
+            const TraceRecord sound{{5, Phase::entities, 19, 7}, animal_arrow_sound, {}, 22, 0, victim | taken};
+            TraceRecord source{{5, Phase::entities, 19, 8}, mob_melee_source, {}, 19, 22, mob_contact::blow};
+            TraceRecord hit{{5, Phase::entities, 19, 9}, wound, {}, 22, 4, taken ? 4U : 8U};
+            const TraceRecord ward{{5, Phase::entities, 19, 6}, warden_attack, {}, 19, 22};
+            require(mob_melee_group(sound, source, hit), "a blow of any creature");
+            require(mob_melee_group(sound, source, hit, &ward) == (wound != warden_projectile_hurt), "a blow of a warden");
+            {
+                auto voice = sound, spine = source, prick = hit;
+                voice.key.root = spine.key.root = prick.key.root = 22;
+                require(mob_melee_group(voice, spine, prick) && mob_contact::spikes(spine) && !mob_contact::spikes(source),
+                        "the spikes of a guardian");
+                voice.key.root = spine.key.root = prick.key.root = 23;
+                require(!mob_melee_group(voice, spine, prick), "a blow in a foreign turn");
+            }
+            source.c = mob_contact::beam;
+            require(!mob_melee_group(sound, source, hit), "a beam is magic");
+            hit.kind = animal_magic_hurt;
+            require(mob_melee_group(sound, source, hit) && !mob_melee_group(sound, source, hit, &ward), "a guardian's beam");
+            source.c = mob_contact::blow;
+            require(!mob_melee_group(sound, source, hit), "a blow is not magic");
+            const auto species = cue::ground_species(victim);
+            for (auto cause = cue::Environment::drown; cause <= cue::Environment::named;
+                 cause = static_cast<cue::Environment>(static_cast<int>(cause) + 1))
+                require(cue::valid_source(animal_environment_hurt, victim | taken | cue::environment_flags(cause)) ==
+                        (cause == cue::Environment::starve ? species == GroundSpecies::vex :
+                         cause == cue::Environment::dry_out ? species == GroundSpecies::axolotl || species == GroundSpecies::dolphin :
+                         true), "what surrounds a creature");
+            for (const auto next : {animal_magic_hurt, animal_arrow_burn, animal_lava_hurt, player_arrow_source, piercing_arrow_source,
+                     skeleton_arrow_source, trident_damage_source, drowned_trident_source, snowball_mob_source, fireball_source,
+                     wind_source, llama_spit_hit, skull_source, bullet_source, fang_strike, player_splash_source, witch_splash_source,
+                     dragon_cloud_source, firework_damage_source, creeper_blast_source, wither_blast_source, crystal_blast_source,
+                     cart_blast_source, pufferfish_mob_source, mob_melee_source})
+                require(cue::valid_source(next, victim | taken), "a cause reaches every creature");
+        }
+    }
+    // A blow that a shell or armor takes whole.
+    for (const auto species : {GroundSpecies::armadillo, GroundSpecies::wolf, GroundSpecies::allay}) {
+        const auto kind = strike::equipment_hit(species);
+        AnimalStrike hit{{13}, {}, false, 8, 8, strike::hit | strike::fresh | strike::ground_flags(species, false), {.5, 0., .5}};
+        TraceRecord event{{3, Phase::commands, 1, 1}, kind, {}, 13, hit.health_bits(), hit.result_bits()};
+        const TraceRecord feet{{3, Phase::commands, 1, 2}, animal_strike_sound, {},
+                               double_bits(.5), double_bits(0.), double_bits(.5)};
+        require(ground_strike_data(event, feet) == hit, "a hit without damage");
+        hit.after = 7;
+        event.b = hit.health_bits();
+        event.c = hit.result_bits() & ~(strike::hit | strike::fresh);
+        require(!ground_strike_data(event, feet), "damage without a hit");
+        const auto life = encode_ground_health(species, 8);
+        if (species != GroundSpecies::allay)
+            require(read_hostile_fall_health(encode_ground_fall(species, 8, false), life) == 8.f &&
+                    !read_hostile_fall_health(encode_ground_fall(species, 8, false), encode_ground_health(species, 7)),
+                    "a fall without damage");
     }
 }
 

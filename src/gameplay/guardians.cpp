@@ -92,7 +92,7 @@ void turn(RuleContext& ctx, EntityId id) {
         fire(ctx, source, player, elder ? 8.f : 6.f, Harm::mob_attack);
     } else {
         const auto victim = target->actor;
-        expose_hostile_mob(ctx, victim, TraceKind::animal_magic_hurt, magic);
+        expose_hostile_mob(ctx, victim, TraceKind::animal_magic_hurt, magic, 0, &source);
         if (const auto* prey = ctx.peek_entity(victim); prey && prey->mob().health > 0.f)
             (void)marine::bite(ctx, source, *prey, elder ? 8.f : 6.f);
     }
