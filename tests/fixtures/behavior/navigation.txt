@@ -5524,7 +5524,7 @@ try steps/plateau_slab/7 turtle 800 far 5.4 yes yes
 try steps/plateau_snow5/7 turtle 800 far 5.4 yes yes
 try steps/plateau_soul_sand/7 turtle 800 far 5.4 yes yes
 try steps/slab_then_full/7 turtle 800 far 5.4 yes yes
-try steps/slab_then_full_slab/7 turtle 800 far 5.4 yes yes open:1.21.4 open:1.21.8
+try steps/slab_then_full_slab/7 turtle 800 far 5.4 yes yes
 try steps/stairs_up_down/7 turtle 800 far 5.4 yes yes open:1.21.4 open:1.21.8
 try steps/step_0000_snow1/7 turtle 800 far 5.4 yes yes
 try steps/step_0125_snow2/7 turtle 800 far 5.4 yes yes
