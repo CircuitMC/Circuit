@@ -132,8 +132,11 @@ void furnace_input_set(RuleContext& ctx, BlockPos pos, const ItemStack& before) 
 }
 
 void tick_furnace(RuleContext& ctx, BlockPos pos, BlockState s) {
+    const auto* current = ctx.peek_block_entity(pos);
+    if (!current || current->slots.size() < 3) return;
+    // A cold furnace can still cool down or start another batch.
+    if (!current->lit_time && !current->cook_time && (current->slots[0].empty() || current->slots[1].empty())) return;
     auto* be = ctx.block_entity(pos);
-    if (!be || be->slots.size() < 3) return;
     const bool was_lit = be->lit_time > 0;
     bool changed = false;
     if (was_lit) --be->lit_time;

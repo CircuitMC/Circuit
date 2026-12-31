@@ -74,6 +74,34 @@ CIRCUIT_TEST("closing a tick with one resting item costs the same in every size 
     }
 }
 
+CIRCUIT_TEST("closing a tick skips idle furnaces but follows cooling progress") {
+    for (auto version : versions) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        WorldDump initial;
+        initial.entity_namespace = circuit::entity::Uuid{4, 17};
+        initial.next_entity_id = 1;
+        Site site(bundle, &initial);
+        site.step({area(1, {}, 0), SetGameRule{"randomTickSpeed", 0}});
+        site.rest(4);
+        std::vector<CommandBody> setup;
+        const auto furnace = blocks::furnace(blocks::FurnaceKind::furnace, Direction::north);
+        for (int i = 0; i < 32; ++i) setup.push_back(place({i % 16, 0, i / 16}, furnace));
+        site.step(std::move(setup));
+        require(site.engine->changes().block_entities.size() == 32, "the furnaces were placed");
+        site.step();
+        require(site.engine->close_work() == CloseWork{}, "no dirty column for idle furnaces");
+
+        auto state = site.engine->dump();
+        auto& cooling = state.level(surface).block_entities.front().second;
+        cooling.cook_total = 200;
+        cooling.cook_time = 4;
+        Site restored(bundle, &state);
+        restored.step();
+        require(restored.engine->changes().block_entities.size() == 1 &&
+                restored.engine->dump().overworld().block_entities.front().second.cook_time == 2, "one furnace cools");
+    }
+}
+
 CIRCUIT_TEST("closing a tick ignores untouched maps, absent players and unloaded columns") {
     for (auto version : versions) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
