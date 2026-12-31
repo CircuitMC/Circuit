@@ -506,10 +506,11 @@ MapData* StrictWorld::map(std::int32_t id) {
     return maps.edit(id);
 }
 
-std::vector<std::int32_t> StrictWorld::map_ids() {
+std::vector<std::int32_t> StrictWorld::held_maps() {
     if (phase != Phase::commands) throw std::logic_error("strict: map enumeration outside commands");
     std::vector<std::int32_t> ids;
-    for (const auto& [id, data] : maps) ids.push_back(id);
+    for (const auto& [id, data] : maps)
+        if (!data.holders.empty()) ids.push_back(id);
     return ids;
 }
 

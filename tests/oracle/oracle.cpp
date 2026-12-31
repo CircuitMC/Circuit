@@ -473,10 +473,11 @@ public:
         const auto it = o_.maps_.find(id);
         return it == o_.maps_.end() ? nullptr : &it->second;
     }
-    std::vector<std::int32_t> map_ids() override {
+    std::vector<std::int32_t> held_maps() override {
         if (phase_ != Phase::commands) throw std::logic_error("oracle: maps outside the command phase");
         std::vector<std::int32_t> ids;
-        for (const auto& [id, m] : o_.maps_) ids.push_back(id);
+        for (const auto& [id, m] : o_.maps_)
+            if (!m.holders.empty()) ids.push_back(id);
         return ids;
     }
     std::int32_t player_pose(contracts::PlayerKey key) const override {

@@ -381,8 +381,7 @@ std::uint8_t StrictWorld::settled_darkness() const {
 
 WorldDump StrictWorld::headers() const {
     auto out = header;
-    out.tickets = tickets.list();
-    std::ranges::sort(out.tickets, {}, &gameplay::Ticket::id);
+    out.tickets = tickets.list(); // by id
     for (auto id : contracts::level_order) {
         const auto& src = level(id);
         if (src.store.empty() && src.players.empty() && !src.last_active && src.sequences.empty()) continue;

@@ -202,7 +202,7 @@ bool explore_map(RuleContext& ctx, MapData& map, contracts::PlayerKey player, co
 }
 
 void forget_map_holders(RuleContext& ctx) {
-    for (const auto id : ctx.map_ids()) {
+    for (const auto id : ctx.held_maps()) {
         const auto lost = [&](const MapHolder& h) {
             const auto* inv = ctx.peek_player(h.player);
             return !inv || !carries(ctx.data(), *inv, id);
@@ -221,8 +221,9 @@ void explore_held_maps(RuleContext& ctx) {
         for (const auto slot : {static_cast<std::size_t>(contracts::hotbar_first + presence.held), std::size_t{contracts::offhand_slot}}) {
             const auto id = held_map(ctx.data(), inv->slots[slot]);
             if (!id) continue;
-            auto* map = ctx.map(*id);
-            if (map && !map->locked && map->dimension == ctx.dimension()) explore_map(ctx, *map, presence.player, presence.position);
+            const auto* map = ctx.peek_map(*id);
+            if (map && !map->locked && map->dimension == ctx.dimension())
+                explore_map(ctx, *ctx.map(*id), presence.player, presence.position);
         }
     }
 }

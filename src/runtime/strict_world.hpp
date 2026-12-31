@@ -433,7 +433,7 @@ private:
     const MapData* peek_map(std::int32_t id) override;
     MapData* map(std::int32_t id) override;
     void track_frame(std::int32_t id, gameplay::MapFrame frame, bool remove) override;
-    std::vector<std::int32_t> map_ids() override;
+    std::vector<std::int32_t> held_maps() override;
     std::int32_t add_map(MapData data) override;
     std::int32_t last_map_id() override { return header.last_map_id; }
     std::vector<Presence> presences() override;
