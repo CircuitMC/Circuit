@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
 #include "../../app/console.hpp"
+#include "../../src/view/command_echo.hpp"
+#include "../../src/view/command_feedback.hpp"
 #include "../../src/view/command_help.hpp"
 #include "../../src/server/access.hpp"
 
@@ -73,9 +75,9 @@ struct Listed {
     std::shared_ptr<server::access::Book> book = std::make_shared<server::access::Book>();
     Host h;
     net::ConnId bob;
-    explicit Listed(const char* game, bool enforce = true)
+    explicit Listed(const char* game, bool enforce = true, std::shared_ptr<const view::CommandHelp> help = {})
         : h(game, contracts::portal_rules, nullptr, 0, false, {}, false, 3, false, runtime::server_engine_factory(),
-            std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, book, {},
+            std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, std::move(help), {}, book, {},
             [enforce](view::Sessions::Config& config) {
                 config.enforce_whitelist = enforce;
                 config.spawn_protection = 5;
@@ -93,6 +95,40 @@ struct Listed {
     }
     bool here(net::ConnId id) const { return h.sessions.find(id) != nullptr; }
 };
+
+CIRCUIT_TEST("operator clock changes and completed saves reach other operators but queries and save progress stay private") {
+    using namespace view::command_feedback;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        const auto menu = view::operator_menu(bundle, 1, true, true, {.administration = true, .operations = true});
+        Listed s(game, false, menu.help);
+        auto& h = s.h;
+        s.say("op Alice");
+        s.say("op Bob");
+        std::size_t read{};
+        const std::vector<int> chat{h.packet("system_chat")};
+        h.selected({});
+        h.selected(s.bob, read, {});
+        const auto author = display_player({1, 5}, "Alice", bundle.protocol == 772);
+        std::vector<Bytes> expected;
+        for (auto key : {"commands.tick.status.frozen", "commands.tick.status.running", "commands.tick.rate.success",
+                         "commands.save.disabled", "commands.save.enabled", "commands.save.success"}) {
+            const auto line = translated(key, std::string_view(key) == "commands.tick.rate.success" ? strings({"17.0"}) : Tag{});
+            h.sessions.control_feedback(h.id, line, h.out);
+            expected.push_back(h.wire.system_chat(view::operator_line(author, line)));
+        }
+        h.sessions.control_reply(h.id, translated("commands.tick.status.running"), h.out);
+        h.sessions.control_feedback(h.id, translated("commands.save.saving"), h.out);
+        h.out.flush();
+        require(h.selected(chat).size() == expected.size() + 2 && h.selected(s.bob, read, chat) == expected,
+                "one reply per change, attributed to the caller");
+        h.command("gamerule sendCommandFeedback false");
+        h.tick();
+        h.sessions.control_feedback(h.id, translated("commands.save.success"), h.out);
+        h.out.flush();
+        require(h.selected(chat).empty() && h.selected(s.bob, read, chat).empty(), "feedback disabled for both");
+    }
+}
 
 CIRCUIT_TEST("enforce-whitelist removes every unlisted player, operators too, on the recorded commands") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {

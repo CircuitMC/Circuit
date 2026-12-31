@@ -223,6 +223,9 @@ public:
     void apply_pack_request(net::Outbox& out, bool saving = true);
     [[nodiscard]] bool can_control(net::ConnId sender, std::string_view root) const;
     void control_reply(net::ConnId recipient, const protocol::nbt::Tag&, net::Outbox&) const;
+    // A change made by a player follows the same feedback rules as an
+    // immediate command, even when the reply waits for a checkpoint.
+    void control_feedback(net::ConnId sender, const protocol::nbt::Tag&, net::Outbox&) const;
     // The owner has committed the complete admitted group for the next
     // tick. Publish once with the last closed snapshot before another
     // group or advance. Keep all command verdicts for ordered().

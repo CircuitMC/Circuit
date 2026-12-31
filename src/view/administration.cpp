@@ -111,6 +111,11 @@ void Sessions::control_reply(net::ConnId recipient, const protocol::nbt::Tag& li
     if (players_.contains(recipient)) out.send(recipient, wire_.system_chat(line));
 }
 
+void Sessions::control_feedback(net::ConnId sender, const protocol::nbt::Tag& line, net::Outbox& out) const {
+    auto told = echo(sender, out);
+    control_reply(sender, line, told);
+}
+
 void Sessions::console_admin(std::string_view text, net::Outbox& out) {
     if (config_.console_reply) admin_command(nullptr, text, out);
 }

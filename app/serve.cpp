@@ -272,7 +272,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
         if (!world.poll_save()) return false;
         if (requested) {
             for (const auto id : saving_replies)
-                sessions.control_reply(id, view::command_feedback::translated("commands.save.success"), *out);
+                sessions.control_feedback(id, view::command_feedback::translated("commands.save.success"), *out);
             saving_replies.clear();
             std::cout << "Saved at tick " << *requested << std::endl;
             requested.reset();
@@ -394,12 +394,16 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
             requests.pop_front();
             const auto id = request.sender;
             if (!sessions.can_control(id, request.root)) continue;
+            const auto kind = request.command.kind;
             const auto line = [&](std::string key, Tag args = {}, bool error = false) {
                 auto reply = translated(std::move(key), std::move(args));
                 if (error) reply = red_line(std::move(reply));
-                sessions.control_reply(id, reply, *out);
+                // A query can name the same clock state as a change.
+                if (kind == ConsoleCommand::freeze || kind == ConsoleCommand::unfreeze || kind == ConsoleCommand::rate ||
+                    kind == ConsoleCommand::save || kind == ConsoleCommand::save_on || kind == ConsoleCommand::save_off)
+                    sessions.control_feedback(id, reply, *out);
+                else sessions.control_reply(id, reply, *out);
             };
-            const auto kind = request.command.kind;
             const bool before = saving;
             const bool frozen = control.frozen(), sprinting = control.sprinting();
             const bool stepping = frozen && control.remaining();
