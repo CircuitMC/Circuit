@@ -104,7 +104,7 @@ std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemS
 // A campfire keeps the components left after taking the food. Hives, sensors
 // and others with records of their own forget what these do not hold.
 void keep_components(BlockEntity* be, const contracts::ComponentPatch& patch) {
-    if (!be || be->kind != BlockType::other || !be->saved.empty()) return;
+    if (!be || !be->saved.empty()) return;
     if (be->bound_inventory() && !be->jukebox_ticks && !be->campfire) return;
     const auto state_type = patch.protocol() == 769 ? 63 : 67;
     std::vector<contracts::ComponentPatch::Added> added;

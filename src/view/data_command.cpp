@@ -295,6 +295,14 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
     if (box.gateway) return server::gateway_data(*box.gateway, wire.protocol(), pos);
     if (box.program) return server::command_block_data(*box.program, wire.protocol(), pos);
     if (box.editor) return server::editor_data(box.editor, wire.protocol(), pos);
+    const auto with_components = [&](Tag& root, std::uint16_t item) {
+        if (!modern && box.components.empty()) return true;
+        auto extra = server::item_components({item, 1, 0, box.components}, tables, wire.components(),
+                                             wire.component_context(), server::ItemComponentUse::inspection);
+        if (!extra) return false;
+        root.set("components", server::storage_order(*extra, false, false));
+        return true;
+    };
     if (box.kind == gameplay::BlockType::comparator) {
         auto root = Tag::compound();
         root.set("id", Tag::string("minecraft:comparator"));
@@ -302,7 +310,7 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
         root.set("y", Tag::int_(pos.y));
         root.set("z", Tag::int_(pos.z));
         root.set("OutputSignal", Tag::int_(box.signal));
-        if (modern) root.set("components", Tag::compound());
+        if (!with_components(root, gameplay::items::comparator)) return {};
         return root;
     }
     if (box.campfire) return campfire_data(box.slots, wire, &box, pos);
@@ -326,12 +334,7 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
         if (!box.valid_jukebox()) return {};
         auto root = Tag::compound();
         if (box.playing()) root.set("ticks_since_song_started", Tag::long_(*box.jukebox_ticks));
-        if (modern || !box.components.empty()) {
-            auto extra = server::item_components({gameplay::items::jukebox, 1, 0, box.components}, tables,
-                                                 wire.components(), wire.component_context(), server::ItemComponentUse::inspection);
-            if (!extra) return {};
-            root.set("components", server::storage_order(*extra, false, false));
-        }
+        if (!with_components(root, gameplay::items::jukebox)) return {};
         root.set("x", Tag::int_(pos.x));
         root.set("y", Tag::int_(pos.y));
         root.set("z", Tag::int_(pos.z));

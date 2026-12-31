@@ -2090,9 +2090,11 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         ctx.credit(c.player, {.trigger = "minecraft:placed_block", .at = target, .stack = held,
                               .block_state = ctx.block(target).raw()});
         if (box) detail::fill_container(ctx, target, *box);
-        // A beacon keeps its item's name (its components), which it drops with.
-        if (s.is(BlockType::beacon) && !held.components.empty())
-            if (auto* be = ctx.block_entity(target)) be->components = held.components;
+        else if (!held.components.empty() && has_block_entity(s.type())) {
+            if (detail::growth::live(ctx)) detail::keep_components(ctx.block_entity(target), held.components);
+            else if (s.is(BlockType::beacon))
+                if (auto* be = ctx.block_entity(target)) be->components = held.components;
+        }
         // A door's upper half follows its lower half.
         if (s.is(BlockType::door)) set_block(ctx, target.relative(Direction::up), s.with_level(static_cast<std::uint8_t>(s.level() | 1)));
         // A diode placed with its input on starts after one tick.

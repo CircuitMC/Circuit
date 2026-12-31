@@ -43,6 +43,52 @@ struct PlacementTrial {
     }
 };
 
+// Export just the placed block, without players or ticketed neighbors.
+std::filesystem::path save_block(const column_fixture::Directory& dir, const VersionBundle& bundle, const WorldDump& state,
+                                 const BlockEntity& box) {
+    WorldDump world;
+    world.entity_namespace = state.entity_namespace;
+    world.next_entity_id = 1;
+    auto& level = world.level(DimensionId::overworld);
+    level.chunks.push_back({.pos = {0, 0}});
+    level.blocks.emplace_back(target, state_at(state, target).raw());
+    level.next_block_entity_order = box.order + 1;
+    level.block_entities.emplace_back(target, box);
+    const auto path = dir.root / "saved";
+    const auto saved = server::anvil::export_world(world, bundle, path, {.expected_entity_namespace = world.entity_namespace});
+    require(saved.has_value(), saved ? "" : saved.error());
+    return path;
+}
+
+CIRCUIT_TEST("placed items keep names on lecterns, ender chests, comparators, daylight detectors and shelves") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        runtime::EngineOptions options;
+        options.data = server::load_server_data(bundle, {jar, {}}).value().game;
+        for (const auto kind : {items::lectern, items::ender_chest, items::comparator, items::daylight_detector, items::chiseled_bookshelf}) {
+            PlacementTrial trial(bundle, options);
+            auto stack = named(kind, 1, "Hoard", 0, bundle.protocol);
+            if (kind == items::lectern || kind == items::ender_chest) {
+                const std::vector<ItemStack> slots{{kind == items::lectern ? items::writable_book : items::diamond, 1}};
+                stack.components = options.data->with_container(stack.components, slots).value();
+            }
+            trial.step({SetPlayerSlot{builder, hotbar_first, stack}, put});
+            const auto state = trial.strict->dump();
+            const auto* box = block_entity_at(state, target);
+            require(box && box->components == stack.components && std::ranges::all_of(box->slots, &ItemStack::empty),
+                    "item components survive without filling a slot");
+            column_fixture::Directory dir;
+            const auto path = save_block(dir, bundle, state, *box);
+            const auto column = column_fixture::read(path);
+            const auto& row = column.find("block_entities")->items().at(0);
+            require(!row.find("CustomName") && row.find("components") && row.find("components")->find("minecraft:custom_name"),
+                    "the recorded name stays in components");
+        }
+    }
+}
+
 CIRCUIT_TEST("placed items keep a jukebox container separate from its record through Anvil") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
@@ -64,19 +110,9 @@ CIRCUIT_TEST("placed items keep a jukebox container separate from its record thr
         require(seen && !seen->find("RecordItem") && seen->find("components") &&
                 seen->find("components")->find("minecraft:container"), "inspect the unplayed disc");
 
-        WorldDump world;
-        world.entity_namespace = state.entity_namespace;
-        world.next_entity_id = 1;
-        auto& level = world.level(DimensionId::overworld);
-        level.chunks.push_back({.pos = {0, 0}});
-        level.blocks.emplace_back(target, state_at(state, target).raw());
-        level.next_block_entity_order = box->order + 1;
-        level.block_entities.emplace_back(target, *box);
         column_fixture::Directory dir;
-        const auto path = dir.root / "saved";
-        const auto saved = server::anvil::export_world(world, bundle, path, {.expected_entity_namespace = world.entity_namespace});
-        require(saved.has_value(), saved ? "" : saved.error());
-        const auto loaded = server::anvil::import_world(path, bundle, {.entity_namespace = world.entity_namespace, .read_flat_biome = true});
+        const auto path = save_block(dir, bundle, state, *box);
+        const auto loaded = server::anvil::import_world(path, bundle, {.entity_namespace = state.entity_namespace, .read_flat_biome = true});
         require(loaded && loaded->state.overworld().block_entities.at(0).second == *box, "typed jukebox and component round trip");
     }
 }

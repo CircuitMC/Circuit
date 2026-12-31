@@ -6468,7 +6468,12 @@ private:
         }
         std::optional<Tag> name;
         Tag components;
-        if (auto ok = content_.save(be.components, std::nullopt, components, &name); !ok) ++refused_[ok.error()];
+        // A shelf, lectern, ender chest, comparator or daylight detector
+        // keeps custom_name among its components (clicking_keepsakes).
+        const bool custom_name = (gameplay::is_container(be.kind) && be.kind != BlockType::chiseled_bookshelf) ||
+                                 be.kind == BlockType::beacon;
+        if (auto ok = content_.save(be.components, std::nullopt, components, custom_name ? &name : nullptr); !ok)
+            ++refused_[ok.error()];
         if (const auto* lock = components.find("minecraft:lock"); lock &&
             (be.kind == BlockType::chest || be.kind == BlockType::beacon) &&
             lock->keys().size() == 1 && child(*lock, "items", TagType::string)) {
