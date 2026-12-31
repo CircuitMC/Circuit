@@ -4,6 +4,13 @@
   "packages": [
     "MB1"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Target selection, goals and responses to signals vary by species.",
+  "sources": [
+    "src/gameplay/creature_targets.cpp",
+    "src/gameplay/warden_brain.cpp",
+    "src/gameplay/cat_goals.cpp",
+    "tests/sim/species_target_cases.cpp"
+  ]
 }

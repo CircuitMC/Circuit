@@ -5,7 +5,12 @@
     "EF8",
     "BL1"
   ],
-  "impl": "missing",
+  "impl": "partial",
   "evidence": "none",
-  "note": "Lightning is an entity: it follows the entity types of C3, then thunderstorms strike"
+  "note": "Thunderstorms and Channeling can trigger lightning. Strikes can affect rods, blocks and creatures.",
+  "sources": [
+    "src/gameplay/lightning.cpp",
+    "src/gameplay/storm.cpp",
+    "tests/view/lightning_cases.cpp"
+  ]
 }

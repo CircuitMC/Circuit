@@ -8,13 +8,17 @@
     "observation/server_status",
     "observation/player_listing"
   ],
-  "note": "The offline server negotiates compression and reports the number of admitted players. A shared snapshot supplies the count and player sample to each listener. Players who withhold consent appear anonymously. The hide-online-players option omits the sample and retains the count. Ping echoes the signed payload.",
+  "note": "Login supports online verification, encryption and compression as well as explicit offline mode. The login tests use a controlled verifier. The status observations cover player counts and samples.",
   "packages": [
     "NET1",
     "VIEW1"
   ],
+  "sources": [
+    "src/net/login.cpp",
+    "src/net/session.cpp",
+    "tests/net/login_cases.cpp"
+  ],
   "deviations": [
-    "The live server requires offline login. The network library's encrypted handoff and session verifier have separate tests.",
     "The sample comparison checks allowed identities, windows and refresh intervals. It does not establish a particular shuffle sequence or every optional status field."
   ]
 }

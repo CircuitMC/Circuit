@@ -6,10 +6,15 @@
   ],
   "impl": {
     "java-1.21.4": "not_applicable",
-    "java-1.21.8": "missing"
+    "java-1.21.8": "partial"
   },
   "evidence": "none",
   "absent_reason": {
     "java-1.21.4": "introduced in 1.21.6"
-  }
+  },
+  "note": "A harnessed happy ghast can carry players in 1.21.8.",
+  "sources": [
+    "src/gameplay/happy_ghast.cpp",
+    "src/gameplay/mount_ride.cpp"
+  ]
 }

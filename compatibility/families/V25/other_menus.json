@@ -5,6 +5,11 @@
     "MB2",
     "MB5"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Merchants expose offers and trade results. Mount inventories require separate checks.",
+  "sources": [
+    "src/gameplay/merchant.cpp",
+    "src/gameplay/village_trade.cpp"
+  ]
 }

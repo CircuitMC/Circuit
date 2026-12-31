@@ -14,9 +14,13 @@
     "machine/sensor_breaks",
     "machine/sensor_hears"
   ],
-  "deviations": [
-    "steps, landings and swimming of living creatures are not offered to sculk sensors; armor stands are the only living bodies compared",
-    "calibrated sensors and lightning rods have not been compared as machines"
+  "note": "Sculk sensors receive vibration events from supported blocks, items and creatures.",
+  "sources": [
+    "src/gameplay/sensor.cpp",
+    "src/gameplay/vibration.cpp",
+    "tests/sim/sensor_cases.cpp"
   ],
-  "note": "Daylight detectors, normal and inverted, set their output every 20 game ticks from the sky light in their cell, the time of day, rain and thunder; using one inverts it at once. Sculk sensors hear what blocks, machines, items, vehicles and falling bodies do, with the frequencies, delays and silences of both official servers"
+  "deviations": [
+    "calibrated sensors and lightning rods have not been compared as machines"
+  ]
 }

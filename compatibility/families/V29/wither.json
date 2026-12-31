@@ -4,6 +4,10 @@
   "packages": [
     "MB5"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "The Wither has spawn, target and attack behavior.",
+  "sources": [
+    "src/gameplay/wither.cpp"
+  ]
 }

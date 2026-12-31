@@ -4,6 +4,12 @@
   "packages": [
     "MB5"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Offers, prices and restocking depend on villager state. The restock group checks a subset.",
+  "sources": [
+    "src/gameplay/village_trade.cpp",
+    "src/gameplay/merchant.cpp",
+    "tests/view/settlement_cases.cpp"
+  ]
 }

@@ -4,6 +4,11 @@
   "packages": [
     "CD5"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Impulse, chain and repeating blocks track power, conditions and success.",
+  "sources": [
+    "src/gameplay/command_tick.cpp",
+    "tests/view/command_block_cases.cpp"
+  ]
 }

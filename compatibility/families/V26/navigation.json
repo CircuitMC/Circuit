@@ -4,6 +4,13 @@
   "packages": [
     "MB1"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Walking creatures choose routes around obstacles and through water. The navigation recordings distinguish stable answers from trials that vary.",
+  "sources": [
+    "src/gameplay/path_search.cpp",
+    "src/gameplay/path_cells.cpp",
+    "src/gameplay/ground_walk.cpp",
+    "tests/view/behavior_cases.cpp"
+  ]
 }

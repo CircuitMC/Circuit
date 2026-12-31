@@ -7,9 +7,9 @@
   ],
   "impl": "partial",
   "evidence": "documented",
-  "note": "The legacy stone floor and explicit, feature-free plains flat layers have separate save representations. Layers start at the overworld minimum Y. See docs/SERVER.md and docs/PERSISTENCE.md.",
-  "deviations": [
-    "Flat terrain is limited to supported default block states and a solid top with room for the player.",
-    "Other presets, structure generation, decoration and custom biome selection are not implemented."
+  "note": "The generator reads density presets as well as explicit flat settings. Supported settings depend on the selected data pack.",
+  "sources": [
+    "src/server/density_preset.cpp",
+    "tests/view/density_preset_cases.cpp"
   ]
 }

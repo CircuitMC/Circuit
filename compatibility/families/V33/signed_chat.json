@@ -4,7 +4,12 @@
   "packages": [
     "CI2"
   ],
-  "impl": "missing",
+  "impl": "partial",
   "evidence": "none",
-  "note": "The v14 offline path delivers unsigned player chat. Signed sessions, signing keys and signed message history remain unsupported."
+  "note": "Signed chat sessions track keys, signatures and message history. Offline chat has separate rules.",
+  "sources": [
+    "src/server/signed_chat.cpp",
+    "src/view/authenticated_chat.cpp",
+    "tests/net/signed_chat_cases.cpp"
+  ]
 }

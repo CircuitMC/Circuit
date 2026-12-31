@@ -73,7 +73,7 @@ PACKAGE_SIZES = ["S", "M", "L", "XL"]
 PACKAGE_STATES = ["planned", "active", "closed"]
 # Keys the hand-written entries may use.
 MECHANIC_KEYS = {"id", "name", "milestone", "packages", "tier", "impl", "evidence", "absent_reason", "cases", "cases_planned",
-                 "deviations", "note", "prerequisites", "profile_cases"}
+                 "deviations", "note", "prerequisites", "profile_cases", "sources"}
 OVERRIDE_KEYS = {"impl", "evidence", "cases", "deviations", "note", "milestone"}
 CASE_KEYS = {"id", "kind", "versions", "location", "status", "description", "profile"}
 PACKAGE_KEYS = {"id", "title", "content", "size", "hard", "evidence", "evidence_note", "state", "note", "mechanics"}
@@ -491,7 +491,7 @@ def build(inputs):
                 records[b] = rec
             feature = {"id": f"{family['id']}.{m['id']}", "family": family["id"], "kind": "mechanic", "name": m["name"],
                        "milestone": m["milestone"], "tier": m.get("tier", "L0"), "versions": records}
-            for key in ("note", "cases_planned", "prerequisites", "packages", "profile_cases"):
+            for key in ("note", "cases_planned", "prerequisites", "packages", "profile_cases", "sources"):
                 if key in m:
                     feature[key] = m[key]
             add(feature)
@@ -815,6 +815,15 @@ def validate(ledger, manifests, family_ids, inputs):
                 errors.append(f"{fid}: unknown key {key}")
     for family in inputs["families"]["families"]:
         for m in family["mechanics"]:
+            if "sources" in m:
+                paths = m["sources"]
+                if not isinstance(paths, list) or not paths or not all(isinstance(p, str) for p in paths):
+                    errors.append(f"{family['id']}.{m['id']}: expected a list of source files")
+                else:
+                    for path in paths:
+                        if (not path.startswith(("src/", "tests/", "tools/", "include/", "app/")) or
+                                ".." in path.split("/") or not os.path.isfile(os.path.join(ROOT, path))):
+                            errors.append(f"{family['id']}.{m['id']}: missing source {path}")
             for key in sorted(set(m) - MECHANIC_KEYS):
                 errors.append(f"{family['id']}.{m['id']}: unknown key {key}")
     for c in inputs["cases"]["cases"]:

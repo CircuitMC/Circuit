@@ -4,6 +4,13 @@
   "packages": [
     "MB5"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Trial spawners, challenge state, rewards and vaults have dedicated rules.",
+  "sources": [
+    "src/gameplay/trial_tick.cpp",
+    "src/gameplay/trial_reward.cpp",
+    "src/gameplay/trial_vault.cpp",
+    "tests/sim/trial_cases.cpp"
+  ]
 }

@@ -16,9 +16,10 @@
     "client/snow",
     "trace/melt_weather"
   ],
-  "note": "Snow layers on their supports and breaking without them, snowy grass, podzol and mycelium, ice and frosted ice turning to water when players break them, frosted ice aging and melting in its block ticks and by updates, snow's drops, and players stacking snow layers and replacing single ones, as both official servers do; ice and snow layers melting by block light in random ticks, as the official 1.21.8 server does",
-  "deviations": [
-    "freezing and melting by weather are not modeled",
-    "powder snow is not modeled"
+  "note": "Snow layers, freezing and exposed cells have weather rules.",
+  "sources": [
+    "src/gameplay/precipitation.cpp",
+    "src/gameplay/snow.cpp",
+    "tests/sim/precipitation_cases.cpp"
   ]
 }

@@ -5,6 +5,11 @@
     "WG6",
     "WG7"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Cave paths and underground fluid decisions run during terrain generation.",
+  "sources": [
+    "src/server/carver_paths.cpp",
+    "src/server/aquifer.cpp"
+  ]
 }

@@ -4,6 +4,13 @@
   "packages": [
     "MB5"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "The End fight tracks the dragon, crystals, phases, rewards and respawn.",
+  "sources": [
+    "src/gameplay/dragon_tick.cpp",
+    "src/gameplay/dragon_strategy.cpp",
+    "src/gameplay/end_arena.cpp",
+    "tests/sim/dragon_cases.cpp"
+  ]
 }

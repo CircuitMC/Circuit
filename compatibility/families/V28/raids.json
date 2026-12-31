@@ -4,6 +4,13 @@
   "packages": [
     "MB5"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Raids have waves, participants and saved progress.",
+  "sources": [
+    "src/gameplay/raid.cpp",
+    "src/gameplay/raid_cycle.cpp",
+    "src/gameplay/raid_wave.cpp",
+    "tests/anvil/raid_data_cases.cpp"
+  ]
 }

@@ -5,7 +5,12 @@
     "VIEW1",
     "EF3"
   ],
-  "impl": "missing",
+  "impl": "partial",
   "evidence": "none",
-  "note": "Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with VIEW1. First generation: Items and players"
+  "note": "Viewer state tracks which entities enter, move through and leave the visible area.",
+  "sources": [
+    "src/view/watchers.cpp",
+    "src/view/publish.cpp",
+    "tests/view/watcher_cases.cpp"
+  ]
 }

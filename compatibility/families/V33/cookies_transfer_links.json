@@ -4,6 +4,12 @@
   "packages": [
     "CI2"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Common payload handling and server transfer commands have local protocol checks.",
+  "sources": [
+    "src/server/common_payload.cpp",
+    "src/view/transfer_command.cpp",
+    "tests/net/common_payload_cases.cpp"
+  ]
 }

@@ -4,6 +4,12 @@
   "packages": [
     "CD3"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Functions, macro expansion and scheduling use the command interpreter.",
+  "sources": [
+    "src/server/functions.cpp",
+    "src/server/function_macro.cpp",
+    "tests/view/function_cases.cpp"
+  ]
 }

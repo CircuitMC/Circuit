@@ -11,9 +11,10 @@
   "cases": [
     "observation/weather_command"
   ],
-  "note": "The rain, thunder and clear timers advance while doWeatherCycle is on. Rain and thunder levels fade by 0.01 per tick in single precision. The local /weather command accepts durations in ticks, seconds and days. Explicit timers persist through checkpoints and Anvil.",
-  "deviations": [
-    "durations are drawn from Circuit's own stream, not the level's random sequence: the same ranges, other values",
-    "snow and ice, filling cauldrons, extinguishing fire, wet farmland and other effects of rain are not modeled; sleeping does not end the weather"
+  "note": "Weather timers, precipitation, snow and freezing have rules. Comparing weather commands alone does not establish the random sequence for a world.",
+  "sources": [
+    "src/gameplay/weather.cpp",
+    "src/gameplay/precipitation.cpp",
+    "tests/sim/precipitation_cases.cpp"
   ]
 }

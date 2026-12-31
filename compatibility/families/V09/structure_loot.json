@@ -5,6 +5,12 @@
     "BL4",
     "WG9"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Generated containers can retain a loot table and seed until first access.",
+  "sources": [
+    "src/server/placed_container.cpp",
+    "src/server/structure_treasure.cpp",
+    "tests/view/structure_treasure_cases.cpp"
+  ]
 }

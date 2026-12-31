@@ -4,6 +4,12 @@
   "packages": [
     "CD2"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Loot predicates and item modifiers support a subset of pack definitions.",
+  "sources": [
+    "src/server/reward_conditions.cpp",
+    "src/server/reward_modifiers.cpp",
+    "tests/view/item_modifier_cases.cpp"
+  ]
 }

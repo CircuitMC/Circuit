@@ -5,6 +5,12 @@
     "EF2",
     "EF3"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Entity payloads and typed data include variants, custom names and equipment. Fields vary by species.",
+  "sources": [
+    "src/gameplay/entity_payloads.cpp",
+    "src/server/entity_data.cpp",
+    "tests/view/living_data_cases.cpp"
+  ]
 }

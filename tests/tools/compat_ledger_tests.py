@@ -328,8 +328,12 @@ class LedgerValidation(Mutations):
     def test_compared_evidence_needs_an_implementation(self):
         def mutate(i):
             m = self.mechanic(i, "V17", "other_explosions")
-            m.update(evidence="compared", cases=["trace/vertical_slice"])
+            m.update(impl="missing", evidence="compared", cases=["trace/vertical_slice"])
         self.assert_rejected(mutate, "compared evidence needs an implementation")
+
+    def test_mechanic_source_removed(self):
+        self.assert_rejected(lambda i: self.mechanic(i, "V08", "noise_terrain")["sources"].append(
+            "src/removed.cpp"), "V08.noise_terrain: missing source")
 
     def test_unknown_states(self):
         self.assert_rejected(lambda i: self.mechanic(i, "V17", "tnt_block").update(impl="done"), "implementation state")

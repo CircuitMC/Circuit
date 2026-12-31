@@ -4,6 +4,12 @@
   "packages": [
     "WG4"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Villagers claim and release beds, meeting places and job sites.",
+  "sources": [
+    "src/gameplay/village.cpp",
+    "src/gameplay/village_life.cpp",
+    "tests/view/settlement_cases.cpp"
+  ]
 }
