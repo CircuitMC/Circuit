@@ -121,12 +121,14 @@ std::optional<bool> includes_format(const Json* formats, int want) {
 // each path contributes just one file, even when the file is a tag.
 std::expected<std::vector<std::string>, std::string> check_meta(std::string_view text, const contracts::VersionBundle& bundle,
                                                                  const std::string& origin, PackFilter& filter,
-                                                                 std::string_view experiment = {}) {
+                                                                 std::string_view experiment = {}, std::string* description = nullptr) {
     const auto meta = Json::parse(text);
     if (!meta || meta->kind() != Json::Kind::object) return std::unexpected(std::format("{}: invalid pack.mcmeta", origin));
     const auto* pack = meta->find("pack");
     const auto format = format_number(pack ? pack->find("pack_format") : nullptr);
     if (!format) return std::unexpected(std::format("{}: pack.mcmeta has no valid pack_format", origin));
+    if (description)
+        if (const auto* value = pack->string("description"); value && value->size() <= 8192) *description = *value;
     if (const auto* section = meta->find("filter")) {
         auto parsed = PackFilter::parse(*section);
         if (!parsed) return std::unexpected(std::format("{}: {}", origin, parsed.error()));
@@ -310,9 +312,10 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
     const auto meta_text = zip->read(*meta, 1u << 20);
     if (!meta_text) return std::unexpected(meta_text.error());
     PackFiles out;
-    const auto layers = check_meta(text_of(*meta_text), bundle, path.string(), out.filter);
+    std::string description;
+    const auto layers = check_meta(text_of(*meta_text), bundle, path.string(), out.filter, {}, &description);
     if (!layers) return std::unexpected(layers.error());
-    out.info = {path.filename().string(), path.string(), hex_digest(*bytes, EVP_sha256()), 0};
+    out.info = {path.filename().string(), path.string(), hex_digest(*bytes, EVP_sha256()), 0, std::move(description)};
     // Index the central directory once, independent of the number of overlays.
     std::map<std::string_view, std::vector<const ZipEntry*>> entries;
     for (const auto& e : zip->entries()) {
@@ -356,7 +359,8 @@ std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const
     const auto meta = read_file(root / "pack.mcmeta", 1 << 20);
     if (!meta) return std::unexpected(std::format("{}: no pack.mcmeta", root.string()));
     PackFiles out;
-    const auto layers = check_meta(text_of(*meta), bundle, root.string(), out.filter);
+    std::string description;
+    const auto layers = check_meta(text_of(*meta), bundle, root.string(), out.filter, {}, &description);
     if (!layers) return std::unexpected(layers.error());
     try {
         for (const auto& layer : *layers) {
@@ -404,7 +408,7 @@ std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const
     });
     auto hash = digest(out.files, framed);
     out.files.erase("pack.mcmeta");
-    out.info = {root.filename().string(), root.string(), std::move(hash), out.files.size()};
+    out.info = {root.filename().string(), root.string(), std::move(hash), out.files.size(), std::move(description)};
     return out;
 }
 

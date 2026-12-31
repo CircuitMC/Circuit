@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Conversations of tools/probe (commands/talk_*) against the same commands here.
-#include "command_exchange.hpp"
-#include "../../src/server/world_generator.hpp"
+#include "pack_exchange.hpp"
 
 namespace circuit::test::exchange {
 namespace {
@@ -28,6 +27,35 @@ void talk(const std::string& name, const std::string& pack, Prepare prepare) {
     }
     require(failures.empty(), failures);
 }
+
+void pack_talk(const std::string& name, bool modern) {
+    const auto* jar = official_jar(modern ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+    if (!jar) return;
+    const char* version = modern ? "java-1.21.8" : "java-1.21.4";
+    const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+    PackExchange files;
+    files.options.vanilla_jar = jar;
+    for (const auto* pack : {"one", "two"}) {
+        const auto dir = files.root / pack;
+        fs::copy(fs::path(CIRCUIT_SOURCE_DIR "/tests/fixtures/commands/talk_packs") / pack, dir, fs::copy_options::recursive);
+        files.options.packs.push_back(dir);
+    }
+    files.active = std::make_shared<server::ServerData>(server::load_server_data(bundle, files.options).value());
+    Server server(version, files.active, {}, false, [&](view::Sessions::Config& config) {
+        config.local_seed = 0;
+        files.configure(config);
+    });
+    files.host = &server;
+    server.edit_pack = [&](std::string_view line) { files.edit(line); };
+    auto state = server.engine->dump();
+    require(server::rebind_packs(state, *files.active, *files.active).has_value(), "initial load");
+    server.engine = runtime::server_engine_factory()(bundle, 0, server.options, &state);
+    replay(server, name);
+}
+
+CIRCUIT_TEST("pack conversation with broken winning entries (1.21.4)") { pack_talk("talk_broken-1.21.4", false); }
+CIRCUIT_TEST("pack conversation with reload and selection (1.21.4)") { pack_talk("talk_packs-1.21.4", false); }
+CIRCUIT_TEST("pack conversation with reload and selection (1.21.8)") { pack_talk("talk_packs-1.21.8", true); }
 
 CIRCUIT_TEST("item modify answers for players, creatures and chests like the official servers") {
     talk("talk_modify", "talk_modify/modify", [](Server&, const server::ServerData&, bool) {});

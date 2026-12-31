@@ -257,7 +257,9 @@ With `player-rules=v15` and local commands, players, functions and command block
 
 On a v15 server with data packs, level 2 operators can use `/datapack list` with optional `enabled` or `available`. The external packs are the directories and archives supplied with `--data-pack`. Use distinct file names. For example, `/datapack disable "file/example.zip"` removes one and `/datapack enable "file/example.zip" after "file/base"` puts it after another. You can also use `before`, `first` or `last`. The verified base jar stays first. At least one pack must remain active.
 
-Use `/reload` to read the selected packs again. Changes require saving enabled, a completed tick and unchanged [generation inputs](DATA_PACKS.md#what-the-generator-keeps). See [how a change is saved](DATA_PACKS.md#a-change-while-the-server-runs). These are direct player commands with Circuit status messages. They do not supply function results.
+Use `/reload` to read the selected packs again. Changes require saving enabled, a completed tick and unchanged [generation inputs](DATA_PACKS.md#what-the-generator-keeps). See [how a change is saved](DATA_PACKS.md#a-change-while-the-server-runs). The player commands also work behind `execute store`. A list returns the number of packs listed. A selection returns the new enabled count and a reload returns zero on acceptance. A later failure is reported separately. The list shows plain-text pack descriptions when available, including those of previously enabled packs. Circuit does not discover new directories on reload.
+
+Players can also store results from `recipe give @s <recipe>`, `recipe take @s <recipe>` and `advancement grant|revoke @s only <advancement> [criterion]`. The store sees whether that single entry changed.
 
 At startup and on `/reload`, check the log for skipped recipes, loot tables, predicates and item modifiers. A broken override hides the [lower pack's file](DATA_PACKS.md#resource-and-tag-precedence) even when the reload succeeds. The log names the pack, file and reason. If Circuit reports that it lacks support for a function or condition and refuses the reload, the previous packs remain in use.
 

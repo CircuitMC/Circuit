@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "pack_answer.hpp"
 #include "waypoint_edit.hpp"
 #include "command_point.hpp"
 #include "zombie_summon.hpp"
@@ -725,8 +726,36 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                 return draft.reserve_reply(data_reply.size());
             };
         }
+        std::optional<std::vector<std::string>> reload;
+        std::string book_command;
         if (source.spoken)
             source.read_session = [&](std::string_view query, server::CommandSource::Replies* replies) -> std::optional<std::int32_t> {
+                const auto verb = query.substr(0, query.find(' '));
+                if (verb == "datapack" || verb == "reload") {
+                    if (!config_.reload || !has_book() || !config_.data->packs || !replies || !text.ends_with(query)) return {};
+                    auto answer = plan_pack(text, text.size() - query.size());
+                    if (answer.failure) {
+                        item_error.failure = std::move(answer.failure);
+                        return {};
+                    }
+                    if (answer.selection && pack_request_) return {};
+                    reload = std::move(answer.selection);
+                    std::ranges::move(answer.replies, std::back_inserter(*replies));
+                    return answer.result;
+                }
+                if (verb == "recipe" || verb == "advancement") {
+                    if (!has_book() || !replies || !text.ends_with(query) ||
+                        !commands_.can_admit(args.size() + 3)) return {};
+                    const auto words = server::command_words(query);
+                    bool changed{};
+                    if (verb == "recipe" && recipe_commands(*config_.command_help))
+                        recipe_command(sender, query, words, out, &changed);
+                    else if (verb == "advancement" && config_.data->recipe_book->journal)
+                        advancement_command(sender, query, words, out, &changed);
+                    else return {};
+                    book_command = query;
+                    return changed ? 1 : 0;
+                }
                 if (query == "help" || query.starts_with("help ")) {
                     const auto& filtered = config_.permission_help.at(permission(sender));
                     const auto& help = filtered ? filtered : config_.command_help;
@@ -876,6 +905,13 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             if (!reward && waiting_commands_.size() < max_waiting_commands)
                 waiting_commands_.push_back({sender.id, std::string(text), 0, std::move(result->suspended), std::move(result->summons)});
             return;
+        }
+        if (result && reload) request_packs(sender.id, std::move(*reload), out);
+        if (result && !book_command.empty()) {
+            const auto words = server::command_words(book_command);
+            if (words.front() == "recipe") recipe_command(sender, book_command, words, out);
+            else advancement_command(sender, book_command, words, out);
+            run_reward_functions(engine, out);
         }
         // Preserve the previous read boundary even when a destination
         // overwrites the same score or storage value.

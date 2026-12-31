@@ -36,6 +36,7 @@
 //                 alice reads is compared
 //   ! respawn [name]  the client's request after a death
 //   . n           wait n ticks
+//   $ pack/path value   edit a file of the next reload
 // Entity UUIDs differ between runs and are written as U. The official
 // servers list the fields of a compound, and names of objectives and score
 // holders, in the order of a hash table: their order is not compared.
@@ -199,6 +200,7 @@ struct Server {
         std::vector<std::string> chats{};
     };
     net::ConnId id{};
+    std::function<void(std::string_view)> edit_pack{};
     std::map<std::string, Client, std::less<>> clients;
     view::Suggestions offer{-1, -1, {}};
 
@@ -285,6 +287,7 @@ struct Server {
             sessions.prepare_tick(*engine);
             engine->advance(queue.drain());
             sessions.publish(*engine, out);
+            if (edit_pack) sessions.apply_pack_request(out);
             out.flush();
             for (auto& [_, client] : clients) receive(client);
         }
@@ -395,8 +398,10 @@ inline void replay(Server& server, const std::string& name) {
         const bool gap = kind == '-' || lines[i].starts_with("%-");
         const auto text = lines[i].substr(2);
         ++i;
-        // A file for the reload that follows. No packs are read again here.
-        if (kind == '$') continue;
+        if (kind == '$') {
+            if (server.edit_pack) server.edit_pack(text);
+            continue;
+        }
         if (std::string_view("->~*@^").contains(kind)) ++ordinal; // names the command in a report
         std::vector<std::string> expected, actual;
         std::string stored, found;

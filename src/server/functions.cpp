@@ -1446,7 +1446,16 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         step.action = std::move(line);
         return step;
     }
-    if ((args.front() == "seed" && args.size() == 1) ||
+    // Single session actions may have stores. Never run a session change
+    // speculatively in a fork or while compiling a pack function.
+    const bool session_action = error && permission >= 2 && std::ranges::all_of(step.modifiers, store_modifier) &&
+        (args.front() == "reload" || args.front() == "datapack" ||
+         (args.front() == "recipe" && args.size() == 4 && (args[1] == "give" || args[1] == "take") &&
+          args[2] == "@s" && protocol::valid_identifier(args[3])) ||
+         (args.front() == "advancement" && (args.size() == 5 || args.size() == 6) &&
+          (args[1] == "grant" || args[1] == "revoke") && args[2] == "@s" && args[3] == "only" &&
+          protocol::valid_identifier(args[4])));
+    if (session_action || (args.front() == "seed" && args.size() == 1) ||
         (bundle.protocol == 772 && args.front() == "version" && args.size() == 1 && permission >= 2 &&
          !std::ranges::any_of(step.modifiers, needs_number)) ||
         (args.front() == "help" && !std::ranges::any_of(step.modifiers, needs_number)) ||
@@ -5985,9 +5994,14 @@ struct Plan {
                 if (!feedback_budget.spend(report.feedback[i])) return std::unexpected("Query output too large.");
             if (!value && (read->text == "help" || read->text.starts_with("help ")))
                 return refuse({"commands.help.failed"}, frame, top, fork);
+            if (!value && source.item_error && source.item_error->failure) {
+                if (source.item_error->failure->cursor) return std::unexpected("Invalid session command.");
+                return deliver(frame, false, 0);
+            }
             if (!value) return std::unexpected("This query is disabled.");
             if (top) report.reply = Reply::group;
-            return deliver(frame, true, *value);
+            const bool book = read->text.starts_with("recipe ") || read->text.starts_with("advancement ");
+            return deliver(frame, !book || *value != 0, *value);
         }
         if (const auto* literal = std::get_if<LiteralReturn>(&step.action)) {
             if (!source.sender.allowed) return std::unexpected("An authorized return is required.");
