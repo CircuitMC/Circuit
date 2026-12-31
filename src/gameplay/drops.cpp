@@ -264,6 +264,26 @@ static std::vector<ItemStack> plain_drops(RuleContext& ctx, BlockPos pos, BlockS
                 if (name == "conduit") return {{items::conduit, 1}};
                 if (name == "sponge") return {{items::sponge, 1}};
                 if (name == "wet_sponge") return {{items::wet_sponge, 1}};
+                // Support loss without a loot table (attached_support,
+                // pale_carpet_walls, vine_hosts). Only the floor of a carpet
+                // drops. The traces cover one remaining face of resin and
+                // one or two segments of leaf litter.
+                if (!exploded && !by_entity) {
+                    if (name == "pale_moss_carpet" && growth::value_of(destroyed, "bottom") == "true")
+                        return {{items::pale_moss_carpet, 1}};
+                    if (name == "resin_clump") {
+                        const auto faces = std::ranges::count_if(registry::properties(destroyed.registry_state()), [](const auto& p) {
+                            return p.first != "waterlogged" && p.second == "true";
+                        });
+                        if (faces == 1) return {{items::resin_clump, 1}};
+                    }
+                    if (name == "cactus_flower") return {{items::cactus_flower, 1}};
+                    if (name == "leaf_litter") {
+                        const auto amount = growth::value_of(destroyed, "segment_amount");
+                        if (amount == "1") return {{items::leaf_litter, 1}};
+                        if (amount == "2") return {{items::leaf_litter, 2}};
+                    }
+                }
             }
         }
         if (ctx.bundle().rules->id == contracts::portal_rules)

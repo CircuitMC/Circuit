@@ -109,6 +109,45 @@ CIRCUIT_TEST("crops outlive an update in the tick that loads their column") {
     require(left == 16, std::format("{} of 16 crops stand", left));
 }
 
+CIRCUIT_TEST("pale moss and resin drop once on losing support without loot tables") {
+    for (const std::string_view game : {"java-1.21.4", "java-1.21.8"}) {
+        Pair s(game);
+        const auto release = s.bundle.schema.content_release;
+        s.step({ticket(1, {0, 0}, 0), SetGameRule{"randomTickSpeed", 0}});
+        s.step({place({3, 64, 3}, blocks::stone()), place({4, 65, 3}, blocks::stone()), place({4, 66, 3}, blocks::stone()),
+                place({8, 64, 3}, blocks::stone()), place({8, 65, 2}, blocks::stone())});
+        s.step({place({3, 65, 3}, named(release, "pale_moss_carpet", {{"bottom", "true"}, {"east", "low"}})),
+                place({3, 66, 3}, named(release, "pale_moss_carpet", {{"bottom", "false"}, {"east", "low"}})),
+                place({8, 65, 3}, named(release, "resin_clump", {{"down", "true"}, {"north", "true"}}))});
+        s.step({place({8, 65, 2}, blocks::air())});
+        require(s.at({8, 65, 3}) == named(release, "resin_clump", {{"down", "true"}}) &&
+                !count_items(s.strict->dump(), items::resin_clump), "the first face goes without a drop");
+        s.open(s.strict->dump());
+        require(s.at({3, 66, 3}) == named(release, "pale_moss_carpet", {{"bottom", "false"}, {"east", "low"}}),
+                "the wall is still there after reopening");
+        s.step({place({3, 64, 3}, blocks::air()), place({8, 64, 3}, blocks::air())});
+        const auto after = s.strict->dump();
+        require(s.at({3, 65, 3}).is_air() && s.at({3, 66, 3}).is_air() && count_items(after, items::pale_moss_carpet) == 1,
+                "the carpet and its wall give one carpet");
+        require(s.at({8, 65, 3}).is_air() && count_items(after, items::resin_clump) == 1, "the last face gives one clump");
+    }
+}
+
+CIRCUIT_TEST("cactus flowers and leaf litter drop on losing support without loot tables") {
+    Pair s("java-1.21.8");
+    const auto release = s.bundle.schema.content_release;
+    s.step({ticket(1, {0, 0}, 0), SetGameRule{"randomTickSpeed", 0}});
+    s.step({place({3, 64, 3}, blocks::stone()), place({7, 64, 3}, blocks::stone()), place({11, 64, 3}, blocks::stone())});
+    s.step({place({3, 65, 3}, named(release, "cactus_flower")),
+            place({7, 65, 3}, named(release, "leaf_litter", {{"segment_amount", "2"}})),
+            place({11, 65, 3}, named(release, "leaf_litter", {{"segment_amount", "1"}}))});
+    s.step({place({3, 64, 3}, blocks::air()), place({7, 64, 3}, blocks::air())});
+    require(count_items(s.strict->dump(), items::cactus_flower) == 1, "one flower");
+    require(count_items(s.strict->dump(), items::leaf_litter) == 2, "two segments");
+    s.step({place({11, 64, 3}, blocks::air())});
+    require(count_items(s.strict->dump(), items::leaf_litter) == 3, "one more segment");
+}
+
 CIRCUIT_TEST("arrows stick in bamboo where it stands") {
     for (const std::string_view game : {"java-1.21.4", "java-1.21.8"}) {
         std::size_t moved = 0;
