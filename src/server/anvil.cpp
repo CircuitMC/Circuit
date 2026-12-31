@@ -5211,6 +5211,7 @@ public:
             report_.notes.emplace_back("player data is not exported");
         }
         if (auto ok = check_dimensions(); !ok) return std::unexpected(ok.error());
+        if (auto ok = check_maps(); !ok) return std::unexpected(ok.error());
         if (auto ok = validate_level(); !ok) return std::unexpected(ok.error());
         if (world_.border != contracts::WorldBorder{} && (!world_.border.valid() || !bundle_.rules ||
                                                           bundle_.rules->id != contracts::portal_rules))
@@ -5277,6 +5278,20 @@ private:
     BlockState at(BlockPos p) const {
         const auto it = blocks_.find(p);
         return it == blocks_.end() ? gameplay::blocks::air() : it->second;
+    }
+
+    std::expected<void, std::string> check_maps() const {
+        if (world_.last_map_id < -1) return std::unexpected("invalid last map id");
+        // Gaps are legal. Two maps with the same id would overwrite one file.
+        std::set<std::int32_t> ids;
+        for (const auto& map : world_.maps) {
+            if (map.id < 0 || map.id > world_.last_map_id || !ids.insert(map.id).second)
+                return std::unexpected(std::format("invalid or duplicate map id {}", map.id));
+            if (map.scale > gameplay::max_map_scale || map.colors.size() != gameplay::map_pixels ||
+                !contracts::valid_dimension(static_cast<std::uint8_t>(map.dimension)) || !map.valid_markers())
+                return std::unexpected(std::format("invalid map data for map {}", map.id));
+        }
+        return {};
     }
 
     std::expected<void, std::string> check_dimensions() const {
@@ -5884,7 +5899,6 @@ private:
             if (legacy_maps || map.locked) data.set("locked", Tag::boolean(map.locked));
             if (legacy_maps || !map.tracking_position) data.set("trackingPosition", Tag::boolean(map.tracking_position));
             if (legacy_maps || map.unlimited_tracking) data.set("unlimitedTracking", Tag::boolean(map.unlimited_tracking));
-            if (!map.valid_markers()) return std::unexpected("invalid map attachments");
             if (legacy_maps || !map.banners.empty()) {
                 auto list = Tag::list(TagType::compound);
                 for (const auto& pin : map.banners) {
