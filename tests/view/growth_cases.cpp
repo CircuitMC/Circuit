@@ -21,6 +21,25 @@ std::string distance(gameplay::BlockState block) {
     return {};
 }
 
+CIRCUIT_TEST("live growth rejects nested features that require a terrain profile") {
+    for (auto release : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(release, portal_rules);
+        DensityPack pack;
+        pack.files["data/minecraft/tags/block/logs.json"] = R"({"values":[]})";
+        pack.files["data/lab/worldgen/configured_feature/snow.json"] = R"({"type":"minecraft:freeze_top_layer","config":{}})";
+        pack.files["data/lab/worldgen/configured_feature/nested.json"] = R"({"type":"minecraft:simple_random_selector",
+            "config":{"features":[{"feature":"lab:snow","placement":[]}]}})";
+        pack.save();
+        const auto packs = data::DataPacks::load(b, {{}, {pack.root}}, {}).value();
+        for (auto id : {"lab:snow", "lab:nested"}) {
+            bool refused = false;
+            try { (void)server::features::compile_live_feature(b, packs, id, b.world, b.world, {}); }
+            catch (const std::invalid_argument& e) { refused = std::string_view(e.what()).contains("terrain"); }
+            require(refused, id);
+        }
+    }
+}
+
 CIRCUIT_TEST("one tree grows from a level's random state without touching the world") {
     for (const auto* release : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(release, portal_rules);

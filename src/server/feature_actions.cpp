@@ -206,6 +206,11 @@ Action Compiler::configured(const Json& node, const Mask& eligible, int depth) c
     const auto& id = text(node, "type");
     const auto& config = field(node, "config");
     if (node.members().size() != 2 || config.kind() != Kind::object) unsupported("configured feature");
+    // A live growth window can read blocks but has no terrain weather or
+    // sea level. Check every configured action, including selector children.
+    if (!plan.ground && (id == "minecraft:freeze_top_layer" || id == "minecraft:blue_ice" ||
+                         id == "minecraft:iceberg" || id == "minecraft:basalt_columns"))
+        unsupported("feature requires a terrain profile");
     if (id == "minecraft:no_op" && config.members().empty()) return [](Window&, Site, Stream&) { return false; };
     if (id == "minecraft:simple_block") return simple(*this, config);
     if (id == "minecraft:block_column") return column(*this, config);

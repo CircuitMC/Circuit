@@ -523,6 +523,7 @@ Program prepare_features(const contracts::VersionBundle& bundle, const Terrain::
                          const BiomeMap& biomes, std::uint64_t seed) {
     Program plan;
     plan.release = bundle.schema.content_release;
+    plan.ground = ground;
     plan.seed = seed;
     plan.shape = plan.generated = bundle.world;
     plan.factors = gameplay::decoration::weights(seed);
@@ -545,7 +546,7 @@ Undecorated undecorated(Terrain::Handle source) {
 
 Terrain::Handle apply_features(const contracts::VersionBundle& bundle, Terrain::Handle ground, Program plan) {
     if (plan.placements.empty()) return ground;
-    if (!plan.ground) plan.ground = Terrain::cache_columns(ground, column_budget);
+    if (plan.ground == ground) plan.ground = Terrain::cache_columns(ground, column_budget);
     auto states = std::move(plan.materials.states);
     const bool turns = plan.turns, objects = plan.materials.objects, residents = plan.residents;
     auto loot = std::move(plan.loot_tables);
