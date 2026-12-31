@@ -401,12 +401,19 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
             if (inserted) it->second.viewers = old({e.dimension, chunk_of(e.pos)});
             it->second.event = i;
         };
+        const auto begin = std::ranges::lower_bound(events, std::pair{std::uint8_t{0}, Phase::block_events}, {},
+            [](const auto& e) { return std::pair{e.key.level, e.key.phase}; });
+        const auto early = events.first(begin - events.begin());
         // Eggs reselect a configured cage on both versions. Only 772 can
         // also replace it by command. A countdown in the same tick can
         // restore the previous delay, so inspect even unchanged cells.
         if (spawners) {
-            for (std::size_t i = 0; i < events.size() && events[i].key.phase == Phase::commands; ++i) {
-                const auto& e = events[i];
+            for (std::size_t i = 0; i < early.size(); ++i) {
+                const auto& e = early[i];
+                // Redstone can load a structure before the first block event.
+                if (e.kind == TraceKind::editor_update && (!prefix_ || i >= prefix_->records))
+                    editors[{e.dimension, e.pos}] = true;
+                if (e.key.phase != Phase::commands) continue;
                 if (e.kind == TraceKind::brush_update && (!prefix_ || i >= prefix_->records))
                     excavations[{e.dimension, e.pos}] = true;
                 if (e.kind == TraceKind::editor_answer && (!prefix_ || i >= prefix_->records)) {
@@ -416,8 +423,6 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                     const auto action = actions_.find(events[first].a);
                     if (action != actions_.end()) answer_editor(action->second.id, static_cast<contracts::editor::Answer>(e.a), action->second.editor_name, out);
                 }
-                if (e.kind == TraceKind::editor_update && (!prefix_ || i >= prefix_->records))
-                    editors[{e.dimension, e.pos}] = true;
                 if (e.kind == TraceKind::trial_update && (!prefix_ || i >= prefix_->records))
                     trials[{e.dimension, e.pos}] = true;
                 if (e.kind == TraceKind::sign_text && (!prefix_ || i >= prefix_->records))
@@ -434,8 +439,6 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                 else if (!cages.empty() && e.kind == TraceKind::block_changed) cages.erase({e.dimension, e.pos});
             }
         }
-        const auto begin = std::ranges::lower_bound(events, std::pair{std::uint8_t{0}, Phase::block_events}, {},
-            [](const auto& e) { return std::pair{e.key.level, e.key.phase}; });
         for (std::size_t i = begin - events.begin(); i < events.size();) {
             const auto& e = events[i];
             const auto level = e.dimension;
@@ -448,6 +451,7 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
                     const bool pull = e.b == gameplay::piston_event::retract;
                     std::set<BlockPos> affected{e.pos, e.pos.relative(*facing)};
                     for (const auto& w : root) {
+                        if (spawners && w.kind == TraceKind::editor_update) editors[{w.dimension, w.pos}] = true;
                         if (w.kind != TraceKind::block_changed || w.dimension != level || !moving(w.b)) continue;
                         affected.insert(w.pos);
                         affected.insert(w.pos.relative(pull ? *facing : opposite(*facing)));
