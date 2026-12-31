@@ -6,7 +6,7 @@
 
 namespace circuit::bench {
 
-// Linked only into engine_resources. The scope covers a single call to advance.
+// Linked only into counting benchmarks. The scope covers one measured call.
 // Rule requests and internal store visits have separate sets of keys.
 struct Resources {
     std::size_t reads{}, writes{}, random_columns{}, allocations{}, allocated_bytes{};

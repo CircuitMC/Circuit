@@ -471,7 +471,9 @@ A tipped arrow's preset effects use one eighth of their usual duration, with at 
 
 ## Ways of walking creatures under v15
 
-A walking creature plans over whole cells but over the real shapes in them (`src/gameplay/path_cells`, `src/gameplay/path_search`, `src/gameplay/ground_walk`). The rules follow recordings of both official servers: courses with one shape across the way (`nav_shapes`, `nav_shapes_tall`), a straight way against a longer one around it (`nav_cost`), doors, drops, pools and moving targets. Their answers are in `tests/fixtures/behavior/navigation.txt`, where a trailing `open:<version>` marks an answer this server does not give yet.
+A walking creature plans over whole cells but over the real shapes in them (`src/gameplay/path_cells`, `src/gameplay/path_search`, `src/gameplay/ground_walk`). Recordings from both official servers cover courses with one shape across the way (`nav_shapes`, `nav_shapes_tall`), a straight way against a longer one around it (`nav_cost`), doors, drops, pools and moving targets. The `open:<version>` marks in `tests/fixtures/behavior/navigation.txt` refer to differences at the time of export. The comparison in `tests/view/behavior_cases.cpp` also checks answers that have since come to agree.
+
+Carpets raise a supported floor by a sixteenth of a block. A walker plans no crossing on a carpet alone over a pit. Circuit’s rabbit still hops across. The rabbit stays on the near side in both recordings.
 
 - **Room:** a body takes floor(width) + 1 columns and floor(height) + 1 rows of cells. A diagonal step needs both cells beside it at the same level.
 - **Floors:** a shape of half a block or more fills its cell and is stood on in the cell above; a lower one is walked over within its own cell. Fences, walls and closed gates stop a body and cannot be climbed.

@@ -1735,7 +1735,7 @@ GroundView terrain_at(RuleContext& ctx, bool moving = false, bool* rough = nullp
                 if (dry_surface(state)) return GroundCell::solid;
                 if (rough) *rough = true;
                 return GroundCell::barrier;
-            }};
+            }, moving ? &ctx : nullptr, rough};
 }
 
 std::expected<void, CowError> support_at(const GroundView& terrain, contracts::Vec3 position,

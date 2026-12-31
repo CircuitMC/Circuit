@@ -19,6 +19,9 @@ namespace circuit::gameplay::detail {
 namespace {
 using contracts::Vec3;
 void set_trip(Entity& e, std::optional<GroundRoam> route) {
+    // A legal flight can extend beyond the saved goal range. Take the
+    // step this turn and plan again next turn without keeping that goal.
+    if (route && !GroundRoam{route->goal}.valid(0)) route.reset();
     if (!e.set_ground_roam(route)) throw std::logic_error("invalid ground trip");
 }
 
@@ -312,9 +315,10 @@ int apart(BlockPos a, BlockPos b) noexcept {
 }
 
 // A flier clears what lies on the floor of the cell.
-Vec3 stop_at(RuleContext& ctx, const PathBody& body, BlockPos p) {
-    const double floor = body.flies ? foothold(ctx, body, p).value_or(p.y) : p.y;
-    return {path_middle(p.x, body.wide), floor, path_middle(p.z, body.wide)};
+std::optional<Vec3> stop_at(RuleContext& ctx, const PathBody& body, BlockPos p) {
+    const auto floor = foothold(ctx, body, p);
+    if (!floor) return {};
+    return Vec3{path_middle(p.x, body.wide), body.flies ? *floor : p.y, path_middle(p.z, body.wide)};
 }
 } // namespace
 
@@ -330,7 +334,9 @@ std::optional<Vec3> next_stop(RuleContext& ctx, Entity& e, GroundWalker walker, 
     const auto now = e.tick_count;
     if (const auto trip = e.ground_roam(); trip && now - trip->started < pause) {
         if (!trip->heading) return direct;
-        if (trip->goal != from && apart(trip->goal, from) <= 2) return stop_at(ctx, body, trip->goal);
+        if (trip->goal != from && apart(trip->goal, from) <= 2) {
+            if (auto stop = stop_at(ctx, body, trip->goal)) return stop;
+        }
     }
     const auto way = find_way(ctx, body, from, end);
     if (way.cells.size() < 2) {

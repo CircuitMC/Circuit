@@ -32,6 +32,7 @@ struct PathBody {
     double travel{16.}; // longest way, in blocks
     std::uint16_t budget{256}; // cells it looks at from their neighbors
     Costs cost{}, near{};      // in blocks of way; negative: never
+    bool operator==(const PathBody&) const = default;
 
     [[nodiscard]] std::int8_t in(PathMatter m) const noexcept { return cost[static_cast<std::size_t>(m)]; }
     [[nodiscard]] std::int8_t beside(PathMatter m) const noexcept { return near[static_cast<std::size_t>(m)]; }
@@ -68,8 +69,8 @@ struct Way {
 [[nodiscard]] contracts::BlockPos path_anchor(contracts::Vec3 feet, std::uint8_t wide) noexcept;
 [[nodiscard]] constexpr double path_middle(std::int32_t cell, std::uint8_t wide) noexcept { return cell + wide * .5; }
 
-// The way to a goal cell. The search only reads loaded blocks, takes the same
-// way for the same blocks, and remembers nothing.
+// The way to a goal cell. The search only reads loaded blocks and takes
+// the same way for the same blocks, including after a restart.
 [[nodiscard]] Way find_way(RuleContext&, const PathBody&, contracts::BlockPos start, contracts::BlockPos goal);
 // One step of a way, to a neighbor in x and z at whatever height it is.
 [[nodiscard]] std::optional<contracts::BlockPos> way_step(RuleContext&, const PathBody&, contracts::BlockPos start, int dx, int dz);

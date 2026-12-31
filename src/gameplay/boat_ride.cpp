@@ -196,6 +196,13 @@ void steer(RuleContext& ctx, Entity& boat, std::uint8_t bits) {
         if (!(bits & (1U << hand))) state.strokes[hand] = 0;
 }
 
+// The two waypoint bytes are relative to the old cell at a whole height.
+void clear_waypoints(Entity& rider) {
+    if (!animal_species(rider.kind)) return;
+    rider.animal().activity.waypoint_code = 0;
+    rider.animal().food_follow.waypoint = 0;
+}
+
 void unseat(RuleContext& ctx, Entity& boat, std::size_t i, bool dismount) {
     const auto seat = boat.vehicle_ride().read().seats[i];
     if (!seat.occupied()) return;
@@ -207,6 +214,7 @@ void unseat(RuleContext& ctx, Entity& boat, std::size_t i, bool dismount) {
     const auto cell = block_of(boat.position);
     if (seat.creature.value) {
         ctx.bind_vehicle(seat.creature, {});
+        if (auto* rider = ctx.entity(seat.creature)) clear_waypoints(*rider);
         if (dismount && boat.kind == EntityKind::minecart) {
             const auto feet = rail_exit(ctx, boat);
             if (const auto* passenger = ctx.peek_entity(seat.creature); passenger && entity_level(ctx, feet.y)) {
@@ -488,6 +496,7 @@ void follow(RuleContext& ctx, EntityId passenger) {
     const auto cell = block_of(feet);
     const auto to = chunk_of(cell);
     if (from != to) ctx.record(TraceKind::entity_changed_chunk, cell, passenger.value, pack_chunk(from), pack_chunk(to));
+    clear_waypoints(*body);
     body->velocity = {};
     if (horseman && body->skeleton_family() && !body->skeleton().no_ai && !body->skeleton().no_gravity)
         body->velocity.y = -.08 * .98f;
