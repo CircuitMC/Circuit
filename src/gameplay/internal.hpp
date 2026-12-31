@@ -255,10 +255,16 @@ void drop_items(RuleContext& ctx, BlockPos pos, BlockState destroyed, ItemStack 
 // What a command breaks: stone gives its cobblestone, as in an explosion.
 void drop_without_tool(RuleContext& ctx, BlockPos pos, BlockState destroyed);
 void destroy_by_command(RuleContext& ctx, BlockPos pos);
+// A table applies its own explosion tests. Only fixed drops need the
+// explosion's fallback decay pass.
+struct ExplosionDecay {
+    float radius{};
+    bool handled{};
+};
 // The stacks a block drops (loot tables roll from their random sequences):
 // what `tool` harvests, or, when it `exploded`, what it drops without a tool.
 std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState destroyed, const ItemStack& tool, bool exploded,
-                                   bool by_entity = false);
+                                   bool by_entity = false, ExplosionDecay* decay = nullptr);
 // Spawns one stack as a block drop at `pos` (drawing its offset and velocity).
 void pop_resource(RuleContext& ctx, BlockPos pos, ItemStack stack);
 // Scatters a removed container's contents around its cell, as both target

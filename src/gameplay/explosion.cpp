@@ -585,8 +585,9 @@ void detonate(RuleContext& ctx, Vec3 center, float power, bool respawn, bool flo
             hives::broken(ctx,p,s);
         // Stacks of none are not compared yet in explosions: they drop nothing.
         // Primed TNT is the explosion's entity: snow drops its snowballs (snow_explosion).
-        for (auto& stack : block_drops(ctx, p, s, {}, true, true)) {
-            if (decay && power > 1.f && stack.count) {
+        ExplosionDecay loss{decay ? power : 0.f};
+        for (auto& stack : block_drops(ctx, p, s, {}, true, true, &loss)) {
+            if (!loss.handled && loss.radius > 1.f && stack.count) {
                 stack.count = ctx.random_draws([&](LevelRandom& random) {
                     std::uint8_t kept{};
                     for (unsigned i = 0; i < stack.count; ++i)

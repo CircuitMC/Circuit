@@ -68,6 +68,10 @@ struct RewardContext {
     std::optional<std::int32_t> enchantment_level{};
     std::optional<bool> enchantment_active{};
     RewardQueries queries{};
+    // Only block drops have an explosion radius and a position draw even
+    // for a count of zero.
+    float explosion_radius{};
+    bool block_drop{};
 };
 
 // A table is fully resolved before it can be placed in a sealed inventory.
