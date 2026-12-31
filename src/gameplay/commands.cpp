@@ -2266,7 +2266,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
     if (auto ok = check_loaded(ctx, c.pos); !ok) return std::unexpected(ok.error());
     const auto s = ctx.block(c.pos);
     if (s.is_air() || s.is(BlockType::moving_piston) || s.is(BlockType::water) || is_lava(s)) return std::unexpected(ErrorCode::not_breakable);
-    if (c.survival && ctx.bundle().rules->id == contracts::portal_rules && editor_cell::kind(s) != editor_cell::Kind::none)
+    if (c.survival && ctx.bundle().rules->id == contracts::portal_rules &&
+        (editor_cell::kind(s) != editor_cell::Kind::none || command_cell::mode(s)))
         return std::unexpected(ErrorCode::not_breakable);
     // The time spent was for the block that stood here when the tick began.
     if (c.survival && detail::growth::live(ctx) && hardness(s) != 0.0f)

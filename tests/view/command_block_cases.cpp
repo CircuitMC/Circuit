@@ -160,6 +160,23 @@ CIRCUIT_TEST("the command limit counts links, including a corner and a same-tick
     }
 }
 
+// clicks.txt records the survival pickaxe on a command block. Check the
+// simulation as well as the session that normally stops the dig.
+CIRCUIT_TEST("a survival break leaves command blocks and the held pickaxe intact") {
+    for (auto id : versions) {
+        Machine m(id);
+        const ItemStack pick{circuit::gameplay::items::netherite_pickaxe, 1};
+        m.step({PlayerPresence{alice, {2.5, 7., 3.5}}, PlayerMode{alice, 0}, SetPlayerSlot{alice, hotbar_first, pick},
+                m.cell(start, "command_block"), m.cell(link, "chain_command_block"), m.cell(tail, "repeating_command_block")});
+        const auto before = m.strict->dump();
+        require(before.overworld().block_entities.size() == 3, "all three command blocks placed");
+        const auto after = m.step({PlayerBreak{alice, start, true}, PlayerBreak{alice, link, true}, PlayerBreak{alice, tail, true}});
+        require(after.overworld().blocks == before.overworld().blocks &&
+                after.overworld().block_entities == before.overworld().block_entities, "all three modes keep their memory");
+        require(m.strict->player(alice)->slots[hotbar_first] == pick, "no wear on a refused break");
+    }
+}
+
 CIRCUIT_TEST("disabled command blocks and player editors never inherit authority from a saved command") {
     for (auto id : versions) {
         Machine m(id, false);
