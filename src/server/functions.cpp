@@ -50,6 +50,7 @@
 #include <circuit/server/components.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include "structure_template.hpp"
+#include "place_command.hpp"
 #include "../gameplay/mount.hpp"
 #include <circuit/contracts/text.hpp>
 #include <circuit/protocol/nbt_text.hpp>
@@ -1020,11 +1021,12 @@ struct SessionRead {
 struct Locate {
     std::string name;
 };
+struct LiveGeneration {};
 struct Step {
     std::vector<Modifier> modifiers;
     std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine, TeamLine,
                  DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, ForceLine, AttributeLine, std::shared_ptr<const BarLine>, EffectLine, BlockLine,
-                 std::shared_ptr<const OperationLine>> action;
+                 std::shared_ptr<const OperationLine>, LiveGeneration> action;
     std::shared_ptr<const CallInput> arguments{};
 };
 
@@ -1696,6 +1698,10 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
     } else if (args.front() == "place") {
         // Every other command below delivers its result to the frame.
         if (capture) return std::unexpected("this command has no predictable result during admission");
+        if (step.modifiers.empty() && generation_command(args, bundle)) {
+            step.action = LiveGeneration{};
+            return step;
+        }
         const auto op = parse_template(args, bundle, models);
         if (!op) return std::unexpected(op.error());
         step.action = *op;
@@ -1735,6 +1741,39 @@ struct Program {
     }
 };
 } // namespace
+
+std::optional<GenerationCommand> generation_command(std::span<const std::string_view> words, const VersionBundle& bundle,
+                                                     std::optional<Vec3> origin, float yaw, float pitch) {
+    using Kind = gameplay::WorldGenerator::Kind;
+    if (!bundle.rules || bundle.rules->id != portal_rules || words.size() < 3 || words[0] != "place") return {};
+    const bool pool = words[1] == "jigsaw";
+    if (!pool && words[1] != "feature" && words[1] != "structure") return {};
+    const auto start = pool ? 5u : 3u;
+    if (words.size() != start && words.size() != start + 3) return {};
+    auto id = function_name(words[2]);
+    if (!id) return {};
+    GenerationCommand result{pool ? Kind::pool : words[1] == "feature" ? Kind::feature : Kind::structure, std::move(*id)};
+    if (pool) {
+        auto target = function_name(words[3]);
+        const auto* end = words[4].data() + words[4].size();
+        const auto parsed = std::from_chars(words[4].data(), end, result.depth);
+        if (!target || parsed.ec != std::errc{} || parsed.ptr != end || result.depth < 1 || result.depth > 20) return {};
+        result.target = std::move(*target);
+    }
+    if (words.size() > start) {
+        const auto axes = words.subspan(start);
+        if (!Position{}.parse(axes, bundle, true)) return {};
+        if (origin) {
+            origin = view::command_point(axes, *origin, yaw, pitch, false);
+            if (!origin) return {};
+        }
+    }
+    if (origin) {
+        if (!within_border(*origin) || origin->y < -4096 || origin->y > 4096) return {};
+        result.position = block_of(*origin);
+    }
+    return result;
+}
 
 bool CommandSource::entity_reads_ready(const CommandQueue& commands) const {
     return settled && commands.next_admission() >= *settled &&
@@ -5705,6 +5744,10 @@ struct Plan {
             return bar_action(**bar, frame, top, fork);
         if (const auto* effect = std::get_if<EffectLine>(&step.action))
             return effect_action(*effect, frame, top, fork);
+        // A read of terrain and the level generator must see preceding writes.
+        // Decline the private plan so the interpreter runs the lines in order.
+        if (std::holds_alternative<LiveGeneration>(step.action))
+            return std::unexpected("Generation needs the live level.");
         if (const auto* call = std::get_if<BlockLine>(&step.action)) {
             if (!source.message_wire || !source.sender.allowed)
                 return std::unexpected("No authorized message source.");

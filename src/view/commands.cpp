@@ -641,7 +641,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                            (args.front() == "tp" || args.front() == "teleport") && args.size() != 4 &&
                            (args[1].starts_with("@a") || args[1].starts_with("@e"))) ||
                           (scores_ && server::geometry::local_placement(args)) ||
-                          (args.size() >= 2 && args.front() == "place" && args[1] == "template"))) {
+                          (args.size() >= 2 && args.front() == "place"))) {
         const auto message = [&](std::string text, std::string_view color = "red") {
             out.send(sender.id, wire_.system_chat(protocol::nbt::colored_text(std::move(text), color)));
         };
@@ -949,7 +949,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         // A line that needs what an earlier one changes: the world runs the
         // call line by line, like that of a command block.
         if (!result && item_error.planning && !item_error.failure && item_error.key.empty() && source.allow_operations &&
-            source.spoken && !suspended_ && splits_call(functions, args)) {
+            source.spoken && !suspended_ && (splits_call(functions, args) ||
+                (root == "place" && args.size() >= 2 && args[1] != "template" && source.permission >= 2))) {
             StoredPlacement body;
             body.from = body.to = block_of(sender.position);
             body.return_only = true;

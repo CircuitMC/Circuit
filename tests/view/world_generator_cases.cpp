@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/density_preset.hpp"
 #include "../../src/server/world_generator.hpp"
+#include "../../src/server/block_interpreter.hpp"
+#include "../../src/server/server_data.hpp"
+#include "../oracle/oracle_engine.hpp"
+#include "../support/scenario.hpp"
 #include "../support/jigsaw_socket.hpp"
 #include "../support/spatial_jigsaw.hpp"
+#include <circuit/contracts/replay.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/structure_program.hpp>
+#include <circuit/runtime/strict.hpp>
 #include <algorithm>
 #include <map>
 #include <vector>
@@ -269,6 +275,57 @@ CIRCUIT_TEST("a placed jigsaw picks the piece and the turn that official servers
                 require(block.pos.y >= at.y - 1 && block.pos.y <= at.y + 1, "its height at " + where);
             }
         }
+    }
+}
+
+CIRCUIT_TEST("place commands replay feature, jigsaw and structure generation in both engines") {
+    constexpr PlayerKey alice{62, 11};
+    for (const auto* release : {"java-1.21.4", "java-1.21.8"}) {
+        const World world(release, false, 0, wool);
+        server::ServerData data;
+        runtime::EngineOptions options;
+        options.overworld_floor_y = -64;
+        options.generator = world.service;
+        options.block_interpreter = server::command_interpreter(data);
+        WorldDump initial;
+        initial.entity_namespace = entity::Uuid{27, 51};
+        initial.next_entity_id = 1;
+        auto live = runtime::strict_engine_factory()(world.bundle, 0, options, &initial);
+        auto reference = oracle::oracle_engine_factory()(world.bundle, 0, options, &initial);
+        Admissions admit;
+        const auto advance = [&](std::vector<CommandBody> commands) {
+            TickInput tick{live->time() + 1, admit(std::move(commands))};
+            const auto decoded = decode_tick_input(encode_tick_input(tick));
+            require(decoded && *decoded == tick, "existing command encoding");
+            live->advance(tick.commands);
+            reference->advance(decoded->commands);
+            require(live->dump() == reference->dump() && live->trace() == reference->trace() &&
+                    live->events() == reference->events() && live->changes() == reference->changes() &&
+                    live->persistence() == reference->persistence() && live->block_effects() == reference->block_effects(),
+                    "generator placements and draws agree after replay");
+        };
+        advance({ticket(12, {}, 2), SetGameRule{"randomTickSpeed", 0}, PlayerPresence{alice, {0.5, 7., 2.5}},
+                 PlayerMode{alice, 1}, BindPlayerName{alice, "Alice"}});
+        const auto place = [&](std::string text) {
+            StoredPlacement body;
+            body.return_only = true;
+            body.operation = RunCommand{std::move(text), alice};
+            advance({std::move(body)});
+        };
+        place("place feature lab:block 3 60 5");
+        require(name(live->block(level, {3, 60, 5}).value()) == "gold_block", "the feature's block");
+        place("place jigsaw lab:wool lab:in 1 4 -60 4");
+        for (int y = -61; y <= -59; ++y) for (int x = 2; x <= 4; ++x) for (int z = 3; z <= 5; ++z)
+            require(name(live->block(level, {x, y, z}).value()) == "blue_wool", "the recorded blue cube and turn");
+        place("place jigsaw lab:wool lab:in 21 4 3 4");
+        require(live->block(level, {4, 3, 4})->is_air(), "depth outside the declared range");
+        place("place structure lab:frame 20 60 7");
+        bool gold{};
+        for (int x = 15; x < 33; ++x) for (int z = -2; z < 18; ++z) for (int y = -64; y < 120; ++y) {
+            const auto block = live->block(level, {x, y, z}).value();
+            if (!block.is_air() && name(block) == "gold_block") gold = true;
+        }
+        require(gold, "the structure's gold block");
     }
 }
 
