@@ -2134,8 +2134,7 @@ pursue(RuleContext& ctx, Entity self, std::uint64_t slot, contracts::Tick starte
 // prevents damage. Its impact follows the ordinary opening burn tick.
 void check_cauldron(RuleContext& ctx, EntityId id, contracts::Vec3 opening) {
     const auto& moved = *ctx.peek_entity(id);
-    if (moved.kind == EntityKind::zombified_piglin || moved.kind == EntityKind::magma_cube ||
-        moved.kind == EntityKind::warden) return;
+    if (immune_to_fire(moved.kind)) return;
     const bool mite = moved.kind == EntityKind::endermite;
     const auto timer = [mite](auto& e) -> auto& {
         if (e.has_ground_body()) return e.hostile_mob().activity.arrow_fire;
