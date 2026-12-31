@@ -40,6 +40,13 @@ contracts::Result<std::function<void()>> plan_name_tag(RuleContext& ctx, contrac
                                                        std::uint8_t slot, const Entity& target,
                                                        const ItemStack& held, bool creative) {
     const auto name = animal_item_name(held, ctx.bundle().protocol);
+    // A plain tag still counts as a hand interaction with the unemployed
+    // villager and the untamed horse in progress/interaction_items.
+    if (name && held.components.empty() &&
+        ((target.kind == EntityKind::villager && !target.resident().sleeping &&
+          target.resident().profile.data.job == contracts::Profession::none) ||
+         (target.kind == EntityKind::horse && !std::get<contracts::MountData>(target.mob().equipped().profile.data).tame)))
+        return [] {};
     if (!name || name->empty()) return std::unexpected(contracts::ErrorCode::not_usable);
     auto next = target;
     auto traits = next.animal_traits();

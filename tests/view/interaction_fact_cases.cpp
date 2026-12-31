@@ -130,6 +130,21 @@ CIRCUIT_TEST("recorded interactions include offering a golden apple without weak
     }
 }
 
+CIRCUIT_TEST("recorded interactions with a plain name tag depend on the creature") {
+    for (auto game : games) {
+        Clicks clicks(game);
+        const ItemStack tag{items::name_tag, 4};
+        const PlayerUseAnimal use{visitor, {1}, 0, true};
+        const SpawnResident villager{.position = target, .no_ai = true, .no_gravity = true};
+        SpawnGroundMob horse{.species = GroundSpecies::horse, .position = target, .health = 53.f,
+                             .no_ai = true, .no_gravity = true};
+        horse.equipment = EquipmentProfile::initial(horse.species);
+        clicks.check("plain name tag on villager", "minecraft:villager", villager, tag, use);
+        clicks.check("plain name tag on horse", "minecraft:horse", horse, tag, use);
+        clicks.check("plain name tag on cow", "minecraft:cow", SpawnAnimal{AnimalSpecies::cow, target}, tag, use);
+    }
+}
+
 CIRCUIT_TEST("recorded interactions with shorn sheep leave the shears alone") {
     for (auto game : games) {
         Scene s(game);
