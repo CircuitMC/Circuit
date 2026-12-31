@@ -209,8 +209,16 @@ std::optional<Plan> tie(RuleContext& ctx, BlockPos p, PlayerKey key, Vec3 feet, 
 
 std::optional<Plan> use(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& target,
                         std::uint8_t slot, const ItemStack& held, bool creative) {
-    if (!eligible(target) || !alive(target) || c.hit_height || !c.inspect_hand ||
+    if (!alive(target) || c.hit_height || !c.inspect_hand ||
         ctx.bundle().rules->id != portal_rules) return {};
+    if (!eligible(target)) {
+        // On 1.21.8 both clicks count even though the lead stays in
+        // the hand (progress/interaction_items). Neither takes a lead.
+        if (modern(ctx) && !c.sneaking && !target.leash() && held.item == items::lead &&
+            (target.kind == EntityKind::zombie || target.kind == EntityKind::creeper))
+            return Plan{[] {}};
+        return {};
+    }
     const auto id = target.id;
     const auto pos = target.position;
     const auto holder = uuid(c.player);

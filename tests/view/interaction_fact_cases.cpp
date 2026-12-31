@@ -60,6 +60,8 @@ struct Clicks {
             require(row.find("events") && row.string("held"), name);
             for (const auto& event : row.find("events")->items()) expected.push_back(event.as_string());
             require(events == expected, game + " events for " + name);
+            if (held.item == items::lead && kind != "minecraft:oak_boat")
+                require(!state.overworld().entities.front().leash(), name);
             held = inv.slots[slot];
             const auto& main = inv.slots[hotbar_first];
             const auto left = main.empty() ? "nothing" : std::format("{} {}", items::info(main.item)->name.substr(10), main.count);
@@ -100,6 +102,18 @@ CIRCUIT_TEST("recorded interactions include igniting a creeper and using boats a
         const PlayerCart stoke{visitor, {1}, 0, false, 0, true};
         clicks.check("coal on furnace_minecart", cart.type, cart, {items::coal, 4}, stoke);
         clicks.check("stick on furnace_minecart", cart.type, cart, {items::stick, 4}, stoke);
+    }
+}
+
+CIRCUIT_TEST("recorded interactions with a lead on a zombie or creeper differ between releases") {
+    for (auto game : games) {
+        Clicks clicks(game);
+        const PlayerUseAnimal use{visitor, {1}, 0, true};
+        const SpawnZombie zombie{.position = target, .no_ai = true, .no_gravity = true};
+        const SpawnCreeper creeper{.position = target, .no_ai = true, .no_gravity = true};
+        clicks.check("lead on zombie", "minecraft:zombie", zombie, {items::lead, 4}, use);
+        clicks.check("one lead on creeper", "minecraft:creeper", creeper, {items::lead, 1}, use);
+        clicks.check("stick on creeper", "minecraft:creeper", creeper, {items::stick, 4}, use);
     }
 }
 
