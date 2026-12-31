@@ -34,9 +34,10 @@ and restores. The test observes these inputs at the factory. Missing,
 duplicate and unexpected runs fail even if the case counts match. Only
 logs from the current run are used. A failed shard invalidates the matrix.
 
-The full gate requires `strict` and rejects runs labelled `oracle`. Both versions replay all 457 official
-traces in total with their own data packs. Without packs, 64 of those
-traces and 32 reference recordings must report missing loot data. Eight
+The full gate requires `strict` as the selected engine. It also requires
+an independent `oracle` row for each of the 476 harness traces, both with
+and without the matching version's official data packs. Without packs, 64 of those
+traces and 32 reference recordings must report missing loot data. Four
 open traces must reproduce their recorded first mismatch. The report
 counts these two groups separately from passes. The 41 fixed scenarios
 and 64 random seeds run on both versions. Four persistent histories per
