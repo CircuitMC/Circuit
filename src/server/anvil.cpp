@@ -3383,14 +3383,36 @@ private:
             ++report().block_entities;
             return {};
         }
+        // These readers also serve inputs without item components. Give
+        // them just the block fields, and activate only a complete record.
+        const auto with_components = [&](auto read) -> std::optional<BlockEntity> {
+            const auto* fields = be.find("components");
+            if (!fields || fields->keys().empty()) return read(be);
+            auto patch = content_.patch(fields);
+            if (!patch || patch->damage) return {};
+            Tag saved;
+            if (!content_.save(patch->rest, std::nullopt, saved) ||
+                protocol::nbt::canonical(saved) != protocol::nbt::canonical(*fields)) return {};
+            auto body = Tag::compound();
+            for (std::size_t i = 0; i < be.keys().size(); ++i)
+                if (be.keys()[i] != "components") body.set(be.keys()[i], be.items()[i]);
+            auto record = read(body);
+            if (record) record->components = std::move(patch->rest);
+            return record;
+        };
         if (bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
             (id == "minecraft:conduit" || (block && gameplay::conduit::block(*block)))) {
-            auto data = read_conduit_data(be, bundle_.protocol);
-            if (!data || !block || !gameplay::conduit::block(*block))
+            auto record = with_components([&](const Tag& body) -> std::optional<BlockEntity> {
+                auto data = read_conduit_data(body, bundle_.protocol);
+                if (!data) return {};
+                BlockEntity box;
+                box.kind = BlockType::other;
+                box.conduit = gameplay::conduit::Record(std::move(*data));
+                return box;
+            });
+            if (!record || !block || !gameplay::conduit::block(*block))
                 return std::unexpected(where + ": invalid or unmatched conduit");
-            out.kind = BlockType::other;
-            out.conduit = gameplay::conduit::Record(std::move(*data));
-            if (!block_entities_.emplace(pos, std::move(out)).second)
+            if (!block_entities_.emplace(pos, std::move(*record)).second)
                 return std::unexpected(where + ": duplicate conduit");
             ++report().block_entities;
             return {};
@@ -3431,11 +3453,16 @@ private:
             }
         }
         if (block && gameplay::vibration::sensor(*block) && bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
-            if (auto data = read_sensor_data(be, bundle_.protocol, gameplay::vibration::calibrated(*block))) {
+            auto record = with_components([&](const Tag& body) -> std::optional<BlockEntity> {
+                auto data = read_sensor_data(body, bundle_.protocol, gameplay::vibration::calibrated(*block));
+                if (!data) return {};
                 BlockEntity box;
                 box.kind = BlockType::other;
                 box.sensor = std::move(*data);
-                if (!block_entities_.emplace(pos, std::move(box)).second)
+                return box;
+            });
+            if (record) {
+                if (!block_entities_.emplace(pos, std::move(*record)).second)
                     return std::unexpected(where + ": duplicate sensor");
                 ++report().block_entities;
                 return {};
@@ -3444,11 +3471,16 @@ private:
         if (block && gameplay::is_sign(*block) && bundle_.rules && bundle_.rules->id == contracts::portal_rules) {
             // Styled, filtered or extended faces remain opaque. Do not
             // grant a plain-text edit that could destroy their data.
-            if (auto sign = read_sign_data(be, bundle_.protocol, gameplay::hanging_sign(*block))) {
+            auto record = with_components([&](const Tag& body) -> std::optional<BlockEntity> {
+                auto sign = read_sign_data(body, bundle_.protocol, gameplay::hanging_sign(*block));
+                if (!sign) return {};
                 BlockEntity box;
                 box.kind = BlockType::other;
                 box.sign = std::move(*sign);
-                if (!block_entities_.emplace(pos, std::move(box)).second)
+                return box;
+            });
+            if (record) {
+                if (!block_entities_.emplace(pos, std::move(*record)).second)
                     return std::unexpected(where + ": duplicate sign");
                 ++report().block_entities;
                 return {};
@@ -3518,7 +3550,7 @@ private:
         }
         if (block && gameplay::hive_block(*block) && bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
             id == "minecraft:beehive") {
-            if (auto record = read_hive(be, bundle_.protocol)) {
+            if (auto record = with_components([&](const Tag& body) { return read_hive(body, bundle_.protocol); })) {
                 if (!block_entities_.emplace(pos, std::move(*record)).second)
                     return std::unexpected(where + ": duplicate hive");
                 ++report().block_entities;
@@ -3527,7 +3559,9 @@ private:
         }
         if (block && gameplay::brushable(*block) && bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
             id == "minecraft:brushable_block") {
-            auto record = read_excavation(be, bundle_.protocol, [&](const Tag& item) { return content_.stack(item); });
+            auto record = with_components([&](const Tag& body) {
+                return read_excavation(body, bundle_.protocol, [&](const Tag& item) { return content_.stack(item); });
+            });
             if (record) {
                 if (!block_entities_.emplace(pos, std::move(*record)).second)
                     return std::unexpected(where + ": duplicate brushable block");
@@ -6160,6 +6194,16 @@ private:
     Tag block_entity_tag(BlockPos pos, const BlockEntity& be) {
         if (be.spawner) return spawner_tag(pos, *be.spawner, be.plan, bundle_);
         const auto items = [&](const auto& slots) { return inventory_items(slots); };
+        // These blocks keep custom_name inside components, alongside
+        // custom_data and any other fields left after placement.
+        const auto with_components = [&](Tag box) {
+            if (!be.components.empty()) {
+                Tag extra;
+                if (auto ok = content_.save(be.components, std::nullopt, extra); !ok) ++refused_[ok.error()];
+                else box.set("components", std::move(extra));
+            }
+            return box;
+        };
         if (be.program) {
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_program() ||
                 !gameplay::command_cell::mode(at(pos))) throw std::logic_error("invalid command block");
@@ -6190,7 +6234,7 @@ private:
         if (be.conduit) {
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_conduit() ||
                 !gameplay::conduit::block(at(pos))) throw std::logic_error("invalid conduit");
-            return conduit_data(*be.conduit, bundle_.protocol, pos);
+            return with_components(conduit_data(*be.conduit, bundle_.protocol, pos));
         }
         if (be.gateway) {
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_gateway() ||
@@ -6212,29 +6256,28 @@ private:
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_sensor() ||
                 !gameplay::vibration::sensor(block) || gameplay::vibration::calibrated(block) != be.sensor->calibrated)
                 throw std::logic_error("invalid sensor state");
-            return sensor_data(*be.sensor, bundle_.protocol, pos);
+            return with_components(sensor_data(*be.sensor, bundle_.protocol, pos));
         }
         if (be.sign) {
             const auto block = at(pos);
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules || !be.valid_sign() ||
                 !gameplay::is_sign(block) || gameplay::hanging_sign(block) != be.sign->hanging)
                 throw std::logic_error("invalid sign state");
-            return sign_data(*be.sign, bundle_.protocol, pos);
+            return with_components(sign_data(*be.sign, bundle_.protocol, pos));
         }
+        const auto placed_block = [&](BlockState block) {
+            auto box = default_block_entity(block.registry_state(), bundle_.schema.content_release);
+            box.set("x", Tag::int_(pos.x));
+            box.set("y", Tag::int_(pos.y));
+            box.set("z", Tag::int_(pos.z));
+            return with_components(std::move(box));
+        };
         if (be.campfire) {
             const auto block = at(pos);
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
                 !be.valid_campfire() || !be.bound_protocol(bundle_.protocol) || !gameplay::is_campfire(block))
                 throw std::logic_error("invalid campfire state");
-            auto box = default_block_entity(block.registry_state(), bundle_.schema.content_release);
-            box.set("x", Tag::int_(pos.x));
-            box.set("y", Tag::int_(pos.y));
-            box.set("z", Tag::int_(pos.z));
-            if (!be.components.empty()) {
-                Tag extra;
-                if (auto ok = content_.save(be.components, std::nullopt, extra); !ok) ++refused_[ok.error()];
-                else box.set("components", std::move(extra));
-            }
+            auto box = placed_block(block);
             auto list = items(be.slots);
             box.set("Items", list.items().empty() ? Tag::list(TagType::end) : std::move(list));
             const auto& times = *be.campfire;
@@ -6246,7 +6289,7 @@ private:
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
                 !be.valid_hive() || !gameplay::hive_block(at(pos)))
                 throw std::logic_error("invalid hive");
-            auto box = hive_tag(*be.hive, bundle_.protocol);
+            auto box = with_components(hive_tag(*be.hive, bundle_.protocol));
             box.set("x", Tag::int_(pos.x));
             box.set("y", Tag::int_(pos.y));
             box.set("z", Tag::int_(pos.z));
@@ -6267,10 +6310,7 @@ private:
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
                 !be.valid_treasure() || !be.bound_protocol(bundle_.protocol) || !gameplay::brushable(block))
                 throw std::logic_error("invalid brushable block state");
-            auto box = default_block_entity(block.registry_state(), bundle_.schema.content_release);
-            box.set("x", Tag::int_(pos.x));
-            box.set("y", Tag::int_(pos.y));
-            box.set("z", Tag::int_(pos.z));
+            auto box = placed_block(block);
             if (!be.treasure->table.empty()) {
                 box.set("LootTable", Tag::string(be.treasure->table));
                 if (be.treasure->seed) box.set("LootTableSeed", Tag::long_(be.treasure->seed));
@@ -6288,15 +6328,7 @@ private:
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
                 !be.valid_pot() || !gameplay::is_decorated_pot(block))
                 throw std::logic_error("invalid decorated pot state");
-            auto box = default_block_entity(block.registry_state(), bundle_.schema.content_release);
-            box.set("x", Tag::int_(pos.x));
-            box.set("y", Tag::int_(pos.y));
-            box.set("z", Tag::int_(pos.z));
-            if (!be.components.empty()) {
-                Tag extra;
-                if (auto ok = content_.save(be.components, std::nullopt, extra); !ok) ++refused_[ok.error()];
-                else box.set("components", std::move(extra));
-            }
+            auto box = placed_block(block);
             if (be.loot) {
                 box.set("LootTable", Tag::string(std::string(be.loot.id())));
                 box.set("LootTableSeed", Tag::long_(be.loot.seed));
@@ -6320,15 +6352,7 @@ private:
             if (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
                 !be.valid_jukebox() || !gameplay::jukebox_matches(block, be))
                 throw std::logic_error("invalid jukebox state");
-            auto box = default_block_entity(block.registry_state(), bundle_.schema.content_release);
-            box.set("x", Tag::int_(pos.x));
-            box.set("y", Tag::int_(pos.y));
-            box.set("z", Tag::int_(pos.z));
-            if (!be.components.empty()) {
-                Tag extra;
-                if (auto ok = content_.save(be.components, std::nullopt, extra); !ok) ++refused_[ok.error()];
-                else box.set("components", std::move(extra));
-            }
+            auto box = placed_block(block);
             if (const auto& disc = be.slots.front(); !disc.empty()) {
                 auto item = Tag::compound();
                 item.set("id", Tag::string(content_.item_name(disc.item)));

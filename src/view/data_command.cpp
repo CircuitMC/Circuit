@@ -288,12 +288,9 @@ std::optional<Tag> player_field(const gameplay::PlayerInventory& player, std::st
 std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, const server::Wire& wire,
                              const protocol::ContentTables& tables) {
     const bool modern = wire.protocol() == 772;
-    if (box.sensor) return server::sensor_data(*box.sensor, wire.protocol(), pos);
-    if (box.sign) return server::sign_data(*box.sign, wire.protocol(), pos);
     if (!box.saved.empty())
         if (auto flag = server::banners::data(box.saved, wire.protocol(), pos)) return flag;
     if (box.trial) return saved_trial_data(box, pos, wire);
-    if (box.conduit) return server::conduit_data(*box.conduit, wire.protocol(), pos);
     if (box.gateway) return server::gateway_data(*box.gateway, wire.protocol(), pos);
     if (box.program) return server::command_block_data(*box.program, wire.protocol(), pos);
     if (box.editor) return server::editor_data(box.editor, wire.protocol(), pos);
@@ -305,6 +302,15 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
         root.set("components", server::storage_order(*extra, false, false));
         return true;
     };
+    const auto record = [&](std::optional<Tag> root, std::uint16_t item) -> std::optional<Tag> {
+        if (root && !box.components.empty() && !with_components(*root, item)) return {};
+        return root;
+    };
+    if (box.sensor) return record(server::sensor_data(*box.sensor, wire.protocol(), pos),
+        box.sensor->calibrated ? gameplay::items::calibrated_sculk_sensor : gameplay::items::sculk_sensor);
+    if (box.sign) return record(server::sign_data(*box.sign, wire.protocol(), pos),
+        box.sign->hanging ? gameplay::items::oak_hanging_sign : gameplay::items::oak_sign);
+    if (box.conduit) return record(server::conduit_data(*box.conduit, wire.protocol(), pos), gameplay::items::conduit);
     if (box.kind == gameplay::BlockType::comparator) {
         auto root = Tag::compound();
         root.set("id", Tag::string("minecraft:comparator"));
@@ -321,7 +327,7 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
         root.set("x", Tag::int_(pos.x));
         root.set("y", Tag::int_(pos.y));
         root.set("z", Tag::int_(pos.z));
-        return root;
+        return record(std::move(root), gameplay::items::beehive);
     }
     if (box.heart) {
         auto root = server::heart_tag(*box.heart, wire.protocol());
@@ -330,7 +336,7 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
         root.set("z", Tag::int_(pos.z));
         return root;
     }
-    if (box.treasure) return excavation_data(box.treasure, wire, pos);
+    if (box.treasure) return record(excavation_data(box.treasure, wire, pos), gameplay::items::suspicious_sand);
     if (box.pot_sherds) return pot_data(box, wire, pos);
     if (box.jukebox_ticks) {
         if (!box.valid_jukebox()) return {};

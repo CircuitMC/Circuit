@@ -144,6 +144,7 @@ bool BlockEntity::valid_hive() const {
     canonical.kind = BlockType::other;
     canonical.order = order;
     canonical.hive = hive;
+    canonical.components = components;
     return *this == canonical;
 }
 
@@ -182,6 +183,7 @@ bool BlockEntity::valid_treasure() const {
     canonical.kind = BlockType::other;
     canonical.order = order;
     canonical.treasure = treasure;
+    canonical.components = components;
     return *this == canonical;
 }
 
@@ -248,6 +250,7 @@ bool BlockEntity::valid_conduit() const {
     canonical.kind = BlockType::other;
     canonical.order = order;
     canonical.conduit = conduit;
+    canonical.components = components;
     return *this == canonical;
 }
 
@@ -288,6 +291,7 @@ bool BlockEntity::valid_sensor() const {
     canonical.kind = BlockType::other;
     canonical.order = order;
     canonical.sensor = sensor;
+    canonical.components = components;
     return sensor->valid() && *this == canonical;
 }
 
@@ -297,6 +301,7 @@ bool BlockEntity::valid_sign() const {
     canonical.kind = BlockType::other;
     canonical.order = order;
     canonical.sign = sign;
+    canonical.components = components;
     return sign->valid() && *this == canonical;
 }
 
