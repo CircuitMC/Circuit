@@ -13,6 +13,7 @@ file of the directory into it.
 | `protocol_tests` | `tests/protocol/` |
 | `data_tests` | `tests/data/` |
 | `content_tests` | `tests/content/` |
+| `progress_tests` | `tests/progress/`, including the [criterion audit](../docs/ADVANCEMENTS.md) |
 | `storage_tests` | `tests/storage/` |
 | `anvil_tests` | `tests/anvil/` |
 | `soak_tests` | `tests/soak/`, see [its guide](soak/README.md) |
