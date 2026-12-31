@@ -172,6 +172,14 @@ std::optional<Tag> entity_fields(const Entity& entity, std::string_view key,
     if (!bundle.rules || bundle.rules->id != contracts::portal_rules ||
         (bundle.protocol != 769 && bundle.protocol != 772) || entity.returns ||
         entity.uuid == entity::Uuid{} || !entity.matches_kind() || !writer.item || !writer.block) return {};
+    // Identity and position do not depend on a complete inventory,
+    // rider tree or projectile launch record.
+    if (key == "UUID" || key == "Pos" || key == "Motion") {
+        auto root = Tag::compound();
+        if (key == "UUID") root.set("UUID", uuid(entity.uuid.high, entity.uuid.low));
+        else root.set(std::string(key), coordinates(key == "Pos" ? entity.position : entity.velocity));
+        return root;
+    }
     if (key == "locator_bar_icon" && entity.waypoint_source() && entity.supports_locator(bundle)) {
         auto value = Tag::compound();
         if (entity.locator.read().icon.active()) {

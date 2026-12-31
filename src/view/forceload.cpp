@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "forceload.hpp"
 #include "command_feedback.hpp"
 #include <algorithm>
 #include <charconv>
@@ -115,14 +116,19 @@ std::expected<Request, Tag> parse_request(std::string_view input, std::size_t& c
     }
     return request;
 }
-} // namespace
+struct ForcedCall {
+    const VersionBundle& bundle_;
+    CommandQueue& commands_;
+    runtime::ForcedColumns& forced;
+    std::optional<bool>& save;
+    std::uint64_t& next_ticket_;
+    std::function<void(const Tag&)> send;
 
-void Sessions::forceload_command(const Player& sender, contracts::DimensionId level, contracts::Vec3 origin,
-                                 std::string_view input, net::Outbox& out) {
+    void run(DimensionId, Vec3, std::string_view);
+};
+
+void ForcedCall::run(DimensionId level, Vec3 origin, std::string_view input) {
     const auto world = dimension_name(level);
-    auto& forced = forced_.at(std::to_underlying(level));
-    auto& save = save_forced_chunks_.at(std::to_underlying(level));
-    const auto send = [&](const Tag& message) { out.send(sender.id, wire_.system_chat(message)); };
     const auto fail = [&](Tag error) { send(red_line(std::move(error))); };
     const auto unavailable = [](std::string reason) { return protocol::nbt::colored_text(std::move(reason), "red"); };
     auto cursor = std::string_view("forceload").size();
@@ -222,5 +228,27 @@ void Sessions::forceload_command(const Player& sender, contracts::DimensionId le
     send(translated(add ? "commands.forceload.added.multiple" : "commands.forceload.removed.multiple",
                     mixed({Tag::int_(static_cast<std::int32_t>(changed.size())), Tag::string(std::string(world)),
                            Tag::string(name(lo)), Tag::string(name(hi))})));
+}
+} // namespace
+
+void Sessions::forceload_command(const Player& sender, DimensionId level, Vec3 origin, std::string_view input, net::Outbox& out) {
+    const auto index = std::to_underlying(level);
+    std::optional<bool> save;
+    ForcedCall{bundle_, commands_, forced_.at(index), save, next_ticket_,
+               [&](const Tag& message) { out.send(sender.id, wire_.system_chat(message)); }}.run(level, origin, input);
+    if (save) save_forced_chunks_.at(index) = *save;
+}
+
+bool valid_forceload(std::string_view input) {
+    auto cursor = std::string_view("forceload").size();
+    return parse_request(input, cursor, {}).has_value();
+}
+
+bool plan_forceload(runtime::ForcedChunks& draft, CommandQueue& writes, const VersionBundle& bundle,
+                    DimensionId level, Vec3 origin, std::string_view input, Tag& reply) {
+    const auto index = std::to_underlying(level);
+    ForcedCall{bundle, writes, draft.columns.at(index), draft.save.at(index), draft.next,
+               [&](const Tag& message) { reply = message; }}.run(level, origin, input);
+    return reply.find("translate") && !reply.find("color");
 }
 } // namespace circuit::view

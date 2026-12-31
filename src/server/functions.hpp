@@ -187,12 +187,17 @@ struct CommandSource {
     std::function<bool(const TagAnswer&)> answer_tags{};
     // Answers `seed` or `list` and returns its result, or nothing when the
     // query is disabled. Only a visible one prints.
-    std::function<std::optional<std::int32_t>(std::string_view query, bool visible)> read_session{};
+    using Replies = std::vector<protocol::nbt::Tag>;
+    std::function<std::optional<std::int32_t>(std::string_view query, Replies*)> read_session{};
     bool allow_transport{};
     // Messages borrow the active codec during planning. Only a command
     // block or command cart supplies a custom fallback name.
     std::function<const Wire&()> message_wire{};
     const contracts::CommandMemory* message_author{};
+    bool allow_attributes{};
+    const gameplay::BossBars* bars{};
+    std::function<runtime::ForcedChunks()> forced{};
+    std::uint64_t sound_seed{};
     runtime::FunctionBudget* work{}; // of the functions of this tick; null for a single command
 };
 
@@ -297,7 +302,10 @@ struct CommandReport {
         std::size_t admissions{};
         std::optional<bool> success;
     };
+    std::size_t sounds{};
+    std::shared_ptr<runtime::ForcedChunks> forced{};
     runtime::BlockEffects notifications;
+    std::vector<protocol::nbt::Tag> feedback{}; // direct replies, never a function's inner lines
     std::vector<BlockBranch> block_branches;
     std::size_t block_tests{};
 

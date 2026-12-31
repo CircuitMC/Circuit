@@ -15,6 +15,7 @@
 #include "command_help.hpp"
 #include "data_command.hpp"
 #include "player_label.hpp"
+#include "seed_reply.hpp"
 #include "score_feedback.hpp"
 #include "storage_draft.hpp"
 #include "operation_feedback.hpp"
@@ -116,38 +117,6 @@ protocol::nbt::Tag structure_reply(const server::StructureAnswer& hit, bool mode
     reply.set("with", std::move(args));
     reply.set("translate", Tag::string("commands.locate.structure.success"));
     return reply;
-}
-
-protocol::nbt::Tag seed_reply(std::int64_t seed, bool modern) {
-    using protocol::nbt::Tag;
-    const auto wrap = [](std::string key, Tag value) {
-        auto values = Tag::list(protocol::nbt::TagType::compound);
-        values.push(std::move(value));
-        auto message = Tag::compound();
-        message.set("with", std::move(values));
-        message.set("translate", Tag::string(std::move(key)));
-        return message;
-    };
-    auto body = Tag::compound(), click = Tag::compound(), hover = Tag::compound(), hint = Tag::compound();
-    const auto text = std::to_string(seed);
-    click.set("action", Tag::string("copy_to_clipboard"));
-    click.set("value", Tag::string(text));
-    hint.set("translate", Tag::string("chat.copy.click"));
-    if (modern) {
-        hover.set("action", Tag::string("show_text"));
-        hover.set("value", std::move(hint));
-        body.set("click_event", std::move(click));
-    } else {
-        hover.set("contents", std::move(hint));
-        hover.set("action", Tag::string("show_text"));
-        body.set("hoverEvent", std::move(hover));
-        body.set("clickEvent", std::move(click));
-    }
-    body.set("color", Tag::string("green"));
-    body.set("insertion", Tag::string(text));
-    body.set("text", Tag::string(text));
-    if (modern) body.set("hover_event", std::move(hover));
-    return wrap("commands.seed.success", wrap("chat.square_brackets", std::move(body)));
 }
 
 using Words = std::vector<std::string_view>;
@@ -436,7 +405,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     // The packet itself carries at most 32,767 UTF-16 units.
     if (text.size() > 1024 && (reward || !config_.command_help || !operation_commands(*config_.command_help))) return;
     if (avatars() && config_.local_seed && text == "seed") {
-        out.send(sender.id, wire_.system_chat(seed_reply(*config_.local_seed, bundle_.protocol == 772)));
+        out.send(sender.id, wire_.system_chat(command_feedback::seed_reply(*config_.local_seed, bundle_.protocol == 772)));
         return;
     }
     if (difficulty_ && (text == "difficulty" || text.starts_with("difficulty ")))
@@ -500,10 +469,21 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     const bool change_block = root == "data" && args.size() >= 6 && args[2] == "block" && args[1] != "get" &&
         scores_ && config_.command_help && data_commands(*config_.command_help) && bundle_.rules->id == portal_rules;
     // The planner reads every option of a selector for entities.
-    const bool choose_entity = root == "data" && args.size() >= 4 && args[1] == "get" && args[2] == "entity" && scores_ &&
-        config_.command_help && operation_commands(*config_.command_help) && bundle_.rules->id == portal_rules &&
-        (args[3].starts_with("@e") || args[3].starts_with("@n")) && !args[3].contains("type=player") &&
-        !args[3].contains("type=minecraft:player");
+    const auto choose_entity = [&] {
+        if (root != "data" || args.size() < 4 || !scores_ || !config_.command_help ||
+            !operation_commands(*config_.command_help) || bundle_.rules->id != portal_rules) return false;
+        const auto selector = [](std::string_view token) {
+            return (token.starts_with("@e") || token.starts_with("@n")) && !token.contains("type=player") &&
+                   !token.contains("type=minecraft:player");
+        };
+        if (args[1] == "get" && args[2] == "entity") return selector(args[3]);
+        if (args[1] != "modify" || args[2] != "storage" || !storage_commands(*config_.command_help) ||
+            !entity_data_commands(*config_.command_help)) return false;
+        for (std::size_t i = 6; i + 2 < args.size(); ++i)
+            if ((args[i] == "from" || args[i] == "string") && args[i + 1] == "entity")
+                return selector(args[i + 2]);
+        return false;
+    }();
     // So does an item that goes to or comes from somebody who is no player.
     const bool body_item = root == "item" && args.size() >= 7 && args[1] == "replace" && server::parse_item_slot(args[4], bundle_.protocol == 772) && scores_ && avatars() &&
         config_.command_help && operation_commands(*config_.command_help) && bundle_.rules->id == portal_rules && [&] {
@@ -686,6 +666,9 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             source.item_error = &item_error;
             source.settings = bundle_.rules->id == portal_rules;
             if (source.settings) source.message_wire = [this]() -> const server::Wire& { return wire_; };
+            if (scores_ && bar_requests_.empty() && !prefix_) source.bars = &bars_;
+            source.allow_attributes = reward || attribute_commands(*config_.command_help);
+            source.sound_seed = sound_seed_;
             source.difficulty = difficulty_;
             source.allow_spawnpoint = reward || spawnpoint;
             source.world_spawn_column = spawn_column(sender.id);
@@ -694,6 +677,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             source.allow_effects = source.allow_modes && (reward || effect_commands(*config_.command_help));
             source.allow_transport = source.allow_modes;
             source.allow_operations = source.allow_modes && (reward || operations);
+            if (source.allow_operations)
+                source.forced = [&] { return runtime::ForcedChunks{forced_, next_ticket_}; };
             source.spoken = operations && !reward;
             source.permission = reward ? std::uint8_t{2} : permission(sender);
             source.force_game_mode = config_.force_game_mode;
@@ -732,13 +717,21 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             };
         }
         if (source.spoken)
-            source.read_session = [&](std::string_view query, bool visible) -> std::optional<std::int32_t> {
+            source.read_session = [&](std::string_view query, server::CommandSource::Replies* replies) -> std::optional<std::int32_t> {
+                if (query == "help" || query.starts_with("help ")) {
+                    const auto& filtered = config_.permission_help.at(permission(sender));
+                    const auto& help = filtered ? filtered : config_.command_help;
+                    auto lines = command_usage(*help, query.size() > 4 ? query.substr(5) : std::string_view{});
+                    if (!lines) return {};
+                    if (replies) for (auto& line : *lines) replies->push_back(protocol::nbt::Tag::string(std::move(line)));
+                    return static_cast<std::int32_t>(lines->size());
+                }
                 if (query == "seed") {
                     if (!config_.local_seed) return {};
-                    if (visible) out.send(sender.id, wire_.system_chat(seed_reply(*config_.local_seed, bundle_.protocol == 772)));
+                    if (replies) replies->push_back(command_feedback::seed_reply(*config_.local_seed, bundle_.protocol == 772));
                     return static_cast<std::int32_t>(*config_.local_seed);
                 }
-                if (visible) directory_command(sender, query, out);
+                if (replies) directory_command(sender, query, out);
                 return static_cast<std::int32_t>(listing_order_.size());
             };
         const command_feedback::ActorName actor_name = [&](const BoundActor& actor) -> std::optional<protocol::nbt::Tag> {
@@ -878,6 +871,13 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         // Preserve the previous read boundary even when a destination
         // overwrites the same score or storage value.
         if (!reward && result && result->query && result->last_score) read_hud(sender.id, *result->query, out);
+        if (result && result->forced) {
+            auto& marks = *result->forced;
+            forced_ = std::move(marks.columns);
+            next_ticket_ = marks.next;
+            for (std::size_t i = 0; i < marks.save.size(); ++i)
+                if (marks.save[i]) save_forced_chunks_[i] = *marks.save[i];
+        }
         if (result && draft.staged) {
             pending_storage_ = std::move(draft.staged);
             storage_bytes_ += draft.bytes;
@@ -1090,8 +1090,10 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             out.send(sender.id, wire_.system_chat(command_feedback::function_schedule(result->scheduled)));
             announced = true;
         }
+        sound_seed_ += result->sounds;
         publish_messages(result->notifications, out);
         if (reward || setting_reply) return;
+        for (const auto& line : result->feedback) out.send(sender.id, wire_.system_chat(line));
         if (result->show_world_spawn && result->world_spawn && result->statements.empty()) {
             const auto& home = *result->world_spawn;
             const auto p = home.position;

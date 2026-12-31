@@ -26,7 +26,10 @@ struct BlockProgramState {
     std::vector<ScoreUpdate>& scores;
     std::vector<StorageUpdate>& storage;
     std::vector<PlacementUpdate>& placements;
-    std::size_t bars{};
+    gameplay::TicketSet& tickets;
+    std::function<void(contracts::DimensionId)> tickets_changed;
+    gameplay::BossBars& bars;
+    std::vector<BossUpdate>& boss_updates;
     BlockEffects& effects;
     FunctionBudget& work;
     gameplay::AvatarPoses& poses;
