@@ -256,7 +256,8 @@ std::optional<Template> collect(RuleContext& ctx, BlockPos low, BlockPos size, b
             if (!e || ctx.vehicle_of(id).value) continue;
             const std::array<const Entity*, 1> group{e};
             auto blob = host->save(ctx.dimension(), group);
-            if (blob.empty() || out.actors.size() >= Template::max_actors) continue;
+            if (blob.empty()) continue;
+            if (out.actors.size() >= Template::max_actors) return {};
             const auto home = e->kind == EntityKind::item_frame || e->kind == EntityKind::painting ? e->wall().object.cell : contracts::block_of(e->position);
             out.actors.push_back({{e->position.x - low.x, e->position.y - low.y, e->position.z - low.z},
                                   {home.x - low.x, home.y - low.y, home.z - low.z}, std::move(blob)});

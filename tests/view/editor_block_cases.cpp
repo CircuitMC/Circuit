@@ -2,9 +2,11 @@
 // Structure blocks and jigsaw blocks in both engines. The expected values come
 // from recordings of the official servers of 1.21.4 and 1.21.8.
 #include "../oracle/oracle_engine.hpp"
+#include "../rules/rule_stub.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
 #include "live_world.hpp"
+#include "../../src/gameplay/editor_tick.hpp"
 #include "../../src/server/block_interpreter.hpp"
 #include "../../src/server/editor_data.hpp"
 #include "../../src/server/density_preset.hpp"
@@ -144,6 +146,39 @@ CIRCUIT_TEST("a structure block takes every field of an edit and shows its mode 
         require(b.press(ed::Action::update, s, "T:Abc") == ed::Answer::invalid_name && b.structure() == s, "a refused name empties the field");
         b.step({PlayerMode{alice, 0}, EditEditor{.player = alice, .pos = desk, .cell = ed::Record(ed::Structure{})}});
         require(b.structure() == s, "survival changes nothing");
+    }
+}
+
+CIRCUIT_TEST("a structure save refuses an extra entity instead of truncating the template") {
+    // Count the entities that the host can save, without ticking a crowded world.
+    struct Room final : circuit::test::rules::RuleStub, TemplateHost {
+        using RuleStub::RuleStub;
+        Entity item;
+        std::size_t count{ed::Template::max_actors + 1};
+        Blob saved{std::vector<std::byte>{std::byte{1}}};
+        BlockState load_block(BlockPos) override { return blocks::air(); }
+        const BlockEntity* peek_block_entity(BlockPos) override { return nullptr; }
+        std::vector<EntityId> entities_in_cells(BlockPos, BlockPos) override {
+            std::vector<EntityId> ids;
+            for (std::size_t i = 1; i <= count; ++i) ids.push_back({i});
+            return ids;
+        }
+        const Entity* peek_entity(EntityId id) override { item.id = id; return &item; }
+        const TemplateHost* template_host() const noexcept override { return this; }
+        Blob save(DimensionId, std::span<const Entity* const> group) const override {
+            return group.front()->id.value == 1 ? Blob{} : saved;
+        }
+        ed::TemplateHandle find(std::string_view) const override { unused(); }
+        std::optional<BlockEntity> contents(BlockState, const Blob&) const override { unused(); }
+        Blob save(BlockState, const BlockEntity&) const override { unused(); }
+        std::optional<Entity> actor(DimensionId, const ed::Template::Actor&, const TemplatePose&, Tick) const override { unused(); }
+    };
+    for (const auto id : versions) {
+        Room room(**BundleRegistry::select_for_replay(id, portal_rules));
+        const auto full = editor_cell::collect(room, {}, {1, 1, 1}, true);
+        require(full && full->actors.size() == ed::Template::max_actors, "an unsupported entity takes no space");
+        ++room.count;
+        require(!editor_cell::collect(room, {}, {1, 1, 1}, true), "the whole save fails");
     }
 }
 
