@@ -228,6 +228,13 @@ bool known_flat_biome(const contracts::VersionBundle& bundle, std::string_view n
     return registries && server::registry_index(*registries, "minecraft:worldgen/biome", name).has_value();
 }
 
+std::string Config::query_map() const {
+    auto path = world.lexically_normal();
+    if (!path.has_filename()) path = path.parent_path();
+    const auto name = path.filename().string();
+    return name.empty() || name == "." || name == ".." ? "world" : name;
+}
+
 std::optional<net::ResourcePackOffer> Config::ClientPack::resolve() const {
     const auto given = [](const auto& property) { return property && !property->empty(); };
     if (!given(url)) {

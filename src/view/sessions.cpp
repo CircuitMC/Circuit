@@ -373,7 +373,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     const auto duplicate = online_.find(*uuid);
     // The tickets, body, mode and name of this login follow the departure of
     // the session it replaces, and every departure that still waits for room.
-    const bool named = avatars() && config_.command_blocks && bundle_.rules->id == portal_rules;
+    const bool named = avatars() && bundle_.rules->id == portal_rules &&
+                       (config_.command_blocks || (config_.data && config_.data->packs));
     const auto arrival = (avatars() ? 4u : 2u) + named;
     const auto departure = duplicate == online_.end() ? 0u : bundle_.rules->id == portal_rules ? 5u : 4u;
     if (!releases_.empty() || !commands_.can_admit(arrival + departure)) {
@@ -384,7 +385,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     if (config_.access) {
         const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
         // The login read the same lists. Only a change since then gets here.
-        if (const auto why = config_.access->refusal(*uuid, request.remote_address, full, now)) {
+        const bool allow_operator = identity.verified || config_.local_operators;
+        if (const auto why = config_.access->refusal(*uuid, request.remote_address, full, now, allow_operator)) {
             out.kick(id, why->why == server::access::Denial::banned_player ? "translate:multiplayer.disconnect.banned" :
                          why->why == server::access::Denial::banned_address ? "translate:multiplayer.disconnect.ip_banned" :
                          "translate:" + std::string(why->key()));
@@ -394,8 +396,6 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         out.kick(id, "translate:multiplayer.disconnect.server_full");
         return;
     }
-    if (config_.access)
-        config_.access->remember(*uuid, identity.name, std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
     const bool synchronize = engine && (avatars() || config_.data);
     const auto inventory = synchronize ? inventory_at(*engine, {uuid->high, uuid->low}) : std::nullopt;
     std::optional<gameplay::PlayerAvatar> saved;
@@ -505,8 +505,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         } else submit(commands_, p.dimension, {PlayerPresence{key(p), spawn, mode == 3, true, p.held}, selection});
         // The rules look up scores by it: for command blocks, and for the
         // loot tables and modifiers of the data packs.
-        if ((config_.command_blocks || (config_.data && config_.data->packs)) && bundle_.rules->id == portal_rules)
-            submit(commands_, p.dimension, {BindPlayerName{key(p), p.profile.name}});
+        if (named) submit(commands_, p.dimension, {BindPlayerName{key(p), p.profile.name}});
         p.presence_dirty = false;
     }
 
@@ -595,6 +594,8 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
     clients_.emplace(id, std::move(client));
     moved_.insert(id);
     players_.emplace(id, std::move(p));
+    if (config_.access)
+        config_.access->remember(*uuid, identity.name, std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
     // Status may hide all names. The play roster still needs admission order.
     listing_order_.push_back(id);
     listed_at_.reset();

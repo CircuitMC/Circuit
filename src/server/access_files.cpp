@@ -119,7 +119,7 @@ std::optional<Uuid> uuid(std::string_view text) {
 }
 
 std::expected<Lists, std::string> decode(File file, std::string_view text, Time now) {
-    if (text.size() > 16 * 1024 * 1024) return std::unexpected("the file is too large");
+    if (text.size() > max_file_bytes) return std::unexpected("the file is too large");
     const auto root = Json::parse(text, 16);
     if (!root) return std::unexpected(root.error());
     Lists result;
@@ -162,7 +162,7 @@ std::expected<Lists, std::string> decode(File file, std::string_view text, Time 
 
 std::vector<KnownName> decode_names(std::string_view text, Time now) {
     std::vector<KnownName> names;
-    if (text.size() > 16 * 1024 * 1024) return names;
+    if (text.size() > max_file_bytes) return names;
     const auto root = Json::parse(text, 16);
     if (!root || root->kind() != Json::Kind::array) return names;
     for (const auto& item : root->items()) {

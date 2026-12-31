@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
 #include "../../app/console.hpp"
+#include "../../src/view/command_echo.hpp"
+#include "../../src/view/command_feedback.hpp"
 #include "../../src/view/command_help.hpp"
 #include "../../src/server/access.hpp"
 
@@ -39,6 +41,66 @@ CIRCUIT_TEST("command help and declarations share the permission-filtered tree")
     }
 }
 
+CIRCUIT_TEST("a data pack login reserves the name binding and caches only admitted names") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        auto data = std::make_shared<server::ServerData>();
+        data->registries = *server::synced_registries(bundle.protocol);
+        data->packs.emplace();
+        auto book = std::make_shared<server::access::Book>();
+        Vec3 home = spawn;
+        Host h(game, portal_rules, nullptr, 0, false, data, false, 2, false, runtime::server_engine_factory(),
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, book, {},
+               [&](view::Sessions::Config& config) { config.spawn = [&](const auto&) { return home; }; });
+        const auto attempt = [&](std::size_t room) {
+            h.queue = CommandQueue(room);
+            h.join();
+            h.sessions.process(h.network, h.out, *h.engine);
+            h.out.flush();
+            return h.network.delivered(h.id).kicked;
+        };
+        require(attempt(4) == "The server is busy" && !h.queue.size() && !book->known("Alice", {}),
+                "no partial admission when only the name would overflow");
+        home.y = 5000;
+        require(attempt(5) == "Invalid session spawn" && !h.queue.size() && !book->known("Alice", {}),
+                "a failed landing does not teach offline commands the name");
+        home = spawn;
+        require(!attempt(5) && h.queue.size() == 5 && h.sessions.find(h.id) && book->known("Alice", {}),
+                "the complete join fits");
+    }
+}
+
+CIRCUIT_TEST("only a verified or local operator can bypass the whitelist and player limit") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool local : {false, true}) {
+        auto book = std::make_shared<server::access::Book>();
+        server::access::Lists lists;
+        lists.operators[{1, 5}] = {"Alice", 4, true};
+        require(book->commit(server::access::File::operators, lists).has_value(), "operator with a reserved slot");
+        book->configure(true, {});
+        Host h(game, portal_rules, nullptr, 0, false, {}, false, 0, false, runtime::server_engine_factory(),
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, book, {},
+               [local](view::Sessions::Config& config) { config.local_operators = local; });
+        h.join();
+        h.tick();
+        if (local) {
+            require(h.sessions.find(h.id), "loopback operator gets both exemptions");
+            continue;
+        }
+        require(h.network.delivered(h.id).kicked == "translate:multiplayer.disconnect.not_whitelisted",
+                "the operator entry alone is insufficient");
+        lists.allowed[{1, 5}] = "Alice";
+        require(book->commit(server::access::File::allowed, lists).has_value(), "explicitly listed");
+        h.join();
+        h.tick();
+        require(h.network.delivered(h.id).kicked == "translate:multiplayer.disconnect.server_full",
+                "whitelist membership grants no reserved slot");
+        const auto peer = h.network.connect(h.bundle.protocol);
+        h.network.admit({peer, {protocol::Uuid{1, 5}.text(), "Alice", true, {}}, "en_us", 2, 127, 1});
+        h.tick();
+        require(h.sessions.find(peer->id()), "verified operator gets the reserved slot");
+    }
+}
+
 CIRCUIT_TEST("console operator edits take effect immediately and removing a whitelist exemption closes only that peer") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         auto book = std::make_shared<server::access::Book>();
@@ -73,9 +135,9 @@ struct Listed {
     std::shared_ptr<server::access::Book> book = std::make_shared<server::access::Book>();
     Host h;
     net::ConnId bob;
-    explicit Listed(const char* game, bool enforce = true)
+    explicit Listed(const char* game, bool enforce = true, std::shared_ptr<const view::CommandHelp> help = {})
         : h(game, contracts::portal_rules, nullptr, 0, false, {}, false, 3, false, runtime::server_engine_factory(),
-            std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, book, {},
+            std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, std::move(help), {}, book, {},
             [enforce](view::Sessions::Config& config) {
                 config.enforce_whitelist = enforce;
                 config.spawn_protection = 5;
@@ -93,6 +155,64 @@ struct Listed {
     }
     bool here(net::ConnId id) const { return h.sessions.find(id) != nullptr; }
 };
+
+CIRCUIT_TEST("operator clock changes and completed saves reach other operators but queries and save progress stay private") {
+    using namespace view::command_feedback;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        const auto menu = view::operator_menu(bundle, 1, true, true, {.administration = true, .operations = true});
+        Listed s(game, false, menu.help);
+        auto& h = s.h;
+        s.say("op Alice");
+        s.say("op Bob");
+        std::size_t read{};
+        const std::vector<int> chat{h.packet("system_chat")};
+        h.selected({});
+        h.selected(s.bob, read, {});
+        const auto author = display_player({1, 5}, "Alice", bundle.protocol == 772);
+        std::vector<Bytes> expected;
+        for (auto key : {"commands.tick.status.frozen", "commands.tick.status.running", "commands.tick.rate.success",
+                         "commands.save.disabled", "commands.save.enabled", "commands.save.success"}) {
+            const auto line = translated(key, std::string_view(key) == "commands.tick.rate.success" ? strings({"17.0"}) : Tag{});
+            h.sessions.control_feedback(h.id, line, h.out);
+            expected.push_back(h.wire.system_chat(view::operator_line(author, line)));
+        }
+        h.sessions.control_reply(h.id, translated("commands.tick.status.running"), h.out);
+        h.sessions.control_feedback(h.id, translated("commands.save.saving"), h.out);
+        h.out.flush();
+        require(h.selected(chat).size() == expected.size() + 2 && h.selected(s.bob, read, chat) == expected,
+                "one reply per change, attributed to the caller");
+        h.command("gamerule sendCommandFeedback false");
+        h.tick();
+        h.sessions.control_feedback(h.id, translated("commands.save.success"), h.out);
+        h.out.flush();
+        require(h.selected(chat).empty() && h.selected(s.bob, read, chat).empty(), "feedback disabled for both");
+    }
+}
+
+CIRCUIT_TEST("the idle timeout follows each player and removes a departed player from the roster") {
+    using namespace std::chrono_literals;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool disable : {false, true}) {
+        Listed s(game);
+        auto& h = s.h;
+        s.say("setidletimeout 1");
+        h.selected({});
+        const auto poll = [&](std::chrono::seconds elapsed) {
+            h.sessions.process(h.network, h.out, *h.engine, {}, view::Sessions::Clock::time_point{} + elapsed);
+            h.out.flush();
+        };
+        h.move(.75);
+        poll(59s);
+        require(s.here(h.id) && s.here(s.bob), "both players are within the minute");
+        if (disable) s.say("setidletimeout 0");
+        poll(61s);
+        const auto removed = h.selected({h.packet("player_info_remove")});
+        require(s.here(h.id), "the player who moved stays");
+        if (disable) require(s.here(s.bob) && removed.empty(), "disabling the limit takes effect immediately");
+        else require(!s.here(s.bob) && h.network.delivered(s.bob).kicked == "translate:multiplayer.disconnect.idling" &&
+                     removed == std::vector<Bytes>{h.wire.player_info_remove({{1, 6}})}, "only the inactive player leaves");
+    }
+}
 
 CIRCUIT_TEST("enforce-whitelist removes every unlisted player, operators too, on the recorded commands") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {

@@ -105,6 +105,31 @@ CIRCUIT_TEST("a server properties file sets the server directory, the world belo
     require(fails([&] { (void)app::parse_config("white-list=false\nwhite-list=true\n", c); }), "but only once");
 }
 
+CIRCUIT_TEST("startup names inactive RCON settings without disclosing the password") {
+    const Directory at;
+    at.put("simulation-distance=8\nenable-rcon=true\nrcon.port=25576\nrcon.password=hidden word\n");
+    app::PropertiesFile file(at.file());
+    (void)file.config();
+    std::string notes;
+    for (const auto& note : file.notes()) notes += note + '\n';
+    require(notes.contains("enable-rcon has no effect") && notes.contains("rcon.port has no effect") &&
+            notes.contains("rcon.password has no effect") && !notes.contains("hidden word"), "keys alone");
+    require(file.save() && Properties::parse(at.get()).text("rcon.password") == "hidden word", "still saved");
+    at.put("simulation-distance=8\nenable-rcon=false\nrcon.port=25575\nrcon.password=\n");
+    app::PropertiesFile defaults(at.file());
+    (void)defaults.config();
+    require(defaults.notes().empty(), "the defaults are quiet");
+}
+
+CIRCUIT_TEST("Query uses the last world directory even with a trailing separator") {
+    const Directory at;
+    at.put("enable-query=true\nlevel-name=places/survival/\n");
+    const auto c = app::PropertiesFile(at.file()).config();
+    require(c.enable_query && c.query_map() == "survival", "level-name");
+    require(app::parse_config("world-directory=other/Valley/.\n", c).query_map() == "Valley", "world override");
+    require(app::Config{}.query_map() == "world", "no world directory");
+}
+
 CIRCUIT_TEST("a new hardcore world is one from its first checkpoint") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const Directory at;
@@ -159,6 +184,16 @@ CIRCUIT_TEST("writing server properties keeps the permissions, unknown keys and 
     require(created.config().world == fresh.path / "world", "default world name");
 }
 
+CIRCUIT_TEST("an oversized rewrite leaves the original server properties readable") {
+    const Directory at;
+    const std::string original = "other=" + std::string(Properties::max_bytes / 2, '!');
+    at.put(original);
+    app::PropertiesFile file(at.file());
+    require(!file.save(true, 9) && at.get() == original, "escaping the value would exceed the read limit");
+    require(!file.values().flag("white-list") && !file.values().number("player-idle-timeout"),
+            "the failed edit leaves both settings alone");
+}
+
 CIRCUIT_TEST("bad resource pack and link properties are left out one by one") {
     const Directory at;
     at.put("resource-pack=http\\://127.0.0.1\\:1/a.zip\nresource-pack-id=xyz\nresource-pack-sha1=xyz\nresource-pack-prompt={bad\n"
@@ -198,6 +233,59 @@ CIRCUIT_TEST("server properties describe a new world and leave a saved one alone
 constexpr auto survival =
     "player-rules=survival\nentity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\n"
     "vanilla-server-jar=server.jar\nbiome-reports=generated/reports\n";
+
+CIRCUIT_TEST("choosing terrain keeps independent server properties for a new v15 world only") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Directory at;
+        at.put("level-type=flat\nspawn-monsters=false\ngenerate-structures=false\n");
+        app::PropertiesFile file(at.file());
+        auto c = app::parse_config(std::string(survival) + "level-type=minecraft:amplified\n", file.config());
+        c.version = version;
+        file.create_world(c);
+        c.apply_survival_defaults();
+        require(c.density_preset == "minecraft:amplified" && c.spawn_monsters == false && c.generate_structures == false,
+                "a terrain override keeps both switches");
+
+        at.put("level-type=flat\nspawn-monsters=true\ndifficulty=peaceful\n");
+        app::PropertiesFile flat(at.file());
+        const auto config = [&] {
+            auto world = app::parse_config("player-rules=v15\nentity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\n", flat.config());
+            world.version = version;
+            return world;
+        };
+        auto explicit_choice = config();
+        explicit_choice.set("spawn-monsters", "false");
+        flat.create_world(explicit_choice);
+        require(explicit_choice.spawn_monsters == false, "an explicit Circuit setting wins");
+        auto fresh = config();
+        flat.create_world(fresh);
+        {
+            app::World world(fresh, app::World::Open::play);
+            require(world.engine().dump().spawn_monsters, "peaceful keeps the choice for later difficulties");
+        }
+        auto saved = config();
+        flat.create_world(saved);
+        require(!saved.spawn_monsters && !saved.generate_structures, "the checkpoint supplies both choices on restart");
+    }
+}
+
+CIRCUIT_TEST("a survival bonus chest disables the structure default but leaves explicit choices alone") {
+    const Directory at;
+    const auto with_chest = [&](std::string_view text) {
+        at.put(text);
+        app::PropertiesFile file(at.file());
+        auto c = app::parse_config(survival, file.config());
+        file.create_world(c);
+        c.bonus_chest = true;
+        c.apply_survival_defaults();
+        return c;
+    };
+    const auto implicit = with_chest("");
+    require(implicit.generate_structures == false && implicit.bundle().rules->id == contracts::portal_rules,
+            "a missing property leaves the choice to survival");
+    const auto both = with_chest("generate-structures=true\n");
+    require(both.generate_structures == true && fails([&] { (void)both.bundle(); }), "two explicit requests conflict");
+}
 
 CIRCUIT_TEST("survival defaults use v15 and preserve explicit properties in either order") {
     const Directory at;

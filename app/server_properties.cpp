@@ -24,8 +24,8 @@ namespace fs = std::filesystem;
 // nothing in this server, and the operator is told so.
 constexpr std::string_view ineffective[]{
     "enable-jmx-monitoring", "enable-rcon", "function-permission-level", "initial-disabled-packs",
-    "initial-enabled-packs", "max-tick-time", "prevent-proxy-connections", "region-file-compression",
-    "text-filtering-config",
+    "initial-enabled-packs", "max-tick-time", "prevent-proxy-connections", "rcon.password", "rcon.port",
+    "region-file-compression", "text-filtering-config",
 };
 
 std::string read(const fs::path& path) {
@@ -178,7 +178,19 @@ void PropertiesFile::create_world(Config& c) {
         }
         c.set("level-seed", seed);
     }
-    if (c.flat_type || !c.density_preset.empty() || c.explicit_floor || c.void_preset || !c.flat_layers.empty()) return;
+    if (!c.flat_type && c.density_preset.empty() && !c.explicit_floor && !c.void_preset && c.flat_layers.empty())
+        select_generator(c);
+    // Choosing the terrain in --config leaves the other properties in force.
+    // A flat world can generate structures only with explicit structure sets.
+    if (!c.use_v15) return;
+    if (!c.spawn_monsters) c.spawn_monsters = values_.flag("spawn-monsters");
+    // Survival decides its structure default after the --bonus-chest option.
+    if (c.survival_defaults && !values_.specified("generate-structures")) return;
+    if (!c.generate_structures && (!c.density_preset.empty() || !c.structure_sets.empty()))
+        c.generate_structures = values_.flag("generate-structures");
+}
+
+void PropertiesFile::select_generator(Config& c) {
     auto type = values_.text("level-type");
     if (!type.contains(':')) type = "minecraft:" + type;
     if (type == "minecraft:flat") {
@@ -203,12 +215,12 @@ void PropertiesFile::create_world(Config& c) {
         throw std::invalid_argument(std::format(
             "a new world with level-type={} needs player-rules=v15, vanilla-server-jar and biome-reports", type));
     c.set("level-type", type);
-    if (!c.generate_structures) c.generate_structures = values_.flag("generate-structures");
-    if (!c.spawn_monsters) c.spawn_monsters = values_.flag("spawn-monsters");
 }
 
 storage::Status PropertiesFile::save() const {
     const auto text = values_.write(std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now()));
+    if (text.size() > server::Properties::max_bytes)
+        return std::unexpected("writing server.properties would exceed 1 MiB");
     // The file can hold a password. Never make it readable to more users
     // than before, not even for a moment.
     struct stat old {};

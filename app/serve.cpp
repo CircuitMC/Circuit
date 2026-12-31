@@ -42,8 +42,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     listener.motd = config.motd;
     if (config.enable_query) {
         listener.query_port = config.query_port;
-        const auto label = config.world.lexically_normal().filename().string();
-        if (!label.empty() && label != "." && label != "..") listener.query_map = label;
+        listener.query_map = config.query_map();
     }
     listener.status = config.status;
     listener.rate_limit = static_cast<std::uint32_t>(config.rate_limit);
@@ -52,6 +51,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     listener.max_waiting_per_address = config.waiting_per_address;
     listener.timeout = seconds(config.login_timeout);
     listener.offline_login = config.offline;
+    listener.local_operators = config.offline && (config.address == "127.0.0.1" || config.address == "::1");
     std::shared_ptr<auth::ChatTrust> chat_trust;
     if (!config.offline) {
         chat_trust = std::make_shared<auth::ChatTrust>();
@@ -153,7 +153,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
         .broadcast_console = !properties || properties->values().flag("broadcast-console-to-ops"),
         .broadcast_range = config.broadcast_range,
         .spawn_protection = config.spawn_protection,
-        .local_operators = config.offline && (config.address == "127.0.0.1" || config.address == "::1"),
+        .local_operators = listener.local_operators,
     };
     options.presentation_fault = [](std::string_view report) { std::cerr << report << std::endl; };
     // Each permission level shares immutable wire bytes and the same
@@ -272,7 +272,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
         if (!world.poll_save()) return false;
         if (requested) {
             for (const auto id : saving_replies)
-                sessions.control_reply(id, view::command_feedback::translated("commands.save.success"), *out);
+                sessions.control_feedback(id, view::command_feedback::translated("commands.save.success"), *out);
             saving_replies.clear();
             std::cout << "Saved at tick " << *requested << std::endl;
             requested.reset();
@@ -394,12 +394,16 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
             requests.pop_front();
             const auto id = request.sender;
             if (!sessions.can_control(id, request.root)) continue;
+            const auto kind = request.command.kind;
             const auto line = [&](std::string key, Tag args = {}, bool error = false) {
                 auto reply = translated(std::move(key), std::move(args));
                 if (error) reply = red_line(std::move(reply));
-                sessions.control_reply(id, reply, *out);
+                // A query can name the same clock state as a change.
+                if (kind == ConsoleCommand::freeze || kind == ConsoleCommand::unfreeze || kind == ConsoleCommand::rate ||
+                    kind == ConsoleCommand::save || kind == ConsoleCommand::save_on || kind == ConsoleCommand::save_off)
+                    sessions.control_feedback(id, reply, *out);
+                else sessions.control_reply(id, reply, *out);
             };
-            const auto kind = request.command.kind;
             const bool before = saving;
             const bool frozen = control.frozen(), sprinting = control.sprinting();
             const bool stepping = frozen && control.remaining();

@@ -70,6 +70,7 @@ struct ListenerConfig {
     bool accepts_transfers{};
     bool secure_chat{};
     std::shared_ptr<const server::access::Book> access{};
+    bool local_operators{}; // offline login on a loopback listener
     std::string bug_report_link{};
     std::optional<std::uint16_t> query_port{};
     std::string query_map{"world"};

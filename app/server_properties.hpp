@@ -32,6 +32,7 @@ public:
     [[nodiscard]] storage::Status save(bool whitelist, std::int32_t idle_minutes);
 
 private:
+    void select_generator(Config& config);
     std::filesystem::path path_;
     server::Properties values_;
     std::vector<std::string> notes_;

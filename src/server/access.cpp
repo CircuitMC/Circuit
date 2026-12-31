@@ -101,12 +101,12 @@ void Book::publish() {
     published_.store(std::make_shared<const Lists>(current_));
 }
 
-std::optional<Refusal> Book::refusal(Uuid id, std::string_view ip, bool full, Time now) const {
+std::optional<Refusal> Book::refusal(Uuid id, std::string_view ip, bool full, Time now, bool allow_operator) const {
     const auto snapshot = published_.load();
     const auto& data = *snapshot;
     if (const auto it = data.banned.find(id); it != data.banned.end() && it->second.active(now))
         return Refusal{Denial::banned_player, it->second.reason, it->second.expires};
-    const auto op = data.operators.find(id);
+    const auto op = allow_operator ? data.operators.find(id) : data.operators.end();
     if (data.whitelist && op == data.operators.end() && !data.allowed.contains(id)) return Refusal{Denial::not_listed};
     if (!data.addresses.empty()) {
         if (const auto key = address(ip)) {
@@ -157,6 +157,8 @@ storage::Status Book::reload_whitelist() {
 
 // Puts the file in its place without making that durable.
 static storage::Status place(storage::Filesystem& disk, const storage::Path& path, std::string_view text) {
+    // Escaping and indentation can make a readable list too big to reopen.
+    if (text.size() > max_file_bytes) return std::unexpected("the file is too large");
     auto stage = path;
     stage += ".pending-";
     for (auto byte : auth::random_bytes(12)) stage += std::format("{:02x}", std::to_integer<unsigned>(byte));
@@ -218,14 +220,18 @@ const KnownName* Book::known(std::string_view name, Time now) const {
 }
 
 storage::Status Book::save_names(bool background) try {
+    storage::Status previous;
     if (saving_names_.valid()) {
         if (background && saving_names_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return {};
-        if (auto status = saving_names_.get(); !status) {
+        previous = saving_names_.get();
+        if (!previous) {
             names_changed_ = true;
-            return status;
+            // Shutdown has no later save. Write the latest names here and
+            // still report the earlier failure to the operator.
+            if (background) return previous;
         }
     }
-    if (!disk_ || !names_changed_) return {};
+    if (!disk_ || !names_changed_) return previous;
     auto write = [disk = disk_, root = root_, names = names_]() -> storage::Status {
         auto status = place(*disk, root / names_file, encode(names));
         if (status) status = disk->sync_directory(root);
@@ -233,9 +239,12 @@ storage::Status Book::save_names(bool background) try {
         return {};
     };
     if (background) saving_names_ = std::async(std::launch::async, std::move(write));
-    else if (auto status = write(); !status) return status;
+    else if (auto status = write(); !status) {
+        if (!previous) return std::unexpected(previous.error() + "\n" + status.error());
+        return status;
+    }
     names_changed_ = false;
-    return {};
+    return previous;
 } catch (const std::exception& error) {
     names_changed_ = true;
     return std::unexpected(std::format("cannot save {}: {}", names_file, error.what()));

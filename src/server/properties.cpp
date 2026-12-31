@@ -245,7 +245,7 @@ void append_escaped(std::string& out, std::string_view text, bool key) {
 } // namespace
 
 Properties::Properties() {
-    for (const auto& r : rules) values_.emplace(r.key, r.fallback);
+    for (const auto& r : rules) values_.emplace(r.key, Value{std::string(r.fallback)});
 }
 
 Properties Properties::parse(std::string_view bytes) {
@@ -277,16 +277,21 @@ Properties Properties::parse(std::string_view bytes) {
 
 const std::string& Properties::text(std::string_view key) const {
     if (!rule(key)) throw std::logic_error("unknown server property " + std::string(key));
-    return values_.find(key)->second;
+    return values_.find(key)->second.text;
 }
 
 bool Properties::flag(std::string_view key) const { return text(key) == "true"; }
 std::int64_t Properties::number(std::string_view key) const { return integer<std::int64_t>(text(key)).value(); }
 bool Properties::is_default(std::string_view key) const { return text(key) == rule(key)->fallback; }
 
+bool Properties::specified(std::string_view key) const {
+    const auto it = values_.find(key);
+    return it != values_.end() && it->second.specified;
+}
+
 void Properties::set(std::string_view key, std::string value) {
     if (const auto* r = rule(key)) value = normalized(*r, value);
-    values_.insert_or_assign(std::string(key), std::move(value));
+    values_.insert_or_assign(std::string(key), Value{std::move(value), true});
 }
 
 std::string Properties::write(std::chrono::sys_seconds now) const {
@@ -299,7 +304,7 @@ std::string Properties::write(std::chrono::sys_seconds now) const {
     for (const auto& [key, value] : values_) {
         append_escaped(out, key, true);
         out += '=';
-        append_escaped(out, value, false);
+        append_escaped(out, value.text, false);
         out += '\n';
     }
     return out;

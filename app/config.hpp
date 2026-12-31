@@ -92,6 +92,7 @@ struct Config {
 
     void set(std::string_view key, const std::string& value);
     void apply_survival_defaults();
+    [[nodiscard]] std::string query_map() const;
     // Settings that a base supplied. A Circuit setting replaces them once.
     std::set<std::string, std::less<>> inherited{};
     [[nodiscard]] bool preset_source(std::string_view name) const;
