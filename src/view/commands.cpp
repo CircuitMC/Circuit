@@ -467,10 +467,21 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     const bool change_block = root == "data" && args.size() >= 6 && args[2] == "block" && args[1] != "get" &&
         scores_ && config_.command_help && data_commands(*config_.command_help) && bundle_.rules->id == portal_rules;
     // The planner reads every option of a selector for entities.
-    const bool choose_entity = root == "data" && args.size() >= 4 && args[1] == "get" && args[2] == "entity" && scores_ &&
-        config_.command_help && operation_commands(*config_.command_help) && bundle_.rules->id == portal_rules &&
-        (args[3].starts_with("@e") || args[3].starts_with("@n")) && !args[3].contains("type=player") &&
-        !args[3].contains("type=minecraft:player");
+    const auto choose_entity = [&] {
+        if (root != "data" || args.size() < 4 || !scores_ || !config_.command_help ||
+            !operation_commands(*config_.command_help) || bundle_.rules->id != portal_rules) return false;
+        const auto selector = [](std::string_view token) {
+            return (token.starts_with("@e") || token.starts_with("@n")) && !token.contains("type=player") &&
+                   !token.contains("type=minecraft:player");
+        };
+        if (args[1] == "get" && args[2] == "entity") return selector(args[3]);
+        if (args[1] != "modify" || args[2] != "storage" || !storage_commands(*config_.command_help) ||
+            !entity_data_commands(*config_.command_help)) return false;
+        for (std::size_t i = 6; i + 2 < args.size(); ++i)
+            if ((args[i] == "from" || args[i] == "string") && args[i + 1] == "entity")
+                return selector(args[i + 2]);
+        return false;
+    }();
     // So does an item that goes to or comes from somebody who is no player.
     const bool body_item = root == "item" && args.size() >= 7 && args[1] == "replace" && server::parse_item_slot(args[4], bundle_.protocol == 772) && scores_ && avatars() &&
         config_.command_help && operation_commands(*config_.command_help) && bundle_.rules->id == portal_rules && [&] {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "command_machine.hpp"
+#include "../../src/view/storage_command.hpp"
 #include "../../src/server/wire.hpp"
 
 namespace {
@@ -301,6 +302,34 @@ CIRCUIT_TEST("program commands merge storage and reject a lossy compound block c
         require(impulse(m, "data merge block 9 65 8 {Command:'say changed'}").success &&
                 !m.strict->block_effects().messages.empty(), "operator feedback for a supported edit");
         m.kept("merged command and storage");
+    }
+}
+
+circuit::protocol::nbt::Tag document(const WorldDump& state) {
+    circuit::view::StorageView values;
+    require(values.restore(state.command_storage.image()).has_value(), "read committed storage");
+    return values.read("p:test").value();
+}
+
+CIRCUIT_TEST("program commands modify storage from entity UUID arrays without widening signed words") {
+    using circuit::protocol::nbt::Tag;
+    Pack pack;
+    pack.add("copy", "data modify storage p:test id set from entity @e[tag=source,limit=1] UUID\n"
+                     "data modify storage p:test word set from entity @n[type=minecart] UUID[-1]\n"
+                     "data modify storage p:test user set from entity @s UUID");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        m.step({m.run("summon minecart 8 68 8 {Tags:[source],UUID:[I;1,-2,3,-4]}")});
+        const auto value = document(m.step({m.run("function p:copy")}));
+        const auto* id = value.find("id");
+        require(id && *id == Tag::int_array({1, -2, 3, -4}) && value.find("word") &&
+                *value.find("word") == Tag::int_(-4) && value.find("user") &&
+                *value.find("user") == Tag::int_array({0, 62, 0, 11}), "copied UUIDs and a scalar word");
+        require(impulse(m, "data modify storage p:test again set from entity @n[type=minecart] UUID").success, "copy succeeds");
+        const auto copied = document(m.strict->dump());
+        require(copied.find("again") && *copied.find("again") == *id, "same typed array copied from a command block");
+        m.kept("copied UUID arrays");
     }
 }
 } // namespace

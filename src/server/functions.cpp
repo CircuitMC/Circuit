@@ -6013,7 +6013,8 @@ std::expected<CommandReport, std::string> Functions::execute(
                           !(words.front() == "data" && words.size() >= 6 && words[2] == "block" &&
                             words[1] != "get" && source.sender.allowed && source.read_block) &&
                           !(source.sender.allowed && source.read_entity && source.spoken && words.front() == "data" &&
-                            words.size() >= 4 && words[1] == "get" && words[2] == "entity") &&
+                            words.size() >= 4 && ((words[1] == "get" && words[2] == "entity") ||
+                                                  (words[1] == "modify" && words[2] == "storage" && source.modify_storage))) &&
                           !(source.sender.allowed && source.read_entity &&
                             (words.front() == "scoreboard" || (source.allow_kill && words.front() == "kill") ||
                              (source.allow_effects && words.front() == "effect"))) &&
