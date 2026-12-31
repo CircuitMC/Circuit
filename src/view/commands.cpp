@@ -423,6 +423,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     if (root == "transfer" && !reward) return transfer_command(&sender, text, out);
     if (!reward && profile_command(sender, text, out)) return;
     if (!reward && unknown_command(sender, text, out)) return;
+    if (!reward && config_.reload && (root == "reload" || root == "datapack"))
+        return pack_command(sender, text, out);
     auto args = server::command_words(text);
     if (!reward && avatars() && config_.command_help && operation_commands(*config_.command_help) &&
         refuse_target(sender, text, args, out)) return;

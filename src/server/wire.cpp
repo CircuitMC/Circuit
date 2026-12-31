@@ -328,7 +328,7 @@ Bytes Wire::registry_data(std::string_view registry,
 }
 Bytes Wire::finish_configuration() const { return packet(id_->cfg_finish, Writer()); }
 
-Bytes Wire::update_tags(const std::vector<NumberedTags>& tags) const {
+Bytes Wire::update_tags(const std::vector<NumberedTags>& tags, bool play) const {
     Writer w;
     w.varint(static_cast<std::int32_t>(tags.size()));
     for (const auto& r : tags) {
@@ -338,7 +338,7 @@ Bytes Wire::update_tags(const std::vector<NumberedTags>& tags) const {
             for (const auto id : ids) w.varint(id);
         }
     }
-    return packet(id_->cfg_update_tags, w);
+    return packet(play ? ids_.id(State::play, Bound::clientbound, "update_tags") : id_->cfg_update_tags, w);
 }
 
 } // namespace circuit::server

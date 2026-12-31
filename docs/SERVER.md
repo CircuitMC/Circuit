@@ -177,7 +177,11 @@ With `player-rules=v15` and local commands, players, functions and command block
 
 `worldborder` works for players with local commands or operator level 2, and not yet from the console, inside `execute`, functions or command blocks. The border is saved in checkpoints and in `level.dat`.
 
-`debug start`, `debug stop`, `perf`, `jfr` and, on 1.21.8, `version` work for players and not inside `execute` or functions. `perf` writes no report file, and `jfr` always reports that it could not start because there is no Java virtual machine. `debug function`, `place feature`, `place jigsaw`, `place structure`, `reload`, `datapack`, `test` and `item modify` are not available. The server leaves them out of the command list.
+`debug start`, `debug stop`, `perf`, `jfr` and, on 1.21.8, `version` work for players and not inside `execute` or functions. `perf` writes no report file, and `jfr` always reports that it could not start because there is no Java virtual machine. `debug function`, `datapack create`, `item modify`, `place feature`, `place jigsaw`, `place structure` and `test` remain unavailable.
+
+On a v15 server with data packs, level 2 operators can use `/datapack list` with optional `enabled` or `available`. The external packs are the directories and archives supplied with `--data-pack`. Use distinct file names. For example, `/datapack disable "file/example.zip"` removes one and `/datapack enable "file/example.zip" after "file/base"` puts it after another. You can also use `before`, `first` or `last`. The verified base jar stays first. At least one pack must remain active.
+
+Use `/reload` to read the selected packs again. Changes require ordinary flat terrain, saving enabled and a completed tick. See [how a change is saved](DATA_PACKS.md#a-change-while-the-server-runs). These are direct player commands with Circuit status messages. They do not supply function results.
 
 Target selectors accept all options of the target version. A predicate option supports entity property conditions on the type and combinations of them. Text components in `tellraw` and `title` can contain selectors, scores and NBT. The dynamic parts of one command share a budget of about 500 reads, 65,536 parts and 4 MiB of text for all receivers; official servers have no such limit. A text that no packet can hold is replaced by a notice, also in `title`, where official servers disconnect the receivers. In names of teams, objectives and boss bars they cannot, and `show_item` and `show_entity` hover events are not available in typed text.
 

@@ -50,6 +50,8 @@ enum class HudCommands { disabled, basic, with_completions, with_queries };
 class Sessions {
 public:
     using Clock = std::chrono::steady_clock;
+    using PackStatus = std::expected<void, std::string>;
+    using PreparePacks = std::function<PackStatus(std::shared_ptr<const server::ServerData>)>;
     struct Config {
         std::int32_t max_players;
         std::uint8_t view_distance, simulation_distance;
@@ -130,6 +132,8 @@ public:
         // here, once per kind, and the affected clients get the current
         // state. Without it the mismatch is thrown, as tests need it.
         std::function<void(std::string_view)> presentation_fault{};
+        std::vector<std::string> pack_catalogue{};
+        std::function<PackStatus(const std::vector<std::string>&, std::uint64_t, const PreparePacks&)> reload{};
     };
 
     struct Ticking {
@@ -213,6 +217,8 @@ public:
     void console_score(std::string_view command, net::Outbox& out);
     void console_transfer(std::string_view text, net::Outbox& out);
     void console_admin(std::string_view text, net::Outbox& out);
+    // After publication, with no borrowed engine or player references.
+    void apply_pack_request(net::Outbox& out);
     [[nodiscard]] bool can_control(net::ConnId sender, std::string_view root) const;
     void control_reply(net::ConnId recipient, const protocol::nbt::Tag&, net::Outbox&) const;
     // The owner has committed the complete admitted group for the next
@@ -311,6 +317,14 @@ private:
     static constexpr std::size_t max_waiting_commands = 256;
     static constexpr int max_waiting_turns = 20;
     std::vector<WaitingCommand> waiting_commands_{};
+    struct PackRequest {
+        net::ConnId sender;
+        std::vector<std::string> selection;
+    };
+    std::optional<PackRequest> pack_request_{};
+    bool packs_changed_{};
+    void pack_command(const Player&, std::string_view, net::Outbox&);
+    [[nodiscard]] std::vector<std::string> pack_list(bool enabled) const;
     std::optional<int> resuming_{}; // the turns of the one that runs now
     const WaitingCommand* suspended_{}; // likewise, if it has begun already
     void settle_births(const runtime::Engine&);
