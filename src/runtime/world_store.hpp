@@ -278,8 +278,17 @@ public:
     void set_biomes(contracts::ChunkPos pos, gameplay::ColumnBiomes biomes);
     void begin_tick() { starts_.clear(); }
     void publish(contracts::Tick now, Published& out);
-    // The entities whose last step was in the last published tick, by ID.
-    [[nodiscard]] std::span<const gameplay::EntityHeader> stepped() const { return stepped_; }
+    // Capture the completed step before the next command batch can move
+    // or remove the entity. Only a ticket change needs the visits in ID order.
+    struct Step {
+        contracts::EntityId id;
+        contracts::ChunkPos column;
+        gameplay::EntityKind kind;
+    };
+    [[nodiscard]] std::span<const Step> stepped() {
+        std::ranges::sort(stepped_, {}, &Step::id);
+        return stepped_;
+    }
 
     // Reads of the state at the start of the current tick or, between two
     // ticks, of the last one.
@@ -414,7 +423,11 @@ private:
     std::vector<contracts::ChunkPos> inhabited_;
     std::unordered_map<contracts::ChunkPos, Image> images_;
     std::unordered_map<contracts::ChunkPos, Start> starts_;
-    std::vector<gameplay::EntityHeader> stepped_;
+    std::vector<Step> stepped_;
+    void remember_step(const gameplay::Entity& e, contracts::Tick now) {
+        if (now && e.last_tick == now && !e.returns)
+            stepped_.push_back({e.id, contracts::chunk_of(contracts::block_of(e.position)), e.kind});
+    }
     void remember(contracts::ChunkPos pos);
     [[nodiscard]] Image image_of(contracts::ChunkPos pos, contracts::Tick now) const;
     void require_marked(contracts::ChunkPos pos, contracts::Tick now) const;

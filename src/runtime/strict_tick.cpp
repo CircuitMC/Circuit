@@ -311,7 +311,7 @@ void StrictWorld::update_levels(std::span<const gameplay::Ticket> before, bool a
     }
     gameplay::ColumnAccess access;
     if (live_columns && !arriving && !affected.empty()) {
-        for (const auto& e : lv.store.stepped()) access.entity(e, previous.time);
+        for (const auto& step : lv.store.stepped()) access.entity(step.column, step.kind);
         struct Hopper { std::uint64_t order; BlockPos pos; const gameplay::BlockEntity* data; };
         std::vector<Hopper> hoppers;
         for (const auto c : lv.block_entity_columns)

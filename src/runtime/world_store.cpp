@@ -875,8 +875,7 @@ void ColumnStore::track(Tick now, bool audit) {
     tracked_ = true;
     audit_ = audit;
     const auto step = [&](const Entities& entities) {
-        for (const auto& e : entities)
-            if (e->last_tick == now && !e->returns) stepped_.push_back(*e);
+        for (const auto& e : entities) remember_step(*e, now);
     };
     for (const auto& [pos, entities] : awaiting_) {
         if (!entities.empty()) images_.emplace(pos, image_of(pos, now));
@@ -886,7 +885,6 @@ void ColumnStore::track(Tick now, bool audit) {
         if (audit_ || column.record.level != ChunkLevel::unloaded) images_.emplace(pos, image_of(pos, now));
         if (column.payload) step(column.payload->entities);
     }
-    std::ranges::sort(stepped_, {}, &gameplay::EntityHeader::id);
 }
 
 ColumnStore::Image ColumnStore::image_of(ChunkPos pos, Tick now) const {
@@ -972,7 +970,6 @@ void ColumnStore::publish(Tick now, Published& out) {
                         feed.entities.end());
     order(feed.chunks, chunks, std::identity{});
     order(out.dirty.columns, dirty, std::identity{});
-    std::ranges::sort(stepped_, {}, &gameplay::EntityHeader::id);
 }
 
 // Newly loaded columns change millions of cells. Take the sections of one
@@ -1075,8 +1072,7 @@ void ColumnStore::compare(ChunkPos pos, Tick now, Published& out) {
 
     const auto live = sorted_entities(waiting);
     out.work.records += std::max(live.size(), image.entities.size());
-    for (const auto* e : live)
-        if (e->last_tick == now && !e->returns) stepped_.push_back(*e);
+    for (const auto* e : live) remember_step(*e, now);
     reconcile(image.entities, std::span(live), std::mem_fn(&gameplay::Entity::id), std::mem_fn(&gameplay::Entity::id),
         [](const gameplay::Entity& a, const gameplay::Entity* b) { return same_entity(a, *b); },
         [](const gameplay::Entity* b) { return *b; },
