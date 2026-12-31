@@ -162,11 +162,15 @@ std::string catalogue(Hall& h, const std::string& name, const auth::Json& value)
             }
         }
         h.tick(std::move(group));
+        // The trader generates stock on its first living tick.
+        if (trader) h.tick();
         int count{};
         (void)h.engine->visit_loaded_entities(level, [&](const Entity& e) {
             if (e.kind != (trader ? EntityKind::wandering_trader : EntityKind::villager)) return;
             ++count;
-            for (const auto& offer : e.resident().profile.offers) {
+            const auto& offers = e.resident().profile.offers;
+            if (trader && offers.size() != 6) problem = "wrong number of trader offers";
+            for (const auto& offer : offers) {
                 const auto id = [](ItemStack stack) { return std::string(items::info(stack.item)->name).substr(10); };
                 std::string key = "buy " + id(offer.buy);
                 if (!offer.second.empty()) key += "; buyB " + id(offer.second);
@@ -187,8 +191,9 @@ std::string catalogue(Hall& h, const std::string& name, const auth::Json& value)
                     if (effect.duration != 160) key += std::format("'duration': {}, ", effect.duration);
                     key += "'id': 'minecraft:" + std::string(names[effect.effect]) + "'}]\"]";
                 }
-                key += std::format("; uses {}, xp {}, price {}", offer.max_uses, offer.xp == 1 ? "absent" : std::to_string(offer.xp),
-                                   offer.price_multiplier);
+                // Offers.Recipes omits both defaults (see anvil_trades.cpp).
+                key += std::format("; uses {}, xp {}, price {}", offer.max_uses == 4 ? "absent" : std::to_string(offer.max_uses),
+                                   offer.xp == 1 ? "absent" : std::to_string(offer.xp), offer.price_multiplier);
                 if (!offer.reward) key += ", no experience";
                 const auto* row = value.find(key);
                 if (!row) { problem = "unexpected " + key; continue; }

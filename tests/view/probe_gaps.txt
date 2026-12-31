@@ -218,4 +218,3 @@ column away after a gift, run 2
 fletcher 5 plains
 mason 4 plains
 shepherd 2 plains
-wandering trader
