@@ -77,10 +77,29 @@ CIRCUIT_TEST("the command matrix checks passengers, a refused second ride and da
 CIRCUIT_TEST("every kind of entity is shown after a summon and leaves by a command") {
     sweep(1, [](Matrix& m) {
         std::string absent;
-        for (const auto& kind : kinds(m, 4)) {
+        const auto protocol_id = m.h->bundle.protocol;
+        const auto* tables = protocol::ContentTables::for_protocol(protocol_id);
+        for (std::uint8_t i = 1; i < entity_kind_count; ++i) {
+            const auto key = static_cast<EntityKind>(i);
+            if (protocol_id == 769 && key == EntityKind::happy_ghast) continue;
+            const auto name = protocol_id == 769 && key == EntityKind::splash ? "minecraft:potion" : entity_kind_name(key);
+            const auto type = tables->entity_type(name);
+            require(type.has_value(), std::format("{}: no client type for kind {} ({})", m.version, i, name));
+            const std::string kind(name.substr(10));
             m.open();
-            const auto n = m.run("summon " + kind, {summon(kind)}, 12);
-            if (recorded(kind)) require(n == 1, std::format("{} summon {}", m.version, kind));
+            auto command = summon(kind);
+            // Use the stack from commands/sdata. An empty item is discarded.
+            if (key == EntityKind::item) command += R"( {Item:{id:"minecraft:diamond",count:3},PickupDelay:40})";
+            const auto n = m.run("summon " + kind, {command}, 12);
+            const bool required = recorded(kind) || key == EntityKind::item;
+            if (required) require(n == 1, std::format("{} summon {}", m.version, kind));
+            // Markers stay on the server. A command can also succeed and
+            // leave no body to publish, for example on an immediate impact.
+            if (n == 1 && key != EntityKind::marker && !m.shown.contains(*type)) {
+                const auto world = m.h->engine->dump();
+                if (required || std::ranges::any_of(world.level(level).entities, [key](const auto& e) { return e.kind == key; }))
+                    m.failures[std::format("{}: no client appearance", m.version)].insert(kind);
+            }
             if (n && !*n) absent += " " + kind;
             m.run("kill " + kind, {"kill @e[type=" + kind + "]"}, 22);
             m.run("clear " + kind, {clean}, 1);
