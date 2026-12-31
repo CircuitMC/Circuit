@@ -365,7 +365,7 @@ target("content_tests")
     set_kind("binary")
     set_default(false)
     add_files("tests/content/*.cpp", "tests/view/*.cpp", "app/config.cpp", "app/server_properties.cpp", "app/console.cpp", "app/fixtures.cpp", "app/world.cpp", "app/fault_repair.cpp")
-    add_files("tests/storage/live/server_recovery.cpp", "tests/storage/live/fault_repair.cpp")
+    add_files("tests/storage/live/server_recovery.cpp", "tests/storage/live/fault_repair.cpp", "tests/storage/live/held_sync_cases.cpp")
     -- The tests throw from the empty function that every unit calls first.
     add_ldflags("-Wl,--wrap=circuit_unit_started", {force = true})
     add_deps("circuit_server", "circuit_oracle")

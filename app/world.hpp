@@ -176,6 +176,7 @@ private:
                                                          std::shared_ptr<Handover> handover);
     void report_checks();
     void finish_save();
+    [[nodiscard]] bool activation_waits();
     void saved(storage::LiveWriter::Result result);
     storage::LiveWriter::Snapshot snapshot() const;
     void select_forced(ForcedSaves selection, std::span<const gameplay::Ticket> tickets);

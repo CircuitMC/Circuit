@@ -214,10 +214,30 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     // A fault while the server stops ends the program: nobody asked it to run on.
     bool stopping = false;
     Console console(read_console ? STDIN_FILENO : -1, std::move(console_input));
+    // A blocked kernel write cannot safely be cancelled or detached. Leave
+    // both histories in place and fail the process if its end takes too long.
+    const auto limit_shutdown = [&] {
+        if (config.world.empty() || deadline.joinable()) return;
+        deadline = std::jthread([](std::stop_token stop) {
+            std::condition_variable_any wake;
+            std::mutex mutex;
+            std::unique_lock lock(mutex);
+            wake.wait_for(lock, stop, seconds(60), [] { return false; });
+            if (stop.stop_requested()) return;
+            constexpr char message[] = "World shutdown timed out after 60 seconds. Save unconfirmed.\n";
+            const auto written = ::write(STDERR_FILENO, message, sizeof(message) - 1);
+            (void)written;
+            std::_Exit(1);
+        });
+    };
     const auto simulate = [&](auto&& run) {
         try {
             return run();
-        } catch (const std::exception&) {
+        } catch (const std::exception& e) {
+            // Closing the world waits for a save that is still writing. Say
+            // why the server stops before that, and never wait for ever.
+            std::cerr << "Stopping: " << e.what() << std::endl;
+            limit_shutdown();
             if (!world.fault()) throw;
             throw SimulationFault(*world.fault(), config.contain_faults && !config.world.empty() && !stopping && !server.stop_requested(),
                                   console.unread());
@@ -484,7 +504,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
         // Inspect the previous tick before admitting new player input.
         if (read_console && !poll_console()) break;
         if (!requests.empty() && !poll_operators()) break;
-        checkpoint(false);
+        simulate([&] { return checkpoint(false); });
         if (prior_rate != control.rate()) next = Clock::now();
         const bool sprint = control.sprinting();
         Clock::duration early_work{};
@@ -533,8 +553,10 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
         if (run) {
             if (prepared) simulate([&] { world.advance(); });
             else advance();
-            if (!checkpoint(saving && world.engine().time() % config.autosave == 0) && saving)
-                world.save_if_due(sessions.next_ticket(), sessions.forced_chunk_saves());
+            simulate([&] {
+                if (!checkpoint(saving && world.engine().time() % config.autosave == 0) && saving)
+                    world.save_if_due(sessions.next_ticket(), sessions.forced_chunk_saves());
+            });
             // Commands find offline players by this file, also after a crash.
             if (world.engine().time() % config.autosave == 0) save_names();
         } else if (control.frozen()) {
@@ -574,19 +596,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     // stop() joins every producer. Only then does one last prefix contain
     // every outstanding disconnect, including those of a paused world.
     stopping = true;
-    // A blocked kernel write cannot safely be cancelled or detached. Leave
-    // both histories in place and fail the process if shutdown runs out of time.
-    if (!config.world.empty()) deadline = std::jthread([](std::stop_token stop) {
-        std::condition_variable_any wake;
-        std::mutex mutex;
-        std::unique_lock lock(mutex);
-        wake.wait_for(lock, stop, seconds(60), [] { return false; });
-        if (stop.stop_requested()) return;
-        constexpr char message[] = "World shutdown timed out after 60 seconds. Save unconfirmed.\n";
-        const auto written = ::write(STDERR_FILENO, message, sizeof(message) - 1);
-        (void)written;
-        std::_Exit(1);
-    });
+    limit_shutdown();
     server.stop();
     if (backlogged) advance();
     sessions.strain(false);
@@ -600,6 +610,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     while (sessions.departures_wait()) advance();
     world.save(sessions.next_ticket(), World::SavePoint::shutdown, sessions.forced_chunk_saves());
     save_names(false);
+    if (requested) std::cout << "Saved at tick " << *requested << std::endl;
     std::cout << "Stopped at tick " << world.engine().time() << std::endl;
 }
 
