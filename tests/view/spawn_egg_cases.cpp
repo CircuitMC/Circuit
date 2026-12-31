@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include "../../src/protocol/sound_tables.hpp"
 #include "../../src/server/egg_data.hpp"
 #include "../support/engine_under_test.hpp"
 #include "../../src/view/spawner.hpp"
@@ -357,6 +358,37 @@ ItemStack red_lamb(int protocol, std::string id) {
     item.components = ComponentPatch::make(protocol,
         {item.components.added().front(), {field, codec.from_save(field, tag, {}).value()}}, {}, {});
     return item;
+}
+
+CIRCUIT_TEST("spawn egg viewers hear the creaking and see a silent giant") {
+    using protocol::nbt::Tag;
+    for (auto version : releases) for (bool giant : {false, true}) {
+        Eggs h(version, 0, false, egg_server(version));
+        auto tag = Tag::compound();
+        tag.set("id", Tag::string(giant ? "minecraft:giant" : "minecraft:creaking"));
+        tag.set("NoAI", Tag::boolean(true));
+        const auto field = EggData::component(h.bundle.protocol).value();
+        const auto& codec = *protocol::ComponentCodec::for_protocol(h.bundle.protocol);
+        ItemStack egg{items::creaking_spawn_egg, 2};
+        egg.components = ComponentPatch::make(h.bundle.protocol, {{field, codec.from_save(field, tag, {}).value()}}, {}, {});
+        h.tick({SetDifficulty{2}, place(site, blocks::stone()), SetPlayerSlot{player, 36, egg}});
+        h.drain();
+        h.click();
+        h.tick();
+        const std::vector kinds{h.packet("add_entity"), h.packet("sound")};
+        const auto shared = h.selected(kinds);
+        require(shared == h.selected(h.peer, h.offset, kinds) && shared.size() == (giant ? 1u : 2u) &&
+                protocol::open_packet(shared.front())->id == h.packet("add_entity"), "one appearance and only the creaking calls");
+        require(h.engine->entity(level, {1}).value().kind == (giant ? EntityKind::giant : EntityKind::creaking) &&
+                h.engine->player(player)->slots[36].count == 1, "egg data selects the body and consumes one egg");
+        if (giant) continue;
+        auto sound = protocol::open_packet(shared.back()).value();
+        const auto names = protocol::detail::sound_table(h.bundle.protocol);
+        const auto holder = sound.fields.varint().value();
+        require(sound.id == h.packet("sound") && holder > 0 && static_cast<std::size_t>(holder) <= names.size() &&
+                names[static_cast<std::size_t>(holder) - 1] == "minecraft:entity.creaking.ambient" &&
+                sound.fields.varint().value() == 5, "hostile creaking call");
+    }
 }
 
 CIRCUIT_TEST("hostile spawn eggs deliver silent glowing names and an offhand zombie child to both viewers") {
