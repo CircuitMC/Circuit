@@ -89,6 +89,7 @@ xmake run evidence_tests    # trace fixtures, content mapping, recordings, targe
 xmake run protocol_tests    # wire codec, NBT, framing limits, packet and content tables
 xmake run data_tests        # data pack loading, precedence and archives
 xmake run content_tests     # data compilers, registries, block palette, login cryptography
+xmake run progress_tests    # advancements, recipes and player statistics
 xmake run storage_tests     # checkpoints, the input log, crash and I/O-error injection
 xmake run anvil_tests       # Anvil import and export, unsupported-content policies
 xmake run soak_tests        # random play on a saved world; its search is described in tests/soak/README.md
