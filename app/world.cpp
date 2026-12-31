@@ -14,6 +14,7 @@
 #include "../src/server/wire.hpp"
 #include "../src/server/storage_edit.hpp"
 #include <circuit/runtime/strict.hpp>
+#include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/light.hpp>
 #include <circuit/gameplay/physics.hpp>
@@ -1168,8 +1169,15 @@ std::vector<std::pair<CommandBody, DimensionId>> World::startup_commands(const g
 // replay divergence, and exhausted memory or an operating system error says
 // nothing about the world.
 void World::replay(const storage::Recovery& recovery, bool play) {
+    bool told = false;
     const auto start = [&](const gameplay::WorldDump& state) {
-        return runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
+        namespace boats = gameplay::detail::boats;
+        if (boats::valid_links(state)) return runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
+        auto mended = state;
+        const auto lines = boats::mend_links(mended);
+        if (!std::exchange(told, true))
+            for (const auto& line : lines) std::cerr << "The saved world was repaired: " << line << '\n';
+        return runtime::server_engine_factory()(bundle_, config_.seed, options(), &mended);
     };
     struct Fault {
         std::string error;

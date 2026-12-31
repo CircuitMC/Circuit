@@ -455,4 +455,54 @@ CIRCUIT_TEST("a checkpoint whose state the engine refuses gives way to the previ
         check_replay(c, data, good);
     });
 }
+
+CIRCUIT_TEST("a saved ride that only the player or only the boat knows of ends when the world opens") {
+    on_both([](const app::Config& c, const server::ServerData& data) {
+        constexpr PlayerKey alex{4, 2};
+        for (const bool boat_knows : {false, true}) {
+            auto config = c;
+            config.world /= boat_knows ? "boat" : "player";
+            {
+                World w(config, data, World::Open::play);
+                furnish(w);
+                w.commands().admit(SummonEntity{"minecraft:oak_boat", {12.5, 1., 4.5}, {}}).value();
+                w.commands().admit(PlayerPresence{alex, {12.5, 1., 6.5}}).value();
+                w.advance();
+                const auto state = w.engine().dump();
+                const auto hull = std::ranges::find(state.overworld().entities, EntityKind::boat, &Entity::kind);
+                w.commands().admit(PlayerBoat{alex, hull->id, PlayerBoat::Action::board}).value();
+                w.advance();
+                require(w.engine().player(alex)->avatar->vehicle.value != 0, "aboard");
+                w.save(1100, World::SavePoint::checkpoint);
+            }
+            Tick at{};
+            {
+                storage::PosixFilesystem fs;
+                storage::WorldDirectory dir(fs, config.world, config.version, std::string(config.bundle().rules->id), config.entity_namespace);
+                auto r = dir.recover().value().value();
+                auto& state = r.checkpoint.state;
+                at = state.time;
+                const auto player = std::ranges::find(state.players, alex, &PlayerInventory::player);
+                auto& bodies = std::ranges::find(state.levels, level, &LevelDump::dimension)->entities;
+                const auto hull = std::ranges::find(bodies, EntityKind::boat, &Entity::kind);
+                require(player != state.players.end() && player->avatar->vehicle == hull->id, "the ride is saved");
+                if (boat_knows) player->avatar->vehicle = {};
+                else hull->vehicle_ride().edit().vacate(0);
+                dir.checkpoint_columns(r.checkpoint).value();
+            }
+            WorldDump state;
+            {
+                auto w = World::open(config, World::Open::play, &data);
+                state = w.engine().dump();
+                require(state.time == at && !w.engine().player(alex)->avatar->vehicle.value &&
+                        !std::ranges::find(state.overworld().entities, EntityKind::boat, &Entity::kind)->vehicle_ride().read().seats[0].occupied(),
+                        "the latest state, without the ride");
+                for (int i = 0; i < 5; ++i) w.advance();
+                state = w.engine().dump();
+                w.save(1200, World::SavePoint::shutdown);
+            }
+            check_replay(config, data, state);
+        }
+    });
+}
 } // namespace

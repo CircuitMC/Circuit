@@ -1154,6 +1154,62 @@ CIRCUIT_TEST("a mount that was on its way when its rider left makes no more of t
         }
 }
 
+// Nobody else holds the column, so what comes back with the player waits in a
+// column that does not run, or goes with it.
+CIRCUIT_TEST("a player who comes back on something and leaves it at once leaves no link behind") {
+    constexpr std::array ways{"nothing", "end", "nether", "tp", "death", "disconnect", "disconnect twice", "spectator"};
+    for (auto game : games) for (const auto kind : {EntityKind::horse, EntityKind::camel, EntityKind::pig, EntityKind::boat, EntityKind::minecart})
+        for (const std::string_view way : ways) for (int wait = 0; wait < 4; ++wait) {
+            Yard yard(game);
+            auto& f = yard.f;
+            WorldDump state;
+            if (kind == EntityKind::pig) {
+                SpawnAnimal pig{.species = AnimalSpecies::pig, .position = {54.5, 64., 6.5}};
+                pig.pig.emplace().saddled = true;
+                state = f.step({pig});
+            } else if (kind == EntityKind::boat || kind == EntityKind::minecart) {
+                state = f.step({SummonEntity{kind == EntityKind::boat ? "minecraft:oak_boat" : "minecraft:minecart", {54.5, 64., 6.5}, {}}});
+            } else {
+                state = f.step();
+                put(state, kind, {54.5, 64., 6.5}).mob().persistent = true;
+                f.open(state);
+            }
+            const auto hull = *std::ranges::find(state.level(level).entities, kind, &Entity::kind);
+            state = f.step({order(RideAction{person(), actor(hull)})});
+            const auto subject = std::format("{} {} after {}", entity_kind_name(kind), way, wait);
+            require(yard.avatar(state).vehicle == hull.id, "seated: " + subject);
+            state = f.step({PlayerPresence{player, yard.avatar(state).position, false, false}, RemoveTicket{11}});
+            require(state.players.front().saved_boat.size() == 1, "it waits: " + subject);
+            f.step();
+            std::vector<CommandBody> input{PlayerPresence{player, yard.avatar(state).position}, PlayerResume{player}};
+            if (wait) {
+                f.step(input);
+                input.clear();
+                for (int i = 1; i < wait; ++i) f.step();
+            }
+            const auto leave = [&] { return PlayerPresence{player, yard.avatar(state).position, false, false}; };
+            if (way == "death") input.push_back(death());
+            else if (way == "spectator") input.push_back(PlayerMode{player, 3});
+            else if (way.starts_with("disconnect")) input.push_back(leave());
+            else if (way != "nothing") {
+                input.push_back(PlayerTransport{player, PlayerTransport::Mode::teleport, {100.5, 80., 0.5}});
+            }
+            const auto where = way == "end" ? DimensionId::the_end : way == "nether" ? DimensionId::the_nether : level;
+            state = f.run(f.admit(input, [&](std::size_t i) { return i + 1 == input.size() ? where : level; }));
+            f.save(state);
+            if (way == "disconnect twice") {
+                f.saved_step({PlayerPresence{player, yard.avatar(state).position}, PlayerResume{player}});
+                f.saved_step({leave()});
+            }
+            for (int i = 0; i < 3; ++i) state = f.saved_step();
+            state = f.saved_step({ticket(11, {3, 0}, 1)});
+            for (int i = 0; i < 3; ++i) state = f.saved_step();
+            const auto& there = state.level(level).entities;
+            const auto bodies = std::ranges::count(there, hull.uuid, &Entity::uuid) +
+                                static_cast<std::ptrdiff_t>(state.players.front().saved_boat.size());
+            require(bodies == 1, "one body: " + subject);
+        }
+}
 CIRCUIT_TEST("a passenger that was hit just before the player left the boat comes back with them") {
     for (auto game : games) {
         Ferry ferry(game);

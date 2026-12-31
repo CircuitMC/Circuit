@@ -1250,6 +1250,11 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
         } else if (gameplay::avatar_input(c.body)) {
             const auto check = gameplay::detail::check_pearl_return(*ctx_, c.body, next_entity_id_);
             auto parked = gameplay::detail::boats::parking(*ctx_, c.body);
+            if (const auto from = check ? gameplay::departure(*ctx_, c.body) : std::nullopt) {
+                ctx_->use_level(*from);
+                gameplay::depart(*ctx_, contracts::get<contracts::PlayerPresence>(c.body).player);
+                ctx_->use_level(c.dimension);
+            }
             const auto presence = check ? gameplay::apply_avatar(*ctx_, c.body, poses, hands) :
                                           contracts::Result<contracts::PlayerPresence>(std::unexpected(check.error()));
             if (!presence) ticket_result = std::unexpected(presence.error());
