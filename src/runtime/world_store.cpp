@@ -799,9 +799,32 @@ void ColumnStore::append_blocks(LevelDump& level) const {
 }
 
 void ColumnStore::append_to(LevelDump& level, Tick now) const {
+    append_blocks(level);
+    append_records(level, now);
+}
+
+ColumnStore::PackedBlocks ColumnStore::snapshot(LevelDump& level, Tick now) const {
+    append_records(level, now);
+    // Keep the same column walk as dump(), but no pointers into the live
+    // store. Even the last release of a snapshot cannot affect a live write.
+    const auto copy = [](const Sections& from, Sections& to) {
+        to.entries.reserve(from.entries.size());
+        for (const auto& [y, section] : from.entries) to.entries.push_back({y, section.clone()});
+    };
+    auto blocks = std::make_unique<ColumnStore>(shape_);
+    copy(flat_, blocks->flat_);
+    blocks->columns_.reserve(columns_.size());
+    for (const auto& [pos, column] : columns_) {
+        auto& saved = blocks->columns_[pos];
+        saved.generated = column.generated;
+        copy(column.blocks, saved.blocks);
+    }
+    return [blocks = std::move(blocks)](LevelDump& out) { blocks->append_blocks(out); };
+}
+
+void ColumnStore::append_records(LevelDump& level, Tick now) const {
     level.pending_structures = pending_structures_;
     level.chunks.reserve(level.chunks.size() + columns_.size());
-    append_blocks(level);
     for (const auto& [pos, entries] : awaiting_) append_column(level, pos, now);
     for (const auto& [pos, column] : columns_) append_column(level, pos, now);
 }

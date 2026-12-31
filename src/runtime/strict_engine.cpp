@@ -158,6 +158,14 @@ public:
         require_complete();
         return world_.dump();
     }
+    std::vector<gameplay::Ticket> saved_tickets() const {
+        require_complete();
+        return world_.current.tickets;
+    }
+    Snapshot snapshot() const {
+        require_complete();
+        return world_.snapshot();
+    }
     gameplay::BossSnapshot boss_snapshot() const override {
         require_complete();
         return world_.current.bossbars;
@@ -453,6 +461,16 @@ private:
 } // namespace circuit::runtime::detail
 
 namespace circuit::runtime {
+
+std::vector<gameplay::Ticket> saved_tickets(const Engine& engine) {
+    if (const auto* strict = dynamic_cast<const detail::StrictEngine*>(&engine)) return strict->saved_tickets();
+    return engine.dump().tickets;
+}
+
+Snapshot snapshot(const Engine& engine) {
+    if (const auto* strict = dynamic_cast<const detail::StrictEngine*>(&engine)) return strict->snapshot();
+    return [state = engine.dump()]() mutable { return std::move(state); };
+}
 
 EngineFactory strict_engine_factory() {
     return [](const contracts::VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options, const gameplay::WorldDump* state) {

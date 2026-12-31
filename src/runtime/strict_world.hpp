@@ -171,6 +171,7 @@ public:
     WorldDump current;
     Published published;
     [[nodiscard]] WorldDump dump() const;
+    [[nodiscard]] Snapshot snapshot() const;
     [[nodiscard]] const MapData* saved_map(std::int32_t id) const { return maps.find(id); }
     [[nodiscard]] std::optional<PlayerInventory> saved_player(PlayerKey key) const;
     std::string_view biome_at(DimensionId id, BlockPos pos) const;

@@ -12,6 +12,14 @@ namespace circuit::runtime {
 // by the server. trace() is empty even on ticks with visible events.
 [[nodiscard]] EngineFactory server_engine_factory();
 
+// Capture a closed tick for storage. Invoking the result once, even after
+// the engine has gone away, produces the same state as dump() at capture.
+// The strict engine defers unpacking block palettes and sorting to the caller.
+using Snapshot = std::move_only_function<gameplay::WorldDump()>;
+[[nodiscard]] Snapshot snapshot(const Engine& engine);
+// The ticket selection for a later clean stop also advances on a skipped save.
+[[nodiscard]] std::vector<gameplay::Ticket> saved_tickets(const Engine& engine);
+
 // Create the initial cold columns for a new server world, before its
 // startup commands. The caller persists the result before accepting play.
 // The independent creation seed never advances a gameplay random stream.

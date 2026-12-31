@@ -418,6 +418,21 @@ WorldDump StrictWorld::dump() const {
     return out;
 }
 
+Snapshot StrictWorld::snapshot() const {
+    auto out = current;
+    std::array<ColumnStore::PackedBlocks, contracts::dimension_count> packed;
+    for (auto& entry : out.levels)
+        packed[std::to_underlying(entry.dimension)] = level(entry.dimension).store.snapshot(entry, header.time);
+    for (const auto& [key, p] : inventories)
+        if (!p.empty()) out.players.push_back(p);
+    for (const auto& [key, m] : maps) out.maps.push_back(m);
+    return [out = std::move(out), packed = std::move(packed)]() mutable {
+        for (auto& entry : out.levels) packed[std::to_underlying(entry.dimension)](entry);
+        canonicalize_snapshot(out);
+        return std::move(out);
+    };
+}
+
 std::optional<PlayerInventory> StrictWorld::saved_player(PlayerKey key) const {
     const auto* p = inventories.find(key);
     if (!p || p->empty()) return std::nullopt;
