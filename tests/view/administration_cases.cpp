@@ -41,6 +41,35 @@ CIRCUIT_TEST("command help and declarations share the permission-filtered tree")
     }
 }
 
+CIRCUIT_TEST("a data pack login reserves the name binding and caches only admitted names") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        auto data = std::make_shared<server::ServerData>();
+        data->registries = *server::synced_registries(bundle.protocol);
+        data->packs.emplace();
+        auto book = std::make_shared<server::access::Book>();
+        Vec3 home = spawn;
+        Host h(game, portal_rules, nullptr, 0, false, data, false, 2, false, runtime::server_engine_factory(),
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, book, {},
+               [&](view::Sessions::Config& config) { config.spawn = [&](const auto&) { return home; }; });
+        const auto attempt = [&](std::size_t room) {
+            h.queue = CommandQueue(room);
+            h.join();
+            h.sessions.process(h.network, h.out, *h.engine);
+            h.out.flush();
+            return h.network.delivered(h.id).kicked;
+        };
+        require(attempt(4) == "The server is busy" && !h.queue.size() && !book->known("Alice", {}),
+                "no partial admission when only the name would overflow");
+        home.y = 5000;
+        require(attempt(5) == "Invalid session spawn" && !h.queue.size() && !book->known("Alice", {}),
+                "a failed landing does not teach offline commands the name");
+        home = spawn;
+        require(!attempt(5) && h.queue.size() == 5 && h.sessions.find(h.id) && book->known("Alice", {}),
+                "the complete join fits");
+    }
+}
+
 CIRCUIT_TEST("only a verified or local operator can bypass the whitelist and player limit") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool local : {false, true}) {
         auto book = std::make_shared<server::access::Book>();
