@@ -18,6 +18,7 @@
 #include "cramming.hpp"
 #include "player_internal.hpp"
 #include "fall.hpp"
+#include "wither_rose.hpp"
 #include "glide.hpp"
 #include "food.hpp"
 #include <circuit/gameplay/items.hpp>
@@ -148,8 +149,8 @@ bool blocked(const PlayerAvatar& p, Vec3 to, Vec3 delta, std::int32_t pose, cons
 }
 
 struct Contact {
-    bool water{}, submerged{}, lava{}, cactus{}, bush{}, grown{}, snow{}, cauldron{};
-    int fire{};
+    bool water{}, submerged{}, lava{}, cactus{}, bush{}, grown{}, snow{}, cauldron{}, rose{};
+    int fire{}, campfire{};
 };
 
 bool eyes_in_water(RuleContext& ctx, Vec3 feet, std::int32_t pose) {
@@ -174,8 +175,13 @@ Contact contact(RuleContext& ctx, Vec3 feet, std::int32_t pose = 0) {
         if (cell.y + 1. <= inset.min_y) return;
         if (name == "fire") out.fire = std::max(out.fire, 1);
         if (name == "soul_fire") out.fire = 2;
+        if (name == "campfire" || name == "soul_campfire") {
+            for (const auto& [key, value] : registry::properties(*physics::registry_state_of(s)))
+                if (key == "lit" && value == "true") out.campfire = std::max(out.campfire, name == "campfire" ? 1 : 2);
+        }
         if (name == "powder_snow") out.snow = true;
         if (name == "cactus") out.cactus = true;
+        if (name == "wither_rose") out.rose = true;
         if (name == "sweet_berry_bush") {
             out.bush = true;
             for (const auto& [key, value] : registry::properties(*physics::registry_state_of(s)))
@@ -692,7 +698,10 @@ void environment(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Pose p
             s.fire_ticks = std::min(32767, damage::touch_fire(s.fire_ticks, ctx.random_float() < 0.5f, time));
             hit(ctx, inv, p, c.fire == 2 ? Harm::soul_fire : Harm::in_fire, static_cast<float>(c.fire));
         } else s.fire_ticks = damage::out_of_fire(s.fire_ticks);
+        // Sneaking does not help here, unlike on magma (creatures/player_contact).
+        if (c.campfire) hit(ctx, inv, p, Harm::campfire, static_cast<float>(c.campfire));
         if (c.cactus) hit(ctx, inv, p, Harm::cactus, 1);
+        if (c.rose) detail::roses::touch(ctx, p);
         if (p.on_ground && !pose.sneaking && name_of(support(ctx, p.position)) == "magma_block")
             hit(ctx, inv, p, Harm::hot_floor, 1);
     };
@@ -934,6 +943,7 @@ void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, TickState inp
             detail::pets::release(ctx, inv);
     }
     if (survival_like(p.game_mode)) environment(ctx, inv, p, input.pose, raining, previous);
+    else if (p.game_mode != 3 && contact(ctx, p.position, input.pose.id()).rose) detail::roses::touch(ctx, p);
     else {
         if (!p.glide) p.vertical_motion = 0;
         if (p.game_mode == 1 && ctx.bundle().rules->id == contracts::portal_rules)

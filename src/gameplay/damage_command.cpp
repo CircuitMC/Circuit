@@ -5,6 +5,7 @@
 #include "creature_targets.hpp"
 #include "player_internal.hpp"
 #include "statistics.hpp"
+#include "wither_rose.hpp"
 #include "zombie_combat.hpp"
 #include "world_operation.hpp"
 #include <algorithm>
@@ -216,6 +217,8 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         const auto before = health(*old);
         const auto feet = old->position;
         if (source.actor.human) remember_player(ctx, *ctx.entity(id), {source.actor.id.high, source.actor.id.low});
+        else if (const auto* culprit = source.body.value ? ctx.peek_entity(source.body) : nullptr)
+            detail::roses::wounded(ctx, id, *culprit); // the wound is certain, and can be the last
         animal::wound(ctx, id, wound, amount);
         auto* live = ctx.entity(id);
         if (!live) return;

@@ -9,6 +9,7 @@
 #include "internal.hpp"
 #include "leash.hpp"
 #include "precipitation.hpp"
+#include "wither_rose.hpp"
 #include <circuit/contracts/cauldron_contact.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/damage.hpp>
@@ -234,7 +235,7 @@ void advance_fire(RuleContext& ctx, const Entity& body) {
 
 struct Contact {
     CreatureDrag drag{};
-    bool snow{}, cactus{}, berries{}, lava{}, water{};
+    bool snow{}, cactus{}, berries{}, lava{}, water{}, rose{};
     int fire{}, campfire{};
 };
 
@@ -260,6 +261,7 @@ void collect(RuleContext& ctx, const physics::Aabb& box, BlockPos feet, double l
             if (feet == pos) out.drag = CreatureDrag::powder_snow;
         } else if (name == "cobweb" && !ignores_web) out.drag = CreatureDrag::cobweb;
         else if (name == "cactus") out.cactus = true;
+        else if (name == "wither_rose") out.rose = true;
         else if (name == "fire" || name == "soul_fire") out.fire = std::max(out.fire, name == "fire" ? 1 : 2);
         else if (name == "campfire" || name == "soul_campfire") {
             for (const auto& [key, value] : registry::properties(s.registry_state()))
@@ -455,6 +457,7 @@ void check_floor(RuleContext& ctx, const Entity& body, Vec3 opening) {
     if (touch.cactus) hit_environment(ctx, id, Environment::cactus);
     if (hot) hit_environment(ctx, id, Environment::hot_floor);
     if (touch.berries && moved) hit_environment(ctx, id, Environment::sweet_berry_bush);
+    if (touch.rose) detail::roses::touch(ctx, id);
     const auto& after = *ctx.peek_entity(id);
     // A fish that reaches water is put out as its next turn starts.
     if (!fish && !dead(after) && fire_time(after) &&

@@ -30,6 +30,7 @@
 #include "cauldron_contact.hpp"
 #include "entity_turn.hpp"
 #include "animal_attacker.hpp"
+#include "wither_rose.hpp"
 #include "nether_mobs.hpp"
 #include "animal_resistance.hpp"
 #include <circuit/contracts/cauldron_contact.hpp>
@@ -797,8 +798,8 @@ std::optional<DeathDrops> prepare_drops(RuleContext& ctx, const Entity& body, co
     return drops;
 }
 
-void animal_experience(RuleContext& ctx, const Entity& body, contracts::Vec3 feet, bool baby, bool rewarded,
-                       const contracts::ItemStack* weapon = nullptr) {
+void death_experience(RuleContext& ctx, const Entity& body, contracts::Vec3 feet, bool baby, bool rewarded,
+                      const contracts::ItemStack* weapon) {
     const auto listener = detail::catalysts::nearest(ctx, feet);
     if (listener ? baby : !rewarded) {
         if (listener) detail::catalysts::bloom(ctx, *listener, feet, 0);
@@ -808,6 +809,14 @@ void animal_experience(RuleContext& ctx, const Entity& body, contracts::Vec3 fee
     const auto points = detail::mob_loot::experience(ctx, body.kind, 1 + ctx.random_int(3), weapon, local);
     if (listener) detail::catalysts::bloom(ctx, *listener, feet, points);
     else if (points) detail::award_experience(ctx, feet, points);
+}
+
+// The end of every death of an animal, after its drops.
+void animal_experience(RuleContext& ctx, const Entity& body, contracts::Vec3 feet, bool baby, bool rewarded,
+                       const contracts::ItemStack* weapon = nullptr) {
+    const bool claimed = detail::roses::claimed(ctx, body);
+    death_experience(ctx, body, feet, baby, rewarded, weapon);
+    if (claimed) detail::roses::grow(ctx, feet);
 }
 
 void emit_drops(RuleContext& ctx, const Entity& body, contracts::Vec3 position, const DeathDrops& drops) {
@@ -1513,8 +1522,20 @@ bool hit_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, con
                     float damage, contracts::PlayerKey owner, const PlayerArrow* shot, detail::BlastImpact blast = {}) {
     const auto* target = ctx.peek_entity(id);
     if (!target || !accepts_arrow(*target) || owner == contracts::PlayerKey{} ||
-        !ctx.presence_of(owner) || damage <= 0 || ctx.bundle().rules->id != contracts::portal_rules)
-        return apply_projectile(ctx, projectile, id, impact, damage, owner, shot, blast);
+        !ctx.presence_of(owner) || damage <= 0 || ctx.bundle().rules->id != contracts::portal_rules) {
+        if (!target || ctx.bundle().rules->id != contracts::portal_rules)
+            return apply_projectile(ctx, projectile, id, impact, damage, owner, shot, blast);
+        // The death itself looks at whom the victim remembers. This blow
+        // is remembered only now, and it can be the last one.
+        const Entity source = projectile;
+        const auto feet = target->position;
+        const bool first = !target->animal_attacker().player && !detail::roses::claimed(ctx, *target);
+        if (!apply_projectile(ctx, projectile, id, impact, damage, owner, shot, blast)) return false;
+        const auto* left = ctx.peek_entity(id);
+        if (left && accepts_arrow(*left)) detail::roses::wounded(ctx, id, source);
+        else if (first && detail::roses::wither_behind(ctx, source) != entity::Uuid{}) detail::roses::grow(ctx, feet);
+        return true;
+    }
 
     // Lethal hits can remove or replace the target, and spawning drops
     // can invalidate the projectile. Keep only stable values across commit.
@@ -2247,6 +2268,7 @@ void expose(RuleContext& ctx, EntityId id, TraceKind type, float points, bool he
     if (!after) drop_saddle(ctx, body, body.position, rewarded);
     if (!after && mite) {
         if (!detail::catalysts::absorb(ctx, body.position, 3) && rewarded) detail::award_experience(ctx, body.position, 3);
+        if (detail::roses::claimed(ctx, body)) detail::roses::grow(ctx, body.position);
     } else if (!after) animal_experience(ctx, body, body.position, body.animal().timers.age < 0, rewarded);
 }
 
@@ -2383,6 +2405,7 @@ void apply_death(RuleContext& ctx, const CommandDeath& change) {
                contracts::double_bits(feet.y), contracts::double_bits(feet.z));
     if (e.kind == EntityKind::endermite) {
         if (!detail::catalysts::absorb(ctx, feet, 3) && change.credited) detail::award_experience(ctx, feet, 3);
+        if (detail::roses::claimed(ctx, e)) detail::roses::grow(ctx, feet);
     } else if (animal_species(e.kind)) {
         if (change.farm) emit_drops(ctx, e, feet, *change.farm);
         drop_saddle(ctx, e, feet, change.credited);
