@@ -168,6 +168,7 @@ contracts::Result<LootPlan> prepare_loot(RuleContext& ctx, const LootGrant& c, s
                                           std::size_t budget) {
     if (ctx.bundle().rules->id != contracts::portal_rules || !c.valid(origin.has_value()))
         return std::unexpected(ErrorCode::invalid_argument);
+    if (c.extended()) return std::unexpected(ErrorCode::unsupported);
     const auto* player = c.source == PlayerKey{} ? nullptr : ctx.peek_player(c.source);
     if (c.source != PlayerKey{} && (!player || !player->avatar || player->avatar->held > 8 ||
         (!origin && player->avatar->dimension != ctx.dimension()) ||
@@ -237,6 +238,7 @@ contracts::Result<LootPlan> prepare_loot(RuleContext& ctx, const LootGrant& c, s
         batch.commit_sequences(ctx);
         Counts counts;
         switch (c.mode) {
+        case Mode::replace_entity: throw std::logic_error("unplanned loot replacement");
         case Mode::reward: deliver(ctx, batch, c.source, true, counts); break;
         case Mode::give:
             for (const auto key : c.recipients) deliver(ctx, batch, key, false, counts);

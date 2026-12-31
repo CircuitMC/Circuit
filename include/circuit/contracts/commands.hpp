@@ -2150,6 +2150,11 @@ struct Command {
     if (contracts::holds_alternative<StoredPlacement>(command.body) && rules != portal_rules) return false;
     if (const auto* op = contracts::get_if<StoredPlacement>(&command.body);
         op && op->summon && !supports_extension(op->summon.command(), rules, bundle_id)) return false;
+    if (const auto* op = contracts::get_if<StoredPlacement>(&command.body);
+        op && op->loot && op->loot->mine && !bundle_id.empty()) {
+        const auto& patch = op->loot->mine->tool.components;
+        if (!patch.empty() && bundle_id != (patch.protocol() == 769 ? "java-1.21.4" : "java-1.21.8")) return false;
+    }
     if (contracts::holds_alternative<CommandStorage>(command.body) && rules != portal_rules) return false;
     if (contracts::holds_alternative<ScoreMutation>(command.body) && rules != portal_rules) return false;
     if (const auto* summon = contracts::get_if<SummonEntity>(&command.body); summon && (summon->cart || summon->boat)) {

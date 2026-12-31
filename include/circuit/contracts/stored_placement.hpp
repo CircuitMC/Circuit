@@ -117,15 +117,36 @@ struct StoreDestination {
 // Table names are part of the replay input. Their definitions and item
 // numbers belong to the selected game data, never to a client packet.
 struct LootGrant {
-    enum class Mode : std::uint8_t { reward, give, spawn, insert };
+    enum class Mode : std::uint8_t { reward, give, spawn, insert, replace_entity = 5 };
     PlayerKey source{};
     std::vector<std::string> tables{};
     Mode mode{};
     std::vector<PlayerKey> recipients{};
     Vec3 destination{};
 
+    // Tag 325 binds the executor separately from the source and targets.
+    // A mine reads the cell when it executes, never when the selector runs.
+    struct Mine {
+        BlockPos pos;
+        ItemStack tool;
+        bool operator==(const Mine&) const = default;
+    };
+    struct Slots {
+        std::vector<BoundActor> targets;
+        std::uint16_t first{};
+        std::optional<std::uint32_t> count{};
+        bool operator==(const Slots&) const = default;
+    };
+    std::optional<BoundActor> executor{};
+    std::optional<Mine> mine{};
+    std::optional<Slots> slots{};
+
+    [[nodiscard]] bool extended() const noexcept { return mine || slots; }
+    [[nodiscard]] bool valid_request() const noexcept;
     bool operator==(const LootGrant&) const = default;
     [[nodiscard]] bool valid(bool framed = false) const {
+        if (extended()) return framed && valid_request();
+        if (executor) return false;
         // A framed command has a separate origin, so its executor may
         // be absent. The empty inline table is encoded without a name.
         if ((framed ? (mode == Mode::reward || tables.size() > 1) : (source == PlayerKey{} || tables.empty())) ||
@@ -219,6 +240,8 @@ struct StoredPlacement {
     [[nodiscard]] std::size_t work() const noexcept {
         if (!actors.empty()) return actors.size();
         if (operation) return operation_work(*operation);
+        if (loot && loot->slots)
+            return loot->slots->targets.size() * std::max(1u, loot->slots->count.value_or(1));
         const auto size = volume();
         return size > max_cells ? 1 : size;
     }
