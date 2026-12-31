@@ -40,6 +40,39 @@ The startup line prints the bound address, port and recovered tick. The default 
 
 Use `--game-version java-1.21.4` and a separate world directory for 1.21.4. Circuit rejects a world with a different bundle, rule set or persistent entity namespace.
 
+### Fresh survival world
+
+Use `player-rules=survival` in a Circuit configuration file to create a generated world with persistent players on either release. The bare command above keeps the stone floor because it needs no external files or persistent identity.
+
+Use the official server jar for the release you intend to play. In an empty directory outside the world, generate that release's biome reports once.
+
+```bash
+java -DbundlerMainClass=net.minecraft.data.Main -jar /path/to/server.jar --reports
+```
+
+Save the following as `survival.properties` outside the world. Replace the example UUID with a new lower-case UUID for this world and set the two data paths. The reports path ends at `generated/reports`. The world directory must be empty or absent.
+
+```properties
+game-version=java-1.21.8
+world-directory=worlds/survival-1.21.8
+entity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540
+vanilla-server-jar=/path/to/server.jar
+biome-reports=/path/to/generated/reports
+player-rules=survival
+```
+
+```bash
+"$server" --serve --config survival.properties
+```
+
+For 1.21.4, use `game-version=java-1.21.4`, its own jar and reports, a different world directory and a new UUID. For an isolated loopback test you can add `--offline`. Keep the same login mode, UUID, release and data files on restart. Circuit checks the jar, both biome reports and any named `data-pack` paths before writing the first save. If a required file is missing, correct the path and repeat the command. No extra pack is needed for this example.
+
+The shortcut selects the existing [v15 player rules](#persistent-player-trial). Players keep their positions, inventory, health, hunger and progress between logins. Death and respawn follow the world's rules. The jar supplies recipes, loot tables and advancements. Try breaking an oak log by hand, picking it up and crafting planks. Only supported drops, recipes and advancement triggers run. Daylight, weather, natural healing and drops use the regular game rules.
+
+For a new world the shortcut supplies `level-type=minecraft:normal`, `generate-structures=true`, `spawn-monsters=true`, `spawn-water-ambient=true` and `experimental-passive-spawning=true`. Explicit settings take precedence, including the world settings read from [server.properties](#official-serverproperties). You can choose `minecraft:large_biomes` or `minecraft:amplified`, change the seed, or disable individual spawning categories. A [bonus chest](#starting-chest) disables the structure default. If you set both explicitly, choose one. For flat or custom terrain use `player-rules=v15` and select the generator separately.
+
+On restart the saved world supplies the generator and spawning choices you omitted. The shortcut cannot upgrade another rule set or change a saved generator. Keep the configuration with the world's backups.
+
 ## Local console
 
 `--serve --console` reads commands from standard input. A terminal or pipe works. This option is independent of the network setting `allow-local-commands`. The default server leaves standard input alone.
@@ -738,7 +771,7 @@ game-rule.spawnChunkRadius=1
 | `experimental-passive-spawning` | false | Enable [experimental animal groups](#experimental-plains-animals) at world creation |
 | `omit-pristine-columns` | false | Omit exact terrain matches and, with v15, literal empty columns or exact custom terrain in the Nether and End |
 | `entity-namespace` | Unset | Persistent identity UUID, equivalent to `--entity-namespace` |
-| `player-rules` | `false` | Set to `true` (v14) or `v15` to save player state and validate movement. Requires `entity-namespace` |
+| `player-rules` | `false` | Set to `true` (v14), `v15` or [`survival`](#fresh-survival-world) (v15 with generated world defaults) to save player state and validate movement. Requires `entity-namespace` |
 | `bug-report-link` | Empty | HTTP(S) address shown in the client server links menu |
 | `accepts-transfers` | `false` | Allow inbound transfers through the regular login and admission checks |
 | `white-list` | Saved value or `false` | Require a listed UUID or operator at login |
