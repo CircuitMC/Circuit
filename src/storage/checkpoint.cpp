@@ -6065,7 +6065,7 @@ bool decode_entity_list(BodyReader& b, gameplay::LevelDump& s, std::size_t limit
             std::uint8_t flags{};
             if (!b.get(b.r.u8(), flags) || flags > 31) return false;
             source.live_769 = (flags & 16) != 0;
-            if (source.live_769 && (flags & 7) != 3) return false;
+            if (source.live_769 && (flags & 6) != 2) return false;
             source.player = (flags & 1) != 0;
             source.mob = (flags & 2) != 0;
             source.loading = (flags & 4) != 0;

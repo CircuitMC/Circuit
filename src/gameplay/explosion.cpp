@@ -294,6 +294,11 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, con
     const bool cast = detonator && (detonator->kind == EntityKind::fireball || detonator->kind == EntityKind::wither_skull) &&
                       fireball_actor(ctx, detonator->fireball().owner, center).living();
     const bool wither = detonator && detonator->kind == EntityKind::wither;
+    // Where creatures may not break blocks, the blast of a creeper, a skull or
+    // a fireball leaves things alone, and vehicles if a living creature is
+    // behind it (creatures/blast_and_griefing).
+    const bool gentle = ctx.bundle().rules->id == contracts::portal_rules && detonator && !ctx.game_rule("mobGriefing") &&
+                        (creeper || detonator->kind == EntityKind::fireball || detonator->kind == EntityKind::wither_skull);
     const auto source = (creeper || wither || cast || initiator.value || owner != contracts::PlayerKey{}) ? "minecraft:player_explosion" :
                         respawn ? "minecraft:bad_respawn_point" : "minecraft:explosion";
     const double reach = static_cast<double>(power) * 2.0;
@@ -314,6 +319,8 @@ void hurt_entities(RuleContext& ctx, Vec3 center, float power, bool respawn, con
         // releases store the impulse without ever applying it, so there is
         // nothing to keep. A wind charge does not even take the impulse.
         if (e->kind == EntityKind::area_effect_cloud || e->kind == EntityKind::lightning_bolt || e->wind_charge()) continue;
+        if (gentle && (e->kind == EntityKind::item || e->kind == EntityKind::armor_stand || e->hanging() ||
+                       ((creeper || cast) && (e->kind == EntityKind::minecart || e->kind == EntityKind::boat)))) continue;
         if (e->exhibition()) continue;
         if (e->hanging()) {
             if (!wind) walls::strike(ctx,id,false,true);

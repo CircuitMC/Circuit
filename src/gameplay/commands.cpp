@@ -40,6 +40,7 @@
 #include "mob_blocks.hpp"
 #include "tripwire.hpp"
 #include "sponge.hpp"
+#include "wither_rose.hpp"
 #include "statistics.hpp"
 #include <circuit/gameplay/bonus_chest.hpp>
 #include "jukebox_use.hpp"
@@ -3040,6 +3041,8 @@ contracts::Result<bool> detail::placement_cell(RuleContext& ctx, const contracts
 }
 
 void player_death(RuleContext& ctx, contracts::PlayerKey key, PlayerAvatar& a) {
+    const auto feet = a.position;
+    const bool planted = ctx.bundle().rules->id == contracts::portal_rules && detail::roses::claimed(ctx, ctx.player(key));
     if (a.vehicle.value) detail::boats::detach(ctx, key);
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         auto& inv = ctx.player(key);
@@ -3066,11 +3069,13 @@ void player_death(RuleContext& ctx, contracts::PlayerKey key, PlayerAvatar& a) {
             std::int64_t{ctx.player(key).xp_level} * 7, contracts::max_death_experience));
         absorbed = detail::catalysts::absorb(ctx, a.position, xp);
     }
-    if (keep) return;
+    const auto plant = [&] { if (planted) detail::roses::grow(ctx, feet); };
+    if (keep) return plant();
     auto at = a.position;
     at.y += 1.32;
     detail::plan_death(ctx, {key, at}).value()();
     plan(ctx, contracts::LoseExperience{key, a.position, !absorbed && a.game_mode != 3}).value()();
+    plant();
 }
 
 bool detail::still_holds(RuleContext& ctx, const contracts::SlotRead& read) {

@@ -3415,7 +3415,7 @@ struct Plan {
         target_budget -= online.size();
         const auto found = std::ranges::find(online, player, &CommandPlayer::key);
         if (found == online.end()) {
-            if (e.kind == item) return mob_origin(frame, ref.dimension, {player.hi, player.lo});
+            if (e.kind == item || relation == Relation::attacker) return mob_origin(frame, ref.dimension, {player.hi, player.lo});
             return false;
         }
         if (auto ok = bind(frame, *found, ExecutionPlayer::Mode::as, false); !ok)

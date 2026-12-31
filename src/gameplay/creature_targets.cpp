@@ -11,6 +11,7 @@
 #include "nether_mobs.hpp"
 #include "raiders.hpp"
 #include "team_rules.hpp"
+#include "wither_rose.hpp"
 #include "village_life.hpp"
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/entity_bounds.hpp>
@@ -101,7 +102,7 @@ void forget(Entity& e) {
 // 200 ticks a player gets. Effects of the other kinds were not looked at.
 void afflict(RuleContext& ctx, EntityId id) {
     auto* e = ctx.entity(id);
-    if (!e || !animal::accepts_arrow(*e) || e->kind == EntityKind::wither_skeleton) return;
+    if (!e || !animal::accepts_arrow(*e) || !roses::withers(e->kind)) return;
     static const auto wither = effects::id("wither").value();
     LivingState list;
     list.effects = e->animal_effects();

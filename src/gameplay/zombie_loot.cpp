@@ -3,6 +3,7 @@
 #include "root_boat.hpp"
 #include "zombie_loot.hpp"
 #include "patrol_captain.hpp"
+#include "wither_rose.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/game_data.hpp>
@@ -613,7 +614,8 @@ static void emit_creature_items(RuleContext& ctx, contracts::Vec3 feet, const Cr
     });
 }
 
-void finish_creature_death(RuleContext& ctx, const Entity& body, contracts::Vec3 feet, const CreatureDrops* drops) {
+namespace {
+void settle_creature_death(RuleContext& ctx, const Entity& body, contracts::Vec3 feet, const CreatureDrops* drops) {
     // A mounted rider falls off as it dies. A passenger of a boat or a
     // minecart keeps its seat until it is removed.
     const auto carrier = ctx.vehicle_of(body.id);
@@ -647,5 +649,12 @@ void finish_creature_death(RuleContext& ctx, const Entity& body, contracts::Vec3
         }
     }
     catalysts::bloom(ctx, *listener, feet, potential);
+}
+} // namespace
+
+void finish_creature_death(RuleContext& ctx, const Entity& body, contracts::Vec3 feet, const CreatureDrops* drops) {
+    const bool claimed = roses::claimed(ctx, body);
+    settle_creature_death(ctx, body, feet, drops);
+    if (claimed) roses::grow(ctx, feet);
 }
 } // namespace circuit::gameplay::detail

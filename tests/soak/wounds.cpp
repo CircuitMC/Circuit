@@ -206,4 +206,157 @@ void every_contact(const std::string& version) {
     }
 }
 
+void player_contacts(const std::string& version) {
+    // As both official servers answer the probe creatures/player_contact.
+    struct Contact {
+        std::string_view block, floor;
+        float hurt; // the health a single wound takes
+        bool frost{};
+        std::string_view worn{}, effect{};
+        bool sneaks{}, moves{};
+        int ticks{60};
+    };
+    constexpr std::string_view walker = "armor.feet with iron_boots[enchantments={frost_walker:2}]";
+    const Contact contacts[]{
+        {"air", "magma_block", 1},
+        {.block = "air", .floor = "magma_block", .hurt = 0, .sneaks = true},
+        {.block = "air", .floor = "magma_block", .hurt = 0, .worn = walker},
+        {.block = "air", .floor = "magma_block", .hurt = 0, .effect = "fire_resistance"},
+        {"campfire", "stone", 1},
+        {.block = "campfire", .floor = "stone", .hurt = 1, .sneaks = true},
+        {.block = "campfire", .floor = "stone", .hurt = 0, .worn = walker},
+        {"campfire[lit=false]", "stone", 0},
+        {"soul_campfire", "stone", 2},
+        {.block = "powder_snow", .floor = "stone", .hurt = 1, .frost = true, .ticks = 230},
+        {.block = "powder_snow", .floor = "stone", .hurt = 0, .worn = "armor.feet with leather_boots", .ticks = 230},
+        {.block = "powder_snow", .floor = "stone", .hurt = 0, .worn = "armor.head with leather_helmet", .ticks = 230},
+        {.block = "powder_snow", .floor = "stone", .hurt = 1, .frost = true, .worn = "armor.feet with iron_boots", .ticks = 230},
+        {"cactus", "sand", 1},
+        {.block = "cactus", .floor = "sand", .hurt = 1, .sneaks = true},
+        {"sweet_berry_bush[age=3]", "dirt", 0},
+        {.block = "sweet_berry_bush[age=3]", .floor = "dirt", .hurt = 1, .moves = true},
+        {.block = "sweet_berry_bush[age=3]", .floor = "dirt", .hurt = 1, .sneaks = true, .moves = true},
+        {.block = "sweet_berry_bush[age=0]", .floor = "dirt", .hurt = 0, .moves = true},
+    };
+    struct Lying {
+        std::string_view item, block, floor;
+        bool stays;
+    };
+    constexpr Lying items[]{{"stick", "air", "magma_block", true}, {"stick", "campfire", "stone", true},
+        {"stick", "fire", "netherrack", false}, {"netherite_ingot", "fire", "netherrack", true},
+        {"stick", "cactus", "sand", false}, {"netherite_ingot", "cactus", "sand", false}, {"stick", "lava_cauldron", "stone", false},
+        {"stick", "sweet_berry_bush[age=3]", "dirt", true}, {"stick", "powder_snow", "stone", true},
+        {"stick", "wither_rose", "dirt", true}};
+    Script script;
+    script.version = version;
+    script.seed = 17;
+    script.every = 100;
+    Tally tally;
+    Rig rig(script, tally);
+    const auto op = [&](std::string command) { rig.run("Alice op " + command); };
+    rig.run("Alice join");
+    rig.run("wait 2");
+    for (const auto* line : {"gamerule doMobSpawning false", "gamerule naturalRegeneration false", "time set midnight"}) op(line);
+    const auto scene = [&](std::string_view block, std::string_view floor) {
+        for (const auto* line : {"kill @e[type=!player]", "clear Alice", "gamemode creative Alice", "tp Alice 14.5 -60 14.5",
+                                 "effect clear Alice", "effect give Alice instant_health 1 9", "fill 6 -60 6 10 -58 10 air"}) op(line);
+        op(std::format("fill 6 -61 6 10 -61 10 {}", floor));
+        rig.run("wait 90"); // the frost of the scene before is gone
+        op("effect clear Alice");
+        op(std::format("setblock 8 -60 8 {}", block));
+    };
+    for (const auto& c : contacts) {
+        const auto name = std::format("{} on {}{}{}{}{}", c.block, c.floor, c.sneaks ? ", sneaking" : "", c.moves ? ", moving" : "",
+                                      c.worn, c.effect);
+        scene(c.block, c.floor);
+        if (!c.worn.empty()) op(std::format("item replace entity Alice {}", c.worn));
+        if (!c.effect.empty()) op(std::format("effect give Alice {} 60", c.effect));
+        rig.run(c.sneaks ? "Alice sneak 1" : "Alice sneak 0");
+        op("gamemode survival Alice");
+        op("tp Alice 8.5 -60 8.5");
+        rig.run("wait 1");
+        rig.run("Alice move 0 0 0"); // onto the ground
+        auto health = 20.f, most = 0.f;
+        int frost = 0;
+        for (int tick = 0; tick < c.ticks; ++tick) {
+            if (c.moves) rig.run(tick % 2 ? "Alice move -0.05 0 0" : "Alice move 0.05 0 0");
+            rig.run("wait 1");
+            const auto body = rig.avatar(rig.puppets()[0]).value();
+            most = std::max(most, health - body.living.health);
+            health = body.living.health;
+            frost = std::max(frost, body.living.frozen_ticks);
+        }
+        require(most == c.hurt, std::format("{}: {} points at once", name, most));
+        require((frost > 0) == c.frost, name + ": the frost");
+    }
+    rig.run("Alice sneak 0");
+    for (const auto& c : items) {
+        scene(c.block, c.floor);
+        op(std::format("summon item 8.5 -58.5 8.5 {{Item:{{id:\"minecraft:{}\",count:1}},Motion:[0d,0d,0d]}}", c.item));
+        rig.run("wait 60");
+        const auto lies = std::ranges::any_of(rig.near(contracts::DimensionId::overworld, {8.5, Rig::floor, 8.5}, 4),
+                                              [](const Entity& e) { return e.kind == EntityKind::item; });
+        require(lies == c.stays, std::format("{} and {} on {}", c.item, c.block, c.floor));
+    }
+    rig.finish();
+    if (rig.mismatch()) throw std::runtime_error(rig.mismatch()->what());
+}
+
+void blasted_things(const std::string& version) {
+    // As both official servers answer the probe creatures/blast_and_griefing.
+    struct Blast {
+        std::string_view source, owner;
+        bool by_creature;
+    };
+    constexpr Blast blasts[]{{"creeper ~ ~ ~ {ignited:1b,Fuse:1s,NoAI:1b}", "", true},
+        {"wither_skull ~ ~0.1 ~ {Motion:[0d,-0.5d,0d],Owner:[I;1,2,3,4]}", "wither", true},
+        {"wither_skull ~ ~0.1 ~ {Motion:[0d,-0.5d,0d]}", "", false},
+        {"fireball ~ ~0.1 ~ {Motion:[0d,-0.5d,0d],ExplosionPower:1b,Owner:[I;1,2,3,4]}", "ghast", true},
+        {"fireball ~ ~0.1 ~ {Motion:[0d,-0.5d,0d],ExplosionPower:1b}", "", false}};
+    using enum EntityKind;
+    constexpr std::pair<EntityKind, std::string_view> things[]{{item, "item 8.5 -60 9.3 {Item:{id:\"minecraft:stick\",count:1}}"},
+        {experience_orb, "experience_orb 8.5 -60 9.3 {Value:1}"}, {minecart, "minecart 8.5 -60 9.3"}, {boat, "oak_boat 8.5 -60 9.3"},
+        {armor_stand, "armor_stand 8.5 -60 9.3"}, {item_frame, "item_frame 8 -60 9 {Facing:2b}"}};
+    for (const auto& blast : blasts) {
+        Script script;
+        script.version = version;
+        script.seed = 17;
+        script.every = 100;
+        Tally tally;
+        Rig rig(script, tally);
+        const auto op = [&](std::string command) { rig.run("Alice op " + command); };
+        rig.run("Alice join");
+        rig.run("wait 2");
+        for (const auto* line : {"gamerule doMobSpawning false", "gamerule doEntityDrops false", "gamemode creative Alice",
+                                 "time set midnight", "fill 0 -61 0 16 -61 16 obsidian", "setblock 8 -60 10 obsidian",
+                                 "tp Alice 14.5 -60 2.5"}) op(line);
+        rig.run("wait 1");
+        for (const bool griefing : {true, false}) for (const auto& [kind, thing] : things) {
+            op("kill @e[type=!player]");
+            rig.run("wait 21");
+            op("kill @e[type=!player]");
+            op(std::format("gamerule mobGriefing {}", griefing));
+            if (!blast.owner.empty())
+                op(std::format("summon {} 14.5 -50 14.5 {{NoAI:1b,NoGravity:1b,UUID:[I;1,2,3,4]}}", blast.owner));
+            op(std::format("summon {}", thing));
+            rig.run("wait 1");
+            const auto find = [&] {
+                const auto near = rig.near(contracts::DimensionId::overworld, {8.5, Rig::floor, 8.5}, 4);
+                const auto found = std::ranges::find(near, kind, &Entity::kind);
+                return found == near.end() ? std::nullopt : std::optional(found->position);
+            };
+            const auto before = find();
+            const auto name = std::format("{} and {}{}", entity_kind_name(kind), blast.source, griefing ? "" : ", no griefing");
+            require(before.has_value(), name + ": is there");
+            op(std::format("execute positioned 8.5 -60 8.2 run summon {}", blast.source));
+            rig.run("wait 5");
+            const bool spared = !griefing && kind != experience_orb && (blast.by_creature || (kind != minecart && kind != boat));
+            const auto after = find();
+            require(after.has_value() == spared && (!spared || after->z == before->z), name);
+        }
+        rig.finish();
+        if (rig.mismatch()) throw std::runtime_error(rig.mismatch()->what());
+    }
+}
+
 } // namespace circuit::test::soak

@@ -1,0 +1,21 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What a blast leaves of items, orbs, vehicles, stands and hung things, with mobGriefing and without",
+  "families": ["V23"],
+  "needs": ["ticks"],
+  "requires": ["tick_command"],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31], "properties": {"function-permission-level": 4}},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false},
+  "defaults": {"bodies": ["item", "experience_orb", "minecart", "oak_boat", "armor_stand", "item_frame", "painting", "cow"]},
+  "cases": [
+    {"name": "creeper", "blast": "creeper ~ ~ ~ {ignited:1b,Fuse:1s,NoAI:1b}"},
+    {"name": "wither skull of a wither", "owner": "wither", "blast": "wither_skull ~ ~0.1 ~ {Motion:[0d,-0.5d,0d],Owner:[I;1,2,3,4]}"},
+    {"name": "wither skull of nobody", "blast": "wither_skull ~ ~0.1 ~ {Motion:[0d,-0.5d,0d]}"},
+    {"name": "fireball of a ghast", "owner": "ghast", "blast": "fireball ~ ~0.1 ~ {Motion:[0d,-0.5d,0d],ExplosionPower:1b,Owner:[I;1,2,3,4]}"},
+    {"name": "fireball of nobody", "blast": "fireball ~ ~0.1 ~ {Motion:[0d,-0.5d,0d],ExplosionPower:1b}"},
+    {"name": "TNT", "blast": "tnt ~ ~ ~ {fuse:1s}"}
+  ]
+}

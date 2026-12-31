@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "catalyst.hpp"
 #include "animal_attacker.hpp"
+#include "wither_rose.hpp"
 #include "animal_resistance.hpp"
 #include "creature_targets.hpp"
 #include "endermite.hpp"
@@ -52,7 +53,10 @@ void advance_magic(RuleContext& ctx, Entity& e) {
                         arrow_sound_origin(ctx, e, e.position, {1.f, before, after, prior != 0}, source);
                         ctx.record(TraceKind::animal_magic_hurt, contracts::block_of(e.position), e.id.value,
                                    contracts::encode_animal_health(after), contracts::encode_animal_health(before));
-                        if (!after && !catalysts::absorb(ctx, e.position, 3) && drop) award_experience(ctx, e.position, 3);
+                        const auto feet = e.position;
+                        const bool planted = !after && roses::claimed(ctx, e);
+                        if (!after && !catalysts::absorb(ctx, feet, 3) && drop) award_experience(ctx, feet, 3);
+                        if (planted) roses::grow(ctx, feet);
                     }
                 }
             }
@@ -88,7 +92,10 @@ void land_endermite(RuleContext& ctx, EntityId id, double distance) {
     remember_impact(body, static_cast<float>(points));
     ctx.record(TraceKind::animal_fall_hurt, contracts::block_of(body.position), id.value,
                fall_health(body, after), contracts::encode_animal_health(before));
-    if (!after && !catalysts::absorb(ctx, body.position, 3) && reward) award_experience(ctx, body.position, 3);
+    const auto feet = body.position;
+    const bool planted = !after && roses::claimed(ctx, body);
+    if (!after && !catalysts::absorb(ctx, feet, 3) && reward) award_experience(ctx, feet, 3);
+    if (planted) roses::grow(ctx, feet);
 }
 
 } // namespace

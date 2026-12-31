@@ -3547,7 +3547,7 @@ bool Entity::supports_animal_effect_profile(const contracts::VersionBundle& bund
 
 bool AnimalAttacker::valid(std::uint32_t tick, std::uint8_t credit, bool dead) const noexcept {
     if (!present()) return true; // A legacy credit has no stored source.
-    if (live_769 && (!player || !mob || loading || player_stamp != mob_stamp)) return false;
+    if (live_769 && (!mob || loading || (player && player_stamp != mob_stamp))) return false;
     if ((owner != contracts::PlayerKey{}) != (player || mob)) return false;
     if (!player && player_stamp) return false;
     if (player && player_age(tick) > player_credit_ticks) return false;
