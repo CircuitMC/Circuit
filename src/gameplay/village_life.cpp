@@ -195,7 +195,7 @@ Site discover(RuleContext& ctx, Entity& actor, bool spare_bed) {
                 })) continue;
         }
         if (++attempts > 12) break;
-        if (!can_approach(ctx, origin, p, v.age < 0)) continue;
+        if (!can_approach(ctx, actor, origin, p, v.age < 0)) continue;
         const VillageSite selected{ctx.dimension(), p};
         if (spare_bed) return selected;
         if (bed) {

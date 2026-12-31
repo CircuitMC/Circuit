@@ -5,7 +5,9 @@
     clicking_fixture.py <recordings>/official/<version>/blocks ... > tests/fixtures/clicks/clicks.txt
 
 One line per click, fields separated by tabs: the versions, name, mode, whether the player sneaks and is hungry, face,
-cursor, item, clicked state, cells around it that are not the usual stone (a 3x3 floor and the block behind); then what happened: cells, inventory, data of the block, menu, sounds,
+cursor, item, clicked state, cells around it that are not the usual stone (a 3x3 floor and the block behind), what else the
+scene has (";;" between: "dig <cell>" for mining in place of the click, "summon <kind> <cell> [data]", "guest <mode> <cell>",
+"difficulty <name>"); then what happened: cells, inventory, data of the block, menu, sounds,
 entities, stacks on the ground, text shown, food, and what a bystander hears ("=": the same). A sound is its name,
 category, volume and pitch; the pitch is "~" when the servers draw it.
 """
@@ -127,7 +129,8 @@ def apart(witness, heard, menu, state):
 def lines(source):
     """{label: (what is done, what happens)} of one version."""
     out = {}
-    for probe in ("clicking_hand", "clicking_items", "clicking_operator", "clicking_notes"):
+    for probe in ("clicking_hand", "clicking_items", "clicking_operator", "clicking_notes", "clicking_contents", "clicking_keepsakes", "clicking_bodies",
+                  "clicking_digs"):
         recording, data = read(Path(source) / f"{probe}.jsonl"), json.loads((TOPIC / f"{probe}.json").read_text(encoding="utf-8"))
         if recording.failure:
             sys.exit(f"{source}/{probe}: {recording.failure}")
@@ -141,14 +144,20 @@ def lines(source):
             row = recording.rows.get((label, 0))
             if not row or "value" not in row or "scene" in row["value"]:
                 continue
+            if "on short_grass" in label and "waterlogged=true]" in label:
+                continue   # the water of the other chest may come first
             value, (cells, own) = row["value"], scene_of(settings, state, case)
             face = case.get("face", "south")
             cursor = case.get("cursor", [.5 + step / 2 for step in STEPS[face]])
             usual = {(0, 0, -1): "stone"} | {(dx, -1, dz): "stone" for dx in (-1, 0, 1) for dz in (-1, 0, 1)}
             around = ";;".join(f"{' '.join(map(str, place))}={other}" for place, other in cells.items() if usual.get(place) != other)
             flags = "".join(letter for letter, on in (("s", case.get("sneak")), ("h", case.get("hungry")), ("o", settings.get("operator"))) if on)
+            asides = [f"dig {case['dig']}"] if "dig" in case else []
+            asides += [f"summon {one}" for one in case.get("summon", [])] + [f"{key} {case[key]}" for key in ("guest", "difficulty") if key in case]
             held = settings["items"].get(item, item) if item != "hand" else ""
-            done = [str(MODES.index(case.get("mode", "survival"))), flags, str(FACES.index(face)), " ".join(map(str, cursor)), held, own, around]
+            done = [str(MODES.index(case.get("mode", "survival"))), flags, str(FACES.index(face)), " ".join(map(str, cursor)), held, own, around, ";;".join(asides)]
+            if "dig" in case and own.startswith(("piston", "sugar_cane", "glow_lichen", "sculk_vein", "resin_clump")):
+                continue   # a piston draws back by itself, and the others find no hold in the scene
             changed = ";;".join(f"{place}={now}" for place, now in value["cells"].items() if not flowing(now))
             happened = [changed, canonical(part(label, "carried") or "[]"), data_of(part(label, "data")), value.get("menu", ""),
                         ";".join(value.get("heard", [])), ";".join(value.get("entities", [])),

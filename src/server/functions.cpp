@@ -4481,6 +4481,16 @@ struct Plan {
         return ContainerSlot{at, it->second[slot], {}};
     }
 
+    // What a slot write is computed from, or nothing when the log should not
+    // hold more large stacks for this call.
+    std::size_t read_bytes{};
+    std::optional<SlotRead> slot_read(PlayerKey key, std::uint8_t slot, const ItemStack& stack) {
+        const auto bytes = stack.components.value_bytes();
+        if (source.bundle.rules->id != portal_rules || bytes > (4u << 20) - read_bytes) return {};
+        read_bytes += bytes;
+        return SlotRead{key, slot, stack.empty() ? ItemStack{} : stack};
+    }
+
     std::expected<void, std::string> replace_action(const InventoryLine& line, const Frame& frame, bool top) {
         const auto args = command_words(line.text);
         const auto& access = source.inventory_access;
@@ -4490,6 +4500,7 @@ struct Plan {
         if (!request) return std::unexpected("Invalid replacement item or slot.");
         if (top) report.reply = Reply::group;
         auto stack = request->stack;
+        std::optional<SlotRead> read;
         if (!request->block.empty()) {
             auto copied = projected_slot(frame, request->block, request->origin.number, false);
             if (!copied) return std::unexpected(copied.error());
@@ -4514,6 +4525,8 @@ struct Plan {
                 const auto* value = request->origin.read(**from, (*from)->avatar->held);
                 if (!value) return deliver(frame, false, 0);
                 stack = *value;
+                read = slot_read(player->key, *request->origin.index((*from)->avatar->held), stack);
+                if (source.bundle.rules->id == portal_rules && !read) return std::unexpected("Too many large items.");
             }
         }
         if (stack.empty()) stack = {};
@@ -4521,7 +4534,7 @@ struct Plan {
         if (!request->target.empty()) {
             auto dest = projected_slot(frame, request->target, slot.number, true);
             if (!dest) return std::unexpected(dest.error());
-            if (!queue_body(frame.level, InsertItem{dest->position, static_cast<std::uint8_t>(slot.number), stack, true}))
+            if (!queue_body(frame.level, InsertItem{dest->position, static_cast<std::uint8_t>(slot.number), stack, true, read}))
                 return std::unexpected("Too many container changes.");
             opened.at({frame.level, dest->position})[slot.number] = std::move(stack);
             ++slot_writes;
@@ -4538,6 +4551,7 @@ struct Plan {
             StoredPlacement job;
             job.from = job.to = block_of(origin(frame));
             job.operation = std::move(op);
+            job.read = std::move(read);
             if (!valid_operation(*job.operation) || operation_work(*job.operation) > max_writes - report.writes)
                 return std::unexpected("The item change exceeds the server's limits.");
             entities_stale = true;
@@ -4553,7 +4567,8 @@ struct Plan {
             auto& inv = **dest;
             const auto index = *slot.index(inv.avatar->held);
             const bool ender = index >= ender_first && index < ender_first + ender_slots;
-            if (!queue_body(target->dimension, SetPlayerSlot{target->key, index, stack, slot.extra, ender}))
+            const bool guarded = source.bundle.rules->id == portal_rules;
+            if (!queue_body(target->dimension, SetPlayerSlot{target->key, index, stack, slot.extra, ender, guarded, read}))
                 return std::unexpected("Too many slot changes.");
             if (ender) inv.ender[index - ender_first] = stack;
             else if (slot.extra) inv.extra_equipment[index - extra_equipment_first] = stack;
@@ -4655,9 +4670,11 @@ struct Plan {
                     continue;
                 }
                 const auto take = std::min<int>(remaining, stack.count);
+                auto read = slot_read(player->key, index, stack);
                 if (stack.count == take) stack = {};
                 else stack.count -= take;
-                if (!queue_body(player->dimension, SetPlayerSlot{player->key, index, stack, index >= extra_equipment_first}))
+                if (!queue_body(player->dimension, SetPlayerSlot{player->key, index, stack, index >= extra_equipment_first, false,
+                                source.bundle.rules->id == portal_rules, std::move(read)}))
                     return std::unexpected("Too many inventory changes.");
                 ++slot_writes;
                 total += take;
@@ -4961,8 +4978,10 @@ struct Plan {
                     if (body.dimension != from_level) continue;
                     op.targets.push_back({body.id, body.uuid.high, body.uuid.low, body.dimension});
                     if (looking) {
-                        const auto from = turn ? source.engine.entity(body.dimension, body.id)->position : *op.to;
-                        const auto [yaw, pitch] = geometry::body_facing(from, base.look->point);
+                        // An earlier line of the function may have removed its own source.
+                        const auto live = turn ? source.engine.entity(body.dimension, body.id) : std::nullopt;
+                        if (turn && !live) return gone();
+                        const auto [yaw, pitch] = geometry::body_facing(turn ? live->position : *op.to, base.look->point);
                         op.looks.push_back({yaw, pitch});
                     } else if (turn || destination || args.size() > rotation)
                         op.looks.push_back({turn ? std::fmod(base.yaw, 360.f) : wrap(base.yaw), std::clamp(base.pitch, -90.f, 90.f)});

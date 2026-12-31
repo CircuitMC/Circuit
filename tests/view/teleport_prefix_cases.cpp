@@ -116,7 +116,20 @@ CIRCUIT_TEST("a teleport prefix verifies each ticket, target, root and verdict b
         bad_receipt([](auto& r) { r.events.back().key.root--; });
         bad_receipt([](auto& r) { r.events.back().a--; });
         bad_receipt([](auto& r) { r.events.back().kind = TraceKind::player_hurt; });
-        bad_receipt([](auto& r) { r.slots.push_back({player, 0, {}}); });
+        for (const bool slot : {false, true}) {
+            // Consequences of a relocation belong to the closed tick.
+            auto more = receipt;
+            if (slot) more.slots.push_back({player, 0, {}});
+            else {
+                auto extra = more.events.back();
+                ++extra.key.seq;
+                extra.kind = TraceKind::block_changed;
+                more.events.push_back(extra);
+            }
+            h.sessions.commit_teleports(commands, more, h.out);
+            h.out.flush();
+            require(h.selected({h.packet("player_position")}).empty(), "no early position");
+        }
         h.sessions.commit_teleports(commands, receipt, h.out);
         h.out.flush();
         require(h.selected({h.packet("player_position")}).size() == 1, "failed validation consumed nothing");
@@ -149,6 +162,45 @@ CIRCUIT_TEST("mixed, turning and frozen teleport inputs defer to the regular tic
                             h.command("tp 1 0 0"); });
         defer([](Host& h) { h.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::state, h.out);
                             h.command("tp 1 0 0"); });
+    }
+}
+
+CIRCUIT_TEST("a teleport that ends a sleep or a ride is shown by the regular tick") {
+    for (auto game : games) for (const bool ride : {false, true}) {
+        Host h(game, portal_rules, nullptr, 1, true);
+        join(h);
+        constexpr BlockPos foot{1, 0, 1}, head{1, 0, 2};
+        if (ride) {
+            h.tick({place({0, 0, 2}, blocks::stone()), place({0, 1, 2}, blocks::rail()),
+                    SummonEntity{"minecraft:minecart", {.5, 1.0625, 2.5}, {}}});
+            const auto cart = h.selected({h.packet("add_entity")});
+            require(cart.size() == 1, "a visible cart");
+            h.input(h.play("interact").varint(protocol::open_packet(cart.front())->fields.varint().value())
+                     .varint(0).varint(0).boolean(false).take());
+            h.tick();
+            h.confirm(2);
+        } else {
+            h.tick({SetGameRule{"doDaylightCycle", 0}, SetDayTime{18000},
+                    place(foot, registry_block("red_bed", {{"facing", "south"}, {"part", "foot"}})),
+                    place(head, registry_block("red_bed", {{"facing", "south"}, {"part", "head"}}))});
+            h.input(h.play("use_item_on").varint(0).position({1, 0, 1}).varint(1).f32(.5f).f32(.5625f).f32(.5f)
+                     .boolean(false).boolean(false).varint(1).take());
+        }
+        h.tick();
+        const auto held = [&] {
+            const auto a = h.engine->player(player)->avatar.value();
+            return ride ? a.vehicle.value != 0 : a.sleeping_at.has_value();
+        };
+        require(held(), "asleep or aboard");
+        (void)h.selected({});
+        h.command("tp 5 0 5");
+        prepare(h);
+        const auto count = h.queue.size();
+        require(count && !h.sessions.can_commit_teleports() && h.queue.size() == count, "no early commit");
+        h.tick();
+        const auto packet = h.packet("player_position");
+        require(!held() && h.engine->player(player)->avatar->position == Vec3{5.5, 0, 5.5}, "relocated");
+        require(h.selected({packet}).size() == 1 && h.sessions.find(h.id), "one position after the tick");
     }
 }
 

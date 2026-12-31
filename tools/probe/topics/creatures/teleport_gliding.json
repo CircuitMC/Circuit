@@ -1,0 +1,98 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "A player who glides with an elytra and is teleported, sends an old position behind a teleport, or throws a trident out of a long step",
+  "families": [
+    "V21"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [
+    "tick_command"
+  ],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      31,
+      31
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false
+  },
+  "cases": [
+    {
+      "name": "glides on without a teleport",
+      "kind": "tp"
+    },
+    {
+      "name": "to a point in the air",
+      "kind": "tp",
+      "command": "tp alice 12.5 -20 8.5"
+    },
+    {
+      "name": "to a creature on the ground",
+      "kind": "tp",
+      "command": "tp alice @e[type=pig,limit=1]"
+    },
+    {
+      "name": "to a point on the ground",
+      "kind": "tp",
+      "command": "tp alice 12.5 -60 8.5"
+    },
+    {
+      "name": "with new angles",
+      "kind": "tp",
+      "command": "tp alice 12.5 -20 8.5 90 0"
+    },
+    {
+      "name": "into another dimension",
+      "kind": "tp",
+      "command": "execute in minecraft:the_end run tp alice 12.5 90 8.5"
+    },
+    {
+      "name": "an old position right behind the command",
+      "kind": "stale",
+      "glide": false,
+      "to": -25
+    },
+    {
+      "name": "an old position right behind the command, gliding",
+      "kind": "stale",
+      "glide": true,
+      "to": -25
+    },
+    {
+      "name": "an old position right behind a command that leads 17 blocks away, gliding",
+      "kind": "stale",
+      "glide": true,
+      "to": -47
+    },
+    {
+      "name": "a trident out of a step of 9 blocks",
+      "kind": "throw",
+      "step": 9
+    },
+    {
+      "name": "a trident out of a step of 12 blocks",
+      "kind": "throw",
+      "step": 12
+    },
+    {
+      "name": "a trident out of a step of 16 blocks",
+      "kind": "throw",
+      "step": 16
+    },
+    {
+      "name": "a trident without a step",
+      "kind": "throw",
+      "step": 0
+    }
+  ]
+}

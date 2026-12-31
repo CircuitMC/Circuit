@@ -38,6 +38,13 @@ inline std::uint8_t max_stack(const contracts::ItemStack& s) noexcept {
     if (removes_limit(s.components, 1)) return valid(s.item) ? 1 : 0;
     return max_stack(s.item);
 }
+// What one slot of a player or one drop may hold. Copying a map or a book that
+// carries a stack limit of its own can make more than that limit: both
+// official servers then keep, save and load the whole stack
+// (tools/probe items/stack_ownership).
+inline std::uint8_t most_held(const contracts::ItemStack& s) noexcept {
+    return s.components.typed().max_stack_size ? contracts::max_stack_size : max_stack(s.item);
+}
 inline std::int32_t max_damage(const contracts::ItemStack& s) noexcept {
     if (const auto m = s.components.typed().max_damage) return *m;
     if (removes_limit(s.components, 2)) return 0;

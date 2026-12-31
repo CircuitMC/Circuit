@@ -54,7 +54,8 @@ CIRCUIT_TEST("earlier rules still lose the items of a death below the world") {
     require(state.overworld().entities.empty(), "nothing drops");
 }
 
-CIRCUIT_TEST("the stacks of a player who leaves in a column that is not loaded stay with the player") {
+// As on both official servers (tools/probe items/stack_ownership).
+CIRCUIT_TEST("the stacks of a player who leaves in a column that is not loaded drop there") {
     constexpr Vec3 far{4000.5, 70, 8.5};
     for (auto game : games) for (const bool loaded : {false, true}) {
         Host h(game, DimensionId::overworld);
@@ -64,8 +65,8 @@ CIRCUIT_TEST("the stacks of a player who leaves in a column that is not loaded s
         if (loaded) h.step({ticket(9, chunk_of(block_of(far)), 1)});
         state = h.step({PlayerTransport{user, PlayerTransport::Mode::teleport, far},
                         CloseContainer{user, far, {0, .2, 0}, true}});
-        require(state.players.at(0).cursor.empty() && kinds(state, DimensionId::overworld, EntityKind::item) == loaded &&
-                state.players.at(0).slots[36] == (loaded ? ItemStack{} : ItemStack{items::dirt, 5}), "thrown or kept");
+        require(state.players.at(0).cursor.empty() && kinds(state, DimensionId::overworld, EntityKind::item) == 1 &&
+                state.players.at(0).slots[36].empty(), "thrown, not kept as well");
         const disk::Checkpoint c{std::string(h.bundle.id), std::string(portal_rules), 23, state, {}};
         MemoryFilesystem fs;
         const disk::Path root{"/left"};

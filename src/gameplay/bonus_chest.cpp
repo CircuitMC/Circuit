@@ -74,10 +74,12 @@ std::vector<ItemStack> reward_contents(const GameData* data, const DeferredLoot&
     parts.reserve(capacity);
     if (loot.table == DeferredLoot::Table::named) {
         auto drops = named_drops(data, loot, draws, origin);
-        if (!drops) throw std::invalid_argument("invalid or unavailable named loot table");
+        // A table that is gone, or that asks for something that cannot be
+        // made, leaves the container empty as on the official servers.
+        if (!drops) return std::vector<ItemStack>(capacity);
         for (auto& stack : *drops) (stack.count > 1 ? parts : ready).push_back(std::move(stack));
     } else {
-        if (!can_open_loot(data, loot)) throw std::invalid_argument("invalid or unavailable spawn bonus chest table");
+        if (!has_bonus_loot(data)) return std::vector<ItemStack>(capacity);
         for (const auto& pool : data->bonus_chest) {
             int total = 0;
             for (const auto& entry : pool.entries) total += entry.weight;

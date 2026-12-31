@@ -24,7 +24,7 @@ struct Config {
     bool offline{}, player_rules{}, allow_local_commands{}, hide_online_players{};
     std::uint8_t view{6}, simulation{4}, game_mode{}, difficulty{1};
     std::int32_t players{20}, compression{256}, pause_seconds{60};
-    std::size_t connections{256}, queued_bytes{16 << 20};
+    std::size_t connections{256}, waiting_per_address{32}, queued_bytes{16 << 20};
     std::uint32_t login_timeout{30}, keep_alive_timeout{30}, autosave{6000}, sync{20};
     std::uint64_t seed{1};
     enum class SeedSource { implicit, numeric, level };

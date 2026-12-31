@@ -1,0 +1,395 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What a strict setblock or fill leaves in a block whose contents contradict the new state",
+  "families": [
+    "V30"
+  ],
+  "needs": [
+    "console"
+  ],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false
+  },
+  "ask": [],
+  "cases": [
+    {
+      "name": "strict: empty state over a disc",
+      "requires": [
+        "strict_placement"
+      ],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 jukebox[has_record=true]{RecordItem:{id:\"minecraft:music_disc_11\",count:1}}"
+      ],
+      "command": "setblock 0 -60 0 jukebox strict",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 jukebox[has_record=true]",
+        "data get block 0 -60 0",
+        "execute if entity @e[type=item]",
+        "${command}",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "strict: empty state over a disc, by fill",
+      "requires": [
+        "strict_placement"
+      ],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 jukebox[has_record=true]{RecordItem:{id:\"minecraft:music_disc_11\",count:1}}"
+      ],
+      "command": "fill 0 -60 0 1 -60 0 jukebox strict",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 jukebox[has_record=true]",
+        "data get block 0 -60 0",
+        "execute if entity @e[type=item]",
+        "${command}",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "strict: filled state over an empty jukebox",
+      "requires": [
+        "strict_placement"
+      ],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 jukebox"
+      ],
+      "command": "setblock 0 -60 0 jukebox[has_record=true] strict",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 jukebox[has_record=true]",
+        "data get block 0 -60 0",
+        "execute if entity @e[type=item]",
+        "${command}",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "strict: filled state over a disc",
+      "requires": [
+        "strict_placement"
+      ],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 jukebox[has_record=true]{RecordItem:{id:\"minecraft:music_disc_11\",count:1}}"
+      ],
+      "command": "setblock 0 -60 0 jukebox[has_record=true] strict",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 jukebox[has_record=true]",
+        "data get block 0 -60 0",
+        "execute if entity @e[type=item]",
+        "${command}",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "strict: save over load",
+      "requires": [
+        "strict_placement"
+      ],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 structure_block[mode=load]{mode:\"LOAD\",name:\"t:x\",posX:1,posY:2,posZ:3,sizeX:4,sizeY:5,sizeZ:6}"
+      ],
+      "command": "setblock 0 -60 0 structure_block[mode=save] strict",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 structure_block[mode=save]",
+        "data get block 0 -60 0",
+        "${command}",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "strict: corner over load, by fill",
+      "requires": [
+        "strict_placement"
+      ],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 structure_block[mode=load]{mode:\"LOAD\",name:\"t:x\",posX:1,posY:2,posZ:3,sizeX:4,sizeY:5,sizeZ:6}"
+      ],
+      "command": "fill 0 -60 0 1 -60 0 structure_block[mode=corner] strict",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 structure_block[mode=corner]",
+        "data get block 0 -60 0",
+        "${command}",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "strict: load over load",
+      "requires": [
+        "strict_placement"
+      ],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 structure_block[mode=load]{mode:\"LOAD\",name:\"t:x\",posX:1,posY:2,posZ:3,sizeX:4,sizeY:5,sizeZ:6}"
+      ],
+      "command": "setblock 0 -60 0 structure_block[mode=load] strict",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 structure_block[mode=load]",
+        "data get block 0 -60 0",
+        "${command}",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "strict: no book over a lectern with one",
+      "requires": [
+        "strict_placement"
+      ],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 lectern[has_book=true]{Book:{id:\"minecraft:writable_book\",count:1,components:{\"minecraft:writable_book_content\":{pages:[\"a\"]}}},Page:0}"
+      ],
+      "command": "setblock 0 -60 0 lectern strict",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 lectern[has_book=true]",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "strict: empty shelf over a book",
+      "requires": [
+        "strict_placement"
+      ],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 chiseled_bookshelf[slot_0_occupied=true]{Items:[{Slot:0b,id:\"minecraft:book\",count:1}],last_interacted_slot:0}"
+      ],
+      "command": "setblock 0 -60 0 chiseled_bookshelf strict",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 chiseled_bookshelf[slot_0_occupied=true]",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "replace: empty state over a disc",
+      "requires": [],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 jukebox[has_record=true]{RecordItem:{id:\"minecraft:music_disc_11\",count:1}}"
+      ],
+      "command": "setblock 0 -60 0 jukebox replace",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 jukebox[has_record=true]",
+        "data get block 0 -60 0",
+        "execute if entity @e[type=item]",
+        "${command}",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "replace: empty state over a disc, by fill",
+      "requires": [],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 jukebox[has_record=true]{RecordItem:{id:\"minecraft:music_disc_11\",count:1}}"
+      ],
+      "command": "fill 0 -60 0 1 -60 0 jukebox replace",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 jukebox[has_record=true]",
+        "data get block 0 -60 0",
+        "execute if entity @e[type=item]",
+        "${command}",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "replace: filled state over an empty jukebox",
+      "requires": [],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 jukebox"
+      ],
+      "command": "setblock 0 -60 0 jukebox[has_record=true] replace",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 jukebox[has_record=true]",
+        "data get block 0 -60 0",
+        "execute if entity @e[type=item]",
+        "${command}",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "replace: filled state over a disc",
+      "requires": [],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 jukebox[has_record=true]{RecordItem:{id:\"minecraft:music_disc_11\",count:1}}"
+      ],
+      "command": "setblock 0 -60 0 jukebox[has_record=true] replace",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 jukebox[has_record=true]",
+        "data get block 0 -60 0",
+        "execute if entity @e[type=item]",
+        "${command}",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "replace: save over load",
+      "requires": [],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 structure_block[mode=load]{mode:\"LOAD\",name:\"t:x\",posX:1,posY:2,posZ:3,sizeX:4,sizeY:5,sizeZ:6}"
+      ],
+      "command": "setblock 0 -60 0 structure_block[mode=save] replace",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 structure_block[mode=save]",
+        "data get block 0 -60 0",
+        "${command}",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "replace: corner over load, by fill",
+      "requires": [],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 structure_block[mode=load]{mode:\"LOAD\",name:\"t:x\",posX:1,posY:2,posZ:3,sizeX:4,sizeY:5,sizeZ:6}"
+      ],
+      "command": "fill 0 -60 0 1 -60 0 structure_block[mode=corner] replace",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 structure_block[mode=corner]",
+        "data get block 0 -60 0",
+        "${command}",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "replace: load over load",
+      "requires": [],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 structure_block[mode=load]{mode:\"LOAD\",name:\"t:x\",posX:1,posY:2,posZ:3,sizeX:4,sizeY:5,sizeZ:6}"
+      ],
+      "command": "setblock 0 -60 0 structure_block[mode=load] replace",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 structure_block[mode=load]",
+        "data get block 0 -60 0",
+        "${command}",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "replace: no book over a lectern with one",
+      "requires": [],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 lectern[has_book=true]{Book:{id:\"minecraft:writable_book\",count:1,components:{\"minecraft:writable_book_content\":{pages:[\"a\"]}}},Page:0}"
+      ],
+      "command": "setblock 0 -60 0 lectern replace",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 lectern[has_book=true]",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "name": "replace: empty shelf over a book",
+      "requires": [],
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 chiseled_bookshelf[slot_0_occupied=true]{Items:[{Slot:0b,id:\"minecraft:book\",count:1}],last_interacted_slot:0}"
+      ],
+      "command": "setblock 0 -60 0 chiseled_bookshelf replace",
+      "ask": [
+        "${command}",
+        "execute if block 0 -60 0 chiseled_bookshelf[slot_0_occupied=true]",
+        "data get block 0 -60 0"
+      ]
+    },
+    {
+      "requires": [
+        "strict_placement"
+      ],
+      "name": "strict: a hidden disc after some ticks and a comparator",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 jukebox[has_record=true]{RecordItem:{id:\"minecraft:music_disc_11\",count:1}}",
+        "setblock 0 -60 0 jukebox strict"
+      ],
+      "advance": 30,
+      "ask": [
+        "execute if block 0 -60 0 jukebox[has_record=true]",
+        "data get block 0 -60 0",
+        "setblock 0 -60 0 air destroy",
+        "execute as @e[type=item] run data get entity @s Item"
+      ]
+    },
+    {
+      "requires": [
+        "strict_placement"
+      ],
+      "name": "strict: a hopper below a hidden disc",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -61 0 stone",
+        "?kill @e[type=item]",
+        "setblock 0 -60 0 jukebox[has_record=true]{RecordItem:{id:\"minecraft:music_disc_11\",count:1}}",
+        "setblock 0 -60 0 jukebox strict",
+        "setblock 0 -61 0 hopper"
+      ],
+      "advance": 30,
+      "ask": [
+        "execute if block 0 -60 0 jukebox[has_record=true]",
+        "data get block 0 -60 0",
+        "data get block 0 -61 0 Items",
+        "setblock 0 -61 0 stone"
+      ]
+    }
+  ]
+}

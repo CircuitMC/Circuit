@@ -1068,7 +1068,7 @@ CIRCUIT_TEST("pig attraction follows the actual held food and preserves the inte
     }
 }
 
-CIRCUIT_TEST("pig attraction respects the selected hand, an intact route and the animal profile") {
+CIRCUIT_TEST("pig attraction respects the selected hand and the animal profile, and goes up to a gap") {
     constexpr PlayerKey who{3, 5};
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Pasture herd(game);
@@ -1093,8 +1093,10 @@ CIRCUIT_TEST("pig attraction respects the selected hand, an intact route and the
             herd.step();
             const auto observed = herd.step();
             const auto& body = observed.level(primary).entities.at(0);
-            require(body.animal().food_follow.active == (condition == 0) &&
-                    (body.position.x > pig.position.x) == (condition == 0), "only the supported walker sees the beetroot");
+            // Beyond a gap it goes as near as it can, as recorded walkers do.
+            const bool walks = condition == 0 || condition == 3;
+            require(body.animal().food_follow.active == walks &&
+                    (body.position.x > pig.position.x) == walks, "only the walker sees the beetroot");
         }
     }
 }

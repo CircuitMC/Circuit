@@ -6,6 +6,7 @@
 #include "../gameplay/cow_breeding.hpp"
 #include "../gameplay/internal.hpp"
 #include "../gameplay/mount.hpp"
+#include "limits.hpp"
 #include "throwable.hpp"
 #include "give_feedback.hpp"
 #include "avatar.hpp"
@@ -390,6 +391,37 @@ void EntityView::clear(Observer& observer) {
     observer.knots.clear();
     observer.quad.clear();
     observer.refused.clear();
+    observer.waiting.clear();
+}
+
+bool EntityView::may_show(Observer& observer, const Candidate& c, const Entity& e) {
+    std::size_t bytes = 0;
+    const auto add = [&](const ItemStack& stack) {
+        const auto size = stack.components.value_bytes();
+        if (size <= observed_components) bytes += size; // larger ones are left out
+    };
+    // What a visible entity shows again: a stack that changed.
+    const auto held = [&](const ItemStack& stack) {
+        if (!c.visible || c.stack != stack) add(stack);
+    };
+    if (e.kind == EntityKind::item) held(e.item().stack);
+    else if (e.hanging()) held(e.wall().object.item);
+    else if (!c.visible) {
+        if (e.exhibition()) add(e.exhibit().object.item);
+        else if (e.kind == EntityKind::ominous_item_spawner) add(e.ominous_item().item);
+        else if (e.kind == EntityKind::firework_rocket) add(e.rocket().projectile);
+        else if (const auto* shot = player_throw(e)) add(shot->projectile);
+        else if (e.undead_family()) for (const auto& piece : e.undead().loadout.get().equipment) add(piece);
+        else if (contracts::equipped_species(ground_species(e.kind)))
+            for (const auto& piece : e.mob().equipped().profile.gear) add(piece);
+    }
+    const auto& name = e.animal_name();
+    if (!c.visible || !c.name ? !name.empty() : c.name->text != name) bytes += name.value_bytes();
+    if (bytes <= small_entity) return true;
+    // The first one after a pause always fits, so each one is shown.
+    if (observer.shown && bytes > entity_components - std::min(observer.shown, entity_components)) return false;
+    observer.shown += bytes;
+    return true;
 }
 
 void EntityView::hide(Observer& observer, Candidate& c, net::Outbox& out) {
@@ -2803,6 +2835,13 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
         observer.moved = false;
     }
 
+    for (auto& [_, observer] : observers_) {
+        observer.shown -= std::min(observer.shown, entity_refill);
+        // Enough to use up the room of one turn, and little to read again.
+        for (int i = 0; i < 64 && !observer.waiting.empty() && observer.shown < entity_components; ++i)
+            pending[observer.id].insert(observer.waiting.extract(observer.waiting.begin()).value());
+    }
+
     // Resolve a changed entity once, including when many cameras move on
     // the same tick. The old and new columns can have disjoint audiences.
     std::map<Target, std::optional<Entity>> snapshots;
@@ -2926,6 +2965,10 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
             if (!observer.refused.empty()) {
                 const auto wait = observer.refused.find(e->id);
                 if (wait != observer.refused.end() && publication_ < wait->second) continue;
+            }
+            if (!may_show(observer, observer.candidates.at(e->id), *e)) {
+                observer.waiting.insert(e->id);
+                continue;
             }
             const auto mate = mates.empty() || !gameplay::animal_species(e->kind) ?
                 mates.end() : mates.find({e->kind, e->animal().activity.target});

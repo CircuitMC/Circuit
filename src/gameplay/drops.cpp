@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "growth.hpp"
 #include "pottery.hpp"
 #include "internal.hpp"
 #include "statistics.hpp"
@@ -281,8 +282,12 @@ void drop_experience(RuleContext& ctx, BlockPos pos, BlockState destroyed, const
     const auto it = std::ranges::find(ranges, name, &Range::block);
     if (it == ranges.end()) return;
     std::int32_t amount = it->low;
-    if (it->block == "spawner") amount = 15 + ctx.random_int(15) + ctx.random_int(15);
-    else if (it->high > it->low) amount = it->low + ctx.random_int(it->high - it->low + 1);
+    if (it->block == "spawner") {
+        amount = 15 + ctx.random_int(15);
+        amount += ctx.random_int(15);
+    } else if (it->high > it->low) {
+        amount = it->low + ctx.random_int(it->high - it->low + 1);
+    }
     // Silk Touch sets it to 0 (an enchantment's block_experience effect).
     if (const auto* data = ctx.data(); data && data->enchantment_level && !tool.empty())
         for (const auto& [enchantment, value] : data->block_experience_set)
@@ -326,6 +331,16 @@ void drop_contents(RuleContext& ctx, BlockPos pos, const std::vector<ItemStack>&
             record_spawn(ctx, ctx.spawn_entity(e), e);
         }
     }
+}
+
+bool holds_drops(RuleContext& ctx, contracts::Vec3 at) {
+    if (!contracts::within_border(at)) return false;
+    const auto column = contracts::chunk_of(contracts::block_of(at));
+    // Above the ceiling and below the floor the items drop too. The rule
+    // sets before v15 lose them there.
+    if (ctx.bundle().rules->id != contracts::portal_rules)
+        return ctx.chunk_generation(column).has_value() && ctx.world().contains_position_y(at.y);
+    return ctx.chunk_generation(column).has_value() || ctx.hold_drops(column);
 }
 
 void spawn_dropped(RuleContext& ctx, BlockPos cell, contracts::Vec3 position, contracts::Vec3 velocity, ItemStack stack,

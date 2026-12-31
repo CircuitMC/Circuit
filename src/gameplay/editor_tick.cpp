@@ -250,7 +250,10 @@ std::optional<Template> collect(RuleContext& ctx, BlockPos low, BlockPos size, b
 void build(RuleContext& ctx, const Template& t, const Placing& p) {
     auto seed = p.seed;
     if (!seed && (p.integrity < 1 || t.palettes.size() > 1))
-        seed = ctx.random_draws([](LevelRandom& r) { return static_cast<std::int64_t>(static_cast<std::uint64_t>(static_cast<std::uint32_t>(r.next_int())) << 32 | static_cast<std::uint32_t>(r.next_int())); });
+        seed = ctx.random_draws([](LevelRandom& r) {
+            const std::uint64_t high = static_cast<std::uint32_t>(r.next_int());
+            return static_cast<std::int64_t>(high << 32 | static_cast<std::uint32_t>(r.next_int()));
+        });
     LevelRandom random(seed);
     const auto choice = t.palettes.empty() ? 0 : random.next_int(static_cast<std::int32_t>(t.palettes.size()));
     std::vector<BlockState> states;

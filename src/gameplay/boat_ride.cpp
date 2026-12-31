@@ -734,11 +734,16 @@ void park(RuleContext& ctx, PlayerKey key, std::vector<Entity> group, const std:
 bool hold_root(TicketSet& tickets, ChunkPos column, DimensionId level, Tick now, const RuleLimits& limits) {
     // Sessions normally supply a loading ticket. A bare recorded resume
     // still needs the one column for the turn that inserts the passengers.
-    std::uint32_t free = 2;
-    for (const auto& ticket : tickets.list()) {
+    for (const auto& ticket : tickets.list())
         if (ticket.dimension == level && ticket.loads() && ticket.level <= 33 &&
             (!ticket.expires || ticket.expires > now) &&
             chebyshev_distance(column, ticket.center) <= ticket.reach()) return true;
+    return hold_column(tickets, column, level, now, limits);
+}
+
+bool hold_column(TicketSet& tickets, ChunkPos column, DimensionId level, Tick now, const RuleLimits& limits) {
+    std::uint32_t free = 2;
+    for (const auto& ticket : tickets.list()) {
         if (free == ticket.id) {
             if (free == UINT32_MAX) return false;
             ++free;

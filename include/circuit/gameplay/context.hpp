@@ -94,6 +94,32 @@ struct NeighborUpdater {
     }
 };
 
+// The blocks that players' uses have replaced since the commands of a tick
+// began, as they were. A player who breaks a block at once chose to when the
+// tick began, and may not take away what another has just put there. Neither
+// saved nor compared: it is empty between ticks.
+struct ReplacedBlocks {
+    struct Cell {
+        contracts::DimensionId dimension{};
+        BlockPos pos;
+        BlockState before;
+    };
+    std::vector<Cell> cells;
+    bool open{}; // While a player's use runs.
+    void reset() noexcept {
+        cells.clear();
+        open = false;
+    }
+    [[nodiscard]] const BlockState* before(contracts::DimensionId dimension, BlockPos pos) const noexcept {
+        for (const auto& cell : cells)
+            if (cell.dimension == dimension && cell.pos == pos) return &cell.before;
+        return nullptr;
+    }
+    void note(contracts::DimensionId dimension, BlockPos pos, BlockState now) {
+        if (open && !before(dimension, pos)) cells.push_back({dimension, pos, now});
+    }
+};
+
 // One 16x16x16 section of blocks in the paletted layout of the protocol's
 // chunk data: each block is an index into `palette`, packed `bits` to a value
 // in 64-bit words from the lowest bits up, `per_word` values to a word, none
@@ -180,6 +206,7 @@ public:
     // Data-pack data, or nullptr: the rules then use the public registry data.
     [[nodiscard]] const GameData* data() const noexcept { return data_; }
     NeighborUpdater& updater() noexcept { return updater_; }
+    ReplacedBlocks& replaced() noexcept { return replaced_; }
 
     [[nodiscard]] virtual Tick now() const = 0;
     // Unloaded chunks and positions outside the world height read as the
@@ -399,6 +426,10 @@ public:
     // Load the landing search area in this level before reading or
     // changing its terrain. Like a pearl lease this may attach columns.
     virtual bool hold_gateway(ChunkPos) { return false; }
+    // Load the column in which the things of a dying or leaving player
+    // fall, until the next chunk stage unless another ticket keeps it.
+    // A teleport can precede the first ticket of its destination.
+    virtual bool hold_drops(ChunkPos) { return false; }
     // A pearl lands its owner in the current level. The position
     // belongs to the start of the flight turn that made contact.
     // Contexts without player travel decline the transfer.
@@ -625,6 +656,7 @@ private:
     const contracts::WorldShape* shape_;
     contracts::DimensionId dimension_{};
     NeighborUpdater updater_;
+    ReplacedBlocks replaced_;
 };
 
 } // namespace circuit::gameplay

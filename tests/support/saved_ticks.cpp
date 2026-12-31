@@ -223,8 +223,9 @@ private:
     std::string subject_{test::fault_subject()};
 };
 
-EngineFactory checked(EngineFactory make, bool codec) {
-    if (!interval()) return make;
+EngineFactory checked(EngineFactory make, bool codec, std::uint64_t every = interval(), std::uint64_t search = disturbed()) {
+    // The search for disturbances works without the check of every tick.
+    if (!every && !search) return make;
     return [make = std::move(make), codec](const VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options,
                                            const WorldDump* state) -> std::unique_ptr<Engine> {
         return std::make_unique<SavedTicks>(make(bundle, seed, options, state), make, codec, bundle, seed, options);
@@ -237,6 +238,15 @@ EngineFactory checked_strict() { return checked(real_strict(), true); }
 EngineFactory checked_server() { return checked(real_server(), true); }
 EngineFactory checked_oracle() { return checked(real_oracle(), false); }
 } // namespace circuit::runtime
+
+CIRCUIT_TEST("the search for disturbances does not need the check of every saved tick") {
+    using namespace circuit::runtime;
+    const auto plain = real_strict();
+    const auto wrapped = [&](std::uint64_t every, std::uint64_t search) {
+        return checked(plain, true, every, search).target_type() != plain.target_type();
+    };
+    circuit::test::require(!wrapped(0, 0) && wrapped(1, 0) && wrapped(0, 1) && wrapped(1, 1), "either setting wraps the engines");
+}
 
 CIRCUIT_TEST("the wrapped engine answers every query of an engine") {
     const auto count = [](const char* path, std::string_view what) {

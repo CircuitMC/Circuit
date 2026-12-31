@@ -7,52 +7,53 @@ skip|survival|||0-80 112-116 211-214
 item|cactus_flower
 skip|creative|||0-5
 skip|survival|||0-80 112-116
+item|bubble_coral_fan
+put|survival|4|0 0 0=bubble_coral_fan[waterlogged=false]|33
 item|tube_coral_fan
 skip|survival|||112-116
 item|dead_tube_coral_fan
+put|survival|4|0 0 0=dead_tube_coral_fan[waterlogged=false];0 1 0=air|97
+put|survival|5||102
 skip|survival|||112-116
 item|amethyst_cluster
+put|survival|4|0 1 0=amethyst_cluster[facing=down,waterlogged=false]|102
 skip|survival|||112-116
 item|glow_lichen
 skip|survival|||112-116
 item|vine
-put|survival|4|0 1 0=vine[east=false,north=false,south=false,up=true,west=false]|102
 skip|survival|||112-116
 item|pointed_dripstone
+put|survival|4||76
+put|survival|5||98
+put|survival|4|0 1 0=pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]|102
 skip|survival|||112-116
 item|cocoa_beans
-put|survival|5|0 1 0=air|98
-put|survival|5||102
 skip|survival|||112-116
 item|tube_coral
 skip|survival|||112-116
 item|skeleton_skull
 skip|survival|||143
 put|survival|4||151
-put|survival|4|0 0 0=skeleton_wall_skull[facing=west,powered=false]|182
 item|player_head
 skip|survival|||143
-put|survival|4|0 -1 0=air;0 0 0=player_wall_head[facing=west,powered=false]|151
+put|survival|4|0 0 0=player_wall_head[facing=west,powered=false]|151
 item|dragon_head
 skip|survival|||143
-put|survival|4|0 0 0=dragon_wall_head[facing=west,powered=false]|151 182
+put|survival|4||151
 item|resin_clump
 skip|survival|||112-116 143
-put|survival|4|0 -1 0=air;0 0 0=resin_clump[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|151
-put|survival|4|0 0 0=resin_clump[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|182
+put|survival|4|0 0 0=resin_clump[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|151
 item|sculk_vein
 skip|survival|||112-116 143
+put|survival|4|0 0 0=sculk_vein[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|151
 item|torch
 skip|survival|||143
 put|survival|4|0 0 0=wall_torch[facing=west]|151
 item|oak_sign
 skip|survival|||143
-put|survival|4|0 0 0=oak_wall_sign[facing=west,waterlogged=false]|151 182
 item|white_banner
 skip|survival|||143
-put|survival|4|0 0 0=white_wall_banner[facing=west]|151
 item|pale_moss_carpet
-put|survival|4||76
 skip|survival|||112-116
 item|pitcher_plant
 skip|survival|||112-116
@@ -64,8 +65,6 @@ item|lily_pad
 skip|survival|||112-116 304-307
 item|frogspawn
 skip|survival|||112-116 304-307
-put|survival|4|0 0 -1=frogspawn|316
-put|survival|4|0 0 0=frogspawn|317
 item|brown_mushroom
 skip|survival|||112-116
 item|sugar_cane
@@ -91,8 +90,11 @@ skip|survival|||112-116
 item|torchflower_seeds
 skip|survival|||112-116
 item|pitcher_pod
+put|survival|6||33
 skip|survival|||112-116
 item|wildflowers
 skip|survival|||0-51 211-214
+item|sea_pickle
+put|survival|4|0 1 0=water[level=0]|33
 item|water_bucket
 skip|survival|||304-307

@@ -6,6 +6,7 @@
 #include <circuit/protocol/content.hpp>
 #include <algorithm>
 #include <array>
+#include <cfloat>
 #include <cmath>
 #include <format>
 #include <set>
@@ -121,7 +122,7 @@ public:
             c.ingredient = ingredient(j.find("ingredient"));
             c.result = result(j.find("result")).first;
             if (const auto* xp = j.find("experience"); xp && xp->kind() != Json::Kind::number) invalid("experience is not a number");
-            else if (xp) c.experience = static_cast<float>(xp->as_number());
+            else if (xp) c.experience = static_cast<float>(std::clamp<double>(xp->as_number(), -FLT_MAX, FLT_MAX));
             if (const auto* time = j.find("cookingtime"); time && !whole(*time, 1, INT32_MAX)) invalid("cooking time");
             else c.time = time ? static_cast<std::int32_t>(time->as_number()) : c.kind == gameplay::recipes::Cooking::Kind::smelting ? 200 : 100;
             if (cooking_) cooking_->push_back(std::move(c));

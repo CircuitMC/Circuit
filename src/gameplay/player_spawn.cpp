@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "boat.hpp"
 #include "player_spawn.hpp"
 #include "internal.hpp"
 #include "statistics.hpp"
@@ -129,10 +130,14 @@ void begin_sleep(RuleContext& ctx, PlayerKey key, BlockPos head, BlockPos foot) 
     statistics::award(ctx, inv, "minecraft:sleep_in_bed");
     statistics::reset(ctx, inv, "minecraft:time_since_rest");
     auto& a = inv.avatar.value();
+    // Whoever lies down leaves the vehicle. On 1.21.8 they sleep where they
+    // got off, on 1.21.4 in the bed (creatures/bed_from_vehicle).
+    const bool beside = a.vehicle.value && ctx.bundle().protocol == 772;
+    if (a.vehicle.value) boats::detach(ctx, key, beside);
     a.sleeping_at = head;
     a.sleep_timer = 0;
     a.clear_motion();
-    a.position = {head.x + .5, head.y + .6875, head.z + .5};
+    if (!beside) a.position = {head.x + .5, head.y + .6875, head.z + .5};
     a.fall_distance = 0;
     a.on_ground = a.sprinting = false;
     a.portal.charge = 0;

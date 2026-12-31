@@ -101,8 +101,8 @@ std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemS
 }
 
 // What a block entity without an inventory keeps of its item. A campfire
-// takes the food; the lichens, hives and other blocks with records of their
-// own forget what their records do not hold.
+// takes the food, which is done at once (clicking_contents). Hives, sensors
+// and others with records of their own forget what these do not hold.
 void keep_components(RuleContext& ctx, BlockPos pos, const ItemStack& item) {
     auto* be = ctx.block_entity(pos);
     if (!be || be->kind != BlockType::other || !be->saved.empty()) return;

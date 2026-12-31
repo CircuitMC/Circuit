@@ -1,0 +1,406 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What a sealed container holds when its table asks for an explorer map that cannot be made, or does not exist",
+  "families": [
+    "V31"
+  ],
+  "needs": [
+    "console"
+  ],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      16,
+      16
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false
+  },
+  "pack": {
+    "loot_table:t/defaults.json": {
+      "type": "minecraft:chest",
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:map",
+              "functions": [
+                {
+                  "function": "minecraft:exploration_map"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "loot_table:t/mansion.json": {
+      "type": "minecraft:chest",
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:map",
+              "functions": [
+                {
+                  "function": "minecraft:exploration_map",
+                  "destination": "minecraft:on_woodland_explorer_maps",
+                  "decoration": "minecraft:mansion",
+                  "zoom": 1,
+                  "skip_existing_chunks": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "loot_table:t/treasure.json": {
+      "type": "minecraft:chest",
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:map",
+              "functions": [
+                {
+                  "function": "minecraft:exploration_map",
+                  "destination": "minecraft:on_treasure_maps",
+                  "decoration": "minecraft:red_x",
+                  "zoom": 1,
+                  "skip_existing_chunks": false
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "loot_table:t/far.json": {
+      "type": "minecraft:chest",
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:map",
+              "functions": [
+                {
+                  "function": "minecraft:exploration_map",
+                  "destination": "minecraft:on_treasure_maps",
+                  "decoration": "minecraft:red_x",
+                  "zoom": 1,
+                  "search_radius": 60
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "loot_table:t/stick.json": {
+      "type": "minecraft:chest",
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:stick",
+              "functions": [
+                {
+                  "function": "minecraft:exploration_map"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "loot_table:t/named.json": {
+      "type": "minecraft:chest",
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:map",
+              "functions": [
+                {
+                  "function": "minecraft:exploration_map",
+                  "destination": "minecraft:on_ocean_explorer_maps",
+                  "decoration": "minecraft:monument"
+                },
+                {
+                  "function": "minecraft:set_name",
+                  "name": "Lost",
+                  "target": "item_name"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "loot_table:t/context.json": {
+      "type": "minecraft:chest",
+      "pools": [
+        {
+          "rolls": 1,
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:stick",
+              "functions": [
+                {
+                  "function": "minecraft:copy_name",
+                  "source": "this"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "ask": [],
+  "cases": [
+    {
+      "name": "defaults: hopper",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -61 0 stone",
+        "?kill @e[type=item]",
+        "?kill @e[type=chest_minecart]",
+        "setblock 0 -60 0 chest{LootTable:\"t:defaults\",LootTableSeed:5L}",
+        "setblock 0 -61 0 hopper"
+      ],
+      "advance": 12,
+      "ask": [
+        "data get block 0 -60 0",
+        "data get block 0 -61 0 Items"
+      ]
+    },
+    {
+      "name": "mansion: hopper",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -61 0 stone",
+        "?kill @e[type=item]",
+        "?kill @e[type=chest_minecart]",
+        "setblock 0 -60 0 chest{LootTable:\"t:mansion\",LootTableSeed:5L}",
+        "setblock 0 -61 0 hopper"
+      ],
+      "advance": 12,
+      "ask": [
+        "data get block 0 -60 0",
+        "data get block 0 -61 0 Items"
+      ]
+    },
+    {
+      "name": "treasure: hopper",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -61 0 stone",
+        "?kill @e[type=item]",
+        "?kill @e[type=chest_minecart]",
+        "setblock 0 -60 0 chest{LootTable:\"t:treasure\",LootTableSeed:5L}",
+        "setblock 0 -61 0 hopper"
+      ],
+      "advance": 12,
+      "ask": [
+        "data get block 0 -60 0",
+        "data get block 0 -61 0 Items"
+      ]
+    },
+    {
+      "name": "far: hopper",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -61 0 stone",
+        "?kill @e[type=item]",
+        "?kill @e[type=chest_minecart]",
+        "setblock 0 -60 0 chest{LootTable:\"t:far\",LootTableSeed:5L}",
+        "setblock 0 -61 0 hopper"
+      ],
+      "advance": 12,
+      "ask": [
+        "data get block 0 -60 0",
+        "data get block 0 -61 0 Items"
+      ]
+    },
+    {
+      "name": "stick: hopper",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -61 0 stone",
+        "?kill @e[type=item]",
+        "?kill @e[type=chest_minecart]",
+        "setblock 0 -60 0 chest{LootTable:\"t:stick\",LootTableSeed:5L}",
+        "setblock 0 -61 0 hopper"
+      ],
+      "advance": 12,
+      "ask": [
+        "data get block 0 -60 0",
+        "data get block 0 -61 0 Items"
+      ]
+    },
+    {
+      "name": "named: hopper",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -61 0 stone",
+        "?kill @e[type=item]",
+        "?kill @e[type=chest_minecart]",
+        "setblock 0 -60 0 chest{LootTable:\"t:named\",LootTableSeed:5L}",
+        "setblock 0 -61 0 hopper"
+      ],
+      "advance": 12,
+      "ask": [
+        "data get block 0 -60 0",
+        "data get block 0 -61 0 Items"
+      ]
+    },
+    {
+      "name": "context: hopper",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -61 0 stone",
+        "?kill @e[type=item]",
+        "?kill @e[type=chest_minecart]",
+        "setblock 0 -60 0 chest{LootTable:\"t:context\",LootTableSeed:5L}",
+        "setblock 0 -61 0 hopper"
+      ],
+      "advance": 12,
+      "ask": [
+        "data get block 0 -60 0",
+        "data get block 0 -61 0 Items"
+      ]
+    },
+    {
+      "name": "missing: hopper",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -61 0 stone",
+        "?kill @e[type=item]",
+        "?kill @e[type=chest_minecart]",
+        "setblock 0 -60 0 chest{LootTable:\"t:missing\",LootTableSeed:5L}",
+        "setblock 0 -61 0 hopper"
+      ],
+      "advance": 12,
+      "ask": [
+        "data get block 0 -60 0",
+        "data get block 0 -61 0 Items"
+      ]
+    },
+    {
+      "name": "defaults: broken",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -61 0 stone",
+        "?kill @e[type=item]",
+        "?kill @e[type=chest_minecart]",
+        "setblock 0 -60 0 chest{LootTable:\"t:defaults\",LootTableSeed:5L}",
+        "setblock 0 -60 0 air destroy"
+      ],
+      "ask": [
+        "execute as @e[type=item] run data get entity @s Item"
+      ]
+    },
+    {
+      "name": "defaults: dispenser",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -61 0 stone",
+        "?kill @e[type=item]",
+        "?kill @e[type=chest_minecart]",
+        "setblock 0 -60 0 dispenser[facing=up]{LootTable:\"t:defaults\",LootTableSeed:5L}",
+        "?setblock 0 -61 0 redstone_block"
+      ],
+      "advance": 12,
+      "ask": [
+        "data get block 0 -60 0",
+        "execute as @e[type=item] run data get entity @s Item"
+      ]
+    },
+    {
+      "name": "defaults: minecart without a seed",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -61 0 stone",
+        "?kill @e[type=item]",
+        "?kill @e[type=chest_minecart]",
+        "summon chest_minecart 0.5 -60 0.5 {LootTable:\"t:defaults\"}",
+        "setblock 0 -61 0 hopper"
+      ],
+      "advance": 12,
+      "ask": [
+        "execute as @e[type=chest_minecart] run data get entity @s Items",
+        "data get block 0 -61 0 Items"
+      ]
+    },
+    {
+      "name": "missing: broken",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -61 0 stone",
+        "?kill @e[type=item]",
+        "?kill @e[type=chest_minecart]",
+        "setblock 0 -60 0 chest{LootTable:\"t:missing\",LootTableSeed:5L}",
+        "setblock 0 -60 0 air destroy"
+      ],
+      "ask": [
+        "execute as @e[type=item] run data get entity @s Item"
+      ]
+    },
+    {
+      "name": "missing: dispenser",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -61 0 stone",
+        "?kill @e[type=item]",
+        "?kill @e[type=chest_minecart]",
+        "setblock 0 -60 0 dispenser[facing=up]{LootTable:\"t:missing\",LootTableSeed:5L}",
+        "?setblock 0 -61 0 redstone_block"
+      ],
+      "advance": 12,
+      "ask": [
+        "data get block 0 -60 0",
+        "execute as @e[type=item] run data get entity @s Item"
+      ]
+    },
+    {
+      "name": "missing: minecart without a seed",
+      "setup": [
+        "?setblock 0 -60 0 air",
+        "?setblock 0 -61 0 stone",
+        "?kill @e[type=item]",
+        "?kill @e[type=chest_minecart]",
+        "summon chest_minecart 0.5 -60 0.5 {LootTable:\"t:missing\"}",
+        "setblock 0 -61 0 hopper"
+      ],
+      "advance": 12,
+      "ask": [
+        "execute as @e[type=chest_minecart] run data get entity @s Items",
+        "data get block 0 -61 0 Items"
+      ]
+    }
+  ]
+}

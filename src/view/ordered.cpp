@@ -217,6 +217,10 @@ void EntityView::announce(DimensionId dimension, const Entity& entity, net::Outb
             display_living(observer, it->second, entity, out, born, family, conversion);
             continue;
         }
+        if (!may_show(observer, it->second, entity)) {
+            observer.waiting.insert(entity.id);
+            continue;
+        }
         display(observer, it->second, entity, out, born, nullptr, family, false, shooter, offspring_head);
     }
 }

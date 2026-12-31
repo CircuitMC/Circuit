@@ -27,7 +27,7 @@ bool valid_inventory(const PlayerInventory& p) {
     using namespace gameplay;
     const auto stack = [](const contracts::ItemStack& item) {
         if (!item.item) return !item.count && !item.damage && item.components.empty();
-        return items::valid(item.item) && item.count && item.count <= items::max_stack(item) && items::valid_damage(item);
+        return items::valid(item.item) && item.count && item.count <= items::most_held(item) && items::valid_damage(item);
     };
     const auto slots = [&](const auto& list) { return std::ranges::all_of(list, stack); };
     return stack(p.cursor) && slots(p.slots) && slots(p.table) && slots(p.cutter) && slots(p.smith) &&
@@ -61,8 +61,8 @@ void canonicalize_snapshot(WorldDump& state) {
 
 } // namespace
 
-StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state)
-    : store(bundle.shape(state.dimension), state), events(state.block_events.begin(), state.block_events.end()), queued(events.begin(), events.end()),
+StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state, const std::atomic<bool>* interrupt)
+    : store(bundle.shape(state.dimension), state, ColumnStore::Import::all, interrupt), events(state.block_events.begin(), state.block_events.end()), queued(events.begin(), events.end()),
       next_tick(state.next_suborder), next_block_entity(state.next_block_entity_order), last_active(state.last_active) {
     const auto& shape = bundle.shape(state.dimension);
     std::set<std::uint64_t> suborders;
@@ -75,6 +75,7 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
         room -= entry.bytes().size();
     }
     for (const auto& c : state.chunks) {
+        poll(interrupt);
         if (c.structures && (bundle.rules->id != contracts::portal_rules ||
                              !c.structures.accepts(bundle.protocol, state.dimension, c.pos)))
             invalid("invalid or inactive structures");
@@ -105,6 +106,7 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
         }
     }
     for (const auto& pending : state.ticks) {
+        poll(interrupt);
         const auto& t = pending.tick;
         if (t.suborder >= next_tick || !suborders.insert(t.suborder).second) invalid("scheduled tick order");
         if (!gameplay::valid_tick_target(bundle, pending.list, t)) invalid("scheduled tick target");
@@ -185,7 +187,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
         }
     }
     header.next_entity_id = 1;
-    if (initial) restore(*initial);
+    if (initial) restore(*initial, options.interrupt);
     else if (contracts::persistent_rules(bundle.rules->id)) invalid("missing persistent world namespace");
     for (auto id : contracts::level_order) {
         auto& slot = levels[static_cast<std::size_t>(id)];
@@ -212,14 +214,18 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
 #else
     constexpr bool audit = true;
 #endif
-    for (auto id : contracts::level_order) level(id).store.track(header.time, audit);
+    for (auto id : contracts::level_order) {
+        poll(options.interrupt);
+        level(id).store.track(header.time, audit);
+    }
     current = headers();
     previous = current;
 }
 
-void StrictWorld::restore(const WorldDump& state) {
+void StrictWorld::restore(const WorldDump& state, const std::atomic<bool>* interrupt) {
     for (const auto& level : state.levels)
         for (const auto& e : level.entities) {
+            poll(interrupt);
             if (!gameplay::detail::active_in_level(e, bundle().rules->id, level.dimension, native_plains_habitat)) invalid("invalid or inactive entity kind");
             if (e.has_breeding_activity() && state.started > state.time) invalid("future breeding startup");
             if (e.item_owner() && e.last_tick > state.time) invalid("future item recipient tick");
@@ -322,6 +328,7 @@ void StrictWorld::restore(const WorldDump& state) {
             if (!present.insert(p.player).second) invalid("duplicate presence");
         }
         for (const auto& e : l.entities) {
+            poll(interrupt);
             if (const auto fault = gameplay::opened_fault(e, {bundle(), id, state.time, state.next_entity_id})) invalid(*fault);
             if ((e.kind == gameplay::EntityKind::minecart || e.kind == gameplay::EntityKind::boat) &&
                 e.vehicle_load() && e.vehicle_load()->loot &&
@@ -334,6 +341,7 @@ void StrictWorld::restore(const WorldDump& state) {
         if (!l.valid_bound_inventories(false, false)) invalid("invalid bound block inventory");
         if (!l.valid_spawners(false, false)) invalid("invalid configured spawner");
         for (const auto& [pos, be] : l.block_entities) {
+            poll(interrupt);
             if (!positions.insert(pos).second) invalid("duplicate block entity");
             if (be.loot && (bundle().rules->id != contracts::portal_rules ||
                 (!be.components.empty() && be.components.protocol() != bundle().protocol)))
@@ -348,7 +356,7 @@ void StrictWorld::restore(const WorldDump& state) {
         for (const auto& entry : l.turn_offs)
             if (entry.second > state.time) invalid("torch turn-off");
         try {
-            auto entry = std::make_unique<StrictLevel>(bundle(), l);
+            auto entry = std::make_unique<StrictLevel>(bundle(), l, interrupt);
             entry->random = gameplay::LevelRandom::from_state(l.random);
             entry->random_tick = l.random_tick;
             levels[static_cast<std::size_t>(id)] = std::move(entry);
@@ -361,6 +369,7 @@ void StrictWorld::restore(const WorldDump& state) {
             invalid("ticket");
     std::set<contracts::EntityId> customers;
     for (const auto& p : state.players) {
+        poll(interrupt);
         if (!p.valid_merchant(bundle()) || (p.merchant.read().open() &&
             !customers.insert(p.merchant.read().target).second)) invalid("invalid merchant session");
         if (!p.statistics.empty() && (bundle().rules->id != contracts::portal_rules || p.player == contracts::PlayerKey{} ||

@@ -417,6 +417,7 @@ Plan plan(RuleContext& ctx, const contracts::ResolveLoot& c) {
 }
 
 Plan plan(RuleContext& ctx, const contracts::InsertItem& c) {
+    if (c.read && !detail::still_holds(ctx, *c.read)) return std::unexpected(ErrorCode::not_usable);
     if (auto ok = check_loaded(ctx, c.pos); !ok) return std::unexpected(ok.error());
     const auto* be = ctx.peek_block_entity(c.pos);
     const bool deck = be && ctx.bundle().rules->id == contracts::portal_rules && jukebox_matches(ctx.block(c.pos), *be);
@@ -1047,8 +1048,10 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         if (!inv || !detail::cake::active(ctx, c, *inv)) return std::unexpected(ErrorCode::not_usable);
     }
     const auto vein_target = [&](BlockState s) {
-        if (held.item == items::resin_clump) return detail::hearts::resin(s) || block_replaceable(s);
-        return held.item == items::sculk_vein && (detail::catalysts::vein(s) || block_replaceable(s));
+        // What gives way to every item is asked for below: deep snow does not.
+        const bool gives_way = !detail::growth::live(ctx) && block_replaceable(s);
+        if (held.item == items::resin_clump) return detail::hearts::resin(s) || gives_way;
+        return held.item == items::sculk_vein && (detail::catalysts::vein(s) || gives_way);
     };
     // Lichen, vines, petals and the like take one more of their kind.
     const auto joins = [&](BlockState s) { return detail::growth::live(ctx) && detail::block_items::joins(block, s, c); };
@@ -1102,6 +1105,7 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         return std::unexpected(ErrorCode::counter_overflow);
     const bool fan = state.is(BlockType::coral_fan) || state.is(BlockType::coral_wall_fan);
     if (detail::has_collision(state) && !fan && (c.free & bit) == 0) return std::unexpected(ErrorCode::occupied);
+    if (detail::body_in_way(ctx, target, state)) return std::unexpected(ErrorCode::occupied);
     if ((c.barred || (c.survival && detail::growth::live(ctx))) &&
         (editor_cell::kind(state) != editor_cell::Kind::none || command_cell::mode(state)))
         return std::unexpected(ErrorCode::not_usable);
@@ -1174,7 +1178,7 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         // heads. The second has no foot behind it (clicking_keepsakes).
         if (second && detail::growth::live(ctx) && state.is(BlockType::other) && detail::growth::value_of(state, "part") == "head" &&
             ctx.block(second->first) == second->second)
-            destroy_block(ctx, second->first);
+            detail::destroy_block(ctx, second->first);
         if (detail::growth::live(ctx)) detail::block_items::raise_carpet(ctx, target);
     };
 }
@@ -1562,6 +1566,7 @@ std::string_view opened_statistic(BlockState block) {
 }
 
 void opened_menu(RuleContext& ctx, const contracts::PlayerUse& c) {
+    detail::end_drag(ctx, c.player);
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         detail::nether::guard(ctx, c.player, ctx.block(c.pos), true);
         const auto statistic = opened_statistic(ctx.block(c.pos));
@@ -2037,6 +2042,7 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         state = detail::item_placement(ctx, *state, held.components);
         if (!state) return std::unexpected(ErrorCode::unsupported);
     }
+    if (detail::body_in_way(ctx, target, *state)) return std::unexpected(ErrorCode::occupied);
     std::optional<detail::ContainerContents> box;
     if (container && (current || state->is(BlockType::shulker_box)) && !held.components.empty()) {
         box = detail::prepare_container(ctx, held, state->type());
@@ -2164,6 +2170,12 @@ Plan plan(RuleContext& ctx, const contracts::PlayerGive& c, const AvatarPoses* p
 }
 
 Plan plan(RuleContext& ctx, const contracts::SetPlayerSlot& c) {
+    if (c.guarded) {
+        const auto* inv = ctx.peek_player(c.player);
+        if (!inv || !inv->avatar || (c.read && !detail::still_holds(ctx, *c.read)) ||
+            (!c.ender && (inv->avatar->living.dead || inv->avatar->awaiting_credits)))
+            return std::unexpected(ErrorCode::not_usable);
+    }
     if (c.ender) {
         const auto* inv = ctx.peek_player(c.player);
         if (ctx.bundle().rules->id != contracts::portal_rules || c.extra || !inv ||
@@ -2216,6 +2228,10 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
     if (s.is_air() || s.is(BlockType::moving_piston) || s.is(BlockType::water) || is_lava(s)) return std::unexpected(ErrorCode::not_breakable);
     if (c.survival && ctx.bundle().rules->id == contracts::portal_rules && editor_cell::kind(s) != editor_cell::Kind::none)
         return std::unexpected(ErrorCode::not_breakable);
+    // The time spent was for the block that stood here when the tick began.
+    if (c.survival && detail::growth::live(ctx) && hardness(s) != 0.0f)
+        if (const auto* before = ctx.replaced().before(ctx.dimension(), c.pos); before && !same_block(*before, s))
+            return std::unexpected(ErrorCode::not_breakable);
     const auto* inventory = ctx.peek_player(c.player);
     const auto tool = inventory ? inventory->slots[c.slot] : ItemStack{};
     if (inventory && inventory->avatar && inventory->avatar->game_mode == 2 &&
@@ -2301,7 +2317,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
             detail::hearts::remove(ctx,c.pos,true);
         // In creative mode the other half of a door, a bed or a tall plant
         // goes without its item (clicking_digs).
-        const auto partner = !c.survival && detail::growth::live(ctx) ? detail::other_half(c.pos, s) : std::nullopt;
+        const auto partner = !c.survival && detail::growth::live(ctx) ? detail::partner_half(c.pos, s) : std::nullopt;
         if (partner) ctx.updater().dropless = *partner;
         set_block(ctx, c.pos, wet ? blocks::water_source() : blocks::air());
         if (partner) ctx.updater().dropless.reset();
@@ -2699,12 +2715,10 @@ Plan plan(RuleContext& ctx, const contracts::WearHeld& c) {
 Plan plan(RuleContext& ctx, const contracts::LoseExperience& c) {
     const auto* inv = ctx.peek_player(c.player);
     const auto amount = inv && c.drops ? static_cast<std::int32_t>(std::min<std::int64_t>(std::int64_t{inv->xp_level} * 7, contracts::max_death_experience)) : 0;
-    const bool loaded = contracts::within_border(c.at) && ctx.chunk_generation(contracts::chunk_of(contracts::block_of(c.at))).has_value() &&
-                        (ctx.bundle().rules->id == contracts::portal_rules || ctx.world().contains_position_y(c.at.y));
     const Vec3 at{c.at.x, entity_height(ctx.world(), c.at.y), c.at.z};
-    return [&ctx, c, amount, loaded, at] {
+    return [&ctx, c, amount, at] {
         if (!ctx.peek_player(c.player)) return; // nothing to lose
-        if (amount > 0 && loaded) detail::award_experience(ctx, at, amount);
+        if (amount > 0 && detail::holds_drops(ctx, c.at)) detail::award_experience(ctx, at, amount);
         auto& player = ctx.player(c.player);
         const auto before = player.xp_total;
         player.xp_level = 0;
@@ -2851,10 +2865,13 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseItem& c, const AvatarPoses
     static const auto pad = items::by_name("minecraft:lily_pad"), spawn = items::by_name("minecraft:frogspawn");
     if (!held.empty() && (held.item == *pad || held.item == *spawn) && detail::growth::live(ctx)) {
         const auto surface = detail::surface_in_view(ctx, live);
-        if (!surface || (c.guard && c.guard->covers(*surface)) ||
-            (a.game_mode == 2 && !adventure::can_place_on(ctx.bundle(), held, ctx.block(*surface), ctx.data())))
+        if (!surface || (c.guard && c.guard->covers(surface->cell)) ||
+            (a.game_mode == 2 && !adventure::can_place_on(ctx.bundle(), held, ctx.block(surface->cell), ctx.data())))
             return std::unexpected(ErrorCode::not_usable);
-        const auto above = surface->relative(Direction::up);
+        // A wall behind the water takes the pad in front of itself.
+        auto above = surface->cell.relative(Direction::up);
+        if (auto ok = check_loaded(ctx, above); !ok) return std::unexpected(ok.error());
+        if (surface->side && !block_replaceable(ctx.block(above))) above = above.relative(*surface->side);
         if (auto ok = check_loaded(ctx, above); !ok) return std::unexpected(ok.error());
         if (!block_replaceable(ctx.block(above))) return std::unexpected(ErrorCode::occupied);
         const auto block = registry::find_block(ctx.bundle().schema.content_release, held.item == *pad ? "lily_pad" : "frogspawn");
@@ -3031,6 +3048,14 @@ void player_death(RuleContext& ctx, contracts::PlayerKey key, PlayerAvatar& a) {
     plan(ctx, contracts::LoseExperience{key, a.position, !absorbed && a.game_mode != 3}).value()();
 }
 
+bool detail::still_holds(RuleContext& ctx, const contracts::SlotRead& read) {
+    const auto* inv = ctx.peek_player(read.player);
+    if (!inv || !contracts::owned_slot(read.slot)) return false;
+    if (read.slot == contracts::player_slots) return read.still(inv->cursor);
+    return read.still(read.slot >= contracts::extra_equipment_first ? inv->extra_equipment[read.slot - contracts::extra_equipment_first]
+                    : read.slot >= contracts::ender_first ? inv->ender[read.slot - contracts::ender_first] : inv->slots[read.slot]);
+}
+
 bool apply_spawnpoint(RuleContext& ctx, const contracts::SetPlayerSpawn& spawn, contracts::DimensionId level) {
     auto effect = plan_spawn(ctx, spawn, level);
     if (!effect) return false;
@@ -3162,7 +3187,9 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
         if (const auto* feed = contracts::get_if<contracts::PlayerFeedAnimal>(&command.body)) touch(*feed);
         if (const auto* visit = contracts::get_if<contracts::PlayerVisit>(&command.body)) touch(*visit);
     }
+    ctx.replaced().open = contracts::holds_alternative<contracts::PlayerUse>(command.body);
     (*planned)();
+    ctx.replaced().open = false;
     if (block_use) detail::criteria::used_block(ctx, *contracts::get_if<contracts::PlayerUse>(&command.body), *block_use);
     if (interaction) {
         const auto key = interaction->player;

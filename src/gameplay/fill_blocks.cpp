@@ -66,6 +66,11 @@ Planned fill_blocks(RuleContext& ctx, const FillBlocks& op, const PlacementBudge
                 // A block entity can refuse the new state, for example a
                 // jukebox whose disc the state would hide.
                 refuses |= op.strict && !ctx.available_block_entity_order();
+                // A strict placement keeps the contents as they are. The
+                // official server then shows a state that contradicts them,
+                // which a saved world here cannot hold.
+                refuses |= op.strict && !destroy && box && (box->bound_inventory() || box->loot) &&
+                           same_block(before, next) && !box->bound_to(next);
                 refuses |= !destroy && !op.strict && !detail::placement_cell(ctx, SetBlock{pos, next.raw(), {}, true}, true);
                 cells->push_back({pos, next, destroy});
                 // In 1.21.4 taking the disc out already empties the state of

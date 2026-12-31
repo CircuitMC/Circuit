@@ -400,6 +400,29 @@ CIRCUIT_TEST("a command block keeps no output that a checkpoint refuses") {
     }
 }
 
+CIRCUIT_TEST("a function that removes its own source can still turn it") {
+    struct Pack {
+        std::filesystem::path root = std::filesystem::temp_directory_path() / std::format("circuit-turn-{}", ::getpid());
+        ~Pack() { std::filesystem::remove_all(root); }
+    } pack;
+    const auto functions = pack.root / "data/turn/function";
+    std::filesystem::create_directories(functions);
+    std::ofstream(functions / "gone.mcfunction") << "kill @s\nrotate @s facing 0 0 0\nsetblock 4 -58 9 stone\n";
+    for (const bool modern : {false, true}) {
+        const auto* jar = official_jar(modern ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+        if (!jar) continue;
+        const auto* game = modern ? "java-1.21.8" : "java-1.21.4";
+        std::ofstream(pack.root / "pack.mcmeta") << std::format(R"({{"pack":{{"pack_format":{},"description":"turn"}}}})", modern ? 81 : 61);
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        Server server(game, std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {pack.root.string()}}).value()));
+        (void)server.command("summon item 4 -60 9 {Item:{id:\"minecraft:stone\",count:1}}");
+        (void)in_block(server, "execute as @e[type=item] run function turn:gone");
+        require(server.engine->block(DimensionId::overworld, {4, -58, 9}).value().is(BlockType::stone), "the line behind the turn runs");
+        const auto state = server.engine->dump();
+        require(std::ranges::none_of(state.overworld().entities, [](const auto& e) { return e.kind == EntityKind::item; }), "the item is gone");
+    }
+}
+
 CIRCUIT_TEST("strict placement creates the block entity of every block that has one") {
     constexpr std::array names{
         "chest", "trapped_chest", "hopper", "oak_sign", "oak_wall_sign", "oak_hanging_sign", "campfire", "soul_campfire", "jukebox", "furnace",

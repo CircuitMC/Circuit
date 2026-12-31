@@ -1341,7 +1341,12 @@ contracts::Result<std::function<void()>> plan_click(RuleContext& ctx, const cont
             const auto previous = inv.drag_stage;
             const std::uint8_t stage = c.button & 3;
             const auto next_stage = stage;
-            if (!((previous == 1 && next_stage == 2) || previous == next_stage) || menu.cursor().empty()) {
+            // A drag belongs to the menu it began in. On both official servers
+            // it ends without effect in any other. Opening and closing a menu
+            // forget it; a menu can also shrink under it, as a double chest
+            // does when one half goes, or come from an older checkpoint.
+            const bool foreign = !std::ranges::all_of(inv.drag_slots, [&](std::int16_t s) { return menu.valid(s); });
+            if (!((previous == 1 && next_stage == 2) || previous == next_stage) || menu.cursor().empty() || foreign) {
                 reset_drag(inv);
                 return;
             }
@@ -1788,6 +1793,10 @@ contracts::Result<std::function<void()>> plan_place_recipe(RuleContext& ctx, con
     };
 }
 
+void end_drag(RuleContext& ctx, contracts::PlayerKey player) {
+    if (const auto* inv = ctx.peek_player(player); inv && inv->drag_stage) reset_drag(ctx.player(player));
+}
+
 contracts::Result<std::function<void()>> plan_close(RuleContext& ctx, const contracts::CloseContainer& c) {
     if (const auto* inv = ctx.peek_player(c.player); inv && inv->merchant.read().open() && (c.container || c.cart.value))
         return std::unexpected(contracts::ErrorCode::not_usable);
@@ -1806,7 +1815,13 @@ contracts::Result<std::function<void()>> plan_close(RuleContext& ctx, const cont
             inv.cursor = {};
             record_slot(ctx, inv, player_slots);
             const auto rest = add_to_player(ctx, inv, held, contracts::hotbar_first);
-            throw_item(ctx, c.drop_position, c.drop_velocity, rest);
+            if (rest.empty()) return;
+            if (holds_drops(ctx, c.drop_position)) {
+                throw_item(ctx, c.drop_position, c.drop_velocity, rest);
+            } else {
+                inv.cursor = rest;
+                record_slot(ctx, inv, player_slots);
+            }
         };
     }
     return [&ctx, c] {
@@ -1818,24 +1833,34 @@ contracts::Result<std::function<void()>> plan_close(RuleContext& ctx, const cont
         // The crafting grids (the own window's, an open crafting table's)
         // and the carried stack go back into the inventory, or drop when the
         // player left. One who leaves right after a teleport can stand in a
-        // column that nobody has loaded and perhaps nobody ever will. The
-        // stacks then stay with the player, as an entity there could not
-        // be saved.
-        const auto column = contracts::chunk_of(contracts::block_of(c.drop_position));
-        const bool drop = c.drop && (ctx.bundle().rules->id != contracts::portal_rules || ctx.chunk_generation(column).has_value());
-        const auto toss = [&](ItemStack s) {
-            if (drop || !c.drop) throw_item(ctx, c.drop_position, c.drop_velocity, s);
+        // column that nobody has loaded: holds_drops loads it.
+        std::optional<bool> ground;
+        const auto falls = [&] {
+            if (!ground) ground = ctx.bundle().rules->id != contracts::portal_rules || holds_drops(ctx, c.drop_position);
+            return *ground;
         };
-        const auto put_back = [&](ItemStack s) { return drop ? s : add_to_player(ctx, inv, s, contracts::hotbar_first); };
+        // What finds neither ground nor room is returned.
+        const auto toss = [&](ItemStack s) {
+            if (s.empty() || !falls()) return s;
+            throw_item(ctx, c.drop_position, c.drop_velocity, s);
+            return ItemStack{};
+        };
+        const auto put_back = [&](ItemStack s) {
+            return toss(c.drop && falls() ? s : add_to_player(ctx, inv, s, contracts::hotbar_first));
+        };
+        const auto clear = [&](ItemStack& slot, std::uint8_t number) {
+            if (slot.empty()) return;
+            const auto held = std::exchange(slot, {});
+            record_slot(ctx, inv, number);
+            // Without ground or room it stays where it was.
+            if (auto rest = put_back(held); !rest.empty()) {
+                slot = std::move(rest);
+                record_slot(ctx, inv, number);
+            }
+        };
         // Thrown, the carried stack goes first (client/ench_curses: a dead
         // player's, before the grid's, own or a crafting table's).
-        const auto carried_out = [&] {
-            if (inv.cursor.empty()) return;
-            const auto carried = inv.cursor;
-            inv.cursor = {};
-            record_slot(ctx, inv, player_slots);
-            toss(put_back(carried));
-        };
+        const auto carried_out = [&] { clear(inv.cursor, player_slots); };
         if (c.drop) carried_out();
         if (const auto& session = inv.merchant.read(); session.open()) {
             // A customer can outlive the villager or the loaded column.
@@ -1844,19 +1869,12 @@ contracts::Result<std::function<void()>> plan_close(RuleContext& ctx, const cont
             const auto cell = contracts::block_of(merchant ? merchant->position : c.drop_position);
             const auto id = session.target;
             for (auto slot : session.payment)
-                if (!slot.empty()) toss(put_back(std::move(slot)));
+                if (!slot.empty()) (void)put_back(std::move(slot));
             inv.merchant = {};
             ctx.record(TraceKind::merchant_closed, cell, c.player.hi, c.player.lo, id.value);
         }
         for (const auto grid : {own_grid, table_grid})
-            for (std::size_t k = 1; k <= grid.size(); ++k) {
-                auto& slot = player_slot(inv, grid.record(k));
-                const auto s = slot;
-                if (s.empty()) continue;
-                slot = {};
-                record_slot(ctx, inv, grid.record(k));
-                toss(put_back(s));
-            }
+            for (std::size_t k = 1; k <= grid.size(); ++k) clear(player_slot(inv, grid.record(k)), grid.record(k));
         inv.table_recipe = -1;
         update_crafting(ctx, inv);
         // An open stonecutter's input and smithing table's inputs too; their
@@ -1867,14 +1885,8 @@ contracts::Result<std::function<void()>> plan_close(RuleContext& ctx, const cont
                                 static_cast<std::uint8_t>(contracts::loom_first + 1), static_cast<std::uint8_t>(contracts::loom_first + 2),
                                 contracts::anvil_first, static_cast<std::uint8_t>(contracts::anvil_first + 1), contracts::enchant_first,
                                 static_cast<std::uint8_t>(contracts::enchant_first + 1), contracts::cartography_first,
-                                static_cast<std::uint8_t>(contracts::cartography_first + 1)}) {
-            auto& held = player_slot(inv, slot);
-            const auto input = held;
-            if (input.empty()) continue;
-            held = {};
-            record_slot(ctx, inv, slot);
-            toss(put_back(input));
-        }
+                                static_cast<std::uint8_t>(contracts::cartography_first + 1)})
+            clear(player_slot(inv, slot), slot);
         inv.cutter_recipe = -1;
         set_cutter_result(ctx, inv);
         set_smith_result(ctx, inv);
@@ -1892,10 +1904,12 @@ contracts::Result<std::function<void()>> plan_close(RuleContext& ctx, const cont
         // A beacon's payment does not go back: it is thrown out
         // (client/beacon2, both versions).
         if (!inv.beacon[0].empty()) {
-            const auto payment = inv.beacon[0];
-            inv.beacon[0] = {};
+            const auto payment = std::exchange(inv.beacon[0], {});
             record_slot(ctx, inv, contracts::beacon_first);
-            toss(c.drop && !drop ? put_back(payment) : payment);
+            if (auto rest = toss(payment); !rest.empty() && !(rest = put_back(rest)).empty()) {
+                inv.beacon[0] = std::move(rest);
+                record_slot(ctx, inv, contracts::beacon_first);
+            }
         }
     };
 }
@@ -1917,13 +1931,11 @@ contracts::Vec3 death_drop_velocity(std::size_t n) {
 
 contracts::Result<std::function<void()>> plan_death(RuleContext& ctx, const contracts::PlayerDeath& c) {
     const auto cell = contracts::block_of(c.position);
-    // Above the ceiling and below the floor the items drop too. The rule
-    // sets before v15 lose them there.
-    const bool loaded = contracts::within_border(c.position) && ctx.chunk_generation(contracts::chunk_of(cell)).has_value() &&
-                        (ctx.bundle().rules->id == contracts::portal_rules || ctx.world().contains_position_y(c.position.y));
     const contracts::Vec3 at{c.position.x, entity_height(ctx.world(), c.position.y), c.position.z};
-    return [&ctx, c, cell, loaded, at] {
+    return [&ctx, c, cell, at] {
         if (!ctx.peek_player(c.player)) return; // nothing to drop
+        const bool lost = ctx.bundle().rules->id != contracts::portal_rules;
+        std::optional<bool> ground;
         auto& inv = ctx.player(c.player);
         reset_drag(inv);
         // Hotbar, main inventory, armor from the feet up, off hand. On 1.21.8
@@ -1954,10 +1966,13 @@ contracts::Result<std::function<void()>> plan_death(RuleContext& ctx, const cont
             auto& slot = s >= contracts::extra_equipment_first
                 ? inv.extra_equipment[s - contracts::extra_equipment_first] : inv.slots[s];
             if (slot.empty()) continue;
-            const auto stack = slot;
-            slot = {};
+            const bool vanishing = vanishes(slot);
+            if (!vanishing && !ground) ground = holds_drops(ctx, c.position);
+            // Beyond the reach of any column it stays with the player.
+            if (!vanishing && !*ground && !lost) continue;
+            const auto stack = std::exchange(slot, {});
             record_slot(ctx, inv, s);
-            if (loaded && !vanishes(stack)) spawn_dropped(ctx, cell, at, death_drop_velocity(n++), stack, 40);
+            if (!vanishing && *ground) spawn_dropped(ctx, cell, at, death_drop_velocity(n++), stack, 40);
         }
     };
 }

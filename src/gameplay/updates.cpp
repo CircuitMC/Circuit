@@ -64,6 +64,7 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
     const auto prev = ctx.block(pos);
     if (prev.is_unloaded() || next.is_unloaded() || prev == next) return false;
     const bool replaced = !same_block(prev, next);
+    if (ctx.replaced().open && replaced) ctx.replaced().note(ctx.dimension(), pos, prev);
     std::vector<contracts::ItemStack> contents;
     const auto take = [&](const BlockEntity& box, std::size_t capacity) {
         LootCharts charts;

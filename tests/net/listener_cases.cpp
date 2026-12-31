@@ -4,6 +4,7 @@
 #include "../support/check.hpp"
 #include <pace/runtime/operation.hpp>
 #include <pace/runtime/run.hpp>
+#include <arpa/inet.h>
 #include <array>
 #include <atomic>
 #include <barrier>
@@ -531,6 +532,46 @@ CIRCUIT_TEST("connection limit counts idle and status sockets before reading and
         co_await expect_reply(status, last);
         co_await expect_closed(status);
     });
+}
+
+CIRCUIT_TEST("waiting connections of one address leave half of the slots to others") {
+    loopback({.max_connections = 8, .max_waiting_per_address = 2},
+             [](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
+        const auto answered = [&](pace::tcp::stream& socket) -> pace::task<void> {
+            const auto echo = Writer().raw(handshake(772)).raw(ping(5)).take();
+            co_await socket.write_all(echo);
+            co_await expect_reply(socket, ping(5));
+        };
+        const auto from = [&](const char* address) {
+            pace::client_options options;
+            options.transport.pre_connect = [address](int fd) {
+                sockaddr_in local{};
+                local.sin_family = AF_INET;
+                require(inet_pton(AF_INET, address, &local.sin_addr) == 1 &&
+                        bind(fd, reinterpret_cast<const sockaddr*>(&local), sizeof local) == 0, "another loopback address");
+            };
+            return pace::tcp::connect(endpoint, options);
+        };
+        std::vector<pace::tcp::stream> idle;
+        for (int i = 0; i < 4; ++i) idle.push_back(co_await pace::tcp::connect(endpoint));
+        auto fifth = co_await pace::tcp::connect(endpoint);
+        co_await expect_closed(fifth);
+        // Each other address still has its own share.
+        for (const auto* address : {"127.0.0.2", "127.0.0.3"}) {
+            auto other = co_await from(address);
+            co_await answered(other);
+            co_await expect_closed(other);
+        }
+        // A connection that ends makes room again.
+        co_await idle.back().close_gracefully();
+        idle.pop_back();
+        auto next = co_await pace::tcp::connect(endpoint);
+        co_await answered(next);
+    });
+    require(net::address_group("192.0.2.7") == net::address_group("::ffff:192.0.2.7") &&
+            net::address_group("192.0.2.7") != net::address_group("192.0.2.8"), "IPv4 addresses count alone");
+    require(net::address_group("2001:db8:1:2::1") == net::address_group("2001:db8:1:2:ffff::9") &&
+            net::address_group("2001:db8:1:2::1") != net::address_group("2001:db8:1:3::1"), "an IPv6 client has a /64 network");
 }
 
 CIRCUIT_TEST("connection limit releases timed out handshakes") {

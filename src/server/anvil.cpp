@@ -728,7 +728,7 @@ public:
         if (!patch) return std::unexpected(patch.error());
         const auto damage = patch->damage;
         contracts::ItemStack s{*mapped, 0, 0, std::move(patch->rest)};
-        if (count < 1 || count > contracts::max_stack_size || (!cursor.loose_count && count > gameplay::items::max_stack(s)))
+        if (count < 1 || count > contracts::max_stack_size || (!cursor.loose_count && count > gameplay::items::most_held(s)))
             return std::unexpected(std::format("item stack of {}", count));
         s.count = static_cast<std::uint8_t>(count);
         // Nested stacks must reproduce the same patch, including the
@@ -814,7 +814,7 @@ public:
             damage = parts->damage;
             if (!attempt()) drop("damage");
         }
-        if (const auto most = gameplay::items::max_stack(kept); !loose && kept.count > most) {
+        if (const auto most = gameplay::items::most_held(kept); !loose && kept.count > most) {
             lost.push_back(std::format("{} of {} items (the stack limit is {})", kept.count - most, kept.count, most));
             kept.count = static_cast<std::uint8_t>(most);
         }
@@ -919,7 +919,7 @@ public:
             lost.push_back(read.error());
             return {};
         }
-        if (const auto most = gameplay::items::max_stack(*read); !loose && read->count > most) {
+        if (const auto most = gameplay::items::most_held(*read); !loose && read->count > most) {
             lost.push_back(std::format("item count above {}", most));
             out.set("count", Tag::int_(most));
         }
@@ -6205,6 +6205,19 @@ private:
             } else if (const auto state = at(pos); state.is(BlockType::other)) {
                 if (!gameplay::registry::block_entity_type(state.registry_state()).empty())
                     t = default_block_entity(state.registry_state(), bundle_.schema.content_release);
+                // What it keeps of its item. An enchanting table and a head
+                // have a name of their own (clicking_keepsakes).
+                if (!be.components.empty()) {
+                    const auto type = gameplay::registry::block_entity_type(state.registry_state());
+                    const bool table = type.ends_with("enchanting_table"), head = type.ends_with("skull");
+                    std::optional<Tag> name;
+                    Tag extra;
+                    if (auto ok = content_.save(be.components, std::nullopt, extra, table || head ? &name : nullptr); !ok) ++refused_[ok.error()];
+                    else {
+                        if (name) t.set(table ? "CustomName" : "custom_name", std::move(*name));
+                        t.set("components", std::move(extra));
+                    }
+                }
             }
             t.set("x", Tag::int_(pos.x));
             t.set("y", Tag::int_(pos.y));

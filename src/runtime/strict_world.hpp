@@ -46,7 +46,7 @@ using gameplay::WorldDump;
 // The column owns the data. Only indices, FIFO order and counters span
 // columns. No iteration over a hash table determines a rule's turn.
 struct StrictLevel {
-    StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state);
+    StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state, const std::atomic<bool>* interrupt = nullptr);
     ColumnStore store;
     ColumnLevels loaded;
     bool reconcile{true};
@@ -255,7 +255,7 @@ public:
 
 private:
     StrictLevel& active() const { return level(dimension()); }
-    void restore(const WorldDump& initial);
+    void restore(const WorldDump& initial, const std::atomic<bool>* interrupt);
     [[nodiscard]] WorldDump headers() const;
     void publish();
     void root(Phase phase, std::uint64_t index);
@@ -357,6 +357,7 @@ private:
     bool final_ids() const noexcept override { return true; }
     bool hold_pearl(ChunkPos pos) override;
     bool hold_gateway(ChunkPos pos) override;
+    bool hold_drops(ChunkPos pos) override;
     bool section_ticks_randomly(ChunkPos chunk, std::int32_t section) override;
     std::uint8_t difficulty() override { return header.difficulty; }
     bool command_blocks() const override { return header.command_blocks; }

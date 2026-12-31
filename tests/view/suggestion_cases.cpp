@@ -107,5 +107,18 @@ void compare(bool modern) {
 
 CIRCUIT_TEST("suggestions follow the command tree and the names of a 1.21.4 server") { compare(false); }
 CIRCUIT_TEST("suggestions follow the command tree and the names of a 1.21.8 server") { compare(true); }
+
+CIRCUIT_TEST("a command behind any number of bare execute parts is that command") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        Server server(version);
+        const auto plain = server.command("time query daytime");
+        require(plain.size() == 1, "one answer");
+        for (const int parts : {1, 2, 2700}) {
+            std::string text;
+            for (int i = 0; i < parts; ++i) text += "execute run ";
+            require(server.command(text + "time query daytime") == plain, std::format("{} parts", parts));
+        }
+    }
+}
 } // namespace
 } // namespace circuit::test::exchange

@@ -91,6 +91,47 @@ CIRCUIT_TEST("Anvil hives preserve a sparse nest beside a tagged nectar carrier 
     }
 }
 
+CIRCUIT_TEST("Anvil hives keep the name and the effects of a bee as the official servers write them") {
+    // Recorded with probe creatures/bee_hive.
+    constexpr BlockPos at{0, 0, 0};
+    constexpr circuit::entity::Uuid space{15, 14};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto type = registry::find_block(bundle.schema.content_release, "bee_nest").value();
+        WorldDump world;
+        world.entity_namespace = space;
+        world.next_entity_id = 1;
+        auto& level = world.level(DimensionId::overworld);
+        level.chunks.push_back({.pos = {0, 0}});
+        level.blocks.emplace_back(at, BlockState::registered(registry::block(type).default_state).raw());
+        level.next_block_entity_order = 1;
+        auto& be = level.block_entities.emplace_back(at, BlockEntity{}).second;
+        be.kind = BlockType::other;
+        auto& bee = be.hive.edit().bees.emplace_back();
+        bee.fields = apiary::Bee::regular | apiary::Bee::extra_field;
+        bee.minimum = 2400;
+        bee.name = named(items::name_tag, 1, "Buzz", 0, bundle.protocol).components;
+        bee.name_visible = bee.glowing = true;
+        bee.frozen = 100;
+        bee.effects = {{9, {{1, 3999, false, false, false}}}};
+        fixture::Directory dir;
+        const auto path = dir.root / "stored";
+        const auto saved = anvil::export_world(world, bundle, path, {.expected_entity_namespace = space});
+        require(saved.has_value(), saved ? "" : saved.error());
+        const auto column = fixture::read(path);
+        const auto& data = *column.find("block_entities")->items().at(0).find("bees")->items().at(0).find("entity_data");
+        require(data.find("CustomName") && data.find("CustomName")->text() == (bundle.protocol == 769 ? "\"Buzz\"" : "Buzz") &&
+                data.find("CustomNameVisible")->integer() == 1 && data.find("Glowing")->integer() == 1 &&
+                data.find("TicksFrozen")->integer() == 100, "the name of the release");
+        const auto& effect = data.find("active_effects")->items().at(0);
+        require(effect.find("id")->text() == "minecraft:regeneration" && effect.find("duration")->integer() == 3999 &&
+                effect.find("amplifier")->integer() == 1 && effect.find("show_particles")->integer() == 0 &&
+                effect.find("show_icon")->integer() == 0 && !effect.find("ambient"), "the effect of the recording");
+        const auto loaded = anvil::import_world(path, bundle, {.entity_namespace = space, .read_flat_biome = true});
+        require(loaded && loaded->state.overworld().block_entities.at(0).second == be, "typed cold start");
+    }
+}
+
 CIRCUIT_TEST("Anvil brushable data preserves sealed loot or revealed items without private progress") {
     constexpr BlockPos at{0, 0, 0};
     constexpr circuit::entity::Uuid space{15, 14};

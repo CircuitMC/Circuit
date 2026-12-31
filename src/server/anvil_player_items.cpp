@@ -21,9 +21,9 @@ constexpr Part parts[]{{"head", {103}}, {"feet", {100}}, {"chest", {102}},
                        {"saddle", {106, true}}, {"legs", {101}}, {"body", {105, true}}, {"offhand", {99}}};
 
 bool valid(const ItemStack& s, const contracts::VersionBundle& bundle) {
-    using gameplay::items::max_stack;
+    using gameplay::items::most_held;
     using gameplay::items::valid_damage;
-    return !s.empty() && gameplay::items::valid(s.item) && s.count <= max_stack(s) && valid_damage(s) &&
+    return !s.empty() && gameplay::items::valid(s.item) && s.count <= most_held(s) && valid_damage(s) &&
            (s.components.empty() || s.components.protocol() == bundle.protocol);
 }
 

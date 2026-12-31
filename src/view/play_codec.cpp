@@ -761,7 +761,7 @@ Bytes Wire::exhibit_metadata(std::int32_t id, contracts::ExhibitType type, const
         if (type == item) {
             if (stack) {
                 w.u8(23).varint(7);
-                slot(w,*stack);
+                slot(w, view::observed_stack(*stack));
             }
             small(24,d.model);
         } else if (type == contracts::ExhibitType::block) {
@@ -804,7 +804,7 @@ Bytes Wire::wall_metadata(std::int32_t id, std::optional<std::uint8_t> flags, bo
     }
     if (item) {
         w.u8(index).varint(7);
-        slot(w,*item);
+        slot(w, view::observed_stack(*item));
     }
     if (rotation) w.u8(index+1).varint(1).varint(*rotation);
     if (!flags && !silent && !no_gravity && !(modern && direction) && !variant && !item && !rotation) return {};

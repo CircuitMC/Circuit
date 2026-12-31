@@ -5,6 +5,7 @@
 #include "internal.hpp"
 #include <circuit/gameplay/campfire.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
+#include <circuit/gameplay/hive_resident.hpp>
 #include <algorithm>
 #include <cmath>
 
@@ -111,6 +112,12 @@ apiary::Bee resident(const Entity& actor) {
     const auto tags = m.tags.values();
     saved.tags.assign(tags.begin(), tags.end());
     if (!saved.tags.empty()) saved.fields |= apiary::Bee::tags_field;
+    saved.name = actor.animal_name();
+    saved.name_visible = actor.animal_name_visible();
+    saved.glowing = m.glowing;
+    saved.frozen = actor.frozen_ticks;
+    hive_resident::keep_effects(saved, actor.animal_effects());
+    if (saved.extra()) saved.fields |= apiary::Bee::extra_field;
     return saved;
 }
 
@@ -141,6 +148,7 @@ void release(RuleContext& ctx, BlockPos p, BlockState s, bool emergency, bool ca
         m.no_ai = it->no_ai;
         m.no_gravity = it->no_gravity;
         m.silent = it->silent;
+        m.glowing = it->glowing;
         if (!it->tags.empty()) m.tags = *EntityTags::make(it->tags);
         auto& profile = m.edit_equipped().profile;
         profile.age = it->age < 0 ? std::min(0, it->age + it->ticks) : std::max(0, it->age - it->ticks);
@@ -153,6 +161,13 @@ void release(RuleContext& ctx, BlockPos p, BlockState s, bool emergency, bool ca
         b.hive = p;
         b.nectar = emergency && it->nectar;
         if (calming) b.stay_out = 400;
+        // Neither the effects nor the frost change inside the hive
+        // (probe creatures/bee_hive).
+        bee.frozen_ticks = it->frozen;
+        if ((it->name_visible || !it->name.empty()) && !bee.set_animal_name(it->name, it->name_visible))
+            throw std::logic_error("invalid name of a bee in a hive");
+        if (!it->effects.empty() && !bee.set_splash_effects(hive_resident::effects_of(*it)))
+            throw std::logic_error("invalid effects of a bee in a hive");
         const auto size = profile.age < 0 ? .5 : 1.;
         const auto offset = blocked ? 0. : .55 + .5 * .7f * size;
         bee.position = {p.x + .5 + (front.x-p.x)*offset, p.y + .5 - .5 * .6f * size, p.z + .5 + (front.z-p.z)*offset};
@@ -179,7 +194,8 @@ void release(RuleContext& ctx, BlockPos p, BlockState s, bool emergency, bool ca
 
 Plan place(RuleContext& ctx, const contracts::SetBlock& c, BlockState state, bool* changed) {
     if (ctx.bundle().rules->id != portal_rules || !hive_block(state) || c.spawner || c.program ||
-        c.trial || c.treasure || (c.hive && (!c.command_placement || !c.hive->valid())))
+        c.trial || c.treasure || (c.hive && (!c.command_placement || !hive_resident::valid(*c.hive) ||
+                       !hive_resident::fits(*c.hive, ctx.bundle().protocol))))
         return std::unexpected(ErrorCode::invalid_block_state);
     const auto old = ctx.block(c.pos);
     const auto* previous = same_block(old, state) ? ctx.peek_block_entity(c.pos) : nullptr;
@@ -223,7 +239,7 @@ bool enter(RuleContext& ctx, Entity& actor) {
     }
     if (!b.has_hive || distance(b.hive) >= 1.5) return false;
     auto saved = resident(actor);
-    if (!saved.valid()) return false;
+    if (!hive_resident::valid(saved)) return false;
     const auto pos = b.hive;
     const auto id = actor.id;
     auto& hive = ctx.block_entity(pos)->hive.edit();

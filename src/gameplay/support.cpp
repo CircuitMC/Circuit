@@ -498,7 +498,7 @@ void support_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Directio
 
 bool tall_plant(BlockState s) { return need_of(s) == Need::tall_plant; }
 
-std::optional<BlockPos> other_half(BlockPos pos, BlockState s) {
+std::optional<BlockPos> partner_half(BlockPos pos, BlockState s) {
     if (s.is(BlockType::door)) return pos.relative(s.level() & 1 ? Direction::down : Direction::up);
     if (!s.is(BlockType::other)) return std::nullopt;
     if (const auto part = value_of(s, "part"); part == "foot" || part == "head") {

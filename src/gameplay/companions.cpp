@@ -8,6 +8,7 @@
 #include "marine.hpp"
 #include "precipitation.hpp"
 #include "team_rules.hpp"
+#include <circuit/gameplay/entity_clock.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <cmath>
@@ -156,7 +157,8 @@ void release(RuleContext& ctx, PlayerInventory& inv) {
         !ctx.chunk_generation(chunk_of(block_of(p.position)))) return;
     for (auto& bird : inv.shoulders) {
         bird.position = {p.position.x, p.position.y + .7, p.position.z};
-        bird.tick_count = 0;
+        // The bird was away like an entity of an unloaded column.
+        restart_entity_clock(bird, ctx.bundle());
         bird.last_tick = ctx.now();
         bird.on_ground = false;
         bird.fall_distance = 0;

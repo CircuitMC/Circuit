@@ -1780,7 +1780,7 @@
    },
    "beside cactus": {
     "cells": {
-     "0 -1 -1": "sand",
+     "0 -2 -1": "stone", "0 -1 -1": "sand",
      "0 0 -1": "cactus",
      "1 0 0": "stone"
     },

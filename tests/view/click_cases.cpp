@@ -34,7 +34,13 @@ struct Click {
     std::array<float, 3> cursor{};
     std::string item, state;
     std::vector<std::pair<BlockPos, std::string>> cells;
+    std::vector<std::string> asides; // see tools/probe/clicking_fixture.py
     std::map<std::string, std::string> wanted;
+    [[nodiscard]] std::optional<std::string> aside(std::string_view kind) const {
+        for (const auto& one : asides)
+            if (one.starts_with(kind) && one.size() > kind.size() && one[kind.size()] == ' ') return one.substr(kind.size() + 1);
+        return std::nullopt;
+    }
 };
 
 std::vector<std::string> fields(const std::string& line, const std::string& by) {
@@ -51,9 +57,9 @@ std::vector<Click> clicks(std::string_view release) {
     for (std::string line; std::getline(in, line);) {
         if (line.empty() || line.front() == '#') continue;
         const auto f = split(line, '\t');
-        require(f.size() == 19, line);
+        require(f.size() == 20, line);
         if (!std::ranges::contains(split(f[0], ' '), release)) continue;
-        Click c{f[1], std::stoi(f[2]), f[3].contains('s'), f[3].contains('h'), f[3].contains('o'), std::stoi(f[4]), {}, {}, {}, {}, {}};
+        Click c{f[1], std::stoi(f[2]), f[3].contains('s'), f[3].contains('h'), f[3].contains('o'), std::stoi(f[4]), {}, {}, {}, {}, fields(f[9], ";;"), {}};
         std::istringstream at(f[5]);
         require(bool(at >> c.cursor[0] >> c.cursor[1] >> c.cursor[2]), line);
         c.item = f[6];
@@ -64,7 +70,7 @@ std::vector<Click> clicks(std::string_view release) {
         for (const auto& part : fields(f[8], ";;")) cells[scenes::cell(part.substr(0, part.find('=')))] = part.substr(part.find('=') + 1);
         c.cells.assign(cells.begin(), cells.end());
         static constexpr std::array names{"cells", "carried", "data", "menu", "heard", "entities", "drops", "shown", "food", "witness"};
-        for (std::size_t i = 0; i < names.size(); ++i) c.wanted[names[i]] = f[9 + i];
+        for (std::size_t i = 0; i < names.size(); ++i) c.wanted[names[i]] = f[10 + i];
         out.push_back(std::move(c));
     }
     return out;
@@ -132,7 +138,7 @@ struct Yard {
     std::unique_ptr<Host> h;
     std::shared_ptr<server::access::Book> book = std::make_shared<server::access::Book>();
     std::shared_ptr<const server::ServerData> data;
-    int sequence{}, teleports{1};
+    int sequence{}, teleports{1}, bob_teleports{2};
     net::ConnId bob{};
     std::size_t bob_pings{};
 
@@ -277,7 +283,8 @@ struct Yard {
         }
         h->command("clear Alice");
         // A peaceful world would take the monster away at once.
-        h->command(c.item == "zombie_spawn_egg" ? "difficulty easy" : "difficulty peaceful");
+        const bool monsters = c.item == "zombie_spawn_egg" || (c.aside("summon") && !c.aside("difficulty"));
+        h->command(monsters ? "difficulty easy" : "difficulty " + c.aside("difficulty").value_or("peaceful"));
         const auto asked = h->network.delivered(h->id).frames.size();
         const auto put = [&](BlockPos by, const std::string& state) {
             const auto at = place_of(by);
@@ -303,6 +310,27 @@ struct Yard {
             h->command("effect give Alice hunger 60 255");
             for (int i = 0; i < 40; ++i) h->tick();
             h->command("effect clear Alice");
+        }
+        const auto stand_at = [&](const std::string& text) { // "<mode or kind> <cell> [data]"
+            std::istringstream in(text);
+            std::string kind, rest;
+            int x{}, y{}, z{};
+            in >> kind >> x >> y >> z;
+            std::getline(in, rest);
+            const auto at = place_of({x, y, z});
+            return std::tuple{kind, std::format("{}.5 {} {}.5", at.x, at.y, at.z), rest};
+        };
+        for (const auto& one : c.asides)
+            if (one.starts_with("summon ")) {
+                const auto [kind, at, extra] = stand_at(one.substr(7));
+                h->command("summon " + kind + " " + at + extra);
+            }
+        if (const auto guest = c.aside("guest")) {
+            const auto [mode, at, extra] = stand_at(*guest);
+            h->command("gamemode " + mode + " Bob");
+            h->command("tp Bob " + at);
+            h->tick();
+            h->network.receive(bob, h->play("accept_teleportation").varint(++bob_teleports).take());
         }
         if (std::getenv("CIRCUIT_CLICK_ANSWERS"))
             for (const auto& packet : heard("system_chat", asked)) {
@@ -336,6 +364,21 @@ struct Yard {
         }
         sneak(c.sneaking);
         h->tick();
+        const auto dig = c.aside("dig");
+        // Who does not stand digs five times as slowly.
+        if (dig) h->input(h->play("move_player_status_only").u8(1).take()), h->tick();
+        const auto mine = [&](int status) {
+            const auto at = place_of(scenes::cell(*dig));
+            h->input(h->play("player_action").varint(status).position({at.x, at.y, at.z}).u8(1).varint(++sequence).take());
+        };
+        if (dig && c.mode == 0) {
+            const auto stood = h->engine->block(level, place_of(scenes::cell(*dig)));
+            const auto progress = gameplay::hardness(*stood);
+            if (progress > 0.f) {
+                mine(0);
+                for (int i = 0; i < 120; ++i) h->tick();
+            }
+        }
         const auto from = h->network.delivered(h->id).frames.size(), bob_from = h->network.delivered(bob).frames.size();
         runtime::EngineOptions options;
         options.overworld_floor_y = -1;
@@ -344,7 +387,8 @@ struct Yard {
         std::set<EntityId> known;
         for (const auto& e : dump.overworld().entities) known.insert(e.id);
         const auto reference = oracle::oracle_engine_factory()(h->bundle, 7, options, &dump);
-        h->input(h->play("use_item_on").varint(0).position({target.x, target.y, target.z}).varint(c.face)
+        if (dig) mine(c.mode == 0 && gameplay::hardness(*h->engine->block(level, place_of(scenes::cell(*dig)))) > 0.f ? 2 : 0);
+        else h->input(h->play("use_item_on").varint(0).position({target.x, target.y, target.z}).varint(c.face)
                      .f32(c.cursor[0]).f32(c.cursor[1]).f32(c.cursor[2]).boolean(false).boolean(false).varint(++sequence).take());
         h->sessions.process(h->network, h->out, *h->engine);
         h->sessions.prepare_tick(*h->engine);
@@ -423,6 +467,13 @@ struct Yard {
             if (const auto food = in.varint().value(); food != 20) got["food"] = std::to_string(food);
         }
         if (c.sneaking) sneak(false);
+        if (c.aside("guest")) {
+            operate(true);
+            h->command("gamemode spectator Bob");
+            h->command(std::format("tp Bob {} {} {}", feet.x + 2, feet.y + 1, feet.z));
+            h->tick();
+            h->network.receive(bob, h->play("accept_teleportation").varint(++bob_teleports).take());
+        }
         h->tick();
         return got;
     }
@@ -442,6 +493,13 @@ std::set<std::string> left_out(const Click& c) {
     if (c.wanted.at("cells").contains("daylight_detector") && c.wanted.at("cells").contains("power=7")) return {"cells"};
     // What falls out may land within the player's reach at once.
     if (c.state.starts_with("composter[level=8]") || c.state.starts_with("beehive[honey_level=5") || c.state == "rooted_dirt") return {"carried", "drops", "entities"};
+    if (c.aside("dig")) {
+        // Experience is drawn, silverfish run off, and a slow world lets a cell pass unseen.
+        if (c.state.starts_with("spawner") || c.state.starts_with("sculk_") || c.state == "infested_stone") return {"cells", "entities"};
+        if (c.state == "frosted_ice") return {"cells"};
+    }
+    if (c.aside("difficulty")) return {"drops"}; // the wither was killed before they were counted
+    if (c.item.starts_with("furnace[container=") && c.item.contains("coal")) return {"cells", "data"}; // it burns on
     if (c.name == "stick on white_bed") return {"shown"}; // whether an earlier click set the same spawn
     // Lit TNT went off beside these.
     if (c.item == "fire_charge" && (c.state == "tnt" || c.face == 1)) return {"cells", "carried", "drops", "heard", "witness"};
@@ -645,6 +703,34 @@ void hear(const char* release) {
 }
 CIRCUIT_TEST("blocks sound as on the official 1.21.4 server") { hear("1.21.4"); }
 CIRCUIT_TEST("blocks sound as on the official 1.21.8 server") { hear("1.21.8"); }
+
+// Two players act in one tick: the one puts obsidian where grass stands, the
+// other strikes the grass. The blow was not for the obsidian.
+void strike_after_placing(const char* release) {
+    if (!official_jar(std::string_view(release) == "1.21.8" ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4")) return;
+    Yard yard(release);
+    auto& h = *yard.h;
+    h.command("gamemode survival Alice");
+    h.command("gamemode survival Bob");
+    h.command("clear Alice");
+    for (const auto* item : {"obsidian", "torch"}) {
+        yard.empty();
+        yard.set({0, -1, 0}, "grass_block");
+        yard.set({}, "short_grass");
+        h.command(std::string("item replace entity Alice hotbar.0 with ") + item);
+        for (int i = 0; i < 5; ++i) h.tick();
+        h.input(h.play("use_item_on").varint(0).position({target.x, target.y, target.z}).varint(1)
+                    .f32(.5f).f32(.5f).f32(.5f).boolean(false).boolean(false).varint(++yard.sequence).take());
+        h.network.receive(yard.bob, h.play("player_action").varint(0).position({target.x, target.y, target.z}).u8(1).varint(1).take());
+        h.tick();
+        const auto now = h.engine->block(level, target).value();
+        // A torch goes at one blow, as grass does.
+        const auto want = item == std::string("obsidian") ? blocks::obsidian() : blocks::air();
+        require(now == want, std::format("{} was put down, now {}", item, scenes::notation_of(now)));
+    }
+}
+CIRCUIT_TEST("a block put down is not mined by a blow meant for the grass before it (1.21.4)") { strike_after_placing("1.21.4"); }
+CIRCUIT_TEST("a block put down is not mined by a blow meant for the grass before it (1.21.8)") { strike_after_placing("1.21.8"); }
 
 CIRCUIT_TEST("clicks on blocks do what they do on the official 1.21.4 server") { compare("1.21.4"); }
 CIRCUIT_TEST("clicks on blocks do what they do on the official 1.21.8 server") { compare("1.21.8"); }

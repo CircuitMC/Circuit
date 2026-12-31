@@ -81,6 +81,7 @@ void StrictWorld::suspend_pearls(PlayerKey key) {
 }
 
 void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes) {
+    replaced().reset();
     if (failed) throw std::logic_error("strict: previous tick failed");
     if (!gameplay::executable_inputs(inputs, bundle().rules->id, bundle().id))
         throw std::invalid_argument("strict: unsupported command");
@@ -590,6 +591,18 @@ bool StrictWorld::hold_gateway(ChunkPos pos) {
     update_levels(before, true);
     return_entities();
     return chunk_generation(pos).has_value();
+}
+
+bool StrictWorld::hold_drops(ChunkPos pos) {
+    if (chunk_generation(pos)) return true;
+    if (!gameplay::detail::boats::hold_column(tickets, pos, dimension(), header.time, bundle().limits)) return false;
+    // Only this column: the other ticket changes of the tick wait for its
+    // chunk stage, which also raises this one where they reach it.
+    auto& lv = active();
+    lv.last_active = header.time;
+    lv.tickets_changed = true;
+    set_column_levels(pos, {33, 33}, false);
+    return true;
 }
 
 bool StrictWorld::hold_pearl(ChunkPos pos) {

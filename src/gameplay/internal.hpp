@@ -107,6 +107,8 @@ std::optional<std::pair<BlockPos, BlockState>> second_part(RuleContext& ctx, Blo
 bool has_collision(BlockState s);
 // Records a player slot (contracts::player_slots: the cursor) after a change.
 void record_slot(RuleContext& ctx, const PlayerInventory& inventory, std::uint8_t slot);
+// Whether a slot still holds the stack that a planned write was computed from.
+bool still_holds(RuleContext& ctx, const contracts::SlotRead& read);
 // Records a sound played at a block's center (sound_played), at `pitch`,
 // heard by the players near it but `except`, whose client plays it itself.
 void play_sound(RuleContext& ctx, BlockPos pos, contracts::SoundEvent sound, float pitch = 1.0f, contracts::PlayerKey except = {});
@@ -286,6 +288,11 @@ void drop_experience(RuleContext& ctx, BlockPos pos, BlockState destroyed, const
 // entity_spawn_position and entity_spawn_velocity with their exact values.
 void record_spawn(RuleContext& ctx, EntityId id, const Entity& e);
 // Only a direct player throw has a thrower. Death and automatic overflow use the default.
+// Whether what a dying or leaving player drops falls to the ground here. It
+// loads the column when nothing has yet: both official servers drop the things
+// of a player who dies or leaves in the tick of a distant teleport where the
+// teleport led (tools/probe items/stack_ownership).
+bool holds_drops(RuleContext& ctx, contracts::Vec3 at);
 void spawn_dropped(RuleContext& ctx, BlockPos cell, contracts::Vec3 position, contracts::Vec3 velocity, ItemStack stack,
                    std::uint16_t pickup_delay, contracts::PlayerKey thrower = {});
 // The block at `p`, or the block a moving piston there carries once its move
@@ -356,8 +363,10 @@ void support_tick(RuleContext& ctx, BlockPos pos, BlockState s);
 // Either half of a tall flower, tall grass or a large fern.
 bool tall_plant(BlockState s);
 std::optional<ItemStack> supported_drop(BlockState s);
+// Whether a body stands where a block would collide with it.
+bool body_in_way(RuleContext& ctx, BlockPos pos, BlockState s);
 // Where the other half of a door, a bed or a tall plant is.
-std::optional<BlockPos> other_half(BlockPos pos, BlockState s);
+std::optional<BlockPos> partner_half(BlockPos pos, BlockState s);
 bool keeps_name(RuleContext& ctx, BlockPos pos, BlockState s);
 void keep_components(RuleContext& ctx, BlockPos pos, const ItemStack& item);
 
@@ -514,6 +523,9 @@ std::int32_t burn_time(std::uint16_t item);
 // The cooking time of an input; without a recipe 200, or 0 with `recipe_only`.
 std::int32_t cooking_time(RuleContext& ctx, BlockState furnace, const ItemStack& input, bool recipe_only = false);
 void furnace_input_set(RuleContext& ctx, BlockPos pos, const ItemStack& before);
+// The whole experience of `count` uses of a cooking recipe, and the rest
+// below 1 that comes with that chance.
+std::pair<std::int32_t, float> cooked_points(std::int32_t count, float experience) noexcept;
 // The experience of what a furnace cooked, given at a point (its recipes'
 // counts times their experience); and a player taking a furnace's result,
 // who gets it at their feet.
@@ -548,6 +560,8 @@ void enchant_by_offer(RuleContext& ctx, PlayerInventory& inv, BlockPos table, st
 // trapped chest's power; and the recheck tick of a chest half or a barrel.
 bool counts_viewers(BlockState s);
 void start_viewing(RuleContext& ctx, PlayerInventory& inv, BlockPos pos);
+// Forgets a drag that was begun in the menu the player had before.
+void end_drag(RuleContext& ctx, contracts::PlayerKey player);
 void stop_viewing(RuleContext& ctx, PlayerInventory& inv);
 std::uint8_t viewer_count(RuleContext& ctx, BlockPos pos);
 std::uint8_t trapped_power(RuleContext& ctx, BlockPos pos, BlockState s);
@@ -849,7 +863,11 @@ contracts::Result<std::function<void()>> plan_spawn_offspring(RuleContext&, cont
                                                             const Entity& parent);
 // The water, or else the block, in the player's view that a lily pad or
 // frogspawn is put on.
-std::optional<BlockPos> surface_in_view(RuleContext& ctx, const contracts::PlayerUseItem& c);
+struct Surface {
+    BlockPos cell;
+    std::optional<contracts::Direction> side; // of a block, none for water and where nothing is met
+};
+std::optional<Surface> surface_in_view(RuleContext& ctx, const contracts::PlayerUseItem& c);
 contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const contracts::PlayerUseItem& c,
                                                       std::uint64_t admission = 0);
 // An empty map used: a new map and its filled map (cartography.cpp).

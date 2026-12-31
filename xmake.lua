@@ -18,6 +18,10 @@ if is_mode("debug") and not has_config("full_symbols") then
     add_cxflags("-Wno-maybe-uninitialized", {force = true})
 end
 set_warnings("allextra")
+-- One rounding for each operation, whatever the target: a compiler may
+-- otherwise fuse a product and a sum where the processor can, and the last
+-- bit of positions and velocities would depend on it.
+add_cxflags("-ffp-contract=off", {force = true})
 set_policy("build.fence", true)
 
 -- Function names and line numbers are enough for back traces and sanitizer

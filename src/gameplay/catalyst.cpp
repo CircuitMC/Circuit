@@ -136,9 +136,9 @@ std::optional<BlockState> mount(RuleContext& ctx, BlockPos p, BlockState empty, 
         const auto target = p.relative(d);
         if (!ctx.world().contains_y(target.y) || !within_border(target)) return {};
         const auto raw = physics::registry_state_of(ctx.block(target));
-        // Lichen also holds on blocks that only support as a whole one: mud,
+        // Lichen, resin and veins also hold on blocks that only support as a whole one: mud,
         // soul sand, eight layers of snow (placement scenes).
-        const bool lichen = growth::name_of(empty) == "glow_lichen";
+        const bool lichen = growth::name_of(empty) == "glow_lichen" || growth::live(ctx);
         if (!raw || !(lichen ? growth::holds_side(ctx, target, d) : registry::face_covered(*raw, opposite(d)))) return {};
         auto shape = properties;
         for (auto& [key, value] : shape) {
@@ -163,7 +163,7 @@ void support(RuleContext& ctx, BlockPos p, BlockState s, Direction side) {
     const auto backing = ctx.block(p.relative(side));
     if (backing.is_unloaded()) return;
     const auto raw = physics::registry_state_of(backing);
-    if (raw && registry::face_covered(*raw,opposite(side))) return;
+    if (growth::live(ctx) ? growth::holds_side(ctx, p.relative(side), side) : raw && registry::face_covered(*raw,opposite(side))) return;
     auto props = registry::properties(s.registry_state());
     bool removed = false, kept = false, wet = false;
     for (auto& [key, value] : props) if (value == "true") {

@@ -535,7 +535,9 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         Action action{id};
         action.creative_slot = {slot, stack(item)};
         const auto admission = commands_.next_admission();
-        admit(SetPlayerSlot{p.key(), static_cast<std::uint8_t>(slot), item}, std::move(action));
+        SetPlayerSlot write{p.key(), static_cast<std::uint8_t>(slot), item};
+        write.guarded = bundle_.rules->id == portal_rules;
+        admit(std::move(write), std::move(action));
         if (config_.tool_seed) {
             const auto size = gameplay::items::max_stack(item);
             const auto limit = gameplay::items::max_damage(item);
@@ -602,6 +604,8 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         std::optional<gameplay::BlockState> mined;
         if (!creative) {
             mined = engine.block(level, at).value_or(gameplay::blocks::air());
+            if (prefix_)
+                if (const auto prior = prefix_->blocks.find({level, at}); prior != prefix_->blocks.end()) mined = prior->second.state;
             const auto progress = dig_progress(p, *mined, engine);
             if (!progress) {
                 client.digging.reset();
@@ -763,7 +767,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                 return;
             }
         }
+        // Since the newest rules the shape decides, and any body counts
+        // (gameplay's body_in_way).
         const auto free = [&](BlockPos b) {
+            if (bundle_.rules->id == portal_rules) return true;
             for (auto other : nearby({b.x + 0.5, b.y + 0.5, b.z + 0.5}, 3.0, p.dimension)) {
                 if (players_.at(other).profile.game_mode == 3) continue;
                 const auto pos = players_.at(other).position;

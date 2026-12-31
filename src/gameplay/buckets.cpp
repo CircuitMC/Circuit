@@ -334,16 +334,21 @@ void receive_container(RuleContext& ctx, PlayerInventory& inv, std::uint8_t slot
     }
 }
 
-std::optional<BlockPos> surface_in_view(RuleContext& ctx, const contracts::PlayerUseItem& c) {
+std::optional<Surface> surface_in_view(RuleContext& ctx, const contracts::PlayerUseItem& c) {
     const auto d = view(c.yaw, c.pitch);
     Vec3 to{c.eye.x + d.x * c.reach, c.eye.y + d.y * c.reach, c.eye.z + d.z * c.reach};
-    std::optional<BlockPos> block;
+    std::optional<Surface> block;
     if (const auto contact = first_block(ctx, c.eye, to, growth::live(ctx) ? RayPurpose::outline : RayPurpose::item); contact && contact->fraction < 1.0) {
-        if (in_world(ctx.world(), contact->block) && loaded(ctx, contact->block)) block = contact->block;
+        if (in_world(ctx.world(), contact->block) && loaded(ctx, contact->block)) block = Surface{contact->block, entry_face(contact->axis, c.eye, to)};
         to = contact->at;
+    } else {
+        // Where nothing stops the look, the cell it ends in counts: so water
+        // is found whose surface lies just out of reach (placing_sights).
+        const BlockPos last{static_cast<std::int32_t>(std::floor(to.x)), static_cast<std::int32_t>(std::floor(to.y)), static_cast<std::int32_t>(std::floor(to.z))};
+        if (in_world(ctx.world(), last) && loaded(ctx, last)) block = Surface{last, {}};
     }
     const auto water = fluid_on(ctx, c.eye, to, true);
-    return water ? water : block;
+    return water ? Surface{*water, {}} : block;
 }
 
 contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const contracts::PlayerUseItem& c,

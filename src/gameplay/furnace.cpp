@@ -6,7 +6,6 @@
 #include <bit>
 #include <climits>
 #include <cmath>
-#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -191,6 +190,15 @@ void tick_furnace(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (changed) container_changed(ctx, pos);
 }
 
+std::pair<std::int32_t, float> cooked_points(std::int32_t count, float experience) noexcept {
+    const float amount = static_cast<float>(count) * experience;
+    if (!(amount > 0.0f)) return {};
+    // One award is an amount of 32 bits: a pack's recipe can ask for more.
+    if (amount >= 0x1p31f) return {INT32_MAX, 0.0f};
+    const float whole = std::floor(amount);
+    return {static_cast<std::int32_t>(whole), amount - whole};
+}
+
 void award_cooked(RuleContext& ctx, const std::vector<std::pair<std::string, std::int32_t>>& recipes, contracts::Vec3 at) {
     // Per recipe its count times its experience, in single precision; the
     // official servers give the rest below 1 with that chance by an unseeded
@@ -200,12 +208,10 @@ void award_cooked(RuleContext& ctx, const std::vector<std::pair<std::string, std
     for (const auto& [id, count] : recipes) {
         const auto it = std::ranges::find(data->cooking, id, &recipes::Cooking::id);
         if (it == data->cooking.end()) continue;
-        const float amount = static_cast<float>(count) * it->experience;
-        auto whole = static_cast<std::int32_t>(std::floor(amount));
-        const float rest = amount - static_cast<float>(whole);
+        auto [whole, rest] = cooked_points(count, it->experience);
         if (rest > 0.0f) {
             auto chance = Rng::derive({ctx.now(), std::bit_cast<std::uint64_t>(at.x), std::bit_cast<std::uint64_t>(at.y),
-                                       std::bit_cast<std::uint64_t>(at.z), std::hash<std::string>{}(id)});
+                                       std::bit_cast<std::uint64_t>(at.z), text_seed(id)});
             if (static_cast<float>(chance.bounded(1u << 24)) / static_cast<float>(1u << 24) < rest) ++whole;
         }
         if (whole > 0) award_experience(ctx, at, whole);
