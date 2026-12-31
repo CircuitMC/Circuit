@@ -450,6 +450,30 @@ CIRCUIT_TEST("a blast breaks the shulker bullets in reach") {
     }
 }
 
+CIRCUIT_TEST("a crystal's saved motion adds no projectile knockback to its radial push") {
+    for (auto game : games) {
+        Yard yard(game);
+        for (auto kind : {EntityKind::villager, EntityKind::cod}) {
+            auto before = yard.hatch(kind, {8.5, 64., 8.5}).value();
+            const auto target = before.level(home).entities.front().id;
+            auto& gem = before.level(home).entities.emplace_back(EntityKind::end_crystal);
+            gem.assign_spawn_id({before.next_entity_id++});
+            gem.uuid = {24, gem.id.value};
+            gem.position = {8.5, 64., 5.5};
+            const auto strike = [&](double motion) {
+                gem.velocity.x = motion;
+                yard.open(before);
+                const auto after = yard.step({watching, PlayerMode{user, 1}, PlayerAttackAnimal{user, gem.id, 30}});
+                const auto* body = entity_in(after, target);
+                require(body && health(*body) == 0.f && body->velocity.z > 0., "lethal push away from the crystal");
+                return std::pair{body->position, body->velocity};
+            };
+            const auto resting = strike(0.);
+            require(strike(1.) == resting, "no sideways push from the crystal's Motion");
+        }
+    }
+}
+
 CIRCUIT_TEST("every explosion hurts and pushes creatures by its power") {
     // The recordings of beds and anchors (201 bodies) and of the other sources
     // (12 kinds, 16 distances) all follow this formula.

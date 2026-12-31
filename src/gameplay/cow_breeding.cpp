@@ -2653,7 +2653,7 @@ bool hit_blast_creature(RuleContext& ctx, const Entity& victim, const Entity& so
     return animal::hit_projectile(ctx, source, victim.id, source.position, amount, owner, nullptr,
                                   {source.kind == EntityKind::fireball || source.kind == EntityKind::wither_skull ||
                                    source.kind == EntityKind::minecart || source.kind == EntityKind::wither ||
-                                   source.kind == EntityKind::primed_tnt,
+                                   source.kind == EntityKind::primed_tnt || source.kind == EntityKind::end_crystal,
                                    initiator});
 }
 
