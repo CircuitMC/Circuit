@@ -2,6 +2,7 @@
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
+#include <circuit/gameplay/entity_clock.hpp>
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/item_ids.hpp>
@@ -251,6 +252,15 @@ struct GiftTable : RewardTable {
         return std::vector<ItemStack>{{items::wheat_seeds, count}};
     }
 };
+
+CIRCUIT_TEST("a villager that comes back with its column has forgotten the wait for a gift") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        Entity e{EntityKind::villager};
+        e.edit_resident().gift_delay = 400;
+        gameplay::restart_entity_clock(e, **BundleRegistry::select_for_replay(version, portal_rules));
+        require(!e.resident().gift_delay, "the first wait begins again");
+    }
+}
 
 CIRCUIT_TEST("villagers resume the wait for a gift and throw it to the hero they see") {
     auto game = std::make_shared<GameData>();
