@@ -49,6 +49,27 @@ std::shared_ptr<GameData> single_pool() {
     return data;
 }
 
+CIRCUIT_TEST("bonus chest accepts creation rules and keeps hardcore difficulty") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool hardcore : {false, true}) {
+        const auto config = bonus_settings(version);
+        const auto& bundle = config.bundle();
+        runtime::EngineOptions options;
+        options.chunk_lifecycle = runtime::ChunkLifecycle::live;
+        options.overworld_floor_y = -61;
+        options.data = single_pool();
+        WorldDump fresh;
+        fresh.entity_namespace = config.entity_namespace;
+        fresh.next_entity_id = 1;
+        fresh.host_rules.pvp = false;
+        fresh.host_rules.hardcore = hardcore;
+        if (hardcore) fresh.difficulty = max_difficulty;
+        const auto sealed = runtime::with_bonus_chest(bundle, 57, options, fresh, 9);
+        require(sealed.host_rules == fresh.host_rules && sealed.difficulty == fresh.difficulty &&
+                sealed.overworld().block_entities.size() == 1, "host rules survive creation");
+        require(refused([&] { (void)runtime::with_bonus_chest(bundle, 57, options, sealed, 9); }), "only once");
+    }
+}
+
 CIRCUIT_TEST("bonus chest creation persists a one-time choice independently of the remaining inventory") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         BonusDirectory directory;
