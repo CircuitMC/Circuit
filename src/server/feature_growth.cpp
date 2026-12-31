@@ -59,6 +59,7 @@ std::shared_ptr<const Living> living(const contracts::VersionBundle& bundle, con
     result->plan = std::move(plan);
     result->plan.release = bundle.schema.content_release;
     result->plan.official = result->plan.biomes.revised = true;
+    result->plan.biomes.vegetation = true;
     result->plan.materials.add(gameplay::blocks::air());
     const Compiler compiler{bundle, packs, result->plan};
     Mask everywhere;

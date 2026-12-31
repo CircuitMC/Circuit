@@ -40,6 +40,37 @@ CIRCUIT_TEST("live growth rejects nested features that require a terrain profile
     }
 }
 
+CIRCUIT_TEST("a shared mushroom tag keeps the release difference at the cobweb") {
+    for (auto release : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(release, portal_rules);
+        DensityPack pack;
+        pack.files["data/minecraft/tags/block/logs.json"] = R"({"values":[]})";
+        pack.files["data/minecraft/tags/block/replaceable_by_mushrooms.json"] = R"({"values":["minecraft:air"]})";
+        pack.files["data/lab/worldgen/configured_feature/red.json"] = R"({"type":"minecraft:huge_red_mushroom","config":{
+            "stem_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:mushroom_stem"}},
+            "cap_provider":{"type":"minecraft:simple_state_provider","state":{"Name":"minecraft:red_mushroom_block"}}}})";
+        pack.save();
+        const auto packs = data::DataPacks::load(b, {{}, {pack.root}},
+            [](std::string_view registry, std::string_view) { return registry == "block" ? std::optional{true} : std::nullopt; }).value();
+        const auto grow = server::features::compile_growth(b, packs, "lab:red");
+        const auto block = [&](std::string_view id) {
+            return gameplay::BlockState::registered(registry::block(*registry::find_block(b.schema.content_release, id)).default_state);
+        };
+        const auto dirt = block("minecraft:dirt"), web = block("minecraft:cobweb");
+        gameplay::LevelRandom random(0);
+        const auto result = grow({88, 1, 8}, [&](BlockPos p) {
+            if (!p.y) return dirt;
+            return p.x == 90 && p.z == 8 ? web : gameplay::blocks::air();
+        }, random);
+        require(result && std::ranges::any_of(*result, [](const auto& cell) { return name(cell.state) == "red_mushroom_block"; }),
+                "a red cap");
+        const bool replaced = std::ranges::any_of(*result, [](const auto& cell) {
+            return cell.pos.x == 90 && cell.pos.z == 8 && name(cell.state) == "red_mushroom_block";
+        });
+        require(replaced == (b.protocol == 769), "tree_mushroom_over in both releases");
+    }
+}
+
 CIRCUIT_TEST("one tree grows from a level's random state without touching the world") {
     for (const auto* release : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(release, portal_rules);
