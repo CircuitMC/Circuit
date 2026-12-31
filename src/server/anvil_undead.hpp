@@ -6,6 +6,9 @@ namespace circuit::server::anvil::undead {
 using Stacks = projectiles::Stacks;
 using ItemWriter = decltype(projectiles::Projection::item);
 [[nodiscard]] std::optional<gameplay::EntityKind> kind(std::string_view);
+// A candidate for the ordinary reader, only under explicit substitution.
+[[nodiscard]] std::optional<protocol::nbt::Tag> repair_zombie(
+    const protocol::nbt::Tag&, int protocol, std::vector<std::string>& losses);
 [[nodiscard]] bool cold(const gameplay::Entity&);
 [[nodiscard]] std::optional<gameplay::Entity> read(
     const protocol::nbt::Tag&, gameplay::EntityKind, entity::Uuid, contracts::EntityId,
@@ -14,5 +17,5 @@ using ItemWriter = decltype(projectiles::Projection::item);
 [[nodiscard]] bool write(protocol::nbt::Tag&, const gameplay::Entity&, const contracts::VersionBundle&,
                          contracts::DimensionId, const Stacks&);
 [[nodiscard]] bool project(protocol::nbt::Tag&, const gameplay::Entity&, const contracts::VersionBundle&,
-                           const ItemWriter&);
+                           const ItemWriter&, bool region = false);
 } // namespace circuit::server::anvil::undead

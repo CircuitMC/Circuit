@@ -90,8 +90,34 @@ CIRCUIT_TEST("a world of the official servers imports with a named list of losse
         std::size_t at = 0;
         while (at < lines.size() && at < wanted.size() && lines[at] == wanted[at]) ++at;
         const auto start = lines.rfind('\n', at ? at - 1 : 0) + 1;
-        require(lines == wanted, std::format("{}: first difference: {}", world, lines.substr(start, 300)));
+        if (lines != wanted)
+            note_fault(std::format("{}: first difference: {}", world, lines.substr(start, 300)), golden.string());
     }
+}
+
+// Entity files are regrouped by chunk. Only the local id and the random
+// stream initialized from it can change between the two fresh imports.
+const circuit::gameplay::Entity& same_actor(const circuit::gameplay::WorldDump& before,
+                                          const circuit::gameplay::WorldDump& after, std::string_view tag) {
+    const auto& first = before.overworld().entities;
+    const auto& second = after.overworld().entities;
+    const auto actor = std::ranges::find_if(first, [&](const auto& e) { return std::ranges::contains(e.tags().values(), tag); });
+    require(actor != first.end(), std::format("import {}", tag));
+    const auto copy = std::ranges::find(second, actor->uuid, &circuit::gameplay::Entity::uuid);
+    require(copy != second.end(), std::format("reimport {}", tag));
+    auto expected = *actor;
+    expected.seeded = false;
+    expected.assign_spawn_id(copy->id);
+    require(expected == *copy, std::format("round trip of {}", tag));
+    return *actor;
+}
+
+Tag recorded_actor(const fs::path& path, unsigned x, unsigned z, std::string_view label) {
+    const auto column = column_fixture::read(path, "entities", x + 32 * z);
+    for (const auto& actor : column.find("Entities")->items())
+        if (const auto* tags = actor.find("Tags"); tags && std::ranges::contains(tags->items(), Tag::string(std::string(label))))
+            return circuit::protocol::nbt::canonical(actor);
+    throw std::runtime_error(std::format("no {} in {}", label, path.string()));
 }
 
 // Such a world goes on in the engine, survives a save and leaves again. What
@@ -141,6 +167,34 @@ CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
             strict.unsupported = anvil::Unsupported::reject;
             const auto back = anvil::import_world(target, bundle, strict);
             require(back.has_value(), back ? "" : std::format("{} {}: {}", world, when, back.error()));
+            if (when == "as imported") {
+                const auto& equipped = same_actor(now, back->state, "f_zequip");
+                const auto& gear = equipped.undead().loadout.get();
+                require(gear.drop_chances == std::array{.1f, 2.f, .085f, .3f, 1.f, 0.f} &&
+                        !gear.equipment[0].components.empty() && gear.equipment[3].empty(), "enchanted sword and empty leggings");
+                const auto& natural = same_actor(now, back->state, "n_zombie");
+                require(natural.undead().loadout.get().drop_chances[0] == .085f, "default on an empty hand");
+                const auto original = saved_world::directory(world);
+                require(recorded_actor(original, 2, 5, "n_zombie") == recorded_actor(target, 2, 5, "n_zombie"),
+                        "natural attributes and damage history");
+                if (bundle.protocol == 772)
+                    require(recorded_actor(original, 0, 3, "f_zequip") == recorded_actor(target, 0, 3, "f_zequip"),
+                            "all equipment and drop chances");
+                const auto& ordinary = same_actor(now, back->state, "d_zombie");
+                require(ordinary.undead().loadout.get().drop_chances[0] == (world == std::string_view("1.21.8") ? .085f : 0.f),
+                        "explicit zeros survive an upgrade");
+                const auto& affected = same_actor(now, back->state, "f_zeffect");
+                const auto& z = affected.zombie();
+                require(z.baby && z.can_break_doors && z.silent && z.invulnerable && z.glowing && z.no_gravity &&
+                        z.restored_hurt == 3 && !z.hurt_time && z.activity.arrow_fire == 55 && z.health == 20.f &&
+                        affected.gateway_wait == 33 && affected.air == 200 && affected.frozen_ticks == 20, "wounded baby zombie");
+                const auto& effects = affected.animal_effects();
+                require(effects.size() == 2 && effects[0].levels.size() == 2 && effects[0].levels[0].duration == 500 &&
+                        effects[0].levels[1].duration == 900 && effects[1].levels[0].duration == -1, "hidden and permanent effects");
+                for (const auto* part : {"DeathLootTable", "DeathLootTableSeed", "HasVisualFire", "minecraft:max_health",
+                                         "Health (44 limited to 20)", "minecraft:movement_speed", "minecraft:attack_damage"})
+                    require(column_fixture::names(read->report, "3.5 -60.0 49.5", part), part);
+            }
             // The official servers do not save lightning.
             for (const auto& level : now.levels)
                 require(std::cmp_equal(back->state.level(level.dimension).entities.size(),
@@ -217,6 +271,31 @@ std::string all(const anvil::ImportReport& report) {
 }
 void named(const anvil::ImportReport& report, std::string_view text) {
     require(all(report).contains(text), std::format("expected \"{}\" in:\n{}", text, all(report)));
+}
+
+CIRCUIT_TEST("undead attributes are substituted only on request and empty slots keep their chances") {
+    World w;
+    column_fixture::write(w.root, w.column());
+    const auto source = saved_world::directory("1.21.8");
+    auto zombie = recorded_actor(source, 0, 3, "f_zeffect");
+    zombie.set("Pos", at(1, 70, 1));
+    zombie.set("drop_chances", object({{"head", Tag::float_(0.f)}, {"legs", Tag::float_(.3f)}}));
+    w.entities({zombie});
+    auto strict = options();
+    strict.unsupported = anvil::Unsupported::reject;
+    const auto refused = anvil::import_world(w.root, w.bundle, strict);
+    require(!refused && refused.error().contains("zombie"), "strict import refuses the custom maximum");
+    const auto kept = w.read();
+    named(kept.report, "minecraft:max_health");
+    require(kept.report.entities == 1, all(kept.report));
+    const auto& gear = kept.state.overworld().entities.front().undead().loadout.get();
+    require(gear.drop_chances == std::array{.085f, .085f, .085f, .3f, .085f, 0.f}, "chances survive a retry");
+
+    auto pig = recorded_actor(source, 0, 2, "d_pig");
+    pig.set("Pos", at(1, 70, 1));
+    pig.set("drop_chances", object({{"legs", Tag::float_(.3f)}}));
+    w.entities({pig});
+    named(w.read().report, "minecraft:pig field drop_chances");
 }
 
 CIRCUIT_TEST("a cut off chunk record is named and the others are read") {

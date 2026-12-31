@@ -53,8 +53,9 @@ inline void write(const fs::path& world, const Tag& column) {
 }
 
 // Inspect the real export independently of the world importer.
-inline Tag read(const fs::path& world) {
-    std::ifstream file(world / "region/r.0.0.mca", std::ios::binary);
+inline Tag read(const fs::path& world, std::string_view folder = "region", unsigned slot = 0) {
+    std::ifstream file(world / folder / "r.0.0.mca", std::ios::binary);
+    file.seekg(4 * slot);
     const auto number = [&](int bytes) {
         std::uint32_t value{};
         while (bytes--) {
@@ -65,7 +66,7 @@ inline Tag read(const fs::path& world) {
         return value;
     };
     const auto offset = number(3);
-    require(offset >= 2 && number(1), "slot zero allocated");
+    require(offset >= 2 && number(1), "region slot allocated");
     file.seekg(static_cast<std::streamoff>(offset) * 4096);
     const auto length = number(4);
     require(length > 1 && length < 65536 && number(1) == 2, "small zlib column");

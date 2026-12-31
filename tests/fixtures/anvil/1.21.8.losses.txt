@@ -8,7 +8,13 @@ minecraft:overworld block 25 -60 13: block entity minecraft:trial_spawner (chunk
 minecraft:overworld chunk 2 0: scheduled tick of minecraft:creaking_heart x2
 minecraft:overworld at 7.5 -60.0 33.5, minecraft:area_effect_cloud: entity minecraft:area_effect_cloud
 minecraft:overworld at 1.5 -60.0 36.5, minecraft:creeper: entity minecraft:creeper
-minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: entity minecraft:zombie (unsupported undead attributes, equipment or damage history)
+minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie field HasVisualFire
+minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie field DeathLootTable
+minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie field DeathLootTableSeed
+minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie effect modifiers applied to minecraft:movement_speed
+minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie attribute minecraft:max_health
+minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie effect modifiers applied to minecraft:attack_damage
+minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie field Health (44 limited to 20)
 minecraft:overworld at 1.5 -60.0 52.5, minecraft:warden: entity minecraft:warden
 minecraft:overworld at 5.5 -60.0 52.5, minecraft:enderman: entity minecraft:enderman (unknown, missing or incompatible enderman fields)
 minecraft:overworld at 7.5 -60.0 52.5, minecraft:creeper: entity minecraft:creeper

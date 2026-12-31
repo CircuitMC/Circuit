@@ -4110,10 +4110,19 @@ private:
     static std::optional<Tag> without_idle_chances(const Tag& actor) {
         const auto* chances = child(actor, "drop_chances", TagType::compound);
         if (!chances) return {};
+        const auto id = text(actor, "id").value_or("");
+        if (undead::kind(id) || id == "minecraft:zombie_villager") return {};
         const auto* worn = child(actor, "equipment", TagType::compound);
         auto rest = Tag::compound();
-        for (std::size_t i = 0; i < chances->keys().size(); ++i)
-            if (worn && worn->find(chances->keys()[i])) rest.set(chances->keys()[i], chances->items()[i]);
+        // The upgrade writes zero for empty legacy slots. No other
+        // value or slot can be assumed to be an unused default.
+        constexpr std::string_view slots[]{"mainhand", "offhand", "feet", "legs", "chest", "head"};
+        for (std::size_t i = 0; i < chances->keys().size(); ++i) {
+            const auto& key = chances->keys()[i];
+            const auto& value = chances->items()[i];
+            if ((worn && worn->find(key)) || !std::ranges::contains(slots, key) || value != Tag::float_(0.f))
+                rest.set(key, value);
+        }
         if (rest.keys().size() == chances->keys().size() && !rest.keys().empty()) return {};
         auto out = Tag::compound();
         for (std::size_t i = 0; i < actor.keys().size(); ++i)
@@ -4219,6 +4228,18 @@ private:
                 return {};
             }
             record = *clean;
+        }
+        if (!strict && id == "minecraft:zombie") {
+            std::vector<std::string> fields;
+            auto fixed = undead::repair_zombie(record, bundle_.protocol, fields);
+            again.clear();
+            if (fixed && attempt(*fixed, again, ignored)) {
+                for (const auto& part : lost) unsupported(part);
+                for (const auto& field : fields) unsupported(id + " " + field);
+                commit(again);
+                unseat();
+                return {};
+            }
         }
         // Each try copies and reads the whole record. A mob of the releases
         // has fewer than 80 fields.

@@ -169,10 +169,10 @@ bool write(Tag& out, const Entity& e, const VersionBundle& bundle, DimensionId l
         auto item = stacks.save(stack);
         if (!item || stacks.load(*item) != stack) return {};
         return item;
-    });
+    }, true);
 }
 
-bool project(Tag& out, const Entity& e, const VersionBundle& bundle, const ItemWriter& save) {
+bool project(Tag& out, const Entity& e, const VersionBundle& bundle, const ItemWriter& save, bool region) {
     if (!save || !e.village_family() || !e.matches_kind() || !e.supports_village(bundle) ||
         !e.supports_zombie(bundle) || !std::in_range<std::int16_t>(e.air) ||
         !write_profile(out, e, save)) return false;
@@ -199,7 +199,7 @@ bool project(Tag& out, const Entity& e, const VersionBundle& bundle, const ItemW
         living_nbt::write_body(out, z, v, z.restored_hurt);
         out.set("CanPickUpLoot", Tag::boolean(z.can_pick_up_loot));
         write_entity_tags(out, e.projectile_tags());
-        if (!write_gear(out, z.loadout.get(), bundle.protocol, save)) return false;
+        if (!write_gear(out, z.loadout.get(), bundle.protocol, save, region)) return false;
     }
     out.set("attributes", attributes(e, bundle.protocol));
     return living_nbt::write_life(out, e);
