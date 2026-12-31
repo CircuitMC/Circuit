@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../rules/rule_stub.hpp"
 #include "../support/check.hpp"
+#include "saved_world.hpp"
 #include "../../src/gameplay/trader.hpp"
 #include "../../src/server/anvil_village.hpp"
 #include <circuit/auth/json.hpp>
@@ -12,6 +13,32 @@ namespace {
 using namespace circuit;
 using test::require;
 using protocol::nbt::Tag;
+
+CIRCUIT_TEST("a trader brought from 1.21.4 keeps six offers while a new 1.21.8 trader has nine") {
+    using protocol::nbt::canonical;
+    constexpr auto level = contracts::DimensionId::overworld;
+    for (std::string_view world : {"1.21.4", "1.21.8", "1.21.4-opened-by-1.21.8"}) {
+        const auto version = world == "1.21.4" ? "java-1.21.4" : "java-1.21.8";
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        const bool modern_stock = world == "1.21.8";
+        const auto slot = 2 * 32 + (modern_stock ? 2 : 1);
+        const auto column = test::column_fixture::read(test::saved_world::directory(world), "entities", slot);
+        const auto& actors = column.find("Entities")->items();
+        const auto trader = std::ranges::find_if(actors, [](const auto& actor) {
+            const auto* tags = actor.find("Tags");
+            return tags && std::ranges::contains(tags->items(), Tag::string("d_wandering_trader"));
+        });
+        require(trader != actors.end() && trader->find("Offers"), world);
+        auto body = server::anvil::read_entity(bundle, {}, level, *trader);
+        require(body.has_value(), body ? "" : body.error());
+        test::rules::RuleStub room(bundle);
+        gameplay::detail::trader::stock(room, *body);
+        require(body->resident().profile.offers.size() == (modern_stock ? 9 : 6), world);
+        const auto copy = server::anvil::write_entity(bundle, {}, level, {&*body});
+        require(copy && copy->find("Offers") && canonical(*copy->find("Offers")) == canonical(*trader->find("Offers")),
+                "loading the trader preserves prices, uses and order");
+    }
+}
 
 CIRCUIT_TEST("the saved wandering trader offers match the 1.21.4 catalogue including omitted defaults") {
     std::ifstream file(CIRCUIT_SOURCE_DIR "/tests/fixtures/probes/villages/offers-1.21.4.jsonl");
