@@ -714,27 +714,112 @@ bool text_flag(std::string_view key) {
     return key == "bold" || key == "italic" || key == "underlined" || key == "strikethrough" || key == "obfuscated";
 }
 
-std::optional<Tag> parse_text_769(const Json& text) {
+// Fields of 1.21.4 text saved in the official worlds. A JSON number in
+// these positions is an Int, a show_entity UUID is an IntArray. Never
+// infer tag types for an arbitrary item component inside a hover event.
+bool text_769(const Tag& text, unsigned depth = 0);
+
+bool event_769(const Tag& event, bool click, unsigned depth) {
+    const auto* action = event.find("action");
+    if (event.keys().size() != 2 || !action || action->type() != TagType::string) return false;
+    if (click) {
+        constexpr std::string_view actions[]{"open_url", "run_command", "suggest_command", "change_page", "copy_to_clipboard"};
+        const auto* value = event.find("value");
+        return value && value->type() == TagType::string && std::ranges::contains(actions, action->text());
+    }
+    const auto* contents = event.find("contents");
+    if (!contents) return false;
+    if (action->text() == "show_text") return text_769(*contents, depth + 2);
+    const auto* id = contents->find("id");
+    if (!id) return false;
+    const auto* tables = ContentTables::for_protocol(769);
+    if (action->text() == "show_entity") {
+        const auto* type = contents->find("type");
+        const auto* name = contents->find("name");
+        return contents->keys().size() == (name ? 3u : 2u) && type && tables->entity_type(type->text()) &&
+               id->type() == TagType::int_array && id->array().size() == 4 && (!name || text_769(*name, depth + 3));
+    }
+    if (action->text() != "show_item" || !tables->item_id(id->text()).value_or(0)) return false;
+    const auto* count = contents->find("count");
+    const auto* patch = contents->find("components");
+    if (contents->keys().size() != 1u + bool(count) + bool(patch) ||
+        (count && (count->type() != TagType::int_ || count->integer() < 1 || count->integer() > 99))) return false;
+    if (!patch) return true;
+    if (patch->type() != TagType::compound) return false;
+    for (const auto& key : patch->keys()) {
+        const auto& n = *patch->find(key);
+        if (n.type() != TagType::int_ || n.integer() < 0) return false;
+        if (key == "minecraft:max_stack_size") {
+            if (!n.integer() || n.integer() > 99) return false;
+        } else if (key == "minecraft:max_damage") {
+            if (!n.integer()) return false;
+        } else if (key != "minecraft:damage") return false;
+    }
+    return true;
+}
+
+bool text_769(const Tag& text, unsigned depth) {
+    if (depth > 32) return false;
+    if (text.type() == TagType::string) return true;
+    if (text.type() != TagType::compound ||
+        bool(text.find("text")) + bool(text.find("translate")) + bool(text.find("keybind")) != 1) return false;
+    if ((text.find("fallback") || text.find("with")) && !text.find("translate")) return false;
+    for (std::size_t i = 0; i < text.keys().size(); ++i) {
+        const auto& key = text.keys()[i];
+        const auto& value = text.items()[i];
+        if (text_string(key) && value.type() == TagType::string) continue;
+        if (text_flag(key) && value.type() == TagType::byte_ && (value.integer() == 0 || value.integer() == 1)) continue;
+        if (key == "shadow_color" && value.type() == TagType::int_) continue;
+        if (key == "clickEvent" || key == "hoverEvent") {
+            if (!event_769(value, key == "clickEvent", depth)) return false;
+        } else if ((key == "extra" || key == "with") && value.type() == TagType::list && !value.items().empty()) {
+            for (const auto& entry : value.items()) {
+                const auto& child = nbt::list_element(entry);
+                // The recorded mixed translation arguments wrap integers
+                // alongside strings. An all-numeric list has no such form.
+                if (key == "with" && value.element() == TagType::compound && child.type() == TagType::int_) continue;
+                if (!text_769(child, depth + 1)) return false;
+            }
+        } else return false;
+    }
+    return true;
+}
+
+std::optional<Tag> text_part_769(const Json& text, bool uuid = false) {
     if (text.kind() == Json::Kind::string) return Tag::string(text.as_string());
-    if (text.kind() != Json::Kind::object ||
-        bool(text.string("text")) + bool(text.string("translate")) + bool(text.string("keybind")) != 1)
-        return std::nullopt;
+    if (text.kind() == Json::Kind::boolean) return Tag::boolean(text.as_bool());
+    if (text.kind() == Json::Kind::number) {
+        const auto n = text.as_number();
+        if (n < INT32_MIN || n > INT32_MAX || std::trunc(n) != n) return {};
+        return Tag::int_(static_cast<std::int32_t>(n));
+    }
+    if (text.kind() == Json::Kind::array) {
+        std::vector<Tag> parts;
+        std::vector<std::int32_t> words;
+        for (const auto& part : text.items()) {
+            auto child = text_part_769(part);
+            if (!child) return {};
+            if (!uuid) parts.push_back(std::move(*child));
+            else if (child->type() == TagType::int_) words.push_back(static_cast<std::int32_t>(child->integer()));
+            else return {};
+        }
+        return uuid ? Tag::int_array(std::move(words)) : nbt::list_elements(std::move(parts));
+    }
+    if (text.kind() != Json::Kind::object || text.members().size() > 20) return {};
     auto out = Tag::compound();
     for (const auto& [key, value] : text.members()) {
-        if (out.find(key) || ((key == "fallback" || key == "with") && !text.string("translate"))) return std::nullopt;
-        if (text_string(key) && value.kind() == Json::Kind::string) out.set(key, Tag::string(value.as_string()));
-        else if (text_flag(key) && value.kind() == Json::Kind::boolean) out.set(key, Tag::boolean(value.as_bool()));
-        else if ((key == "extra" || key == "with") && value.kind() == Json::Kind::array && !value.items().empty()) {
-            std::vector<Tag> parts;
-            for (const auto& part : value.items()) {
-                auto child = parse_text_769(part);
-                if (!child) return std::nullopt;
-                parts.push_back(std::move(*child));
-            }
-            out.set(key, nbt::list_elements(std::move(parts)));
-        } else return std::nullopt;
+        if (key.empty() || out.find(key)) return {};
+        auto child = text_part_769(value, key == "id");
+        if (!child) return {};
+        out.set(key, std::move(*child));
     }
     return out;
+}
+
+std::optional<Tag> parse_text_769(const Json& text) {
+    auto result = text_part_769(text);
+    if (!result || !text_769(*result)) return {};
+    return result;
 }
 
 void quote_text(std::string& out, std::string_view text) {
@@ -747,35 +832,35 @@ void quote_text(std::string& out, std::string_view text) {
     out += '"';
 }
 
-bool append_text_769(std::string& out, const Tag& text, int depth = 0) {
-    if (depth > 32) return false;
-    if (text.type() == TagType::string) {
-        quote_text(out, text.text());
-        return true;
-    }
-    if (text.type() != TagType::compound ||
-        bool(text.find("text")) + bool(text.find("translate")) + bool(text.find("keybind")) != 1) return false;
-    if ((text.find("fallback") || text.find("with")) && !text.find("translate")) return false;
-    out += '{';
-    for (std::size_t i = 0; i < text.keys().size(); ++i) {
-        const auto& key = text.keys()[i];
-        const auto& value = text.items()[i];
-        if (i) out += ',';
-        quote_text(out, key);
-        out += ':';
-        if (text_string(key) && value.type() == TagType::string) quote_text(out, value.text());
-        else if (text_flag(key) && value.type() == TagType::byte_ && (value.integer() == 0 || value.integer() == 1))
-            out += value.integer() ? "true" : "false";
-        else if ((key == "extra" || key == "with") && value.type() == TagType::list && !value.items().empty()) {
-            out += '[';
-            for (std::size_t j = 0; j < value.items().size(); ++j) {
-                if (j) out += ',';
-                if (!append_text_769(out, nbt::list_element(value.items()[j]), depth + 1)) return false;
+void append_part_769(std::string& out, const Tag& value) {
+    if (value.type() == TagType::string) quote_text(out, value.text());
+    else if (value.type() == TagType::byte_) out += value.integer() ? "true" : "false";
+    else if (value.type() == TagType::int_) out += std::to_string(value.integer());
+    else if (value.type() == TagType::int_array) {
+        out += '[';
+        for (std::size_t i = 0; i < value.array().size(); ++i) {
+            if (i) out += ',';
+            out += std::to_string(value.array()[i]);
+        }
+        out += ']';
+    } else {
+        const bool list = value.type() == TagType::list;
+        out += list ? '[' : '{';
+        for (std::size_t i = 0; i < value.items().size(); ++i) {
+            if (i) out += ',';
+            if (!list) {
+                quote_text(out, value.keys()[i]);
+                out += ':';
             }
-            out += ']';
-        } else return false;
+            append_part_769(out, list ? nbt::list_element(value.items()[i]) : value.items()[i]);
+        }
+        out += list ? ']' : '}';
     }
-    out += '}';
+}
+
+bool append_text_769(std::string& out, const Tag& text) {
+    if (!text_769(text)) return false;
+    append_part_769(out, text);
     return true;
 }
 

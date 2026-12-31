@@ -120,6 +120,23 @@ Tag recorded_actor(const fs::path& path, unsigned x, unsigned z, std::string_vie
     throw std::runtime_error(std::format("no {} in {}", label, path.string()));
 }
 
+const circuit::gameplay::BlockEntity& same_block(const circuit::gameplay::WorldDump& before,
+                                               const circuit::gameplay::WorldDump& after, int x, int z) {
+    const auto at = [&](const auto& state) -> const circuit::gameplay::BlockEntity& {
+        const auto& records = state.overworld().block_entities;
+        const auto found = std::ranges::find_if(records, [&](const auto& entry) {
+            return entry.first == circuit::contracts::BlockPos{x, -60, z};
+        });
+        require(found != records.end(), std::format("block entity at {} -60 {}", x, z));
+        return found->second;
+    };
+    const auto& record = at(before);
+    auto copy = at(after);
+    copy.order = record.order; // assigned by the importer
+    require(record == copy, std::format("round trip of block entity at {} -60 {}", x, z));
+    return record;
+}
+
 // Such a world goes on in the engine, survives a save and leaves again. What
 // an import kept is then all of Circuit's own.
 CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
@@ -172,6 +189,20 @@ CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
                 const auto& gear = equipped.undead().loadout.get();
                 require(gear.drop_chances == std::array{.1f, 2.f, .085f, .3f, 1.f, 0.f} &&
                         !gear.equipment[0].components.empty() && gear.equipment[3].empty(), "enchanted sword and empty leggings");
+                require(!equipped.animal_name().empty() && equipped.animal_name_visible(), "clickable zombie name");
+                if (bundle.protocol == 769) {
+                    const auto& chest = same_block(now, back->state, 1, 28);
+                    for (unsigned i = 4; i <= 17; ++i)
+                        require(chest.slots.at(i).components.added().size() == 2, "both the name and the lore");
+                    const auto& books = same_block(now, back->state, 3, 28);
+                    require(!books.slots.at(16).components.empty() && !books.slots.at(19).components.empty(), "book and nested stack");
+                    same_block(now, back->state, 3, 13);
+                    same_block(now, back->state, 5, 28);
+                    for (const auto& [x, z] : {std::pair{13, 13}, {23, 4}})
+                        require(!same_block(now, back->state, x, z).components.empty(), "container name");
+                    const auto& drop = same_actor(now, back->state, "f_item1");
+                    require(!drop.item().stack.components.empty(), "dropped stack name");
+                }
                 const auto& natural = same_actor(now, back->state, "n_zombie");
                 require(natural.undead().loadout.get().drop_chances[0] == .085f, "default on an empty hand");
                 const auto original = saved_world::directory(world);

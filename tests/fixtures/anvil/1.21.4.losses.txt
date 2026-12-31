@@ -2,42 +2,13 @@ level.dat: text style (boss bar kept as the plain text "Bar")
 data/scoreboard.dat: text style (kept as the plain text "N")
 minecraft:overworld block 3 -60 4, "u": sealed block entity minecraft:barrel with CustomName
 minecraft:overworld block 5 -60 4, "x": block entity minecraft:beacon with lock
-minecraft:overworld block 3 -60 13, minecraft:written_book: item component minecraft:written_book_content
 minecraft:overworld block 5 -60 13: block entity minecraft:mob_spawner (chunk 0 0: unsupported, incomplete or invalid configured spawner)
-minecraft:overworld block 13 -60 13, "r": block entity minecraft:shulker_box with item component minecraft:custom_name with an invalid value
-minecraft:overworld block 1 -60 28, minecraft:stone "S": item component minecraft:lore
-minecraft:overworld block 1 -60 28, minecraft:stone "S": item component minecraft:custom_name
-minecraft:overworld block 1 -60 28, minecraft:stone "u": item component minecraft:lore
-minecraft:overworld block 1 -60 28, minecraft:stone "u": item component minecraft:custom_name
-minecraft:overworld block 1 -60 28, minecraft:stone "r": item component minecraft:lore
-minecraft:overworld block 1 -60 28, minecraft:stone "r": item component minecraft:custom_name
-minecraft:overworld block 1 -60 28, minecraft:stone "s": item component minecraft:lore
-minecraft:overworld block 1 -60 28, minecraft:stone "s": item component minecraft:custom_name
-minecraft:overworld block 1 -60 28, minecraft:stone "p": item component minecraft:lore
-minecraft:overworld block 1 -60 28, minecraft:stone "p": item component minecraft:custom_name
-minecraft:overworld block 1 -60 28, minecraft:stone "c": item component minecraft:lore
-minecraft:overworld block 1 -60 28, minecraft:stone "c": item component minecraft:custom_name
-minecraft:overworld block 1 -60 28, minecraft:stone "h": item component minecraft:lore
-minecraft:overworld block 1 -60 28, minecraft:stone "h": item component minecraft:custom_name
-minecraft:overworld block 1 -60 28, minecraft:stone "i": item component minecraft:lore
-minecraft:overworld block 1 -60 28, minecraft:stone "i": item component minecraft:custom_name
-minecraft:overworld block 1 -60 28, minecraft:stone "i": item component minecraft:lore
-minecraft:overworld block 1 -60 28, minecraft:stone "i": item component minecraft:custom_name
-minecraft:overworld block 1 -60 28, minecraft:stone "e": item component minecraft:lore
-minecraft:overworld block 1 -60 28, minecraft:stone "e": item component minecraft:custom_name
-minecraft:overworld block 1 -60 28, minecraft:stone "commands.give.success.single": item component minecraft:lore
-minecraft:overworld block 1 -60 28, minecraft:stone "commands.give.success.single": item component minecraft:custom_name
-minecraft:overworld block 3 -60 28, minecraft:written_book: item component minecraft:written_book_content
-minecraft:overworld block 3 -60 28, minecraft:shulker_box: item component minecraft:custom_name
-minecraft:overworld block 5 -60 28, minecraft:stick: item component minecraft:item_name
 minecraft:overworld block 5 -60 28, minecraft:white_banner: item component minecraft:banner_patterns
 minecraft:overworld block 23 -60 4, "h": block entity minecraft:chest with lock
-minecraft:overworld block 23 -60 4, "h": block entity minecraft:chest with item component minecraft:custom_name with an invalid value
 minecraft:overworld block 25 -60 13: block entity minecraft:trial_spawner (chunk 1 0: invalid trial device)
 minecraft:overworld at 7.5 -60.0 33.5, minecraft:area_effect_cloud: entity minecraft:area_effect_cloud
 minecraft:overworld at 1.5 -60.0 36.5, minecraft:creeper: entity minecraft:creeper
 minecraft:overworld at 15.5 -60.0 39.5, minecraft:iron_golem: entity minecraft:iron_golem
-minecraft:overworld at 1.5 -60.0 49.5, minecraft:zombie "u": minecraft:zombie field CustomName
 minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie field HasVisualFire
 minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie field DeathLootTable
 minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie field DeathLootTableSeed
@@ -55,7 +26,6 @@ minecraft:overworld at 19.5 -60.0 36.5, minecraft:end_crystal: entity minecraft:
 minecraft:overworld at 25.5 -60.0 36.5, minecraft:enderman: entity minecraft:enderman (unknown, missing or incompatible enderman fields)
 minecraft:overworld at 31.5 -60.0 45.5, minecraft:warden: entity minecraft:warden
 minecraft:overworld at 31.5 -60.0 49.5, minecraft:rabbit "entity.minecraft.killer_bunny": entity minecraft:rabbit (unsupported equipment, attributes or memories)
-minecraft:overworld at 19.5 -60.0 52.5, minecraft:item owner 00000001-0000-0002-0000-000300000004: item component minecraft:custom_name
 minecraft:overworld at 25.5 -60.0 52.5, minecraft:tnt: primed TNT shown as minecraft:stone
 minecraft:overworld at 27.5 -60.0 52.5, minecraft:arrow owner 00000001-0000-0002-0000-000300000004: owned or customized arrow
 minecraft:overworld at 17.5 -60.0 55.5, minecraft:iron_golem: entity minecraft:iron_golem
