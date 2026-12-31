@@ -332,4 +332,21 @@ CIRCUIT_TEST("program commands modify storage from entity UUID arrays without wi
         m.kept("copied UUID arrays");
     }
 }
+
+CIRCUIT_TEST("program commands read machine fields from the physical block entity") {
+    Pack pack;
+    pack.add("read", "execute store result score value out run data get block 9 65 8 BrewTime");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        m.step({m.run("setblock 9 65 8 brewing_stand")});
+        require(result(m.step({m.run("function p:read")})) == 0, "a new brewing stand is idle");
+        for (const auto& [block, field] : {std::pair{"smoker", "cooking_time_spent"}, {"blast_furnace", "lit_total_time"},
+                                           {"furnace", "RecipesUsed"}, {"crafter", "disabled_slots"}}) {
+            m.step({m.run(std::format("setblock 9 65 8 {}", block))});
+            require(impulse(m, std::format("data get block 9 65 8 {}", field)).success, field);
+            m.step({place(cell, blocks::air())});
+        }
+    }
+}
 } // namespace
