@@ -159,9 +159,10 @@ public:
     // After that transition the manifest requires version 19. Each
     // segment binds its world, generation, base tick and prior logged
     // admission. Zero denotes an unknown predecessor at activation.
-    // `sync_interval`, when not zero, states that the writer of the log
-    // synced every tick divisible by it. Lost sectors before such a tick are
-    // then recognized as corruption if a later record exists.
+    // `sync_interval`, when not zero, states that the writer of the log had
+    // synced tick t - sync_interval before it wrote the record of tick t.
+    // Lost sectors are then recognized as corruption if a record further
+    // behind them exists.
     // `refused`, when not empty, says why the engine did not accept the
     // state of the current checkpoint. It then counts as unreadable.
     std::expected<std::optional<Recovery>, std::string> recover(const TerrainLoader& terrain = {},

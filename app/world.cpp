@@ -1543,7 +1543,7 @@ void World::start() {
         handover->wanted = false;
     }
     save(ticket_);
-    if (directory_) writer_ = std::make_unique<storage::LiveWriter>(*directory_);
+    if (directory_) writer_ = std::make_unique<storage::LiveWriter>(*directory_, config_.sync);
 }
 
 storage::LiveWriter::Snapshot World::snapshot() const {
@@ -1569,10 +1569,12 @@ bool World::poll_save() {
 
 void World::finish_save() {
     if (!writer_ || !writer_->busy()) return;
-    std::cerr << "Waiting for world save at tick " << saving_tick_ << '\n';
-    auto result = writer_->poll(std::chrono::seconds(60));
-    if (!result) throw std::runtime_error("timed out waiting for the world save");
-    saved(std::move(*result));
+    // A slow disk is no failure. Only a server that ends has a deadline, and
+    // the serving loop holds it.
+    for (;;) {
+        std::cerr << "Waiting for world save at tick " << saving_tick_ << '\n';
+        if (auto result = writer_->poll(std::chrono::seconds(60))) return saved(std::move(*result));
+    }
 }
 
 void World::select_forced(ForcedSaves selection, std::span<const gameplay::Ticket> tickets) {
@@ -1606,6 +1608,8 @@ void World::request_save(std::uint64_t next_ticket, ForcedSaves selection) {
         require(writer_->start(snapshot(), column_template()));
     } catch (const std::bad_alloc&) {
         throw std::runtime_error("world save failed: out of memory taking the snapshot");
+    } catch (const std::system_error& error) {
+        throw std::runtime_error(std::format("world save failed: cannot start its thread: {}", error.what()));
     }
     changed_columns_ = false;
 }
@@ -1618,6 +1622,9 @@ storage::Status World::reload(const server::PackList& selection, std::uint64_t n
         return std::unexpected("This world requires its original data packs.");
     auto packs = server::select_packs(launch_.packs, selection);
     if (!packs) return std::unexpected(packs.error());
+    // A running save holds the old data. Its check must not meet the new one,
+    // and the pack list may only change beside a finished generation.
+    finish_save();
     auto settings = launch_;
     settings.packs = *packs;
     auto next = server::reload_data(bundle_, *packs, *data_);
@@ -1711,6 +1718,7 @@ void World::save(std::uint64_t next_ticket, SavePoint point, ForcedSaves selecti
         request_save(next_ticket, selection);
         return finish_save();
     }
+    if (writer_) require(writer_->settle_log());
     update_metadata(next_ticket);
     auto state = engine_->dump();
     bool replaced = false;
@@ -1859,9 +1867,16 @@ bool World::can_tick_frozen_players() const {
            frozen_batch() != FrozenBatch::defer;
 }
 
+// The first group of a world publishes a checkpoint with the new log format.
+// It would have to sit out a running save on the simulation thread, so it
+// stays in the queue instead.
+bool World::activation_waits() {
+    return writer_ && !writer_->framed() && !poll_save();
+}
+
 std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_ticket) {
     if (prepared_ || stopped_) throw std::logic_error("world is not running");
-    if (!config_.player_rules || deferred_ || !commands_.size() || (committed_ && !baseline_)) return {};
+    if (!config_.player_rules || deferred_ || !commands_.size() || (committed_ && !baseline_) || activation_waits()) return {};
 
     const auto batch = frozen_batch();
     deferred_ = batch == FrozenBatch::defer;
@@ -1878,7 +1893,7 @@ std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_tic
 std::optional<World::AppliedCommands> World::apply_teleports(std::uint64_t next_ticket, bool operator_commands) {
     if (prepared_ || stopped_) throw std::logic_error("world is not running");
     if (!config_.player_rules || (!config_.allow_local_commands && !operator_commands) ||
-        deferred_ || has_open_tick() ||
+        deferred_ || has_open_tick() || activation_waits() ||
         !staged_.empty() || !commands_.size() || commands_.size() > command_capacity / 2) return {};
     // Inspect in place. A group that has to wait must remain cancellable
     // and keep its original admissions and capacity.
@@ -2008,7 +2023,7 @@ void World::advance() {
     if (directory_) {
         // Recovery must be able to store the next admission in signed metadata.
         if (commands_.next_admission() > INT64_MAX) throw std::overflow_error("admission exhausted");
-        require(writer_->append(input, has_open_tick() || input.tick % config_.sync == 0));
+        require(writer_->append(input, has_open_tick()));
     }
     execute([&] { engine_->advance(input.commands); });
     keep_templates(engine_->block_effects().structures);

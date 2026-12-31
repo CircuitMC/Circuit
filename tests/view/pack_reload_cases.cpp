@@ -86,8 +86,15 @@ CIRCUIT_TEST("pack reload checkpoints the selection, preserves schedules and rep
             files.write("base/data/t/tags/block/ignored.json", "{");
             require(!world.reload(base, world.next_ticket(), [](auto) -> storage::Status { return std::unexpected("cannot present"); })
                     && world.loaded_data() == old && world.engine().dump() == before, "client preflight also precedes commit");
-            const auto ok = reload();
+            // A save that still runs belongs to the old data in every part.
+            world.request_save(world.next_ticket(), {true, true, true});
+            const auto ok = world.reload(base, world.next_ticket(), [&](auto) -> storage::Status {
+                require(world.poll_save(), "no save runs while the data changes");
+                return {};
+            });
             require(ok.has_value(), ok ? "" : ok.error());
+            for (const auto& file : fs::directory_iterator(config.world))
+                require(!file.path().filename().string().starts_with("unreadable-"), "every generation met its own data");
             fingerprint = world.loaded_data()->fingerprint();
             require(!world.loaded_data()->packs->tag("block", "t:ignored") && !world.loaded_data()->packs->notes().empty(),
                     "malformed fixed tags are skipped with a note");

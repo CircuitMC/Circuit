@@ -30,7 +30,7 @@ struct Gate {
     void wait() { require(entered.try_acquire_for(15s), "reached the injection point"); }
 };
 
-// The owner uses the in-memory disk only while the publisher is parked.
+// The simulation uses the in-memory disk only while the publisher is parked.
 // The last pause is exactly between manifest rename and directory sync.
 struct Disk : MemoryFilesystem {
     Gate copying, switching;
@@ -47,7 +47,6 @@ struct Disk : MemoryFilesystem {
         return MemoryFilesystem::sync_directory(dir);
     }
     Status append(const Path& p, std::span<const std::byte> data, bool sync) override {
-        require(std::this_thread::get_id() != owner, "the simulation thread never appends or syncs");
         if (sync) ++syncs;
         if (pause && p == successor) {
             pause = false;
