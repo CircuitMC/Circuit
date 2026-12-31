@@ -232,6 +232,9 @@ std::optional<Template> collect(RuleContext& ctx, BlockPos low, BlockPos size, b
                 const bool whole = raw && registry::collision(*raw) == registry::Collision::full;
                 groups[holds ? 2u : whole ? 0u : 1u].emplace_back(BlockPos{x, y, z}, state);
             }
+    // Stop as soon as the saved contents alone cannot fit. valid() also
+    // accounts for the cells, the palette and the entity records below.
+    auto remaining = Template::max_bytes;
     auto& palette = out.palettes.emplace_back();
     for (std::size_t g = 0; g < 3; ++g)
         for (const auto& [at, state] : groups[g]) {
@@ -243,6 +246,8 @@ std::optional<Template> collect(RuleContext& ctx, BlockPos low, BlockPos size, b
                 const auto* live = ctx.peek_block_entity({low.x + at.x, low.y + at.y, low.z + at.z});
                 auto blob = host->save(state, live ? *live : plain);
                 if (!blob.empty()) {
+                    if (blob.bytes().size() > remaining) return {};
+                    remaining -= blob.bytes().size();
                     out.data.push_back(std::move(blob));
                     c.data = static_cast<std::uint32_t>(out.data.size());
                 }
@@ -257,7 +262,8 @@ std::optional<Template> collect(RuleContext& ctx, BlockPos low, BlockPos size, b
             const std::array<const Entity*, 1> group{e};
             auto blob = host->save(ctx.dimension(), group);
             if (blob.empty()) continue;
-            if (out.actors.size() >= Template::max_actors) return {};
+            if (out.actors.size() >= Template::max_actors || blob.bytes().size() > remaining) return {};
+            remaining -= blob.bytes().size();
             const auto home = e->kind == EntityKind::item_frame || e->kind == EntityKind::painting ? e->wall().object.cell : contracts::block_of(e->position);
             out.actors.push_back({{e->position.x - low.x, e->position.y - low.y, e->position.z - low.z},
                                   {home.x - low.x, home.y - low.y, home.z - low.z}, std::move(blob)});

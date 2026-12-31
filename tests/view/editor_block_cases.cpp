@@ -155,10 +155,11 @@ CIRCUIT_TEST("a structure save refuses an extra entity instead of truncating the
     struct Room final : circuit::test::rules::RuleStub, TemplateHost {
         using RuleStub::RuleStub;
         Entity item;
+        BlockEntity chest{.kind = BlockType::chest, .slots = {}};
         std::size_t count{ed::Template::max_actors + 1};
         Blob saved{std::vector<std::byte>{std::byte{1}}};
-        BlockState load_block(BlockPos) override { return blocks::air(); }
-        const BlockEntity* peek_block_entity(BlockPos) override { return nullptr; }
+        BlockState load_block(BlockPos) override { return blocks::chest(); }
+        const BlockEntity* peek_block_entity(BlockPos) override { return &chest; }
         std::vector<EntityId> entities_in_cells(BlockPos, BlockPos) override {
             std::vector<EntityId> ids;
             for (std::size_t i = 1; i <= count; ++i) ids.push_back({i});
@@ -171,7 +172,7 @@ CIRCUIT_TEST("a structure save refuses an extra entity instead of truncating the
         }
         ed::TemplateHandle find(std::string_view) const override { unused(); }
         std::optional<BlockEntity> contents(BlockState, const Blob&) const override { unused(); }
-        Blob save(BlockState, const BlockEntity&) const override { unused(); }
+        Blob save(BlockState, const BlockEntity&) const override { return saved; }
         std::optional<Entity> actor(DimensionId, const ed::Template::Actor&, const TemplatePose&, Tick) const override { unused(); }
     };
     for (const auto id : versions) {
@@ -180,6 +181,14 @@ CIRCUIT_TEST("a structure save refuses an extra entity instead of truncating the
         require(full && full->actors.size() == ed::Template::max_actors, "an unsupported entity takes no space");
         ++room.count;
         require(!editor_cell::collect(room, {}, {1, 1, 1}, true), "the whole save fails");
+
+        room.saved = Blob(std::vector<std::byte>(ed::Template::max_bytes / 32));
+        room.count = 24;
+        require(!editor_cell::collect(room, {}, {16, 1, 1}, true) && room.item.id.value < room.count,
+                "blocks and entities share one budget and collection stops when it runs out");
+        room.item.id = {};
+        require(!editor_cell::collect(room, {}, {34, 1, 1}, true) && !room.item.id.value,
+                "no entity is saved when the blocks alone are too large");
     }
 }
 
