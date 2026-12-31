@@ -50,7 +50,7 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out, co
     const TraceRecord* source{};
     const TraceRecord* pearl{};
     const bool projectiles = bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current;
-    bool melee{}, splash{}, rocket{};
+    bool melee{}, magic_source{}, rocket{};
     std::size_t next{};
     for (const auto& e : trace) try {
         ++next;
@@ -59,9 +59,10 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out, co
             continue;
         // A frozen player turn has no client action or motion report to retire.
         if (frozen && (e.kind == command_applied || e.kind == command_rejected)) continue;
-        const bool indirect = splash;
-        splash = e.kind == player_splash_source || e.kind == witch_splash_source ||
-                 e.kind == fang_strike || e.kind == fang_hurt;
+        const bool indirect = magic_source;
+        // A skull without a living shooter also delivers magic through direct_hit().
+        magic_source = e.kind == player_splash_source || e.kind == witch_splash_source ||
+                       e.kind == fang_strike || e.kind == fang_hurt || (e.kind == skull_source && !e.a);
         const bool blast = rocket;
         rocket = e.kind == firework_damage_source;
         if (projectiles && e.kind == dispensed_equipment) {
