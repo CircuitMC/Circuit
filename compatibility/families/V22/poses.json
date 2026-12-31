@@ -5,11 +5,17 @@
     "PL2"
   ],
   "impl": "partial",
-  "evidence": "none",
-  "note": "Player presentation and movement account for posture and gliding.",
+  "evidence": "compared",
+  "cases": [
+    "client/drown"
+  ],
+  "note": "On both versions the external client/drown comparison covers a forced crawl under stone, including the flags and pose seen by a second player. It does not establish active swimming, climbing, gliding or sleep.",
   "sources": [
     "src/view/avatar_publish.cpp",
+    "src/gameplay/player.cpp",
+    "src/gameplay/player_spawn.cpp",
     "src/gameplay/glide.cpp",
+    "tests/view/avatar_cases.cpp",
     "tests/view/glide_cases.cpp"
   ]
 }
