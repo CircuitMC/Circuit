@@ -168,7 +168,8 @@ class Coverage(unittest.TestCase):
             for evidence, key in (("compared", "compared"), ("external", "external"), ("mismatch", "known_difference")):
                 self.assertGreater(counts[key], 0)
                 self.assertEqual(sum(r["evidence"] == evidence for r in rows.values()), counts[key])
-            for name in ("V26.navigation", "V28.poi", "V28.villagers", "V25.loot", "V13.trees",
+            self.assertEqual(rows["V28.poi"]["evidence"], "compared")
+            for name in ("V26.navigation", "V28.villagers", "V25.loot", "V13.trees",
                          "V31.grammar", "command/minecraft:loot", "command/minecraft:summon"):
                 self.assertEqual(rows[name]["evidence"], "mismatch", name)
             self.assertEqual(rows["V28.trading"]["evidence"], "compared")
@@ -180,7 +181,7 @@ class Coverage(unittest.TestCase):
             self.assertEqual(observed["entity_names"], summary["totals"]["entity"]["with_code"])
             for group in ("navigation", "commands"):
                 self.assertEqual(observed[group]["different"], INPUTS["differences"][b][group]["count"])
-            self.assertEqual(observed["village_differences"], INPUTS["differences"][b]["villages"]["count"])
+            self.assertEqual(observed["village_differences"], INPUTS["differences"][b].get("villages", {"count": 0})["count"])
             self.assertEqual(observed["block_drops"]["reachable"], INPUTS["differences"][b]["random_drops"]["count"])
 
     def test_profile_order_and_status_per_version(self):
@@ -287,13 +288,15 @@ class LedgerValidation(Mutations):
                           "declarations", "suggestions", "admission"):
                 with self.subTest(bundle=bundle, group=group):
                     def close(i):
-                        i["recordings"][bundle]["gaps"][group].pop()
+                        gaps = i["recordings"][bundle]["gaps"][group]
+                        # A group without a gap must not gain one unseen either.
+                        gaps.pop() if gaps else gaps.append("a new difference")
                     self.assert_rejected(close, f"{bundle}/{group}: known differences changed")
 
     def test_swapping_two_gaps_is_not_invisible(self):
         def replace(i):
-            i["recordings"]["java-1.21.8"]["gaps"]["villages"][0] = "a different observation"
-        self.assert_rejected(replace, "java-1.21.8/villages: known differences changed")
+            i["recordings"]["java-1.21.8"]["gaps"]["navigation"][0] = "a different observation"
+        self.assert_rejected(replace, "java-1.21.8/navigation: known differences changed")
 
     def test_command_markers_have_distinct_meanings(self):
         for rows in INPUTS["recordings"].values():
@@ -378,7 +381,7 @@ class LedgerValidation(Mutations):
         self.assert_rejected(lambda i: self.mechanic(i, "V28", "poi").update(impl="not_applicable"), "needs a reason")
 
     def test_compared_evidence_needs_a_case(self):
-        self.assert_rejected(lambda i: self.mechanic(i, "V28", "poi").update(impl="partial", evidence="compared"), "needs a case")
+        self.assert_rejected(lambda i: self.mechanic(i, "V28", "poi").update(impl="partial", evidence="compared", cases=[]), "needs a case")
 
     def test_compared_evidence_needs_a_passing_case(self):
         def failing_observation(i):
