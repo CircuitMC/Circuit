@@ -5,10 +5,13 @@
     "WG7"
   ],
   "impl": "partial",
-  "evidence": "none",
+  "evidence": "compared",
   "note": "Surface conditions choose materials by column and depth.",
   "sources": [
     "src/server/surface_column.cpp",
     "tests/view/surface_column_cases.cpp"
+  ],
+  "cases": [
+    "terrain/frozen_columns"
   ]
 }

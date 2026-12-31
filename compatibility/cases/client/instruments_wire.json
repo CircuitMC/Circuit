@@ -1,0 +1,13 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/instrument_wire_cases.cpp",
+  "checks": [
+    "spyglass and goat horn sounds match both recorded packet formats"
+  ],
+  "status": "passing",
+  "description": "Spyglass and goat horn sound packets on both protocols."
+}

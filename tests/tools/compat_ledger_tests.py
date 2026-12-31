@@ -401,6 +401,12 @@ class LedgerValidation(Mutations):
         self.assert_rejected(lambda i: self.mechanic(i, "V08", "noise_terrain")["sources"].append(
             "src/removed.cpp"), "V08.noise_terrain: missing source")
 
+    def test_missing_comparison_in_an_existing_file(self):
+        def remove(i):
+            case = next(c for c in i["cases"]["cases"] if c["id"] == "terrain/frozen_columns")
+            case["checks"][0] = "a check that no longer runs"
+        self.assert_rejected(remove, "terrain/frozen_columns: missing named comparison")
+
     def test_unknown_states(self):
         self.assert_rejected(lambda i: self.mechanic(i, "V17", "tnt_block").update(impl="done"), "implementation state")
 

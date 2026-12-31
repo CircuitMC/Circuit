@@ -7,11 +7,14 @@
     "BL7"
   ],
   "impl": "partial",
-  "evidence": "none",
+  "evidence": "compared",
   "note": "Tools participate in mining, harvesting and wear.",
   "sources": [
     "src/gameplay/block_tools.cpp",
     "src/gameplay/item_damage.cpp",
     "tests/sim/player_tool_cases.cpp"
+  ],
+  "cases": [
+    "client/tools_wire"
   ]
 }

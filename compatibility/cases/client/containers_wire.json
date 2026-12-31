@@ -1,0 +1,13 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/container_use_cases.cpp",
+  "checks": [
+    "source and hive sound holders, categories and positions match both official sessions"
+  ],
+  "status": "passing",
+  "description": "Recorded source and hive sounds, including category and coordinates."
+}

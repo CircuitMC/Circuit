@@ -1,0 +1,14 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/builtin_noise_cases.cpp",
+  "checks": [
+    "built-in noise settings reproduce fixed plains with aquifers, surface layers and veins",
+    "built-in noise settings reproduce Nether surfaces, biome boundaries and End islands in both releases"
+  ],
+  "status": "passing",
+  "description": "Block and biome digests from frozen worlds for selected seeds and columns. The fixed plains settings test aquifers, surfaces and veins without carvers or decoration. The Nether and End samples use the test preset."
+}

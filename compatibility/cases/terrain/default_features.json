@@ -1,0 +1,14 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/stock_world_cases.cpp",
+  "checks": [
+    "the default preset of 1.21.4 places the recorded features",
+    "the default preset of 1.21.8 places the recorded features"
+  ],
+  "status": "passing",
+  "description": "The normal preset with seed 20261223. The tests check swamp tree layers, dripstone formations and Nether ore positions. They require the matching server data and biome reports."
+}

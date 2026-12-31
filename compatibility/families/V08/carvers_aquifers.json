@@ -6,10 +6,13 @@
     "WG7"
   ],
   "impl": "partial",
-  "evidence": "none",
+  "evidence": "compared",
   "note": "Cave paths and underground fluid decisions run during terrain generation.",
   "sources": [
     "src/server/carver_paths.cpp",
     "src/server/aquifer.cpp"
+  ],
+  "cases": [
+    "terrain/frozen_columns"
   ]
 }

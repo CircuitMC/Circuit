@@ -6,11 +6,14 @@
     "EF3"
   ],
   "impl": "partial",
-  "evidence": "none",
+  "evidence": "compared",
   "note": "Entity payloads and typed data include variants, custom names and equipment. Fields vary by species.",
   "sources": [
     "src/gameplay/entity_payloads.cpp",
     "src/server/entity_data.cpp",
     "tests/view/living_data_cases.cpp"
+  ],
+  "cases": [
+    "behavior/living_fields"
   ]
 }

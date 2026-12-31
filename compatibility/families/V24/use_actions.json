@@ -10,7 +10,7 @@
     "CI1"
   ],
   "impl": "partial",
-  "evidence": "none",
+  "evidence": "compared",
   "cases": [
     "client/fire_items",
     "trace/flint_and_steel_use",
@@ -21,7 +21,8 @@
     "trace/shears_break",
     "trace/dispenser_shears",
     "client/knowledge_books",
-    "client/ench_unbreaking"
+    "client/ench_unbreaking",
+    "client/instruments_wire"
   ],
   "note": "Held items have distinct use actions including instruments and equipping.",
   "sources": [

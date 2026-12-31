@@ -1,0 +1,14 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/living_data_cases.cpp",
+  "checks": [
+    "read-only living data reproduces typed animal and undead fields with the actual hover names",
+    "read-only fish data retains the official types and identity for commands and storage sources"
+  ],
+  "status": "passing",
+  "description": "Recorded replies to data requests on animals, undead creatures and fish. The checks include field types and hover names."
+}

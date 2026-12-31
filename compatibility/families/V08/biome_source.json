@@ -11,7 +11,8 @@
     "observation/terrain/desert_769",
     "observation/terrain/void_769",
     "observation/terrain/desert_772",
-    "observation/terrain/void_772"
+    "observation/terrain/void_772",
+    "terrain/frozen_columns"
   ],
   "sources": [
     "src/server/biome_source.cpp",

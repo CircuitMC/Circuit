@@ -6,10 +6,13 @@
     "WG6"
   ],
   "impl": "partial",
-  "evidence": "documented",
+  "evidence": "compared",
   "note": "The generator reads density presets as well as explicit flat settings. Supported settings depend on the selected data pack.",
   "sources": [
     "src/server/density_preset.cpp",
     "tests/view/density_preset_cases.cpp"
+  ],
+  "cases": [
+    "terrain/default_features"
   ]
 }

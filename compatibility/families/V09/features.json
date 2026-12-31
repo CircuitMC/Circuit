@@ -14,6 +14,7 @@
     "tests/view/feature_placement_cases.cpp"
   ],
   "cases": [
-    "growth/placed_features"
+    "growth/placed_features",
+    "terrain/default_features"
   ]
 }

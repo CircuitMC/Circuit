@@ -6,7 +6,7 @@
     "CI1"
   ],
   "impl": "partial",
-  "evidence": "none",
+  "evidence": "compared",
   "cases": [
     "client/effects_heal",
     "client/eat",
@@ -14,7 +14,11 @@
     "client/beacon",
     "client/fire",
     "client/drown",
-    "client/combat"
+    "client/combat",
+    "client/tools_wire",
+    "client/instruments_wire",
+    "client/vessels_wire",
+    "client/containers_wire"
   ],
   "note": "The client receives selected sounds, particles and level events.",
   "sources": [

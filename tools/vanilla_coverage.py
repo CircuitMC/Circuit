@@ -174,8 +174,9 @@ def observations(ledger, bundle, manifest, profile="default"):
         row = dict(id="case/" + name, kind="case", category=case["kind"], status=case["status"],
                    location=case["location"], features=sorted(links.get(name, [])), basis=case["basis"],
                    description=case["description"], **route("V01"))
-        if "results" in case:
-            row["results"] = case["results"]
+        for key in ("results", "checks"):
+            if key in case:
+                row[key] = case[key]
         if case["kind"] == "official_trace":
             location = Path(compat_ledger.trace_location(schemas, case))
             row.update(location=str(location), sha256=sha256((Path(compat_ledger.ROOT) / location).read_bytes()).hexdigest())

@@ -76,7 +76,7 @@ PACKAGE_STATES = ["planned", "active", "closed"]
 MECHANIC_KEYS = {"id", "name", "milestone", "packages", "tier", "impl", "evidence", "absent_reason", "cases", "cases_planned",
                  "deviations", "note", "prerequisites", "profile_cases", "sources"}
 OVERRIDE_KEYS = {"impl", "evidence", "cases", "deviations", "note", "milestone"}
-CASE_KEYS = {"id", "kind", "versions", "location", "status", "description", "profile"}
+CASE_KEYS = {"id", "kind", "versions", "location", "status", "description", "profile", "checks"}
 PACKAGE_KEYS = {"id", "title", "content", "size", "hard", "evidence", "evidence_note", "state", "note", "mechanics"}
 # The entry for open mechanics that no package covers. It takes no mechanic besides those it lists.
 HOLDING = "UNASSIGNED"
@@ -1219,9 +1219,16 @@ def case_basis(case):
     for path in fixtures:
         if not any(Path(ROOT).glob(path.partition("{")[0])):
             raise Failure(f"{case['id']}: missing recording {path}")
+    checks = set()
     for path in re.findall(r"tests/[\w./-]+cpp", location):
         if not (Path(ROOT) / path).is_file():
             raise Failure(f"{case['id']}: missing comparison {path}")
+        if "checks" in case:
+            checks.update(re.findall(r'CIRCUIT_TEST\("([^"]+)"\)', (Path(ROOT) / path).read_text()))
+    if "checks" in case:
+        required = case["checks"]
+        if not isinstance(required, list) or not required or not all(isinstance(t, str) and t in checks for t in required):
+            raise Failure(f"{case['id']}: missing named comparison in {location}")
     if fixtures or location.startswith("trace/"):
         return "recording"
     # Named black-box observations include expected values embedded in the tests.
