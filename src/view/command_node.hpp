@@ -88,4 +88,5 @@ struct CommandHelp {
 // The recorded tree of the target version without the commands Circuit does
 // not have and those above the player's level, numbered like the original.
 [[nodiscard]] std::vector<menu_detail::Node> recorded_tree(const contracts::VersionBundle&, const ExtraCommands&);
+void append_loot_arguments(const contracts::VersionBundle&, std::vector<menu_detail::Node>&, std::int32_t root);
 } // namespace circuit::view

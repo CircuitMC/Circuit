@@ -20,7 +20,8 @@ constexpr std::string_view modern_tree =
 #include "command_tree_1_21_8.inc"
     ;
 
-// Paths without a declaration in Circuit.
+// Paths without a declaration in Circuit. Both menus declare the complete
+// loot branch, including tool suggestions and the optional count paths.
 constexpr std::string_view missing[]{"test"};
 
 struct Row {
@@ -80,6 +81,24 @@ std::vector<Row> parse_table(std::string_view text) {
     return rows;
 }
 } // namespace
+
+// The smaller menu uses the same loot parsers as the full operator tree.
+// This branch has no redirects and no extra permission levels below its root.
+void append_loot_arguments(const contracts::VersionBundle& bundle, std::vector<Node>& nodes, std::int32_t root) {
+    const auto rows = parse_table(bundle.protocol == 772 ? modern_tree : legacy_tree);
+    const auto loot = std::ranges::find(rows.front().node.children, "loot", [&](auto id) { return rows[id].node.name; });
+    if (loot == rows.front().node.children.end()) throw std::logic_error("missing loot branch");
+    const auto append = [&](auto& self, std::int32_t parent, std::int32_t source) -> void {
+        for (const auto index : rows[source].node.children) {
+            const auto next = static_cast<std::int32_t>(nodes.size());
+            nodes[parent].children.push_back(next);
+            nodes.push_back(rows[index].node);
+            nodes.back().children.clear();
+            self(self, next, index);
+        }
+    };
+    append(append, root, *loot);
+}
 
 std::vector<Node> recorded_tree(const contracts::VersionBundle& bundle, const ExtraCommands& extra) {
     const bool modern = bundle.protocol == 772;
