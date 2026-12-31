@@ -120,17 +120,17 @@ gate_header_dependencies() {
     [[ -z $missing ]]
 }
 
-# gate_build <prefix> <tree> <mode> <jobs> <log directory> <clean: 0|1> <zero warnings: 0|1>
+# gate_build <prefix> <tree> <mode> <jobs> <log directory> <clean: 0|1> <zero warnings: 0|1> [force rebuild: 0|1]
 # Configures and builds every target. A clean build removes the build directory and turns the
 # compiler cache off, so every translation unit is compiled and can warn. An incremental build
 # shows only the warnings of what it compiled.
 gate_build() {
-    local prefix=$1 tree=$2 mode=$3 jobs=$4 logs=$5 clean=$6 zero_warnings=$7
+    local prefix=$1 tree=$2 mode=$3 jobs=$4 logs=$5 clean=$6 zero_warnings=$7 rebuild=${8:-0}
     local log=$logs/build-$mode.log start rc compiled warnings crashes=0 note=
     local configure=(-m "$mode" -y --policies=build.ccache:n) build=(-y -j "$jobs" --all)
-    if ((clean)) || ! gate_header_dependencies "$tree" "$mode"; then
+    if ((clean || rebuild)) || ! gate_header_dependencies "$tree" "$mode"; then
         build+=(-r)
-        if ((!clean)); then echo "== $mode: rebuilding after incomplete header dependencies"; fi
+        if ((!clean && !rebuild)); then echo "== $mode: rebuilding after incomplete header dependencies"; fi
     fi
     start=$(gate_now)
     (
@@ -201,7 +201,8 @@ gate_shards_of() {
 gate_launch() {
     local tree=$1 mode=$2 bin=$3 program=$4 log=$5 jars=$6 shard=$7
     local command=() arguments=() start rc child
-    local environment=(-u CIRCUIT_TEST_FILTER -u CIRCUIT_TEST_SHARD -u CIRCUIT_TEST_LIST -u CIRCUIT_TEST_TIMES)
+    local environment=(-u CIRCUIT_TEST_FILTER -u CIRCUIT_TEST_SHARD -u CIRCUIT_TEST_LIST -u CIRCUIT_TEST_TIMES
+                       -u CIRCUIT_LOSSES_OUT -u CIRCUIT_BEHAVIOR CIRCUIT_SAVED_TICKS=1)
     case $program in
         evidence_tests) arguments=("$tree/tests/fixtures") ;;
     esac

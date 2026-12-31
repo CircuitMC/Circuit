@@ -8,8 +8,8 @@ VERSIONS = ("1.21.8", "1.21.4")
 
 def expected_rows(catalogue, engine):
     """The reviewed inputs are independent of directory walks in the tests."""
-    def row(program, version, name, seed=0, restores=0, packs="none", result="PASS", starts=1):
-        return (program + "_tests", engine, "java-" + version, packs, str(seed), name, result, str(starts), str(restores))
+    def row(program, version, name, seed=0, restores=0, packs="none", result="PASS", starts=1, executor=engine):
+        return (program + "_tests", executor, "java-" + version, packs, str(seed), name, result, str(starts), str(restores))
 
     for version in VERSIONS:
         yield row("evidence", version, "placement", 7)
@@ -63,8 +63,9 @@ def expected_rows(catalogue, engine):
                 yield row("evidence", version, f"open{suffix}/{name}.ctrace", result="KNOWN_MISMATCH")
             else:
                 path = f"harness{suffix}/{name}.ctrace"
-                yield row("evidence", version, path, result=outcome)
-                yield row("content", version, path, packs="official")
+                for executor in dict.fromkeys((engine, "oracle")):
+                    yield row("evidence", version, path, result=outcome, executor=executor)
+                    yield row("content", version, path, packs="official", executor=executor)
 
 
 def observed_rows(logs):

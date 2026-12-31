@@ -5,6 +5,7 @@
 #include <circuit/auth/crypto.hpp>
 #include <openssl/pem.h>
 #include <openssl/x509v3.h>
+#include <pace/runtime/operation.hpp>
 #include <pace/runtime/task_group.hpp>
 #include <array>
 #include <chrono>
@@ -17,6 +18,8 @@
 
 namespace circuit::test {
 namespace {
+struct MissingRequest : std::runtime_error { using std::runtime_error::runtime_error; };
+
 // PACE loads server credentials by pathname. Both files are anonymous and
 // closed immediately after loading. No persistent key or external CA.
 struct Pem {
@@ -78,7 +81,7 @@ pace::task<std::string> SessionServer::request(pace::tls::stream& client) {
         get.append(buffer.data(), count);
         if (get.ends_with("\r\n\r\n")) co_return get;
     }
-    throw std::runtime_error("missing hasJoined request");
+    throw MissingRequest("missing hasJoined request");
 }
 
 pace::task<std::string> SessionServer::reply(std::string response) {
@@ -298,6 +301,47 @@ CIRCUIT_TEST("HTTPS session permits parallel logins and shares the cap and TLS c
     });
 }
 
+// The responder may still be waiting for a connection when verification ends.
+pace::task<void> expect_timeout(pace::task_group& group, const net::SessionOptions& options, pace::task<void> reply) {
+    pace::cancellation_source done;
+    const auto serve = [&]() -> pace::task<void> {
+        try {
+            co_await pace::with_cancellation(done.token(), std::move(reply));
+        } catch (const std::system_error&) {
+            // The verification deadline can interrupt accept, TLS, read or write.
+        } catch (const test::MissingRequest&) {
+            // EOF before the complete request.
+        }
+    };
+    auto serving = group.spawn(serve());
+    const auto start = std::chrono::steady_clock::now();
+    const auto result = co_await net::session_verifier(options)(login);
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    done.request_cancellation();
+    co_await std::move(serving);
+    require(elapsed >= options.timeout && !result && result.error() == error::unavailable, "the session expired");
+}
+
+CIRCUIT_TEST("HTTPS session timeout during resolution releases a waiting responder") {
+    pace::run([](pace::io_context&) -> pace::task<void> {
+        co_await pace::with_task_group({.deadline = pace::deadline::after(30s)}, [](pace::task_group& group) -> pace::task<void> {
+            net::SessionOptions options{.host = "localhost", .timeout = 60ms};
+            bool resolving = false;
+            options.resolve = [&](std::string) -> pace::task<std::vector<std::string>> {
+                resolving = true;
+                co_await pace::this_context().sleep_for(10s);
+                co_return std::vector<std::string>{};
+            };
+            const auto waiting = []() -> pace::task<void> {
+                co_await pace::this_context().sleep_for(10s);
+                require(false, "the responder was left waiting after DNS timed out");
+            };
+            co_await expect_timeout(group, options, waiting());
+            require(resolving, "the resolver ran");
+        });
+    });
+}
+
 CIRCUIT_TEST("HTTPS session uses one deadline across resolution, handshake, transfer and shutdown") {
     sessions([](SessionServer& server, pace::task_group& group) -> pace::task<void> {
         auto options = server.options();
@@ -307,19 +351,16 @@ CIRCUIT_TEST("HTTPS session uses one deadline across resolution, handshake, tran
             co_await pace::this_context().sleep_for(180ms);
             co_return std::vector<std::string>{"127.0.0.1"};
         };
-        auto pending = group.spawn(net::session_verifier(options)(login));
-        auto client = co_await server.accept();
-        (void)co_await SessionServer::request(client);
-        co_await client.context().sleep_for(180ms);
-        try {
+        const auto respond = [&]() -> pace::task<void> {
+            auto client = co_await server.accept();
+            (void)co_await SessionServer::request(client);
+            co_await client.context().sleep_for(180ms);
             const auto response = SessionServer::ok(SessionServer::profile);
             co_await client.write_all(pace::as_bytes(response));
             co_await client.close_gracefully();
-        } catch (const std::system_error&) {
-            // The verification deadline already expired.
-        }
-        const auto result = co_await std::move(pending);
-        require(!result && result.error() == error::unavailable, "a fresh clock for the response would allow this login");
+        };
+        // Each delay fits separately. A fresh clock for the response would allow this login.
+        co_await expect_timeout(group, options, respond());
     });
 }
 

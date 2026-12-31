@@ -68,6 +68,14 @@ add_requireconfs("pace.openssl3", {system = false, version = "3.5.7", override =
 add_includedirs("include")
 if is_plat("linux") then add_syslinks("pthread") end
 
+-- The large world consumers share a precompiled prefix within each target.
+-- Keep other targets and sanitizer builds independent of it.
+local function world_headers()
+    if is_mode("debug", "release") then
+        set_pcxxheader("src/world_pch.hpp")
+    end
+end
+
 target("circuit_contracts")
     set_kind("static")
     add_files("src/contracts/*.cpp")
@@ -82,6 +90,7 @@ target_end()
 
 -- Reference rules; executors supply storage and ordering through RuleContext.
 target("circuit_gameplay")
+    world_headers()
     set_kind("static")
     add_files("src/gameplay/*.cpp")
     add_deps("circuit_contracts", "circuit_codec", "circuit_json")
@@ -229,6 +238,7 @@ local saved_ticks = {
 
 -- The engine under test against the oracle (tests/support/engine_under_test.hpp).
 target("simulation_tests")
+    world_headers()
     set_kind("binary")
     set_default(false)
     add_files("tests/sim/*.cpp", "tests/support/saved_ticks.cpp")
@@ -257,6 +267,7 @@ target_end()
 -- the packet layouts (wire), the block palette and section encoding, and Anvil
 -- import and export. The lanes split it by owner.
 target("circuit_server")
+    world_headers()
     set_kind("static")
     add_files("src/server/*.cpp", "src/view/*.cpp")
     add_deps("circuit_protocol", "circuit_auth", "circuit_evidence", "circuit_storage", "circuit_data")
@@ -317,6 +328,7 @@ target("storage_tests")
 target_end()
 
 target("content_tests")
+    world_headers()
     set_kind("binary")
     set_default(false)
     add_files("tests/content/*.cpp", "tests/view/*.cpp", "app/config.cpp", "app/server_properties.cpp", "app/console.cpp", "app/fixtures.cpp", "app/world.cpp", "app/fault_repair.cpp")

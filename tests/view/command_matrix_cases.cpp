@@ -16,11 +16,72 @@ std::string label(const std::string& kind, int n) {
 }
 const std::string clean = "kill @e[type=!player]";
 
+// The ordinary summons in the command recordings for both releases.
+// Other combinations also exercise refusal paths, without assuming that
+// an arbitrary kind can be summoned or will stay alive to be labelled.
+bool recorded(std::string_view kind) {
+    constexpr std::array<std::string_view, 10> kinds{"armor_stand", "chicken", "cow", "husk", "minecart",
+                                                    "mooshroom", "oak_boat", "pig", "sheep", "villager"};
+    return std::ranges::contains(kinds, kind);
+}
+
+bool setup(Matrix& m, const std::string& what, const std::vector<std::string>& commands, bool required) {
+    const auto count = m.run(what, commands, 0);
+    const bool complete = count && std::cmp_equal(*count, commands.size());
+    if (required) require(complete, std::format("{} {}: expected {} successes, got {}", m.version, what, commands.size(), count.value_or(-1)));
+    return complete;
+}
+
+EntityId tagged(Matrix& m, std::string_view kind, std::string_view tag) {
+    const auto world = m.h->engine->dump();
+    EntityId id{};
+    for (const auto& body : world.level(level).entities) {
+        if (!std::ranges::contains(body.tags().values(), tag)) continue;
+        require(!id.value && entity_kind_name(body.kind) == "minecraft:" + std::string(kind), "one intended target");
+        id = body.id;
+    }
+    require(id.value, std::format("{} {} has tag {}", m.version, kind, tag));
+    return id;
+}
+
+// commands/move, ride and damage record these transitions on both releases.
+// Keep them in the ordinary sample even when a stride skips a participant.
+CIRCUIT_TEST("the command matrix checks passengers, a refused second ride and damage") {
+    sweep(0, [](Matrix& m) {
+        const auto run = [&](const std::string& text, int expected = 1) {
+            require(m.run(text, {text}, 0) == expected, std::format("{}: {} expected {} successes", m.version, text, expected));
+        };
+        run(summon("pig", 3, 3));
+        run(summon("minecart", 7, 3));
+        run(label("pig", 0));
+        run(label("minecart", 1));
+        const auto pig = tagged(m, "pig", "t0");
+        const auto cart = tagged(m, "minecart", "t1");
+        const auto seat = [&] { return m.h->engine->entity(level, cart).value().vehicle_ride().read().seats[0]; };
+        run("ride @e[tag=t0,limit=1] mount @e[tag=t1,limit=1]");
+        require(seat().creature == pig, "the intended pig rides the intended cart");
+        run("tp @e[tag=t0] 8.5 0 5.5");
+        require(!seat().occupied(), "moving the passenger empties the cart");
+        run("ride @e[tag=t0,limit=1] dismount", 0);
+        run("ride @p mount @e[tag=t1,limit=1]");
+        run("ride @p mount @e[tag=t1,limit=1]", 0);
+        require(seat().player == player && m.h->engine->player(player).value().avatar->vehicle == cart,
+                "the second attempt leaves the player seated");
+        run("ride @p dismount");
+        require(!seat().occupied() && !m.h->engine->player(player).value().avatar->vehicle.value, "both ends dismounted");
+        run("damage @e[tag=t0,limit=1] 3");
+        require(m.h->engine->entity(level, pig).value().animal_health() == 7.f, "the recorded pig health");
+    });
+}
+
 CIRCUIT_TEST("every kind of entity is shown after a summon and leaves by a command") {
     sweep(1, [](Matrix& m) {
         std::string absent;
         for (const auto& kind : kinds(m, 4)) {
-            if (const auto n = m.run("summon " + kind, {summon(kind)}, 12); n && !*n) absent += " " + kind;
+            m.open();
+            const auto n = m.run("summon " + kind, {summon(kind)}, 12);
+            if (recorded(kind)) require(n == 1, std::format("{} summon {}", m.version, kind));
+            if (n && !*n) absent += " " + kind;
             m.run("kill " + kind, {"kill @e[type=" + kind + "]"}, 22);
             m.run("clear " + kind, {clean}, 1);
         }
@@ -38,6 +99,8 @@ CIRCUIT_TEST("every damage type can hurt and kill every kind of entity by comman
         for (const auto& kind : kinds(m, 2)) for (const char* amount : {"0.5", "2000"}) {
             const auto start = full() ? 0 : turn++ * group % all.size();
             for (std::size_t first = start; first < (full() ? all.size() : start + 1); first += group) {
+                // Killed entities can retain their tags through the next batch.
+                m.open();
                 std::vector<std::string> births, labels, hits;
                 for (std::size_t i = first; i < std::min(all.size(), first + group); ++i) {
                     const int n = static_cast<int>(i - first);
@@ -46,10 +109,13 @@ CIRCUIT_TEST("every damage type can hurt and kill every kind of entity by comman
                     hits.push_back(std::format("damage @e[tag=t{},limit=1] {} {}", n, amount, all[i]));
                 }
                 const auto what = std::format("{} of {} from {}", amount, kind, all[first]);
-                if (!m.run(what, births, 0).value_or(0) || !m.run(what, labels, 0)) break;
-                const auto hurt = m.run(what, hits, 3);
+                if (setup(m, "summon " + what, births, recorded(kind)) && setup(m, "label " + what, labels, recorded(kind))) {
+                    if (recorded(kind))
+                        for (std::size_t i = 0; i < hits.size(); ++i) tagged(m, kind, std::format("t{}", i));
+                    m.run(what, hits, 3);
+                }
+                // Immunity to this group says nothing about the next group.
                 m.run(what, {clean}, 1);
-                if (hurt && !*hurt) break; // not a living entity
             }
         }
     });
@@ -59,9 +125,18 @@ CIRCUIT_TEST("every kind of entity rides, turns, travels and is hurt by others b
     sweep(1, [](Matrix& m) {
         std::size_t turn = 0;
         for (const auto& kind : kinds(m, 4)) for (std::size_t i = 0; i < (full() ? 4 : 1); ++i) {
+            m.open();
             const std::string mount = std::array{"pig", "minecart", "oak_boat", "camel"}[turn++ % 4];
             const auto step = [&](const char* what, std::vector<std::string> commands, int ticks = 2) {
-                return m.run(std::format("{} {} on {}", what, kind, mount), commands, ticks).has_value();
+                const auto name = std::format("{} {} on {}", what, kind, mount);
+                if (!ticks) return setup(m, name, commands, recorded(kind));
+                const auto count = m.run(name, commands, ticks);
+                if (std::string_view(what) == "mount" && kind == "pig" && mount == "minecart") {
+                    require(count == 1, name);
+                    const auto cart = tagged(m, mount, "t1");
+                    require(m.h->engine->entity(level, cart).value().vehicle_ride().read().seats[0].creature == tagged(m, kind, "t0"), name);
+                }
+                return count.value_or(0) > 0;
             };
             step("birth", {summon(kind, 4, 4), summon(mount, 6, 6), summon("zombie", 8, 8)}, 0) &&
             step("labels", {label(kind, 0), label(mount, 1), label("zombie", 2)}, 0) &&
@@ -84,8 +159,18 @@ CIRCUIT_TEST("every kind of entity rides, turns, travels and is hurt by others b
 CIRCUIT_TEST("a player is hurt, killed, seated and moved by command among every kind of entity") {
     sweep(0, [](Matrix& m) {
         for (const auto& kind : kinds(m, 4)) {
+            m.open();
             const auto step = [&](const char* what, std::vector<std::string> commands, int ticks = 2) {
-                return m.run(std::format("{} with {}", what, kind), commands, ticks).has_value();
+                const auto name = std::format("{} with {}", what, kind);
+                if (!ticks) return setup(m, name, commands, recorded(kind));
+                const auto count = m.run(name, commands, ticks);
+                if (std::string_view(what) == "seat" && kind == "minecart") {
+                    require(count == 1, name);
+                    const auto cart = tagged(m, kind, "t0");
+                    require(m.h->engine->player(player).value().avatar->vehicle == cart &&
+                            m.h->engine->entity(level, cart).value().vehicle_ride().read().seats[0].player == player, name);
+                }
+                return count.value_or(0) > 0;
             };
             step("birth", {summon(kind)}, 0) && step("label", {label(kind, 0)}, 0) &&
             step("seat", {"ride @p mount @e[tag=t0,limit=1]"}) &&
@@ -103,9 +188,11 @@ CIRCUIT_TEST("a command minecart hurts and kills every kind of entity") {
         constexpr std::array wounds{"1 generic", "1 drown", "1 lava", "1 arrow by @p", "2000 magic", "2000 thorns by @p"};
         std::size_t turn = 0;
         for (const auto& kind : kinds(m, 4)) for (std::size_t i = 0; i < (full() ? wounds.size() : 1); ++i) {
+            m.open();
             const std::string wound = wounds[turn++ % wounds.size()];
             const auto what = wound + " of " + kind;
             const auto n = m.run(what, {"setblock 2 0 4 activator_rail[powered=true]", "setblock 2 0 5 redstone_block", summon(kind, 6, 6)}, 0);
+            if (recorded(kind)) require(n == 3, "command minecart setup: " + what);
             if (!n || *n < 3) {
                 m.run(what, {"setblock 2 0 5 air", "setblock 2 0 4 air", clean}, 0);
                 break;
