@@ -69,7 +69,12 @@ Vec3 embedded_point(Vec3 at, Vec3 velocity) {
 void moved(RuleContext& ctx, EntityId id, Vec3 start, Vec3 to) {
     if (to == start) return;
     const auto from = contracts::chunk_of(contracts::block_of(start));
-    const auto chunk = contracts::chunk_of(contracts::block_of(to));
+    auto chunk = contracts::chunk_of(contracts::block_of(to));
+    // One that outruns the loaded columns waits beside the next one.
+    if (from != chunk && !ctx.chunk_generation(chunk)) {
+        to = {start.x, to.y, start.z};
+        chunk = from;
+    }
     if (from != chunk)
         ctx.record(TraceKind::entity_changed_chunk, contracts::block_of(to), id.value, contracts::pack_chunk(from), contracts::pack_chunk(chunk));
     ctx.relocate_entity(id, to);

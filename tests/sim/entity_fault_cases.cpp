@@ -1328,4 +1328,53 @@ CIRCUIT_TEST("a passenger that was hit just before the player left the boat come
         require(state.level(level).entities.size() == 2 && state.players.front().avatar->vehicle.value, "all are aboard again");
     }
 }
+
+// Above and below the world no block of a missing column holds a body back,
+// and a projectile passes its missing blocks at any height. A tick that fails
+// here would fail again at every replay.
+CIRCUIT_TEST("what flies faster than the loaded columns reach waits for the next one") {
+    const ItemStack stone{items::stone, 1};
+    for (auto game : games) for (const double height : {100., 330., -80.})
+        for (auto kind : {EntityKind::item, EntityKind::experience_orb, EntityKind::primed_tnt, EntityKind::falling_block,
+                          EntityKind::arrow, EntityKind::trident, EntityKind::firework_rocket, EntityKind::snowball, EntityKind::egg,
+                          EntityKind::ender_pearl, EntityKind::experience_bottle, EntityKind::splash, EntityKind::boat, EntityKind::minecart}) {
+            Field f(game);
+            auto state = f.step();
+            auto& body = put(state, kind, {56.5, height, 8.5});
+            body.velocity = {63., 0., -61.};
+            const SnowballThrow thrown{player, 0, 0, false, {}};
+            const auto carried = [](std::uint16_t item) { return ItemStack{item, 1}; };
+            switch (kind) {
+            case EntityKind::item: body.item().stack = stone; break;
+            case EntityKind::experience_orb: body.orb().experience = 3; break;
+            case EntityKind::primed_tnt: body.tnt().fuse = 60; break;
+            case EntityKind::falling_block: body.falling().carried = blocks::stone(); break;
+            case EntityKind::trident: body.trident().projectile = carried(items::trident); body.trident().ownerless = true; break;
+            case EntityKind::firework_rocket: body.rocket().projectile = carried(items::firework_rocket); body.rocket().lifetime = 30; break;
+            case EntityKind::snowball: body.snowball().thrown = thrown; break;
+            case EntityKind::egg: body.egg().thrown = thrown; break;
+            case EntityKind::ender_pearl: body.ender_pearl().thrown = thrown; break;
+            case EntityKind::experience_bottle: body.experience_bottle().thrown = thrown; break;
+            case EntityKind::splash: body.splash().thrown = thrown; body.splash().thrown->projectile = carried(items::splash_potion); break;
+            default: break;
+            }
+            const auto id = body.id;
+            bool gone{};
+            for (int i = 0; i < 6 && !gone; ++i) {
+                try {
+                    if (!i) f.open(state);
+                    state = f.step();
+                } catch (const std::logic_error& error) {
+                    throw std::runtime_error(std::format("{} at {}: {}", entity_kind_name(kind), height, error.what()));
+                }
+                f.save(state);
+                const auto* now = find(state, id);
+                gone = !now;
+                const auto column = now ? chunk_of(block_of(now->position)) : ChunkPos{};
+                require(gone || std::ranges::any_of(state.level(level).chunks, [&](const auto& c) { return c.pos == column; }),
+                        "it stays over a loaded column");
+            }
+            require(!gone || height < 0, std::format("{} at {} is not lost", entity_kind_name(kind), height));
+        }
+}
 } // namespace
