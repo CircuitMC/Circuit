@@ -24,8 +24,8 @@ namespace fs = std::filesystem;
 // nothing in this server, and the operator is told so.
 constexpr std::string_view ineffective[]{
     "enable-jmx-monitoring", "enable-rcon", "function-permission-level", "initial-disabled-packs",
-    "initial-enabled-packs", "max-tick-time", "prevent-proxy-connections", "region-file-compression",
-    "text-filtering-config",
+    "initial-enabled-packs", "max-tick-time", "prevent-proxy-connections", "rcon.password", "rcon.port",
+    "region-file-compression", "text-filtering-config",
 };
 
 std::string read(const fs::path& path) {

@@ -105,6 +105,22 @@ CIRCUIT_TEST("a server properties file sets the server directory, the world belo
     require(fails([&] { (void)app::parse_config("white-list=false\nwhite-list=true\n", c); }), "but only once");
 }
 
+CIRCUIT_TEST("startup names inactive RCON settings without disclosing the password") {
+    const Directory at;
+    at.put("simulation-distance=8\nenable-rcon=true\nrcon.port=25576\nrcon.password=hidden word\n");
+    app::PropertiesFile file(at.file());
+    (void)file.config();
+    std::string notes;
+    for (const auto& note : file.notes()) notes += note + '\n';
+    require(notes.contains("enable-rcon has no effect") && notes.contains("rcon.port has no effect") &&
+            notes.contains("rcon.password has no effect") && !notes.contains("hidden word"), "keys alone");
+    require(file.save() && Properties::parse(at.get()).text("rcon.password") == "hidden word", "still saved");
+    at.put("simulation-distance=8\nenable-rcon=false\nrcon.port=25575\nrcon.password=\n");
+    app::PropertiesFile defaults(at.file());
+    (void)defaults.config();
+    require(defaults.notes().empty(), "the defaults are quiet");
+}
+
 CIRCUIT_TEST("Query uses the last world directory even with a trailing separator") {
     const Directory at;
     at.put("enable-query=true\nlevel-name=places/survival/\n");
