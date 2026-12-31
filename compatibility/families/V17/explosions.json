@@ -25,7 +25,7 @@
   "note": "TNT's explosion: rays with single-precision intensity and blast resistance (waterlogged blocks resist as water), the reached cells in hash-set order shuffled by the level random, entities hurt and pushed first by distance and exposure (items destroyed or left with less health; nether stars immune; primed TNT pushed from its feet), then blocks cleared with drops merged into stacks of 16, TNT primed with a 10-29 tick fuse, nothing out of the world's height",
   "deviations": [
     "entities of one chunk section are hurt in id order, not the order they entered the section",
-    "explosions do not hurt or push players yet",
+    "before v15, explosions do not hurt or push players",
     "a hash-set bucket of eight or more cells (Java turns it into a tree) is ordered as a list"
   ]
 }

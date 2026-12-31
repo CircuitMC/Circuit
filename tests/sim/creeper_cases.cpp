@@ -408,6 +408,34 @@ CIRCUIT_TEST("striders approach a nearby lava shore and breed on the release age
     }
 }
 
+CIRCUIT_TEST("a lightning charge survives restart and extends the creeper blast with griefing off") {
+    constexpr Vec3 strike{56.5, 64., 12.};
+    constexpr BlockPos glass{57, 64, 12};
+    for (auto game : games) {
+        Field f(game);
+        auto state = f.step({PlayerPresence{player, feet}, PlayerMode{player, 0}, SetGameRule{"doFireTick", 1},
+                             place({56, 63, 8}, blocks::stone()), place({56, 63, 12}, blocks::obsidian()),
+                             place(glass, blocks::glass())});
+        auto& c = Field::add(state, strike).creeper();
+        c.ignited = true;
+        c.fuse = 2;
+        c.explosion_radius = 1;
+        f.open(state);
+        const auto charged = f.step({SummonEntity{"minecraft:lightning_bolt", strike, {}}});
+        require(charged.overworld().entities.front().creeper().powered &&
+                charged.players.front().avatar->living.health == 20.f &&
+                !f.strict->block(level, block_of(strike))->is_air(), "the bolt lights the ground and misses the player");
+        const auto after = f.step();
+        const auto events = f.strict->events();
+        // At 3.5 blocks only the charged blast reaches the player, with impact 1/8.
+        require(after.players.front().avatar->living.health == 17.03125f &&
+                of_kind(events, TraceKind::player_blast).size() == 1 && f.strict->block(level, glass) == blocks::glass(),
+                "the blast hurts and pushes the player while preserving glass");
+        f.open(charged);
+        require(f.step() == after && f.strict->events() == events, "the last fuse turn repeats after restart");
+    }
+}
+
 CIRCUIT_TEST("creeper countdown survives hot recovery and starts over only on a true unload") {
     for (auto game : games) {
         Field field(game);

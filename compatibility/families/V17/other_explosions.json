@@ -10,10 +10,16 @@
   ],
   "impl": "partial",
   "evidence": "none",
-  "note": "Creepers and explosive minecarts have their own triggers and explosion handling.",
+  "note": "In v15 creepers, beds, respawn anchors, end crystals, withers, large fireballs, wither skulls and explosive minecarts share blast damage and knockback. A charged creeper doubles its blast radius. Wind charges push without radial damage. With mobGriefing off, creepers leave terrain intact and breeze bursts leave switches alone.",
   "sources": [
     "src/gameplay/creeper.cpp",
     "src/gameplay/cart_explosive.cpp",
-    "tests/sim/blast_cases.cpp"
+    "src/gameplay/player_spawn.cpp",
+    "src/gameplay/end_crystal.cpp",
+    "src/gameplay/fireball.cpp",
+    "src/gameplay/explosion.cpp",
+    "tests/sim/blast_cases.cpp",
+    "tests/sim/creeper_cases.cpp",
+    "tests/sim/portal_cases.cpp"
   ]
 }
