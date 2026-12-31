@@ -3,7 +3,9 @@
 #include "footsteps.hpp"
 #include <circuit/gameplay/ground_mob.hpp>
 #include "entity_bearing.hpp"
+#include "guardians.hpp"
 #include "internal.hpp"
+#include "marine.hpp"
 #include "mount.hpp"
 #include <circuit/gameplay/animal_motion.hpp>
 #include <circuit/gameplay/block_registry.hpp>
@@ -63,6 +65,13 @@ bool submerged(RuleContext& ctx, const Entity& e) {
     return ctx.world().contains_y(at.y) && holds_water_fluid(ctx.block(at));
 }
 
+// Whether its feet are in lava, which slows it like water.
+bool wades_lava(RuleContext& ctx, const Entity& e) {
+    if (ctx.bundle().rules->id != contracts::portal_rules) return false;
+    const auto at = contracts::block_of(e.position);
+    return ctx.world().contains_y(at.y) && is_lava(ctx.block(at));
+}
+
 bool shuns_fire(EntityKind kind) noexcept {
     return kind == EntityKind::cow || kind == EntityKind::pig || kind == EntityKind::chicken || kind == EntityKind::sheep ||
            kind == EntityKind::hoglin || kind == EntityKind::cat || mounts::mount(kind) ||
@@ -81,7 +90,8 @@ bool ground_climber(const Entity& e) noexcept {
 }
 
 bool swims_up(EntityKind kind) noexcept {
-    return !sinks(kind) && kind != EntityKind::drowned && kind != EntityKind::enderman && kind != EntityKind::strider;
+    return !sinks(kind) && !marine::swimmer(kind) && !guardians::aquatic(kind) && kind != EntityKind::drowned &&
+           kind != EntityKind::enderman && kind != EntityKind::strider;
 }
 
 namespace {
@@ -207,7 +217,7 @@ bool can_approach(RuleContext& ctx, const Entity& e, BlockPos start, BlockPos go
 bool steer_ground(RuleContext& ctx, Entity& e, GroundWalker profile, BlockPos goal,
                   std::uint8_t& heading, float& yaw, Vec3& speed, bool wall_pursuit) {
     const auto body = path_body(ctx, e, profile);
-    const bool wet = submerged(ctx, e);
+    const bool wet = submerged(ctx, e) || (!body.treads_lava && wades_lava(ctx, e));
     if (!e.on_ground && !wet && heading) {
         thrust(ctx, e, profile, yaw, speed);
         return true;
@@ -271,6 +281,11 @@ void pursue_ground(RuleContext& ctx, Entity& e, GroundWalker walker, BlockPos go
     if (trip && now - trip->started >= longest) trip.reset();
     if (!trip || moved()) trip = GroundRoam{goal, now - pause, 0};
     if (!trip->heading && now - trip->started < pause) return;
+    // What sinks falls to the bottom before it goes anywhere (nav_water).
+    if (!trip->heading && !e.on_ground && (sinks(e.kind) || e.kind == EntityKind::drowned) && submerged(ctx, e)) {
+        const auto body = path_body(ctx, e, walker);
+        if (!foothold(ctx, body, path_anchor(e.position, body.wide))) return;
+    }
     const auto before = trip->heading;
     const bool on = steer_ground(ctx, e, walker, goal, trip->heading, yaw, speed, wall_pursuit);
     if (!on) {
@@ -279,6 +294,96 @@ void pursue_ground(RuleContext& ctx, Entity& e, GroundWalker walker, BlockPos go
         trip->started = now;
     } else if (trip->heading != before) trip->started = now - pause;
     if (trip != e.ground_roam()) set_trip(e, trip);
+}
+
+namespace {
+PathBody free_body(RuleContext& ctx, const Entity& e, GroundWalker walker, Medium medium) {
+    auto body = path_body(ctx, e, walker);
+    const auto water = static_cast<std::size_t>(PathMatter::water);
+    body.dives = medium == Medium::water;
+    body.flies = !body.dives;
+    body.cost[water] = body.dives ? 0 : -1;
+    body.near[water] = 0;
+    return body;
+}
+
+int apart(BlockPos a, BlockPos b) noexcept {
+    return std::max({std::abs(a.x - b.x), std::abs(a.y - b.y), std::abs(a.z - b.z)});
+}
+
+// A flier clears what lies on the floor of the cell.
+Vec3 stop_at(RuleContext& ctx, const PathBody& body, BlockPos p) {
+    const double floor = body.flies ? foothold(ctx, body, p).value_or(p.y) : p.y;
+    return {path_middle(p.x, body.wide), floor, path_middle(p.z, body.wide)};
+}
+} // namespace
+
+std::optional<Vec3> next_stop(RuleContext& ctx, Entity& e, GroundWalker walker, Vec3 goal, Medium medium) {
+    constexpr std::uint32_t pause = 20;
+    const auto body = free_body(ctx, e, walker, medium);
+    const auto from = path_anchor(e.position, body.wide), end = contracts::block_of(goal);
+    if (from == end) {
+        cancel_roam(e);
+        return goal;
+    }
+    const auto direct = apart(from, end) <= 1 ? std::optional(goal) : std::nullopt;
+    const auto now = e.tick_count;
+    if (const auto trip = e.ground_roam(); trip && now - trip->started < pause) {
+        if (!trip->heading) return direct;
+        if (trip->goal != from && apart(trip->goal, from) <= 2) return stop_at(ctx, body, trip->goal);
+    }
+    const auto way = find_way(ctx, body, from, end);
+    if (way.cells.size() < 2) {
+        set_trip(e, GroundRoam{from, now, 0});
+        return direct;
+    }
+    const auto p = way.cells[1];
+    const int code = (p.z - from.z + 1) * 3 + p.x - from.x + 2;
+    set_trip(e, GroundRoam{p, now, static_cast<std::uint8_t>(code == 5 ? 1 : code)});
+    return stop_at(ctx, body, p);
+}
+
+bool finishing(const Entity& e) {
+    // Its rest of 6000 ticks has just begun.
+    const auto trip = e.ground_roam();
+    constexpr int longest = GroundRoam::limit;
+    return trip && wild_kind(e.kind) && e.mob().equipped().profile.age > 6000 - longest &&
+           e.tick_count - trip->started < GroundRoam::limit - 1;
+}
+
+std::optional<Vec3> last_leg(RuleContext& ctx, Entity& e, GroundWalker walker, Medium medium) {
+    const auto trip = e.ground_roam();
+    if (!trip) return {};
+    const auto body = free_body(ctx, e, walker, medium);
+    const auto from = path_anchor(e.position, body.wide);
+    if (finishing(e) && trip->goal != from && apart(trip->goal, from) <= 8) {
+        const auto way = find_way(ctx, body, from, trip->goal);
+        if (way.cells.size() > 1) return stop_at(ctx, body, way.cells[1]);
+    }
+    cancel_roam(e);
+    return {};
+}
+
+void finish_courtship(RuleContext& ctx, Entity& e, Vec3 mate) {
+    if (ctx.bundle().rules->id != contracts::portal_rules || !e.ground_hunter()) return;
+    set_trip(e, GroundRoam{contracts::block_of(mate), e.tick_count, 0});
+}
+
+void glide(Vec3 from, Vec3 to, double level, double rise, float& yaw, Vec3& speed) {
+    const double dx = to.x - from.x, dz = to.z - from.z;
+    if (dx * dx + dz * dz > .01) {
+        constexpr double degrees = 180.f / std::numbers::pi_v<float>;
+        auto delta = std::fmod(static_cast<float>(entity_bearing(dx, dz) * degrees) - 90.f - yaw, 360.f);
+        if (delta >= 180) delta -= 360;
+        if (delta < -180) delta += 360;
+        yaw = std::fmod(yaw + std::clamp(delta, -90.f, 90.f), 360.f);
+        if (yaw < 0) yaw += 360;
+        const float angle = yaw * (std::numbers::pi_v<float> / 180.f);
+        speed.x -= level * table_sin(angle);
+        speed.z += level * table_cos(angle);
+    }
+    // Recorded bees push fully up or down until they are at its height.
+    speed.y += rise * std::clamp((to.y - from.y) * 16., -1., 1.);
 }
 
 namespace {

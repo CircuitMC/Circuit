@@ -146,6 +146,26 @@ CIRCUIT_TEST("only some open doors, and bodies in water keep to its surface or d
     dives.dives = true;
     dives.cost[static_cast<std::size_t>(PathMatter::water)] = 0;
     require(walk(pool, dives, {5, -2, 0}).cells.back() == BlockPos{5, -2, 0}, "down to the bottom");
+    // Level first, then down slantwise, as recorded drowned swim.
+    const auto slant = walk(pool, dives, {6, -2, 0});
+    require(slant.end == WayEnd::reached && slant.cells.back() == BlockPos{6, -2, 0}, "slantwise through water");
+    // A flier needs no floor and rises over a wall, or goes through its hole.
+    for (const bool hole : {false, true}) {
+        Course wall;
+        for (int y = 0; y < 4; ++y)
+            if (!hole || y != 2) wall.across(4, y, matter(PathMatter::solid));
+        auto flies = walker();
+        flies.tall = 1;
+        flies.flies = true;
+        flies.cost[static_cast<std::size_t>(PathMatter::water)] = -1;
+        const auto way = walk(wall, flies);
+        int top = 0;
+        for (const auto& c : way.cells) top = std::max(top, c.y);
+        require(way.end == WayEnd::reached && top == (hole ? 2 : 4), hole ? "through the hole" : "over the wall");
+        wall.across(4, 2, matter(PathMatter::water));
+        for (int y = 4; y < 20; ++y) wall.across(4, y, matter(PathMatter::water));
+        require(walk(wall, flies).end != WayEnd::reached, "never into water");
+    }
     // Recorded husks fell through water without a bottom, out of the world.
     Course shaft;
     for (int x = 4; x <= 8; ++x) {

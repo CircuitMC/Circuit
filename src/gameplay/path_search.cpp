@@ -223,6 +223,11 @@ private:
             out.floor = .5f;
             return out;
         }
+        if (body_.flies) {
+            out.room = Room::swim;
+            out.floor = std::max(height, 0.f);
+            return out;
+        }
         if (!floor) {
             out.wet = wet;
             out.room = Room::open;
@@ -326,11 +331,20 @@ Way search(Source source, const PathBody& body, BlockPos start, BlockPos goal) {
         memo[now].closed = true;
         for (const auto& [dx, dz] : offsets)
             if (const auto to = survey.step(now, dx, dz)) reach(now, *to);
-        if (body.dives && memo[now].room == Room::swim)
+        if ((body.dives || body.flies) && memo[now].room == Room::swim)
             for (const int dy : {1, -1}) {
                 const auto at = memo[now].at;
-                const auto to = survey.look({at.x, at.y + dy, at.z});
-                if (memo[to].holds()) reach(now, to);
+                const auto over = survey.look({at.x, at.y + dy, at.z});
+                if (!memo[over].holds()) continue;
+                reach(now, over);
+                // Also slantwise, where both ways around are free (nav_water).
+                for (const auto& [dx, dz] : offsets) {
+                    if (dx && dz) continue;
+                    const auto side = survey.look({at.x + dx, at.y, at.z + dz});
+                    if (!memo[side].holds()) continue;
+                    const auto to = survey.look({at.x + dx, at.y + dy, at.z + dz});
+                    if (memo[to].holds()) reach(now, to);
+                }
             }
     }
     if (result.end == WayEnd::blocked && survey.missing) result.end = WayEnd::incomplete;

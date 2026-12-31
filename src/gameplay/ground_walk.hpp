@@ -22,6 +22,21 @@ struct GroundWalker {
 // nothing nearer.
 void pursue_ground(RuleContext&, Entity&, GroundWalker, contracts::BlockPos goal, float& yaw, contracts::Vec3& velocity,
                    bool wall_pursuit = false);
+// The next point of a way through water or air, or the goal itself in the last
+// cells; none where nothing nearer can be reached. The trip holds the next
+// cell. It is planned again there, and after a second.
+enum class Medium : std::uint8_t { water, air };
+[[nodiscard]] std::optional<contracts::Vec3> next_stop(RuleContext&, Entity&, GroundWalker, contracts::Vec3 goal, Medium);
+// The same for the last blocks to a mate after the birth, whose cell the trip
+// holds.
+[[nodiscard]] std::optional<contracts::Vec3> last_leg(RuleContext&, Entity&, GroundWalker, Medium);
+// Whether a parent is still on that way.
+[[nodiscard]] bool finishing(const Entity&);
+// Sends a parent on to the place of the other one after the birth.
+void finish_courtship(RuleContext&, Entity&, contracts::Vec3 mate);
+// One turn toward that point: the same push along the ground whatever the
+// slope, and another one up or down.
+void glide(contracts::Vec3 from, contracts::Vec3 to, double level, double rise, float& yaw, contracts::Vec3& velocity);
 void roam_ground(RuleContext&, Entity&, GroundWalker, float& yaw, float& head_yaw, contracts::Vec3& velocity);
 // Whether a box meets the shape of a block or a boat.
 [[nodiscard]] bool in_blocks(RuleContext&, const physics::Aabb&);
