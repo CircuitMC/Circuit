@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "pottery.hpp"
+#include "explorer_chart.hpp"
 #include <circuit/gameplay/bonus_chest.hpp>
 #include "sensor.hpp"
 #include "cake.hpp"
@@ -51,6 +52,23 @@ void install(RuleContext& ctx, BlockPos pos, const BlockEntity& after) {
     if (!be->slots.front().empty()) container_changed(ctx, pos);
 }
 
+namespace {
+// A table can depend on the pot's location or turn a blank map into a
+// treasure chart. Plan against the same stack that will occupy the slot.
+ItemStack preview(RuleContext& ctx, BlockPos pos, const BlockEntity* be, LootCharts& charts) {
+    if (!be) return {};
+    if (!be->loot) return be->slots.front();
+    RewardContext env;
+    charts.bind(env, ctx, pos);
+    return bonus_contents(ctx.data(), be->loot, 1, &env).front();
+}
+} // namespace
+
+unsigned content_count(RuleContext& ctx, BlockPos pos, const BlockEntity* be) {
+    LootCharts charts;
+    return preview(ctx, pos, be, charts).count;
+}
+
 std::optional<Plan> interact(RuleContext& ctx, const contracts::PlayerUse& use,
                              const PlayerInventory& inv, BlockState state) {
     if (!is_decorated_pot(state)) return {};
@@ -61,15 +79,20 @@ std::optional<Plan> interact(RuleContext& ctx, const contracts::PlayerUse& use,
     const auto* be = ctx.peek_block_entity(use.pos);
     if (be && !be->pot_sherds) return std::unexpected(ErrorCode::unsupported);
     const auto& stack = inv.slots[use.slot];
-    const auto existing = be && be->loot ? bonus_contents(ctx.data(), be->loot, 1).front()
-                                        : be ? be->slots.front() : ItemStack{};
+    LootCharts charts;
+    const auto existing = preview(ctx, use.pos, be, charts);
     const auto limit = items::max_stack(stack);
     const bool insert = !use.cooling && !stack.empty() && existing.count < limit &&
                         (existing.empty() || existing.same_kind(stack));
     if (!insert && use.slot == contracts::offhand_slot) return {};
     if (insert && !be && !ctx.available_block_entity_order()) return std::unexpected(ErrorCode::counter_overflow);
-    return [&ctx, use, limit, insert, initialize = !be] {
-        if (!initialize) open_bonus(ctx, use.pos);
+    return [&ctx, use, limit, insert, initialize = !be, sealed = be && be->loot, existing, charts = std::move(charts)] {
+        if (sealed) {
+            charts.publish(ctx);
+            auto* box = ctx.block_entity(use.pos);
+            box->slots.front() = existing;
+            box->loot = {};
+        }
         if (insert) {
             if (initialize) create(ctx, use.pos);
             auto& player = ctx.player(use.player);
@@ -153,8 +176,7 @@ bool shatter(RuleContext& ctx, BlockPos pos, bool trident) {
     if (!is_decorated_pot(block)) return false;
     const auto* be = ctx.peek_block_entity(pos);
     if (be && !be->pot_sherds) return false;
-    const auto count = be && be->loot ? bonus_contents(ctx.data(), be->loot, 1).front().count :
-                       be ? be->slots.front().count : 0;
+    const auto count = content_count(ctx, pos, be);
     if (!ctx.final_ids() || !ctx.can_spawn_linked(4 + (count + 9) / 10)) return false;
     const auto broken = crack(block);
     if (broken != block) set_block_quiet(ctx, pos, broken);

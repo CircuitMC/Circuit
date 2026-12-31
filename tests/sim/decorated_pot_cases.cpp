@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "dispenser_fixture.hpp"
 #include <circuit/gameplay/decorated_pot.hpp>
+#include <circuit/gameplay/reward_loot.hpp>
 
 namespace {
 using namespace circuit::test;
@@ -114,6 +115,34 @@ CIRCUIT_TEST("interrupted brushing decays by two and an unsupported brushable bl
             if (!of_kind(m.strict->events(), TraceKind::brush_shatter).empty()) ++broken;
         }
         require(broken == 1 && m.strict->block(m.level, floor) == blocks::air(), "one shatter, no landing");
+    }
+}
+
+struct PotLoot final : RewardTable {
+    const std::string& sequence() const noexcept override { static const std::string name{"lab:pot"}; return name; }
+    SequenceIdHash sequence_hash() const noexcept override { return {}; }
+    std::optional<std::vector<ItemStack>> roll(const GameData&, RewardRandom&, const RewardContext& env) const override {
+        if (env.position == pot) return std::vector<ItemStack>{{items::diamond, 2}};
+        return std::vector<ItemStack>{{items::apple, 1}};
+    }
+};
+
+CIRCUIT_TEST("a sealed pot checks insertion against the loot at its location") {
+    for (auto version : versions) for (auto held : {items::apple, items::diamond}) {
+        Pots m(version);
+        auto data = std::make_shared<GameData>();
+        data->reward_tables["lab:pot"] = std::make_shared<PotLoot>();
+        m.options.data = data;
+        auto state = m.strict->dump();
+        auto& box = state.level(m.level).block_entities.at(0).second;
+        box.loot = {DeferredLoot::Table::named, 5, "lab:pot"};
+        m.open(state);
+        m.step({SetPlayerSlot{user, hotbar_first, {held, 1}}, m.use()});
+        const auto after = m.at();
+        const auto hand = m.strict->player(user)->slots[hotbar_first];
+        require(!after.loot && after.slots[0] == ItemStack{items::diamond, static_cast<std::uint8_t>(held == items::apple ? 2 : 3)},
+                "only matching loot grows");
+        require(hand == (held == items::apple ? ItemStack{items::apple, 1} : ItemStack{}), "only matching items are spent");
     }
 }
 
