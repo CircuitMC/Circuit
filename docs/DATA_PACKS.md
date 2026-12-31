@@ -124,11 +124,13 @@ When the operator supplies the matching verified official jar alone, Circuit pre
 
 Circuit orders tag groups and names by key. Their order on the official servers can vary across restarts. Within each tag, the first occurrence of a member determines its position, including members expanded from a nested reference. This order is preserved when converting names to IDs.
 
-The 1.21.8 `test_environment`, `test_instance` and `dialog` registries use only the built-in definitions that remain after pack filters and overrides. A definition must be byte-identical to its counterpart in the verified server jar. Extra names and changed JSON in these three registries fail the load because the client cannot reconstruct those definitions from its core pack. A filter can remove an entry. A required reference to a missing dialog fails the load, and an optional reference is skipped.
+The 1.21.8 `test_environment` and `test_instance` registries use only the built-in definitions that remain after pack filters and overrides. A definition must be byte-identical to its counterpart in the verified server jar. Extra names and changed JSON in these two registries fail the load because the client cannot reconstruct those definitions from its core pack. A filter can remove an entry.
+
+On 1.21.8, packs can add or replace entries in `dialog`. If any definition is new or changed, Circuit sends the whole dialog registry with definitions even to clients that selected the core pack. A required reference to a missing dialog fails the load, and an optional reference in a tag is skipped.
 
 With no data packs, a client selecting the core pack receives 11 or 17 named registries respectively and only the tags needed for that subset. With an external pack, the named path uses the configured registries and tags.
 
-Without a verified official jar, or with any external pack layered on top, a client that does not select the matching core pack still receives only three definitions with data (overworld, plains and chat). This limited fallback has its own IDs and omits the other definitions and tags. Even an empty overlay selects this compatibility behavior.
+Without a verified official jar, or with any external pack layered on top, a client that does not select the matching core pack receives definitions for overworld, plains and chat. On 1.21.8 it also receives any configured dialog definitions and their tags. This limited fallback has its own IDs and omits the other definitions and tags. Even an empty overlay selects this compatibility behavior.
 
 ### Experimental configuration for embedded listeners
 

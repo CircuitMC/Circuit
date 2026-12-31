@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/functions.hpp"
+#include "../../src/server/registries.hpp"
+#include "../../src/server/text_admission.hpp"
 #include "live_world.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/rng.hpp>
@@ -242,6 +244,27 @@ std::vector<Observation> observations(std::int32_t protocol) {
     }
     require(out.size() > 300, "recorded components");
     return out;
+}
+
+CIRCUIT_TEST("creative names retain the recorded dialog references and plain notices only on 772") {
+    for (auto version : releases) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto& codec = *protocol::ComponentCodec::for_protocol(bundle.protocol);
+        std::vector<server::RegistryEntries> entries;
+        if (bundle.protocol == 772)
+            entries.push_back({"minecraft:dialog", {"minecraft:custom_options", "minecraft:quick_actions", "minecraft:server_links"}});
+        const auto context = server::component_context(bundle, std::move(entries));
+        int checked{};
+        for (const auto& o : observations(bundle.protocol)) {
+            if (!o.name.starts_with("click dialog")) continue;
+            protocol::Reader in(o.value);
+            const auto name = protocol::nbt::read_network(in).value();
+            const auto admitted = server::admit_text(name, codec, context);
+            require(admitted.has_value() == o.kept && (!admitted || *admitted == name), o.name);
+            ++checked;
+        }
+        require(checked == 4, "known and unknown references, valid and invalid inline dialogs");
+    }
 }
 
 CIRCUIT_TEST("a creative slot takes the text and data that the official servers take") {

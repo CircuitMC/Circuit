@@ -398,6 +398,13 @@ private:
         if (!dialog || (dialog->type() != TagType::string && dialog->type() != TagType::compound)) return false;
         if (dialog->type() == TagType::string) {
             if (context_.synced && context_.synced("dialog")) return context_.id_of && context_.id_of("dialog", dialog->text()).has_value();
+        } else {
+            const auto* type = text_of(dialog->find("type"));
+            const auto* title = dialog->find("title");
+            if (!type || !title) return false;
+            // A bare notice has no embedded items, actions or other fields to check.
+            if (*type == "minecraft:notice" && title->type() == TagType::string && dialog->keys().size() == 2)
+                return true;
         }
         kept.reset();
         return true;
