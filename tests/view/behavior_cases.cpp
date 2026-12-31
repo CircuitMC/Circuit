@@ -278,6 +278,28 @@ Trip walk(const char* version, const Try& t, const Stage* custom = nullptr) {
     return trip;
 }
 
+const Try& recorded_trial(const std::string& course) {
+    const auto prefix = "try " + course + " ";
+    const auto trial = std::ranges::find_if(script().tries, [&](const Try& t) { return t.line.starts_with(prefix); });
+    require(trial != script().tries.end(), "no course for " + course);
+    return *trial;
+}
+
+// Keep these short crossings in every run, independently of the one-in-forty
+// sample. The door along the wall tests the route without requiring a break.
+CIRCUIT_TEST("recorded door routes for breakers and piglins and the vindicator's trapdoor gap") {
+    for (const std::string course : {"doors/oak_along_closed zombie_breaker", "doors/oak_along_closed husk_breaker",
+                                     "doors/oak_closed_west piglin", "doors/copper_closed piglin_brute",
+                                     "shapes/gap_1_trapdoor_open/11 vindicator"}) {
+        const auto& trial = recorded_trial(course);
+        for (auto version : releases) {
+            const auto trip = walk(version, trial);
+            const auto& expected = trial.answer[std::string_view(version).ends_with("8")];
+            require(trip.answer == expected, std::format("{} {} recorded {}, here {}{}", version, course, expected, trip.answer, trip.note));
+        }
+    }
+}
+
 // The copies have different random draws. Ask the same question as the
 // probe (arrival, fall, or route), and require an observed outcome.
 void ways(const std::string& version) {
@@ -296,13 +318,7 @@ void ways(const std::string& version) {
             t.question = "far";
             t.a = 9.4;
             t.ticks = 160;
-        } else {
-            const auto found = std::ranges::find_if(script().tries, [&](const Try& entry) {
-                return entry.line.starts_with("try " + name + " ");
-            });
-            require(found != script().tries.end(), "no course for " + name);
-            t = *found;
-        }
+        } else t = recorded_trial(name);
         const auto trip = walk(("java-" + version).c_str(), t, snow.build.empty() ? nullptr : &snow);
         require(trip.answer != "missing", name + trip.note);
         const auto* copies = value.find("copies");
