@@ -40,6 +40,7 @@ Commands:
                              with --sources-only the generated files are not
                              compared, for branches that leave them to the
                              integration
+  review                     print current difference counts and identities for review
   format                     rewrite the hand-written files in canonical form
 
 The hand-written inputs hold one entry per file, so that branches adding or
@@ -52,6 +53,8 @@ import os
 import re
 import sys
 from collections import Counter, defaultdict
+
+import compat_recordings
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 COMPAT = os.path.join(ROOT, "compatibility")
@@ -77,7 +80,7 @@ PACKAGE_KEYS = {"id", "title", "content", "size", "hard", "evidence", "evidence_
 # The entry for open mechanics that no package covers. It takes no mechanic besides those it lists.
 HOLDING = "UNASSIGNED"
 # What the compatibility directory itself may hold.
-TOP_LEVEL = {"README.md", "PACKAGES.md", "ledger.json", "packages.json", "cases", "families", "inventory", "resources", "versions"}
+TOP_LEVEL = {"README.md", "PACKAGES.md", "ledger.json", "packages.json", "differences.json", "cases", "families", "inventory", "resources", "versions"}
 # Resource kinds with one feature per name, and kinds counted only.
 NAMED_KINDS = ["block", "item", "entity", "effect", "enchantment", "attribute", "damage_type", "biome", "particle", "command", "packet"]
 COUNTED_KINDS = ["block_state", "sound_event", "recipe", "instrument"]
@@ -401,12 +404,19 @@ def read_inputs(compat=None):
     cases = [{"id": name, **src.load(rel, case_keys)} for name, rel in src.entries("cases", r"[A-Za-z0-9][A-Za-z0-9_-]*", "_index.json").items()]
     families_doc = {"schema": index["schema"], "versions": bundles, "families": families, "classification": classification,
                     "inventories_unknown": src.load("families/_inventories_unknown.json", ("inventories",))["inventories"]}
+    manifests = {b: load(src.path("versions", f"{b}.json")) for b in bundles}
+    try:
+        recordings = {b: compat_recordings.collect(ROOT, m) for b, m in manifests.items()}
+    except (ValueError, OSError, IndexError) as error:
+        raise Failure(f"recordings: {error}") from error
     return {
         "families": families_doc,
         "resources": {"schema": resources_index["schema"], "defaults": defaults, "overrides": overrides},
         "cases": {"schema": cases_index["schema"], "cases": cases},
         "packages": src.load("packages.json", ("schema", "packages")),
-        "manifests": {b: load(src.path("versions", f"{b}.json")) for b in bundles},
+        "manifests": manifests,
+        "recordings": recordings,
+        "differences": src.load("differences.json"),
         "inventories": {b: load(src.path("inventory", f"{b}.json")) for b in bundles},
         "source_errors": src.errors(),
     }
@@ -635,6 +645,21 @@ def validate_profiles(ledger, manifests):
 
 def validate(ledger, manifests, family_ids, inputs):
     errors = list(inputs.get("source_errors", []))
+    expected = inputs["differences"]
+    actual = compat_recordings.reviews(inputs)
+    for b in sorted(expected.keys() | actual.keys()):
+        before, now = expected.get(b, {}), actual.get(b, {})
+        if not isinstance(before, dict) or b not in actual:
+            errors.append(f"{b}: invalid differences review")
+            continue
+        for group in sorted(before.keys() | now.keys()):
+            if before.get(group) != now.get(group):
+                errors.append(f"{b}/{group}: known differences changed, review compatibility/differences.json "
+                              f"(tools/compat_ledger.py review)")
+        if b in actual and (bool(now.get("acacia")) != any(
+                c["id"] == "growth/tree_acacia" and b in c["versions"] and c["status"] == "failing"
+                for c in inputs["cases"]["cases"])):
+            errors.append(f"{b}: acacia comparison and case disagree")
     bundles = ledger["versions"]
     if bundles != sorted(bundles) or len(set(bundles)) != len(bundles):
         errors.append("versions must be sorted and unique")
@@ -1118,6 +1143,7 @@ def cmd_check(args):
 def cmd_format(args):
     src = Sources(COMPAT)
     src.load("packages.json")
+    src.load("differences.json")
     for base, dirs, files in os.walk(COMPAT):
         dirs[:] = sorted(d for d in dirs if d not in ("inventory", "versions") or base != COMPAT)
         if base == COMPAT:
@@ -1143,8 +1169,12 @@ def main():
     check = sub.add_parser("check")
     check.add_argument("--sources-only", action="store_true")
     sub.add_parser("format")
+    sub.add_parser("review")
     args = parser.parse_args()
     try:
+        if args.command == "review":
+            print(canonical(compat_recordings.reviews(read_inputs())), end="")
+            return
         {"inventory": cmd_inventory, "generate": cmd_generate, "check": cmd_check, "format": cmd_format}[args.command](args)
     except Failure as e:
         print(f"error: {e}", file=sys.stderr)

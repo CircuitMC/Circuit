@@ -215,6 +215,30 @@ class LedgerValidation(Mutations):
     def test_committed_inputs_are_valid(self):
         self.assertEqual(self.errors_for(lambda i: None), [])
 
+    def test_review_is_independent_of_the_recordings(self):
+        for bundle, rows in INPUTS["recordings"].items():
+            for group in ("navigation", "villages", "commands", "stores", "random_drops", "traces", "acacia"):
+                with self.subTest(bundle=bundle, group=group):
+                    def close(i):
+                        i["recordings"][bundle]["gaps"][group].pop()
+                    self.assert_rejected(close, f"{bundle}/{group}: known differences changed")
+
+    def test_swapping_two_gaps_is_not_invisible(self):
+        def replace(i):
+            i["recordings"]["java-1.21.8"]["gaps"]["villages"][0] = "a different observation"
+        self.assert_rejected(replace, "java-1.21.8/villages: known differences changed")
+
+    def test_command_markers_have_distinct_meanings(self):
+        for rows in INPUTS["recordings"].values():
+            self.assertTrue(all("echo-" not in line for line in rows["gaps"]["commands"]))
+            self.assertTrue(any("%-op" in line for line in rows["gaps"]["commands"]))
+            self.assertEqual(sum(row.get("different", 0) for row in rows["roots"].values()),
+                             rows["commands"]["different"])
+            self.assertNotIn("op2", rows["roots"])
+            self.assertTrue(rows["commands"]["uncompared"])
+            self.assertTrue(rows["commands"]["masked"])
+            self.assertTrue(rows["navigation"]["unstable"])
+
     def test_every_enumerated_name_has_a_feature(self):
         ledger, _, _ = compat_ledger.produce(copy.deepcopy(INPUTS))
         ids = {f["id"] for f in ledger["features"]}
