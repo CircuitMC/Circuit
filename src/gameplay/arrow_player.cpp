@@ -8,6 +8,7 @@
 #include "team_rules.hpp"
 #include "regional_difficulty.hpp"
 #include "arrow_target.hpp"
+#include "splash.hpp"
 #include "animal_impact.hpp"
 #include "cow_breeding.hpp"
 #include "trident_damage.hpp"
@@ -33,6 +34,8 @@
 #include <bit>
 #include <cmath>
 #include <numbers>
+#include <stdexcept>
+#include <utility>
 
 namespace circuit::gameplay::player {
 using contracts::Vec3;
@@ -183,7 +186,7 @@ std::optional<ArrowPlayerHit> first_arrow_player(RuleContext& ctx, const Entity&
     return closest;
 }
 
-bool apply_arrow_effects(RuleContext& ctx, LivingState& target, const Entity& arrow) {
+static bool apply_arrow_effects(RuleContext& ctx, LivingState& target, const Entity& arrow, const Entity* victim = nullptr) {
     const auto& payload = arrow.arrow();
     const auto stack = payload.shot->effect_item();
     if (stack.empty()) return false;
@@ -195,8 +198,17 @@ bool apply_arrow_effects(RuleContext& ctx, LivingState& target, const Entity& ar
     if (!data || !data->arrow_effects_of) return false;
     const auto result = data->arrow_effects_of(stack);
     if (!result || result->effects.empty()) return false;
-    for (const auto& [id, level] : result->effects) living::give(target, id, level);
+    for (const auto& [id, level] : result->effects)
+        if (!victim || accepts_potion_effect(*victim, id)) living::give(target, id, level);
     return true;
+}
+
+void apply_arrow_effects(RuleContext& ctx, Entity& victim, const Entity& arrow) {
+    if (arrow.arrow().shot->projectile.empty()) return;
+    LivingState list;
+    list.effects = victim.animal_effects();
+    if (apply_arrow_effects(ctx, list, arrow, &victim) && !victim.set_splash_effects(std::move(list.effects)))
+        throw std::logic_error("invalid arrow effects");
 }
 
 bool hit_arrow_player(RuleContext& ctx, const Entity& arrow, PlayerKey victim, Vec3 impact, int damage) {

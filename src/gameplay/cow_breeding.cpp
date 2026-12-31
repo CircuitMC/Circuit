@@ -411,14 +411,6 @@ void publish_animal_extra(Entity& out, const Entity& source) {
     detail::remember_impact(out, source.animal_effect_profile().high_hit);
 }
 
-void apply_ammunition(RuleContext& ctx, Entity& victim, const Entity& arrow) {
-    if (arrow.arrow().shot->projectile.empty() || victim.animal().injury.dead(victim.kind)) return;
-    LivingState list;
-    list.effects = victim.animal_effects();
-    if (!detail::apply_arrow_effects(ctx, list, arrow)) return;
-    if (!victim.set_animal_effects(std::move(list.effects))) throw std::logic_error("invalid arrow effects");
-}
-
 // Share the hidden-level
 // rules and pulse cadence, without using player-specific health caps.
 void advance_effects(Entity& body, ArrowTurn& turn) {
@@ -1449,7 +1441,7 @@ bool apply_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, c
         p.timers.arrow_fire = 100;
     if (shot) {
         if (projectile.arrow().fire > 0 && p.timers.arrow_fire < 100) p.timers.arrow_fire = 100;
-        apply_ammunition(ctx, body, projectile);
+        if (!wound.dead(body.kind)) detail::apply_arrow_effects(ctx, body, projectile);
     }
     const auto v = detail::impact_direction(projectile, body, !protected_hit);
     const auto horizontal = std::hypot(v.x, v.z);

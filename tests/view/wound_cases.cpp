@@ -2,6 +2,7 @@
 #include "../sim/species_scene.hpp"
 #include <circuit/contracts/animal_health.hpp>
 #include <circuit/contracts/world_operation.hpp>
+#include <circuit/gameplay/game_data.hpp>
 
 namespace {
 using namespace circuit::test;
@@ -156,7 +157,7 @@ CIRCUIT_TEST("the raw amount of a resisted wound expires before a new wound in t
             body.endermite().activity.last_hit = 8.f;
             require(body.set_splash_effects({{effects::id("wither").value(), {{9, 200}}}}), "a wither pulse");
         }
-        require(body.set_animal_effect_profile({.high_hit = 12.f}), "raw hit above maximum health");
+        require(body.set_animal_effect_profile({.expired_poison = {}, .high_hit = 12.f}), "raw hit above maximum health");
         scene.save(state);
         state = scene.step();
         const auto* now = entity_in(state, id);
@@ -207,5 +208,37 @@ CIRCUIT_TEST("a wither pulse adds to a snowball wound without reopening protecti
         scene.step();
         require(of_kind(scene.strict->events(), TraceKind::animal_magic_hurt).empty(), "an equal pulse does not add again");
     }
+}
+
+CIRCUIT_TEST("an arrow wound gives surviving endermites and undead the compatible ammunition effects") {
+    for (const auto game : games) for (const auto kind : {EntityKind::endermite, EntityKind::zombie, EntityKind::skeleton})
+        for (const bool spectral : {false, true}) {
+            Scene scene(game);
+            auto state = scene.step();
+            const auto id = put(state, kind, feet, 42, true).id;
+            auto& arrow = put(state, EntityKind::arrow, {55.5, 64.15, 8.5});
+            arrow.velocity.x = 1.25;
+            arrow.arrow().shot = PlayerArrow{visitor, false, false};
+            arrow.arrow().shot->projectile = {spectral ? items::spectral_arrow : items::tipped_arrow, 1};
+            const auto slow = effects::id("slowness").value();
+            const auto poison = effects::id("poison").value();
+            auto data = std::make_shared<GameData>();
+            data->arrow_effects_of = [=](const ItemStack& stack) -> std::optional<GameData::ArrowEffects> {
+                if (stack.item != items::tipped_arrow) return {};
+                return GameData::ArrowEffects{{{slow, {0, 80}}, {poison, {0, 40}}}};
+            };
+            scene.options.data = data;
+            scene.open(state);
+            state = scene.step();
+            const auto* now = entity_in(state, id);
+            std::vector<effects::Effect> expected;
+            if (spectral) expected.push_back({effects::id("glowing").value(), {{0, 200}}});
+            else {
+                expected.push_back({slow, {{0, 80}}});
+                if (kind == EntityKind::endermite) expected.push_back({poison, {{0, 40}}});
+            }
+            require(now && now->animal_effects() == expected, "one dose at impact, no poison on undead");
+            scene.save(state);
+        }
 }
 } // namespace

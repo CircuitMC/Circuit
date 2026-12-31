@@ -7,6 +7,13 @@
 #include <limits>
 
 namespace circuit::gameplay::detail {
+inline bool accepts_potion_effect(const Entity& body, std::uint8_t effect) noexcept {
+    if (body.undead_effects() && (effect == 9 || effect == 18)) return false;
+    if (body.kind == EntityKind::wither_skeleton && effect == 19) return false;
+    if (body.kind == EntityKind::wither && !effects::instant(effect)) return false;
+    return !body.spider_family() || effect != 18;
+}
+
 inline contracts::PlayerKey potion_owner(const Entity& potion) noexcept {
     if (potion.kind == EntityKind::splash && potion.splash().thrown) return potion.splash().thrown->owner;
     if (potion.kind == EntityKind::area_effect_cloud && potion.area_cloud().lingering())

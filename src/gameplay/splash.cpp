@@ -52,10 +52,7 @@ bool apply_to_body(RuleContext& ctx, const Entity& potion, EntityId id, double s
         const bool undead = before->undead_effects();
         // Poison and regeneration do not spend a cloud application on
         // undead. A compatible dose hidden by a stronger one still does.
-        if (undead && (effect == 9 || effect == 18)) continue;
-        if (before->kind == EntityKind::wither_skeleton && effect == 19) continue;
-        if (before->kind == EntityKind::wither && !effects::instant(effect)) continue;
-        if (before->spider_family() && effect == 18) continue;
+        if (!accepts_potion_effect(*before, effect)) continue;
         accepted = true;
         const bool mite = before->kind == EntityKind::endermite;
         if (!effects::instant(effect)) {

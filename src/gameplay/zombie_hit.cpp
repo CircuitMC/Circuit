@@ -3,6 +3,7 @@
 #include "zombie.hpp"
 #include "animal_environment.hpp"
 #include "animal_impact.hpp"
+#include "arrow_target.hpp"
 #include "creature_targets.hpp"
 #include "internal.hpp"
 #include "zombie_combat.hpp"
@@ -75,6 +76,7 @@ bool hit_zombie(RuleContext& ctx, const Entity& target, const Entity& projectile
     }
     auto& active = *ctx.entity(body.id);
     apply_undead_wound(active, body);
+    if (z.health && projectile.kind == EntityKind::arrow) apply_arrow_effects(ctx, active, projectile);
     active.velocity = body.velocity;
     active.own_random = body.own_random;
     arrow_sound_origin(ctx, body, body.position, {amount, hp, z.health, !fresh}, 0, &projectile);

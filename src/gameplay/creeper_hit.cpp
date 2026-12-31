@@ -350,16 +350,7 @@ bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
             pierced = arrow.shot->piercing();
             archer = arrow.shot->mob && ctx.find_skeleton(arrow.shot->mob_owner());
             if (arrow.fire && !animal::immune_to_fire(body.kind) && c.activity.arrow_fire < 100) c.activity.arrow_fire = 100;
-            if (c.health && !arrow.shot->projectile.empty()) {
-                LivingState list;
-                list.effects = body.animal_effects();
-                if (apply_arrow_effects(ctx, list, *projectile)) {
-                    if (body.spider_family())
-                        std::erase_if(list.effects, [](const auto& effect) { return effect.id == 18; });
-                    if (!body.set_splash_effects(std::move(list.effects)))
-                        throw std::logic_error("invalid hostile ammunition effects");
-                }
-            }
+            if (c.health) apply_arrow_effects(ctx, body, *projectile);
             const auto horizontal = std::hypot(v.x, v.z);
             if (arrow.shot->punch && horizontal >= 1e-4 && scale > 0.) {
                 const auto boost = .6 * arrow.shot->punch * scale / horizontal;

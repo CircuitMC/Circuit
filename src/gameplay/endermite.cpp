@@ -5,6 +5,7 @@
 #include "creature_targets.hpp"
 #include "endermite.hpp"
 #include "animal_impact.hpp"
+#include "arrow_target.hpp"
 #include "fall.hpp"
 #include <circuit/contracts/animal_health.hpp>
 #include <circuit/gameplay/damage.hpp>
@@ -118,6 +119,7 @@ bool hit_endermite(RuleContext& ctx, const Entity& target, const Entity& project
     if (projectile.kind == EntityKind::small_fireball && m.activity.arrow_fire < 100) m.activity.arrow_fire = 100;
     if (projectile.kind == EntityKind::arrow) {
         const auto& arrow = projectile.arrow();
+        if (!arrow.shot) return false;
         if (arrow.fire > 0 && m.activity.arrow_fire < 100) m.activity.arrow_fire = 100;
         const auto horizontal = std::hypot(v.x, v.z);
         if (arrow.shot->punch && horizontal >= 1e-4) {
@@ -153,6 +155,7 @@ bool hit_endermite(RuleContext& ctx, const Entity& target, const Entity& project
     active.endermite() = m;
     remember_impact(active, body.animal_effect_profile().high_hit);
     assign_attacker(active, body.animal_attacker());
+    if (m.health && projectile.kind == EntityKind::arrow) apply_arrow_effects(ctx, active, projectile);
     active.velocity = body.velocity;
     active.own_random = body.own_random;
     arrow_sound_origin(ctx, body, body.position, {amount, before, m.health, guarded}, 0, &projectile);
