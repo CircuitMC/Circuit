@@ -687,8 +687,6 @@ int main() {
                 ++cases;
             }
             require(cases == 23, std::format("{} drop cases", cases));
-            // Crafting in the own window (tests/fixtures/crafting) is replayed
-            // by the player work, which owns window clicks.
             ++checked;
         }
         if (checked == 0) std::puts("  (no official server jar given: the official loot and recipe checks did not run)");
