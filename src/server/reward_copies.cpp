@@ -208,11 +208,18 @@ Modifier Compiler::copy(const Json& node, std::string_view kind, int depth) {
             require(static_cast<bool>(d.context.queries.components));
             const auto from = d.context.queries.components(RewardSource::block);
             require(from.has_value());
-            for (const auto& part : from->added()) {
+            const auto selected = [&](const auto& part) {
                 const std::string name(parts->codec.type_name(part.type));
-                if ((only && !only->contains(name)) || without.contains(name)) continue;
-                set_component(*parts, s.item, name, part.value);
+                return (!only || only->contains(name)) && !without.contains(name);
+            };
+            // A filled shulker can be larger than a network item. Share
+            // the canonical patch when the table keeps it in full.
+            if (s.item.components.empty() && from->removed().empty() && std::ranges::all_of(from->added(), selected)) {
+                s.item.components = *from;
+                return;
             }
+            for (const auto& part : from->added())
+                if (selected(part)) set_component(*parts, s.item, parts->codec.type_name(part.type), part.value);
         };
     }
     if (kind == "copy_state") {
@@ -269,8 +276,14 @@ Modifier Compiler::copy(const Json& node, std::string_view kind, int depth) {
     }
     if (kind == "explosion_decay") {
         fields(node, {"function", "conditions"});
-        // Only blocks drop with the radius of an explosion.
-        return [](Draw&, Draft&) {};
+        return [](Draw& d, Draft& s) {
+            const auto radius = d.context.explosion_radius;
+            if (radius <= 1.f) return;
+            d.spend(std::max(0, s.count));
+            int kept = 0;
+            for (int i = 0; i < s.count; ++i) kept += d.random.next_float() <= 1.f / radius;
+            s.count = kept;
+        };
     }
     if (kind == "apply_bonus") {
         fields(node, {"function", "conditions", "enchantment", "formula", "parameters"});

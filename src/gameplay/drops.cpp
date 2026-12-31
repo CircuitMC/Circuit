@@ -8,6 +8,7 @@
 #include "cake.hpp"
 #include <algorithm>
 #include <circuit/gameplay/game_data.hpp>
+#include <circuit/gameplay/reward_loot.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/survival.hpp>
 #include <array>
@@ -106,8 +107,12 @@ std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos
                                [&](std::uint32_t enchantment) { return data->enchantment_level ? data->enchantment_level(tool, enchantment) : 0L; },
                                nullptr, {}, by_entity};
     LevelRandom level;
-    if (!table->second.sequence.empty()) context.random = &ctx.random_sequence(table->second.sequence, table->second.sequence_hash);
-    else {
+    std::optional<RandomSequence> named;
+    if (!table->second.sequence.empty()) {
+        named = ctx.preview_random_sequence(table->second.sequence, table->second.sequence_hash);
+        if (!named) return std::vector<ItemStack>{};
+        context.random = &*named;
+    } else {
         level = ctx.preview_level_random();
         context.level_random = &level;
     }
@@ -124,10 +129,37 @@ std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos
             return std::ranges::any_of(props, [&](const auto& kv) { return kv.first == p.name && p.exact && kv.second == *p.exact; });
         });
     };
+    RewardBlock source;
+    RewardContext env;
+    std::string id;
+    std::optional<ItemStack> box;
+    std::vector<ItemStack> spilled;
+    if (table->second.program) {
+        const auto* be = ctx.peek_block_entity(pos);
+        id = "minecraft:" + std::string(registry::game_name(*block));
+        source = {id, context.properties, be != nullptr};
+        env.block = &source;
+        env.position = pos;
+        env.dimension = ctx.dimension();
+        env.queries.components = [&, be](RewardSource from) -> std::optional<contracts::ComponentPatch> {
+            if (!be || from != RewardSource::block) return {};
+            if (s.is(BlockType::shulker_box) && shulker_keeps_contents(ctx)) {
+                if (!box) box = shulker_box_item(ctx, pos, s, spilled);
+                return box->components;
+            }
+            if (is_banner(s) && !be->saved.empty() && data->collect_banner) return data->collect_banner(be->saved);
+            return be->components;
+        };
+        context.reward = &env;
+        context.data = data;
+    }
     auto drops = loot::drops(table->second, context);
+    if (!drops) return std::vector<ItemStack>{};
+    if (named) ctx.random_sequence(table->second.sequence, table->second.sequence_hash) = *named;
     if (context.level_random && level.draws() != ctx.preview_level_random().draws())
         ctx.random_draws([&](LevelRandom& state) { state = level; return true; });
-    return drops ? std::move(*drops) : std::vector<ItemStack>{};
+    drops->insert(drops->end(), spilled.begin(), spilled.end());
+    return drops;
 }
 } // namespace
 
@@ -152,6 +184,7 @@ std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState de
         if (ctx.bundle().rules->id == contracts::portal_rules && brushable(destroyed)) return {};
         if (ctx.bundle().rules->id == contracts::portal_rules && is_banner(destroyed)) {
             if (!ctx.game_rule("doTileDrops")) return {};
+            if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, decay)) return std::move(*drops);
             const auto dye = banner_block(destroyed);
             if (!dye) return {};
             const auto item = items::by_name("minecraft:" + std::string(banner_color(*dye)) + "_banner");
@@ -199,8 +232,7 @@ std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState de
     }
     // Modeled blocks have a registry state too. A successful empty roll
     // (glass without Silk Touch, for example) is the entire drop.
-    if (!destroyed.is(BlockType::shulker_box))
-        if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, decay)) return std::move(*drops);
+    if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, decay)) return std::move(*drops);
     // A beacon drops itself with its name: its loot table copies the block
     // entity's custom_name alone (the official data packs); without them it
     // keeps every component the block entity holds.

@@ -398,7 +398,7 @@ LootCompilation compile_block_loot(const data::DataPacks& packs, const contracts
     Compiler compiler(packs, *content, registries, release);
     for (std::uint32_t b = 0; b < registry::block_count(); ++b) {
         // Older histories only consulted these three modeled blocks' tables.
-        if (bundle.rules->id != contracts::portal_rules && gameplay::modeled_block(b) &&
+        if ((!bundle.rules || bundle.rules->id != contracts::portal_rules) && gameplay::modeled_block(b) &&
             registry::game_name(b) != "wheat" && registry::game_name(b) != "ender_chest"
             && registry::game_name(b) != "chiseled_bookshelf")
             continue;

@@ -335,8 +335,10 @@ Condition Compiler::condition(const Json& node, int depth) {
     }
     if (kind == "survives_explosion") {
         fields(node, {"condition"});
-        // Blocks alone drop with the radius of an explosion.
-        return [](Draw&) { return true; };
+        return [](Draw& d) {
+            const auto radius = d.context.explosion_radius;
+            return radius <= 1.f || d.random.next_float() <= 1.f / radius;
+        };
     }
     if (kind == "match_tool") {
         fields(node, {"condition", "predicate"});

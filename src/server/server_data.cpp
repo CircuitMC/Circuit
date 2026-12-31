@@ -48,6 +48,36 @@
 
 namespace circuit::server {
 namespace {
+void bind_block_rewards(gameplay::GameData& game, LootCompilation& loot, std::string_view release) {
+    namespace registry = gameplay::registry;
+    // Use one program for the entire table, including any referenced tables.
+    // Keep the original diagnostic if the general compiler cannot resolve it.
+    std::erase_if(loot.refusals_by_block, [&](const auto& row) {
+        const auto& [id, reason] = row;
+        if (reason != "function minecraft:copy_components" && reason != "entry minecraft:loot_table") return false;
+        std::string name(registry::game_name(id));
+        if (name == "beehive" || name == "bee_nest" || name == "decorated_pot") return false;
+        auto it = game.reward_tables.find("minecraft:blocks/" + name);
+        if (const auto wall = name.find("wall_"); it == game.reward_tables.end() && wall != std::string::npos)
+            it = game.reward_tables.find("minecraft:blocks/" + name.erase(wall, 5));
+        if (it == game.reward_tables.end()) return false;
+        const auto& program = it->second;
+        auto& table = game.block_loot[id];
+        table.sequence = program->sequence();
+        table.sequence_hash = program->sequence_hash();
+        table.program = program;
+        if (!--loot.refused.at(reason)) loot.refused.erase(reason);
+        return true;
+    });
+    // Keep the block compiler's validation for command lookups and reloads.
+    constexpr std::string_view prefix = "minecraft:blocks/";
+    std::erase_if(game.reward_tables, [&](const auto& row) {
+        if (!row.first.starts_with(prefix)) return false;
+        const auto id = registry::find_block(release, "minecraft:" + row.first.substr(prefix.size()));
+        return !id || !game.block_loot.contains(*id);
+    });
+}
+
 // The fluid registry in id order (minecraft.wiki "Fluid", data values).
 constexpr std::array<std::string_view, 5> fluids{"minecraft:empty", "minecraft:flowing_water", "minecraft:water",
                                                  "minecraft:flowing_lava", "minecraft:lava"};
@@ -1423,8 +1453,10 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                         game->trial_profiles.emplace(name, std::move(*cfg));
                 }
             }
-            if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema))
+            if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {
                 compile_reward_tables(*game, *packs, *tables, *codec, component_context(bundle, out.registries));
+                bind_block_rewards(*game, out.loot, bundle.schema.content_release);
+            }
         }
         const auto blocks_of = [&](std::string_view tag) {
             std::vector<std::uint32_t> blocks;

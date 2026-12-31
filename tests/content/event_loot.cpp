@@ -103,6 +103,73 @@ CIRCUIT_TEST("event loot uses modeled block tables for mining, pistons and TNT")
                 "the table has no decay function");
     });
 }
+
+ItemStack dropped(const WorldDump& state, std::uint16_t item) {
+    for (const auto& e : state.overworld().entities)
+        if (e.kind == EntityKind::item && e.item().stack.item == item) return e.item().stack;
+    return {};
+}
+
+CIRCUIT_TEST("event loot copies selected components before removal and keeps container slots separate") {
+    DensityPack pack;
+    pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")}};
+    pack.save();
+    constexpr BlockPos box{2, 32, 2}, barrel{6, 32, 2}, other{10, 32, 2};
+    releases(pack, [&](const VersionBundle& b, const server::ServerData& data) {
+        for (const bool creative : {false, true}) {
+            Scene scene(b, data.game);
+            auto state = scene.step({place(box, blocks::shulker_box(Direction::up)), place(barrel, blocks::barrel(Direction::up)),
+                                     place(other, blocks::shulker_box(Direction::up)), insert(box, 26, items::diamond, 3),
+                                     insert(barrel, 7, items::apple, 4)});
+            const auto patch = named(items::barrel, 1, "Store", 0, b.protocol).components;
+            for (auto& [pos, be] : state.level(DimensionId::overworld).block_entities)
+                if (pos == box || pos == barrel) be.components = patch;
+            scene.open(state);
+            state = scene.step({PlayerMode{alex, static_cast<std::uint8_t>(creative)}, PlayerBreak{alex, box, !creative},
+                                PlayerBreak{alex, other, !creative}, PlayerBreak{alex, barrel, !creative}});
+            require(count_items(state, items::shulker_box) == (creative ? 1u : 2u) && !count_items(state, items::diamond),
+                    "only a filled box returns in creative");
+            std::vector<ItemStack> contents(27);
+            contents.back() = {items::diamond, 3};
+            require(dropped(state, items::shulker_box).components == data.game->with_container(patch, contents).value(),
+                    "shulker_boxes, the name and the last slot stay with the item");
+            require(count_items(state, items::apple) == 4 && count_items(state, items::barrel) == (creative ? 0u : 1u),
+                    "loose contents appear once");
+            if (!creative) require(dropped(state, items::barrel).components == patch, "barrel copies the name alone");
+        }
+    });
+    pack.files["data/minecraft/loot_table/blocks/barrel.json"] = R"({"type":"minecraft:block","pools":[{"rolls":1,
+        "entries":[{"type":"minecraft:item","name":"minecraft:stick","functions":[{"function":"minecraft:copy_components",
+        "source":"block_entity","exclude":["minecraft:custom_name"]}]}]}]})";
+    pack.files["data/minecraft/loot_table/blocks/white_banner.json"] = pack.files.at("data/minecraft/loot_table/blocks/barrel.json");
+    pack.save();
+    releases(pack, [&](const VersionBundle& b, const server::ServerData& data) {
+        Scene scene(b, data.game);
+        auto state = scene.step({place(barrel, blocks::barrel(Direction::up)), place(other, blocks::barrel(Direction::up))});
+        for (auto& [pos, be] : state.level(DimensionId::overworld).block_entities)
+            if (pos == barrel) be.components = named(items::barrel, 1, "Store", 0, b.protocol).components;
+        scene.open(state);
+        state = scene.step({PlayerBreak{alex, barrel, true}});
+        require(dropped(state, items::stick) == ItemStack{items::stick, 1}, "the replacement excludes the name");
+        using Mode = LootGrant::Mode;
+        const std::vector<std::string> names{"minecraft:blocks/barrel"};
+        state = scene.step({LootGrant{alex, names, Mode::give, {alex}}, LootGrant{alex, names, Mode::spawn, {}, {3, 32, 12}},
+                            LootGrant{alex, names, Mode::insert, {}, {10, 32, 2}}});
+        require(count_items(state, items::stick) == 3 && block_entity_at(state, other)->slots[0].item == items::stick &&
+                std::ranges::count(state.players.front().slots, ItemStack{items::stick, 1}) == 1,
+                "give, spawn and insert use the same replacement with no source block");
+        const auto banner = [&](std::string_view name) {
+            const auto id = registry::find_block(b.schema.content_release, name).value();
+            return BlockState::registered(registry::block(id).default_state);
+        };
+        scene.step({place(box.relative(Direction::down), blocks::stone()), place(barrel.relative(Direction::south), blocks::stone()),
+                    place(box, banner("white_banner")), place(barrel, banner("white_wall_banner"))});
+        state = scene.step({PlayerBreak{alex, box, true}, PlayerBreak{alex, barrel, true}});
+        require(count_items(state, items::stick) == 5 && !count_items(state, items::white_banner),
+                "a wall banner uses the standing banner's pack program");
+    });
+}
+
 // The same selectors, in the same order, with and without the tables.
 // The standalone pools have independent recordings in the rules and
 // simulation suites. Compare launches, gear, experience and cursors too.

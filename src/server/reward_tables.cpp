@@ -136,9 +136,8 @@ void compile_reward_tables(gameplay::GameData& game, const data::DataPacks& pack
     const auto& resources = found ? *found : empty;
     rewards::Compiler compiler{packs, tables, codec, context, game};
     for (const auto& [name, text] : resources) {
-        // Blocks have their own tool and explosion context. Direct references
-        // from other tables still have to resolve before publication.
-        if (name.starts_with("minecraft:blocks/")) continue;
+        // Block resources can be named by a command or nested in a table.
+        // The block compiler also uses these programs for component copies.
         compiler.remaining = 32768;
         try {
             auto table = compiler.named(name, 0);

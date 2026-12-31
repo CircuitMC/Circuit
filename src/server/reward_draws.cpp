@@ -44,7 +44,7 @@ void Table::generate(Draw& d, std::vector<Draft>& out, int depth, const Chain* o
         const auto base = pool.rolls(d, true);
         const auto bonus = pool.bonus ? pool.bonus(d, false) : 0.f;
         const auto rolls = base + std::floor(bonus * d.context.luck);
-        require(rolls <= 4096.f);
+        require(rolls <= (d.context.block_drop ? 1024.f : 4096.f));
         gameplay::loot::Choices<Entry, Unavailable> choices;
         for (int i = 0; i < rolls; ++i) {
             d.spend();
@@ -83,13 +83,17 @@ std::optional<std::vector<ItemStack>> Table::roll(const GameData& data, RewardRa
             const int limit = gameplay::items::max_stack(stack);
             require(limit > 0 && gameplay::items::valid_damage(stack) &&
                     (!gameplay::items::max_damage(stack) || limit == 1));
-            while (count > 0) {
+            if (count <= 0 && !context.block_drop) continue;
+            // A zero count still takes position draws on a block break.
+            // A single filled box may already exceed the reward byte limit.
+            do {
                 bytes += stack.components.value_bytes();
-                require(result.size() < 4096 && bytes <= 2u << 20);
-                stack.count = static_cast<std::uint8_t>(std::min(count, limit));
+                require(result.size() < 4096 && (bytes <= 2u << 20 ||
+                        (context.block_drop && drafts.size() == 1 && result.empty() && count <= limit)));
+                stack.count = static_cast<std::uint8_t>(std::clamp(count, 0, limit));
                 result.push_back(stack);
                 count -= stack.count;
-            }
+            } while (count > 0);
         }
         rng = d.random;
         return result;
