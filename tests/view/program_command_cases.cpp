@@ -209,4 +209,18 @@ CIRCUIT_TEST("program commands read help from the command tree of their permissi
         require(!impulse(m, "help ban").success, "no help for administrator commands");
     }
 }
+
+CIRCUIT_TEST("program commands expose version only on 1.21.8 and keep its replies private") {
+    Pack pack;
+    pack.add("version", "execute store success score value out run version");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        const bool modern = m.bundle.protocol == 772;
+        require(m.data.functions.size() == std::size_t(modern), "version-specific command tree");
+        players(m);
+        if (modern) require(result(m.step({m.run("function p:version")})) == 1, "one successful version command");
+        const auto block = impulse(m, "version");
+        require(block.success == int(modern) && m.strict->block_effects().messages.empty(), "private release data");
+    }
+}
 } // namespace

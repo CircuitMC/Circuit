@@ -11,6 +11,7 @@
 #include "../view/program_effect.hpp"
 #include "../view/bossbar.hpp"
 #include "../view/attribute_query.hpp"
+#include "../view/operation_feedback.hpp"
 #include "../view/command_error.hpp"
 #include <circuit/gameplay/actor_items.hpp>
 #include <circuit/gameplay/game_data.hpp>
@@ -1425,6 +1426,8 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
         return step;
     }
     if ((args.front() == "seed" && args.size() == 1) ||
+        (bundle.protocol == 772 && args.front() == "version" && args.size() == 1 && permission >= 2 &&
+         !std::ranges::any_of(step.modifiers, needs_number)) ||
         (args.front() == "help" && !std::ranges::any_of(step.modifiers, needs_number)) ||
         (args.front() == "list" && (args.size() == 1 || (args.size() == 2 && args[1] == "uuids")))) {
         if (!bundle.rules || bundle.rules->id != portal_rules) return std::unexpected("expected a v15 session query");
@@ -5606,7 +5609,16 @@ struct Plan {
             return {};
         }
         if (const auto* read = std::get_if<SessionRead>(&step.action)) {
-            if (!authorized_actor() || !source.read_session) return std::unexpected("This query has no session to answer it.");
+            if (!authorized_actor()) return std::unexpected("Unauthorized query.");
+            if (read->text == "version") {
+                if (top) report.reply = Reply::group;
+                if (top || fork) for (auto& line : view::command_feedback::version_reply()) {
+                    if (!feedback_budget.spend(line)) return std::unexpected("Query output too large.");
+                    report.feedback.push_back(std::move(line));
+                }
+                return deliver(frame, true, 0);
+            }
+            if (!source.read_session) return std::unexpected("This query has no session to answer it.");
             const auto before = report.feedback.size();
             const auto value = source.read_session(read->text, top || fork ? &report.feedback : nullptr);
             for (std::size_t i = before; i < report.feedback.size(); ++i)
