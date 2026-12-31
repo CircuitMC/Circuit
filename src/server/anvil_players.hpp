@@ -15,8 +15,9 @@ using ReadRoot = std::function<std::expected<void, std::string>(
 using WriteRoot = std::function<std::expected<std::optional<protocol::nbt::Tag>, std::string>(
     const gameplay::PlayerInventory&)>;
 
+// A limit stops conversion even when a damaged file could be skipped.
 using Read = std::expected<protocol::Bytes, std::string> (*)(
-    const std::filesystem::path&, std::size_t, bool compressed);
+    const std::filesystem::path&, std::size_t, bool compressed, bool& over);
 using Write = std::expected<void, std::string> (*)(
     const std::filesystem::path&, std::span<const std::byte>, std::size_t, bool compressed);
 

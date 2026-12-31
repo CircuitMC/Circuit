@@ -42,6 +42,43 @@ struct Case {
     }
 };
 
+CIRCUIT_TEST("map export rejects overlapping files and maps the engines cannot restore") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        Case c(version);
+        const auto target = c.temp.root / "world";
+        const auto refuse = [&] {
+            const auto result = c.save(target);
+            require(!result && result.error().contains("map"), "refuse invalid map data");
+            require(!fs::exists(target) && !fs::exists(target.string() + ".partial"), "no partial world");
+        };
+        c.state.last_map_id = -2;
+        refuse();
+        c.state.last_map_id = 5;
+        auto& maps = c.state.maps;
+        maps.emplace_back().id = -1;
+        refuse();
+        maps.front().id = 6;
+        refuse();
+        maps.front().id = 3;
+        maps.emplace_back().id = 3;
+        refuse();
+        maps.pop_back();
+        auto& map = maps.front();
+        map.scale = 5;
+        refuse();
+        map.scale = 4;
+        map.dimension = static_cast<DimensionId>(255);
+        refuse();
+        map.dimension = DimensionId::the_end;
+        map.colors.pop_back();
+        refuse();
+        map.colors.push_back(42);
+        require(c.save(target).has_value(), "unused ids are allowed");
+        const auto back = c.load(target);
+        require(back.state.last_map_id == 5 && back.state.maps == maps, "the id counter can lead the last map");
+    }
+}
+
 CIRCUIT_TEST("a furnace time beyond a short refuses the export and names the furnace") {
     for (const auto* version : {"java-1.21.4", "java-1.21.8"})
         for (const auto field : {&BlockEntity::cook_time, &BlockEntity::cook_total, &BlockEntity::lit_time, &BlockEntity::lit_total}) {

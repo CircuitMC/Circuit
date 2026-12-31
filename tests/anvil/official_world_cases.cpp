@@ -51,6 +51,82 @@ CIRCUIT_TEST("the End fight of each official release reads and is written in its
     }
 }
 
+CIRCUIT_TEST("a filled map keeps the defaults each official release writes") {
+    using circuit::protocol::nbt::canonical;
+    for (const std::string release : {"1.21.4", "1.21.8"}) {
+        const auto& bundle = bundle_of(release);
+        const auto source = saved_world::directory(release);
+        Directory dir;
+        const auto world = dir.root / "world", copy = dir.root / "copy";
+        saved_world::save(world / "level.dat", bare_level(bundle, "Time", Tag::long_(0)));
+        for (const auto* file : {"data/idcounts.dat", "data/map_0.dat"})
+            saved_world::put(world / file, saved_world::bytes(source / file));
+        const auto read = anvil::import_world(world, bundle);
+        require(read.has_value(), read ? "" : read.error());
+        require(read->state.last_map_id == 0 && read->state.maps.size() == 1, "the first map");
+        const auto& map = read->state.maps.front();
+        require(!map.scale && !map.locked && map.tracking_position && !map.unlimited_tracking, "ordinary tracking");
+        const auto out = anvil::export_world(read->state, bundle, copy);
+        require(out.has_value(), out ? "" : out.error());
+        for (const auto* file : {"data/idcounts.dat", "data/map_0.dat"})
+            require(canonical(saved_world::load(copy / file)) == canonical(saved_world::load(source / file)), file);
+    }
+}
+
+CIRCUIT_TEST("damaged map files are reported separately from the surviving map") {
+    for (const std::string release : {"1.21.4", "1.21.8"}) {
+        const auto& bundle = bundle_of(release);
+        const auto source = saved_world::directory(release);
+        Directory dir;
+        const auto world = dir.root / "world";
+        saved_world::save(world / "level.dat", bare_level(bundle, "Time", Tag::long_(0)));
+        auto bytes = saved_world::bytes(source / "data/map_0.dat");
+        saved_world::put(world / "data/map_0.dat", bytes);
+        bytes.push_back(std::byte{});
+        saved_world::put(world / "data/map_1.dat", bytes);
+        const auto damage = [&](const char* file, const char* key, const char* target) {
+            auto root = saved_world::load(source / "data" / file);
+            auto data = *root.find("data");
+            data.set(key, Tag::string("broken"));
+            root.set("data", std::move(data));
+            saved_world::save(world / "data" / target, root);
+        };
+        damage("map_0.dat", "colors", "map_2.dat");
+        damage("map_0.dat", "scale", "map_3.dat");
+        damage("map_0.dat", "trackingPosition", "map_4.dat");
+        damage("idcounts.dat", "map", "idcounts.dat");
+        require(!anvil::import_world(world, bundle), "strict import refuses damage");
+        const auto read = anvil::import_world(world, bundle, {.unsupported = anvil::Unsupported::substitute}).value();
+        require(read.state.maps.size() == 1 && read.state.maps.front().id == 0 && read.state.last_map_id == 0,
+                "only the recorded map survives");
+        require(read.report.unsupported.at("unreadable file") == 5, "count each broken file");
+        for (const auto* name : {"idcounts.dat", "map_1.dat", "map_2.dat", "map_3.dat", "map_4.dat"})
+            require(column_fixture::names(read.report, name, "unreadable file"), name);
+    }
+}
+
+CIRCUIT_TEST("an End raid clock alone requires dimension conversion") {
+    for (const std::string release : {"1.21.4", "1.21.8"}) {
+        const auto& bundle = bundle_of(release);
+        const auto file = fs::path("DIM1/data/raids_end.dat");
+        Directory dir;
+        const auto world = dir.root / "world", copy = dir.root / "copy";
+        saved_world::save(world / "level.dat", bare_level(bundle, "Time", Tag::long_(0)));
+        saved_world::put(world / file, saved_world::bytes(saved_world::directory(release) / file));
+        anvil::ImportOptions options{.entity_namespace = realm};
+        const auto refused = anvil::import_world(world, bundle, options);
+        require(!refused && refused.error().contains("minecraft:the_end"), "no silent loss on import");
+        options.unsupported = anvil::Unsupported::substitute;
+        const auto omitted = anvil::import_world(world, bundle, options).value();
+        require(omitted.state.raids.empty() && omitted.report.unsupported.at("dimension minecraft:the_end") == 1,
+                "report the omitted dimension once");
+        const auto read = anvil::import_world(world, bundle, {.entity_namespace = realm, .read_dimensions = true}).value();
+        require(!read.state.raids.levels[1].empty(), "the End clock");
+        const auto out = anvil::export_world(read.state, bundle, copy, {.expected_entity_namespace = realm});
+        require(!out && out.error().contains("End raids") && !fs::exists(copy), "no silent loss on export");
+    }
+}
+
 CIRCUIT_TEST("a level without raids reads as each official release saves it") {
     for (const std::string release : {"1.21.4", "1.21.8"}) {
         const auto& bundle = bundle_of(release);

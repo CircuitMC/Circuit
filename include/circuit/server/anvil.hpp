@@ -32,7 +32,7 @@ namespace circuit::server { struct RecipeBook; }
 
 namespace circuit::server::anvil {
 
-// Opt in to the two v15 player directories together. Both pointers are
+// Opt in to the three v15 player directories together. Both pointers are
 // borrowed for the call. Named recipes survive a temporarily absent pack.
 // Advancement completion and crafting indices require matching pack data.
 struct PlayerFiles {
@@ -42,7 +42,7 @@ struct PlayerFiles {
     std::size_t max_file_bytes{16u << 20};  // per .dat or .json, also after inflation
     std::size_t max_total_bytes{1u << 30}; // decoded player NBT, advancement and statistics JSON
     // Only this explicit mapping may read or produce level.dat Data.Player.
-    // Its UUID cannot also have an independent playerdata file on input.
+    // The embedded record takes precedence over a second copy in playerdata.
     std::optional<contracts::PlayerKey> local_player{};
 };
 

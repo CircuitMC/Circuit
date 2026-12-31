@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "anvil_player_effects.hpp"
 #include "anvil_effects.hpp"
+#include <circuit/gameplay/equipment.hpp>
 #include <algorithm>
 #include <map>
 #include <set>
@@ -88,7 +89,8 @@ void write_effects(const gameplay::PlayerInventory& p, Tag& root, const contract
     add(Attr::block_interaction_range);
     add(Attr::movement_speed);
     if (bundle.protocol == 772) fields.try_emplace("waypoint_transmit_range", Tag::list(Type::compound));
-    if (!p.slots[contracts::hotbar_first + p.avatar->held].empty()) {
+    const auto& hand = p.slots[contracts::hotbar_first + p.avatar->held];
+    if (!hand.empty() && gameplay::equipment::weapon(hand.item)) {
         add(Attr::attack_damage);
         add(Attr::attack_speed);
     }

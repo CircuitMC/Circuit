@@ -3,6 +3,7 @@
 #include "anvil_tags.hpp"
 #include "anvil_experiment.hpp"
 #include "anvil_scores.hpp"
+#include "score_criterion.hpp"
 #include "anvil_command_storage.hpp"
 #include "anvil_players.hpp"
 #include "cart_data.hpp"
@@ -107,11 +108,14 @@ void put_be32(std::vector<std::byte>& out, std::size_t at, std::uint32_t v) {
     for (std::size_t i = 0; i < 4; ++i) out[at + i] = static_cast<std::byte>((v >> (24 - 8 * i)) & 0xFF);
 }
 
-std::expected<std::vector<std::byte>, std::string> read_file(const fs::path& p, std::size_t max) {
+std::expected<std::vector<std::byte>, std::string> read_file(const fs::path& p, std::size_t max, bool* over = nullptr) {
     std::ifstream in(p, std::ios::binary | std::ios::ate);
     if (!in) return std::unexpected(std::format("cannot read {}", p.string()));
     const auto size = static_cast<std::size_t>(in.tellg());
-    if (size > max) return std::unexpected(std::format("{} is larger than {} bytes", p.string(), max));
+    if (size > max) {
+        if (over) *over = true;
+        return std::unexpected(std::format("{} is larger than {} bytes", p.string(), max));
+    }
     std::vector<std::byte> data(size);
     in.seekg(0);
     if (!in.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(size)))
@@ -125,11 +129,12 @@ std::expected<void, std::string> write_file(const fs::path& p, std::span<const s
     return {};
 }
 
-enum class NbtFile { general, forced_chunks, raids, random_sequences, flat_biomes, level, scoreboard, command_storage, player };
+enum class NbtFile { general, forced_chunks, raids, random_sequences, flat_biomes, level, scoreboard, command_storage, player, map };
 
 // Strict readers require one complete stream. Player files and chunks.dat
 // require gzip. Other imports also accept zlib.
-std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const std::byte> in, std::size_t max, NbtFile file = NbtFile::general) {
+std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const std::byte> in, std::size_t max,
+                                                             NbtFile file = NbtFile::general, bool* over = nullptr) {
     z_stream z{};
     if (inflateInit2(&z, (file == NbtFile::forced_chunks || file == NbtFile::player) ? 15 + 16 : 15 + 32) != Z_OK) return std::unexpected("inflate init failed");
     std::vector<std::byte> out;
@@ -145,6 +150,7 @@ std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const s
         const auto n = buf.size() - z.avail_out;
         if (out.size() + n > max) {
             inflateEnd(&z);
+            if (over) *over = true;
             return std::unexpected(std::format("data expands beyond {} bytes", max));
         }
         out.insert(out.end(), buf.begin(), buf.begin() + static_cast<std::ptrdiff_t>(n));
@@ -176,7 +182,7 @@ std::expected<Tag, std::string> parse_nbt(std::span<const std::byte> data, std::
     protocol::Reader r(data);
     std::string name;
     const bool unique = file == NbtFile::random_sequences || file == NbtFile::flat_biomes || file == NbtFile::level ||
-                        file == NbtFile::scoreboard || file == NbtFile::raids || unique_entity_keys;
+                        file == NbtFile::scoreboard || file == NbtFile::raids || file == NbtFile::map || unique_entity_keys;
     auto tag = nbt::read_named(r, name, {.max_depth = max_nbt_depth, .max_bytes = max_bytes, .reject_duplicate_keys = unique});
     if (!tag || tag->type() != TagType::compound || (file != NbtFile::general && r.remaining())) return std::unexpected("malformed NBT");
     return std::move(*tag);
@@ -1074,10 +1080,10 @@ private:
     std::unordered_map<std::string, std::optional<BlockState>> blocks_;
 };
 
-std::expected<protocol::Bytes, std::string> read_player(const fs::path& path, std::size_t max, bool compressed) {
-    auto bytes = read_file(path, std::min<std::size_t>(max, std::numeric_limits<uInt>::max()));
+std::expected<protocol::Bytes, std::string> read_player(const fs::path& path, std::size_t max, bool compressed, bool& over) {
+    auto bytes = read_file(path, std::min<std::size_t>(max, std::numeric_limits<uInt>::max()), &over);
     if (!bytes || !compressed) return bytes;
-    return inflate_any(*bytes, max, NbtFile::player);
+    return inflate_any(*bytes, max, NbtFile::player, &over);
 }
 
 std::expected<void, std::string>
@@ -2257,6 +2263,9 @@ private:
             auto extra = read_forced_chunks(source, dir / "data" / "chunks.dat");
             if (!extra) return std::unexpected(extra.error());
             bool present = !extra->empty();
+            // The End can have a saved raid clock before it has any terrain.
+            if (name == "the_end" && bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                fs::exists(root / "data" / "raids_end.dat")) present = true;
             // Other region files can exist without terrain. Inspect every candidate
             // even after finding data so a later I/O failure still reaches the caller.
             for (const auto* area : {"region", "entities", "poi"}) {
@@ -2502,9 +2511,9 @@ private:
         const auto root_of = [&](const fs::path& file) -> std::expected<std::optional<Tag>, std::string> {
             auto data = read_file(file, max_level_bytes);
             if (!data) return std::unexpected(data.error());
-            auto raw = inflate_any(*data, max_level_bytes);
+            auto raw = inflate_any(*data, max_level_bytes, NbtFile::map);
             if (!raw) return std::unexpected(raw.error());
-            auto root = parse_nbt(*raw, max_level_bytes);
+            auto root = parse_nbt(*raw, max_level_bytes, NbtFile::map);
             if (!root) return std::unexpected(root.error());
             const auto version = integer(*root, "DataVersion");
             if (version != bundle_.data_version) {
@@ -2517,12 +2526,13 @@ private:
         const auto counter = [&](const fs::path& file) -> std::expected<void, std::string> {
             auto root = root_of(file);
             if (!root) return std::unexpected(root.error());
-            if (*root)
-                if (const auto* d = child(**root, "data", TagType::compound))
-                    if (const auto last = integer(*d, "map")) {
-                        if (*last < -1 || *last > INT32_MAX) return std::unexpected("invalid map id");
-                        result_.state.last_map_id = static_cast<std::int32_t>(*last);
-                    }
+            if (!*root) return {};
+            const auto* d = child(**root, "data", TagType::compound);
+            if (!d) return std::unexpected("no data compound");
+            if (!d->find("map")) return {};
+            const auto last = integer(*d, "map");
+            if (!last || *last < -1 || *last > INT32_MAX) return std::unexpected("invalid map id");
+            result_.state.last_map_id = static_cast<std::int32_t>(*last);
             return {};
         };
         if (const auto file = dir / "idcounts.dat"; fs::exists(file))
@@ -2549,6 +2559,10 @@ private:
             if (!x || !z || *x < INT32_MIN || *x > INT32_MAX || *z < INT32_MIN || *z > INT32_MAX) return fail("no center");
             map.x_center = static_cast<std::int32_t>(*x);
             map.z_center = static_cast<std::int32_t>(*z);
+            // Defaults apply to absent fields. A damaged value must not
+            // silently change a map's scale, tracking or pixels.
+            for (const auto* key : {"scale", "locked", "trackingPosition", "unlimitedTracking"})
+                if (d->find(key) && !integer(*d, key)) return fail(std::format("invalid {}", key));
             const auto scale = integer(*d, "scale").value_or(0);
             if (scale < 0 || scale > gameplay::max_map_scale) return fail("invalid scale");
             map.scale = static_cast<std::uint8_t>(scale);
@@ -2562,7 +2576,8 @@ private:
             map.locked = integer(*d, "locked").value_or(0) != 0;
             map.tracking_position = integer(*d, "trackingPosition").value_or(1) != 0;
             map.unlimited_tracking = integer(*d, "unlimitedTracking").value_or(0) != 0;
-            if (const auto* colors = child(*d, "colors", TagType::byte_array)) {
+            if (const auto* colors = d->find("colors")) {
+                if (colors->type() != TagType::byte_array) return fail("invalid colors");
                 if (colors->array().size() != gameplay::map_pixels) return fail("colors are not 128 by 128");
                 for (std::size_t k = 0; k < gameplay::map_pixels; ++k) map.colors[k] = static_cast<std::uint8_t>(colors->array()[k]);
             }
@@ -2671,7 +2686,14 @@ private:
                 if (local->type() != TagType::compound) unsupported("local player", 1, "Data.Player is not a compound");
                 else if (!options_.players->local_player)
                     unsupported("local player", 1, "Data.Player requires an explicit local player UUID");
-                else embedded_ = *local;
+                else {
+                    // A wrong --local-player is a mapping error even when
+                    // unsupported records may be left out of the import.
+                    const auto key = *options_.players->local_player;
+                    if (local->find("UUID") && source_uuid(*local) != entity::Uuid{key.hi, key.lo})
+                        return std::unexpected("Data.Player UUID differs from the local player");
+                    embedded_ = *local;
+                }
             }
         }
         const auto version = integer(*level, "DataVersion");
@@ -5187,6 +5209,10 @@ public:
         if (!world_.scores.empty() && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
             !gameplay::Scoreboard::restore(world_.scores.image())))
             return std::unexpected("invalid or inactive global scoreboard");
+        for (const auto& objective : world_.scores.image().objectives)
+            if (!valid_criterion(objective.settings.criterion, bundle_.protocol))
+                return std::unexpected(std::format("unsupported scoreboard criterion {} for objective {}",
+                                                   objective.settings.criterion, objective.name));
         if (!world_.scores.image().holders.empty())
             report_.notes.push_back("Anvil rebuilds the scoreboard holder index from saved scores");
         if (world_.end_fight && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
@@ -5206,6 +5232,7 @@ public:
             report_.notes.emplace_back("player data is not exported");
         }
         if (auto ok = check_dimensions(); !ok) return std::unexpected(ok.error());
+        if (auto ok = check_maps(); !ok) return std::unexpected(ok.error());
         if (auto ok = validate_level(); !ok) return std::unexpected(ok.error());
         if (world_.border != contracts::WorldBorder{} && (!world_.border.valid() || !bundle_.rules ||
                                                           bundle_.rules->id != contracts::portal_rules))
@@ -5274,9 +5301,24 @@ private:
         return it == blocks_.end() ? gameplay::blocks::air() : it->second;
     }
 
+    std::expected<void, std::string> check_maps() const {
+        if (world_.last_map_id < -1) return std::unexpected("invalid last map id");
+        // Gaps are legal. Two maps with the same id would overwrite one file.
+        std::set<std::int32_t> ids;
+        for (const auto& map : world_.maps) {
+            if (map.id < 0 || map.id > world_.last_map_id || !ids.insert(map.id).second)
+                return std::unexpected(std::format("invalid or duplicate map id {}", map.id));
+            if (map.scale > gameplay::max_map_scale || map.colors.size() != gameplay::map_pixels ||
+                !contracts::valid_dimension(static_cast<std::uint8_t>(map.dimension)) || !map.valid_markers())
+                return std::unexpected(std::format("invalid map data for map {}", map.id));
+        }
+        return {};
+    }
+
     std::expected<void, std::string> check_dimensions() const {
         if (!options_.write_dimensions) {
             if (!options_.other_forced.empty()) return std::unexpected("dimension tickets require dimension export");
+            if (!world_.raids.levels[1].empty()) return std::unexpected("End raids require dimension export");
             for (const auto& level : world_.levels)
                 if (level.dimension != contracts::DimensionId::overworld)
                     return std::unexpected(std::format("the world has state in {}; Anvil export writes the overworld only yet",
@@ -5860,7 +5902,7 @@ private:
             root.set("DataVersion", Tag::int_(bundle_.data_version));
             if (auto ok = write_data(dir / "data" / "scoreboard.dat", root); !ok) return ok;
         }
-        // Maps as the official servers save them, defaults left out.
+        // Only 1.21.8 omits the default scale and tracking and lock flags.
         if (world_.last_map_id >= 0) {
             auto counts = Tag::compound();
             counts.set("map", Tag::int_(world_.last_map_id));
@@ -5869,17 +5911,17 @@ private:
             root.set("DataVersion", Tag::int_(bundle_.data_version));
             if (auto ok = write_data(dir / "data" / "idcounts.dat", root); !ok) return ok;
         }
+        const bool legacy_maps = bundle_.data_version == 4189;
         for (const auto& map : world_.maps) {
             auto data = Tag::compound();
             data.set("xCenter", Tag::int_(map.x_center));
             data.set("zCenter", Tag::int_(map.z_center));
             data.set("dimension", Tag::string(std::string(contracts::dimension_name(map.dimension))));
-            if (map.scale != 0) data.set("scale", Tag::byte(static_cast<std::int8_t>(map.scale)));
-            if (map.locked) data.set("locked", Tag::boolean(true));
-            if (!map.tracking_position) data.set("trackingPosition", Tag::boolean(false));
-            if (map.unlimited_tracking) data.set("unlimitedTracking", Tag::boolean(true));
-            if (!map.valid_markers()) return std::unexpected("invalid map attachments");
-            if (!map.banners.empty() || bundle_.data_version == 4189) {
+            if (legacy_maps || map.scale != 0) data.set("scale", Tag::byte(static_cast<std::int8_t>(map.scale)));
+            if (legacy_maps || map.locked) data.set("locked", Tag::boolean(map.locked));
+            if (legacy_maps || !map.tracking_position) data.set("trackingPosition", Tag::boolean(map.tracking_position));
+            if (legacy_maps || map.unlimited_tracking) data.set("unlimitedTracking", Tag::boolean(map.unlimited_tracking));
+            if (legacy_maps || !map.banners.empty()) {
                 auto list = Tag::list(TagType::compound);
                 for (const auto& pin : map.banners) {
                     auto entry = Tag::compound();
@@ -5895,7 +5937,7 @@ private:
                 }
                 data.set("banners", std::move(list));
             }
-            if (!map.frames.empty() || bundle_.data_version == 4189) {
+            if (legacy_maps || !map.frames.empty()) {
                 auto list = Tag::list(TagType::compound);
                 for (const auto& frame : map.frames) {
                     auto entry = Tag::compound();

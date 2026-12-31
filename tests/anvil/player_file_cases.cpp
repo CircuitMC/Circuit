@@ -178,6 +178,39 @@ CIRCUIT_TEST("Anvil statistics use the player identity and exact versioned regis
     }
 }
 
+CIRCUIT_TEST("substituting unknown statistics keeps the player's other counters and explicit zeros") {
+    using enum circuit::contracts::StatisticKind;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(game);
+        const auto& bundle = items.bundle;
+        fixture::Directory temp;
+        const auto target = temp.root / "saved";
+        anvil::export_world(home(items), bundle, target, output()).value();
+        const auto file = target / "stats" / (uuid_text(key.hi, key.lo) + ".json");
+        std::ofstream(file) << R"({"stats":{"minecraft:custom":{"minecraft:play_time":433,)"
+                               R"("minecraft:happy_ghast_one_cm":12,"minecraft:unknown":1,"minecraft:deaths":0},)"
+                               R"("minecraft:used":{"minecraft:map":1},"pack:unknown":{"pack:foo":5}},"DataVersion":)"
+                            << bundle.data_version << "}";
+        require(!anvil::import_world(target, bundle, input()), "unknown counters need explicit substitution");
+        auto options = input();
+        options.unsupported = anvil::Unsupported::substitute;
+        const auto result = anvil::import_world(target, bundle, options).value();
+        const auto& stats = result.state.players.at(0).statistics;
+        const bool modern = bundle.protocol == 772;
+        require(stats.get(custom, "minecraft:play_time") == 433 && stats.group(custom).at("minecraft:deaths") == 0 &&
+                stats.get(used, "minecraft:map") == 1 && stats.get(custom, "minecraft:happy_ghast_one_cm") == (modern ? 12 : 0),
+                "only registered counters survive");
+        require(result.report.losses.size() == (modern ? 2u : 3u) &&
+                std::ranges::any_of(result.report.losses, [](const auto& l) { return l.detail.contains("minecraft:unknown"); }) &&
+                std::ranges::any_of(result.report.losses, [](const auto& l) { return l.detail.contains("pack:unknown"); }),
+                "name each missing counter and category");
+        const auto copy = temp.root / "copy";
+        anvil::export_world(result.state, bundle, copy, output()).value();
+        require(anvil::import_world(copy, bundle, input()).value().state.players == result.state.players,
+                "the repaired files load strictly");
+    }
+}
+
 CIRCUIT_TEST("single riders keep one private pig, horse or camel across Anvil and native recovery") {
     namespace mount = circuit::gameplay::detail::mounts;
     namespace boats = circuit::gameplay::detail::boats;
@@ -353,6 +386,33 @@ CIRCUIT_TEST("Anvil player files round trip held, armor and ender slots with typ
     }
 }
 
+// In both recorded worlds 83450b92 holds a filled map in slot zero.
+CIRCUIT_TEST("holding a map adds no attack attributes to the player file") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(game);
+        auto state = home(items);
+        auto& p = state.players.front();
+        const auto has = [](const Tag& body, std::string_view attribute) {
+            return std::ranges::any_of(body.find("attributes")->items(), [&](const auto& field) {
+                return field.find("id")->text() == attribute;
+            });
+        };
+        const auto pick = anvil::players::write_body(p, items.bundle).value();
+        require(has(pick, "minecraft:attack_damage") && has(pick, "minecraft:attack_speed"), "iron pickaxe");
+        p.avatar->held = 0;
+        p.slots[hotbar_first] = items.parse("filled_map");
+        const auto map = anvil::players::write_body(p, items.bundle).value();
+        require(!has(map, "minecraft:attack_damage") && !has(map, "minecraft:attack_speed"), "filled map");
+        auto& life = p.avatar->living;
+        life.effects = {{effects::id("strength").value(), {{0, 30}}}};
+        life.absorption = 0;
+        const auto strong = anvil::players::write_body(p, items.bundle).value();
+        require(has(strong, "minecraft:attack_damage") && !has(strong, "minecraft:attack_speed") &&
+                anvil::players::read_body(strong, items.bundle).value().avatar->living.effects == life.effects,
+                "an active effect still supplies its own attribute");
+    }
+}
+
 // Copying makes such stacks, and both official servers load them again
 // (tools/probe items/stack_ownership).
 CIRCUIT_TEST("Anvil player files keep copied maps above the stack limit the map carries") {
@@ -432,6 +492,35 @@ CIRCUIT_TEST("Anvil Data.Player has a single explicit local identity and indepen
     }
 }
 
+CIRCUIT_TEST("the embedded host counts once and a wrong local UUID stops substitution") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(game);
+        const auto state = home(items);
+        fixture::Directory temp;
+        const auto world = temp.root / "solo";
+        auto out = output();
+        out.players->local_player = key;
+        anvil::export_world(state, items.bundle, world, out).value();
+        auto in = input();
+        in.unsupported = anvil::Unsupported::substitute;
+        in.players->local_player = PlayerKey{2, 2};
+        const auto wrong = anvil::import_world(world, items.bundle, in);
+        require(!wrong && wrong.error().contains("Data.Player UUID"), "a mapping error cannot discard the host");
+
+        const auto copy = world / "playerdata" / (uuid_text(key.hi, key.lo) + ".dat_old");
+        auto older = *read(world / "level.dat").find("Data")->find("Player");
+        older.set("DataVersion", Tag::int_(items.bundle.data_version));
+        older.set("Score", Tag::int_(0));
+        replace(copy, older);
+        in.players->local_player = key;
+        in.players->max_players = 1;
+        const auto result = anvil::import_world(world, items.bundle, in).value();
+        require(result.state.players == state.players && result.report.losses.empty() &&
+                std::ranges::any_of(result.report.notes, [](const auto& n) { return n.contains(".dat_old"); }),
+                "the embedded player owns the only slot and the report names the actual backup");
+    }
+}
+
 CIRCUIT_TEST("Anvil player files name malformed input under substitution and never publish partial output") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         const Items items(game);
@@ -489,6 +578,77 @@ CIRCUIT_TEST("Anvil player files name malformed input under substitution and nev
         const auto failure = temp.root / "partial";
         require(!anvil::export_world(state, items.bundle, failure, output()) &&
                 !fs::exists(failure) && !fs::exists(failure.string() + ".partial"), "uncommitted stack blocks conversion");
+    }
+}
+
+CIRCUIT_TEST("substituting the last custom movement modifier keeps the player without a speed effect") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(game);
+        fixture::Directory temp;
+        const auto world = temp.root / "world";
+        auto state = home(items);
+        auto& living = state.players.front().avatar->living;
+        living.effects.clear();
+        living.absorption = 0;
+        anvil::export_world(state, items.bundle, world, output()).value();
+        const auto file = world / "playerdata" / (uuid_text(key.hi, key.lo) + ".dat");
+        auto body = read(file);
+        auto attributes = Tag::list(TagType::compound);
+        for (auto field : body.find("attributes")->items()) {
+            if (field.find("id")->text() == "minecraft:movement_speed") {
+                auto change = Tag::compound(), changes = Tag::list(TagType::compound);
+                change.set("id", Tag::string("ev:x"));
+                change.set("operation", Tag::string("add_value"));
+                change.set("amount", Tag::double_(.1));
+                changes.push(std::move(change));
+                field.set("modifiers", std::move(changes));
+            }
+            attributes.push(std::move(field));
+        }
+        body.set("attributes", std::move(attributes));
+        replace(file, body);
+        auto options = input();
+        require(!anvil::import_world(world, items.bundle, options), "custom speed requires substitution");
+        options.unsupported = anvil::Unsupported::substitute;
+        const auto recovered = anvil::import_world(world, items.bundle, options).value();
+        require(recovered.state.players == state.players && recovered.report.losses.size() == 1 &&
+                recovered.report.losses.front().kind == "player minecraft:movement_speed modifier ev:x",
+                "only the custom modifier was lost");
+    }
+}
+
+CIRCUIT_TEST("player byte limits stop substitution and charge shared progress once during backup recovery") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(game);
+        fixture::Directory temp;
+        const auto world = temp.root / "world";
+        const auto state = home(items);
+        anvil::export_world(state, items.bundle, world, output()).value();
+        const auto stem = uuid_text(key.hi, key.lo);
+        const auto file = world / "playerdata" / (stem + ".dat");
+        const auto progress = fs::file_size(world / "advancements" / (stem + ".json"));
+        const auto stats = fs::file_size(world / "stats" / (stem + ".json"));
+        auto body = read(file);
+        circuit::protocol::Writer bytes;
+        nbt::write_named(bytes, "", body);
+        const auto size = bytes.bytes().size();
+        require(fs::file_size(file) < size, "the archive fits before decompression");
+        auto options = input();
+        options.unsupported = anvil::Unsupported::substitute;
+        for (const auto limit : {size - 1, size + progress - 1, size + progress + stats - 1}) {
+            options.players->max_total_bytes = limit;
+            require(!anvil::import_world(world, items.bundle, options), "a byte short in each of the three files");
+        }
+        options.players->max_total_bytes = size + progress + stats;
+        require(anvil::import_world(world, items.bundle, options).value().state.players == state.players,
+                "the exact decoded total fits");
+        fs::copy_file(file, file.string() + "_old");
+        body.set("UUID", Tag::int_array({0, 1, 2, 3}));
+        replace(file, body);
+        options.players->max_total_bytes += size;
+        const auto recovered = anvil::import_world(world, items.bundle, options).value();
+        require(recovered.state.players == state.players && recovered.report.losses.size() == 1 &&
+                recovered.report.losses.front().kind == "newest save of a player", "two bodies, one progress file");
     }
 }
 
