@@ -260,4 +260,27 @@ CIRCUIT_TEST("program commands change permanent chunk marks and query their own 
         m.kept("removal survives a restart");
     }
 }
+
+CIRCUIT_TEST("program commands get entity UUID words and keep private block and storage answers") {
+    Pack pack;
+    pack.add("word", "execute store result score value out run data get entity @n[type=minecart] UUID[-1]");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        m.step({m.run("summon minecart 8 68 8 {UUID:[I;1,2,3,-7]}")});
+        require(result(m.step({m.run("function p:word")})) == -7, "the signed low word is preserved");
+        const auto check = [&](std::string_view command) {
+            const auto memory = impulse(m, command);
+            require(memory.success == 1 && !memory.output.empty() && m.strict->block_effects().messages.empty(), command);
+            m.step({place(cell, blocks::air())});
+        };
+        check("data get entity @n[type=minecart] Motion[0]");
+        check("data get entity @p UUID");
+        check("data get block ~ ~ ~ Command");
+        m.step({m.run("data merge storage p:sample {count:3}")});
+        check("data get storage p:sample count");
+        const auto scaled = impulse(m, "execute store result score value out run data get storage p:sample count 2");
+        require(scaled.success && !scaled.output.empty() && result(m.strict->dump()) == 6, "scaled read and stored value");
+    }
+}
 } // namespace

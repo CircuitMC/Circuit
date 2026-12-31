@@ -695,7 +695,23 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         }
         return *draft;
     };
-    caller.answer_data = [](const DataAnswer&) { return true; };
+    std::optional<Tag> data_reply;
+    caller.answer_data = [&](const DataAnswer& answer) {
+        if (quiet || (!memory.track && source.player == PlayerKey{})) return true;
+        Tag label;
+        if (const auto* key = std::get_if<PlayerKey>(&answer.subject)) {
+            const auto player = std::ranges::find(roster.players, *key, &CommandPlayer::key);
+            if (player == roster.players.end()) return false;
+            label = view::player_label(&source.scores, {key->hi, key->lo}, std::string(player->name), modern);
+        } else if (const auto* ref = std::get_if<EntityTarget>(&answer.subject)) {
+            const auto actor = engine.entity(ref->dimension, ref->id);
+            auto name = actor ? view::data_entity_name(*actor, tables) : std::nullopt;
+            if (!name) return false;
+            label = view::entity_label(&source.scores, {ref->uuid.high, ref->uuid.low}, std::move(*name));
+        }
+        data_reply = view::data_get_reply(answer, engine, tables, std::move(label));
+        return data_reply.has_value();
+    };
     caller.answer_structure = [](const StructureAnswer&) { return true; };
     caller.read_storage = [&](std::string_view id) {
         if (metered) source.work.take(source.storage.get(id).bytes().size() / runtime::FunctionBudget::bytes_per_step);
@@ -778,6 +794,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     if (!source.effects.append_messages(std::move(planned->notifications)))
         return reply(source, memory, 0, "Too many messages");
     if (planned->forced) source.effects.forced = std::move(*planned->forced);
+    if (data_reply) planned->feedback.push_back(std::move(*data_reply));
     for (const auto& line : planned->feedback) {
         const auto* key = line.find("translate");
         if (key && view::broadcast_reply(key->text())) report(line);
