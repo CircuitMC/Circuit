@@ -17,6 +17,7 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 
 namespace circuit::gameplay::detail::village {
 using namespace contracts;
@@ -122,17 +123,25 @@ void change_job(RuleContext& ctx, Entity& e, Job job) {
     if (d.worker()) quote_level(ctx, e);
 }
 
-void validate_sites(RuleContext& ctx, Entity& actor, bool trading) {
+void validate_sites(RuleContext& ctx, Entity& actor, bool trading, bool resting, bool gathering) {
     auto& v = actor.edit_resident();
     const auto& d = v.profile.data;
-    if (visible(ctx, v.home) && !bed_head(ctx.block(v.home->position))) v.home.reset();
-    if (visible(ctx, v.meeting) && site_name(ctx.block(v.meeting->position)) != "bell") v.meeting.reset();
+    // Beds and bells are checked when the schedule calls for them. Losing
+    // a workstation, on the other hand, can end a profession at once.
+    if (resting && visible(ctx, v.home) && !bed_head(ctx.block(v.home->position))) {
+        v.home.reset();
+        v.returning_home = false;
+    }
+    if (gathering && visible(ctx, v.meeting) && site_name(ctx.block(v.meeting->position)) != "bell") v.meeting.reset();
     const auto matches = [&](const Site& s) {
         const auto job = occupation(site_name(ctx.block(s->position)));
         return job != Job::none && (d.job == Job::none || job == d.job);
     };
     // An unemployed villager forgets a site it was given and finds one itself.
-    if (visible(ctx, v.work) && (d.job == Job::none || !matches(v.work))) v.work.reset();
+    if (visible(ctx, v.work) && (d.job == Job::none || !matches(v.work))) {
+        v.work.reset();
+        v.released_work = false;
+    }
     if (visible(ctx, v.potential_job) && !matches(v.potential_job)) v.potential_job.reset();
     if (!v.work && d.worker() && !d.xp && d.level == 1 && !trading) change_job(ctx, actor, Job::none);
 }
@@ -149,15 +158,19 @@ public:
             const auto* other = ctx.peek_entity(id);
             if (!other || other->mob().health <= 0.f) continue;
             const auto& v = other->resident();
-            for (const auto* site : {&v.home, &v.work, &v.potential_job, &v.meeting})
-                if (in_level(ctx, *site)) places_.push_back((*site)->position);
+            if (in_level(ctx, v.home)) places_.emplace_back(v.home->position, SiteKind::home);
+            if (in_level(ctx, v.meeting)) places_.emplace_back(v.meeting->position, SiteKind::meeting);
+            if (!v.released_work && in_level(ctx, v.work)) places_.emplace_back(v.work->position, SiteKind::job);
+            if (in_level(ctx, v.potential_job)) places_.emplace_back(v.potential_job->position, SiteKind::job);
         }
         std::ranges::sort(places_);
     }
-    [[nodiscard]] std::size_t at(BlockPos p) const { return std::ranges::equal_range(places_, p).size(); }
+    [[nodiscard]] std::size_t at(BlockPos p, SiteKind kind) const {
+        return std::ranges::equal_range(places_, std::pair{p, kind}).size();
+    }
 
 private:
-    std::vector<BlockPos> places_;
+    std::vector<std::pair<BlockPos, SiteKind>> places_;
 };
 
 Site discover(RuleContext& ctx, Entity& actor, bool spare_bed) {
@@ -166,6 +179,7 @@ Site discover(RuleContext& ctx, Entity& actor, bool spare_bed) {
     bool meeting = !spare_bed && !v.meeting;
     bool job = !spare_bed && !v.work && !v.potential_job && v.age >= 0 && v.profile.data.job != Job::nitwit;
     if (!home && !meeting && !job) return {};
+    const unsigned skip = job ? std::exchange(v.skipped_jobs, 0) : 0;
     const auto origin = block_of(actor.position);
     auto sites = ctx.village_sites(chunk_of({origin.x-48, origin.y, origin.z-48}),
                                    chunk_of({origin.x+48, origin.y, origin.z+48}));
@@ -176,18 +190,18 @@ Site discover(RuleContext& ctx, Entity& actor, bool spare_bed) {
         return range(a) != range(b) ? range(a) < range(b) : a < b;
     });
     std::optional<Reservations> taken;
-    unsigned attempts{};
+    unsigned attempts{}, jobs{};
     for (const auto p : sites) {
         const auto state = ctx.block(p);
-        const auto name = site_name(state);
-        const auto worker = occupation(name);
-        const bool work = job && worker != Job::none &&
-            (v.profile.data.job == Job::none || v.profile.data.job == worker);
-        const bool bell = meeting && name == "bell";
-        const bool bed = home && bed_head(state) && (!v.home || v.home->position != p);
+        const auto kind = site_kind(state);
+        const bool work = job && kind == SiteKind::job &&
+            (v.profile.data.job == Job::none || v.profile.data.job == occupation(site_name(state)));
+        const bool bell = meeting && kind == SiteKind::meeting;
+        const bool bed = home && kind == SiteKind::home && (!v.home || v.home->position != p);
         if (!work && !bell && !bed) continue;
         if (!taken) taken.emplace(ctx, actor);
-        if (const auto claims = taken->at(p); claims && (!bell || claims >= 32)) continue;
+        const auto claims = taken->at(p, kind);
+        if (claims && (!bell || claims >= 32)) continue;
         if (bed) {
             const auto props = registry::properties(*physics::registry_state_of(state));
             if (std::ranges::any_of(props, [](const auto& pair) {
@@ -195,7 +209,16 @@ Site discover(RuleContext& ctx, Entity& actor, bool spare_bed) {
                 })) continue;
         }
         if (++attempts > 12) break;
-        if (!can_approach(ctx, actor, origin, p, v.age < 0)) continue;
+        // Four closed jobs still leave room for one path in this round.
+        // Resume in distance order at the next search, after the fifth.
+        if (work && ++jobs <= skip) continue;
+        if (!can_approach(ctx, actor, origin, p, v.age < 0)) {
+            if (work && jobs == skip + 5) {
+                v.skipped_jobs = static_cast<std::uint8_t>(jobs);
+                job = false;
+            }
+            continue;
+        }
         const VillageSite selected{ctx.dimension(), p};
         if (spare_bed) return selected;
         if (bed) {
@@ -224,6 +247,7 @@ void assign(RuleContext& ctx, Entity& e) {
             const auto job = occupation(site_name(ctx.block(position)));
             if (job != Job::none) {
                 v.work = v.potential_job;
+                v.released_work = false;
                 change_job(ctx, e, job);
                 signal(ctx, e, 14);
             }
@@ -489,6 +513,27 @@ std::optional<Vec3> socialize(RuleContext& ctx, Entity& e, std::int64_t now, boo
 
 } // namespace
 
+void release_work(RuleContext& ctx, BlockPos p) {
+    // The ticket belongs to the block. The worker checks its memory on
+    // its own turn, by which time the same kind of block may be back.
+    for (auto id : ctx.villagers_in_cells({p.x-96, p.y-96, p.z-96}, {p.x+96, p.y+96, p.z+96})) {
+        const auto* e = ctx.peek_entity(id);
+        if (e && e->resident().work == VillageSite{ctx.dimension(), p})
+            ctx.entity(id)->edit_resident().released_work = true;
+    }
+}
+
+void hear_bell(RuleContext& ctx, BlockPos p) {
+    for (auto id : ctx.villagers_in_cells({p.x-32, p.y-32, p.z-32}, {p.x+32, p.y+32, p.z+32})) {
+        const auto* e = ctx.peek_entity(id);
+        if (!e || e->mob().no_ai || e->mob().health <= 0.f) continue;
+        const auto& v = e->resident();
+        if (v.sleeping || !in_level(ctx, v.home) || v.meeting != VillageSite{ctx.dimension(), p} ||
+            !at(ctx, *e, v.meeting, 32.)) continue;
+        ctx.entity(id)->edit_resident().returning_home = true;
+    }
+}
+
 void witnesses(RuleContext& ctx, const Entity& victim, PlayerKey killer) {
     if (killer == PlayerKey{} || victim.kind != EntityKind::villager || victim.mob().health > 0.f) return;
     for (const auto id : entities_intersecting(ctx, entity_box(victim).inflate(16., 16., 16.))) {
@@ -528,20 +573,21 @@ std::optional<Vec3> turn(RuleContext& ctx, Entity& e) {
     if (m.no_ai) { v.stop_courtship(); return {}; }
     const auto t = ctx.sky().day_time % 24000;
     const bool resting = v.profile.data.job == Job::nitwit ? t >= 14000 || t < 2000 : t >= 12000 || t < 10;
+    const bool gathering = t >= 9000 && t < 11000;
     const bool trading = customer(ctx, e.id);
     m.activity.search_delay = trading ? 1 : 0;
     const auto flee = danger(ctx, e);
     auto* encounters = raids::level(ctx);
     const auto* attack = encounters ? raids::at(*encounters, block_of(e.position)) : nullptr;
     const bool shelter = attack && attack->status == RaidStatus::ongoing;
-    if (trading || resting || v.panic || v.sleeping || shelter) v.stop_courtship();
+    if (trading || resting || v.panic || v.sleeping || shelter || v.returning_home) v.stop_courtship();
     if (v.sleeping) {
         if (!resting || shelter || v.panic || !visible(ctx, v.home) || !bed_head(ctx.block(v.home->position)))
             villager_bed(ctx, e.id, false);
         return {};
     }
     collect(ctx, e);
-    validate_sites(ctx, e, trading);
+    validate_sites(ctx, e, trading, resting, gathering);
     if (trading) return {};
     promote(ctx, e);
     if (v.panic) {
@@ -554,6 +600,11 @@ std::optional<Vec3> turn(RuleContext& ctx, Entity& e) {
         m.activity.search_delay = 1;
         return {};
     }
+    if (v.returning_home) {
+        if (visible(ctx, v.home) && bed_head(ctx.block(v.home->position)) && !at(ctx, e, v.home, 2.))
+            return center(v.home->position);
+        v.returning_home = false;
+    }
     assign(ctx, e);
     if (resting && visible(ctx, v.home)) {
         if (!at(ctx, e, v.home, 2.)) return center(v.home->position);
@@ -561,12 +612,12 @@ std::optional<Vec3> turn(RuleContext& ctx, Entity& e) {
         return {};
     }
     if (!resting) {
-        const auto peer = socialize(ctx, e, now, t >= 9000 && t < 11000);
+        const auto peer = socialize(ctx, e, now, gathering);
         if (peer || m.activity.search_delay) return peer;
     }
     if (visible(ctx, v.potential_job)) return center(v.potential_job->position);
     if (t >= 2000 && t < 9000 && v.age >= 0) return work(ctx, e, now);
-    if (t >= 9000 && t < 11000 && v.age >= 0 && visible(ctx, v.meeting) && !at(ctx, e, v.meeting, 4.))
+    if (gathering && v.age >= 0 && visible(ctx, v.meeting) && !at(ctx, e, v.meeting, 4.))
         return center(v.meeting->position);
     return {};
 }

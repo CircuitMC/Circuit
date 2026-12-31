@@ -107,7 +107,7 @@ bool any_job(const VillageState& v) { return v.potential_job || v.work; }
 
 CIRCUIT_TEST("villagers claim sites as on both official servers") {
     for (const auto* release : releases) {
-        Answers a({"6 closed sites delay the free one"});
+        Answers a({});
         {
             Hall h(release);
             const auto id = h.villager(20.5);
@@ -199,10 +199,7 @@ CIRCUIT_TEST("villagers claim sites as on both official servers") {
 
 CIRCUIT_TEST("villagers lose sites as on both official servers") {
     for (const auto* release : releases) {
-        Answers a({"by day a broken bed stays in mind for 600 ticks",
-                   "by day a broken bell stays in mind for 600 ticks",
-                   "at night a broken bell stays in mind",
-                   "a site replaced within a tick can be claimed again"});
+        Answers a({});
         const auto settled = [&](Hall& h, std::string_view data) {
             auto build = h.bed(24);
             build.push_back(h.put(18, 2, "composter"));
@@ -259,7 +256,7 @@ CIRCUIT_TEST("villagers lose sites as on both official servers") {
 
 CIRCUIT_TEST("villagers keep the hours of both official servers") {
     for (const auto* release : releases) {
-        Answers a({"a ringing bell sends them home"});
+        Answers a({});
         const auto settled = [&](Hall& h, std::string_view data) {
             auto build = h.bed(26);
             build.push_back(h.put(16, 2, "composter"));

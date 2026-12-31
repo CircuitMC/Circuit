@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "bell.hpp"
+#include "village_life.hpp"
 #include "sensor.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <array>
@@ -133,6 +134,7 @@ void ring(RuleContext& ctx, BlockPos pos, Direction face, contracts::PlayerKey a
     // single block action while the level is paused.
     detail::queue_block_event(ctx, {pos, BlockType::other, 3, std::to_underlying(face)});
     ctx.record(TraceKind::bell_sound, pos, 0);
+    detail::village::hear_bell(ctx, pos);
     vibration::block(ctx, vibration::Event::block_change, pos, actor);
 }
 
