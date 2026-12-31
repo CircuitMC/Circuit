@@ -23,6 +23,24 @@ def at(offset):
     return tuple(base + step for base, step in zip(TARGET, offset))
 
 
+def changed_cells(rows, states):
+    """The changed cells, relative to the target, in the order in which the client heard of them."""
+    x, y, z = TARGET
+    for kind, packet, params in rows:
+        if kind != "rx":
+            continue
+        if packet == "block_change":
+            place = params["location"]
+            yield (place["x"] - x, place["y"] - y, place["z"] - z), states[params["type"]]
+        elif packet == "multi_block_change":
+            section = params["chunkCoordinates"]
+            for record in params["records"]:
+                number = int(record)
+                here = number >> 8 & 15, number & 15, number >> 4 & 15
+                yield (section["x"] * 16 + here[0] - x, section["y"] * 16 + here[1] - y,
+                       section["z"] * 16 + here[2] - z), states[number >> 12]
+
+
 def run(context):
     server, data = context.server, context.data
     settings = data["defaults"]
@@ -35,20 +53,7 @@ def run(context):
     world = {}
 
     def changes():
-        """The changed cells in the order in which the client heard of them."""
-        for kind, packet, params in client.rows():
-            if kind != "rx":
-                continue
-            if packet == "block_change":
-                place = params["location"]
-                yield (place["x"] - x, place["y"] - y, place["z"] - z), states[params["type"]]
-            elif packet == "multi_block_change":
-                section = params["chunkCoordinates"]
-                for record in params["records"]:
-                    number = int(record)
-                    here = number >> 8 & 15, number & 15, number >> 4 & 15
-                    yield (section["x"] * 16 + here[0] - x, section["y"] * 16 + here[1] - y,
-                           section["z"] * 16 + here[2] - z), states[number >> 12]
+        return changed_cells(client.rows(), states)
 
     def click(item, scene, mode):
         own = settings["blocks"].get(item, item)
@@ -57,10 +62,12 @@ def run(context):
         cells = {cell(place): state.replace("$own", own).replace("$count", settings["counts"].get(item, "")) for place, state in scene["cells"].items()}
         # The servers choose a side by the view of the last tick, so the look comes well before the click.
         client.look(scene.get("yaw", 180), scene.get("pitch", 30))
+        # The scene's order, but stone first: sand needs a floor, water a basin.
+        order = sorted(cells.items(), key=lambda c: c[1] != "stone")
         clear = [f"?fill {x - 3} {y - 3} {z - 3} {x + 3} {y + 4} {z + 2} air", "?kill @e[type=!player]"]
         server.setup(f"gamemode {mode} {PLAYER}", *clear, *clear,
-                     *("?setblock {} {} {} {}".format(*at(place), state) for place, state in cells.items()),
-                     f"?clear {PLAYER}", f"item replace entity {PLAYER} hotbar.0 with {item} 5")
+                     *("?setblock {} {} {} {}".format(*at(place), state) for place, state in order),
+                     f"?clear {PLAYER}", f"item replace entity {PLAYER} hotbar.0 with {item} {settings.get('amounts', {}).get(item, 5)}")
         world.clear()
         world.update(changes())
         clicked, face = cell(scene["click"]), scene["face"]

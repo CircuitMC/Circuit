@@ -16,6 +16,7 @@
 #include "tripwire.hpp"
 #include "cake.hpp"
 #include <circuit/gameplay/player.hpp>
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <algorithm>
 #include <bit>
 #include <charconv>
@@ -141,6 +142,21 @@ bool has_collision(BlockState s) {
 void play_sound(RuleContext& ctx, BlockPos pos, contracts::SoundEvent sound, float pitch, contracts::PlayerKey except) {
     const auto bits = pitch == 1.0f ? std::uint64_t{0} : std::uint64_t{std::bit_cast<std::uint32_t>(pitch)};
     ctx.record(contracts::TraceKind::sound_played, pos, static_cast<std::uint64_t>(sound) | bits << 32, except.hi, except.lo);
+}
+
+void play_block_sound(RuleContext& ctx, BlockPos pos, contracts::SoundEvent sound, BlockState s, float pitch, contracts::PlayerKey except) {
+    if (!growth::live(ctx)) return;
+    const auto state = physics::registry_state_of(s);
+    const auto block = state ? registry::block_of(*state) : std::nullopt;
+    if (!block) return;
+    const auto bits = pitch == 1.0f ? std::uint64_t{0} : std::uint64_t{std::bit_cast<std::uint32_t>(pitch)};
+    ctx.record(contracts::TraceKind::sound_played, pos, static_cast<std::uint64_t>(sound) | std::uint64_t{*block} << 8 | bits << 32, except.hi, except.lo);
+}
+
+float free_pitch(RuleContext& ctx, BlockPos pos, float low, float high) {
+    const auto word = Rng::derive_seed({ctx.now(), static_cast<std::uint64_t>(static_cast<std::int64_t>(pos.x)),
+                                        static_cast<std::uint64_t>(static_cast<std::int64_t>(pos.y)), static_cast<std::uint64_t>(static_cast<std::int64_t>(pos.z))});
+    return low + (high - low) * static_cast<float>(word >> 40) * 0x1p-24f;
 }
 
 void record_slot(RuleContext& ctx, const PlayerInventory& inventory, std::uint8_t slot) {
@@ -380,6 +396,47 @@ std::string_view name_of(Direction d) {
 }
 } // namespace
 
+namespace {
+// Things that lie, fly or hang about do not keep a block out; creatures,
+// armor stands, boats, minecarts, primed TNT and end crystals do
+// (clicking_bodies).
+bool keeps_blocks_out(EntityKind kind) {
+    if (hanging_kind(kind) || exhibit_kind(kind)) return false;
+    switch (kind) {
+    case EntityKind::item: case EntityKind::falling_block: case EntityKind::arrow: case EntityKind::snowball:
+    case EntityKind::experience_orb: case EntityKind::egg: case EntityKind::experience_bottle: case EntityKind::ender_pearl:
+    case EntityKind::splash: case EntityKind::firework_rocket: case EntityKind::trident: case EntityKind::lightning_bolt:
+    case EntityKind::area_effect_cloud: case EntityKind::fishing_bobber: case EntityKind::dragon_fireball:
+    case EntityKind::small_fireball: case EntityKind::fireball: case EntityKind::ominous_item_spawner:
+    case EntityKind::wind_charge: case EntityKind::breeze_wind_charge: case EntityKind::llama_spit: case EntityKind::evoker_fangs:
+    case EntityKind::wither_skull: case EntityKind::shulker_bullet: case EntityKind::eye_of_ender:
+        return false;
+    default: return true;
+    }
+}
+} // namespace
+
+bool body_in_way(RuleContext& ctx, BlockPos pos, BlockState s) {
+    if (!growth::live(ctx)) return false;
+    const auto boxes = physics::collision_boxes(s, pos, ctx.bundle());
+    if (boxes.empty()) return false;
+    std::vector<physics::Aabb> solid;
+    for (const auto& b : boxes)
+        solid.push_back(physics::Aabb{b.min_x, b.min_y, b.min_z, b.max_x, b.max_y, b.max_z}.move(pos.x, pos.y, pos.z));
+    const auto meets = [&](const physics::Aabb& body) {
+        return std::ranges::any_of(solid, [&](const auto& box) { return box.intersects(body); });
+    };
+    for (const auto& p : ctx.presences())
+        if (!p.spectator && meets(player::body(p.position, ctx.player_pose(p.player)))) return true;
+    auto whole = solid.front();
+    for (const auto& b : solid)
+        whole = {std::min(whole.min_x, b.min_x), std::min(whole.min_y, b.min_y), std::min(whole.min_z, b.min_z),
+                 std::max(whole.max_x, b.max_x), std::max(whole.max_y, b.max_y), std::max(whole.max_z, b.max_z)};
+    for (const auto id : entities_intersecting(ctx, whole))
+        if (const auto* e = ctx.peek_entity(id); e && keeps_blocks_out(e->kind) && meets(entity_box(*e))) return true;
+    return false;
+}
+
 std::optional<std::uint32_t> building_block(RuleContext& ctx, std::uint16_t item) {
     const auto* info = items::info(item);
     if (!info) return std::nullopt;
@@ -495,7 +552,7 @@ std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block,
     if (is_campfire(s)) {
         const auto below = ctx.block(target.relative(Direction::down));
         return with(s, {{"facing", std::string(name_of(c.horizontal))}, {"waterlogged", water},
-                        {"lit", here == blocks::water_source() ? "false" : "true"},
+                        {"lit", water == "true" ? "false" : "true"},
                         {"signal_fire", camp::hay(below) ? "true" : "false"}});
     }
     if (is_decorated_pot(s)) return with(s, {{"facing", std::string(name_of(c.horizontal))}, {"waterlogged", water}});
@@ -681,9 +738,9 @@ std::optional<BlockState> item_placement(RuleContext& ctx, BlockState initial, c
             auto loaded = data->hive_occupants(patch);
             if (!loaded) return {};
             *hive = std::move(*loaded);
-        } else if (empty_entity) return {};
+        } else if (empty_entity && !growth::live(ctx)) return {};
     }
-    if (empty_entity)
+    if (empty_entity && !growth::live(ctx))
         for (const auto type : patch.removed())
             if (type != state_type && type != bees_type) return {};
     if (!has_state) return initial;

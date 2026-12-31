@@ -83,6 +83,14 @@ Direction horizontal(float yaw) {
     constexpr Direction facing[]{Direction::south, Direction::west, Direction::north, Direction::east};
     return facing[static_cast<int>(std::floor(yaw / 90.0 + 0.5)) & 3];
 }
+
+// The nearest direction to the view: up or down where the view climbs more
+// than it goes along either horizontal axis.
+Direction nearest(float yaw, float pitch) {
+    const double turn = yaw * std::numbers::pi / 180, tilt = pitch * std::numbers::pi / 180;
+    const auto along = std::cos(tilt) * std::max(std::abs(std::sin(turn)), std::abs(std::cos(turn)));
+    return std::abs(std::sin(tilt)) <= along + 1e-7 ? horizontal(yaw) : tilt < 0 ? Direction::up : Direction::down;
+}
 } // namespace
 
 void Sessions::relocate(const Player& p, std::optional<ChunkKey> next) {
@@ -597,6 +605,8 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         std::optional<gameplay::BlockState> mined;
         if (!creative) {
             mined = engine.block(level, at).value_or(gameplay::blocks::air());
+            if (prefix_)
+                if (const auto prior = prefix_->blocks.find({level, at}); prior != prefix_->blocks.end()) mined = prior->second.state;
             const auto progress = dig_progress(p, *mined, engine);
             if (!progress) {
                 client.digging.reset();
@@ -734,7 +744,9 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             if (valid) correct(engine, out, id, beside);
             return;
         }
-        if (client.avatar && creative && permission(p) >= 2 && bundle_.rules->id == portal_rules &&
+        // A sneaking operator who holds something uses that instead.
+        const bool uses_block = !p.sneaking || (client.tool(hand).empty() && client.tool(offhand_slot).empty());
+        if (client.avatar && creative && uses_block && permission(p) >= 2 && bundle_.rules->id == portal_rules &&
             config_.chunk_projection == ChunkProjection::current) {
             const auto cell = engine.block_entity(level, at);
             if (cell && *cell && (**cell).program) {
@@ -760,7 +772,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                 return;
             }
         }
+        // Since the newest rules the shape decides, and any body counts
+        // (gameplay's body_in_way).
         const auto free = [&](BlockPos b) {
+            if (bundle_.rules->id == portal_rules) return true;
             for (auto other : nearby({b.x + 0.5, b.y + 0.5, b.z + 0.5}, 3.0, p.dimension)) {
                 if (players_.at(other).profile.game_mode == 3) continue;
                 const auto pos = players_.at(other).position;
@@ -775,11 +790,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         const auto yaw = client.motion ? client.motion->yaw : p.yaw;
         const auto pitch = client.motion ? client.motion->pitch : p.pitch;
         const auto front = horizontal(yaw);
-        // The nearest direction to the view: up or down where the view climbs
-        // more than it goes along either horizontal axis.
-        const double turn = yaw * std::numbers::pi / 180, tilt = pitch * std::numbers::pi / 180;
-        const auto along = std::cos(tilt) * std::max(std::abs(std::sin(turn)), std::abs(std::cos(turn)));
-        const auto look = std::abs(std::sin(tilt)) <= along + 1e-7 ? front : tilt < 0 ? Direction::up : Direction::down;
+        const auto look = nearest(yaw, pitch);
         const auto mask = [](bool a, bool b) { return static_cast<std::uint8_t>((a ? 1 : 0) | (b ? 2 : 0)); };
         PlayerUse command{p.key(), use->hand ? offhand_slot : hand, at, face, front, look, p.sneaking, !creative,
                           mask(true, allowed(beside)), mask(free(at), free(beside)), cursor(use->cursor_x),
@@ -794,7 +805,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
                     const auto prior = prefix_->blocks.find({level, at});
                     if (prior != prefix_->blocks.end()) surface = prior->second.state;
                 }
-                if (p.sneaking || gameplay::brushable(surface) || gameplay::frozen_plain_surface(surface)) {
+                if (p.sneaking || gameplay::brushable(surface) || !gameplay::answers_click(surface)) {
                     start_brush(p, command.slot, engine);
                     correct(engine, out, id, at);
                     correct(engine, out, id, beside);
@@ -1029,7 +1040,7 @@ std::optional<BlockHit> Sessions::brush_target(const Player& p, const runtime::E
     auto origin = eye(p);
     if (motion) origin = {motion->position.x, motion->position.y + (p.sneaking ? 1.27 : 1.62), motion->position.z};
     const auto hit = gameplay::detail::brush_hit(origin, motion ? motion->yaw : p.yaw, motion ? motion->pitch : p.pitch,
-        p.profile.game_mode == 1 ? 5. : 4.5, bundle_.schema.content_release, [&](BlockPos pos) {
+        p.profile.game_mode == 1 ? 5. : 4.5, bundle_, [&](BlockPos pos) {
             if (!bundle_.shape(p.dimension).contains_y(pos.y)) return gameplay::blocks::air();
             if (!view_.columns().watching(p.id, {p.dimension, chunk_of(pos)}))
                 return gameplay::BlockState::unloaded_sentinel();
@@ -1081,8 +1092,7 @@ void Sessions::brush_turn(const Player& p, const runtime::Engine& engine) {
     const auto yaw = std::fmod(client.motion ? client.motion->yaw : p.yaw, 360.f);
     const auto pitch = client.motion ? client.motion->pitch : p.pitch;
     const auto front = horizontal(yaw);
-    const auto look = pitch < -45 ? Direction::up : pitch > 45 ? Direction::down : front;
-    PlayerUse stroke{p.key(), use.slot, hit->pos, hit->face, front, look, p.sneaking, p.profile.game_mode != 1,
+    PlayerUse stroke{p.key(), use.slot, hit->pos, hit->face, front, nearest(yaw, pitch), p.sneaking, p.profile.game_mode != 1,
                      1, 0, hit->cursor_x, hit->cursor_y, hit->cursor_z, yaw};
     stroke.brush_only = true;
     a.use->last_brush = use.left;

@@ -40,6 +40,8 @@ def load(directory):
             if item in SEA_PLANTS and scene == "by itself":
                 continue   # whether the water of the scene's own plant had fallen before the click was a race
             mode = "creative" if scene.endswith(", creative") else "survival"
+            if scene == "beside water" and row["value"]["left"] == 4 and not cells(row["value"]["cells"], item, scene):
+                continue   # the water washed it away before anyone looked
             outcomes[item, scene.removesuffix(", creative"), mode] = row["value"]["left"], cells(row["value"]["cells"], item, scene)
     return version, scenes, blocks, counts, outcomes
 
@@ -51,6 +53,8 @@ def cells(changed, item, scene):
         x, y, z = map(int, place.split())
         if max(abs(x), abs(z)) > 3 or not -3 <= y <= 4 or (scene == "in bubbles" and place == "0 1 0"):
             continue   # water that left the scene, or the column above
+        if scene == "beside cactus" and place == "0 0 -1" and state == "air":
+            continue   # it goes a tick after something solid is put beside it
         if state.startswith(f"dead_{item}") or "vault_state=active" in state:
             continue   # the scene's own coral died in the air, its own vault saw the player
         if re.fullmatch(r"water\[level=([1-9]|1\d)\]", state) or state.startswith("bubble_column[") or state.startswith("pale_moss_carpet[bottom=false"):
@@ -80,14 +84,17 @@ def main(newer, older=None):
     print("# (tools/probe/topics/blocks/placing_*.json; written by tools/probe/placement_fixture.py).")
     if older:
         old_version, *_, recorded = load(older)
-        shown = {key: recorded.get(key) for key in outcomes if recorded.get(key) != outcomes[key]}
-        assert recorded.keys() <= outcomes.keys()
+        # What the water washed away in one of the two only says nothing of the versions.
+        known = {item for item, _, _ in recorded}
+        shown = {key: recorded.get(key) for key in outcomes
+                 if recorded.get(key) != outcomes[key] and (key in recorded or key[1] != "beside water" or key[0] not in known)}
+        assert all(key in outcomes or key[1] == "beside water" for key in recorded)
         print(f"# Java Edition {old_version}: the outcomes that differ from scenes-{version}.txt. `skip`: no such item or block.")
     else:
         shown = outcomes
         print(f"# Java Edition {version}.")
         print("# scene|name|yaw pitch|how|clicked cell, face, cursor|cells around the target 0 0 0|")
-        print("# item|name|its block|the property that counts pieces, then put|mode|items left of 5|changed cells|scenes.")
+        print("# item|name|its block|the property that counts pieces, then put|mode|items left of 5 (of 1 bucket)|changed cells|scenes.")
         print("# Water that flows or rises on afterwards, the ages of vines and kelp, and the walls above a pale moss carpet, which are")
         print("# drawn, are left out; such a carpet's own walls are written low.")
         for name, scene in scenes.items():

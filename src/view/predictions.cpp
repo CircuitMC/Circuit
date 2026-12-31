@@ -293,7 +293,8 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
             !(bundle_.rules->id == portal_rules && e.key.phase == Phase::block_ticks && e.a == 2001)) {
             if (small && e.key.phase == Phase::commands) writes.effect(e);
             std::optional<net::ConnId> predicted;
-            if (e.a == 2001 && e.key.phase == Phase::commands && registered_name(e.b) == "decorated_pot" &&
+            // The client of the one who mines shows it itself.
+            if (e.a == 2001 && e.c == 4 && e.key.phase == Phase::commands &&
                 events[writes.start].kind == TraceKind::command_applied) {
                 const auto action = actions_.find(events[writes.start].a);
                 if (action != actions_.end() && !action->second.use_on) predicted = action->second.id;
@@ -533,6 +534,13 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
             } else if (e.kind == TraceKind::sound_played) {
                 const auto value = static_cast<std::int64_t>(sound_seed_++);
                 const auto sound = static_cast<SoundEvent>(e.a & 255);
+                if (sound > SoundEvent::fire_charge_use) {
+                    const auto [ids, packet] = block_sound(e, value);
+                    if (ids.empty()) continue;
+                    reserve();
+                    out.send(ids, out.share(packet));
+                    continue;
+                }
                 const auto bits = static_cast<std::uint32_t>(e.a >> 32);
                 auto ids = nearby(center, 16, e.dimension);
                 if (sound == SoundEvent::flint_and_steel_use) {

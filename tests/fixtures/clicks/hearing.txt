@@ -1,0 +1,1057 @@
+# What is heard of blocks on the official servers; tools/probe/hearing_fixture.py writes this file.
+scene	0	0 -1 0	up	0 -1 0=stone
+scene	1	0 -1 0	up	0 -1 0=dirt
+scene	2	0 0 -1	south	0 0 -1=stone
+scene	3	0 1 0	down	0 1 0=stone
+scene	4	0 -1 0	up	0 -1 0=farmland
+scene	5	0 -1 0	up	0 -1 0=sand
+scene	6	0 -1 0	up	0 -1 0=sand;;0 -1 1=water;;0 -2 1=stone;;0 -1 2=stone;;-1 -1 1=stone;;1 -1 1=stone
+scene	7	0 -1 0	up	0 -1 0=soul_sand
+scene	8	0 -1 0	up	0 -1 0=crimson_nylium
+scene	9	0 -1 0	up	0 -1 0=end_stone
+scene	10	0 0 -1	south	0 0 -1=jungle_log
+scene	11	0 1 0	down	0 1 0=pale_oak_leaves
+scene	12	0 -1 0	up	0 -1 0=stone;;0 0 0=water
+scene	13	0 -1 0	up	0 -1 0=clay
+put	1.21.8 1.21.4	acacia_button	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	acacia_door	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	acacia_fence	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	acacia_fence_gate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	acacia_hanging_sign	2	block.hanging_sign.place block 1 0.8
+put	1.21.8 1.21.4	acacia_leaves	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	acacia_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	acacia_planks	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	acacia_pressure_plate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	acacia_sapling	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	acacia_sign	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	acacia_slab	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	acacia_stairs	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	acacia_trapdoor	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	acacia_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	activator_rail	0	block.metal.place block 1 1.2
+put	1.21.8 1.21.4	allium	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	amethyst_block	0	block.amethyst_block.place block 1 0.8
+put	1.21.8 1.21.4	amethyst_cluster	0	block.amethyst_cluster.place block 1 0.8
+put	1.21.8 1.21.4	ancient_debris	0	block.ancient_debris.place block 1 0.8
+put	1.21.8 1.21.4	andesite	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	andesite_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	andesite_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	andesite_wall	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	anvil	0	block.anvil.place block 0.65 0.8
+put	1.21.8 1.21.4	azalea	1	block.azalea.place block 1 0.8
+put	1.21.8 1.21.4	azalea_leaves	0	block.azalea_leaves.place block 1 0.8
+put	1.21.8 1.21.4	azure_bluet	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	bamboo	1	block.bamboo_sapling.place block 1 0.8
+put	1.21.8 1.21.4	bamboo_block	0	block.bamboo_wood.place block 1 0.8
+put	1.21.8 1.21.4	bamboo_button	0	block.bamboo_wood.place block 1 0.8
+put	1.21.8 1.21.4	bamboo_door	0	block.bamboo_wood.place block 1 0.8
+put	1.21.8 1.21.4	bamboo_fence	0	block.bamboo_wood.place block 1 0.8
+put	1.21.8 1.21.4	bamboo_fence_gate	0	block.bamboo_wood.place block 1 0.8
+put	1.21.8 1.21.4	bamboo_hanging_sign	2	block.bamboo_wood_hanging_sign.place block 1 0.8
+put	1.21.8 1.21.4	bamboo_mosaic	0	block.bamboo_wood.place block 1 0.8
+put	1.21.8 1.21.4	bamboo_mosaic_slab	0	block.bamboo_wood.place block 1 0.8
+put	1.21.8 1.21.4	bamboo_mosaic_stairs	0	block.bamboo_wood.place block 1 0.8
+put	1.21.8 1.21.4	bamboo_planks	0	block.bamboo_wood.place block 1 0.8
+put	1.21.8 1.21.4	bamboo_pressure_plate	0	block.bamboo_wood.place block 1 0.8
+put	1.21.8 1.21.4	bamboo_sign	0	block.bamboo_wood.place block 1 0.8
+put	1.21.8 1.21.4	bamboo_slab	0	block.bamboo_wood.place block 1 0.8
+put	1.21.8 1.21.4	bamboo_stairs	0	block.bamboo_wood.place block 1 0.8
+put	1.21.8 1.21.4	bamboo_trapdoor	0	block.bamboo_wood.place block 1 0.8
+put	1.21.8 1.21.4	barrel	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	barrier	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	basalt	0	block.basalt.place block 1 0.8
+put	1.21.8 1.21.4	beacon	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	bedrock	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	bee_nest	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	beehive	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	beetroot_seeds	4	item.crop.plant block 1 0.8
+put	1.21.8 1.21.4	bell	0	block.anvil.place block 0.65 0.8
+put	1.21.8 1.21.4	big_dripleaf	1	block.big_dripleaf.place block 1 0.8
+put	1.21.8 1.21.4	birch_button	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	birch_door	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	birch_fence	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	birch_fence_gate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	birch_hanging_sign	2	block.hanging_sign.place block 1 0.8
+put	1.21.8 1.21.4	birch_leaves	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	birch_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	birch_planks	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	birch_pressure_plate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	birch_sapling	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	birch_sign	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	birch_slab	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	birch_stairs	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	birch_trapdoor	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	birch_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	black_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	black_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	black_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	black_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	black_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	black_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	black_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	black_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	black_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	black_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	black_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	black_wool	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	blackstone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	blackstone_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	blackstone_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	blackstone_wall	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	blast_furnace	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	blue_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	blue_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	blue_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	blue_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	blue_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	blue_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	blue_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	blue_ice	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	blue_orchid	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	blue_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	blue_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	blue_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	blue_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	blue_wool	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	bone_block	0	block.bone_block.place block 1 0.8
+put	1.21.8 1.21.4	bookshelf	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	brain_coral	0	block.wet_grass.place block 1 0.8
+put	1.21.8 1.21.4	brain_coral_block	0	block.coral_block.place block 1 0.8
+put	1.21.8 1.21.4	brain_coral_fan	0	block.wet_grass.place block 1 0.8
+put	1.21.8 1.21.4	brewing_stand	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	brick_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	brick_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	brick_wall	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	bricks	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	brown_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	brown_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	brown_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	brown_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	brown_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	brown_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	brown_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	brown_mushroom	8	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	brown_mushroom_block	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	brown_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	brown_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	brown_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	brown_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	brown_wool	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	bubble_coral	0	block.wet_grass.place block 1 0.8
+put	1.21.8 1.21.4	bubble_coral_block	0	block.coral_block.place block 1 0.8
+put	1.21.8 1.21.4	bubble_coral_fan	0	block.wet_grass.place block 1 0.8
+put	1.21.8 1.21.4	budding_amethyst	0	block.amethyst_block.place block 1 0.8
+put	1.21.8	bush	1	block.grass.place block 1 0.8
+put	1.21.8	cactus_flower	0	block.cactus_flower.place block 1 0.8
+put	1.21.8 1.21.4	cake	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	calcite	0	block.calcite.place block 1 0.8
+put	1.21.8 1.21.4	calibrated_sculk_sensor	0	block.sculk_sensor.place block 1 0.8
+put	1.21.8 1.21.4	campfire	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	carrot	4	item.crop.plant block 1 0.8
+put	1.21.8 1.21.4	cartography_table	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	carved_pumpkin	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	cauldron	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	chain	0	block.chain.place block 1 0.8
+put	1.21.8 1.21.4	cherry_button	0	block.cherry_wood.place block 1 0.8
+put	1.21.8 1.21.4	cherry_door	0	block.cherry_wood.place block 1 0.8
+put	1.21.8 1.21.4	cherry_fence	0	block.cherry_wood.place block 1 0.8
+put	1.21.8 1.21.4	cherry_fence_gate	0	block.cherry_wood.place block 1 0.8
+put	1.21.8 1.21.4	cherry_hanging_sign	2	block.cherry_wood_hanging_sign.place block 1 0.8
+put	1.21.8 1.21.4	cherry_leaves	0	block.cherry_leaves.place block 1 0.8
+put	1.21.8 1.21.4	cherry_log	0	block.cherry_wood.place block 1 0.8
+put	1.21.8 1.21.4	cherry_planks	0	block.cherry_wood.place block 1 0.8
+put	1.21.8 1.21.4	cherry_pressure_plate	0	block.cherry_wood.place block 1 0.8
+put	1.21.8 1.21.4	cherry_sapling	1	block.cherry_sapling.place block 1 0.8
+put	1.21.8 1.21.4	cherry_sign	0	block.cherry_wood.place block 1 0.8
+put	1.21.8 1.21.4	cherry_slab	0	block.cherry_wood.place block 1 0.8
+put	1.21.8 1.21.4	cherry_stairs	0	block.cherry_wood.place block 1 0.8
+put	1.21.8 1.21.4	cherry_trapdoor	0	block.cherry_wood.place block 1 0.8
+put	1.21.8 1.21.4	cherry_wood	0	block.cherry_wood.place block 1 0.8
+put	1.21.8 1.21.4	chest	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	chipped_anvil	0	block.anvil.place block 0.65 0.8
+put	1.21.8 1.21.4	chiseled_bookshelf	0	block.chiseled_bookshelf.place block 1 0.8
+put	1.21.8 1.21.4	chiseled_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	chiseled_deepslate	0	block.deepslate_bricks.place block 1 0.8
+put	1.21.8 1.21.4	chiseled_nether_bricks	0	block.nether_bricks.place block 1 0.8
+put	1.21.8 1.21.4	chiseled_polished_blackstone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	chiseled_quartz_block	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	chiseled_red_sandstone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	chiseled_resin_bricks	0	block.resin_bricks.place block 1 0.8
+put	1.21.8 1.21.4	chiseled_sandstone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	chiseled_stone_bricks	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	chiseled_tuff	0	block.tuff.place block 1 0.8
+put	1.21.8 1.21.4	chiseled_tuff_bricks	0	block.tuff_bricks.place block 1 0.8
+put	1.21.8 1.21.4	chorus_flower	9	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	chorus_plant	9	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	clay	0	block.gravel.place block 1 0.8
+put	1.21.8 1.21.4	closed_eyeblossom	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	coal_block	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	coal_ore	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	coarse_dirt	0	block.gravel.place block 1 0.8
+put	1.21.8 1.21.4	cobbled_deepslate	0	block.deepslate.place block 1 0.8
+put	1.21.8 1.21.4	cobbled_deepslate_slab	0	block.deepslate.place block 1 0.8
+put	1.21.8 1.21.4	cobbled_deepslate_stairs	0	block.deepslate.place block 1 0.8
+put	1.21.8 1.21.4	cobbled_deepslate_wall	0	block.deepslate.place block 1 0.8
+put	1.21.8 1.21.4	cobblestone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	cobblestone_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	cobblestone_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	cobblestone_wall	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	cobweb	0	block.cobweb.place block 1 0.8
+put	1.21.8 1.21.4	cocoa_beans	10	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	comparator	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	composter	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	conduit	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	copper_block	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	copper_bulb	0	block.copper_bulb.place block 1 0.8
+put	1.21.8 1.21.4	copper_door	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	copper_grate	0	block.copper_grate.place block 1 0.8
+put	1.21.8 1.21.4	copper_ore	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	copper_trapdoor	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	cornflower	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	cracked_deepslate_bricks	0	block.deepslate_bricks.place block 1 0.8
+put	1.21.8 1.21.4	cracked_deepslate_tiles	0	block.deepslate_tiles.place block 1 0.8
+put	1.21.8 1.21.4	cracked_nether_bricks	0	block.nether_bricks.place block 1 0.8
+put	1.21.8 1.21.4	cracked_polished_blackstone_bricks	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	cracked_stone_bricks	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	crafter	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	crafting_table	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	creaking_heart	0	block.creaking_heart.place block 1 0.8
+put	1.21.8 1.21.4	creeper_head	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	crimson_button	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	crimson_door	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	crimson_fence	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	crimson_fence_gate	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	crimson_fungus	1	block.fungus.place block 1 0.8
+put	1.21.8 1.21.4	crimson_hanging_sign	2	block.nether_wood_hanging_sign.place block 1 0.8
+put	1.21.8 1.21.4	crimson_hyphae	0	block.stem.place block 1 0.8
+put	1.21.8 1.21.4	crimson_nylium	0	block.nylium.place block 1 0.8
+put	1.21.8 1.21.4	crimson_planks	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	crimson_pressure_plate	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	crimson_roots	1	block.roots.place block 1 0.8
+put	1.21.8 1.21.4	crimson_sign	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	crimson_slab	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	crimson_stairs	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	crimson_stem	0	block.stem.place block 1 0.8
+put	1.21.8 1.21.4	crimson_trapdoor	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	crying_obsidian	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	cut_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	cut_copper_slab	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	cut_copper_stairs	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	cut_red_sandstone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	cut_red_sandstone_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	cut_sandstone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	cut_sandstone_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	cyan_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	cyan_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	cyan_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	cyan_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	cyan_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	cyan_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	cyan_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	cyan_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	cyan_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	cyan_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	cyan_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	cyan_wool	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	damaged_anvil	0	block.anvil.place block 0.65 0.8
+put	1.21.8 1.21.4	dandelion	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	dark_oak_button	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	dark_oak_door	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	dark_oak_fence	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	dark_oak_fence_gate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	dark_oak_hanging_sign	2	block.hanging_sign.place block 1 0.8
+put	1.21.8 1.21.4	dark_oak_leaves	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	dark_oak_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	dark_oak_planks	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	dark_oak_pressure_plate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	dark_oak_sapling	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	dark_oak_sign	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	dark_oak_slab	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	dark_oak_stairs	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	dark_oak_trapdoor	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	dark_oak_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	dark_prismarine	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dark_prismarine_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dark_prismarine_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	daylight_detector	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	dead_brain_coral	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dead_brain_coral_block	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dead_brain_coral_fan	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dead_bubble_coral	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dead_bubble_coral_block	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dead_bubble_coral_fan	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dead_bush	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	dead_fire_coral	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dead_fire_coral_block	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dead_fire_coral_fan	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dead_horn_coral	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dead_horn_coral_block	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dead_horn_coral_fan	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dead_tube_coral	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dead_tube_coral_block	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dead_tube_coral_fan	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	decorated_pot	0	block.decorated_pot.place block 1 0.8
+put	1.21.8 1.21.4	deepslate	0	block.deepslate.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_brick_slab	0	block.deepslate_bricks.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_brick_stairs	0	block.deepslate_bricks.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_brick_wall	0	block.deepslate_bricks.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_bricks	0	block.deepslate_bricks.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_coal_ore	0	block.deepslate.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_copper_ore	0	block.deepslate.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_diamond_ore	0	block.deepslate.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_emerald_ore	0	block.deepslate.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_gold_ore	0	block.deepslate.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_iron_ore	0	block.deepslate.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_lapis_ore	0	block.deepslate.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_redstone_ore	0	block.deepslate.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_tile_slab	0	block.deepslate_tiles.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_tile_stairs	0	block.deepslate_tiles.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_tile_wall	0	block.deepslate_tiles.place block 1 0.8
+put	1.21.8 1.21.4	deepslate_tiles	0	block.deepslate_tiles.place block 1 0.8
+put	1.21.8 1.21.4	detector_rail	0	block.metal.place block 1 1.2
+put	1.21.8 1.21.4	diamond_block	0	block.metal.place block 1 1.2
+put	1.21.8 1.21.4	diamond_ore	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	diorite	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	diorite_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	diorite_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	diorite_wall	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dirt	0	block.gravel.place block 1 0.8
+put	1.21.8 1.21.4	dirt_path	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	dispenser	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dragon_egg	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	dragon_head	0	block.stone.place block 1 0.8
+put	1.21.8	dried_ghast	0	block.dried_ghast.place block 1 1
+put	1.21.8 1.21.4	dried_kelp_block	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	dripstone_block	0	block.dripstone_block.place block 1 0.8
+put	1.21.8 1.21.4	dropper	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	emerald_block	0	block.metal.place block 1 1.2
+put	1.21.8 1.21.4	emerald_ore	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	enchanting_table	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	end_portal_frame	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	end_rod	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	end_stone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	end_stone_brick_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	end_stone_brick_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	end_stone_brick_wall	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	end_stone_bricks	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	ender_chest	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	exposed_chiseled_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	exposed_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	exposed_copper_bulb	0	block.copper_bulb.place block 1 0.8
+put	1.21.8 1.21.4	exposed_copper_door	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	exposed_copper_grate	0	block.copper_grate.place block 1 0.8
+put	1.21.8 1.21.4	exposed_copper_trapdoor	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	exposed_cut_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	exposed_cut_copper_slab	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	exposed_cut_copper_stairs	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	farmland	0	block.gravel.place block 1 0.8
+put	1.21.8 1.21.4	fern	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	fire_coral	0	block.wet_grass.place block 1 0.8
+put	1.21.8 1.21.4	fire_coral_block	0	block.coral_block.place block 1 0.8
+put	1.21.8 1.21.4	fire_coral_fan	0	block.wet_grass.place block 1 0.8
+put	1.21.8	firefly_bush	1	block.sweet_berry_bush.place block 1 0.8
+put	1.21.8 1.21.4	fletching_table	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	flower_pot	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	flowering_azalea	1	block.flowering_azalea.place block 1 0.8
+put	1.21.8 1.21.4	flowering_azalea_leaves	0	block.azalea_leaves.place block 1 0.8
+put	1.21.8 1.21.4	furnace	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	gilded_blackstone	0	block.gilded_blackstone.place block 1 0.8
+put	1.21.8 1.21.4	glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	glow_berries	3	block.cave_vines.place block 1 0.8
+put	1.21.8 1.21.4	glow_lichen	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	glowstone	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	gold_block	0	block.metal.place block 1 1.2
+put	1.21.8 1.21.4	gold_ore	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	granite	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	granite_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	granite_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	granite_wall	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	grass_block	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	gravel	0	block.gravel.place block 1 0.8
+put	1.21.8 1.21.4	gray_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	gray_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	gray_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	gray_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	gray_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	gray_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	gray_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	gray_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	gray_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	gray_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	gray_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	gray_wool	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	green_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	green_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	green_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	green_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	green_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	green_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	green_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	green_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	green_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	green_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	green_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	green_wool	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	grindstone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	hanging_roots	3	block.hanging_roots.place block 1 0.8
+put	1.21.8 1.21.4	hay_block	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	heavy_core	0	block.heavy_core.place block 1 0.8
+put	1.21.8	heavy_weighted_pressure_plate	0	block.iron.place block 1 0.8
+put	1.21.4	heavy_weighted_pressure_plate	0	block.metal.place block 1 1.2
+put	1.21.8 1.21.4	honey_block	0	block.honey_block.place block 1 0.8
+put	1.21.8 1.21.4	honeycomb_block	0	block.coral_block.place block 1 0.8
+put	1.21.8 1.21.4	hopper	0	block.metal.place block 1 1.2
+put	1.21.8 1.21.4	horn_coral	0	block.wet_grass.place block 1 0.8
+put	1.21.8 1.21.4	horn_coral_block	0	block.coral_block.place block 1 0.8
+put	1.21.8 1.21.4	horn_coral_fan	0	block.wet_grass.place block 1 0.8
+put	1.21.8 1.21.4	ice	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	infested_chiseled_stone_bricks	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	infested_cobblestone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	infested_cracked_stone_bricks	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	infested_deepslate	0	block.deepslate.place block 1 0.8
+put	1.21.8 1.21.4	infested_mossy_stone_bricks	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	infested_stone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	infested_stone_bricks	0	block.stone.place block 1 0.8
+put	1.21.8	iron_bars	0	block.iron.place block 1 0.8
+put	1.21.4	iron_bars	0	block.metal.place block 1 1.2
+put	1.21.8	iron_block	0	block.iron.place block 1 0.8
+put	1.21.4	iron_block	0	block.metal.place block 1 1.2
+put	1.21.8	iron_door	0	block.iron.place block 1 0.8
+put	1.21.4	iron_door	0	block.metal.place block 1 1.2
+put	1.21.8 1.21.4	iron_ore	0	block.stone.place block 1 0.8
+put	1.21.8	iron_trapdoor	0	block.iron.place block 1 0.8
+put	1.21.4	iron_trapdoor	0	block.metal.place block 1 1.2
+put	1.21.8 1.21.4	jack_o_lantern	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	jukebox	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	jungle_button	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	jungle_door	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	jungle_fence	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	jungle_fence_gate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	jungle_hanging_sign	2	block.hanging_sign.place block 1 0.8
+put	1.21.8 1.21.4	jungle_leaves	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	jungle_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	jungle_planks	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	jungle_pressure_plate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	jungle_sapling	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	jungle_sign	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	jungle_slab	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	jungle_stairs	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	jungle_trapdoor	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	jungle_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	kelp	12	block.wet_grass.place block 1 0.8
+put	1.21.8 1.21.4	ladder	2	block.ladder.place block 1 0.8
+put	1.21.8 1.21.4	lantern	0	block.lantern.place block 1 0.8
+put	1.21.8 1.21.4	lapis_block	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	lapis_ore	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	large_amethyst_bud	0	block.medium_amethyst_bud.place block 1 0.8
+put	1.21.8 1.21.4	large_fern	1	block.grass.place block 1 0.8
+put	1.21.8	leaf_litter	0	block.leaf_litter.place block 1 0.8
+put	1.21.8 1.21.4	lectern	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	lever	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	light	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	light_blue_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	light_blue_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	light_blue_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	light_blue_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	light_blue_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	light_blue_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	light_blue_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	light_blue_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	light_blue_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	light_blue_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	light_blue_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	light_blue_wool	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	light_gray_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	light_gray_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	light_gray_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	light_gray_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	light_gray_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	light_gray_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	light_gray_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	light_gray_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	light_gray_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	light_gray_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	light_gray_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	light_gray_wool	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	light_weighted_pressure_plate	0	block.metal.place block 1 1.2
+put	1.21.8 1.21.4	lightning_rod	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	lilac	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	lily_of_the_valley	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	lime_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	lime_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	lime_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	lime_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	lime_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	lime_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	lime_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	lime_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	lime_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	lime_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	lime_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	lime_wool	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	lodestone	0	block.lodestone.place block 1 0.8
+put	1.21.8 1.21.4	loom	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	magenta_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	magenta_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	magenta_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	magenta_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	magenta_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	magenta_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	magenta_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	magenta_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	magenta_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	magenta_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	magenta_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	magenta_wool	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	magma_block	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_button	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_door	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_fence	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_fence_gate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_hanging_sign	2	block.hanging_sign.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_leaves	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_planks	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_pressure_plate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_propagule	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_roots	0	block.mangrove_roots.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_sign	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_slab	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_stairs	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_trapdoor	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	mangrove_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	medium_amethyst_bud	0	block.large_amethyst_bud.place block 1 0.8
+put	1.21.8 1.21.4	melon	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	melon_seeds	4	item.crop.plant block 1 0.8
+put	1.21.8 1.21.4	moss_block	0	block.moss.place block 1 0.8
+put	1.21.8 1.21.4	moss_carpet	0	block.moss_carpet.place block 1 0.8
+put	1.21.8 1.21.4	mossy_cobblestone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	mossy_cobblestone_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	mossy_cobblestone_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	mossy_cobblestone_wall	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	mossy_stone_brick_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	mossy_stone_brick_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	mossy_stone_brick_wall	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	mossy_stone_bricks	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	mud	0	block.mud.place block 1 0.8
+put	1.21.8 1.21.4	mud_brick_slab	0	block.mud_bricks.place block 1 0.8
+put	1.21.8 1.21.4	mud_brick_stairs	0	block.mud_bricks.place block 1 0.8
+put	1.21.8 1.21.4	mud_brick_wall	0	block.mud_bricks.place block 1 0.8
+put	1.21.8 1.21.4	mud_bricks	0	block.mud_bricks.place block 1 0.8
+put	1.21.8 1.21.4	muddy_mangrove_roots	0	block.muddy_mangrove_roots.place block 1 0.8
+put	1.21.8 1.21.4	mushroom_stem	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	mycelium	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	nether_brick_fence	0	block.nether_bricks.place block 1 0.8
+put	1.21.8 1.21.4	nether_brick_slab	0	block.nether_bricks.place block 1 0.8
+put	1.21.8 1.21.4	nether_brick_stairs	0	block.nether_bricks.place block 1 0.8
+put	1.21.8 1.21.4	nether_brick_wall	0	block.nether_bricks.place block 1 0.8
+put	1.21.8 1.21.4	nether_bricks	0	block.nether_bricks.place block 1 0.8
+put	1.21.8 1.21.4	nether_gold_ore	0	block.nether_gold_ore.place block 1 0.8
+put	1.21.8 1.21.4	nether_quartz_ore	0	block.nether_ore.place block 1 0.8
+put	1.21.8 1.21.4	nether_sprouts	1	block.nether_sprouts.place block 1 0.8
+put	1.21.8 1.21.4	nether_wart	7	item.nether_wart.plant block 1 0.8
+put	1.21.8 1.21.4	nether_wart_block	0	block.wart_block.place block 1 0.8
+put	1.21.8 1.21.4	netherite_block	0	block.netherite_block.place block 1 0.8
+put	1.21.8 1.21.4	netherrack	0	block.netherrack.place block 1 0.8
+put	1.21.8 1.21.4	note_block	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	oak_button	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	oak_door	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	oak_fence	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	oak_fence_gate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	oak_hanging_sign	2	block.hanging_sign.place block 1 0.8
+put	1.21.8 1.21.4	oak_leaves	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	oak_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	oak_planks	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	oak_pressure_plate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	oak_sapling	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	oak_sign	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	oak_slab	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	oak_stairs	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	oak_trapdoor	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	oak_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	observer	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	obsidian	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	ochre_froglight	0	block.froglight.place block 1 0.8
+put	1.21.8 1.21.4	open_eyeblossom	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	orange_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	orange_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	orange_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	orange_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	orange_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	orange_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	orange_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	orange_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	orange_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	orange_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	orange_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	orange_tulip	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	orange_wool	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	oxeye_daisy	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	oxidized_chiseled_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	oxidized_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	oxidized_copper_bulb	0	block.copper_bulb.place block 1 0.8
+put	1.21.8 1.21.4	oxidized_copper_door	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	oxidized_copper_grate	0	block.copper_grate.place block 1 0.8
+put	1.21.8 1.21.4	oxidized_copper_trapdoor	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	oxidized_cut_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	oxidized_cut_copper_slab	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	oxidized_cut_copper_stairs	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	packed_ice	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	packed_mud	0	block.packed_mud.place block 1 0.8
+put	1.21.8 1.21.4	pale_hanging_moss	3	block.moss_carpet.place block 1 0.8
+put	1.21.8 1.21.4	pale_moss_block	0	block.moss.place block 1 0.8
+put	1.21.8 1.21.4	pale_moss_carpet	0	block.moss_carpet.place block 1 0.8
+put	1.21.8 1.21.4	pale_oak_button	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	pale_oak_door	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	pale_oak_fence	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	pale_oak_fence_gate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	pale_oak_hanging_sign	2	block.hanging_sign.place block 1 0.8
+put	1.21.8 1.21.4	pale_oak_leaves	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	pale_oak_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	pale_oak_planks	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	pale_oak_pressure_plate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	pale_oak_sapling	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	pale_oak_sign	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	pale_oak_slab	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	pale_oak_stairs	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	pale_oak_trapdoor	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	pale_oak_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	pearlescent_froglight	0	block.froglight.place block 1 0.8
+put	1.21.8 1.21.4	peony	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	petrified_oak_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	piglin_head	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	pink_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	pink_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	pink_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	pink_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	pink_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	pink_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	pink_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	pink_petals	1	block.pink_petals.place block 1 0.8
+put	1.21.8 1.21.4	pink_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	pink_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	pink_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	pink_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	pink_tulip	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	pink_wool	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	piston	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	pitcher_plant	1	item.crop.plant block 1 0.8
+put	1.21.8 1.21.4	pitcher_pod	4	item.crop.plant block 1 0.8
+put	1.21.8 1.21.4	player_head	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	podzol	0	block.gravel.place block 1 0.8
+put	1.21.8 1.21.4	pointed_dripstone	0	block.pointed_dripstone.place block 1 0.8
+put	1.21.8 1.21.4	polished_andesite	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_andesite_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_andesite_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_basalt	0	block.basalt.place block 1 0.8
+put	1.21.8 1.21.4	polished_blackstone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_blackstone_brick_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_blackstone_brick_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_blackstone_brick_wall	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_blackstone_bricks	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_blackstone_button	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_blackstone_pressure_plate	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_blackstone_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_blackstone_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_blackstone_wall	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_deepslate	0	block.polished_deepslate.place block 1 0.8
+put	1.21.8 1.21.4	polished_deepslate_slab	0	block.polished_deepslate.place block 1 0.8
+put	1.21.8 1.21.4	polished_deepslate_stairs	0	block.polished_deepslate.place block 1 0.8
+put	1.21.8 1.21.4	polished_deepslate_wall	0	block.polished_deepslate.place block 1 0.8
+put	1.21.8 1.21.4	polished_diorite	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_diorite_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_diorite_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_granite	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_granite_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_granite_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	polished_tuff	0	block.polished_tuff.place block 1 0.8
+put	1.21.8 1.21.4	polished_tuff_slab	0	block.polished_tuff.place block 1 0.8
+put	1.21.8 1.21.4	polished_tuff_stairs	0	block.polished_tuff.place block 1 0.8
+put	1.21.8 1.21.4	polished_tuff_wall	0	block.polished_tuff.place block 1 0.8
+put	1.21.8 1.21.4	poppy	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	potato	4	item.crop.plant block 1 0.8
+put	1.21.8 1.21.4	powered_rail	0	block.metal.place block 1 1.2
+put	1.21.8 1.21.4	prismarine	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	prismarine_brick_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	prismarine_brick_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	prismarine_bricks	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	prismarine_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	prismarine_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	prismarine_wall	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	pumpkin	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	pumpkin_seeds	4	item.crop.plant block 1 0.8
+put	1.21.8 1.21.4	purple_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	purple_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	purple_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	purple_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	purple_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	purple_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	purple_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	purple_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	purple_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	purple_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	purple_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	purple_wool	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	purpur_block	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	purpur_pillar	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	purpur_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	purpur_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	quartz_block	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	quartz_bricks	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	quartz_pillar	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	quartz_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	quartz_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	rail	0	block.metal.place block 1 1.2
+put	1.21.8 1.21.4	raw_copper_block	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	raw_gold_block	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	raw_iron_block	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	red_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	red_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	red_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	red_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	red_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	red_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	red_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	red_mushroom	8	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	red_mushroom_block	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	red_nether_brick_slab	0	block.nether_bricks.place block 1 0.8
+put	1.21.8 1.21.4	red_nether_brick_stairs	0	block.nether_bricks.place block 1 0.8
+put	1.21.8 1.21.4	red_nether_brick_wall	0	block.nether_bricks.place block 1 0.8
+put	1.21.8 1.21.4	red_nether_bricks	0	block.nether_bricks.place block 1 0.8
+put	1.21.8 1.21.4	red_sand	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	red_sandstone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	red_sandstone_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	red_sandstone_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	red_sandstone_wall	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	red_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	red_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	red_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	red_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	red_tulip	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	red_wool	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	redstone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	redstone_block	0	block.metal.place block 1 1.2
+put	1.21.8 1.21.4	redstone_lamp	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	redstone_ore	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	redstone_torch	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	reinforced_deepslate	0	block.deepslate.place block 1 0.8
+put	1.21.8 1.21.4	repeater	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	resin_block	0	block.resin.place block 1 0.8
+put	1.21.8 1.21.4	resin_brick_slab	0	block.resin_bricks.place block 1 0.8
+put	1.21.8 1.21.4	resin_brick_stairs	0	block.resin_bricks.place block 1 0.8
+put	1.21.8 1.21.4	resin_brick_wall	0	block.resin_bricks.place block 1 0.8
+put	1.21.8 1.21.4	resin_bricks	0	block.resin_bricks.place block 1 0.8
+put	1.21.8 1.21.4	resin_clump	0	block.resin.place block 1 0.8
+put	1.21.8 1.21.4	respawn_anchor	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	rooted_dirt	0	block.rooted_dirt.place block 1 0.8
+put	1.21.8 1.21.4	rose_bush	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	sand	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	sandstone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	sandstone_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	sandstone_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	sandstone_wall	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	scaffolding	0	block.scaffolding.place block 1 0.8
+put	1.21.8 1.21.4	sculk	0	block.sculk.place block 1 0.8
+put	1.21.8 1.21.4	sculk_catalyst	0	block.sculk_catalyst.place block 1 0.8
+put	1.21.8 1.21.4	sculk_sensor	0	block.sculk_sensor.place block 1 0.8
+put	1.21.8 1.21.4	sculk_shrieker	0	block.sculk_shrieker.place block 1 0.8
+put	1.21.8 1.21.4	sculk_vein	0	block.sculk_vein.place block 1 0.8
+put	1.21.8 1.21.4	sea_lantern	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	sea_pickle	0	block.slime_block.place block 1 0.8
+put	1.21.8 1.21.4	seagrass	12	block.wet_grass.place block 1 0.8
+put	1.21.8	short_dry_grass	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	short_grass	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	shroomlight	0	block.shroomlight.place block 1 0.8
+put	1.21.8 1.21.4	shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	skeleton_skull	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	slime_block	0	block.slime_block.place block 1 0.8
+put	1.21.8 1.21.4	small_amethyst_bud	0	block.small_amethyst_bud.place block 1 0.8
+put	1.21.8 1.21.4	small_dripleaf	13	block.small_dripleaf.place block 1 0.8
+put	1.21.8 1.21.4	smithing_table	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	smoker	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	smooth_basalt	0	block.basalt.place block 1 0.8
+put	1.21.8 1.21.4	smooth_quartz	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	smooth_quartz_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	smooth_quartz_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	smooth_red_sandstone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	smooth_red_sandstone_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	smooth_red_sandstone_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	smooth_sandstone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	smooth_sandstone_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	smooth_sandstone_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	smooth_stone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	smooth_stone_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	sniffer_egg	0	block.metal.place block 1 1.2
+put	1.21.8 1.21.4	snow	0	block.snow.place block 1 0.8
+put	1.21.8 1.21.4	snow_block	0	block.snow.place block 1 0.8
+put	1.21.8 1.21.4	soul_campfire	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	soul_lantern	0	block.lantern.place block 1 0.8
+put	1.21.8 1.21.4	soul_sand	0	block.soul_sand.place block 1 0.8
+put	1.21.8 1.21.4	soul_soil	0	block.soul_soil.place block 1 0.8
+put	1.21.8 1.21.4	soul_torch	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	spawner	0	block.spawner.place block 1 0.8
+put	1.21.8 1.21.4	sponge	0	block.sponge.place block 1 0.8
+put	1.21.8 1.21.4	spore_blossom	3	block.spore_blossom.place block 1 0.8
+put	1.21.8 1.21.4	spruce_button	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	spruce_door	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	spruce_fence	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	spruce_fence_gate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	spruce_hanging_sign	2	block.hanging_sign.place block 1 0.8
+put	1.21.8 1.21.4	spruce_leaves	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	spruce_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	spruce_planks	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	spruce_pressure_plate	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	spruce_sapling	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	spruce_sign	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	spruce_slab	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	spruce_stairs	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	spruce_trapdoor	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	spruce_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	sticky_piston	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	stone	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	stone_brick_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	stone_brick_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	stone_brick_wall	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	stone_bricks	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	stone_button	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	stone_pressure_plate	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	stone_slab	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	stone_stairs	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	stonecutter	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	string	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	stripped_acacia_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_acacia_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_bamboo_block	0	block.bamboo_wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_birch_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_birch_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_cherry_log	0	block.cherry_wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_cherry_wood	0	block.cherry_wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_crimson_hyphae	0	block.stem.place block 1 0.8
+put	1.21.8 1.21.4	stripped_crimson_stem	0	block.stem.place block 1 0.8
+put	1.21.8 1.21.4	stripped_dark_oak_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_dark_oak_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_jungle_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_jungle_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_mangrove_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_mangrove_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_oak_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_oak_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_pale_oak_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_pale_oak_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_spruce_log	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_spruce_wood	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	stripped_warped_hyphae	0	block.stem.place block 1 0.8
+put	1.21.8 1.21.4	stripped_warped_stem	0	block.stem.place block 1 0.8
+put	1.21.8 1.21.4	structure_void	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	sunflower	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	suspicious_gravel	0	block.suspicious_gravel.place block 1 0.8
+put	1.21.8 1.21.4	suspicious_sand	0	block.suspicious_sand.place block 1 0.8
+put	1.21.8 1.21.4	sweet_berries	1	block.sweet_berry_bush.place block 1 0.8
+put	1.21.8	tall_dry_grass	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	tall_grass	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	target	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	tinted_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	tnt	0	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	torch	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	torchflower	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	torchflower_seeds	4	item.crop.plant block 1 0.8
+put	1.21.8 1.21.4	trapped_chest	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	trial_spawner	0	block.trial_spawner.place block 1 0.8
+put	1.21.8 1.21.4	tripwire_hook	2	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	tube_coral	0	block.wet_grass.place block 1 0.8
+put	1.21.8 1.21.4	tube_coral_block	0	block.coral_block.place block 1 0.8
+put	1.21.8 1.21.4	tube_coral_fan	0	block.wet_grass.place block 1 0.8
+put	1.21.8 1.21.4	tuff	0	block.tuff.place block 1 0.8
+put	1.21.8 1.21.4	tuff_brick_slab	0	block.tuff_bricks.place block 1 0.8
+put	1.21.8 1.21.4	tuff_brick_stairs	0	block.tuff_bricks.place block 1 0.8
+put	1.21.8 1.21.4	tuff_brick_wall	0	block.tuff_bricks.place block 1 0.8
+put	1.21.8 1.21.4	tuff_bricks	0	block.tuff_bricks.place block 1 0.8
+put	1.21.8 1.21.4	tuff_slab	0	block.tuff.place block 1 0.8
+put	1.21.8 1.21.4	tuff_stairs	0	block.tuff.place block 1 0.8
+put	1.21.8 1.21.4	tuff_wall	0	block.tuff.place block 1 0.8
+put	1.21.8 1.21.4	turtle_egg	0	block.metal.place block 1 1.2
+put	1.21.8 1.21.4	twisting_vines	0	block.weeping_vines.place block 1 0.8
+put	1.21.8 1.21.4	vault	0	block.vault.place block 1 0.8
+put	1.21.8 1.21.4	verdant_froglight	0	block.froglight.place block 1 0.8
+put	1.21.8 1.21.4	vine	2	block.vine.place block 1 0.8
+put	1.21.8 1.21.4	warped_button	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	warped_door	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	warped_fence	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	warped_fence_gate	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	warped_fungus	1	block.fungus.place block 1 0.8
+put	1.21.8 1.21.4	warped_hanging_sign	2	block.nether_wood_hanging_sign.place block 1 0.8
+put	1.21.8 1.21.4	warped_hyphae	0	block.stem.place block 1 0.8
+put	1.21.8 1.21.4	warped_nylium	0	block.nylium.place block 1 0.8
+put	1.21.8 1.21.4	warped_planks	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	warped_pressure_plate	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	warped_roots	1	block.roots.place block 1 0.8
+put	1.21.8 1.21.4	warped_sign	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	warped_slab	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	warped_stairs	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	warped_stem	0	block.stem.place block 1 0.8
+put	1.21.8 1.21.4	warped_trapdoor	0	block.nether_wood.place block 1 0.8
+put	1.21.8 1.21.4	warped_wart_block	0	block.wart_block.place block 1 0.8
+put	1.21.8 1.21.4	waxed_chiseled_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_copper_block	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_copper_bulb	0	block.copper_bulb.place block 1 0.8
+put	1.21.8 1.21.4	waxed_copper_door	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_copper_grate	0	block.copper_grate.place block 1 0.8
+put	1.21.8 1.21.4	waxed_copper_trapdoor	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_cut_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_cut_copper_slab	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_cut_copper_stairs	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_exposed_chiseled_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_exposed_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_exposed_copper_bulb	0	block.copper_bulb.place block 1 0.8
+put	1.21.8 1.21.4	waxed_exposed_copper_door	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_exposed_copper_grate	0	block.copper_grate.place block 1 0.8
+put	1.21.8 1.21.4	waxed_exposed_copper_trapdoor	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_exposed_cut_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_exposed_cut_copper_slab	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_exposed_cut_copper_stairs	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_oxidized_chiseled_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_oxidized_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_oxidized_copper_bulb	0	block.copper_bulb.place block 1 0.8
+put	1.21.8 1.21.4	waxed_oxidized_copper_door	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_oxidized_copper_grate	0	block.copper_grate.place block 1 0.8
+put	1.21.8 1.21.4	waxed_oxidized_copper_trapdoor	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_oxidized_cut_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_oxidized_cut_copper_slab	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_oxidized_cut_copper_stairs	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_weathered_chiseled_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_weathered_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_weathered_copper_bulb	0	block.copper_bulb.place block 1 0.8
+put	1.21.8 1.21.4	waxed_weathered_copper_door	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_weathered_copper_grate	0	block.copper_grate.place block 1 0.8
+put	1.21.8 1.21.4	waxed_weathered_copper_trapdoor	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_weathered_cut_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_weathered_cut_copper_slab	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	waxed_weathered_cut_copper_stairs	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	weathered_chiseled_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	weathered_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	weathered_copper_bulb	0	block.copper_bulb.place block 1 0.8
+put	1.21.8 1.21.4	weathered_copper_door	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	weathered_copper_grate	0	block.copper_grate.place block 1 0.8
+put	1.21.8 1.21.4	weathered_copper_trapdoor	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	weathered_cut_copper	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	weathered_cut_copper_slab	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	weathered_cut_copper_stairs	0	block.copper.place block 1 0.8
+put	1.21.8 1.21.4	weeping_vines	3	block.weeping_vines.place block 1 0.8
+put	1.21.8 1.21.4	wet_sponge	0	block.wet_sponge.place block 1 0.8
+put	1.21.8 1.21.4	wheat_seeds	4	item.crop.plant block 1 0.8
+put	1.21.8 1.21.4	white_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	white_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	white_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	white_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	white_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	white_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	white_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	white_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	white_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	white_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	white_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	white_tulip	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	white_wool	0	block.wool.place block 1 0.8
+put	1.21.8	wildflowers	1	block.pink_petals.place block 1 0.8
+put	1.21.8 1.21.4	wither_rose	1	block.grass.place block 1 0.8
+put	1.21.8 1.21.4	wither_skeleton_skull	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	yellow_banner	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	yellow_bed	0	block.wood.place block 1 0.8
+put	1.21.8 1.21.4	yellow_candle	0	block.candle.place block 1 0.8
+put	1.21.8 1.21.4	yellow_carpet	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	yellow_concrete	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	yellow_concrete_powder	0	block.sand.place block 1 0.8
+put	1.21.8 1.21.4	yellow_glazed_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	yellow_shulker_box	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	yellow_stained_glass	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	yellow_stained_glass_pane	0	block.glass.place block 1 0.8
+put	1.21.8 1.21.4	yellow_terracotta	0	block.stone.place block 1 0.8
+put	1.21.8 1.21.4	yellow_wool	0	block.wool.place block 1 0.8
+put	1.21.8 1.21.4	zombie_head	0	block.stone.place block 1 0.8
+press	1.21.8 1.21.4	acacia_button	block.wooden_button.click_on block 1 1	block.wooden_button.click_off block 1 1
+power	1.21.8 1.21.4	acacia_door	block.wooden_door.open block 1 ~	block.wooden_door.close block 1 ~
+power	1.21.8 1.21.4	acacia_fence_gate	block.fence_gate.open block 1 ~	block.fence_gate.close block 1 ~
+tread	1.21.8 1.21.4	acacia_pressure_plate	block.wooden_pressure_plate.click_on block 1 1	block.wooden_pressure_plate.click_off block 1 1
+power	1.21.8 1.21.4	acacia_trapdoor	block.wooden_trapdoor.open block 1 ~	block.wooden_trapdoor.close block 1 ~
+press	1.21.8 1.21.4	bamboo_button	block.bamboo_wood_button.click_on block 1 1	block.bamboo_wood_button.click_off block 1 1
+power	1.21.8 1.21.4	bamboo_door	block.bamboo_wood_door.open block 1 ~	block.bamboo_wood_door.close block 1 ~
+power	1.21.8 1.21.4	bamboo_fence_gate	block.bamboo_wood_fence_gate.open block 1 ~	block.bamboo_wood_fence_gate.close block 1 ~
+tread	1.21.8 1.21.4	bamboo_pressure_plate	block.bamboo_wood_pressure_plate.click_on block 1 1	block.bamboo_wood_pressure_plate.click_off block 1 1
+power	1.21.8 1.21.4	bamboo_trapdoor	block.bamboo_wood_trapdoor.open block 1 ~	block.bamboo_wood_trapdoor.close block 1 ~
+press	1.21.8 1.21.4	birch_button	block.wooden_button.click_on block 1 1	block.wooden_button.click_off block 1 1
+power	1.21.8 1.21.4	birch_door	block.wooden_door.open block 1 ~	block.wooden_door.close block 1 ~
+power	1.21.8 1.21.4	birch_fence_gate	block.fence_gate.open block 1 ~	block.fence_gate.close block 1 ~
+tread	1.21.8 1.21.4	birch_pressure_plate	block.wooden_pressure_plate.click_on block 1 1	block.wooden_pressure_plate.click_off block 1 1
+power	1.21.8 1.21.4	birch_trapdoor	block.wooden_trapdoor.open block 1 ~	block.wooden_trapdoor.close block 1 ~
+press	1.21.8 1.21.4	cherry_button	block.cherry_wood_button.click_on block 1 1	block.cherry_wood_button.click_off block 1 1
+power	1.21.8 1.21.4	cherry_door	block.cherry_wood_door.open block 1 ~	block.cherry_wood_door.close block 1 ~
+power	1.21.8 1.21.4	cherry_fence_gate	block.cherry_wood_fence_gate.open block 1 ~	block.cherry_wood_fence_gate.close block 1 ~
+tread	1.21.8 1.21.4	cherry_pressure_plate	block.cherry_wood_pressure_plate.click_on block 1 1	block.cherry_wood_pressure_plate.click_off block 1 1
+power	1.21.8 1.21.4	cherry_trapdoor	block.cherry_wood_trapdoor.open block 1 ~	block.cherry_wood_trapdoor.close block 1 ~
+power	1.21.8 1.21.4	copper_door	block.copper_door.open block 1 ~	block.copper_door.close block 1 ~
+power	1.21.8 1.21.4	copper_trapdoor	block.copper_trapdoor.open block 1 ~	block.copper_trapdoor.close block 1 ~
+press	1.21.8 1.21.4	crimson_button	block.nether_wood_button.click_on block 1 1	block.nether_wood_button.click_off block 1 1
+power	1.21.8 1.21.4	crimson_door	block.nether_wood_door.open block 1 ~	block.nether_wood_door.close block 1 ~
+power	1.21.8 1.21.4	crimson_fence_gate	block.nether_wood_fence_gate.open block 1 ~	block.nether_wood_fence_gate.close block 1 ~
+tread	1.21.8 1.21.4	crimson_pressure_plate	block.nether_wood_pressure_plate.click_on block 1 1	block.nether_wood_pressure_plate.click_off block 1 1
+power	1.21.8 1.21.4	crimson_trapdoor	block.nether_wood_trapdoor.open block 1 ~	block.nether_wood_trapdoor.close block 1 ~
+press	1.21.8 1.21.4	dark_oak_button	block.wooden_button.click_on block 1 1	block.wooden_button.click_off block 1 1
+power	1.21.8 1.21.4	dark_oak_door	block.wooden_door.open block 1 ~	block.wooden_door.close block 1 ~
+power	1.21.8 1.21.4	dark_oak_fence_gate	block.fence_gate.open block 1 ~	block.fence_gate.close block 1 ~
+tread	1.21.8 1.21.4	dark_oak_pressure_plate	block.wooden_pressure_plate.click_on block 1 1	block.wooden_pressure_plate.click_off block 1 1
+power	1.21.8 1.21.4	dark_oak_trapdoor	block.wooden_trapdoor.open block 1 ~	block.wooden_trapdoor.close block 1 ~
+power	1.21.8 1.21.4	exposed_copper_door	block.copper_door.open block 1 ~	block.copper_door.close block 1 ~
+power	1.21.8 1.21.4	exposed_copper_trapdoor	block.copper_trapdoor.open block 1 ~	block.copper_trapdoor.close block 1 ~
+tread	1.21.8 1.21.4	heavy_weighted_pressure_plate	block.metal_pressure_plate.click_on block 1 1	block.metal_pressure_plate.click_off block 1 1
+power	1.21.8 1.21.4	iron_door	block.iron_door.open block 1 ~	block.iron_door.close block 1 ~
+power	1.21.8 1.21.4	iron_trapdoor	block.iron_trapdoor.open block 1 ~	block.iron_trapdoor.close block 1 ~
+press	1.21.8 1.21.4	jungle_button	block.wooden_button.click_on block 1 1	block.wooden_button.click_off block 1 1
+power	1.21.8 1.21.4	jungle_door	block.wooden_door.open block 1 ~	block.wooden_door.close block 1 ~
+power	1.21.8 1.21.4	jungle_fence_gate	block.fence_gate.open block 1 ~	block.fence_gate.close block 1 ~
+tread	1.21.8 1.21.4	jungle_pressure_plate	block.wooden_pressure_plate.click_on block 1 1	block.wooden_pressure_plate.click_off block 1 1
+power	1.21.8 1.21.4	jungle_trapdoor	block.wooden_trapdoor.open block 1 ~	block.wooden_trapdoor.close block 1 ~
+tread	1.21.8 1.21.4	light_weighted_pressure_plate	block.metal_pressure_plate.click_on block 1 1	block.metal_pressure_plate.click_off block 1 1
+press	1.21.8 1.21.4	mangrove_button	block.wooden_button.click_on block 1 1	block.wooden_button.click_off block 1 1
+power	1.21.8 1.21.4	mangrove_door	block.wooden_door.open block 1 ~	block.wooden_door.close block 1 ~
+power	1.21.8 1.21.4	mangrove_fence_gate	block.fence_gate.open block 1 ~	block.fence_gate.close block 1 ~
+tread	1.21.8 1.21.4	mangrove_pressure_plate	block.wooden_pressure_plate.click_on block 1 1	block.wooden_pressure_plate.click_off block 1 1
+power	1.21.8 1.21.4	mangrove_trapdoor	block.wooden_trapdoor.open block 1 ~	block.wooden_trapdoor.close block 1 ~
+press	1.21.8 1.21.4	oak_button	block.wooden_button.click_on block 1 1	block.wooden_button.click_off block 1 1
+power	1.21.8 1.21.4	oak_door	block.wooden_door.open block 1 ~	block.wooden_door.close block 1 ~
+power	1.21.8 1.21.4	oak_fence_gate	block.fence_gate.open block 1 ~	block.fence_gate.close block 1 ~
+tread	1.21.8 1.21.4	oak_pressure_plate	block.wooden_pressure_plate.click_on block 1 1	block.wooden_pressure_plate.click_off block 1 1
+power	1.21.8 1.21.4	oak_trapdoor	block.wooden_trapdoor.open block 1 ~	block.wooden_trapdoor.close block 1 ~
+power	1.21.8 1.21.4	oxidized_copper_door	block.copper_door.open block 1 ~	block.copper_door.close block 1 ~
+power	1.21.8 1.21.4	oxidized_copper_trapdoor	block.copper_trapdoor.open block 1 ~	block.copper_trapdoor.close block 1 ~
+press	1.21.8 1.21.4	pale_oak_button	block.wooden_button.click_on block 1 1	block.wooden_button.click_off block 1 1
+power	1.21.8 1.21.4	pale_oak_door	block.wooden_door.open block 1 ~	block.wooden_door.close block 1 ~
+power	1.21.8 1.21.4	pale_oak_fence_gate	block.fence_gate.open block 1 ~	block.fence_gate.close block 1 ~
+tread	1.21.8 1.21.4	pale_oak_pressure_plate	block.wooden_pressure_plate.click_on block 1 1	block.wooden_pressure_plate.click_off block 1 1
+power	1.21.8 1.21.4	pale_oak_trapdoor	block.wooden_trapdoor.open block 1 ~	block.wooden_trapdoor.close block 1 ~
+press	1.21.8 1.21.4	polished_blackstone_button	block.stone_button.click_on block 1 1	block.stone_button.click_off block 1 1
+tread	1.21.8 1.21.4	polished_blackstone_pressure_plate	block.stone_pressure_plate.click_on block 1 1	block.stone_pressure_plate.click_off block 1 1
+press	1.21.8 1.21.4	spruce_button	block.wooden_button.click_on block 1 1	block.wooden_button.click_off block 1 1
+power	1.21.8 1.21.4	spruce_door	block.wooden_door.open block 1 ~	block.wooden_door.close block 1 ~
+power	1.21.8 1.21.4	spruce_fence_gate	block.fence_gate.open block 1 ~	block.fence_gate.close block 1 ~
+tread	1.21.8 1.21.4	spruce_pressure_plate	block.wooden_pressure_plate.click_on block 1 1	block.wooden_pressure_plate.click_off block 1 1
+power	1.21.8 1.21.4	spruce_trapdoor	block.wooden_trapdoor.open block 1 ~	block.wooden_trapdoor.close block 1 ~
+press	1.21.8 1.21.4	stone_button	block.stone_button.click_on block 1 1	block.stone_button.click_off block 1 1
+tread	1.21.8 1.21.4	stone_pressure_plate	block.stone_pressure_plate.click_on block 1 1	block.stone_pressure_plate.click_off block 1 1
+press	1.21.8 1.21.4	warped_button	block.nether_wood_button.click_on block 1 1	block.nether_wood_button.click_off block 1 1
+power	1.21.8 1.21.4	warped_door	block.nether_wood_door.open block 1 ~	block.nether_wood_door.close block 1 ~
+power	1.21.8 1.21.4	warped_fence_gate	block.nether_wood_fence_gate.open block 1 ~	block.nether_wood_fence_gate.close block 1 ~
+tread	1.21.8 1.21.4	warped_pressure_plate	block.nether_wood_pressure_plate.click_on block 1 1	block.nether_wood_pressure_plate.click_off block 1 1
+power	1.21.8 1.21.4	warped_trapdoor	block.nether_wood_trapdoor.open block 1 ~	block.nether_wood_trapdoor.close block 1 ~
+power	1.21.8 1.21.4	waxed_copper_door	block.copper_door.open block 1 ~	block.copper_door.close block 1 ~
+power	1.21.8 1.21.4	waxed_copper_trapdoor	block.copper_trapdoor.open block 1 ~	block.copper_trapdoor.close block 1 ~
+power	1.21.8 1.21.4	waxed_exposed_copper_door	block.copper_door.open block 1 ~	block.copper_door.close block 1 ~
+power	1.21.8 1.21.4	waxed_exposed_copper_trapdoor	block.copper_trapdoor.open block 1 ~	block.copper_trapdoor.close block 1 ~
+power	1.21.8 1.21.4	waxed_oxidized_copper_door	block.copper_door.open block 1 ~	block.copper_door.close block 1 ~
+power	1.21.8 1.21.4	waxed_oxidized_copper_trapdoor	block.copper_trapdoor.open block 1 ~	block.copper_trapdoor.close block 1 ~
+power	1.21.8 1.21.4	waxed_weathered_copper_door	block.copper_door.open block 1 ~	block.copper_door.close block 1 ~
+power	1.21.8 1.21.4	waxed_weathered_copper_trapdoor	block.copper_trapdoor.open block 1 ~	block.copper_trapdoor.close block 1 ~
+power	1.21.8 1.21.4	weathered_copper_door	block.copper_door.open block 1 ~	block.copper_door.close block 1 ~
+power	1.21.8 1.21.4	weathered_copper_trapdoor	block.copper_trapdoor.open block 1 ~	block.copper_trapdoor.close block 1 ~

@@ -67,17 +67,19 @@ void check_pressed(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (arrow != s.flag()) {
         set_block(ctx, pos, s.with_flag(arrow));
         button_updates(ctx, pos, s);
+        play_block_sound(ctx, pos, arrow ? contracts::SoundEvent::block_pressed : contracts::SoundEvent::block_released, s);
         vibration::block(ctx, arrow ? vibration::Event::block_activate : vibration::Event::block_deactivate, pos);
     }
     if (arrow) schedule(ctx, TickList::block, pos, BlockType::button, press_ticks(s), 0);
 }
 } // namespace
 
-void press_button(RuleContext& ctx, BlockPos pos, BlockState s) {
+void press_button(RuleContext& ctx, BlockPos pos, BlockState s, contracts::PlayerKey actor) {
     if (s.flag()) return;
     set_block(ctx, pos, s.with_flag(true));
     button_updates(ctx, pos, s);
     schedule(ctx, TickList::block, pos, BlockType::button, press_ticks(s), 0);
+    play_block_sound(ctx, pos, contracts::SoundEvent::block_pressed, s, 1.0f, actor);
 }
 
 void tick_button(RuleContext& ctx, BlockPos pos, BlockState s) {

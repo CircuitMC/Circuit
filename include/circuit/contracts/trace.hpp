@@ -50,11 +50,12 @@ enum class TraceKind : std::uint16_t {
     player_experience_changed = 26, // a = player key high half, b = low half, c = the player's total experience points
     level_event = 27,           // pos, a = the event (1500: a composter took an item), b = its data (1: it added a layer)
                                 // For a = 2001, b is BlockState::raw() of the block just before it broke.
-                                // c = 0 for local, 1 for global, 2 only for the nine assembly cues (2001).
+                                // c = 0 for local, 1 for global, 2 only for the nine assembly cues (2001),
+                                // 4 for a block that a player mined, whose client has shown it itself (2001).
     recipe_used = 28,           // a player took what a recipe made: a = player key high half, b = low half, c = kind << 32 | index
                                 // (kind 0 crafting, 1 cooking, 2 stonecutting, 3 smithing: the index in that list of the game data)
     recipe_ghost = 29,          // a recipe a player asked to place is missing items: its ghost is shown; a, b, c as recipe_used's
-    sound_played = 30,          // pos, a = the SoundEvent | its pitch's float bits << 32 (0: a pitch of 1), b = high half and c = low half
+    sound_played = 30,          // pos, a = the SoundEvent | a block << 8 (SoundEvent) | its pitch's float bits << 32 (0: a pitch of 1), b = high half and c = low half
                                 // of the key of the player who does not hear it (their client plays it itself; 0, 0: none)
     beacon_effects = 31,        // a beacon gives its powers to the players in range: pos, a = its levels, b = its primary power,
                                 // c = its secondary (each an effect id plus one, 0: none)
@@ -1508,6 +1509,29 @@ enum class SoundEvent : std::uint8_t {
     flint_and_steel_use = 5,
     pumpkin_carve = 6,
     fire_charge_use = 7,
+    // The block bits 8-31 name (its registry index) gives the sound of these.
+    block_placed = 8,
+    block_opened = 9, // doors, trapdoors, fence gates and containers
+    block_closed = 10,
+    block_pressed = 11, // buttons and pressure plates
+    block_released = 12,
+    lever_click = 13,
+    comparator_click = 14,
+    composter_empty = 15,
+    composter_ready = 16,
+    bookshelf_insert = 17,
+    bookshelf_insert_enchanted = 18,
+    bookshelf_pickup = 19,
+    bookshelf_pickup_enchanted = 20,
+    book_put = 21,
+    berries_pick = 22, // from the block that bits 8-31 name
+    tnt_primed = 23,
+    anchor_charge = 24,
+    compass_lock = 25,
+    plant_crop = 26,
+    turtle_egg_break = 27,
+    piston_extend = 28,
+    piston_contract = 29,
 };
 
 struct TraceRecord {

@@ -295,7 +295,7 @@ void weathering_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
         return;
     }
     if (n == "snow") {
-        if (ctx.block_light(pos) > 11) destroy_block(ctx, pos);
+        if (ctx.block_light(pos) > 11) destroy_block(ctx, pos, false);
         return;
     }
     if (n == "redstone_ore" || n == "deepslate_redstone_ore") {

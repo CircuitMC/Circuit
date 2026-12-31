@@ -66,6 +66,7 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
     const auto prev = ctx.block(pos);
     if (prev.is_unloaded() || next.is_unloaded() || prev == next) return false;
     const bool replaced = !same_block(prev, next);
+    if (ctx.replaced().open && replaced) ctx.replaced().note(ctx.dimension(), pos, prev);
     std::vector<contracts::ItemStack> contents;
     const auto take = [&](const BlockEntity& box, std::size_t capacity) {
         LootCharts charts;
@@ -271,13 +272,15 @@ void destroy(RuleContext& ctx, BlockPos pos, void (*drop)(RuleContext&, BlockPos
 }
 } // namespace
 
-void destroy_block(RuleContext& ctx, BlockPos pos) {
+void destroy_block(RuleContext& ctx, BlockPos pos, bool told) {
     const auto gone = ctx.block(pos);
+    // Dust, repeaters, comparators and rails go without a word.
+    const bool silent = gone.is(BlockType::redstone_wire) || gone.is(BlockType::repeater) || gone.is(BlockType::comparator) || gone.is(BlockType::rail);
+    if (told && growth::live(ctx) && !silent && !gone.is_air() && !gone.is_unloaded() && ctx.updater().unheard != pos)
+        ctx.record(TraceKind::level_event, pos, 2001, gone.raw());
     destroy(ctx, pos, [](RuleContext& level, BlockPos at, BlockState s) { drop_items(level, at, s); });
-    // Most blocks that lose their support are heard; dust, repeaters,
-    // comparators, rails, wool and carpets are not (sensor_breaks).
-    if (!gone.is_air() && !gone.is_unloaded() && !vibration::dampens(gone) && !gone.is(BlockType::redstone_wire) &&
-        !gone.is(BlockType::repeater) && !gone.is(BlockType::comparator) && !gone.is(BlockType::rail))
+    // Nor do sensors hear these, or wool and carpets (sensor_breaks).
+    if (!gone.is_air() && !gone.is_unloaded() && !vibration::dampens(gone) && !silent)
         vibration::block(ctx, vibration::Event::block_destroy, pos);
 }
 

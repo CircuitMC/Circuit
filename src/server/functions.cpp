@@ -4573,8 +4573,7 @@ struct Plan {
         if (auto it = player_inventories.find(player.key); it != player_inventories.end()) return &it->second;
         gameplay::PlayerInventory live;
         if (!source.open_inventory || !source.open_inventory(player.key, live) ||
-            !live.avatar || live.viewing || live.drag_stage || !live.cursor.empty() ||
-            std::any_of(live.slots.begin(), live.slots.begin() + 5, [](const auto& stack) { return !stack.empty(); }))
+            !live.avatar)
             return std::unexpected("Player inventory is unavailable.");
         const auto& avatar = *live.avatar;
         if (avatar.dimension != player.dimension || avatar.held > 8 || avatar.living.dead ||
@@ -4885,15 +4884,10 @@ struct Plan {
                 }
                 continue;
             }
-            // Clear visits a player's hotbar before their main inventory.
-            // Its limit starts again for each player. Zero only counts.
+            // The limit starts again for each player. Zero only counts.
             int remaining = request->count;
-            const bool extra = source.bundle.protocol == 772;
-            for (int slot = 0; slot <= (extra ? 42 : 40); ++slot) {
-                const auto index = static_cast<std::uint8_t>(slot < 9 ? hotbar_first + slot :
-                    slot < 36 ? slot : slot < 40 ? 44 - slot :
-                    slot == 40 ? offhand_slot : extra_equipment_first + slot - 41);
-                auto& stack = slot > 40 ? inv.extra_equipment[slot - 41] : inv.slots[index];
+            for (const auto index : view::cleared_slots(source.bundle.protocol == 772, source.bundle.rules->id == portal_rules)) {
+                auto& stack = view::cleared_stack(inv, index);
                 if (stack.empty() || !request->filter.matches(stack)) continue;
                 if (!request->count) {
                     total += stack.count;
@@ -4903,7 +4897,7 @@ struct Plan {
                 auto read = slot_read(player->key, index, stack);
                 if (stack.count == take) stack = {};
                 else stack.count -= take;
-                if (!queue_body(player->dimension, SetPlayerSlot{player->key, index, stack, slot > 40, false,
+                if (!queue_body(player->dimension, SetPlayerSlot{player->key, index, stack, index >= extra_equipment_first, false,
                                 source.bundle.rules->id == portal_rules, std::move(read)}))
                     return std::unexpected("Too many inventory changes.");
                 ++slot_writes;

@@ -96,6 +96,6 @@ void support_change(RuleContext& ctx, BlockPos pos, BlockState s, Direction from
         if (from != side || supported_at(ctx, pos, s)) return;
     }
     ctx.record(contracts::TraceKind::level_event, pos, 2001, s.raw());
-    destroy_block(ctx, pos);
+    destroy_block(ctx, pos, false);
 }
 } // namespace circuit::gameplay::detail::signs

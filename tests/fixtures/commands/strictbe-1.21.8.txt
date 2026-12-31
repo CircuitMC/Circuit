@@ -32,7 +32,7 @@
 < {translate:"commands.data.block.query",with:[{"":12},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"12"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"Items"},{"":": "},{"":"[]"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:barrel"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 14 -60 4 shulker_box strict
 < {translate:"commands.setblock.success",with:[14,-60,4]}
-- data get block 14 -60 4
+> data get block 14 -60 4
 < {translate:"commands.data.block.query",with:[{"":14},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"14"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:shulker_box"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 16 -60 4 brewing_stand strict
 < {translate:"commands.setblock.success",with:[16,-60,4]}

@@ -70,6 +70,9 @@ require('node:readline').createInterface({ input: process.stdin }).on('line', (l
     if (request.op === 'send') {
       write('tx', request.packet, request.params)
       client.write(request.packet, request.params)
+    } else if (request.op === 'many') { // [packet, params] each; the record keeps their number alone
+      write('tx', 'many', request.packets.length)
+      for (const [packet, params] of request.packets) client.write(packet, params)
     } else if (request.op === 'batch') { // nothing that arrives is answered in between
       for (const [packet, params] of request.packets) {
         write('tx', packet, params)

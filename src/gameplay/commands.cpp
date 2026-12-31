@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "block_clicks.hpp"
 #include "block_items.hpp"
 #include "block_output.hpp"
 #include "growth.hpp"
@@ -249,8 +250,10 @@ Plan plan(RuleContext& ctx, const contracts::SetBlock& c, bool* changed = nullpt
                 const bool placed = set_block(ctx, pos, fresh ? calm : s);
                 if (changed) *changed = placed;
             };
-    return [&ctx, pos = c.pos, s = *state, changed] {
-        const bool placed = set_block(ctx, pos, s);
+    const bool joins = c.command_placement && detail::growth::live(ctx);
+    return [&ctx, pos = c.pos, s = *state, changed, joins] {
+        const bool placed = set_block(ctx, pos, joins ? detail::clicks::matched_door(ctx, pos, s) : s);
+        if (placed && joins) detail::clicks::join_neighbors(ctx, pos);
         if (changed) *changed = placed;
     };
 }
@@ -262,6 +265,7 @@ Plan use_block(RuleContext& ctx, const contracts::UseBlock& c, contracts::Player
     case BlockType::lever:
         // A lever also updates around the block it hangs on.
         return [&ctx, pos = c.pos, s] {
+            detail::play_block_sound(ctx, pos, contracts::SoundEvent::lever_click, s, s.flag() ? 0.5f : 0.6f);
             set_block(ctx, pos, s.with_flag(!s.flag()));
             detail::notify_neighbors(ctx, pos);
             detail::notify_neighbors(ctx, pos.relative(detail::lever_attachment(s)), std::nullopt, s);
@@ -269,7 +273,7 @@ Plan use_block(RuleContext& ctx, const contracts::UseBlock& c, contracts::Player
         };
     // Using a pressed button does nothing.
     case BlockType::button: return [&ctx, pos = c.pos, s, actor] {
-        detail::press_button(ctx, pos, s);
+        detail::press_button(ctx, pos, s, actor);
         if (!s.flag()) vibration::block(ctx, vibration::Event::block_activate, pos, actor);
     };
     // A command uses blocks as a player facing south does; iron doors and
@@ -284,7 +288,8 @@ Plan use_block(RuleContext& ctx, const contracts::UseBlock& c, contracts::Player
     case BlockType::repeater:
         return [&ctx, pos = c.pos, s] { set_block(ctx, pos, s.with_delay(static_cast<std::uint8_t>(s.delay() % 4 + 1))); };
     case BlockType::comparator:
-        return [&ctx, pos = c.pos, s] {
+        return [&ctx, pos = c.pos, s, actor] {
+            detail::play_block_sound(ctx, pos, contracts::SoundEvent::comparator_click, s, s.level() == 0 ? 0.55f : 0.5f, actor);
             const auto toggled = s.with_level(s.level() == 0 ? 1 : 0);
             detail::set_block_quiet(ctx, pos, toggled);
             detail::refresh_comparator(ctx, pos, toggled);
@@ -1044,8 +1049,10 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         if (!inv || !detail::cake::active(ctx, c, *inv)) return std::unexpected(ErrorCode::not_usable);
     }
     const auto vein_target = [&](BlockState s) {
-        if (held.item == items::resin_clump) return detail::hearts::resin(s) || block_replaceable(s);
-        return held.item == items::sculk_vein && (detail::catalysts::vein(s) || block_replaceable(s));
+        // What gives way to every item is asked for below: deep snow does not.
+        const bool gives_way = !detail::growth::live(ctx) && block_replaceable(s);
+        if (held.item == items::resin_clump) return detail::hearts::resin(s) || gives_way;
+        return held.item == items::sculk_vein && (detail::catalysts::vein(s) || gives_way);
     };
     // Lichen, vines, petals and the like take one more of their kind.
     const auto joins = [&](BlockState s) { return detail::growth::live(ctx) && detail::block_items::joins(block, s, c); };
@@ -1084,6 +1091,8 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
     }
     const bool empty_entity = !layers && !pot && !held.components.empty() && placed->is(BlockType::other) &&
                               !registry::block_entity_type(placed->registry_state()).empty();
+    const bool keeps = empty_entity && detail::growth::live(ctx);
+    if (keeps && detail::has_block_payload(held.components)) return std::unexpected(ErrorCode::unsupported);
     contracts::apiary::Record hive;
     const auto projected = detail::item_placement(ctx, *placed, held.components, empty_entity, &hive);
     if (!projected) return std::unexpected(ErrorCode::unsupported);
@@ -1097,23 +1106,35 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         return std::unexpected(ErrorCode::counter_overflow);
     const bool fan = state.is(BlockType::coral_fan) || state.is(BlockType::coral_wall_fan);
     if (detail::has_collision(state) && !fan && (c.free & bit) == 0) return std::unexpected(ErrorCode::occupied);
-    if (c.barred && (editor_cell::kind(state) != editor_cell::Kind::none || command_cell::mode(state)))
+    if (detail::body_in_way(ctx, target, state)) return std::unexpected(ErrorCode::occupied);
+    if ((c.barred || (c.survival && detail::growth::live(ctx))) &&
+        (editor_cell::kind(state) != editor_cell::Kind::none || command_cell::mode(state)))
         return std::unexpected(ErrorCode::not_usable);
+    // No record is behind this state, and none can be made up for it.
+    if (jukebox_record(state) == true) return std::unexpected(ErrorCode::unsupported);
     // A tall flower needs room for its upper half, a bed for its head.
     const auto second = detail::second_part(ctx, state, target);
     if (second) {
         if (!in_world(ctx.world(), second->first)) return std::unexpected(ErrorCode::occupied);
         if (auto ok = check_loaded(ctx, second->first); !ok) return std::unexpected(ok.error());
         if (!goes_into(ctx, ctx.block(second->first), held.item)) return std::unexpected(ErrorCode::occupied);
+        // A bed looks for room where the player looks, also when its item
+        // turns it another way (clicking_keepsakes).
+        if (detail::growth::live(ctx) && !detail::growth::value_of(state, "part").empty()) {
+            const auto ahead = target.relative(c.horizontal);
+            if (ctx.chunk_generation(contracts::chunk_of(ahead)) && !goes_into(ctx, ctx.block(ahead), held.item)) return std::unexpected(ErrorCode::occupied);
+        }
     }
     // A block entity of a block without rules of its own starts empty
     // (written out as its type's defaults).
-    const auto with_entity = [&ctx](BlockPos pos, BlockState s) {
-        set_block(ctx, pos, s);
-        if (s.is(BlockType::other) && !registry::block_entity_type(s.registry_state()).empty() && !ctx.peek_block_entity(pos))
+    const auto with_entity = [&ctx, c](BlockPos pos, BlockState s) {
+        detail::place_by_player(ctx, pos, s, c.player);
+        // A creature may have come of it at once.
+        if (s.is(BlockType::other) && ctx.block(pos).is(BlockType::other) && !registry::block_entity_type(s.registry_state()).empty() &&
+            !ctx.peek_block_entity(pos))
             ctx.create_block_entity(pos, BlockType::other);
     };
-    return [&ctx, target, state, second, with_entity, c, held, cake_or_candle, sponge, hive = std::move(hive), layers = std::move(layers), pottery = std::move(pottery)] {
+    return [&ctx, target, state, second, with_entity, c, held, cake_or_candle, sponge, keeps, hive = std::move(hive), layers = std::move(layers), pottery = std::move(pottery)] {
         if (cake_or_candle) detail::cake::placement(ctx, c, target, state);
         if (c.survival) {
             auto& inv = ctx.player(c.player);
@@ -1129,11 +1150,18 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         if (layers && ctx.block(target) == state) {
             if (auto* box = ctx.block_entity(target)) box->saved = *layers;
         }
+        if (keeps && ctx.block(target) == state) detail::keep_components(ctx, target, held);
         if (hive && ctx.block(target) == state) {
             if (auto* box = ctx.block_entity(target); box && box->hive) box->hive = hive;
         }
         if (editor_cell::kind(state) == editor_cell::Kind::structure && ctx.block(target) == state)
             editor_cell::placed_by(ctx, target, c.player);
+        // Those with a record of their own are heard by that.
+        if (!(cake_or_candle || sponge || is_sign(state) || bulb::present(state) || held.item == items::campfire || held.item == items::soul_campfire ||
+              held.item == items::dried_ghast || held.item == items::conduit || held.item == items::bell))
+            detail::play_block_sound(ctx, target, contracts::SoundEvent::block_placed,
+                                     // A golem has taken it: that is heard as stone (clicking_operator).
+                                     ctx.block(target).is_air() ? blocks::stone() : state, 1.0f, c.player);
         if (!vibration::dampens(state)) vibration::block(ctx, vibration::Event::block_place, target, c.player);
         if (ctx.bundle().rules->id == contracts::portal_rules)
             statistics::item(ctx, ctx.player(c.player), statistics::used, held.item);
@@ -1155,6 +1183,11 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         if (pottery && ctx.block(target) == state) detail::pottery::install(ctx, target, *pottery);
         if (ctx.bundle().rules->id == contracts::portal_rules && detail::hooks::hook(state)) detail::hooks::link(ctx, target, state);
         if (second && (!pitcher || ctx.block(target) == state)) with_entity(second->first, second->second);
+        // An item whose state says that it is a bed's head puts down two
+        // heads. The second has no foot behind it (clicking_keepsakes).
+        if (second && detail::growth::live(ctx) && state.is(BlockType::other) && detail::growth::value_of(state, "part") == "head" &&
+            ctx.block(second->first) == second->second)
+            detail::destroy_block(ctx, second->first);
         if (detail::growth::live(ctx)) detail::block_items::raise_carpet(ctx, target);
     };
 }
@@ -1551,7 +1584,7 @@ void opened_menu(RuleContext& ctx, const contracts::PlayerUse& c) {
     ctx.record(TraceKind::container_opened, c.pos, c.player.hi, c.player.lo);
 }
 
-Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* poses, std::uint64_t admission) {
+Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* poses, std::uint64_t admission) {
     if (c.slot < contracts::hotbar_first || c.slot >= contracts::player_slots) return std::unexpected(ErrorCode::invalid_slot);
     if (auto ok = check_loaded(ctx, c.pos); !ok) return std::unexpected(ok.error());
     const auto* inventory = ctx.peek_player(c.player);
@@ -1668,7 +1701,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     if (c.jukebox_only) {
         if (c.launch_only || !live) return std::unexpected(ErrorCode::not_usable);
         const auto full = jukebox_record(clicked);
-        if (full && (*full || item_allowed()))
+        if (full && (*full || !c.cooling))
             if (auto action = detail::music::interact(ctx, c, *inventory, clicked)) return std::move(*action);
         return std::unexpected(ErrorCode::not_usable);
     }
@@ -1682,7 +1715,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     if (live && clicked.is(BlockType::other)) {
         if (auto action = detail::pottery::interact(ctx, c, *inventory, clicked)) return std::move(*action);
         if (auto action = detail::flower_pot_use(ctx, c, *inventory, clicked, poses, admission)) return std::move(*action);
-        if (auto full = jukebox_record(clicked); full && (*full || item_allowed()))
+        // A disc goes in under every player's hand, in adventure mode too.
+        if (auto full = jukebox_record(clicked); full && (*full || !c.cooling))
             if (auto action = detail::music::interact(ctx, c, *inventory, clicked)) return std::move(*action);
         if (auto action = detail::cake::interact(ctx, c, *inventory, clicked)) return std::move(*action);
         if (auto action = detail::plan_spawn_block(ctx, c, *inventory, clicked)) return std::move(*action);
@@ -1802,20 +1836,32 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
         }
         if (is_opening(clicked.type()) && opens_by_hand(clicked))
             return [&ctx, c, clicked] { detail::use_opening(ctx, c.pos, clicked, c.horizontal, c.player); };
-        if (usable(clicked) || (detail::growth::live(ctx) && detail::growth::dragon_egg(clicked))) return use_block(ctx, contracts::UseBlock{c.pos}, c.player);
+        const bool adventure = live && inventory->avatar->game_mode == 2;
+        if (live)
+            if (auto picked = detail::clicks::pick(ctx, c, held, clicked)) return std::move(*picked);
+        if (live && !c.survival && !c.barred && detail::clicks::test_window(clicked)) return [] {};
+        const bool changes = !(adventure && detail::clicks::sealed(clicked)) && !(live && detail::clicks::tops_note_block(c, held, clicked));
+        if ((usable(clicked) && changes) || (detail::growth::live(ctx) && detail::growth::dragon_egg(clicked))) return use_block(ctx, contracts::UseBlock{c.pos}, c.player);
         // A chiseled bookshelf's front: a book into the slot clicked, or its
-        // book out; elsewhere, or an empty slot with another item, the held
-        // item's own use (client/bookshelf).
+        // book out; another item does nothing at an empty slot. Elsewhere the
+        // held item has its own use (client/bookshelf).
         if (clicked.is(BlockType::chiseled_bookshelf)) {
             const auto slot = detail::bookshelf_slot_at(clicked, c.face, c.cursor_x, c.cursor_y, c.cursor_z);
             const auto* be = ctx.peek_block_entity(c.pos);
             const bool full = slot && be && be->slots.size() == 6 && !be->slots[*slot].empty();
             if (slot && (full || (!held.empty() && detail::is_bookshelf_book(ctx, held.item))))
                 return [&ctx, c, slot] { (void)detail::use_bookshelf(ctx, ctx.player(c.player), c.pos, *slot, c.slot, c.survival); };
+            if (live && slot && !held.empty()) return [] {};
         }
-        // A light block answers the click itself: its level is an operator's
-        // to change, which is not implemented, and nothing is placed.
-        if (live && detail::growth::name_of(clicked) == "light") return std::unexpected(ErrorCode::not_usable);
+        // A light block answers the click itself: an operator in creative mode
+        // turns its level up by one, from 15 to 0. For others nothing happens
+        // and nothing is placed.
+        if (live && detail::growth::name_of(clicked) == "light") {
+            if (c.survival || c.barred) return std::unexpected(ErrorCode::not_usable);
+            if (!(c.reach & 1)) return std::unexpected(ErrorCode::out_of_reach);
+            const auto lit = (std::stoi(detail::growth::value_of(clicked, "level")) + 1) % 16;
+            return [&ctx, at = c.pos, next = detail::growth::with(clicked, "level", std::to_string(lit))] { set_block(ctx, at, next); };
+        }
         const auto reveal = [&ctx, player = c.player](BlockPos part) {
             const auto* box = ctx.peek_block_entity(part);
             if (!box || !box->loot) return;
@@ -1860,18 +1906,20 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
             return [&ctx, c] { opened_menu(ctx, c); };
         // A lectern with a book opens its window; one without takes a book
         // (the item tag lectern_books; used up outside creative mode), and
-        // another item goes on to its own use.
+        // another item does nothing.
         if (clicked.is(BlockType::lectern)) {
             if (clicked.extra() != 0) return [&ctx, c] { opened_menu(ctx, c); };
             if (detail::lectern_takes(ctx, held))
-                return [&ctx, c, held] {
+                return [&ctx, c, held, clicked] {
                     detail::put_lectern_book(ctx, c.pos, held);
+                    detail::play_block_sound(ctx, c.pos, contracts::SoundEvent::book_put, clicked);
                     if (!c.survival) return;
                     auto& inv = ctx.player(c.player);
                     auto& slot = inv.slots[c.slot];
                     if (--slot.count == 0) slot = {};
                     detail::record_slot(ctx, inv, c.slot);
                 };
+            if (live && !held.empty()) return [] {};
         }
     }
     // Chests, levers, hives and other block responses precede this
@@ -1881,6 +1929,12 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     if (!item_allowed()) return std::unexpected(ErrorCode::not_usable);
     if (live) {
         if (!held.empty() && held.item == items::scaffolding) return scaffold::place(ctx, c, *inventory, clicked);
+        if (poses && inventory->avatar) {
+            const auto pose = poses->get(c.player).pose.id();
+            auto eyes = inventory->avatar->position;
+            eyes.y += pose == 3 ? .4f : pose == 5 ? 1.27f : 1.62f;
+            if (auto locked = detail::clicks::lock_compass(ctx, c, held, clicked, eyes, admission)) return std::move(*locked);
+        }
         if (!held.empty() && held.item == items::end_crystal) return detail::plan_end_crystal(ctx, c, clicked);
         if (!held.empty() && held.item == items::armor_stand) return detail::stand::place(ctx, c, clicked);
         if (!held.empty() && spawn_egg_kind(held.item)) return detail::plan_spawn_egg(ctx, c, clicked);
@@ -1892,7 +1946,11 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
         }
     }
     // Shears do nothing else to a block (shears_use).
-    if (held.item == items::shears) return [] {};
+    if (held.item == items::shears) {
+        if (live)
+            if (auto trimmed = detail::clicks::trim(ctx, c, clicked)) return std::move(*trimmed);
+        return [] {};
+    }
     if (fire_item) {
         if ((c.reach & 3) == 0) return std::unexpected(ErrorCode::out_of_reach);
         return [&ctx, c, spend_fire_item, charge = *fire_item] {
@@ -1929,7 +1987,9 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     if (!held.empty() && bone_meal && held.item == *bone_meal) {
         if ((c.reach & 1) == 0) return std::unexpected(ErrorCode::out_of_reach);
         return [&ctx, c] {
-            if (!detail::use_bone_meal(ctx, c.pos, c.face) || !c.survival) return;
+            if (!detail::use_bone_meal(ctx, c.pos, c.face)) return;
+            if (detail::growth::live(ctx)) ctx.record(TraceKind::level_event, c.pos, 1505, 15);
+            if (!c.survival) return;
             auto& inv = ctx.player(c.player);
             auto& slot = inv.slots[c.slot];
             if (--slot.count == 0) slot = {};
@@ -1939,14 +1999,14 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     auto state = held.empty() ? std::nullopt : detail::placed_by(held.item, c);
     if (!state && held.item == items::tnt) state = detail::tnt_block(ctx);
     const bool current = ctx.bundle().rules->id == contracts::portal_rules;
-    const bool container = state && (state->is(BlockType::shulker_box) || state->is(BlockType::chest) ||
-                                      state->is(BlockType::barrel) || state->is(BlockType::hopper) || state->is(BlockType::dispenser));
+    const bool container = state && is_container(state->type());
     if (current && !container && detail::has_block_payload(held.components)) return std::unexpected(ErrorCode::unsupported);
     if (!state && !held.empty())
         if (const auto building = detail::building_block(ctx, held.item)) {
             auto put = plan_building(ctx, c, held, clicked, *building);
-            // A clicked redstone ore lights up, also under a sneaking player's click.
-            if (put && detail::growth::live(ctx) && detail::is_dark_ore(clicked))
+            // Under a sneaking player's click a redstone ore lights up when a
+            // block is placed; for other clicks see plan(PlayerUse).
+            if (put && detail::growth::live(ctx) && c.sneaking && detail::is_dark_ore(clicked))
                 return [&ctx, at = c.pos, clicked, put = std::move(*put)] {
                     set_block(ctx, at, detail::growth::with(clicked, "lit", "true"));
                     put();
@@ -1985,10 +2045,13 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     case BlockType::note_block: state = detail::tuned_note_block(ctx, target, *state); break;
     default: break;
     }
+    if (detail::growth::live(ctx) && detail::block_items::in_water(ctx.block(target)))
+        if (const auto wet = detail::with_water(*state, true)) state = *wet;
     if (current && !held.components.empty()) {
         state = detail::item_placement(ctx, *state, held.components);
         if (!state) return std::unexpected(ErrorCode::unsupported);
     }
+    if (detail::body_in_way(ctx, target, *state)) return std::unexpected(ErrorCode::occupied);
     std::optional<detail::ContainerContents> box;
     if (container && (current || state->is(BlockType::shulker_box)) && !held.components.empty()) {
         box = detail::prepare_container(ctx, held, state->type());
@@ -2006,6 +2069,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
         }
         if (s.is(BlockType::door)) clear_upper(ctx, target.relative(Direction::up));
         detail::place_by_player(ctx, target, s, c.player);
+        detail::play_block_sound(ctx, target, contracts::SoundEvent::block_placed, s, 1.0f, c.player);
         if (!vibration::dampens(s)) vibration::block(ctx, vibration::Event::block_place, target, c.player);
         if (ctx.bundle().rules->id == contracts::portal_rules)
             statistics::item(ctx, ctx.player(c.player), statistics::used, held.item);
@@ -2025,6 +2089,23 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* po
     };
 }
 
+Plan plan(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses* poses, std::uint64_t admission) {
+    auto use = plan_use(ctx, c, poses, admission);
+    // A click that is not a sneaking player's use of an item lights redstone
+    // ore up, and the held item is still used.
+    if (c.restricted() || !detail::growth::live(ctx) || !(c.reach & 1) || !check_loaded(ctx, c.pos)) return use;
+    const auto* inventory = ctx.peek_player(c.player);
+    const auto clicked = ctx.block(c.pos);
+    if (!inventory || !inventory->avatar || inventory->avatar->held > 8 || inventory->avatar->game_mode == 3 ||
+        !detail::is_dark_ore(clicked)) return use;
+    if (c.sneaking && (!inventory->slots[contracts::hotbar_first + inventory->avatar->held].empty() ||
+                       !inventory->slots[contracts::offhand_slot].empty())) return use;
+    return [&ctx, at = c.pos, lit = detail::growth::with(clicked, "lit", "true"), use = std::move(use)] {
+        set_block(ctx, at, lit);
+        if (use) (*use)();
+    };
+}
+
 Plan plan(RuleContext& ctx, const contracts::PlayerGive& c, const AvatarPoses* poses) {
     if (ctx.bundle().rules->id != contracts::portal_rules || c.unit.count != 1 || !c.count ||
         !item_wear::fits(c.unit, ctx.bundle().protocol))
@@ -2035,7 +2116,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerGive& c, const AvatarPoses* p
 
     const auto* inv = ctx.peek_player(c.player);
     const auto presence = ctx.presence_of(c.player);
-    if (!inv || !inv->avatar || !presence || inv->viewing || inv->drag_stage || !inv->cursor.empty())
+    if (!inv || !inv->avatar || !presence)
         return std::unexpected(ErrorCode::not_usable);
     const auto& a = *inv->avatar;
     if (a.living.dead || a.living.health <= 0 || a.awaiting_credits || a.sleeping_at || a.dimension != ctx.dimension() ||
@@ -2114,7 +2195,9 @@ Plan plan(RuleContext& ctx, const contracts::SetPlayerSlot& c) {
         if (ctx.bundle().rules->id != contracts::portal_rules || ctx.bundle().protocol != 772 ||
             !inv || !inv->avatar || !equipment::accepts_extra(c.slot, c.stack))
             return std::unexpected(ErrorCode::invalid_slot);
-    } else if (c.slot >= contracts::player_slots) return std::unexpected(ErrorCode::invalid_slot);
+    } else if (c.slot > contracts::player_slots || (c.slot == contracts::player_slots && ctx.bundle().rules->id != contracts::portal_rules)) {
+        return std::unexpected(ErrorCode::invalid_slot);
+    }
     const bool clear = c.stack.count == 0;
     if (!clear && !item_wear::fits(c.stack, ctx.bundle().protocol))
         return std::unexpected(ErrorCode::invalid_argument);
@@ -2122,7 +2205,7 @@ Plan plan(RuleContext& ctx, const contracts::SetPlayerSlot& c) {
         auto& inv = ctx.player(c.player);
         if (c.ender) inv.ender[c.slot - contracts::ender_first] = clear ? ItemStack{} : c.stack;
         else if (c.extra) inv.extra_equipment[c.slot - contracts::extra_equipment_first] = c.stack;
-        else inv.slots[c.slot] = clear ? ItemStack{} : c.stack;
+        else (c.slot == contracts::player_slots ? inv.cursor : inv.slots[c.slot]) = clear ? ItemStack{} : c.stack;
         detail::record_slot(ctx, inv, c.slot);
         if (c.slot <= 4) detail::update_crafting(ctx, inv);
     };
@@ -2154,6 +2237,10 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
     if (s.is_air() || s.is(BlockType::moving_piston) || s.is(BlockType::water) || is_lava(s)) return std::unexpected(ErrorCode::not_breakable);
     if (c.survival && ctx.bundle().rules->id == contracts::portal_rules && editor_cell::kind(s) != editor_cell::Kind::none)
         return std::unexpected(ErrorCode::not_breakable);
+    // The time spent was for the block that stood here when the tick began.
+    if (c.survival && detail::growth::live(ctx) && hardness(s) != 0.0f)
+        if (const auto* before = ctx.replaced().before(ctx.dimension(), c.pos); before && !same_block(*before, s))
+            return std::unexpected(ErrorCode::not_breakable);
     const auto* inventory = ctx.peek_player(c.player);
     const auto tool = inventory ? inventory->slots[c.slot] : ItemStack{};
     if (inventory && inventory->avatar && inventory->avatar->game_mode == 2 &&
@@ -2218,25 +2305,47 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
         if (drops_first) detail::drop_items(ctx, c.pos, s, tool, true);
         // A banner or beacon takes its components from the block entity before it
         // goes, and drops after (as the shulker box's).
-        const auto kept = c.survival && (s.is(BlockType::beacon) ||
+        const auto kept = c.survival && (s.is(BlockType::beacon) || detail::keeps_name(ctx, c.pos, s) ||
             (ctx.bundle().rules->id == contracts::portal_rules && is_banner(s)))
                                 ? std::optional(detail::block_drops(ctx, c.pos, s, tool, false, true)) : std::nullopt;
         if (pot) {
             if (broken != s) detail::set_block_quiet(ctx, c.pos, broken);
-            ctx.record(TraceKind::level_event, c.pos, 2001, broken.raw());
+        }
+        // In creative mode the other half of a door, a bed or a tall plant
+        // goes without its item. A lower half or the head of a bed is taken
+        // before the half struck, which then breaks by itself (clicking_digs).
+        const bool live = detail::growth::live(ctx);
+        const auto partner = !c.survival && live ? detail::partner_half(c.pos, s) : std::nullopt;
+        const bool partner_first = partner && (partner->y < c.pos.y || detail::growth::value_of(s, "part") == "foot");
+        const bool egg = live && c.survival && detail::growth::name_of(s) == "turtle_egg";
+        if (live && (detail::is_fire(s) || detail::is_soul_fire(s))) ctx.record(TraceKind::level_event, c.pos, 1009);
+        else if (live || pot) {
+            if (partner_first) ctx.record(TraceKind::level_event, *partner, 2001, ctx.block(*partner).raw(), 4);
+            if (partner_first || (egg && detail::growth::value_of(s, "eggs") != "1")) ctx.record(TraceKind::level_event, c.pos, 2001, s.raw());
+            ctx.record(TraceKind::level_event, c.pos, 2001, broken.raw(), 4);
         }
         const bool listener = ctx.bundle().rules->id == contracts::portal_rules &&
                               (vibration::sensor(s) || vibration::shrieker(s) || detail::catalysts::vein(s));
         if (listener && vibration::shrieker(s)) detail::shriek::removed(ctx, c.pos, s, true);
         const bool core = ctx.bundle().rules->id == contracts::portal_rules && conduit::block(s);
-        const bool wet = (pot || listener || core || detail::hearts::resin(s)) && detail::waterlogged(s);
+        const bool wet = detail::growth::live(ctx) ? detail::waterlogged(s) || detail::growth::sea_plant(s)
+                                                   : (pot || listener || core || detail::hearts::resin(s)) && detail::waterlogged(s);
         if (harvest)
             ctx.credit(c.player, {.trigger = "minecraft:bee_nest_destroyed", .at = c.pos, .stack = tool, .block_state = s.raw(),
                                   .numbers = {{"num_bees_inside", harvest->bees}}});
         if (harvest && harvest->free) detail::hives::broken(ctx,c.pos,s,c.player);
         if (ctx.bundle().rules->id == contracts::portal_rules && heart_block(s))
             detail::hearts::remove(ctx,c.pos,true);
+        if (partner) ctx.updater().dropless = *partner;
+        if (partner_first) ctx.updater().unheard = *partner;
         set_block(ctx, c.pos, wet ? blocks::water_source() : blocks::air());
+        if (partner) ctx.updater().dropless.reset(), ctx.updater().unheard.reset();
+        // One egg of several breaks at a time.
+        if (egg) {
+            detail::play_block_sound(ctx, c.pos, contracts::SoundEvent::turtle_egg_break, s, detail::free_pitch(ctx, c.pos, 0.9f, 1.1f));
+            const auto count = detail::growth::value_of(s, "eggs");
+            if (count > "1") set_block(ctx, c.pos, detail::growth::with(s, "eggs", std::string(1, static_cast<char>(count.front() - 1))));
+        }
         if (!vibration::dampens(s)) vibration::block(ctx, vibration::Event::block_destroy, c.pos, c.player);
         if (harvest) {
             if (!harvest->drop.empty()) detail::pop_resource(ctx, c.pos, harvest->drop);
@@ -2781,14 +2890,15 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseItem& c, const AvatarPoses
     static const auto pad = items::by_name("minecraft:lily_pad"), spawn = items::by_name("minecraft:frogspawn");
     if (!held.empty() && (held.item == *pad || held.item == *spawn) && detail::growth::live(ctx)) {
         const auto surface = detail::surface_in_view(ctx, live);
-        if (!surface || (c.guard && c.guard->covers(*surface)) ||
-            (a.game_mode == 2 && !adventure::can_place_on(ctx.bundle(), held, ctx.block(*surface), ctx.data())))
+        if (!surface || (c.guard && c.guard->covers(surface->cell)) ||
+            (a.game_mode == 2 && !adventure::can_place_on(ctx.bundle(), held, ctx.block(surface->cell), ctx.data())))
             return std::unexpected(ErrorCode::not_usable);
-        const auto above = surface->relative(Direction::up);
+        // A wall behind the water takes the pad in front of itself.
+        auto above = surface->cell.relative(Direction::up);
         if (auto ok = check_loaded(ctx, above); !ok) return std::unexpected(ok.error());
-        // A plant over the water is in the player's view before it. The ray
-        // knows only what collides, so any block there counts as in the way.
-        if (!ctx.block(above).is_air()) return std::unexpected(ErrorCode::occupied);
+        if (surface->side && !block_replaceable(ctx.block(above))) above = above.relative(*surface->side);
+        if (auto ok = check_loaded(ctx, above); !ok) return std::unexpected(ok.error());
+        if (!block_replaceable(ctx.block(above))) return std::unexpected(ErrorCode::occupied);
         const auto block = registry::find_block(ctx.bundle().schema.content_release, held.item == *pad ? "lily_pad" : "frogspawn");
         constexpr Direction facing[]{Direction::south, Direction::west, Direction::north, Direction::east};
         const auto front = facing[static_cast<int>(std::floor(c.yaw / 90.0 + 0.5)) & 3];
@@ -2966,6 +3076,7 @@ void player_death(RuleContext& ctx, contracts::PlayerKey key, PlayerAvatar& a) {
 bool detail::still_holds(RuleContext& ctx, const contracts::SlotRead& read) {
     const auto* inv = ctx.peek_player(read.player);
     if (!inv || !contracts::owned_slot(read.slot)) return false;
+    if (read.slot == contracts::player_slots) return read.still(inv->cursor);
     return read.still(read.slot >= contracts::extra_equipment_first ? inv->extra_equipment[read.slot - contracts::extra_equipment_first]
                     : read.slot >= contracts::ender_first ? inv->ender[read.slot - contracts::ender_first] : inv->slots[read.slot]);
 }
@@ -3101,7 +3212,9 @@ void apply_command(RuleContext& ctx, const contracts::Command& command, const Av
         if (const auto* feed = contracts::get_if<contracts::PlayerFeedAnimal>(&command.body)) touch(*feed);
         if (const auto* visit = contracts::get_if<contracts::PlayerVisit>(&command.body)) touch(*visit);
     }
+    ctx.replaced().open = contracts::holds_alternative<contracts::PlayerUse>(command.body);
     (*planned)();
+    ctx.replaced().open = false;
     if (block_use) detail::criteria::used_block(ctx, *contracts::get_if<contracts::PlayerUse>(&command.body), *block_use);
     if (interaction) {
         const auto key = interaction->player;

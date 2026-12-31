@@ -288,14 +288,17 @@ contracts::Vec3 landing(RuleContext& ctx, EntityKind kind, BlockPos target, bool
 
 Plan retarget(RuleContext& ctx, Hand hand, BlockPos pos) {
     const auto* cage = ctx.peek_block_entity(pos);
-    if (ctx.dimension() != contracts::DimensionId::overworld ||
-        !cage || !cage->spawner || !cage->spawner->valid() || cage->plan) // what an egg leaves of a plan is not recorded
+    // What an egg leaves of a plan is not recorded.
+    if (cage && (!cage->spawner || !cage->spawner->valid() || cage->plan)) return std::unexpected(ErrorCode::not_usable);
+    if (ctx.dimension() != contracts::DimensionId::overworld || (!cage && !ctx.available_block_entity_order()))
         return std::unexpected(ErrorCode::not_usable);
-    auto next = *cage->spawner;
+    // A cage placed without data has the default times and ranges.
+    auto next = cage ? *cage->spawner : contracts::PassiveSpawner{};
     if (!set_spawner_target(next, hand.kind)) return std::unexpected(ErrorCode::not_usable);
     return [&ctx, hand, pos, next] {
         // Re-selection still sends a tile update. Only the resolved id
         // enters the cage. Egg names and explicit actor fields stay out.
+        if (!ctx.peek_block_entity(pos)) ctx.create_block_entity(pos, BlockType::other);
         ctx.block_entity(pos)->spawner = next;
         ctx.record(TraceKind::spawner_reset, pos, 1, 2);
         hand.finish(ctx);

@@ -701,7 +701,8 @@ inline constexpr std::uint8_t extra_equipment_slots = 2; // body, saddle
 inline constexpr std::size_t max_item_name = 50;
 
 [[nodiscard]] constexpr bool owned_slot(std::uint8_t slot) noexcept {
-    return slot < player_slots || (slot >= ender_first && slot < ender_first + ender_slots) ||
+    // The number after the last slot is the cursor.
+    return slot <= player_slots || (slot >= ender_first && slot < ender_first + ender_slots) ||
            (slot >= extra_equipment_first && slot < extra_equipment_first + extra_equipment_slots);
 }
 
@@ -709,7 +710,8 @@ inline constexpr std::size_t max_item_name = 50;
     return read.player != PlayerKey{} && owned_slot(read.slot) && (!read.stack.empty() || read.stack == ItemStack{});
 }
 
-// A creative player sets a slot of their inventory (an empty stack clears it).
+// A creative player or a command sets a slot of an inventory (an empty stack
+// clears it). The number after the last slot is the cursor, for /clear.
 struct SetPlayerSlot {
     PlayerKey player;
     std::uint8_t slot{};

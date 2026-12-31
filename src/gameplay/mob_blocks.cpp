@@ -83,7 +83,7 @@ void wake(RuleContext& ctx, BlockPos origin, LevelRandom& random) {
                 if (break_host) {
                     if (release && (!ctx.final_ids() || !ctx.can_spawn_linked(1))) return;
                     ctx.record(TraceKind::level_event, pos, 2001, state.raw());
-                    destroy_block(ctx, pos);
+                    destroy_block(ctx, pos, false);
                 } else {
                     set_block(ctx, pos, *host);
                 }

@@ -14,6 +14,7 @@
 // does; commands use blocks as a player facing south would (the reference
 // harness's player). A fence gate between walls on its sides is in a wall.
 #include "internal.hpp"
+#include "growth.hpp"
 #include "sensor.hpp"
 #include <array>
 #include <string>
@@ -26,7 +27,8 @@ BlockState with_powered(BlockState s, bool on) { return s.with_extra(on ? 1 : 0)
 BlockPos other_half(BlockPos pos, BlockState door) { return pos.relative(upper_half(door) ? Direction::down : Direction::up); }
 
 void sound(RuleContext& ctx, BlockPos pos, bool open, contracts::PlayerKey actor = {}) {
-    ctx.random_float();
+    const auto pitch = 0.9f + ctx.random_float() * 0.1f;
+    play_block_sound(ctx, pos, open ? contracts::SoundEvent::block_opened : contracts::SoundEvent::block_closed, ctx.block(pos), pitch, actor);
     vibration::block(ctx, open ? vibration::Event::block_open : vibration::Event::block_close, pos, actor);
 }
 
@@ -157,6 +159,9 @@ std::optional<registry::BlockInfo> modeled_info(BlockState s) {
 BlockState placed_opening(RuleContext& ctx, BlockPos pos, BlockState s, const contracts::PlayerUse& use) {
     const bool on = s.is(BlockType::door) ? has_neighbor_signal(ctx, pos) || has_neighbor_signal(ctx, pos.relative(Direction::up))
                                           : has_neighbor_signal(ctx, pos);
+    // Into a cell clicked from the side it lies under the top, turned to the player.
+    if (s.is(BlockType::trapdoor) && growth::live(ctx) && pos == use.pos && contracts::is_horizontal(use.face))
+        s = blocks::trapdoor(static_cast<blocks::DoorKind>(s.variant()), contracts::opposite(use.horizontal), true);
     auto out = with_powered(s, on).with_flag(on);
     if (s.is(BlockType::fence_gate)) out = out.with_level(gate_in_wall(ctx, pos, s) ? 1 : 0);
     if (s.is(BlockType::door)) {

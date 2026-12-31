@@ -34,13 +34,13 @@ Each mechanic counts once, as does each resource name. One placement test can co
 | Village groups with differences / groups checked | 1 / 6 | 1 / 6 |
 | Named village differences | 1 | 1 |
 | Command roots declared | 83 | 86 |
-| Command exchanges matching under normal replay rules | 4187 | 4244 |
-| Command exchanges marked different | 204 | 226 |
+| Command exchanges matching under normal replay rules | 4187 | 4245 |
+| Command exchanges marked different | 204 | 225 |
 | Additional stored results that differ | 1 | 1 |
 | Exchanges masking digits, time or coordinates | 156 | 156 |
 | Commands run without comparison | 204 | 205 |
 | Suggestion requests compared / skipped | 651 / 47 | 651 / 47 |
-| Block loot tables used / found in the pack | 879 / 917 | 887 / 925 |
+| Block loot tables used / found in the pack | 882 / 917 | 890 / 925 |
 | Deterministic block drops checked exactly | 19 | 19 |
 | Random block drops checked for reachability | 4 | 4 |
 | Block loot differences already counted in command exchanges | 2 | 2 |
@@ -97,7 +97,7 @@ The [tree comparison](../tests/content/growth_trace_cases.cpp) allows 27 extra l
 | --- | ---: | ---: |
 | `/bossbar` | 4 | 4 |
 | `/damage` | 8 | 8 |
-| `/data` | 56 | 70 |
+| `/data` | 56 | 69 |
 | `/execute` | 48 | 51 |
 | `/fill` | 2 | 3 |
 | `/item` | 12 | 15 |

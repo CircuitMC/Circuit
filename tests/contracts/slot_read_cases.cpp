@@ -29,6 +29,8 @@ CIRCUIT_TEST("a guarded slot write names the stack it was computed from") {
     round_trip(ender, 315, true);
     round_trip(extra, 315, false);
     round_trip(plain, 315, true);
+    plain.slot = player_slots; // the cursor, for /clear
+    round_trip(plain, 315, true);
     round_trip(InsertItem{{1, 2, 3}, 4, {7, 5}, true, seen}, 316, true);
     StoredPlacement job{{1, 2, 3}, {1, 2, 3}, 0, false, {}, {}};
     job.return_only = true;
@@ -41,7 +43,7 @@ CIRCUIT_TEST("a guarded slot write names the stack it was computed from") {
         return !valid_player_extension(body, DimensionId::overworld);
     };
     require(broken(body, [](auto& b) { b.guarded = false; }) && broken(body, [](auto& b) { b.player = {}; }) &&
-            broken(body, [](auto& b) { b.slot = 46; }) && broken(body, [](auto& b) { b.slot = 80; }) &&
+            broken(body, [](auto& b) { b.slot = 47; }) && broken(body, [](auto& b) { b.slot = 80; }) &&
             broken(body, [](auto& b) { b.slot = 106; }) && broken(ender, [](auto& b) { b.ender = false; }) &&
             broken(extra, [](auto& b) { b.slot = 108; }) && broken(body, [](auto& b) { b.stack = {7, 0}; }) &&
             broken(body, [](auto& b) { b.read->player = {}; }) && broken(body, [](auto& b) { b.read->slot = 50; }) &&

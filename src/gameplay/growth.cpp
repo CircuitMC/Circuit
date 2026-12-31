@@ -90,6 +90,8 @@ bool shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d) {
     }
     else if (attached(s)) attached_shape_update(ctx, pos, s, d);
     else if (n == "pale_moss_carpet") carpet_shape_update(ctx, pos, s);
+    // A path under a solid block becomes dirt a tick later, as farmland does.
+    else if (n == "dirt_path") farmland_shape_update(ctx, pos, d);
     // A mushroom block closes its face toward another of its kind (placement scenes).
     else if (n == "brown_mushroom_block" || n == "red_mushroom_block" || n == "mushroom_stem") {
         if (name_of(at(ctx, pos.relative(d))) == n) set_block_quiet(ctx, pos, with(s, key_of(d), "false"));
@@ -107,10 +109,11 @@ bool too_dark(RuleContext& ctx, BlockPos pos, BlockState s) {
     return crop && ctx.spawn_light_ready(contracts::chunk_of(pos)) && ctx.light(pos) < 8;
 }
 
-bool ticks(BlockState s) { return living_coral(s) || bamboo_stalk(s) || (s.is(BlockType::other) && chorus(name_of(s))); }
+bool ticks(BlockState s) { return living_coral(s) || bamboo_stalk(s) || (s.is(BlockType::other) && (chorus(name_of(s)) || name_of(s) == "dirt_path")); }
 
 void block_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (living_coral(s)) living_coral_tick(ctx, pos, s);
+    else if (name_of(s) == "dirt_path") tick_farmland(ctx, pos);
     else if (bamboo_stalk(s) ? !supported_at(ctx, pos, s) : !chorus_supported(ctx, pos, s)) destroy_block(ctx, pos);
 }
 

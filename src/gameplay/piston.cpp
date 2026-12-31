@@ -343,7 +343,7 @@ void run_piston_event(RuleContext& ctx, const BlockEvent& event, BlockState s) {
             ctx.record(TraceKind::piston_blocked, event.pos);
             return;
         }
-        (void)ctx.random_float();
+        play_block_sound(ctx, event.pos, contracts::SoundEvent::piston_extend, s, 0.6f + ctx.random_float() * 0.25f);
         vibration::block(ctx, vibration::Event::block_activate, event.pos);
     } else if (event.event == piston_event::retract) {
         if (ctx.bundle().rules->id == contracts::portal_rules) {
@@ -357,7 +357,7 @@ void run_piston_event(RuleContext& ctx, const BlockEvent& event, BlockState s) {
             if (!s.flag() || powered) return;
             retract(ctx, event.pos, s, s.with_flag(false), false);
         }
-        (void)ctx.random_float();
+        play_block_sound(ctx, event.pos, contracts::SoundEvent::piston_contract, s, 0.6f + ctx.random_float() * 0.15f);
         vibration::block(ctx, vibration::Event::block_deactivate, event.pos);
     }
 }
@@ -666,7 +666,7 @@ void tick_moving_piston(RuleContext& ctx, BlockPos pos) {
         ctx.remove_block_entity(pos);
         ctx.write_block(pos, arrived);
         ctx.record(TraceKind::block_changed, pos, previous.raw(), arrived.raw());
-        destroy_block(ctx, pos);
+        destroy_block(ctx, pos, false);
         return;
     }
     set_block(ctx, pos, arrived); // Removes the moving piston's block entity.

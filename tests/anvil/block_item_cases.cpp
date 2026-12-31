@@ -8,8 +8,11 @@
 #include <circuit/runtime/strict.hpp>
 #include <circuit/server/anvil.hpp>
 #include <circuit/storage/checkpoint.hpp>
+#include <circuit/protocol/codec.hpp>
+#include <circuit/protocol/nbt.hpp>
 #include <format>
 #include <iostream>
+#include <map>
 #include <set>
 
 namespace {
@@ -70,6 +73,14 @@ std::map<std::string, bool> reported(std::string_view release) {
     return out;
 }
 
+// The block of an item: its name without "wall_", or what a scene recorded.
+std::string kind_of(std::string notation) {
+    notation = notation.substr(0, notation.find('['));
+    if (notation.starts_with("minecraft:")) notation.erase(0, 10);
+    if (const auto wall = notation.find("wall_"); wall != std::string::npos) notation.erase(wall, 5);
+    return notation;
+}
+
 scenes::Scene plain(Direction face) {
     scenes::Scene s;
     s.name = "plain";
@@ -98,22 +109,28 @@ void round_trip(const char* release) {
     // Each item gets a site of its own: the first recorded scene that takes
     // it, else a click on a floor, a wall or a ceiling, in this order.
     std::vector<Site> sites;
+    std::size_t strange = 0;
     std::int32_t next = 0;
-    const auto put = [&](const std::string& name, const scenes::Scene& scene, const scenes::Item& item) {
+    const auto put = [&](const std::string& name, const scenes::Scene& scene, const scenes::Item& item, const std::string& wanted) {
         const BlockPos target{next % 12 * 8 + 4, 80 + next / 144 * 12, next / 12 % 12 * 8 + 4};
         ++next;
         const auto id = items::by_name("minecraft:" + name);
         require(id.has_value(), name);
         auto commands = scenes::build(scene, item, release, target);
         append(commands, scenes::stand(scene, alice, target));
-        commands.push_back(SetPlayerSlot{alice, 36, {*id, 5, 0}});
+        commands.push_back(SetPlayerSlot{alice, 36, {*id, static_cast<std::uint8_t>(std::min(5, int{items::max_stack(*id)})), 0}});
         for (auto& c : scenes::click(scene, alice, target, true)) {
             if (auto* use = get_if<PlayerUse>(&c)) use->barred = false; // an operator, for the blocks that need one
             commands.push_back(std::move(c));
         }
         world.advance(std::move(commands));
+        require(world.strict->player(alice)->slots[36].item == *id, "the player holds " + name);
         const auto now = world.strict->block(surface, target).value();
         if (now.is_air() || now.is(BlockType::water)) return false;
+        if (const auto kind = kind_of(scenes::notation_of(now)); kind != wanted) {
+            std::cout << std::format("{}: {} became {}, not {}\n", release, name, kind, wanted);
+            ++strange;
+        }
         sites.push_back({name, target, now});
         return true;
     };
@@ -123,14 +140,21 @@ void round_trip(const char* release) {
             return !o.first.second && o.second && o.second->left == 4 && o.second->cells.starts_with("0 0 0=") && !o.second->cells.contains("=air");
         });
         if (taken == item.outcomes.end()) continue;
-        if (!put(name, recorded.scenes.at(taken->first.first), item)) missing.insert(name);
+        const auto cells = taken->second->cells.substr(6);
+        if (!put(name, recorded.scenes.at(taken->first.first), item, kind_of(cells.substr(0, cells.find_first_of(";["))))) missing.insert(name);
     }
     for (const auto& [name, places] : report) {
         if (recorded.items.contains(name)) continue;
-        if (!put(name, plain(Direction::up), {}) && !put(name, plain(Direction::south), {}) && !put(name, plain(Direction::down), {}) && places)
+        // These items put down a block of another name.
+        static const std::map<std::string, std::string> others{{"bamboo", "bamboo_sapling"}, {"glow_berries", "cave_vines"},
+            {"powder_snow_bucket", "powder_snow"}, {"redstone", "redstone_wire"}, {"string", "tripwire"}};
+        const auto other = others.find(name);
+        const auto& block = other == others.end() ? name : other->second;
+        if (!put(name, plain(Direction::up), {}, block) && !put(name, plain(Direction::south), {}, block) && !put(name, plain(Direction::down), {}, block) && places)
             missing.insert(name);
     }
     for (const auto& name : missing) std::cout << release << " not placed: " << name << '\n';
+    require(!strange, std::format("{} items became other blocks", strange));
     require(missing.empty(), std::format("{} items were not placed", missing.size()));
     for (int i = 0; i < 3; ++i) world.advance();
 
@@ -174,9 +198,31 @@ void round_trip(const char* release) {
     require(kept.size() + 1 == before.size(), "one spawner was placed");
     names(kept, after, "lost");
     names(after, kept, "new");
+    // And what is in them. Their order is only that of the file, which does
+    // not say either when a hopper last ticked. A record that says no more
+    // than its kind is what a block without one has.
+    const auto says_nothing = [](const circuit::contracts::Blob& saved) {
+        circuit::protocol::Reader in(saved.bytes());
+        const auto record = circuit::protocol::nbt::read_network(in);
+        return record && !in.remaining() && std::ranges::all_of(record->keys(), [&](const auto& key) {
+            return key == "id" || (key == "components" && record->find(key)->keys().empty());
+        });
+    };
+    for (const auto& [at, box] : kept) {
+        const auto back = std::ranges::find(after, at, [](const auto& e) { return e.first; });
+        if (back == after.end()) continue;
+        auto copy = back->second;
+        copy.order = box.order;
+        copy.ticked = box.ticked;
+        if (box.saved.empty() && !copy.saved.empty() && says_nothing(copy.saved)) copy.saved = {};
+        if (copy != box && ++differ) std::cout << std::format("{} block entity changed: {}\n", release, block_notation(state_at(placed, at)));
+    }
     require(!differ, std::format("{} block entities differ in the Anvil world", differ));
 
     // Every block goes again, and the world is still one that can be saved.
+    world.open(imported->state);
+    world.advance({ticket(1, {3, 3}, 5), SetGameRule{"randomTickSpeed", 0}, SetGameRule{"doMobSpawning", 0}, PlayerPresence{alice, {0.5, 90, 0.5}}});
+    world.advance({PlayerMode{alice, 1}});
     std::size_t broken = 0, left = 0;
     for (const auto& site : sites) {
         if (state_at(placed, site.target).is_air()) continue;
@@ -192,8 +238,10 @@ void round_trip(const char* release) {
     require(!left, std::format("{} blocks were not broken", left));
     for (int i = 0; i < 3; ++i) world.advance();
     const auto cleared = keep("broken");
-    std::cout << std::format("{}: {} items placed, {} saved and broken, {} block entities left\n", release, sites.size(), broken,
-                             cleared.overworld().block_entities.size());
+    for (const auto& [at, box] : cleared.overworld().block_entities)
+        std::cout << std::format("{} block entity left: {}\n", release, block_notation(state_at(cleared, at)));
+    require(cleared.overworld().block_entities.empty(), "nothing is left of the block entities");
+    std::cout << std::format("{}: {} items placed, saved and {} broken\n", release, sites.size(), broken);
 }
 
 CIRCUIT_TEST("every block item is placed, saved, loaded and broken again (1.21.8)") { round_trip("1.21.8"); }

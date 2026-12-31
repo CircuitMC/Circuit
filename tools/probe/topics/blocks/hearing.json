@@ -1,0 +1,168 @@
+{
+ "schema": "circuit-probe-1",
+ "title": "What a bystander hears of blocks: put down by a player, opened and closed by power, pressed and let go",
+ "families": [
+  "V11",
+  "V30"
+ ],
+ "needs": [
+  "client"
+ ],
+ "requires": [
+  "tick_command"
+ ],
+ "minutes": 15,
+ "seed": 0,
+ "samples": 1,
+ "world": {
+  "load": [
+   -16,
+   -16,
+   31,
+   31
+  ]
+ },
+ "rules": {
+  "mob_spawning": false,
+  "spawn_chunk_radius": 0,
+  "daylight_cycle": false,
+  "random_tick_speed": 0
+ },
+ "defaults": {
+  "tick_rate": 200,
+  "blocks": {
+   "sweet_berries": "sweet_berry_bush",
+   "glow_berries": "cave_vines",
+   "cocoa_beans": "cocoa",
+   "pumpkin_seeds": "pumpkin_stem",
+   "melon_seeds": "melon_stem",
+   "carrot": "carrots",
+   "potato": "potatoes",
+   "torchflower_seeds": "torchflower_crop",
+   "pitcher_pod": "pitcher_crop",
+   "beetroot_seeds": "beetroots",
+   "wheat_seeds": "wheat",
+   "bamboo": "bamboo_sapling",
+   "redstone": "redstone_wire",
+   "string": "tripwire"
+  },
+  "scenes": [
+   {
+    "cells": {
+     "0 -1 0": "stone"
+    },
+    "click": "0 -1 0",
+    "face": "up"
+   },
+   {
+    "cells": {
+     "0 -1 0": "dirt"
+    },
+    "click": "0 -1 0",
+    "face": "up"
+   },
+   {
+    "cells": {
+     "0 0 -1": "stone"
+    },
+    "click": "0 0 -1",
+    "face": "south"
+   },
+   {
+    "cells": {
+     "0 1 0": "stone"
+    },
+    "click": "0 1 0",
+    "face": "down"
+   },
+   {
+    "cells": {
+     "0 -1 0": "farmland"
+    },
+    "click": "0 -1 0",
+    "face": "up"
+   },
+   {
+    "cells": {
+     "0 -1 0": "sand"
+    },
+    "click": "0 -1 0",
+    "face": "up"
+   },
+   {
+    "cells": {
+     "0 -1 0": "sand",
+     "0 -1 1": "water",
+     "0 -2 1": "stone",
+     "0 -1 2": "stone",
+     "-1 -1 1": "stone",
+     "1 -1 1": "stone"
+    },
+    "click": "0 -1 0",
+    "face": "up"
+   },
+   {
+    "cells": {
+     "0 -1 0": "soul_sand"
+    },
+    "click": "0 -1 0",
+    "face": "up"
+   },
+   {
+    "cells": {
+     "0 -1 0": "crimson_nylium"
+    },
+    "click": "0 -1 0",
+    "face": "up"
+   },
+   {
+    "cells": {
+     "0 -1 0": "end_stone"
+    },
+    "click": "0 -1 0",
+    "face": "up"
+   },
+   {
+    "cells": {
+     "0 0 -1": "jungle_log"
+    },
+    "click": "0 0 -1",
+    "face": "south"
+   },
+   {
+    "cells": {
+     "0 1 0": "pale_oak_leaves"
+    },
+    "click": "0 1 0",
+    "face": "down"
+   },
+   {
+    "cells": {
+     "0 -1 0": "stone",
+     "0 0 0": "water"
+    },
+    "click": "0 -1 0",
+    "face": "up"
+   },
+   {
+    "cells": {
+     "0 -1 0": "clay"
+    },
+    "click": "0 -1 0",
+    "face": "up"
+   }
+  ],
+  "opened": [
+   "_door",
+   "_trapdoor",
+   "_fence_gate"
+  ],
+  "pressed": [
+   "_button"
+  ],
+  "trodden": [
+   "_pressure_plate"
+  ],
+  "rest_ticks": 60
+ }
+}

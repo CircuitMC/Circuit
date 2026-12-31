@@ -25,7 +25,6 @@ std::optional<Blob> place(const ComponentPatch& patch, const protocol::Component
     for (const auto& field : patch.added()) {
         const auto key = codec.type_name(field.type);
         if (key == "block_state") continue;
-        if (key != "custom_name" && key != "banner_patterns" && !copied(key, codec.protocol())) return {};
         auto saved = codec.to_save(field.type, field.value, ctx);
         if (!saved) return {};
         if (key == "custom_name") block.set("CustomName", std::move(*saved));

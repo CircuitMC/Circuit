@@ -159,7 +159,7 @@ bool shatter(RuleContext& ctx, BlockPos pos, bool trident) {
     const auto broken = crack(block);
     if (broken != block) set_block_quiet(ctx, pos, broken);
     ctx.record(TraceKind::level_event, pos, 2001, broken.raw());
-    destroy_block(ctx, pos);
+    destroy_block(ctx, pos, false);
     return true;
 }
 

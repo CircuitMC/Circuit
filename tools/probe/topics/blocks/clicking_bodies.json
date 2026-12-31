@@ -1,0 +1,1324 @@
+{
+ "schema": "circuit-probe-1",
+ "families": [
+  "V11",
+  "V14",
+  "V16",
+  "V24"
+ ],
+ "needs": [
+  "client"
+ ],
+ "requires": [
+  "tick_command"
+ ],
+ "minutes": 6,
+ "seed": 0,
+ "samples": 1,
+ "world": {
+  "load": [
+   -16,
+   -16,
+   31,
+   31
+  ]
+ },
+ "rules": {
+  "mob_spawning": false,
+  "spawn_chunk_radius": 0,
+  "daylight_cycle": false,
+  "random_tick_speed": 0
+ },
+ "title": "Which bodies keep which blocks from being placed",
+ "defaults": {
+  "tick_rate": 200,
+  "around": 3,
+  "hunger_ticks": 40,
+  "states": {
+   "lever": "lever[facing=south,face=wall]",
+   "oak_wall_sign": "oak_wall_sign[facing=south]",
+   "oak_wall_hanging_sign": "oak_wall_hanging_sign[facing=south]",
+   "bell": "bell[facing=south,attachment=floor]",
+   "cocoa": "cocoa[facing=north,age=2]",
+   "glow_lichen": "glow_lichen[north=true]",
+   "vine": "vine[north=true]",
+   "white_bed": "white_bed[part=foot,facing=north]",
+   "tall_seagrass": "tall_seagrass[half=lower]"
+  },
+  "with": {
+   "oak_door": {
+    "0 1 0": "oak_door[half=upper]"
+   },
+   "waxed_copper_door": {
+    "0 1 0": "waxed_copper_door[half=upper]"
+   },
+   "waxed_exposed_copper_door": {
+    "0 1 0": "waxed_exposed_copper_door[half=upper]"
+   },
+   "waxed_oxidized_copper_door": {
+    "0 1 0": "waxed_oxidized_copper_door[half=upper]"
+   },
+   "waxed_weathered_copper_door": {
+    "0 1 0": "waxed_weathered_copper_door[half=upper]"
+   },
+   "copper_door": {
+    "0 1 0": "copper_door[half=upper]"
+   },
+   "exposed_copper_door": {
+    "0 1 0": "exposed_copper_door[half=upper]"
+   },
+   "oxidized_copper_door": {
+    "0 1 0": "oxidized_copper_door[half=upper]"
+   },
+   "weathered_copper_door": {
+    "0 1 0": "weathered_copper_door[half=upper]"
+   },
+   "white_bed": {
+    "0 0 -1": "white_bed[part=head,facing=north]"
+   },
+   "cocoa": {
+    "0 0 -1": "jungle_log"
+   },
+   "spore_blossom": {
+    "0 1 0": "stone"
+   },
+   "hanging_roots": {
+    "0 1 0": "stone"
+   },
+   "pale_hanging_moss": {
+    "0 1 0": "stone"
+   },
+   "weeping_vines": {
+    "0 1 0": "stone"
+   },
+   "cave_vines": {
+    "0 1 0": "stone"
+   },
+   "cave_vines[berries=true]": {
+    "0 1 0": "stone"
+   },
+   "cave_vines_plant[berries=true]": {
+    "0 1 0": "stone",
+    "0 -1 0": "cave_vines"
+   },
+   "cave_vines_plant": {
+    "0 1 0": "stone",
+    "0 -1 0": "cave_vines"
+   },
+   "oak_hanging_sign": {
+    "0 1 0": "stone"
+   },
+   "tall_grass": {
+    "0 1 0": "tall_grass[half=upper]"
+   },
+   "sunflower": {
+    "0 1 0": "sunflower[half=upper]"
+   },
+   "sugar_cane": {
+    "1 -1 0": "water",
+    "2 -1 0": "stone",
+    "1 -2 0": "stone",
+    "1 -1 1": "stone",
+    "1 -1 -1": "stone"
+   },
+   "cactus": {
+    "0 0 -1": "air"
+   }
+  },
+  "floors": {
+   "grass_block": [
+    "azalea",
+    "bamboo",
+    "bamboo_sapling",
+    "big_dripleaf",
+    "bush",
+    "closed_eyeblossom",
+    "dead_bush",
+    "fern",
+    "firefly_bush",
+    "leaf_litter",
+    "lily_of_the_valley",
+    "mangrove_propagule",
+    "oak_sapling",
+    "peony",
+    "pink_petals",
+    "poppy",
+    "short_dry_grass",
+    "short_grass",
+    "sugar_cane",
+    "sunflower",
+    "sweet_berry_bush",
+    "tall_dry_grass",
+    "tall_grass",
+    "wildflowers"
+   ],
+   "farmland[moisture=7]": [
+    "beetroots",
+    "carrots",
+    "melon_stem",
+    "pitcher_crop",
+    "potatoes",
+    "pumpkin_stem",
+    "torchflower_crop",
+    "wheat"
+   ],
+   "soul_sand": [
+    "nether_wart",
+    "wither_rose"
+   ],
+   "warped_nylium": [
+    "crimson_fungus"
+   ],
+   "netherrack": [],
+   "sand": [
+    "cactus"
+   ],
+   "end_stone": [],
+   "mycelium": [
+    "brown_mushroom"
+   ]
+  },
+  "excluded": [],
+  "groups": {},
+  "kinds": {},
+  "items": {},
+  "dig_ticks": 120,
+  "bodies_note": "NoAI and NoGravity keep a body where it was summoned"
+ },
+ "cases": [
+  {
+   "name": "0",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "pig 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "pig there"
+  },
+  {
+   "name": "1",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "villager 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "villager there"
+  },
+  {
+   "name": "2",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "armor_stand 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "armor_stand there"
+  },
+  {
+   "name": "3",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "zombie 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "zombie there"
+  },
+  {
+   "name": "4",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "bat 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "bat there"
+  },
+  {
+   "name": "5",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "allay 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "allay there"
+  },
+  {
+   "name": "6",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "cod 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "cod there"
+  },
+  {
+   "name": "7",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "shulker 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "shulker there"
+  },
+  {
+   "name": "8",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "enderman 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "enderman there"
+  },
+  {
+   "name": "9",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "item 0 0 0 {Item:{id:\"minecraft:stick\",count:1},NoGravity:1b,PickupDelay:32767s}"
+   ],
+   "note": "item there"
+  },
+  {
+   "name": "10",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "item_frame 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "item_frame there"
+  },
+  {
+   "name": "11",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "glow_item_frame 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "glow_item_frame there"
+  },
+  {
+   "name": "12",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "painting 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "painting there"
+  },
+  {
+   "name": "13",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "experience_orb 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "experience_orb there"
+  },
+  {
+   "name": "14",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "oak_boat 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "oak_boat there"
+  },
+  {
+   "name": "15",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "oak_chest_boat 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "oak_chest_boat there"
+  },
+  {
+   "name": "16",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "minecart 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "minecart there"
+  },
+  {
+   "name": "17",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "chest_minecart 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "chest_minecart there"
+  },
+  {
+   "name": "18",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "arrow 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "arrow there"
+  },
+  {
+   "name": "19",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "trident 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "trident there"
+  },
+  {
+   "name": "20",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "snowball 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "snowball there"
+  },
+  {
+   "name": "21",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "tnt 0 0 0 {NoAI:1b,fuse:32000,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "tnt there"
+  },
+  {
+   "name": "22",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "falling_block 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "falling_block there"
+  },
+  {
+   "name": "23",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "end_crystal 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "end_crystal there"
+  },
+  {
+   "name": "25",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "area_effect_cloud 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "area_effect_cloud there"
+  },
+  {
+   "name": "26",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "marker 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "marker there"
+  },
+  {
+   "name": "27",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "interaction 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "interaction there"
+  },
+  {
+   "name": "28",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "block_display 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "block_display there"
+  },
+  {
+   "name": "29",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "text_display 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "text_display there"
+  },
+  {
+   "name": "32",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "eye_of_ender 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "eye_of_ender there"
+  },
+  {
+   "name": "33",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "leash_knot 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "leash_knot there"
+  },
+  {
+   "name": "34",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "fishing_bobber 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "fishing_bobber there"
+  },
+  {
+   "name": "35",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "ender_pearl 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "ender_pearl there"
+  },
+  {
+   "name": "39",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "ghast 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "ghast there"
+  },
+  {
+   "name": "40",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "happy_ghast 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "happy_ghast there"
+  },
+  {
+   "name": "41",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "slime 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "slime there"
+  },
+  {
+   "name": "42",
+   "items": [
+    "stone",
+    "white_carpet",
+    "oak_door"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "silverfish 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "silverfish there"
+  },
+  {
+   "name": "43",
+   "items": [
+    "torch",
+    "oak_sapling",
+    "oak_sign",
+    "oak_fence",
+    "oak_trapdoor",
+    "chest",
+    "ladder",
+    "white_banner",
+    "oak_button",
+    "redstone",
+    "rail",
+    "oak_slab",
+    "oak_stairs",
+    "iron_bars",
+    "scaffolding",
+    "lantern",
+    "candle",
+    "flower_pot",
+    "anvil",
+    "cactus",
+    "cobweb",
+    "sweet_berries",
+    "oak_pressure_plate",
+    "skeleton_skull",
+    "light",
+    "structure_void",
+    "sea_pickle",
+    "string",
+    "powder_snow_bucket",
+    "campfire",
+    "bell",
+    "lectern",
+    "hopper",
+    "oak_fence_gate",
+    "cake"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "pig 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "pig there"
+  },
+  {
+   "name": "44",
+   "items": [
+    "torch",
+    "oak_sapling",
+    "oak_sign",
+    "oak_fence",
+    "oak_trapdoor",
+    "chest",
+    "ladder",
+    "white_banner",
+    "oak_button",
+    "redstone",
+    "rail",
+    "oak_slab",
+    "oak_stairs",
+    "iron_bars",
+    "scaffolding",
+    "lantern",
+    "candle",
+    "flower_pot",
+    "anvil",
+    "cactus",
+    "cobweb",
+    "sweet_berries",
+    "oak_pressure_plate",
+    "skeleton_skull",
+    "light",
+    "structure_void",
+    "sea_pickle",
+    "string",
+    "powder_snow_bucket",
+    "campfire",
+    "bell",
+    "lectern",
+    "hopper",
+    "oak_fence_gate",
+    "cake"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "villager 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "villager there"
+  },
+  {
+   "name": "45",
+   "items": [
+    "torch",
+    "oak_sapling",
+    "oak_sign",
+    "oak_fence",
+    "oak_trapdoor",
+    "chest",
+    "ladder",
+    "white_banner",
+    "oak_button",
+    "redstone",
+    "rail",
+    "oak_slab",
+    "oak_stairs",
+    "iron_bars",
+    "scaffolding",
+    "lantern",
+    "candle",
+    "flower_pot",
+    "anvil",
+    "cactus",
+    "cobweb",
+    "sweet_berries",
+    "oak_pressure_plate",
+    "skeleton_skull",
+    "light",
+    "structure_void",
+    "sea_pickle",
+    "string",
+    "powder_snow_bucket",
+    "campfire",
+    "bell",
+    "lectern",
+    "hopper",
+    "oak_fence_gate",
+    "cake"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "zombie 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "zombie there"
+  },
+  {
+   "name": "46",
+   "items": [
+    "torch",
+    "oak_sapling",
+    "oak_sign",
+    "oak_fence",
+    "oak_trapdoor",
+    "chest",
+    "ladder",
+    "white_banner",
+    "oak_button",
+    "redstone",
+    "rail",
+    "oak_slab",
+    "oak_stairs",
+    "iron_bars",
+    "scaffolding",
+    "lantern",
+    "candle",
+    "flower_pot",
+    "anvil",
+    "cactus",
+    "cobweb",
+    "sweet_berries",
+    "oak_pressure_plate",
+    "skeleton_skull",
+    "light",
+    "structure_void",
+    "sea_pickle",
+    "string",
+    "powder_snow_bucket",
+    "campfire",
+    "bell",
+    "lectern",
+    "hopper",
+    "oak_fence_gate",
+    "cake"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "armor_stand 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "armor_stand there"
+  },
+  {
+   "name": "47",
+   "items": [
+    "torch",
+    "oak_sapling",
+    "oak_sign",
+    "oak_fence",
+    "oak_trapdoor",
+    "chest",
+    "ladder",
+    "white_banner",
+    "oak_button",
+    "redstone",
+    "rail",
+    "oak_slab",
+    "oak_stairs",
+    "iron_bars",
+    "scaffolding",
+    "lantern",
+    "candle",
+    "flower_pot",
+    "anvil",
+    "cactus",
+    "cobweb",
+    "sweet_berries",
+    "oak_pressure_plate",
+    "skeleton_skull",
+    "light",
+    "structure_void",
+    "sea_pickle",
+    "string",
+    "powder_snow_bucket",
+    "campfire",
+    "bell",
+    "lectern",
+    "hopper",
+    "oak_fence_gate",
+    "cake"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "minecart 0 0 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "minecart there"
+  },
+  {
+   "name": "48",
+   "items": [
+    "red_bed"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 0 -1": "air"
+   },
+   "summon": [
+    "pig 0 0 -1 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "pig at the head"
+  },
+  {
+   "name": "49",
+   "items": [
+    "oak_door",
+    "sunflower"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "pig 0 1 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "pig above"
+  },
+  {
+   "name": "50",
+   "items": [
+    "red_bed"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 0 -1": "air"
+   },
+   "summon": [
+    "item_frame 0 0 -1 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "item_frame at the head"
+  },
+  {
+   "name": "51",
+   "items": [
+    "oak_door",
+    "sunflower"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "item_frame 0 1 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "item_frame above"
+  },
+  {
+   "name": "52",
+   "items": [
+    "red_bed"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 0 -1": "air"
+   },
+   "summon": [
+    "minecart 0 0 -1 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "minecart at the head"
+  },
+  {
+   "name": "53",
+   "items": [
+    "oak_door",
+    "sunflower"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "summon": [
+    "minecart 0 1 0 {NoAI:1b,NoGravity:1b,Silent:1b}"
+   ],
+   "note": "minecart above"
+  },
+  {
+   "name": "54",
+   "items": [
+    "oak_fence",
+    "oak_trapdoor",
+    "chest",
+    "ladder",
+    "oak_pressure_plate",
+    "oak_sign",
+    "lantern",
+    "powder_snow_bucket",
+    "cactus",
+    "anvil",
+    "oak_door",
+    "rail",
+    "scaffolding",
+    "light",
+    "cake",
+    "iron_bars"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "guest": "survival 0 0 0",
+   "note": "survival 0 0 0 there"
+  },
+  {
+   "name": "55",
+   "items": [
+    "oak_fence",
+    "oak_trapdoor",
+    "chest",
+    "ladder",
+    "oak_pressure_plate",
+    "oak_sign",
+    "lantern",
+    "powder_snow_bucket",
+    "cactus",
+    "anvil",
+    "oak_door",
+    "rail",
+    "scaffolding",
+    "light",
+    "cake",
+    "iron_bars"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "guest": "creative 0 0 0",
+   "note": "creative 0 0 0 there"
+  },
+  {
+   "name": "56",
+   "items": [
+    "oak_fence",
+    "oak_trapdoor",
+    "chest",
+    "ladder",
+    "oak_pressure_plate",
+    "oak_sign",
+    "lantern",
+    "powder_snow_bucket",
+    "cactus",
+    "anvil",
+    "oak_door",
+    "rail",
+    "scaffolding",
+    "light",
+    "cake",
+    "iron_bars"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "guest": "spectator 0 0 0",
+   "note": "spectator 0 0 0 there"
+  },
+  {
+   "name": "57",
+   "items": [
+    "oak_fence",
+    "oak_trapdoor",
+    "chest",
+    "ladder",
+    "oak_pressure_plate",
+    "oak_sign",
+    "lantern",
+    "powder_snow_bucket",
+    "cactus",
+    "anvil",
+    "oak_door",
+    "rail",
+    "scaffolding",
+    "light",
+    "cake",
+    "iron_bars"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   },
+   "guest": "adventure 0 0 0",
+   "note": "adventure 0 0 0 there"
+  }
+ ]
+}

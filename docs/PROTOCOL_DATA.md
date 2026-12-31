@@ -10,6 +10,8 @@ Numeric protocol data is compiled from public documentation, and every table nam
 | Block states, items, entity types | PrismarineJS minecraft-data (MIT) at commit `095709f3`, which the wiki's protocol FAQ points to | `tools/compile_content_tables.py` |
 | Registry entries, their data and the biome tags 1.21.4 needs | minecraft.wiki pages cited in `src/server/registries.cpp` | by hand |
 | Item component schema and static registry sizes | PrismarineJS minecraft-data `protocol.json` and registry tables at the same commit | `tools/compile_components.py` |
+| Sounds of blocks | What a bystander heard on both official servers (`tools/probe/topics/blocks/hearing`) | `tools/compile_block_sounds.py` |
+| Outlines of block states | Lines of sight on both official servers (`tools/probe/topics/blocks/outlines`) | `tools/compile_block_outlines.py` |
 | Map colors of block states | What held maps drew on both official servers for every state Circuit's probe placed (`tests/fixtures/maps/colors-*.txt`), with PrismarineJS minecraft-data's collision shapes at the same commit for the waterlogged rule | `tools/compile_map_colors.py` |
 | Game rules | minecraft.wiki "Game rule" revision 3099622 | by hand, in `src/contracts/version.cpp` |
 | Field layouts | minecraft.wiki protocol pages at the same revisions | by hand, in `src/server/wire.cpp` |

@@ -136,9 +136,9 @@ std::optional<BlockState> mount(RuleContext& ctx, BlockPos p, BlockState empty, 
         const auto target = p.relative(d);
         if (!ctx.world().contains_y(target.y) || !within_border(target)) return {};
         const auto raw = physics::registry_state_of(ctx.block(target));
-        // Lichen also holds on blocks that only support as a whole one: mud,
+        // Lichen, resin and veins also hold on blocks that only support as a whole one: mud,
         // soul sand, eight layers of snow (placement scenes).
-        const bool lichen = growth::name_of(empty) == "glow_lichen";
+        const bool lichen = growth::name_of(empty) == "glow_lichen" || growth::live(ctx);
         if (!raw || !(lichen ? growth::holds_side(ctx, target, d) : registry::face_covered(*raw, opposite(d)))) return {};
         auto shape = properties;
         for (auto& [key, value] : shape) {
@@ -163,7 +163,10 @@ void support(RuleContext& ctx, BlockPos p, BlockState s, Direction side) {
     const auto backing = ctx.block(p.relative(side));
     if (backing.is_unloaded()) return;
     const auto raw = physics::registry_state_of(backing);
-    if (raw && registry::face_covered(*raw,opposite(side))) return;
+    // One without any face goes whatever is beside it, even its own kind.
+    const auto faces = registry::properties(s.registry_state());
+    const bool bare = std::ranges::none_of(faces, [](const auto& part) { return part.first != "waterlogged" && part.second == "true"; });
+    if (growth::live(ctx) ? !bare && growth::holds_side(ctx, p.relative(side), side) : raw && registry::face_covered(*raw,opposite(side))) return;
     auto props = registry::properties(s.registry_state());
     bool removed = false, kept = false, wet = false;
     for (auto& [key, value] : props) if (value == "true") {
@@ -171,9 +174,11 @@ void support(RuleContext& ctx, BlockPos p, BlockState s, Direction side) {
         else if (key == sides[std::to_underlying(side)]) value = "false", removed = true;
         else kept = true;
     }
-    if (!removed) return;
-    if (!kept) set_block(ctx,p,wet ? blocks::water_source() : blocks::air());
-    else set_block(ctx,p,BlockState::registered(registry::state_of(*registry::block_of(s.registry_state()),props).value()));
+    if (!removed && kept) return; // one without any face goes too
+    if (!kept) {
+        ctx.record(contracts::TraceKind::level_event, p, 2001, s.raw()); // clicking_pops
+        set_block(ctx,p,wet ? blocks::water_source() : blocks::air());
+    } else set_block(ctx,p,BlockState::registered(registry::state_of(*registry::block_of(s.registry_state()),props).value()));
 }
 
 void create(RuleContext& ctx, BlockPos p) {

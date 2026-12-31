@@ -218,6 +218,7 @@ std::optional<SpawnPlan> plan_spawn_block(RuleContext& ctx, const PlayerUse& c, 
     if (held.item == items::glowstone && fuel < 4) {
         const auto changed = with_charge(clicked, fuel + 1);
         return SpawnPlan{[&ctx, c, changed] {
+            play_block_sound(ctx, c.pos, contracts::SoundEvent::anchor_charge, changed);
             set_block(ctx, c.pos, changed);
             if (c.survival) {
                 auto& inv = ctx.player(c.player);

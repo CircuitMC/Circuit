@@ -2,7 +2,7 @@
 # (tools/probe/topics/blocks/placing_*.json; written by tools/probe/placement_fixture.py).
 # Java Edition 1.21.8.
 # scene|name|yaw pitch|how|clicked cell, face, cursor|cells around the target 0 0 0|
-# item|name|its block|the property that counts pieces, then put|mode|items left of 5|changed cells|scenes.
+# item|name|its block|the property that counts pieces, then put|mode|items left of 5 (of 1 bucket)|changed cells|scenes.
 # Water that flows or rises on afterwards, the ages of vines and kelp, and the walls above a pale moss carpet, which are
 # drawn, are left out; such a carpet's own walls are written low.
 scene|floor north|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
@@ -142,6 +142,55 @@ scene|box, looking 130 20|130 20||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 1 0=sto
 scene|open floor, looking 130 20|130 20||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
 scene|box, looking 320 -20|320 -20||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;0 0 1=stone;0 0 0=short_grass|
 scene|open floor, looking 320 -20|320 -20||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|beside short_grass|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=grass_block;0 0 -1=short_grass;1 0 0=stone|
+scene|beside fern|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=grass_block;0 0 -1=fern;1 0 0=stone|
+scene|beside dead_bush|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=dirt;0 0 -1=dead_bush;1 0 0=stone|
+scene|beside tall_grass|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=grass_block;0 0 -1=tall_grass;1 0 0=stone|
+scene|beside dandelion|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=grass_block;0 0 -1=dandelion;1 0 0=stone|
+scene|beside oak_sapling|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=grass_block;0 0 -1=oak_sapling;1 0 0=stone|
+scene|beside leaf_litter|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=dirt;0 0 -1=leaf_litter;1 0 0=stone|
+scene|beside snow|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=snow;1 0 0=stone|
+scene|beside snow[layers=2]|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=snow[layers=2];1 0 0=stone|
+scene|beside snow[layers=8]|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=snow[layers=8];1 0 0=stone|
+scene|beside torch|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=torch;1 0 0=stone|
+scene|beside vine[east=true]|180 10||1 0 0 4 0 0.5 0.5|0 0 -1=vine[east=true];1 0 -1=stone;1 0 0=stone|
+scene|beside glow_lichen[down=true]|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=glow_lichen[down=true];1 0 0=stone|
+scene|beside fire|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=netherrack;0 0 -1=fire;1 0 0=stone|
+scene|beside water|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=water;0 -2 -1=stone;-1 0 -1=stone;1 0 -1=stone;0 0 -2=stone;1 0 0=stone|
+scene|beside light[level=5]|180 10||1 0 0 4 0 0.5 0.5|0 0 -1=light[level=5];1 0 0=stone|
+scene|beside structure_void|180 10||1 0 0 4 0 0.5 0.5|0 0 -1=structure_void;1 0 0=stone|
+scene|beside oak_fence|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=oak_fence;1 0 0=stone|
+scene|beside glass_pane|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=glass_pane;1 0 0=stone|
+scene|beside iron_bars|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=iron_bars;1 0 0=stone|
+scene|beside oak_sign|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=oak_sign;1 0 0=stone|
+scene|beside ladder[facing=west]|180 10||1 0 0 4 0 0.5 0.5|0 0 -1=ladder[facing=west];1 0 -1=stone;1 0 0=stone|
+scene|beside stone_button[face=floor]|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=stone_button[face=floor];1 0 0=stone|
+scene|beside white_carpet|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=white_carpet;1 0 0=stone|
+scene|beside rail|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=rail;1 0 0=stone|
+scene|beside redstone_wire|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=redstone_wire;1 0 0=stone|
+scene|beside oak_pressure_plate|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=oak_pressure_plate;1 0 0=stone|
+scene|beside scaffolding|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=scaffolding;1 0 0=stone|
+scene|beside powder_snow|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=powder_snow;1 0 0=stone|
+scene|beside cobweb|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=cobweb;1 0 0=stone|
+scene|beside oak_slab|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=oak_slab;1 0 0=stone|
+scene|beside oak_leaves[persistent=true]|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=oak_leaves[persistent=true];1 0 0=stone|
+scene|beside crimson_roots|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=crimson_nylium;0 0 -1=crimson_roots;1 0 0=stone|
+scene|beside warped_roots|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=warped_nylium;0 0 -1=warped_roots;1 0 0=stone|
+scene|beside nether_sprouts|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=warped_nylium;0 0 -1=nether_sprouts;1 0 0=stone|
+scene|beside hanging_roots|180 10||1 0 0 4 0 0.5 0.5|0 0 -1=hanging_roots;0 1 -1=stone;1 0 0=stone|
+scene|beside sweet_berry_bush|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=dirt;0 0 -1=sweet_berry_bush;1 0 0=stone|
+scene|beside skeleton_skull|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=skeleton_skull;1 0 0=stone|
+scene|beside chest|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=chest;1 0 0=stone|
+scene|beside bamboo|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=dirt;0 0 -1=bamboo;1 0 0=stone|
+scene|beside air|180 10||1 0 0 4 0 0.5 0.5|1 0 0=stone|
+scene|beside resin_clump[down=true]|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=resin_clump[down=true];1 0 0=stone|
+scene|beside sculk_vein[down=true]|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=sculk_vein[down=true];1 0 0=stone|
+scene|beside candle|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=candle;1 0 0=stone|
+scene|beside flower_pot|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=flower_pot;1 0 0=stone|
+scene|beside cactus|180 10||1 0 0 4 0 0.5 0.5|0 -2 -1=stone;0 -1 -1=sand;0 0 -1=cactus;1 0 0=stone|
+scene|beside tripwire|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=tripwire;1 0 0=stone|
+scene|beside oak_door|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=oak_door;1 0 0=stone|
+scene|beside end_rod|180 10||1 0 0 4 0 0.5 0.5|0 -1 -1=stone;0 0 -1=end_rod;1 0 0=stone|
 scene|on ice|180 30|item|0 -1 0 1 0.5 1 0.5|0 -2 0=stone;1 -1 0=stone;-1 -1 0=stone;0 -1 1=stone;0 -1 -1=stone;0 -1 0=ice|
 scene|in a room, again 1|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
 scene|in a room, again 2|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
@@ -180,6 +229,154 @@ scene|on lava|180 30|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;1 -1 0=stone;-1 -1 0=s
 scene|on seagrass|180 30|item|0 -1 0 1 0.5 1 0.5|0 -2 0=dirt;1 -1 0=stone;-1 -1 0=stone;0 -1 1=stone;0 -1 -1=stone;0 -1 0=seagrass|
 scene|on stone|180 30|item|0 -1 0 1 0.5 1 0.5|0 -2 0=stone;1 -1 0=stone;-1 -1 0=stone;0 -1 1=stone;0 -1 -1=stone;0 -1 0=stone|
 scene|on flowing water|180 30|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;1 -1 0=stone;-1 -1 0=water;0 -1 1=stone;0 -1 -1=stone;0 -1 0=water[level=1];-2 -1 0=stone;-1 -2 0=stone;-1 -1 1=stone;-1 -1 -1=stone|
+scene|past short_grass, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=short_grass|
+scene|past short_grass, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=short_grass|
+scene|past short_grass, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=short_grass|
+scene|past short_grass, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=short_grass|
+scene|past tall_grass, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=tall_grass|
+scene|past tall_grass, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=tall_grass|
+scene|past tall_grass, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=tall_grass|
+scene|past tall_grass, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=tall_grass|
+scene|past dandelion, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=dandelion|
+scene|past dandelion, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=dandelion|
+scene|past dandelion, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=dandelion|
+scene|past dandelion, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=dandelion|
+scene|past oak_sapling, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=oak_sapling|
+scene|past oak_sapling, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=oak_sapling|
+scene|past oak_sapling, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=oak_sapling|
+scene|past oak_sapling, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=grass_block;0 0 1=oak_sapling|
+scene|past dead_bush, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -2 1=stone;0 -1 1=sand;0 0 1=dead_bush|
+scene|past dead_bush, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -2 1=stone;0 -1 1=sand;0 0 1=dead_bush|
+scene|past dead_bush, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -2 1=stone;0 -1 1=sand;0 0 1=dead_bush|
+scene|past dead_bush, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -2 1=stone;0 -1 1=sand;0 0 1=dead_bush|
+scene|past torch, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=torch|
+scene|past torch, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=torch|
+scene|past torch, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=torch|
+scene|past torch, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=torch|
+scene|past rail, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=rail|
+scene|past rail, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=rail|
+scene|past rail, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=rail|
+scene|past rail, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=rail|
+scene|past white_carpet, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=white_carpet|
+scene|past white_carpet, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=white_carpet|
+scene|past white_carpet, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=white_carpet|
+scene|past white_carpet, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=white_carpet|
+scene|past snow, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=snow|
+scene|past snow, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=snow|
+scene|past snow, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=snow|
+scene|past snow, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=snow|
+scene|past oak_sign, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=oak_sign|
+scene|past oak_sign, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=oak_sign|
+scene|past oak_sign, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=oak_sign|
+scene|past oak_sign, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=oak_sign|
+scene|past redstone_wire, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=redstone_wire|
+scene|past redstone_wire, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=redstone_wire|
+scene|past redstone_wire, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=redstone_wire|
+scene|past redstone_wire, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=redstone_wire|
+scene|past lever[face=floor], looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=lever[face=floor]|
+scene|past lever[face=floor], looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=lever[face=floor]|
+scene|past lever[face=floor], looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=lever[face=floor]|
+scene|past lever[face=floor], looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=lever[face=floor]|
+scene|past stone_button[face=floor], looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=stone_button[face=floor]|
+scene|past stone_button[face=floor], looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=stone_button[face=floor]|
+scene|past stone_button[face=floor], looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=stone_button[face=floor]|
+scene|past stone_button[face=floor], looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=stone_button[face=floor]|
+scene|past candle, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=candle|
+scene|past candle, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=candle|
+scene|past candle, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=candle|
+scene|past candle, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=candle|
+scene|past light[level=5], looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=light[level=5]|
+scene|past light[level=5], looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=light[level=5]|
+scene|past light[level=5], looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=light[level=5]|
+scene|past light[level=5], looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=light[level=5]|
+scene|past structure_void, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=structure_void|
+scene|past structure_void, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=structure_void|
+scene|past structure_void, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=structure_void|
+scene|past structure_void, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=structure_void|
+scene|past skeleton_skull, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=skeleton_skull|
+scene|past skeleton_skull, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=skeleton_skull|
+scene|past skeleton_skull, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=skeleton_skull|
+scene|past skeleton_skull, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=skeleton_skull|
+scene|past oak_fence, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=oak_fence|
+scene|past oak_fence, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=oak_fence|
+scene|past oak_fence, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=oak_fence|
+scene|past oak_fence, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=oak_fence|
+scene|past iron_bars, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=iron_bars|
+scene|past iron_bars, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=iron_bars|
+scene|past iron_bars, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=iron_bars|
+scene|past iron_bars, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=iron_bars|
+scene|past cobweb, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=cobweb|
+scene|past cobweb, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=cobweb|
+scene|past cobweb, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=cobweb|
+scene|past cobweb, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=cobweb|
+scene|past leaf_litter, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=leaf_litter|
+scene|past leaf_litter, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=leaf_litter|
+scene|past leaf_litter, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=leaf_litter|
+scene|past leaf_litter, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=leaf_litter|
+scene|past sweet_berry_bush[age=3], looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=dirt;0 0 1=sweet_berry_bush[age=3]|
+scene|past sweet_berry_bush[age=3], looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=dirt;0 0 1=sweet_berry_bush[age=3]|
+scene|past sweet_berry_bush[age=3], looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=dirt;0 0 1=sweet_berry_bush[age=3]|
+scene|past sweet_berry_bush[age=3], looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=dirt;0 0 1=sweet_berry_bush[age=3]|
+scene|past wheat[age=7], looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=farmland;0 0 1=wheat[age=7]|
+scene|past wheat[age=7], looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=farmland;0 0 1=wheat[age=7]|
+scene|past wheat[age=7], looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=farmland;0 0 1=wheat[age=7]|
+scene|past wheat[age=7], looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=farmland;0 0 1=wheat[age=7]|
+scene|past sugar_cane, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -2 1=stone;0 -1 1=sand;0 0 1=sugar_cane|
+scene|past sugar_cane, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -2 1=stone;0 -1 1=sand;0 0 1=sugar_cane|
+scene|past sugar_cane, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -2 1=stone;0 -1 1=sand;0 0 1=sugar_cane|
+scene|past sugar_cane, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -2 1=stone;0 -1 1=sand;0 0 1=sugar_cane|
+scene|past flower_pot, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=flower_pot|
+scene|past flower_pot, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=flower_pot|
+scene|past flower_pot, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=flower_pot|
+scene|past flower_pot, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=flower_pot|
+scene|past oak_fence_gate[open=true], looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=oak_fence_gate[open=true]|
+scene|past oak_fence_gate[open=true], looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=oak_fence_gate[open=true]|
+scene|past oak_fence_gate[open=true], looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=oak_fence_gate[open=true]|
+scene|past oak_fence_gate[open=true], looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=oak_fence_gate[open=true]|
+scene|past white_banner, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=white_banner|
+scene|past white_banner, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=white_banner|
+scene|past white_banner, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=white_banner|
+scene|past white_banner, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=white_banner|
+scene|past scaffolding, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=scaffolding|
+scene|past scaffolding, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=scaffolding|
+scene|past scaffolding, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=scaffolding|
+scene|past scaffolding, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=scaffolding|
+scene|past powder_snow, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=powder_snow|
+scene|past powder_snow, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=powder_snow|
+scene|past powder_snow, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=powder_snow|
+scene|past powder_snow, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=powder_snow|
+scene|past lantern, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=lantern|
+scene|past lantern, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=lantern|
+scene|past lantern, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=lantern|
+scene|past lantern, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone;0 0 1=lantern|
+scene|past air, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone|
+scene|past air, looking down 28|180 28|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone|
+scene|past air, looking down 34|180 34|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone|
+scene|past air, looking down 40|180 40|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=water;0 -1 1=stone|
+scene|behind vine[north=true], looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=vine[north=true];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind vine[north=true], looking down 26|180 26|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=vine[north=true];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind vine[north=true], looking down 30|180 30|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=vine[north=true];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind vine[north=true], looking down 36|180 36|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=vine[north=true];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind vine[east=true], looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=vine[east=true];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind vine[east=true], looking down 26|180 26|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=vine[east=true];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind vine[east=true], looking down 30|180 30|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=vine[east=true];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind vine[east=true], looking down 36|180 36|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=vine[east=true];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind glow_lichen[north=true], looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=glow_lichen[north=true];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind glow_lichen[north=true], looking down 26|180 26|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=glow_lichen[north=true];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind glow_lichen[north=true], looking down 30|180 30|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=glow_lichen[north=true];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind glow_lichen[north=true], looking down 36|180 36|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=glow_lichen[north=true];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind oak_wall_sign, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=oak_wall_sign;0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind oak_wall_sign, looking down 26|180 26|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=oak_wall_sign;0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind oak_wall_sign, looking down 30|180 30|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=oak_wall_sign;0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind oak_wall_sign, looking down 36|180 36|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=oak_wall_sign;0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind light[level=5], looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=light[level=5];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind light[level=5], looking down 26|180 26|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=light[level=5];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind light[level=5], looking down 30|180 30|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=light[level=5];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind light[level=5], looking down 36|180 36|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=light[level=5];0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind structure_void, looking down 22|180 22|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=structure_void;0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind structure_void, looking down 26|180 26|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=structure_void;0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind structure_void, looking down 30|180 30|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=structure_void;0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
+scene|behind structure_void, looking down 36|180 36|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;0 -2 -1=stone;1 -1 0=stone;-1 -1 0=stone;1 -1 -1=stone;-1 -1 -1=stone;0 -1 -2=stone;0 -1 0=water;0 -1 -1=stone;0 0 0=structure_void;0 0 -1=stone;1 0 0=stone;0 -1 1=stone|
 item|oak_leaves|oak_leaves|
 put|creative|5|0 0 0=oak_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4
 put|creative|5|0 0 0=oak_leaves[distance=7,persistent=true,waterlogged=true]|3
@@ -872,14 +1069,14 @@ put|survival|4|0 0 0=leaf_litter[facing=north,segment_amount=1]|6 36
 put|survival|4|0 0 0=leaf_litter[facing=east,segment_amount=1]|7 27 35
 put|survival|4|0 0 0=leaf_litter[facing=south,segment_amount=1]|0 3-4 9-10 18-26 31-32 34 38-40 42 44 46 49-52 54-59 62 65-68 70 72 74-79
 put|survival|4|0 0 0=leaf_litter[facing=west,segment_amount=1]|8 17 37
-put|survival|5||1-2 11-16 30 41 43 45 47-48 53 60-61 63-64 69 71 73 115-116 164-165
+put|survival|5||1-2 11-16 30 41 43 45 47-48 53 60-61 63-64 69 71 73 115-116 213-214
 put|survival|4|0 0 0=leaf_litter[facing=north,segment_amount=2]|5 28-29
 put|survival|4|0 0 0=leaf_litter[facing=south,segment_amount=1];0 1 0=air|33 80
 put|survival|4|0 0 0=leaf_litter[facing=east,segment_amount=2]|112
 put|survival|4|0 0 0=leaf_litter[facing=east,segment_amount=3]|113
 put|survival|4|0 0 0=leaf_litter[facing=east,segment_amount=4]|114
-put|survival|4|0 0 0=leaf_litter[facing=north,segment_amount=3]|162
-put|survival|4|0 0 0=leaf_litter[facing=north,segment_amount=4]|163
+put|survival|4|0 0 0=leaf_litter[facing=north,segment_amount=3]|211
+put|survival|4|0 0 0=leaf_litter[facing=north,segment_amount=4]|212
 item|cactus_flower|cactus_flower|
 put|creative|5|0 0 0=cactus_flower|0 3-4
 put|creative|5||1-2 5
@@ -894,9 +1091,9 @@ put|survival|4|0 0 0=pale_moss_carpet[bottom=true,east=none,north=none,south=non
 put|survival|5||1-2 11-16 28-30 41 43 47-48
 put|survival|4|0 0 0=pale_moss_carpet[bottom=true,east=low,north=none,south=none,west=none]|17 32
 put|survival|4|0 0 0=pale_moss_carpet[bottom=true,east=none,north=low,south=none,west=none]|18 49-50
-put|survival|4|0 0 0=pale_moss_carpet[bottom=true,east=none,north=low,south=none,west=low]|25-27 34-39 44 138-153
+put|survival|4|0 0 0=pale_moss_carpet[bottom=true,east=none,north=low,south=none,west=low]|25-27 34-39 44 187-202
 put|survival|4|0 1 0=pale_moss_carpet[bottom=true,east=none,north=none,south=none,west=none]|5 45
-put|survival|4|0 0 0=pale_moss_carpet[bottom=true,east=low,north=low,south=none,west=low]|40 154-161
+put|survival|4|0 0 0=pale_moss_carpet[bottom=true,east=low,north=low,south=none,west=low]|40 203-210
 put|survival|4|0 0 0=pale_moss_carpet[bottom=true,east=none,north=none,south=none,west=none];0 1 0=air|80
 item|pitcher_plant|pitcher_plant|
 put|creative|5||0-3 5
@@ -915,15 +1112,17 @@ put|creative|5|0 0 0=kelp[]|3
 put|survival|5||0-2 4-17 21-32 34-50 52-73 76 78-80 112-116
 put|survival|4|0 0 0=kelp[]|3 18-20 51 74-75 77
 item|lily_pad|lily_pad|
-put|creative|5||0-5 168 171 173-174
-put|survival|5||0-80 112-116 168 171 173-174
-put|survival|4|0 0 0=lily_pad|137 166-167 169-170 172
-put|creative|5|0 0 0=lily_pad|137 166-167 169-170 172
+put|creative|5||0-5 217 220 222-223
+put|survival|5||0-80 112-116 217 220 222-231 233-243 245-247 250-251 254-255 258-263 266-267 270-271 274-275 278-279 282-283 285-287 289-303 306-319 322-332 334-339 341-343 346-348 351-352 355-356 359-364 367-368 371
+put|survival|4|0 0 0=lily_pad|186 215-216 218-219 221 249 253 257 265 269 273 277 281 305 321 333 345 349-350 353-354 357-358 365-366 369-370
+put|creative|5|0 0 0=lily_pad|186 215-216 218-219 221
+put|survival|4|0 0 -1=lily_pad|232 244 248 252 256 264 268 272 276 280 284 288 304 320 340 344
 item|frogspawn|frogspawn|
-put|creative|5||0-5 137 168 171 173-174
-put|survival|5||0-80 112-116 137 168 171 173-174
-put|survival|4|0 0 0=frogspawn|166-167 169-170 172
-put|creative|5|0 0 0=frogspawn|166-167 169-170 172
+put|creative|5||0-5 186 217 220 222-223
+put|survival|5||0-80 112-116 186 217 220 222-231 233-243 245-247 250-251 254-255 258-263 266-267 270-271 274-275 278-279 282-283 285-287 289-303 306-319 322-332 334-339 341-343 346-348 351-352 355-356 359-364 367-368 371
+put|survival|4|0 0 0=frogspawn|215-216 218-219 221 249 253 257 265 269 273 277 281 305 321 333 345 349-350 353-354 357-358 365-366 369-370
+put|creative|5|0 0 0=frogspawn|215-216 218-219 221
+put|survival|4|0 0 -1=frogspawn|232 244 248 252 256 264 268 272 276 280 284 288 304 320 340 344
 item|brown_mushroom|brown_mushroom|
 put|creative|5||0-5
 put|survival|5||0-55 57-67 69-80 112-116
@@ -1096,7 +1295,7 @@ item|torch|torch|
 put|survival|4|0 0 0=torch|0 9-10 26 34-39 117-120 122 124 126 128-130 132 134 136
 put|survival|5||1 82-84 90-96
 put|survival|4|0 0 0=wall_torch[facing=south]|2 18 25 41 49-50 121 127 131
-put|survival|4|0 0 0=wall_torch[facing=west]|14 17 40 81 85-89 123
+put|survival|4|0 0 0=wall_torch[facing=west]|14 17 40 81 85-89 123 137-150 152-185
 put|survival|4|0 0 0=wall_torch[facing=north]|15 135
 put|survival|4|0 0 0=wall_torch[facing=east]|16 27 107 125 133
 item|soul_torch|soul_torch|
@@ -1117,7 +1316,7 @@ item|oak_sign|oak_sign|
 put|survival|4|0 0 0=oak_sign[rotation=0,waterlogged=false]|0 9-10 26 34 38 128 132
 put|survival|5||1 89-96
 put|survival|4|0 0 0=oak_wall_sign[facing=south,waterlogged=false]|2 25 49-50 121 127 131
-put|survival|4|0 0 0=oak_wall_sign[facing=west,waterlogged=false]|14 17 40-41 81-88 123
+put|survival|4|0 0 0=oak_wall_sign[facing=west,waterlogged=false]|14 17 40-41 81-88 123 137-150 152-185
 put|survival|4|0 0 0=oak_wall_sign[facing=north,waterlogged=false]|15 135
 put|survival|4|0 0 0=oak_wall_sign[facing=east,waterlogged=false]|16 27 107 125 133
 put|survival|4|0 0 0=oak_wall_sign[facing=south,waterlogged=true]|18
@@ -1132,7 +1331,7 @@ item|white_banner|white_banner|
 put|survival|4|0 0 0=white_banner[rotation=0]|0 9-10 26 34 38 128 132
 put|survival|5||1 89-96
 put|survival|4|0 0 0=white_wall_banner[facing=south]|2 18 25 49-50 121 127 131
-put|survival|4|0 0 0=white_wall_banner[facing=west]|14 17 40-41 81-88 123
+put|survival|4|0 0 0=white_wall_banner[facing=west]|14 17 40-41 81-88 123 137-150 152-185
 put|survival|4|0 0 0=white_wall_banner[facing=north]|15 135
 put|survival|4|0 0 0=white_wall_banner[facing=east]|16 27 107 125 133
 put|survival|4|0 0 0=white_banner[rotation=12]|35 129-130
@@ -1145,7 +1344,7 @@ put|survival|4|0 0 0=white_banner[rotation=6]|124 136
 item|skeleton_skull|skeleton_skull|
 put|survival|4|0 0 0=skeleton_skull[powered=false,rotation=8]|0-1 9-10 26 34 38 91-95 128 132
 put|survival|4|0 0 0=skeleton_wall_skull[facing=south,powered=false]|2 18 25 49-50 121 127 131
-put|survival|4|0 0 0=skeleton_wall_skull[facing=west,powered=false]|14 17 40-41 81-90 123
+put|survival|4|0 0 0=skeleton_wall_skull[facing=west,powered=false]|14 17 40-41 81-90 123 137-150 152-185
 put|survival|4|0 0 0=skeleton_wall_skull[facing=north,powered=false]|15 135
 put|survival|4|0 0 0=skeleton_wall_skull[facing=east,powered=false]|16 27 107 125 133
 put|survival|4|0 0 0=skeleton_skull[powered=false,rotation=4]|35 129-130
@@ -1226,23 +1425,99 @@ put|survival|4|0 0 0=crafter[crafting=false,orientation=west_up,triggered=false]
 put|survival|4|0 0 0=crafter[crafting=false,orientation=east_up,triggered=false]|125-126 133-134
 put|survival|4|0 0 0=crafter[crafting=false,orientation=south_up,triggered=false]|127-128
 put|survival|4|0 0 0=crafter[crafting=false,orientation=north_up,triggered=false]|135-136
+item|player_head|player_head|
+put|survival|4|0 0 0=player_wall_head[facing=west,powered=false]|137-185
+item|dragon_head|dragon_head|
+put|survival|4|0 0 0=dragon_wall_head[facing=west,powered=false]|137-150 152-185
+item|resin_clump|resin_clump|
+put|survival|4|0 0 0=resin_clump[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|14 17 40 81-82 85-89 108 137-185
+put|survival|4|0 0 0=resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]|0 4-10 20-24 26 28-29 31-32 34-39 42 44 46 52 54-60 62 65-68 70 72 78-79 112-116
+put|survival|4|0 0 0=resin_clump[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]|1 11-13 49 91-93
+put|survival|4|0 0 0=resin_clump[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]|2 25 41 50 110
+put|survival|4|0 0 0=resin_clump[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]|15
+put|survival|4|0 0 0=resin_clump[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]|16 27 107 109
+put|survival|4|0 0 0=resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]|3 51 74-77 111
+put|survival|4|0 0 0=resin_clump[down=false,east=false,north=true,south=false,up=false,waterlogged=true,west=false]|18
+put|survival|4|0 0 0=resin_clump[down=false,east=false,north=false,south=false,up=true,waterlogged=true,west=false]|19
+put|survival|4|0 1 0=resin_clump[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]|30
+put|survival|4|0 0 0=resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false];0 1 0=air;1 0 0=air|33
+put|survival|5||43 45 47-48 53 61 63-64 69 71 73 83-84 90 94-96
+put|survival|4|0 0 0=resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false];0 1 0=air|80
+put|creative|5|0 0 0=resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]|0 4-10 20-24 26 28-29 31-32 34-39 42 44 46
+put|creative|5|0 0 0=resin_clump[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]|1 11-13 49
+put|creative|5|0 0 0=resin_clump[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]|2 25 41 50
+put|creative|5|0 0 0=resin_clump[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|14 17 40
+put|creative|5|0 0 0=resin_clump[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]|15
+put|creative|5|0 0 0=resin_clump[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]|16 27
+put|creative|5|0 0 0=resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]|3 51
+put|creative|5|0 0 0=resin_clump[down=false,east=false,north=true,south=false,up=false,waterlogged=true,west=false]|18
+put|creative|5|0 0 0=resin_clump[down=false,east=false,north=false,south=false,up=true,waterlogged=true,west=false]|19
+put|creative|5|0 1 0=resin_clump[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]|30
+put|creative|5|0 0 0=resin_clump[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false];0 1 0=air;1 0 0=air|33
+put|creative|5||43 45 47-48
+item|sculk_vein|sculk_vein|
+put|survival|4|0 0 0=sculk_vein[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|14 17 40 81-82 85-89 108 137-150 152-185
+put|survival|4|0 0 0=sculk_vein[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]|0 4-10 20-24 26 28-29 31-32 34-39 42 44 46 52 54-60 62 65-68 70 72 78-79 112-116
+put|survival|4|0 0 0=sculk_vein[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]|1 11-13 49 91-93
+put|survival|4|0 0 0=sculk_vein[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]|2 25 41 50 110
+put|survival|4|0 0 0=sculk_vein[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]|15
+put|survival|4|0 0 0=sculk_vein[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]|16 27 107 109
+put|survival|4|0 0 0=sculk_vein[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]|3 51 74-77 111
+put|survival|4|0 0 0=sculk_vein[down=false,east=false,north=true,south=false,up=false,waterlogged=true,west=false]|18
+put|survival|4|0 0 0=sculk_vein[down=false,east=false,north=false,south=false,up=true,waterlogged=true,west=false]|19
+put|survival|4|0 1 0=sculk_vein[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]|30
+put|survival|4|0 0 0=sculk_vein[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false];0 1 0=air;1 0 0=air|33
+put|survival|5||43 45 47-48 53 61 63-64 69 71 73 83-84 90 94-96
+put|survival|4|0 0 0=sculk_vein[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false];0 1 0=air|80
+put|creative|5|0 0 0=sculk_vein[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]|0 4-10 20-24 26 28-29 31-32 34-39 42 44 46
+put|creative|5|0 0 0=sculk_vein[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]|1 11-13 49
+put|creative|5|0 0 0=sculk_vein[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]|2 25 41 50
+put|creative|5|0 0 0=sculk_vein[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|14 17 40
+put|creative|5|0 0 0=sculk_vein[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]|15
+put|creative|5|0 0 0=sculk_vein[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]|16 27
+put|creative|5|0 0 0=sculk_vein[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]|3 51
+put|creative|5|0 0 0=sculk_vein[down=false,east=false,north=true,south=false,up=false,waterlogged=true,west=false]|18
+put|creative|5|0 0 0=sculk_vein[down=false,east=false,north=false,south=false,up=true,waterlogged=true,west=false]|19
+put|creative|5|0 1 0=sculk_vein[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]|30
+put|creative|5|0 0 0=sculk_vein[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false];0 1 0=air;1 0 0=air|33
+put|creative|5||43 45 47-48
 item|pink_petals|pink_petals|flower_amount
-put|survival|5||0-3 5-24 28-49 51 164-165
+put|survival|5||0-3 5-24 28-49 51 213-214
 put|survival|4|0 0 0=pink_petals[facing=south,flower_amount=1]|4 25-26 50
 put|survival|4|0 0 0=pink_petals[facing=east,flower_amount=1]|27
-put|survival|4|0 0 0=pink_petals[facing=north,flower_amount=3]|162
-put|survival|4|0 0 0=pink_petals[facing=north,flower_amount=4]|163
+put|survival|4|0 0 0=pink_petals[facing=north,flower_amount=3]|211
+put|survival|4|0 0 0=pink_petals[facing=north,flower_amount=4]|212
 item|wildflowers|wildflowers|flower_amount
-put|survival|5||0-3 5-24 28-49 51 164-165
+put|survival|5||0-3 5-24 28-49 51 213-214
 put|survival|4|0 0 0=wildflowers[facing=south,flower_amount=1]|4 25-26 50
 put|survival|4|0 0 0=wildflowers[facing=east,flower_amount=1]|27
-put|survival|4|0 0 0=wildflowers[facing=north,flower_amount=3]|162
-put|survival|4|0 0 0=wildflowers[facing=north,flower_amount=4]|163
+put|survival|4|0 0 0=wildflowers[facing=north,flower_amount=3]|211
+put|survival|4|0 0 0=wildflowers[facing=north,flower_amount=4]|212
 item|sea_pickle|sea_pickle|pickles
 put|survival|4|0 0 0=sea_pickle[pickles=1,waterlogged=false]|0 4 6-10 17 20-27 31-32 34-40 42 44 46 49-50
-put|survival|5||1-2 11-16 30 41 43 45 47-48 164-165
+put|survival|5||1-2 11-16 30 41 43 45 47-48 213-214
 put|survival|4|0 0 0=sea_pickle[pickles=1,waterlogged=true]|3 18-19 51
 put|survival|4|0 0 0=sea_pickle[pickles=2,waterlogged=true]|5 28-29
 put|survival|4|0 0 0=sea_pickle[pickles=1,waterlogged=false];0 1 0=water[level=0]|33
-put|survival|4|0 0 0=sea_pickle[pickles=3,waterlogged=true]|162
-put|survival|4|0 0 0=sea_pickle[pickles=4,waterlogged=true]|163
+put|survival|4|0 0 0=sea_pickle[pickles=3,waterlogged=true]|211
+put|survival|4|0 0 0=sea_pickle[pickles=4,waterlogged=true]|212
+item|water_bucket|water_bucket|
+put|survival|0|0 1 1=water[level=0]|224 236-237 240 254-255 258-259 266-267 270 289 300 306 308 312 322 336
+put|survival|0|0 0 2=water[level=0]|225-227 229-231 233-234 238-239 241-243 245-247 271 275 285-286 290-291 301-303 309-311 313-319 323-331 337-339
+put|survival|0|0 0 1=air;0 1 1=water[level=0]|228
+put|survival|1||232 244 248-249 252-253 256-257 264-265 268-269 272-273 276-277 280-281 284 288 304-305 320-321 333 340 344-345
+put|survival|0|0 0 1=water[level=0]|235 274 287 307 346-348 351 355 359 367-368 371
+put|survival|0|0 0 1=rail[shape=north_south,waterlogged=true]|250-251
+put|survival|0|0 0 1=oak_sign[rotation=0,waterlogged=true]|260-263
+put|survival|0|0 0 1=candle[candles=1,lit=false,waterlogged=true]|278-279
+put|survival|0|0 0 1=light[level=5,waterlogged=true]|282-283
+put|survival|0|0 0 1=oak_fence[east=false,north=false,south=false,waterlogged=true,west=false]|292-295
+put|survival|0|0 0 1=iron_bars[east=false,north=false,south=false,waterlogged=true,west=false]|296-299
+put|survival|0|0 0 1=scaffolding[bottom=false,distance=0,waterlogged=true]|332 334-335
+put|survival|0|0 0 1=lantern[hanging=false,waterlogged=true]|341-343
+put|survival|0||349-350 353-354 357-358 362 365-366 369-370
+put|survival|0|0 0 0=water[level=0]|352
+put|survival|0|0 0 0=glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=true,west=false]|356
+put|survival|0|0 0 0=oak_wall_sign[facing=north,waterlogged=true]|360-361
+put|survival|0|0 0 0=air;0 0 1=water[level=0]|363
+put|survival|0|0 0 0=light[level=5,waterlogged=true]|364

@@ -86,8 +86,10 @@ void check_plate(RuleContext& ctx, BlockPos pos, BlockState s) {
         set_block_quiet(ctx, pos, with_output(s, signal));
         plate_updates(ctx, pos, s);
         // Heard as it goes down and as it comes up (sensor_sources).
-        if (!signal != !output(s))
+        if (!signal != !output(s)) {
+            play_block_sound(ctx, pos, signal ? contracts::SoundEvent::block_pressed : contracts::SoundEvent::block_released, s);
             vibration::block(ctx, signal ? vibration::Event::block_activate : vibration::Event::block_deactivate, pos);
+        }
     }
     if (signal > 0) schedule(ctx, TickList::block, pos, s.type(), pressed_ticks(s), 0);
 }

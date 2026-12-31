@@ -1,0 +1,1659 @@
+{
+ "schema": "circuit-probe-1",
+ "families": [
+  "V11",
+  "V14",
+  "V16",
+  "V24"
+ ],
+ "needs": [
+  "client"
+ ],
+ "requires": [
+  "tick_command"
+ ],
+ "minutes": 6,
+ "seed": 0,
+ "samples": 1,
+ "world": {
+  "load": [
+   -16,
+   -16,
+   31,
+   31
+  ]
+ },
+ "rules": {
+  "mob_spawning": false,
+  "spawn_chunk_radius": 0,
+  "daylight_cycle": false,
+  "random_tick_speed": 0
+ },
+ "title": "What mining a block leaves behind: the other half, water, drops",
+ "defaults": {
+  "tick_rate": 200,
+  "around": 3,
+  "hunger_ticks": 40,
+  "states": {
+   "lever": "lever[facing=south,face=wall]",
+   "oak_wall_sign": "oak_wall_sign[facing=south]",
+   "oak_wall_hanging_sign": "oak_wall_hanging_sign[facing=south]",
+   "bell": "bell[facing=south,attachment=floor]",
+   "cocoa": "cocoa[facing=north,age=2]",
+   "glow_lichen": "glow_lichen[north=true]",
+   "vine": "vine[north=true]",
+   "white_bed": "white_bed[part=foot,facing=north]",
+   "tall_seagrass": "tall_seagrass[half=lower]"
+  },
+  "with": {
+   "oak_door": {
+    "0 1 0": "oak_door[half=upper]"
+   },
+   "waxed_copper_door": {
+    "0 1 0": "waxed_copper_door[half=upper]"
+   },
+   "waxed_exposed_copper_door": {
+    "0 1 0": "waxed_exposed_copper_door[half=upper]"
+   },
+   "waxed_oxidized_copper_door": {
+    "0 1 0": "waxed_oxidized_copper_door[half=upper]"
+   },
+   "waxed_weathered_copper_door": {
+    "0 1 0": "waxed_weathered_copper_door[half=upper]"
+   },
+   "copper_door": {
+    "0 1 0": "copper_door[half=upper]"
+   },
+   "exposed_copper_door": {
+    "0 1 0": "exposed_copper_door[half=upper]"
+   },
+   "oxidized_copper_door": {
+    "0 1 0": "oxidized_copper_door[half=upper]"
+   },
+   "weathered_copper_door": {
+    "0 1 0": "weathered_copper_door[half=upper]"
+   },
+   "white_bed": {
+    "0 0 -1": "white_bed[part=head,facing=north]"
+   },
+   "cocoa": {
+    "0 0 -1": "jungle_log"
+   },
+   "spore_blossom": {
+    "0 1 0": "stone"
+   },
+   "hanging_roots": {
+    "0 1 0": "stone"
+   },
+   "pale_hanging_moss": {
+    "0 1 0": "stone"
+   },
+   "weeping_vines": {
+    "0 1 0": "stone"
+   },
+   "cave_vines": {
+    "0 1 0": "stone"
+   },
+   "cave_vines[berries=true]": {
+    "0 1 0": "stone"
+   },
+   "cave_vines_plant[berries=true]": {
+    "0 1 0": "stone",
+    "0 -1 0": "cave_vines"
+   },
+   "cave_vines_plant": {
+    "0 1 0": "stone",
+    "0 -1 0": "cave_vines"
+   },
+   "oak_hanging_sign": {
+    "0 1 0": "stone"
+   },
+   "tall_grass": {
+    "0 1 0": "tall_grass[half=upper]"
+   },
+   "sunflower": {
+    "0 1 0": "sunflower[half=upper]"
+   },
+   "sugar_cane": {
+    "1 -1 0": "water",
+    "2 -1 0": "stone",
+    "1 -2 0": "stone",
+    "1 -1 1": "stone",
+    "1 -1 -1": "stone"
+   },
+   "cactus": {
+    "0 0 -1": "air"
+   }
+  },
+  "floors": {
+   "grass_block": [
+    "azalea",
+    "bamboo",
+    "bamboo_sapling",
+    "big_dripleaf",
+    "bush",
+    "closed_eyeblossom",
+    "dead_bush",
+    "fern",
+    "firefly_bush",
+    "leaf_litter",
+    "lily_of_the_valley",
+    "mangrove_propagule",
+    "oak_sapling",
+    "peony",
+    "pink_petals",
+    "poppy",
+    "short_dry_grass",
+    "short_grass",
+    "sugar_cane",
+    "sunflower",
+    "sweet_berry_bush",
+    "tall_dry_grass",
+    "tall_grass",
+    "wildflowers"
+   ],
+   "farmland[moisture=7]": [
+    "beetroots",
+    "carrots",
+    "melon_stem",
+    "pitcher_crop",
+    "potatoes",
+    "pumpkin_stem",
+    "torchflower_crop",
+    "wheat"
+   ],
+   "soul_sand": [
+    "nether_wart",
+    "wither_rose"
+   ],
+   "warped_nylium": [
+    "crimson_fungus"
+   ],
+   "netherrack": [],
+   "sand": [
+    "cactus"
+   ],
+   "end_stone": [],
+   "mycelium": [
+    "brown_mushroom"
+   ]
+  },
+  "excluded": [],
+  "groups": {},
+  "kinds": {},
+  "items": {
+   "silk_pickaxe": "netherite_pickaxe[enchantments={\"minecraft:silk_touch\":1}]"
+  },
+  "dig_ticks": 120
+ },
+ "cases": [
+  {
+   "name": "0",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "oak_door[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "stone",
+    "0 1 0": "oak_door[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "a door, digs 0 0 0"
+  },
+  {
+   "name": "1",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "oak_door[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "stone",
+    "0 1 0": "oak_door[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "a door, digs 0 0 0"
+  },
+  {
+   "name": "2",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "oak_door[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "stone",
+    "0 1 0": "oak_door[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "survival",
+   "note": "a door, digs 0 1 0"
+  },
+  {
+   "name": "3",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "oak_door[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "stone",
+    "0 1 0": "oak_door[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "creative",
+   "note": "a door, digs 0 1 0"
+  },
+  {
+   "name": "4",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "iron_door[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "stone",
+    "0 1 0": "iron_door[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "an iron door, digs 0 0 0"
+  },
+  {
+   "name": "5",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "iron_door[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "stone",
+    "0 1 0": "iron_door[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "an iron door, digs 0 0 0"
+  },
+  {
+   "name": "6",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "iron_door[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "stone",
+    "0 1 0": "iron_door[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "survival",
+   "note": "an iron door, digs 0 1 0"
+  },
+  {
+   "name": "7",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "iron_door[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "stone",
+    "0 1 0": "iron_door[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "creative",
+   "note": "an iron door, digs 0 1 0"
+  },
+  {
+   "name": "8",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "sunflower[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 1 0": "sunflower[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "a sunflower, digs 0 0 0"
+  },
+  {
+   "name": "9",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "sunflower[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 1 0": "sunflower[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "a sunflower, digs 0 0 0"
+  },
+  {
+   "name": "10",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "sunflower[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 1 0": "sunflower[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "survival",
+   "note": "a sunflower, digs 0 1 0"
+  },
+  {
+   "name": "11",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "sunflower[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 1 0": "sunflower[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "creative",
+   "note": "a sunflower, digs 0 1 0"
+  },
+  {
+   "name": "12",
+   "items": [
+    "hand",
+    "netherite_pickaxe",
+    "shears"
+   ],
+   "blocks": [
+    "tall_grass[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 1 0": "tall_grass[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "tall grass, digs 0 0 0"
+  },
+  {
+   "name": "13",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "tall_grass[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 1 0": "tall_grass[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "tall grass, digs 0 0 0"
+  },
+  {
+   "name": "14",
+   "items": [
+    "hand",
+    "netherite_pickaxe",
+    "shears"
+   ],
+   "blocks": [
+    "tall_grass[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 1 0": "tall_grass[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "survival",
+   "note": "tall grass, digs 0 1 0"
+  },
+  {
+   "name": "15",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "tall_grass[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 1 0": "tall_grass[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "creative",
+   "note": "tall grass, digs 0 1 0"
+  },
+  {
+   "name": "16",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "pitcher_plant[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 1 0": "pitcher_plant[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "a pitcher plant, digs 0 0 0"
+  },
+  {
+   "name": "17",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "pitcher_plant[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 1 0": "pitcher_plant[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "a pitcher plant, digs 0 0 0"
+  },
+  {
+   "name": "18",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "pitcher_plant[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 1 0": "pitcher_plant[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "survival",
+   "note": "a pitcher plant, digs 0 1 0"
+  },
+  {
+   "name": "19",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "pitcher_plant[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 1 0": "pitcher_plant[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "creative",
+   "note": "a pitcher plant, digs 0 1 0"
+  },
+  {
+   "name": "20",
+   "items": [
+    "hand",
+    "netherite_pickaxe",
+    "shears"
+   ],
+   "blocks": [
+    "small_dripleaf[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "clay",
+    "0 1 0": "small_dripleaf[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "a small dripleaf, digs 0 0 0"
+  },
+  {
+   "name": "21",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "small_dripleaf[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "clay",
+    "0 1 0": "small_dripleaf[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "a small dripleaf, digs 0 0 0"
+  },
+  {
+   "name": "22",
+   "items": [
+    "hand",
+    "netherite_pickaxe",
+    "shears"
+   ],
+   "blocks": [
+    "small_dripleaf[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "clay",
+    "0 1 0": "small_dripleaf[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "survival",
+   "note": "a small dripleaf, digs 0 1 0"
+  },
+  {
+   "name": "23",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "small_dripleaf[half=lower]"
+   ],
+   "cells": {
+    "0 -1 0": "clay",
+    "0 1 0": "small_dripleaf[half=upper]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "creative",
+   "note": "a small dripleaf, digs 0 1 0"
+  },
+  {
+   "name": "24",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "red_bed[facing=north,part=foot]"
+   ],
+   "cells": {
+    "0 0 -1": "red_bed[facing=north,part=head]"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "a bed, digs 0 0 0"
+  },
+  {
+   "name": "25",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "red_bed[facing=north,part=foot]"
+   ],
+   "cells": {
+    "0 0 -1": "red_bed[facing=north,part=head]"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "a bed, digs 0 0 0"
+  },
+  {
+   "name": "26",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "red_bed[facing=north,part=foot]"
+   ],
+   "cells": {
+    "0 0 -1": "red_bed[facing=north,part=head]"
+   },
+   "dig": "0 0 -1",
+   "mode": "survival",
+   "note": "a bed, digs 0 0 -1"
+  },
+  {
+   "name": "27",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "red_bed[facing=north,part=foot]"
+   ],
+   "cells": {
+    "0 0 -1": "red_bed[facing=north,part=head]"
+   },
+   "dig": "0 0 -1",
+   "mode": "creative",
+   "note": "a bed, digs 0 0 -1"
+  },
+  {
+   "name": "28",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "piston[facing=up,extended=true]"
+   ],
+   "cells": {
+    "0 1 0": "piston_head[facing=up]"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "a piston, digs 0 0 0"
+  },
+  {
+   "name": "29",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "piston[facing=up,extended=true]"
+   ],
+   "cells": {
+    "0 1 0": "piston_head[facing=up]"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "a piston, digs 0 0 0"
+  },
+  {
+   "name": "30",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "piston[facing=up,extended=true]"
+   ],
+   "cells": {
+    "0 1 0": "piston_head[facing=up]"
+   },
+   "dig": "0 1 0",
+   "mode": "survival",
+   "note": "a piston, digs 0 1 0"
+  },
+  {
+   "name": "31",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "piston[facing=up,extended=true]"
+   ],
+   "cells": {
+    "0 1 0": "piston_head[facing=up]"
+   },
+   "dig": "0 1 0",
+   "mode": "creative",
+   "note": "a piston, digs 0 1 0"
+  },
+  {
+   "name": "32",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "chest[facing=south,type=left]"
+   ],
+   "cells": {
+    "-1 0 0": "chest[facing=south,type=right]"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "a double chest, digs 0 0 0"
+  },
+  {
+   "name": "33",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "chest[facing=south,type=left]"
+   ],
+   "cells": {
+    "-1 0 0": "chest[facing=south,type=right]"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "a double chest, digs 0 0 0"
+  },
+  {
+   "name": "34",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "chest[facing=south,type=left]"
+   ],
+   "cells": {
+    "-1 0 0": "chest[facing=south,type=right]"
+   },
+   "dig": "-1 0 0",
+   "mode": "survival",
+   "note": "a double chest, digs -1 0 0"
+  },
+  {
+   "name": "35",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "chest[facing=south,type=left]"
+   ],
+   "cells": {
+    "-1 0 0": "chest[facing=south,type=right]"
+   },
+   "dig": "-1 0 0",
+   "mode": "creative",
+   "note": "a double chest, digs -1 0 0"
+  },
+  {
+   "name": "36",
+   "items": [
+    "hand",
+    "netherite_pickaxe",
+    "shears"
+   ],
+   "blocks": [
+    "big_dripleaf_stem"
+   ],
+   "cells": {
+    "0 -1 0": "clay",
+    "0 1 0": "big_dripleaf",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "a big dripleaf, digs 0 0 0"
+  },
+  {
+   "name": "37",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "big_dripleaf_stem"
+   ],
+   "cells": {
+    "0 -1 0": "clay",
+    "0 1 0": "big_dripleaf",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "a big dripleaf, digs 0 0 0"
+  },
+  {
+   "name": "38",
+   "items": [
+    "hand",
+    "netherite_pickaxe",
+    "shears"
+   ],
+   "blocks": [
+    "big_dripleaf_stem"
+   ],
+   "cells": {
+    "0 -1 0": "clay",
+    "0 1 0": "big_dripleaf",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "survival",
+   "note": "a big dripleaf, digs 0 1 0"
+  },
+  {
+   "name": "39",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "big_dripleaf_stem"
+   ],
+   "cells": {
+    "0 -1 0": "clay",
+    "0 1 0": "big_dripleaf",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "creative",
+   "note": "a big dripleaf, digs 0 1 0"
+  },
+  {
+   "name": "40",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "scaffolding[distance=0]"
+   ],
+   "cells": {
+    "0 -1 0": "stone",
+    "0 1 0": "scaffolding[distance=0]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "scaffolding, digs 0 0 0"
+  },
+  {
+   "name": "41",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "scaffolding[distance=0]"
+   ],
+   "cells": {
+    "0 -1 0": "stone",
+    "0 1 0": "scaffolding[distance=0]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "scaffolding, digs 0 0 0"
+  },
+  {
+   "name": "42",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "scaffolding[distance=0]"
+   ],
+   "cells": {
+    "0 -1 0": "stone",
+    "0 1 0": "scaffolding[distance=0]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "survival",
+   "note": "scaffolding, digs 0 1 0"
+  },
+  {
+   "name": "43",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "scaffolding[distance=0]"
+   ],
+   "cells": {
+    "0 -1 0": "stone",
+    "0 1 0": "scaffolding[distance=0]",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "creative",
+   "note": "scaffolding, digs 0 1 0"
+  },
+  {
+   "name": "44",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "sugar_cane"
+   ],
+   "cells": {
+    "0 -1 0": "sand",
+    "0 1 0": "sugar_cane",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "cane, digs 0 0 0"
+  },
+  {
+   "name": "45",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "sugar_cane"
+   ],
+   "cells": {
+    "0 -1 0": "sand",
+    "0 1 0": "sugar_cane",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "cane, digs 0 0 0"
+  },
+  {
+   "name": "46",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "sugar_cane"
+   ],
+   "cells": {
+    "0 -1 0": "sand",
+    "0 1 0": "sugar_cane",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "survival",
+   "note": "cane, digs 0 1 0"
+  },
+  {
+   "name": "47",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "sugar_cane"
+   ],
+   "cells": {
+    "0 -1 0": "sand",
+    "0 1 0": "sugar_cane",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "creative",
+   "note": "cane, digs 0 1 0"
+  },
+  {
+   "name": "48",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "chorus_plant[down=true,up=true]"
+   ],
+   "cells": {
+    "0 -1 0": "end_stone",
+    "0 1 0": "chorus_flower",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "a chorus plant, digs 0 0 0"
+  },
+  {
+   "name": "49",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "chorus_plant[down=true,up=true]"
+   ],
+   "cells": {
+    "0 -1 0": "end_stone",
+    "0 1 0": "chorus_flower",
+    "0 0 -1": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "a chorus plant, digs 0 0 0"
+  },
+  {
+   "name": "50",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "chorus_plant[down=true,up=true]"
+   ],
+   "cells": {
+    "0 -1 0": "end_stone",
+    "0 1 0": "chorus_flower",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "survival",
+   "note": "a chorus plant, digs 0 1 0"
+  },
+  {
+   "name": "51",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "chorus_plant[down=true,up=true]"
+   ],
+   "cells": {
+    "0 -1 0": "end_stone",
+    "0 1 0": "chorus_flower",
+    "0 0 -1": "air"
+   },
+   "dig": "0 1 0",
+   "mode": "creative",
+   "note": "a chorus plant, digs 0 1 0"
+  },
+  {
+   "name": "52",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "torch"
+   ],
+   "cells": {},
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "a torch, digs 0 0 0"
+  },
+  {
+   "name": "53",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "torch"
+   ],
+   "cells": {},
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "a torch, digs 0 0 0"
+  },
+  {
+   "name": "54",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "stone"
+   ],
+   "cells": {
+    "0 1 0": "torch"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "a block with a torch, digs 0 0 0"
+  },
+  {
+   "name": "55",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "stone"
+   ],
+   "cells": {
+    "0 1 0": "torch"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "a block with a torch, digs 0 0 0"
+  },
+  {
+   "name": "56",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "stone"
+   ],
+   "cells": {
+    "0 1 0": "torch"
+   },
+   "dig": "0 1 0",
+   "mode": "survival",
+   "note": "a block with a torch, digs 0 1 0"
+  },
+  {
+   "name": "57",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "stone"
+   ],
+   "cells": {
+    "0 1 0": "torch"
+   },
+   "dig": "0 1 0",
+   "mode": "creative",
+   "note": "a block with a torch, digs 0 1 0"
+  },
+  {
+   "name": "58",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "stone"
+   ],
+   "cells": {
+    "0 1 0": "oak_door[half=lower]",
+    "0 2 0": "oak_door[half=upper]"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "a block with a door, digs 0 0 0"
+  },
+  {
+   "name": "59",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "stone"
+   ],
+   "cells": {
+    "0 1 0": "oak_door[half=lower]",
+    "0 2 0": "oak_door[half=upper]"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "a block with a door, digs 0 0 0"
+  },
+  {
+   "name": "60",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "stone"
+   ],
+   "cells": {
+    "0 1 0": "oak_door[half=lower]",
+    "0 2 0": "oak_door[half=upper]"
+   },
+   "dig": "0 1 0",
+   "mode": "survival",
+   "note": "a block with a door, digs 0 1 0"
+  },
+  {
+   "name": "61",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "stone"
+   ],
+   "cells": {
+    "0 1 0": "oak_door[half=lower]",
+    "0 2 0": "oak_door[half=upper]"
+   },
+   "dig": "0 1 0",
+   "mode": "creative",
+   "note": "a block with a door, digs 0 1 0"
+  },
+  {
+   "name": "62",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "stone"
+   ],
+   "cells": {
+    "0 1 0": "red_bed[facing=north,part=foot]",
+    "0 1 -1": "red_bed[facing=north,part=head]"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "a block with a bed, digs 0 0 0"
+  },
+  {
+   "name": "63",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "stone"
+   ],
+   "cells": {
+    "0 1 0": "red_bed[facing=north,part=foot]",
+    "0 1 -1": "red_bed[facing=north,part=head]"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "a block with a bed, digs 0 0 0"
+  },
+  {
+   "name": "64",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "stone"
+   ],
+   "cells": {
+    "0 1 0": "red_bed[facing=north,part=foot]",
+    "0 1 -1": "red_bed[facing=north,part=head]"
+   },
+   "dig": "0 1 0",
+   "mode": "survival",
+   "note": "a block with a bed, digs 0 1 0"
+  },
+  {
+   "name": "65",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "stone"
+   ],
+   "cells": {
+    "0 1 0": "red_bed[facing=north,part=foot]",
+    "0 1 -1": "red_bed[facing=north,part=head]"
+   },
+   "dig": "0 1 0",
+   "mode": "creative",
+   "note": "a block with a bed, digs 0 1 0"
+  },
+  {
+   "name": "66",
+   "items": [
+    "hand",
+    "netherite_pickaxe",
+    "shears"
+   ],
+   "blocks": [
+    "tall_seagrass[half=lower]"
+   ],
+   "cells": {
+    "0 0 1": "stone",
+    "1 0 0": "stone",
+    "-1 0 0": "stone",
+    "0 0 -1": "stone",
+    "0 1 1": "stone",
+    "1 1 0": "stone",
+    "-1 1 0": "stone",
+    "0 1 -1": "stone",
+    "0 -1 0": "dirt",
+    "0 1 0": "tall_seagrass[half=upper]"
+   },
+   "dig": "0 0 0",
+   "mode": "survival",
+   "note": "tall seagrass, digs 0 0 0"
+  },
+  {
+   "name": "67",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "tall_seagrass[half=lower]"
+   ],
+   "cells": {
+    "0 0 1": "stone",
+    "1 0 0": "stone",
+    "-1 0 0": "stone",
+    "0 0 -1": "stone",
+    "0 1 1": "stone",
+    "1 1 0": "stone",
+    "-1 1 0": "stone",
+    "0 1 -1": "stone",
+    "0 -1 0": "dirt",
+    "0 1 0": "tall_seagrass[half=upper]"
+   },
+   "dig": "0 0 0",
+   "mode": "creative",
+   "note": "tall seagrass, digs 0 0 0"
+  },
+  {
+   "name": "68",
+   "items": [
+    "hand",
+    "netherite_pickaxe",
+    "shears"
+   ],
+   "blocks": [
+    "tall_seagrass[half=lower]"
+   ],
+   "cells": {
+    "0 0 1": "stone",
+    "1 0 0": "stone",
+    "-1 0 0": "stone",
+    "0 0 -1": "stone",
+    "0 1 1": "stone",
+    "1 1 0": "stone",
+    "-1 1 0": "stone",
+    "0 1 -1": "stone",
+    "0 -1 0": "dirt",
+    "0 1 0": "tall_seagrass[half=upper]"
+   },
+   "dig": "0 1 0",
+   "mode": "survival",
+   "note": "tall seagrass, digs 0 1 0"
+  },
+  {
+   "name": "69",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "tall_seagrass[half=lower]"
+   ],
+   "cells": {
+    "0 0 1": "stone",
+    "1 0 0": "stone",
+    "-1 0 0": "stone",
+    "0 0 -1": "stone",
+    "0 1 1": "stone",
+    "1 1 0": "stone",
+    "-1 1 0": "stone",
+    "0 1 -1": "stone",
+    "0 -1 0": "dirt",
+    "0 1 0": "tall_seagrass[half=upper]"
+   },
+   "dig": "0 1 0",
+   "mode": "creative",
+   "note": "tall seagrass, digs 0 1 0"
+  },
+  {
+   "name": "70",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "oak_slab[waterlogged=true]",
+    "oak_stairs[waterlogged=true]",
+    "oak_sign[waterlogged=true]",
+    "chest[waterlogged=true]",
+    "trapped_chest[waterlogged=true]",
+    "ender_chest[waterlogged=true]",
+    "oak_trapdoor[waterlogged=true]",
+    "rail[waterlogged=true]",
+    "oak_leaves[waterlogged=true]",
+    "ladder[waterlogged=true]",
+    "lantern[waterlogged=true]",
+    "candle[waterlogged=true]",
+    "conduit[waterlogged=true]",
+    "copper_grate[waterlogged=true]",
+    "mangrove_roots[waterlogged=true]",
+    "amethyst_cluster[waterlogged=true]",
+    "scaffolding[waterlogged=true]",
+    "pointed_dripstone[waterlogged=true]",
+    "sea_pickle[waterlogged=true]",
+    "tube_coral[waterlogged=true]",
+    "tube_coral_fan[waterlogged=true]",
+    "oak_fence[waterlogged=true]",
+    "glass_pane[waterlogged=true]",
+    "iron_bars[waterlogged=true]",
+    "cobblestone_wall[waterlogged=true]",
+    "campfire[waterlogged=true]",
+    "decorated_pot[waterlogged=true]",
+    "big_dripleaf[waterlogged=true]",
+    "glow_lichen[waterlogged=true]",
+    "sculk_vein[waterlogged=true]",
+    "sculk_sensor[waterlogged=true]",
+    "sculk_shrieker[waterlogged=true]",
+    "chain[waterlogged=true]",
+    "lightning_rod[waterlogged=true]",
+    "heavy_core[waterlogged=true]",
+    "resin_clump[waterlogged=true]",
+    "hanging_roots[waterlogged=true]",
+    "light[waterlogged=true]",
+    "barrier[waterlogged=true]",
+    "mangrove_propagule[waterlogged=true]",
+    "powered_rail[waterlogged=true]",
+    "seagrass",
+    "kelp"
+   ],
+   "cells": {
+    "0 0 1": "stone",
+    "1 0 0": "stone",
+    "-1 0 0": "stone",
+    "0 0 -1": "stone",
+    "0 1 1": "stone",
+    "1 1 0": "stone",
+    "-1 1 0": "stone",
+    "0 1 -1": "stone",
+    "0 -1 0": "dirt",
+    "0 1 0": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "survival"
+  },
+  {
+   "name": "71",
+   "items": [
+    "shears"
+   ],
+   "blocks": [
+    "seagrass",
+    "kelp",
+    "oak_leaves[waterlogged=true]",
+    "glow_lichen[waterlogged=true]"
+   ],
+   "cells": {
+    "0 0 1": "stone",
+    "1 0 0": "stone",
+    "-1 0 0": "stone",
+    "0 0 -1": "stone",
+    "0 1 1": "stone",
+    "1 1 0": "stone",
+    "-1 1 0": "stone",
+    "0 1 -1": "stone",
+    "0 -1 0": "dirt",
+    "0 1 0": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "survival"
+  },
+  {
+   "name": "72",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "oak_slab[waterlogged=true]",
+    "oak_stairs[waterlogged=true]",
+    "oak_sign[waterlogged=true]",
+    "chest[waterlogged=true]",
+    "trapped_chest[waterlogged=true]",
+    "ender_chest[waterlogged=true]",
+    "oak_trapdoor[waterlogged=true]",
+    "rail[waterlogged=true]",
+    "oak_leaves[waterlogged=true]",
+    "ladder[waterlogged=true]",
+    "lantern[waterlogged=true]",
+    "candle[waterlogged=true]",
+    "conduit[waterlogged=true]",
+    "copper_grate[waterlogged=true]",
+    "mangrove_roots[waterlogged=true]",
+    "amethyst_cluster[waterlogged=true]",
+    "scaffolding[waterlogged=true]",
+    "pointed_dripstone[waterlogged=true]",
+    "sea_pickle[waterlogged=true]",
+    "tube_coral[waterlogged=true]",
+    "tube_coral_fan[waterlogged=true]",
+    "oak_fence[waterlogged=true]",
+    "glass_pane[waterlogged=true]",
+    "iron_bars[waterlogged=true]",
+    "cobblestone_wall[waterlogged=true]",
+    "campfire[waterlogged=true]",
+    "decorated_pot[waterlogged=true]",
+    "big_dripleaf[waterlogged=true]",
+    "glow_lichen[waterlogged=true]",
+    "sculk_vein[waterlogged=true]",
+    "sculk_sensor[waterlogged=true]",
+    "sculk_shrieker[waterlogged=true]",
+    "chain[waterlogged=true]",
+    "lightning_rod[waterlogged=true]",
+    "heavy_core[waterlogged=true]",
+    "resin_clump[waterlogged=true]",
+    "hanging_roots[waterlogged=true]",
+    "light[waterlogged=true]",
+    "barrier[waterlogged=true]",
+    "mangrove_propagule[waterlogged=true]",
+    "powered_rail[waterlogged=true]",
+    "seagrass",
+    "kelp"
+   ],
+   "cells": {
+    "0 0 1": "stone",
+    "1 0 0": "stone",
+    "-1 0 0": "stone",
+    "0 0 -1": "stone",
+    "0 1 1": "stone",
+    "1 1 0": "stone",
+    "-1 1 0": "stone",
+    "0 1 -1": "stone",
+    "0 -1 0": "dirt",
+    "0 1 0": "air"
+   },
+   "dig": "0 0 0",
+   "mode": "creative"
+  },
+  {
+   "name": "73",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "ice",
+    "packed_ice",
+    "blue_ice",
+    "frosted_ice",
+    "turtle_egg[eggs=3]",
+    "snow[layers=3]",
+    "powder_snow",
+    "spawner",
+    "infested_stone",
+    "bee_nest",
+    "beehive",
+    "budding_amethyst",
+    "tnt",
+    "cake",
+    "fire",
+    "water_cauldron[level=3]",
+    "candle_cake",
+    "command_block",
+    "structure_block",
+    "light",
+    "moving_piston"
+   ],
+   "dig": "0 0 0",
+   "mode": "survival",
+   "cells": {
+    "0 0 1": "stone",
+    "1 0 0": "stone",
+    "-1 0 0": "stone",
+    "0 0 -1": "stone",
+    "0 1 1": "stone",
+    "1 1 0": "stone",
+    "-1 1 0": "stone",
+    "0 1 -1": "stone",
+    "0 1 0": "air"
+   }
+  },
+  {
+   "name": "74",
+   "items": [
+    "silk_pickaxe"
+   ],
+   "blocks": [
+    "ice",
+    "packed_ice",
+    "blue_ice",
+    "frosted_ice",
+    "turtle_egg[eggs=3]",
+    "snow[layers=3]",
+    "powder_snow",
+    "spawner",
+    "infested_stone",
+    "bee_nest",
+    "beehive",
+    "budding_amethyst",
+    "tnt",
+    "cake",
+    "fire",
+    "water_cauldron[level=3]",
+    "candle_cake",
+    "command_block",
+    "structure_block",
+    "light",
+    "moving_piston"
+   ],
+   "dig": "0 0 0",
+   "mode": "survival",
+   "cells": {
+    "0 0 1": "stone",
+    "1 0 0": "stone",
+    "-1 0 0": "stone",
+    "0 0 -1": "stone",
+    "0 1 1": "stone",
+    "1 1 0": "stone",
+    "-1 1 0": "stone",
+    "0 1 -1": "stone",
+    "0 1 0": "air"
+   }
+  },
+  {
+   "name": "75",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "ice",
+    "packed_ice",
+    "blue_ice",
+    "frosted_ice",
+    "turtle_egg[eggs=3]",
+    "snow[layers=3]",
+    "powder_snow",
+    "spawner",
+    "infested_stone",
+    "bee_nest",
+    "beehive",
+    "budding_amethyst",
+    "tnt",
+    "cake",
+    "fire",
+    "water_cauldron[level=3]",
+    "candle_cake",
+    "command_block",
+    "structure_block",
+    "light",
+    "moving_piston"
+   ],
+   "dig": "0 0 0",
+   "mode": "creative",
+   "cells": {
+    "0 0 1": "stone",
+    "1 0 0": "stone",
+    "-1 0 0": "stone",
+    "0 0 -1": "stone",
+    "0 1 1": "stone",
+    "1 1 0": "stone",
+    "-1 1 0": "stone",
+    "0 1 -1": "stone",
+    "0 1 0": "air"
+   }
+  }
+ ]
+}

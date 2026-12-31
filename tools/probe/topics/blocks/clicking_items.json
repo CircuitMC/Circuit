@@ -1,0 +1,495 @@
+{
+ "schema": "circuit-probe-1",
+ "families": ["V11", "V14", "V16", "V24"],
+ "needs": ["client"],
+ "requires": ["tick_command"],
+ "minutes": 20,
+ "seed": 0,
+ "samples": 1,
+ "world": {"load": [-16, -16, 31, 31]},
+ "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "random_tick_speed": 0},
+ "title": "What a click with an item does to a block",
+ "defaults": {
+  "tick_rate": 200,
+  "around": 3,
+  "hunger_ticks": 40,
+  "states": {
+   "lever": "lever[facing=south,face=wall]",
+   "oak_wall_sign": "oak_wall_sign[facing=south]",
+   "oak_wall_hanging_sign": "oak_wall_hanging_sign[facing=south]",
+   "bell": "bell[facing=south,attachment=floor]",
+   "cocoa": "cocoa[facing=north,age=2]",
+   "glow_lichen": "glow_lichen[north=true]",
+   "vine": "vine[north=true]",
+   "white_bed": "white_bed[part=foot,facing=north]"
+  },
+  "with": {
+   "oak_door": {"0 1 0": "oak_door[half=upper]"},
+   "waxed_copper_door": {"0 1 0": "waxed_copper_door[half=upper]"},
+   "waxed_exposed_copper_door": {"0 1 0": "waxed_exposed_copper_door[half=upper]"},
+   "waxed_oxidized_copper_door": {"0 1 0": "waxed_oxidized_copper_door[half=upper]"},
+   "waxed_weathered_copper_door": {"0 1 0": "waxed_weathered_copper_door[half=upper]"},
+   "copper_door": {"0 1 0": "copper_door[half=upper]"},
+   "exposed_copper_door": {"0 1 0": "exposed_copper_door[half=upper]"},
+   "oxidized_copper_door": {"0 1 0": "oxidized_copper_door[half=upper]"},
+   "weathered_copper_door": {"0 1 0": "weathered_copper_door[half=upper]"},
+   "white_bed": {"0 0 -1": "white_bed[part=head,facing=north]"},
+   "cocoa": {"0 0 -1": "jungle_log"},
+   "spore_blossom": {"0 1 0": "stone"},
+   "hanging_roots": {"0 1 0": "stone"},
+   "pale_hanging_moss": {"0 1 0": "stone"},
+   "weeping_vines": {"0 1 0": "stone"},
+   "cave_vines": {"0 1 0": "stone"},
+   "cave_vines[berries=true]": {"0 1 0": "stone"},
+   "cave_vines_plant[berries=true]": {"0 1 0": "stone", "0 -1 0": "cave_vines"},
+   "cave_vines_plant": {"0 1 0": "stone", "0 -1 0": "cave_vines"},
+   "oak_hanging_sign": {"0 1 0": "stone"},
+   "tall_grass": {"0 1 0": "tall_grass[half=upper]"},
+   "sunflower": {"0 1 0": "sunflower[half=upper]"},
+   "sugar_cane": {"1 -1 0": "water", "2 -1 0": "stone", "1 -2 0": "stone", "1 -1 1": "stone", "1 -1 -1": "stone"},
+   "cactus": {"0 0 -1": "air"}
+  },
+  "floors": {
+   "grass_block": [
+    "azalea", "bamboo", "bamboo_sapling", "big_dripleaf", "bush", "closed_eyeblossom", "dead_bush", "fern", "firefly_bush", "leaf_litter",
+    "lily_of_the_valley", "mangrove_propagule", "oak_sapling", "peony", "pink_petals", "poppy", "short_dry_grass", "short_grass", "sugar_cane", "sunflower",
+    "sweet_berry_bush", "tall_dry_grass", "tall_grass", "wildflowers"
+   ],
+   "farmland[moisture=7]": ["beetroots", "carrots", "melon_stem", "pitcher_crop", "potatoes", "pumpkin_stem", "torchflower_crop", "wheat"],
+   "soul_sand": ["nether_wart", "wither_rose"],
+   "warped_nylium": ["crimson_fungus"],
+   "netherrack": [],
+   "sand": ["cactus"],
+   "end_stone": [],
+   "mycelium": ["brown_mushroom"]
+  },
+  "excluded": [],
+  "groups": {},
+  "kinds": {},
+  "items": {
+   "water_bottle": "potion[potion_contents={potion:\"minecraft:water\"}]",
+   "awkward_potion": "potion[potion_contents={potion:\"minecraft:awkward\"}]",
+   "dyed_boots": "leather_boots[dyed_color=255]",
+   "dyed_horse_armor": "leather_horse_armor[dyed_color=255]",
+   "dyed_wolf_armor": "wolf_armor[dyed_color=255]",
+   "patterned_banner": "white_banner[banner_patterns=[{pattern:\"minecraft:cross\",color:\"red\"}]]",
+   "filled_red_shulker_box": "red_shulker_box[container=[{slot:0,item:{id:\"minecraft:stone\",count:2}}]]",
+   "splash_water": "splash_potion[potion_contents={potion:\"minecraft:water\"}]",
+   "five_dirt": "dirt 5",
+   "written_book": "written_book[written_book_content={title:\"t\",author:\"a\",pages:[\"p\"]}]",
+   "three_books": "book 3",
+   "five_bone_meal": "bone_meal 5",
+   "five_glowstone": "glowstone 5",
+   "three_compasses": "compass 3",
+   "three_bottles": "glass_bottle 3",
+   "three_buckets": "bucket 3",
+   "filled_map": "filled_map[map_id=0]"
+  }
+ },
+ "cases": [
+  {
+   "name": "0",
+   "items": [
+    "three_buckets", "bucket", "water_bucket", "lava_bucket", "powder_snow_bucket", "three_bottles", "glass_bottle", "water_bottle", "awkward_potion",
+    "dyed_boots", "leather_boots", "dyed_horse_armor", "dyed_wolf_armor", "patterned_banner", "white_banner", "filled_red_shulker_box", "shulker_box",
+    "milk_bucket", "cod_bucket", "dirt", "iron_boots", "splash_water", "white_wool"
+   ],
+   "blocks": [
+    "cauldron", "water_cauldron[level=1]", "water_cauldron[level=2]", "water_cauldron[level=3]", "lava_cauldron", "powder_snow_cauldron[level=1]",
+    "powder_snow_cauldron[level=3]"
+   ]
+  },
+  {
+   "name": "1",
+   "items": ["water_bucket", "patterned_banner", "dyed_boots", "glass_bottle"],
+   "blocks": ["water_cauldron[level=3]", "cauldron"],
+   "mode": "creative"
+  },
+  {"name": "2", "items": ["bucket"], "blocks": ["water_cauldron[level=3]", "lava_cauldron", "powder_snow_cauldron[level=3]"], "mode": "creative"},
+  {
+   "name": "3",
+   "items": ["patterned_banner", "filled_red_shulker_box", "dyed_boots", "water_bucket", "bucket"],
+   "blocks": ["water_cauldron[level=3]"],
+   "sneak": true
+  },
+  {
+   "name": "4",
+   "items": ["cake", "pumpkin_pie", "bread", "wheat_seeds", "dirt", "bone_meal", "stick", "oak_leaves", "melon_slice", "poppy", "hay_block"],
+   "blocks": ["composter", "composter[level=6]", "composter[level=8]"]
+  },
+  {"name": "5", "items": ["cake"], "blocks": ["composter", "composter[level=6]"], "mode": "creative"},
+  {"name": "6", "items": ["cake"], "blocks": ["composter"], "sneak": true},
+  {
+   "name": "7",
+   "items": [
+    "beef", "potato", "kelp", "dirt", "cooked_beef", "wooden_shovel", "flint_and_steel", "fire_charge", "water_bucket", "splash_water", "water_bottle",
+    "hay_block"
+   ],
+   "blocks": ["campfire", "soul_campfire", "campfire[lit=false]"]
+  },
+  {"name": "8", "items": ["beef"], "blocks": ["campfire"], "mode": "creative"},
+  {"name": "9", "items": ["beef"], "blocks": ["campfire"], "sneak": true},
+  {
+   "name": "10",
+   "items": ["flint_and_steel", "fire_charge"],
+   "blocks": [
+    "campfire[lit=false]", "campfire", "soul_campfire[lit=false]", "campfire[lit=false,waterlogged=true]", "candle", "candle[lit=true]",
+    "candle[waterlogged=true]", "candle_cake", "candle_cake[lit=true]", "tnt", "stone", "netherrack", "soul_sand", "oak_planks", "obsidian", "redstone_lamp",
+    "grass_block"
+   ]
+  },
+  {
+   "name": "11",
+   "items": ["flint_and_steel", "fire_charge"],
+   "blocks": [
+    "campfire[lit=false]", "campfire", "soul_campfire[lit=false]", "campfire[lit=false,waterlogged=true]", "candle", "candle[lit=true]",
+    "candle[waterlogged=true]", "candle_cake", "candle_cake[lit=true]", "tnt", "stone", "netherrack", "soul_sand", "oak_planks", "obsidian", "redstone_lamp",
+    "grass_block"
+   ],
+   "face": "up"
+  },
+  {"name": "12", "items": ["flint_and_steel", "fire_charge"], "blocks": ["tnt", "candle", "campfire[lit=false]"], "mode": "creative"},
+  {"name": "13", "items": ["flint_and_steel"], "blocks": ["tnt", "candle", "campfire[lit=false]", "stone", "chest", "crafting_table"], "sneak": true},
+  {"name": "14", "items": ["flint_and_steel"], "blocks": ["tnt", "candle", "stone"], "mode": "adventure"},
+  {
+   "name": "15",
+   "items": ["candle", "red_candle"],
+   "blocks": ["cake", "cake[bites=1]", "candle_cake", "candle", "candle[candles=4]", "candle[lit=true,candles=2]"]
+  },
+  {"name": "16", "items": ["stick", "dirt", "sugar"], "blocks": ["cake", "candle_cake", "candle_cake[lit=true]"]},
+  {
+   "name": "17",
+   "items": [
+    "white_candle", "orange_candle", "magenta_candle", "light_blue_candle", "yellow_candle", "lime_candle", "pink_candle", "gray_candle",
+    "light_gray_candle", "cyan_candle", "purple_candle", "blue_candle", "brown_candle", "green_candle", "red_candle", "black_candle"
+   ],
+   "blocks": ["cake"]
+  },
+  {"name": "18", "items": ["five_glowstone"], "blocks": ["respawn_anchor", "respawn_anchor[charges=1]", "respawn_anchor[charges=3]"]},
+  {"name": "19", "items": ["dirt"], "blocks": ["respawn_anchor"]},
+  {"name": "20", "items": ["five_glowstone"], "blocks": ["respawn_anchor"], "mode": "creative"},
+  {"name": "21", "items": ["five_glowstone"], "blocks": ["respawn_anchor"], "sneak": true},
+  {"name": "22", "items": ["compass", "three_compasses", "recovery_compass", "dirt", "clock"], "blocks": ["lodestone", "stone"]},
+  {"name": "23", "items": ["compass", "three_compasses"], "blocks": ["lodestone"], "mode": "creative"},
+  {
+   "name": "24",
+   "items": ["three_bottles", "glass_bottle", "shears", "dirt"],
+   "blocks": ["beehive[honey_level=5]", "bee_nest[honey_level=5]", "beehive[honey_level=4]"]
+  },
+  {"name": "25", "items": ["shears", "three_bottles"], "blocks": ["beehive[honey_level=5]"], "mode": "creative"},
+  {"name": "26", "items": ["three_bottles", "shears"], "blocks": ["beehive[honey_level=5]"], "cells": {"0 -1 0": "campfire"}, "note": "campfire below"},
+  {
+   "name": "27",
+   "items": ["stick", "dirt"],
+   "blocks": [
+    "bell", "note_block", "crafting_table", "chest", "lever", "oak_door", "oak_trapdoor", "repeater", "jukebox", "lectern", "enchanting_table",
+    "daylight_detector", "dragon_egg", "white_bed", "cartography_table", "fletching_table"
+   ]
+  },
+  {
+   "name": "28",
+   "items": ["dirt", "stick"],
+   "blocks": ["bell", "note_block", "crafting_table", "chest", "lever", "oak_door", "oak_trapdoor", "repeater", "jukebox", "enchanting_table", "white_bed"],
+   "sneak": true
+  },
+  {
+   "name": "29",
+   "items": ["music_disc_13", "music_disc_pigstep", "disc_fragment_5", "dirt"],
+   "blocks": ["jukebox", "jukebox[has_record=true]{RecordItem:{id:\"minecraft:music_disc_13\",count:1}}"]
+  },
+  {"name": "30", "items": ["music_disc_13"], "blocks": ["jukebox"], "mode": "creative"},
+  {
+   "name": "31",
+   "items": ["music_disc_13"],
+   "blocks": ["jukebox", "jukebox[has_record=true]{RecordItem:{id:\"minecraft:music_disc_13\",count:1}}"],
+   "sneak": true
+  },
+  {"name": "32", "items": ["music_disc_13"], "blocks": ["jukebox"], "mode": "adventure"},
+  {
+   "name": "33",
+   "items": ["written_book", "writable_book", "book", "enchanted_book", "dirt"],
+   "blocks": ["lectern", "lectern[has_book=true]{Book:{id:\"minecraft:writable_book\",count:1}}"]
+  },
+  {"name": "34", "items": ["writable_book"], "blocks": ["lectern"], "mode": "creative"},
+  {
+   "name": "35",
+   "items": ["writable_book"],
+   "blocks": ["lectern", "lectern[has_book=true]{Book:{id:\"minecraft:writable_book\",count:1}}"],
+   "sneak": true
+  },
+  {
+   "name": "36",
+   "items": ["three_books", "written_book", "writable_book", "enchanted_book", "knowledge_book", "dirt"],
+   "blocks": ["chiseled_bookshelf[facing=south]"]
+  },
+  {"name": "37", "items": ["three_books"], "blocks": ["chiseled_bookshelf[facing=south]"], "mode": "creative"},
+  {"name": "38", "items": ["three_books"], "blocks": ["chiseled_bookshelf[facing=south]"], "sneak": true},
+  {"name": "39", "items": ["three_books"], "blocks": ["chiseled_bookshelf[facing=south]"], "cursor": [0.1, 0.8, 1.0], "note": "part 0"},
+  {
+   "name": "40",
+   "items": ["hand"],
+   "blocks": ["chiseled_bookshelf[facing=south]{Items:[{Slot:0b,id:\"minecraft:book\",count:1}]}"],
+   "cursor": [0.1, 0.8, 1.0],
+   "note": "part 0"
+  },
+  {"name": "41", "items": ["three_books"], "blocks": ["chiseled_bookshelf[facing=south]"], "cursor": [0.5, 0.8, 1.0], "note": "part 1"},
+  {
+   "name": "42",
+   "items": ["hand"],
+   "blocks": ["chiseled_bookshelf[facing=south]{Items:[{Slot:1b,id:\"minecraft:book\",count:1}]}"],
+   "cursor": [0.5, 0.8, 1.0],
+   "note": "part 1"
+  },
+  {"name": "43", "items": ["three_books"], "blocks": ["chiseled_bookshelf[facing=south]"], "cursor": [0.9, 0.8, 1.0], "note": "part 2"},
+  {
+   "name": "44",
+   "items": ["hand"],
+   "blocks": ["chiseled_bookshelf[facing=south]{Items:[{Slot:2b,id:\"minecraft:book\",count:1}]}"],
+   "cursor": [0.9, 0.8, 1.0],
+   "note": "part 2"
+  },
+  {"name": "45", "items": ["three_books"], "blocks": ["chiseled_bookshelf[facing=south]"], "cursor": [0.1, 0.2, 1.0], "note": "part 3"},
+  {
+   "name": "46",
+   "items": ["hand"],
+   "blocks": ["chiseled_bookshelf[facing=south]{Items:[{Slot:3b,id:\"minecraft:book\",count:1}]}"],
+   "cursor": [0.1, 0.2, 1.0],
+   "note": "part 3"
+  },
+  {"name": "47", "items": ["three_books"], "blocks": ["chiseled_bookshelf[facing=south]"], "cursor": [0.5, 0.2, 1.0], "note": "part 4"},
+  {
+   "name": "48",
+   "items": ["hand"],
+   "blocks": ["chiseled_bookshelf[facing=south]{Items:[{Slot:4b,id:\"minecraft:book\",count:1}]}"],
+   "cursor": [0.5, 0.2, 1.0],
+   "note": "part 4"
+  },
+  {"name": "49", "items": ["three_books"], "blocks": ["chiseled_bookshelf[facing=south]"], "cursor": [0.9, 0.2, 1.0], "note": "part 5"},
+  {
+   "name": "50",
+   "items": ["hand"],
+   "blocks": ["chiseled_bookshelf[facing=south]{Items:[{Slot:5b,id:\"minecraft:book\",count:1}]}"],
+   "cursor": [0.9, 0.2, 1.0],
+   "note": "part 5"
+  },
+  {"name": "51", "items": ["three_books", "hand"], "blocks": ["chiseled_bookshelf[facing=south]"], "face": "up"},
+  {"name": "52", "items": ["three_books"], "blocks": ["chiseled_bookshelf[facing=north]"]},
+  {
+   "name": "53",
+   "items": [
+    "acacia_sapling", "allium", "azalea", "azure_bluet", "bamboo", "birch_sapling", "blue_orchid", "brown_mushroom", "cactus", "cherry_sapling",
+    "closed_eyeblossom", "cornflower", "crimson_fungus", "crimson_roots", "dandelion", "dark_oak_sapling", "dead_bush", "fern", "flowering_azalea",
+    "jungle_sapling", "lily_of_the_valley", "mangrove_propagule", "oak_sapling", "open_eyeblossom", "orange_tulip", "oxeye_daisy", "pale_oak_sapling",
+    "pink_tulip", "poppy", "red_mushroom", "red_tulip", "spruce_sapling", "torchflower", "warped_fungus", "warped_roots", "white_tulip", "wither_rose",
+    "dirt", "stick", "short_grass", "sunflower", "sweet_berries"
+   ],
+   "blocks": ["flower_pot"]
+  },
+  {"name": "54", "items": ["poppy", "dandelion", "dirt"], "blocks": ["potted_poppy"]},
+  {"name": "55", "items": ["poppy"], "blocks": ["flower_pot"], "mode": "creative"},
+  {"name": "56", "items": ["poppy"], "blocks": ["flower_pot", "potted_dandelion"], "sneak": true},
+  {
+   "name": "57",
+   "items": ["zombie_head", "skeleton_skull", "wither_skeleton_skull", "creeper_head", "dragon_head", "piglin_head", "player_head", "stone"],
+   "blocks": ["note_block"],
+   "face": "up"
+  },
+  {"name": "58", "items": ["zombie_head"], "blocks": ["note_block"]},
+  {
+   "name": "59",
+   "items": ["five_dirt", "dirt", "diamond_sword", "stick"],
+   "blocks": [
+    "decorated_pot", "decorated_pot{item:{id:\"minecraft:dirt\",count:3}}", "decorated_pot{item:{id:\"minecraft:dirt\",count:64}}",
+    "decorated_pot{item:{id:\"minecraft:stone\",count:1}}"
+   ]
+  },
+  {"name": "60", "items": ["five_dirt"], "blocks": ["decorated_pot"], "mode": "creative"},
+  {"name": "61", "items": ["five_dirt"], "blocks": ["decorated_pot"], "sneak": true},
+  {
+   "name": "62",
+   "items": ["wooden_axe"],
+   "blocks": [
+    "chiseled_copper", "copper_block", "cut_copper", "exposed_chiseled_copper", "exposed_copper", "exposed_cut_copper", "oxidized_chiseled_copper",
+    "oxidized_copper", "oxidized_cut_copper", "weathered_chiseled_copper", "weathered_copper", "weathered_cut_copper", "copper_grate",
+    "exposed_copper_grate", "oxidized_copper_grate", "weathered_copper_grate", "cut_copper_slab", "exposed_cut_copper_slab", "oxidized_cut_copper_slab",
+    "weathered_cut_copper_slab", "cut_copper_stairs", "exposed_cut_copper_stairs", "oxidized_cut_copper_stairs", "weathered_cut_copper_stairs",
+    "copper_trapdoor", "exposed_copper_trapdoor", "oxidized_copper_trapdoor", "weathered_copper_trapdoor", "copper_door", "exposed_copper_door",
+    "oxidized_copper_door", "weathered_copper_door", "copper_bulb", "exposed_copper_bulb", "oxidized_copper_bulb", "weathered_copper_bulb",
+    "waxed_chiseled_copper", "waxed_copper_block", "waxed_copper_bulb", "waxed_copper_door", "waxed_copper_grate", "waxed_copper_trapdoor",
+    "waxed_cut_copper", "waxed_cut_copper_slab", "waxed_cut_copper_stairs", "waxed_exposed_chiseled_copper", "waxed_exposed_copper",
+    "waxed_exposed_copper_bulb", "waxed_exposed_copper_door", "waxed_exposed_copper_grate", "waxed_exposed_copper_trapdoor", "waxed_exposed_cut_copper",
+    "waxed_exposed_cut_copper_slab", "waxed_exposed_cut_copper_stairs", "waxed_oxidized_chiseled_copper", "waxed_oxidized_copper",
+    "waxed_oxidized_copper_bulb", "waxed_oxidized_copper_door", "waxed_oxidized_copper_grate", "waxed_oxidized_copper_trapdoor", "waxed_oxidized_cut_copper",
+    "waxed_oxidized_cut_copper_slab", "waxed_oxidized_cut_copper_stairs", "waxed_weathered_chiseled_copper", "waxed_weathered_copper",
+    "waxed_weathered_copper_bulb", "waxed_weathered_copper_door", "waxed_weathered_copper_grate", "waxed_weathered_copper_trapdoor",
+    "waxed_weathered_cut_copper", "waxed_weathered_cut_copper_slab", "waxed_weathered_cut_copper_stairs", "acacia_log", "acacia_wood", "bamboo_block",
+    "birch_log", "birch_wood", "cherry_log", "cherry_wood", "crimson_hyphae", "crimson_stem", "dark_oak_log", "dark_oak_wood", "jungle_log", "jungle_wood",
+    "mangrove_log", "mangrove_wood", "oak_log", "oak_wood", "pale_oak_log", "pale_oak_wood", "spruce_log", "spruce_wood", "stripped_acacia_log",
+    "stripped_acacia_wood", "stripped_bamboo_block", "stripped_birch_log", "stripped_birch_wood", "stripped_cherry_log", "stripped_cherry_wood",
+    "stripped_crimson_hyphae", "stripped_crimson_stem", "stripped_dark_oak_log", "stripped_dark_oak_wood", "stripped_jungle_log", "stripped_jungle_wood",
+    "stripped_mangrove_log", "stripped_mangrove_wood", "stripped_oak_log", "stripped_oak_wood", "stripped_pale_oak_log", "stripped_pale_oak_wood",
+    "stripped_spruce_log", "stripped_spruce_wood", "stripped_warped_hyphae", "stripped_warped_stem", "warped_hyphae", "warped_stem", "oak_planks", "pumpkin",
+    "crafting_table", "stone"
+   ]
+  },
+  {
+   "name": "63",
+   "items": ["honeycomb"],
+   "blocks": [
+    "chiseled_copper", "copper_block", "cut_copper", "exposed_chiseled_copper", "exposed_copper", "exposed_cut_copper", "oxidized_chiseled_copper",
+    "oxidized_copper", "oxidized_cut_copper", "weathered_chiseled_copper", "weathered_copper", "weathered_cut_copper", "copper_grate",
+    "exposed_copper_grate", "oxidized_copper_grate", "weathered_copper_grate", "cut_copper_slab", "exposed_cut_copper_slab", "oxidized_cut_copper_slab",
+    "weathered_cut_copper_slab", "cut_copper_stairs", "exposed_cut_copper_stairs", "oxidized_cut_copper_stairs", "weathered_cut_copper_stairs",
+    "copper_trapdoor", "exposed_copper_trapdoor", "oxidized_copper_trapdoor", "weathered_copper_trapdoor", "copper_door", "exposed_copper_door",
+    "oxidized_copper_door", "weathered_copper_door", "copper_bulb", "exposed_copper_bulb", "oxidized_copper_bulb", "weathered_copper_bulb",
+    "waxed_chiseled_copper", "waxed_copper_block", "waxed_copper_bulb", "waxed_copper_door", "oak_sign", "oak_wall_sign", "oak_hanging_sign",
+    "oak_wall_hanging_sign", "oak_sign{is_waxed:1b}", "oak_sign{front_text:{has_glowing_text:1b}}",
+    "oak_sign{front_text:{messages:['\"a\"','\"\"','\"\"','\"\"']}}", "stone"
+   ]
+  },
+  {"name": "64", "items": ["diamond_axe", "honeycomb"], "blocks": ["exposed_copper", "oak_log"], "mode": "creative"},
+  {"name": "65", "items": ["wooden_axe", "honeycomb"], "blocks": ["exposed_copper", "oak_log", "oxidized_copper_door", "copper_bulb"], "sneak": true},
+  {"name": "66", "items": ["wooden_axe"], "blocks": ["oak_log", "exposed_copper"], "mode": "adventure"},
+  {
+   "name": "67",
+   "items": ["wooden_hoe", "wooden_shovel", "water_bottle", "glass_bottle", "splash_water"],
+   "blocks": [
+    "grass_block", "dirt", "coarse_dirt", "rooted_dirt", "podzol", "mycelium", "dirt_path", "farmland", "mud", "moss_block", "sand", "stone", "snow_block",
+    "clay"
+   ],
+   "face": "up"
+  },
+  {
+   "name": "68",
+   "items": ["wooden_hoe", "wooden_shovel", "water_bottle"],
+   "blocks": [
+    "grass_block", "dirt", "coarse_dirt", "rooted_dirt", "podzol", "mycelium", "dirt_path", "farmland", "mud", "moss_block", "sand", "stone", "snow_block",
+    "clay"
+   ],
+   "face": "south"
+  },
+  {
+   "name": "69",
+   "items": ["wooden_hoe", "wooden_shovel", "water_bottle"],
+   "blocks": [
+    "grass_block", "dirt", "coarse_dirt", "rooted_dirt", "podzol", "mycelium", "dirt_path", "farmland", "mud", "moss_block", "sand", "stone", "snow_block",
+    "clay"
+   ],
+   "face": "down"
+  },
+  {
+   "name": "70",
+   "items": ["wooden_hoe", "wooden_shovel", "water_bottle"],
+   "blocks": ["grass_block", "dirt", "coarse_dirt", "rooted_dirt", "podzol", "mycelium"],
+   "face": "up",
+   "cells": {"0 1 0": "stone"},
+   "note": "stone above"
+  },
+  {
+   "name": "71",
+   "items": ["wooden_hoe", "wooden_shovel", "water_bottle"],
+   "blocks": ["grass_block", "dirt", "coarse_dirt", "rooted_dirt"],
+   "face": "up",
+   "cells": {"0 1 0": "short_grass"},
+   "note": "grass above"
+  },
+  {
+   "name": "72",
+   "items": ["wooden_hoe", "wooden_shovel", "water_bottle"],
+   "blocks": ["grass_block", "dirt", "coarse_dirt", "rooted_dirt"],
+   "face": "up",
+   "mode": "creative"
+  },
+  {"name": "73", "items": ["wooden_hoe"], "blocks": ["dirt"], "face": "up", "mode": "adventure"},
+  {
+   "name": "74",
+   "items": ["shears"],
+   "blocks": [
+    "pumpkin", "twisting_vines", "weeping_vines", "cave_vines", "kelp", "white_wool", "cobweb", "oak_leaves", "tripwire", "beehive", "carved_pumpkin",
+    "vine", "short_grass"
+   ]
+  },
+  {"name": "75", "items": ["shears"], "blocks": ["pumpkin"], "face": "up"},
+  {"name": "76", "items": ["shears"], "blocks": ["pumpkin"], "mode": "creative"},
+  {
+   "name": "77",
+   "items": ["five_bone_meal"],
+   "blocks": [
+    "wheat", "wheat[age=7]", "carrots", "potatoes", "beetroots", "melon_stem", "pumpkin_stem[age=7]", "torchflower_crop", "pitcher_crop", "cocoa",
+    "cocoa[facing=north,age=0]", "nether_wart", "oak_sapling", "azalea", "mangrove_propagule", "bamboo", "bamboo_sapling", "sweet_berry_bush",
+    "sweet_berry_bush[age=3]", "cave_vines", "cave_vines_plant", "kelp", "sugar_cane", "cactus", "short_grass", "fern", "tall_grass", "sunflower", "peony",
+    "poppy", "pink_petals", "pink_petals[flower_amount=4]", "wildflowers", "grass_block", "moss_block", "pale_moss_block", "crimson_nylium", "netherrack",
+    "rooted_dirt", "glow_lichen", "big_dripleaf", "small_dripleaf", "brown_mushroom", "crimson_fungus", "twisting_vines", "weeping_vines",
+    "pale_hanging_moss", "mangrove_leaves", "oak_leaves", "firefly_bush", "bush", "short_dry_grass", "tall_dry_grass", "dirt", "closed_eyeblossom",
+    "spore_blossom", "leaf_litter", "hanging_roots", "cactus_flower", "dead_bush", "vine", "sea_pickle", "wither_rose", "lily_of_the_valley"
+   ]
+  },
+  {"name": "78", "items": ["five_bone_meal"], "blocks": ["wheat", "grass_block", "sunflower"], "mode": "creative"},
+  {"name": "79", "items": ["five_bone_meal"], "blocks": ["wheat", "sunflower"], "mode": "adventure"},
+  {
+   "name": "80",
+   "items": ["red_dye", "white_dye", "black_dye", "glow_ink_sac", "ink_sac", "dirt", "stick"],
+   "blocks": [
+    "oak_sign", "oak_wall_sign", "oak_hanging_sign", "oak_wall_hanging_sign", "oak_sign{is_waxed:1b}", "oak_sign{front_text:{has_glowing_text:1b}}",
+    "oak_sign{front_text:{messages:['\"a\"','\"\"','\"\"','\"\"']}}"
+   ]
+  },
+  {"name": "81", "items": ["red_dye"], "blocks": ["oak_sign"], "mode": "creative"},
+  {"name": "82", "items": ["red_dye", "dirt"], "blocks": ["oak_sign"], "sneak": true},
+  {
+   "name": "83",
+   "items": ["hand"],
+   "blocks": [
+    "oak_sign", "oak_wall_sign", "oak_hanging_sign", "oak_wall_hanging_sign", "oak_sign{is_waxed:1b}", "oak_sign{front_text:{has_glowing_text:1b}}",
+    "oak_sign{front_text:{messages:['\"a\"','\"\"','\"\"','\"\"']}}"
+   ]
+  },
+  {"name": "84", "items": ["ender_eye"], "blocks": ["end_portal_frame", "end_portal_frame[eye=true]", "stone"]},
+  {"name": "85", "items": ["ender_eye"], "blocks": ["end_portal_frame"], "mode": "creative"},
+  {"name": "86", "items": ["end_crystal"], "blocks": ["obsidian", "bedrock", "stone"]},
+  {"name": "87", "items": ["end_crystal"], "blocks": ["obsidian", "bedrock", "crying_obsidian"], "face": "up"},
+  {"name": "88", "items": ["end_crystal"], "blocks": ["obsidian"], "face": "up", "cells": {"0 1 0": "short_grass"}, "note": "grass above"},
+  {
+   "name": "89",
+   "items": ["pig_spawn_egg", "zombie_spawn_egg"],
+   "blocks": ["spawner", "spawner{SpawnData:{entity:{id:\"minecraft:cow\"}}}", "trial_spawner", "stone", "short_grass", "chest"]
+  },
+  {"name": "90", "items": ["pig_spawn_egg", "zombie_spawn_egg"], "blocks": ["stone", "spawner", "trial_spawner"], "face": "up"},
+  {"name": "91", "items": ["pig_spawn_egg"], "blocks": ["spawner", "trial_spawner"], "mode": "creative"},
+  {"name": "92", "items": ["pig_spawn_egg"], "blocks": ["spawner", "stone"], "mode": "adventure"},
+  {"name": "93", "items": ["trial_key", "ominous_trial_key", "dirt"], "blocks": ["vault", "vault[ominous=true]"]},
+  {
+   "name": "94",
+   "items": [
+    "armor_stand", "item_frame", "glow_item_frame", "painting", "minecart", "chest_minecart", "tnt_minecart", "oak_boat", "lead", "firework_rocket",
+    "name_tag", "ender_pearl", "snowball", "wind_charge", "brush", "spyglass", "goat_horn", "experience_bottle", "debug_stick", "filled_map", "map",
+    "bundle", "saddle", "egg"
+   ],
+   "blocks": ["stone", "rail", "powered_rail", "oak_fence", "grass_block", "white_banner"]
+  },
+  {
+   "name": "95",
+   "items": [
+    "armor_stand", "item_frame", "glow_item_frame", "painting", "minecart", "chest_minecart", "tnt_minecart", "oak_boat", "lead", "firework_rocket",
+    "name_tag", "ender_pearl", "snowball", "wind_charge", "brush", "spyglass", "goat_horn", "experience_bottle", "debug_stick", "filled_map", "map",
+    "bundle", "saddle", "egg"
+   ],
+   "blocks": ["stone"],
+   "face": "up"
+  },
+  {"name": "96", "items": ["armor_stand", "item_frame", "painting"], "blocks": ["stone"], "face": "down"},
+  {"name": "97", "items": ["armor_stand", "minecart", "item_frame", "firework_rocket"], "blocks": ["stone", "rail"], "mode": "creative", "face": "up"},
+  {"name": "98", "items": ["debug_stick"], "blocks": ["oak_stairs", "oak_fence", "stone", "repeater"], "mode": "creative"},
+  {"name": "99", "items": ["debug_stick"], "blocks": ["oak_stairs"], "mode": "creative", "sneak": true},
+  {"name": "100", "items": ["redstone", "string", "coal"], "blocks": ["stone", "redstone_wire"], "face": "up"},
+  {"name": "101", "items": ["raw_iron", "iron_ingot", "emerald"], "blocks": ["beacon", "furnace", "smithing_table", "anvil"]},
+  {
+   "name": "102",
+   "items": [
+    "iron_block", "anvil", "five_dirt", "torch", "bucket", "water_bucket", "lava_bucket", "cod_bucket", "powder_snow_bucket", "mace", "trident", "bow",
+    "shield", "apple", "iron_helmet"
+   ],
+   "blocks": ["redstone_ore", "crafter", "dispenser", "hopper", "stonecutter", "grindstone", "loom", "smoker"]
+  }
+ ]
+}

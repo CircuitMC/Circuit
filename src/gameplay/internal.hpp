@@ -36,7 +36,9 @@ void shape_updates(RuleContext& ctx, BlockPos pos, BlockState prev, BlockState n
 // A state change that sends shape updates but no neighbor updates.
 void set_block_quiet(RuleContext& ctx, BlockPos pos, BlockState state);
 // Breaks a block: its drops, then air with full updates.
-void destroy_block(RuleContext& ctx, BlockPos pos);
+// `told`: the players near it see and hear it break. Not so where a caller
+// tells them itself, or where no recording shows that they are told.
+void destroy_block(RuleContext& ctx, BlockPos pos, bool told = true);
 // Output update of a diode-like component: its front block, then the front
 // block's neighbors except the component itself.
 void update_front(RuleContext& ctx, BlockPos pos, Direction output, std::optional<BlockState> cause = std::nullopt);
@@ -112,6 +114,12 @@ bool still_holds(RuleContext& ctx, const contracts::SlotRead& read);
 // Records a sound played at a block's center (sound_played), at `pitch`,
 // heard by the players near it but `except`, whose client plays it itself.
 void play_sound(RuleContext& ctx, BlockPos pos, contracts::SoundEvent sound, float pitch = 1.0f, contracts::PlayerKey except = {});
+// The same for the sound of block `s` (SoundEvent::block_placed and the
+// others that a block names); silent under the older rule sets, as every
+// sound after fire_charge_use.
+void play_block_sound(RuleContext& ctx, BlockPos pos, contracts::SoundEvent sound, BlockState s, float pitch = 1.0f, contracts::PlayerKey except = {});
+// A pitch between `low` and `high` that no draw of the rules decides.
+float free_pitch(RuleContext& ctx, BlockPos pos, float low, float high);
 // Adds a stack to a player's inventory in the target version's order for
 // picked-up items; returns what does not fit.
 ItemStack add_to_player(RuleContext& ctx, PlayerInventory& inv, ItemStack stack, std::uint8_t selected);
@@ -204,7 +212,7 @@ void torch_updates(RuleContext& ctx, BlockPos pos, BlockState torch);
 void check_torch(RuleContext& ctx, BlockPos pos, BlockState s);
 void tick_torch(RuleContext& ctx, BlockPos pos, BlockState s);
 // A player or command uses the button.
-void press_button(RuleContext& ctx, BlockPos pos, BlockState s);
+void press_button(RuleContext& ctx, BlockPos pos, BlockState s, contracts::PlayerKey actor = {});
 void tick_button(RuleContext& ctx, BlockPos pos, BlockState s);
 void button_removed(RuleContext& ctx, BlockPos pos, BlockState previous);
 // An entity whose box ends a move in the cell of a wooden button makes it
@@ -363,6 +371,12 @@ void support_tick(RuleContext& ctx, BlockPos pos, BlockState s);
 // Either half of a tall flower, tall grass or a large fern.
 bool tall_plant(BlockState s);
 std::optional<ItemStack> supported_drop(BlockState s);
+// Whether a body stands where a block would collide with it.
+bool body_in_way(RuleContext& ctx, BlockPos pos, BlockState s);
+// Where the other half of a door, a bed or a tall plant is.
+std::optional<BlockPos> partner_half(BlockPos pos, BlockState s);
+bool keeps_name(RuleContext& ctx, BlockPos pos, BlockState s);
+void keep_components(RuleContext& ctx, BlockPos pos, const ItemStack& item);
 
 // ---- cacti (farmland.cpp) ----
 // An item loses `amount` health; true when that leaves none and it is gone.
@@ -857,7 +871,11 @@ contracts::Result<std::function<void()>> plan_spawn_offspring(RuleContext&, cont
                                                             const Entity& parent);
 // The water, or else the block, in the player's view that a lily pad or
 // frogspawn is put on.
-std::optional<BlockPos> surface_in_view(RuleContext& ctx, const contracts::PlayerUseItem& c);
+struct Surface {
+    BlockPos cell;
+    std::optional<contracts::Direction> side; // of a block, none for water and where nothing is met
+};
+std::optional<Surface> surface_in_view(RuleContext& ctx, const contracts::PlayerUseItem& c);
 contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const contracts::PlayerUseItem& c,
                                                       std::uint64_t admission = 0);
 // An empty map used: a new map and its filled map (cartography.cpp).

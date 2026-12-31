@@ -39,6 +39,7 @@ A recording is a file of JSON lines: a header with the probe, its revision, vers
 | `capabilities.json` | The questions each of these files answers, and how to find the answers |
 | `topics/<topic>/<probe>.json`, `.py` | Probes: data, with a script where data is not enough |
 | `placement_fixture.py` | Writes the recordings of `blocks/placing_*` as the fixture of `tests/evidence/placement_cases.cpp` |
+| `clicking_fixture.py`, `hearing_fixture.py`, `setting_fixture.py` | The same for `blocks/clicking_*`, `blocks/hearing` and `blocks/setting`, read by `tests/view/click_cases.cpp` |
 | `probekit/` | The library: servers, console, RCON, client, tick recorder, NBT, recordings, comparison, table |
 
 A test in `tests/tools/probe_tests.py` rejects a version number anywhere else in this directory.

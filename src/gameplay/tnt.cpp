@@ -54,6 +54,7 @@ void prime(RuleContext& ctx, BlockPos pos, entity::Uuid by = {}) {
     if (ctx.bundle().rules->id == contracts::portal_rules) e.tnt().lit_by = by;
     const auto id = ctx.spawn_entity(e);
     record_spawn(ctx, id, e);
+    play_block_sound(ctx, pos, contracts::SoundEvent::tnt_primed, ctx.block(pos));
     vibration::block(ctx, vibration::Event::prime_fuse, pos);
     set_block(ctx, pos, blocks::air());
 }

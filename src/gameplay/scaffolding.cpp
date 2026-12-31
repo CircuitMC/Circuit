@@ -2,6 +2,8 @@
 #include "scaffolding.hpp"
 #include "cake.hpp"
 #include "internal.hpp"
+#include "growth.hpp"
+#include "block_items.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <algorithm>
 
@@ -90,7 +92,7 @@ Plan place(RuleContext& ctx, const contracts::PlayerUse& use, const PlayerInvent
     }
     const auto here = ctx.block(target);
     if (!block_replaceable(here)) return std::unexpected(ErrorCode::occupied);
-    const auto next = support(ctx, target, here == blocks::water_source());
+    const auto next = support(ctx, target, detail::growth::live(ctx) ? detail::block_items::in_water(here) : here == blocks::water_source());
     if (!extending && next.distance == 7) return std::unexpected(ErrorCode::not_usable);
     const auto state = layout().state(next);
     return [&ctx, use, held, target, state] {
@@ -126,7 +128,7 @@ void tick(RuleContext& ctx, BlockPos pos, BlockState state) {
         detail::spawn_falling_block(ctx, pos, layout().state(next), old.water ? blocks::water_source() : blocks::air());
     } else {
         ctx.record(contracts::TraceKind::level_event, pos, 2001, state.raw());
-        detail::destroy_block(ctx, pos);
+        detail::destroy_block(ctx, pos, false);
     }
 }
 } // namespace circuit::gameplay::scaffold

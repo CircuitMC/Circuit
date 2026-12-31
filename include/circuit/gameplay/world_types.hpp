@@ -74,6 +74,9 @@ using contracts::Tick;
 using contracts::TickList;
 
 [[nodiscard]] bool brushable(BlockState state) noexcept;
+// Whether a click may do something to this block itself, whatever the player
+// holds, so that a brush in hand is not started (clicking_hand).
+[[nodiscard]] bool answers_click(BlockState state);
 [[nodiscard]] bool hive_block(BlockState state) noexcept;
 [[nodiscard]] bool heart_block(BlockState state) noexcept;
 [[nodiscard]] bool is_passive_spawner(BlockState state) noexcept;

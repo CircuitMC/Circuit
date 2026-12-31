@@ -3,7 +3,7 @@
 # Java Edition 1.21.4: the outcomes that differ from scenes-1.21.8.txt. `skip`: no such item or block.
 item|leaf_litter
 skip|creative|||0-5
-skip|survival|||0-80 112-116 162-165
+skip|survival|||0-80 112-116 211-214
 item|cactus_flower
 skip|creative|||0-5
 skip|survival|||0-80 112-116
@@ -23,6 +23,22 @@ item|cocoa_beans
 skip|survival|||112-116
 item|tube_coral
 skip|survival|||112-116
+item|skeleton_skull
+skip|survival|||143
+item|player_head
+skip|survival|||143
+item|dragon_head
+skip|survival|||143
+item|resin_clump
+skip|survival|||112-116 143
+item|sculk_vein
+skip|survival|||112-116 143
+item|torch
+skip|survival|||143
+item|oak_sign
+skip|survival|||143
+item|white_banner
+skip|survival|||143
 item|pale_moss_carpet
 skip|survival|||112-116
 item|pitcher_plant
@@ -32,9 +48,9 @@ skip|survival|||112-116
 item|kelp
 skip|survival|||112-116
 item|lily_pad
-skip|survival|||112-116
+skip|survival|||112-116 304-307
 item|frogspawn
-skip|survival|||112-116
+skip|survival|||112-116 304-307
 item|brown_mushroom
 skip|survival|||112-116
 item|sugar_cane
@@ -62,4 +78,6 @@ skip|survival|||112-116
 item|pitcher_pod
 skip|survival|||112-116
 item|wildflowers
-skip|survival|||0-51 162-165
+skip|survival|||0-51 211-214
+item|water_bucket
+skip|survival|||304-307

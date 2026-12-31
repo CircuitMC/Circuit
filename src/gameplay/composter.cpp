@@ -94,7 +94,9 @@ void compost(RuleContext& ctx, BlockPos pos, const ItemStack& stack) {
 }
 
 void tick_composter(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (s.level() == full) set_block(ctx, pos, s.with_level(ready));
+    if (s.level() != full) return;
+    set_block(ctx, pos, s.with_level(ready));
+    play_block_sound(ctx, pos, contracts::SoundEvent::composter_ready, s);
 }
 
 bool composter_ready(BlockState s) { return s.is(BlockType::composter) && s.level() == ready; }
@@ -121,6 +123,7 @@ void pop_bone_meal(RuleContext& ctx, BlockPos pos) {
     const double vx = ctx.random_double() * 0.2 - 0.1;
     const double vz = ctx.random_double() * 0.2 - 0.1;
     spawn_dropped(ctx, contracts::block_of({x, y, z}), {x, y, z}, {vx, 0.2, vz}, ItemStack{items::bone_meal, 1}, pickup_delay);
+    play_block_sound(ctx, pos, contracts::SoundEvent::composter_empty, ctx.block(pos));
     empty_composter(ctx, pos);
 }
 

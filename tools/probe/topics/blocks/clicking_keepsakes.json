@@ -1,0 +1,438 @@
+{
+ "schema": "circuit-probe-1",
+ "families": [
+  "V11",
+  "V14",
+  "V16",
+  "V24"
+ ],
+ "needs": [
+  "client"
+ ],
+ "requires": [
+  "tick_command"
+ ],
+ "minutes": 4,
+ "seed": 0,
+ "samples": 1,
+ "world": {
+  "load": [
+   -16,
+   -16,
+   31,
+   31
+  ]
+ },
+ "rules": {
+  "mob_spawning": false,
+  "spawn_chunk_radius": 0,
+  "daylight_cycle": false,
+  "random_tick_speed": 0
+ },
+ "title": "Beds with room behind them, and what a block entity keeps of its item and gives back when mined",
+ "defaults": {
+  "tick_rate": 200,
+  "around": 3,
+  "hunger_ticks": 40,
+  "states": {
+   "lever": "lever[facing=south,face=wall]",
+   "oak_wall_sign": "oak_wall_sign[facing=south]",
+   "oak_wall_hanging_sign": "oak_wall_hanging_sign[facing=south]",
+   "bell": "bell[facing=south,attachment=floor]",
+   "cocoa": "cocoa[facing=north,age=2]",
+   "glow_lichen": "glow_lichen[north=true]",
+   "vine": "vine[north=true]",
+   "white_bed": "white_bed[part=foot,facing=north]",
+   "tall_seagrass": "tall_seagrass[half=lower]"
+  },
+  "with": {
+   "oak_door": {
+    "0 1 0": "oak_door[half=upper]"
+   },
+   "waxed_copper_door": {
+    "0 1 0": "waxed_copper_door[half=upper]"
+   },
+   "waxed_exposed_copper_door": {
+    "0 1 0": "waxed_exposed_copper_door[half=upper]"
+   },
+   "waxed_oxidized_copper_door": {
+    "0 1 0": "waxed_oxidized_copper_door[half=upper]"
+   },
+   "waxed_weathered_copper_door": {
+    "0 1 0": "waxed_weathered_copper_door[half=upper]"
+   },
+   "copper_door": {
+    "0 1 0": "copper_door[half=upper]"
+   },
+   "exposed_copper_door": {
+    "0 1 0": "exposed_copper_door[half=upper]"
+   },
+   "oxidized_copper_door": {
+    "0 1 0": "oxidized_copper_door[half=upper]"
+   },
+   "weathered_copper_door": {
+    "0 1 0": "weathered_copper_door[half=upper]"
+   },
+   "white_bed": {
+    "0 0 -1": "white_bed[part=head,facing=north]"
+   },
+   "cocoa": {
+    "0 0 -1": "jungle_log"
+   },
+   "spore_blossom": {
+    "0 1 0": "stone"
+   },
+   "hanging_roots": {
+    "0 1 0": "stone"
+   },
+   "pale_hanging_moss": {
+    "0 1 0": "stone"
+   },
+   "weeping_vines": {
+    "0 1 0": "stone"
+   },
+   "cave_vines": {
+    "0 1 0": "stone"
+   },
+   "cave_vines[berries=true]": {
+    "0 1 0": "stone"
+   },
+   "cave_vines_plant[berries=true]": {
+    "0 1 0": "stone",
+    "0 -1 0": "cave_vines"
+   },
+   "cave_vines_plant": {
+    "0 1 0": "stone",
+    "0 -1 0": "cave_vines"
+   },
+   "oak_hanging_sign": {
+    "0 1 0": "stone"
+   },
+   "tall_grass": {
+    "0 1 0": "tall_grass[half=upper]"
+   },
+   "sunflower": {
+    "0 1 0": "sunflower[half=upper]"
+   },
+   "sugar_cane": {
+    "1 -1 0": "water",
+    "2 -1 0": "stone",
+    "1 -2 0": "stone",
+    "1 -1 1": "stone",
+    "1 -1 -1": "stone"
+   },
+   "cactus": {
+    "0 0 -1": "air"
+   }
+  },
+  "floors": {
+   "grass_block": [
+    "azalea",
+    "bamboo",
+    "bamboo_sapling",
+    "big_dripleaf",
+    "bush",
+    "closed_eyeblossom",
+    "dead_bush",
+    "fern",
+    "firefly_bush",
+    "leaf_litter",
+    "lily_of_the_valley",
+    "mangrove_propagule",
+    "oak_sapling",
+    "peony",
+    "pink_petals",
+    "poppy",
+    "short_dry_grass",
+    "short_grass",
+    "sugar_cane",
+    "sunflower",
+    "sweet_berry_bush",
+    "tall_dry_grass",
+    "tall_grass",
+    "wildflowers"
+   ],
+   "farmland[moisture=7]": [
+    "beetroots",
+    "carrots",
+    "melon_stem",
+    "pitcher_crop",
+    "potatoes",
+    "pumpkin_stem",
+    "torchflower_crop",
+    "wheat"
+   ],
+   "soul_sand": [
+    "nether_wart",
+    "wither_rose"
+   ],
+   "warped_nylium": [
+    "crimson_fungus"
+   ],
+   "netherrack": [],
+   "sand": [
+    "cactus"
+   ],
+   "end_stone": [],
+   "mycelium": [
+    "brown_mushroom"
+   ]
+  },
+  "excluded": [],
+  "groups": {},
+  "kinds": {},
+  "items": {
+   "red_bed{part:head}": "red_bed[block_state={part:\"head\"}]",
+   "red_bed{occupied:true}": "red_bed[block_state={occupied:\"true\"}]",
+   "red_bed{facing:east}": "red_bed[block_state={facing:\"east\"}]",
+   "red_bed{part:neck}": "red_bed[block_state={part:\"neck\"}]",
+   "small_dripleaf{half:upper}": "small_dripleaf[block_state={half:\"upper\"}]",
+   "small_dripleaf{facing:east}": "small_dripleaf[block_state={facing:\"east\"}]",
+   "pitcher_plant{half:upper}": "pitcher_plant[block_state={half:\"upper\"}]",
+   "named_furnace": "furnace[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_smoker": "smoker[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_blast_furnace": "blast_furnace[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_brewing_stand": "brewing_stand[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_crafter": "crafter[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_chest": "chest[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_trapped_chest": "trapped_chest[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_barrel": "barrel[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_hopper": "hopper[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_dispenser": "dispenser[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_dropper": "dropper[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_shulker_box": "shulker_box[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_enchanting_table": "enchanting_table[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_beacon": "beacon[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_ender_chest": "ender_chest[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_chiseled_bookshelf": "chiseled_bookshelf[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_jukebox": "jukebox[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_lectern": "lectern[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_decorated_pot": "decorated_pot[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_campfire": "campfire[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_white_banner": "white_banner[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_bell": "bell[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_conduit": "conduit[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_daylight_detector": "daylight_detector[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_comparator": "comparator[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_spawner": "spawner[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_sculk_sensor": "sculk_sensor[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_beehive": "beehive[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_suspicious_sand": "suspicious_sand[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_skeleton_skull": "skeleton_skull[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_player_head": "player_head[custom_name='\"Hoard\"',custom_data={a:1}]",
+   "named_oak_sign": "oak_sign[custom_name='\"Hoard\"',custom_data={a:1}]"
+  },
+  "dig_ticks": 120
+ },
+ "cases": [
+  {
+   "name": "0",
+   "items": [
+    "red_bed{part:head}",
+    "red_bed{occupied:true}",
+    "red_bed{facing:east}",
+    "red_bed{part:neck}",
+    "red_bed"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 0 -1": "air"
+   },
+   "mode": "survival"
+  },
+  {
+   "name": "1",
+   "items": [
+    "red_bed{part:head}",
+    "red_bed{occupied:true}",
+    "red_bed{facing:east}",
+    "red_bed{part:neck}",
+    "red_bed"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block",
+    "0 0 -1": "air"
+   },
+   "mode": "creative"
+  },
+  {
+   "name": "2",
+   "items": [
+    "small_dripleaf{half:upper}",
+    "small_dripleaf{facing:east}",
+    "small_dripleaf",
+    "pitcher_plant{half:upper}"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "clay"
+   }
+  },
+  {
+   "name": "3",
+   "items": [
+    "red_bed"
+   ],
+   "blocks": [
+    "water",
+    "seagrass",
+    "short_grass"
+   ],
+   "cells": {
+    "0 0 1": "stone",
+    "1 0 0": "stone",
+    "-1 0 0": "stone",
+    "0 1 0": "air",
+    "0 1 -1": "air",
+    "0 0 -2": "stone",
+    "1 0 -1": "stone",
+    "-1 0 -1": "stone",
+    "0 -1 0": "dirt",
+    "0 0 -1": "water"
+   },
+   "note": "water behind"
+  },
+  {
+   "name": "4",
+   "items": [
+    "hand",
+    "music_disc_13",
+    "comparator"
+   ],
+   "blocks": [
+    "jukebox[has_record=true]"
+   ]
+  },
+  {
+   "name": "5",
+   "items": [
+    "named_furnace",
+    "named_smoker",
+    "named_blast_furnace",
+    "named_brewing_stand",
+    "named_crafter",
+    "named_chest",
+    "named_trapped_chest",
+    "named_barrel",
+    "named_hopper",
+    "named_dispenser",
+    "named_dropper",
+    "named_shulker_box",
+    "named_enchanting_table",
+    "named_beacon",
+    "named_ender_chest",
+    "named_chiseled_bookshelf",
+    "named_jukebox",
+    "named_lectern",
+    "named_decorated_pot",
+    "named_campfire",
+    "named_white_banner",
+    "named_bell",
+    "named_conduit",
+    "named_daylight_detector",
+    "named_comparator",
+    "named_spawner",
+    "named_sculk_sensor",
+    "named_beehive",
+    "named_suspicious_sand",
+    "named_skeleton_skull",
+    "named_player_head",
+    "named_oak_sign"
+   ],
+   "blocks": [
+    "short_grass"
+   ],
+   "cells": {
+    "0 -1 0": "grass_block"
+   }
+  },
+  {
+   "name": "6",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "furnace{CustomName:'\"Hoard\"'}",
+    "smoker{CustomName:'\"Hoard\"'}",
+    "blast_furnace{CustomName:'\"Hoard\"'}",
+    "brewing_stand{CustomName:'\"Hoard\"'}",
+    "crafter{CustomName:'\"Hoard\"'}",
+    "chest{CustomName:'\"Hoard\"'}",
+    "trapped_chest{CustomName:'\"Hoard\"'}",
+    "barrel{CustomName:'\"Hoard\"'}",
+    "hopper{CustomName:'\"Hoard\"'}",
+    "dispenser{CustomName:'\"Hoard\"'}",
+    "dropper{CustomName:'\"Hoard\"'}",
+    "shulker_box{CustomName:'\"Hoard\"'}",
+    "enchanting_table{CustomName:'\"Hoard\"'}",
+    "beacon{CustomName:'\"Hoard\"'}",
+    "ender_chest{CustomName:'\"Hoard\"'}",
+    "chiseled_bookshelf{CustomName:'\"Hoard\"'}",
+    "jukebox{CustomName:'\"Hoard\"'}",
+    "lectern{CustomName:'\"Hoard\"'}",
+    "decorated_pot{CustomName:'\"Hoard\"'}",
+    "campfire{CustomName:'\"Hoard\"'}",
+    "bell{CustomName:'\"Hoard\"'}",
+    "conduit{CustomName:'\"Hoard\"'}",
+    "daylight_detector{CustomName:'\"Hoard\"'}",
+    "comparator{CustomName:'\"Hoard\"'}",
+    "spawner{CustomName:'\"Hoard\"'}",
+    "sculk_sensor{CustomName:'\"Hoard\"'}",
+    "beehive{CustomName:'\"Hoard\"'}",
+    "suspicious_sand{CustomName:'\"Hoard\"'}",
+    "skeleton_skull{CustomName:'\"Hoard\"'}",
+    "player_head{CustomName:'\"Hoard\"'}"
+   ],
+   "dig": "0 0 0",
+   "mode": "survival"
+  },
+  {
+   "name": "7",
+   "items": [
+    "netherite_pickaxe"
+   ],
+   "blocks": [
+    "furnace{CustomName:'\"Hoard\"'}",
+    "smoker{CustomName:'\"Hoard\"'}",
+    "blast_furnace{CustomName:'\"Hoard\"'}",
+    "brewing_stand{CustomName:'\"Hoard\"'}",
+    "crafter{CustomName:'\"Hoard\"'}",
+    "chest{CustomName:'\"Hoard\"'}",
+    "trapped_chest{CustomName:'\"Hoard\"'}",
+    "barrel{CustomName:'\"Hoard\"'}",
+    "hopper{CustomName:'\"Hoard\"'}",
+    "dispenser{CustomName:'\"Hoard\"'}",
+    "dropper{CustomName:'\"Hoard\"'}",
+    "shulker_box{CustomName:'\"Hoard\"'}",
+    "enchanting_table{CustomName:'\"Hoard\"'}",
+    "beacon{CustomName:'\"Hoard\"'}",
+    "ender_chest{CustomName:'\"Hoard\"'}",
+    "chiseled_bookshelf{CustomName:'\"Hoard\"'}",
+    "jukebox{CustomName:'\"Hoard\"'}",
+    "lectern{CustomName:'\"Hoard\"'}",
+    "decorated_pot{CustomName:'\"Hoard\"'}",
+    "campfire{CustomName:'\"Hoard\"'}",
+    "bell{CustomName:'\"Hoard\"'}",
+    "conduit{CustomName:'\"Hoard\"'}",
+    "daylight_detector{CustomName:'\"Hoard\"'}",
+    "comparator{CustomName:'\"Hoard\"'}",
+    "spawner{CustomName:'\"Hoard\"'}",
+    "sculk_sensor{CustomName:'\"Hoard\"'}",
+    "beehive{CustomName:'\"Hoard\"'}",
+    "suspicious_sand{CustomName:'\"Hoard\"'}",
+    "skeleton_skull{CustomName:'\"Hoard\"'}",
+    "player_head{CustomName:'\"Hoard\"'}"
+   ],
+   "dig": "0 0 0",
+   "mode": "creative"
+  }
+ ]
+}

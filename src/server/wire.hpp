@@ -650,12 +650,14 @@ public:
         attack_crit, attack_knockback, attack_nodamage, attack_strong, attack_sweep, attack_weak, shield_block, shield_break, levelup,
         thorns_hit, item_pickup, pearl_teleport, spyglass_start, spyglass_stop, enderman_teleport
     };
-    enum class SoundCategory : std::int32_t { block = 4, hostile = 5, neutral = 6, player = 7, ambient = 8 };
+    enum class SoundCategory : std::int32_t { record = 2, block = 4, hostile = 5, neutral = 6, player = 7, ambient = 8 };
     Bytes player_sound(PlayerSound sound, Vec3 at, float volume, float pitch, std::int64_t seed,
                        SoundCategory category = SoundCategory::player) const;
     // An item can select a registered event or an inline event with a fixed range.
     [[nodiscard]] Bytes consume_sound(std::span<const std::byte> holder, Vec3 at, float volume, float pitch,
                                       std::int64_t seed, SoundCategory category) const;
+    // A registered event by its name without namespace.
+    [[nodiscard]] Bytes named_sound(std::string_view name, Vec3 at, float volume, float pitch, std::int64_t seed, SoundCategory category) const;
     // The horn plays at the user's entity in the records category.
     [[nodiscard]] Bytes horn_sound(std::int32_t entity_id, const contracts::Instrument&, std::int64_t seed) const;
     // Right-click equipping uses the stack's registered or inline sound holder.

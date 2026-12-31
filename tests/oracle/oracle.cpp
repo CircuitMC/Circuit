@@ -1228,6 +1228,7 @@ void Oracle::suspend_pearls(contracts::PlayerKey owner) {
 }
 
 void Oracle::execute(const std::vector<contracts::Command>& commands) {
+    ctx_->replaced().reset();
     if (failed_) throw std::logic_error("oracle: previous tick failed");
     if (!gameplay::executable_inputs(commands, bundle_.rules->id, bundle_.id))
         throw std::invalid_argument("oracle: unsupported command");

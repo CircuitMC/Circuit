@@ -123,6 +123,19 @@ inline BlockState state_of(std::string_view release, const std::string& notation
     return own ? *own : BlockState::registered(*state);
 }
 
+// A state as the recordings name it: without the namespace, properties in order.
+inline std::string notation_of(BlockState s) {
+    auto text = block_notation(s);
+    if (text.starts_with("minecraft:")) text.erase(0, 10);
+    const auto open = text.find('[');
+    if (open == std::string::npos) return text;
+    auto props = split(text.substr(open + 1, text.size() - open - 2), ',');
+    std::ranges::sort(props);
+    std::string out = text.substr(0, open + 1);
+    for (std::size_t i = 0; i < props.size(); ++i) out += (i ? "," : "") + props[i];
+    return out + "]";
+}
+
 inline Recording read(std::string_view release) {
     Recording out;
     read(out, "scenes-1.21.8.txt");
