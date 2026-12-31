@@ -2,7 +2,6 @@
 version java-1.21.8
 seed 17
 every 20
-expect advance: map::at
 Alice join
 wait 2
 Alice op summon oak_boat 40.5 -60 40.5

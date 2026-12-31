@@ -63,7 +63,9 @@ void script_case(const Script& script) {
     if (script.expect.empty()) require(!failure, failure ? story(*failure, script) : "");
     else {
         require(failure.has_value(), "the script no longer fails: remove its `expect` line, and it guards the repair from now on");
-        require(matches(*failure, script.expect), "expected \"" + script.expect + "\" but got " + story(*failure, script));
+        // Naming the place takes seconds in a debug build, so only for a surprise.
+        if (!matches(*failure, script.expect))
+            throw std::runtime_error("expected \"" + script.expect + "\" but got " + story(*failure, script));
     }
 }
 

@@ -3,7 +3,6 @@
 version java-1.21.8
 seed 3
 every 1
-expect encode: invalid section order
 Alice join
 Bob join
 wait 1

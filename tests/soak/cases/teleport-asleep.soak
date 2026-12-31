@@ -2,7 +2,6 @@
 version java-1.21.8
 seed 17
 every 20
-expect publish: unexpected teleport command group
 Alice join
 wait 2
 Alice op time set midnight
