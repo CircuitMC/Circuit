@@ -267,8 +267,9 @@ CIRCUIT_TEST("a broken nest tells how many bees stayed in it") {
         if (!t) continue;
         const std::string silk = t->h->bundle.protocol == 772 ? "[enchantments={silk_touch:1}]" : "[enchantments={levels:{silk_touch:1}}]";
         const auto bee = R"({entity_data:{id:"minecraft:bee"},ticks_in_hive:0,min_ticks_in_hive:2400})";
-        for (const auto& [block, gentle] : {std::pair<std::string_view, bool>{"bee_nest", true}, std::pair<std::string_view, bool>{"bee_nest", false},
-                                            std::pair<std::string_view, bool>{"beehive", true}}) {
+        // The one that lets its bees out comes last: no nest goes where a bee flies.
+        for (const auto& [block, gentle] : {std::pair<std::string_view, bool>{"bee_nest", true}, std::pair<std::string_view, bool>{"beehive", true},
+                                            std::pair<std::string_view, bool>{"bee_nest", false}}) {
             t->clear();
             t->run("setblock 2 0 2 air");
             t->run(std::format("item replace entity @s weapon.mainhand with minecraft:{}[bees=[{},{}]]", block, bee, bee));

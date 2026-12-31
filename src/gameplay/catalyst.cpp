@@ -163,7 +163,10 @@ void support(RuleContext& ctx, BlockPos p, BlockState s, Direction side) {
     const auto backing = ctx.block(p.relative(side));
     if (backing.is_unloaded()) return;
     const auto raw = physics::registry_state_of(backing);
-    if (growth::live(ctx) ? growth::holds_side(ctx, p.relative(side), side) : raw && registry::face_covered(*raw,opposite(side))) return;
+    // One without any face goes whatever is beside it, even its own kind.
+    const auto faces = registry::properties(s.registry_state());
+    const bool bare = std::ranges::none_of(faces, [](const auto& part) { return part.first != "waterlogged" && part.second == "true"; });
+    if (growth::live(ctx) ? !bare && growth::holds_side(ctx, p.relative(side), side) : raw && registry::face_covered(*raw,opposite(side))) return;
     auto props = registry::properties(s.registry_state());
     bool removed = false, kept = false, wet = false;
     for (auto& [key, value] : props) if (value == "true") {
