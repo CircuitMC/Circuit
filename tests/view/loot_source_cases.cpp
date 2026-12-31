@@ -3,6 +3,7 @@
 #include "../sim/species_scene.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/gameplay/actor_items.hpp>
+#include <circuit/gameplay/decorated_pot.hpp>
 #include <circuit/storage/world_directory.hpp>
 
 namespace circuit::test::exchange {
@@ -34,7 +35,8 @@ StoredPlacement replace(const Entity& entity, std::string table) {
 }
 
 CIRCUIT_TEST("loot sources replay from a saved world with the same equipment, components and draws") {
-    constexpr BlockPos box{49, 64, 3}, chest{51, 64, 3}, sealed{53, 64, 3};
+    constexpr BlockPos box{49, 64, 3}, chest{51, 64, 3}, sealed{53, 64, 3}, pot{55, 64, 3};
+    constexpr PotSides faces{items::angler_pottery_sherd, items::archer_pottery_sherd, items::brick, items::blade_pottery_sherd};
     for (bool modern : {false, true}) {
         const auto data = content(modern);
         if (!data) continue;
@@ -42,12 +44,18 @@ CIRCUIT_TEST("loot sources replay from a saved world with the same equipment, co
         species::Scene scene(id, 0);
         scene.options.data = data->game;
         scene.open(scene.strict->dump());
+        const auto clay = registry::find_block(scene.bundle.schema.content_release, "decorated_pot").value();
         auto before = scene.step({place(box, blocks::shulker_box(Direction::up)), place(chest, blocks::chest(Direction::north)),
-                                  place(sealed, blocks::shulker_box(Direction::up))});
+                                  place(sealed, blocks::shulker_box(Direction::up)),
+                                  place(pot, BlockState::registered(registry::block(clay).default_state))});
         const auto label = named(items::chest, 1, "Named", 0, scene.bundle.protocol).components;
         const DeferredLoot hidden{DeferredLoot::Table::named, 5, "minecraft:chests/igloo_chest"};
         for (auto& [pos, be] : before.level(level).block_entities) {
             if (pos == sealed) be.loot = hidden;
+            if (pos == pot) {
+                be.pot_sherds = faces;
+                be.slots[0] = {items::brick, 3};
+            }
             if (pos == box || pos == chest) {
                 be.components = label;
                 be.slots[0] = {items::stick, 2};
@@ -59,7 +67,7 @@ CIRCUIT_TEST("loot sources replay from a saved world with the same equipment, co
         auto weapon = replace(zombie, "minecraft:gameplay/sniffer_digging");
         scene.open(before);
         const TickInput input{before.time + 1, scene.admit({mine(box, {49.5, 66, 8.5}), mine(chest, {51.5, 66, 8.5}),
-                                                          mine(sealed, {53.5, 66, 8.5}), weapon})};
+                                                          mine(sealed, {53.5, 66, 8.5}), weapon, mine(pot, {55.5, 66, 8.5})})};
         MemoryFilesystem files;
         {
             storage::WorldDirectory writer(files, "loot", id, std::string(portal_rules), before.entity_namespace);
@@ -75,10 +83,13 @@ CIRCUIT_TEST("loot sources replay from a saved world with the same equipment, co
         scene.oracle->advance(saved.inputs.front().commands);
         const auto state = scene.strict->dump();
         const auto receipts = scene.strict->placement_updates();
-        require(receipts.size() == 4 && std::ranges::equal(receipts, scene.oracle->placement_updates()) &&
+        const auto image = [&](const WorldDump& world) {
+            return storage::encode_checkpoint({id, std::string(portal_rules), 41, world, {}});
+        };
+        require(receipts.size() == 5 && std::ranges::equal(receipts, scene.oracle->placement_updates()) &&
                 scene.strict->trace() == scene.oracle->trace() && scene.strict->changes() == scene.oracle->changes() &&
                 scene.strict->events() == scene.oracle->events() && scene.strict->persistence() == scene.oracle->persistence() &&
-                state == scene.oracle->dump(), "strict live and oracle after recovery");
+                state == scene.oracle->dump() && image(state) == image(scene.oracle->dump()), "strict live and oracle after recovery");
         // kept_data: the chest copies only its name, the shulker also copies
         // its sparse contents and the sealed shulker keeps its loot id and seed.
         const auto contents = block_entity_at(before, box)->slots;
@@ -97,7 +108,17 @@ CIRCUIT_TEST("loot sources replay from a saved world with the same equipment, co
                 block_entity_at(state, box)->slots == contents && count_items(state, items::apple) == 10, "no removal or spill");
         const auto equipped = actor_item(*entity_in(state, target), 98);
         require(equipped && !equipped->empty() && *equipped == receipts[3].result.single, "reply names the equipped item");
+        require(receipts[4].result.single == ItemStack{items::decorated_pot, 1, 0, data->game->pot_decorations(faces).value()} &&
+                block_entity_at(state, pot)->slots[0] == ItemStack{items::brick, 3} && count_items(state, items::brick) == 3,
+                "the intact decorated pot keeps the recorded sides without spilling its bricks");
         scene.save(state);
+        auto denied = weapon;
+        denied.return_only = false;
+        denied.stores = {{false, std::vector<ScoreKey>{{"loot", "absent"}}}};
+        const auto blocked = scene.step({denied});
+        require(scene.strict->placement_updates().front().result.status == PlacementStatus::capacity &&
+                actor_item(*entity_in(blocked, target), 98) == equipped && blocked.overworld().sequences == state.overworld().sequences,
+                "a missing score objective commits no equipment or random cursor");
         auto& slots = *weapon.loot->slots;
         slots.targets.front().low ^= 128;
         const auto refused = scene.step({weapon});
@@ -145,7 +166,8 @@ CIRCUIT_TEST("loot mine reads recorded stack counts and stores the command resul
             const auto reply = host.command("execute positioned 0 -60 2 store result score r results store success score s results "
                                             "run loot spawn 0 -58 0 mine ~ ~ ~ diamond_pickaxe");
             const std::string report = std::string(name) + (reply.empty() ? " (silent)" : " " + reply.front());
-            if (host.score("r", "results") != static_cast<int>(stacks.size()) || host.score("s", "results") != 1)
+            if (reply.size() != 1 || !reply.front().contains("commands.drop.success.") ||
+                host.score("r", "results") != static_cast<int>(stacks.size()) || host.score("s", "results") != 1)
                 note_fault("stores for " + report, version);
             const auto after = host.engine->dump();
             std::vector<ItemStack> dropped;
@@ -163,6 +185,13 @@ CIRCUIT_TEST("loot mine reads recorded stack counts and stores the command resul
         require(host.score("r", "results") == 1 && host.score("s", "results") == 1 &&
                 reply.size() == 1 && reply.front().contains("commands.drop.success.single") &&
                 reply.front().contains("minecraft:dirt"), reply.empty() ? "no replacement reply" : reply.front());
+        (void)host.command("summon chest_minecart 9 -60 9 {Tags:[\"c\"]}");
+        (void)host.command("item replace entity @e[tag=c] container.0 with dirt 5");
+        const auto cart = host.command("execute store result score r results store success score s results run "
+                                       "loot replace entity @e[tag=c] container.0 5 loot minecraft:blocks/stone");
+        require(host.score("r", "results") == 5 && host.score("s", "results") == 1 &&
+                cart.size() == 1 && cart.front().contains("commands.drop.success.multiple"),
+                cart.empty() ? "no cart reply" : cart.front());
         const auto guest = host.other("op1");
         const auto first = host.engine->dump().next_entity_id;
         host.network.receive(guest, host.play("chat_command").string("loot spawn 0 -58 0 mine 0 -60 2 diamond_pickaxe", 32767).take());
