@@ -488,5 +488,182 @@ CIRCUIT_TEST("survival journey: find and mine a monster spawner in a cave") {
                 "the cage is gone and the tool wore");
     });
 }
+
+CIRCUIT_TEST("survival journey: buy the first enchantment with lapis") {
+    Camp camp{{}, {items::diamond_pickaxe, 1}, {items::lapis_lazuli, 2}};
+    camp.inventory.xp_level = 30;
+    camp.block(bench, registry_block("enchanting_table"));
+    journey(camp, [](Journey& h) {
+        h.open();
+        h.shift(30);
+        h.shift(31);
+        const auto prices = h.frames("container_set_data");
+        const auto offers = h.inventory();
+        require(offers.enchant_costs == std::array{2, 2, 6} && offers.enchant_clues == std::array{8, 8, 39} &&
+                offers.enchant_clue_levels == std::array{1, 1, 1}, "the first pickaxe offers without bookshelves");
+        for (int i = 0; i < 3; ++i)
+            require(std::ranges::contains(prices, h.wire.container_data(h.window, i, offers.enchant_costs[i])),
+                    "the menu shows the price of each offer");
+        h.send(h.play("container_button_click").varint(h.window).varint(0).take());
+        const auto inv = h.inventory();
+        require(inv.xp_level == 29 && inv.enchant[1].count == 1 && !inv.enchant[0].components.empty(),
+                "one level and one lapis paid");
+        h.expect_slot(0, inv.enchant[0]);
+        h.shift(0);
+        h.close();
+        require(h.count(items::diamond_pickaxe) == 1 && h.count(items::lapis_lazuli) == 1, "took the pick and spare lapis");
+    });
+}
+
+CIRCUIT_TEST("survival journey: repair a worn iron pickaxe at the anvil") {
+    Camp camp{{}, {items::iron_pickaxe, 1, 20}, {items::iron_ingot, 1}};
+    camp.inventory.xp_level = 5;
+    camp.block(bench, registry_block("anvil"));
+    journey(camp, [](Journey& h) {
+        h.open();
+        h.shift(31);
+        h.shift(32);
+        const auto cost = h.inventory().anvil_cost;
+        const auto repaired = h.inventory().anvil[2];
+        require(repaired.item == items::iron_pickaxe && !repaired.damage && !repaired.components.empty(),
+                "repaired tool with prior work");
+        require(cost == 1 && std::ranges::contains(h.frames("container_set_data"), h.wire.container_data(h.window, 0, cost)),
+                "a repair price in levels");
+        h.shift(2);
+        require(std::ranges::contains(h.frames("level_event"), h.wire.level_event(1030, {1, 0, 2}, 0)), "anvil use event");
+        h.close();
+        require(h.inventory().xp_level == 5 - cost && !h.count(items::iron_ingot) &&
+                std::ranges::contains(h.inventory().slots, repaired), "took the repaired pickaxe");
+    });
+}
+
+CIRCUIT_TEST("survival journey: light a portal and step into the Nether") {
+    Camp camp{{items::flint_and_steel, 1}};
+    for (int x : {0, 1}) for (int y : {-1, 3}) camp.block({x, y, 2}, blocks::obsidian());
+    for (int x : {-1, 2}) for (int y : {0, 1, 2}) camp.block({x, y, 2}, blocks::obsidian());
+    journey(camp, [](Journey& h) {
+        h.drain();
+        h.on({0, -1, 2});
+        const auto portal = registry_block("nether_portal", {{"axis", "x"}});
+        for (int x : {0, 1}) for (int y : {0, 1, 2})
+            require(h.block({x, y, 2}) == portal, "the opening filled with portal blocks");
+        require(!h.frames("section_blocks_update").empty(), "portal appeared on the client");
+        h.move({.5, 0, 2.5});
+        for (int i = 0; i < 90 && h.body().dimension == level; ++i) h.turns();
+        const auto changes = h.frames("respawn");
+        require(changes.size() == 1 && h.body().dimension == DimensionId::the_nether &&
+                h.sessions.find(h.id)->dimension == DimensionId::the_nether, "one dimension change");
+        auto fields = protocol::open_packet(changes.front())->fields;
+        (void)fields.varint().value();
+        require(fields.string(32767).value() == "minecraft:the_nether" && h.body().portal.cooldown,
+                "Nether respawn and cooldown");
+        h.confirm(2);
+        h.turns();
+    });
+}
+
+CIRCUIT_TEST("survival journey: buy bread from a villager and collect the change") {
+    Camp camp{{items::emerald, 3}};
+    SpawnResident seller;
+    seller.no_ai = true;
+    seller.position = {.5, 0., 2.5};
+    seller.profile.data.job = Profession::farmer;
+    seller.profile.offers.push_back({{items::emerald, 2}, {}, {items::bread, 3}, 0, 1, 4, 0, 0, .05f, true});
+    camp.site.push_back(seller);
+    journey(camp, [](Journey& h) {
+        const auto people = h.seen("minecraft:villager");
+        require(people.size() == 1, "one seller");
+        h.interact(people.front());
+        const auto menus = h.selected({h.packet("open_screen"), h.packet("merchant_offers")});
+        require(menus.size() == 2 && protocol::open_packet(menus[0])->id == h.packet("open_screen") &&
+                protocol::open_packet(menus[1])->id == h.packet("merchant_offers"), "merchant and offers");
+        h.window = protocol::open_packet(menus[0])->fields.varint().value();
+        auto list = protocol::open_packet(menus[1])->fields;
+        require(list.varint() == h.window && list.varint() == 1, "one advertised offer in that window");
+        h.send(h.play("select_trade").varint(0).take());
+        h.expect_slot(2, {items::bread, 3});
+        h.shift(2);
+        h.close();
+        require(h.count(items::bread) == 3 && h.count(items::emerald) == 1, "one purchase and one emerald returned");
+    });
+}
+
+void ride(Journey& h, std::string_view kind, bool horse) {
+    const auto animals = h.seen(kind);
+    require(animals.size() == 1, "one ride in view");
+    const auto number = animals.front();
+    h.interact(number);
+    const auto id = h.body().vehicle;
+    const std::array rider{h.sessions.find(h.id)->number};
+    require(id.value && h.frames("set_passengers") == std::vector<Bytes>{h.wire.passengers(number, rider)}, "on board");
+    h.confirm(2);
+    if (horse) {
+        h.send(h.play("player_command").varint(rider[0]).varint(h.bundle.protocol == 769 ? 7 : 5).varint(0).take());
+        require(h.frames("horse_screen_open") == std::vector<Bytes>{h.wire.horse_screen(1, number)}, "horse equipment");
+        h.window = 1;
+        h.close();
+    } else {
+        h.send(h.play("paddle_boat").boolean(true).boolean(false).take());
+        require(h.engine->entity(level, id)->boat().ride.read().paddles == 1, "rowing");
+    }
+    const auto from = h.engine->entity(level, id)->position;
+    h.send(h.play("move_vehicle").f64(from.x).f64(from.y).f64(from.z + .5).f32(0).f32(0).boolean(horse).take());
+    require(h.engine->entity(level, id)->position.z == from.z + .5 && h.body().vehicle == id &&
+            h.frames("move_vehicle").empty(), "the driver steered forward without a correction");
+    if (h.bundle.protocol == 769) h.send(h.play("player_command").varint(rider[0]).varint(0).varint(0).take());
+    else h.send(h.play("player_input").u8(0x20).take());
+    require(!h.body().vehicle.value && h.frames("set_passengers") == std::vector<Bytes>{h.wire.passengers(number, {})},
+            "dismounted and the seat emptied");
+    h.confirm(3);
+    h.turns();
+}
+
+CIRCUIT_TEST("survival journey: board a boat, paddle and get out") {
+    Camp camp{};
+    for (int x = -1; x <= 1; ++x) for (int z = 1; z <= 4; ++z) camp.block({x, -1, z}, blocks::water_source());
+    SummonEntity boat{"minecraft:oak_boat", {.5, 0., 2.5}, {}};
+    boat.boat.emplace();
+    camp.site.push_back(boat);
+    journey(camp, [](Journey& h) { ride(h, "minecraft:oak_boat", false); });
+}
+
+CIRCUIT_TEST("survival journey: mount a tame horse and open its equipment") {
+    Camp camp{};
+    SpawnGroundMob horse{.species = GroundSpecies::horse, .position = {.5, 0., 2.5}, .health = 53.f, .no_ai = true};
+    auto& gear = horse.equipment.emplace(EquipmentProfile::initial(horse.species));
+    std::get<MountData>(gear.data).tame = true;
+    gear.at(GearSlot::saddle) = {items::saddle, 1};
+    camp.site.push_back(horse);
+    journey(camp, [](Journey& h) { ride(h, "minecraft:horse", true); });
+}
+
+CIRCUIT_TEST("survival journey: die in a fall, respawn and fetch the dropped tools") {
+    Camp camp{{items::stone_axe, 1, 4}, {items::iron_pickaxe, 1, 20}};
+    camp.inventory.avatar->position = {.5, 26., 1.5};
+    camp.inventory.avatar->on_ground = false;
+    journey(camp, [](Journey& h) {
+        h.drain();
+        for (double y = 24; y >= 0; y -= 2) h.move({.5, y, 1.5}, y == 0);
+        require(h.body().living.dead && h.frames("player_combat_kill").size() == 1 &&
+                !h.count(items::stone_axe) && !h.count(items::iron_pickaxe), "death screen and an empty bag");
+        h.send(h.play("client_command").varint(0).take());
+        require(h.frames("respawn").size() == 1 && !h.body().living.dead && h.body().last_death, "back at spawn");
+        h.confirm(2);
+        h.turns(45);
+        require(!h.count(items::stone_axe) && !h.count(items::iron_pickaxe), "the drops await the player");
+        for (int i = 0; i < 2; ++i) {
+            const auto world = h.engine->dump();
+            const auto& bodies = world.overworld().entities;
+            const auto drop = std::ranges::find(bodies, EntityKind::item, &Entity::kind);
+            if (drop == bodies.end()) break;
+            h.move({drop->position.x, 0, drop->position.z});
+            h.turns(2);
+        }
+        const auto inv = h.inventory();
+        require(h.frames("take_item_entity").size() == 2 &&
+                std::ranges::contains(inv.slots, ItemStack{items::stone_axe, 1, 4}) &&
+                std::ranges::contains(inv.slots, ItemStack{items::iron_pickaxe, 1, 20}), "both tools back with their wear");
+    });
+}
 } // namespace
 } // namespace circuit::test::avatar
