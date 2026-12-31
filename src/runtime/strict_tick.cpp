@@ -9,6 +9,7 @@
 #include "../gameplay/arrow_clock.hpp"
 #include "../gameplay/passive_spawn.hpp"
 #include "../gameplay/fish_population.hpp"
+#include "../gameplay/random_sections.hpp"
 #include "../gameplay/monster_spawn.hpp"
 #include "../gameplay/raid.hpp"
 #include "strict_world.hpp"
@@ -600,7 +601,12 @@ void StrictWorld::random_ticks() {
 #endif
         root(Phase::random_ticks, index++);
         start_unit(unit::RandomTicks{pos});
-        gameplay::run_random_ticks(*this, pos, world().sections());
+        const auto speed = gameplay::detail::begin_random_ticks(*this, pos);
+        if (!speed) continue;
+        // Re-read after each turn. Growth may have reached the section above.
+        for (auto section = lv.store.next_random_section(pos, 0); section < world().sections();
+             section = lv.store.next_random_section(pos, section + 1))
+            gameplay::detail::tick_random_section(*this, pos, section, speed);
     }
     end_units();
 }

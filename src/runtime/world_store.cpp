@@ -458,6 +458,27 @@ bool ColumnStore::ticks_randomly(BlockPos pos) const {
     return s && s->ticks_randomly();
 }
 
+std::int32_t ColumnStore::next_random_section(ChunkPos pos, std::int32_t first) const {
+    const auto end = shape_.sections();
+    if (first >= end || !contracts::within_border(contracts::chunk_origin(pos))) return end;
+    const auto* column = loaded(pos);
+    if (!column) return end;
+    const auto base = shape_.min_y >> 4;
+    const auto& own = column->blocks.entries;
+    auto it = std::ranges::lower_bound(own, base + first, {}, &Entry::y);
+    while (it != own.end() && !it->section.ticks_randomly()) ++it;
+    const auto next = it == own.end() ? end : it->y - base;
+    if (column->generated) {
+        // A private section shadows even a ticking row of the template.
+        for (const auto& entry : flat_.entries) {
+            if (entry.y >= base + next) break;
+            if (entry.y >= base + first && entry.section.ticks_randomly() && !column->blocks.find(entry.y))
+                return entry.y - base;
+        }
+    }
+    return next;
+}
+
 std::optional<contracts::Generation> ColumnStore::generation(ChunkPos pos) const {
     if (const auto* column = loaded(pos)) return contracts::Generation{column->record.generation};
     return std::nullopt;

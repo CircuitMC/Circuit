@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
 #include "growth.hpp"
+#include "random_sections.hpp"
 #include "storm.hpp"
 #include "nether_travel.hpp"
 #include "portal_spawn.hpp"
@@ -258,42 +259,52 @@ const std::vector<ChunkPos>& RandomTickOrder::of(std::vector<ChunkPos> chunks, b
 // z = v >> 10 & 15 and y = v >> 18 & 15 in the section, and the block there
 // takes its random tick when it is one that takes them (crops_growth,
 // stems_growth, grass_spread; crops.cpp, grass.cpp, farmland.cpp).
-void run_random_ticks(RuleContext& ctx, ChunkPos chunk, std::int32_t sections) {
+std::int32_t detail::begin_random_ticks(RuleContext& ctx, ChunkPos chunk) {
     if (thunderstorm(ctx)) detail::try_lightning(ctx, chunk);
     const auto speed = ctx.game_rule("randomTickSpeed");
-    if (speed <= 0) return;
+    if (speed <= 0) return 0;
     for (std::int32_t k = 0; k < speed; ++k)
         if (ctx.random_int(48) == 0) detail::climate::check(ctx, chunk, ctx.random_tick_pick());
+    return speed;
+}
+
+void detail::tick_random_section(RuleContext& ctx, ChunkPos chunk, std::int32_t section, std::int32_t speed) {
+    const auto base_y = ctx.world().min_y + section * 16;
+    for (std::int32_t k = 0; k < speed; ++k) {
+        const auto v = ctx.random_tick_pick() >> 2;
+        const BlockPos pos{chunk.x * 16 + static_cast<std::int32_t>(v & 15), base_y + static_cast<std::int32_t>((v >> 16) & 15),
+                           chunk.z * 16 + static_cast<std::int32_t>((v >> 8) & 15)};
+        const auto s = ctx.block(pos);
+        if (!takes_random_ticks(s)) continue;
+        if (detail::is_crop(s)) detail::crop_random_tick(ctx, pos, s);
+        else if (detail::is_dried_ghast(s)) detail::dried_ghast_random_tick(ctx, pos, s);
+        else if (detail::is_stem(s)) detail::stem_random_tick(ctx, pos, s);
+        else if (detail::is_spreading_dirt(s)) detail::spreading_dirt_random_tick(ctx, pos, s);
+        else if (detail::is_nylium(s)) detail::nylium_random_tick(ctx, pos, s);
+        else if (detail::is_farmland(s)) detail::farmland_random_tick(ctx, pos, s);
+        else if (detail::is_growing_plant(s)) detail::plant_random_tick(ctx, pos, s);
+        else if (detail::is_leaves(s)) detail::leaves_random_tick(ctx, pos, s);
+        else if (detail::is_weathering(s)) detail::weathering_random_tick(ctx, pos, s);
+        else if (detail::is_pointed_dripstone(s)) detail::dripstone_random_tick(ctx, pos, s);
+        else if (detail::is_nether_portal(s)) detail::portal_random_tick(ctx, pos);
+        else if (is_lava(s)) {
+            // Lava takes it twice: as a block, which passes it to its
+            // fluid, and as the fluid (lava_fire).
+            detail::lava_random_tick(ctx, pos);
+            detail::lava_random_tick(ctx, pos);
+        }
+        else if (detail::growth::live(ctx)) (void)detail::growth::random_tick(ctx, pos, s);
+    }
+}
+
+void run_random_ticks(RuleContext& ctx, ChunkPos chunk, std::int32_t sections) {
+    const auto speed = detail::begin_random_ticks(ctx, chunk);
+    if (!speed) return;
     for (std::int32_t section = 0; section < sections; ++section) {
         // Whether the section takes them is read as its turn comes: a block
         // grown into it from the one below counts at once (bamboo_growth).
         if (!ctx.section_ticks_randomly(chunk, section)) continue;
-        const auto base_y = ctx.world().min_y + section * 16;
-        for (std::int32_t k = 0; k < speed; ++k) {
-            const auto v = ctx.random_tick_pick() >> 2;
-            const BlockPos pos{chunk.x * 16 + static_cast<std::int32_t>(v & 15), base_y + static_cast<std::int32_t>((v >> 16) & 15),
-                               chunk.z * 16 + static_cast<std::int32_t>((v >> 8) & 15)};
-            const auto s = ctx.block(pos);
-            if (!takes_random_ticks(s)) continue;
-            if (detail::is_crop(s)) detail::crop_random_tick(ctx, pos, s);
-            else if (detail::is_dried_ghast(s)) detail::dried_ghast_random_tick(ctx, pos, s);
-            else if (detail::is_stem(s)) detail::stem_random_tick(ctx, pos, s);
-            else if (detail::is_spreading_dirt(s)) detail::spreading_dirt_random_tick(ctx, pos, s);
-            else if (detail::is_nylium(s)) detail::nylium_random_tick(ctx, pos, s);
-            else if (detail::is_farmland(s)) detail::farmland_random_tick(ctx, pos, s);
-            else if (detail::is_growing_plant(s)) detail::plant_random_tick(ctx, pos, s);
-            else if (detail::is_leaves(s)) detail::leaves_random_tick(ctx, pos, s);
-            else if (detail::is_weathering(s)) detail::weathering_random_tick(ctx, pos, s);
-            else if (detail::is_pointed_dripstone(s)) detail::dripstone_random_tick(ctx, pos, s);
-            else if (detail::is_nether_portal(s)) detail::portal_random_tick(ctx, pos);
-            else if (is_lava(s)) {
-                // Lava takes it twice: as a block, which passes it to its
-                // fluid, and as the fluid (lava_fire).
-                detail::lava_random_tick(ctx, pos);
-                detail::lava_random_tick(ctx, pos);
-            }
-            else if (detail::growth::live(ctx)) (void)detail::growth::random_tick(ctx, pos, s);
-        }
+        detail::tick_random_section(ctx, chunk, section, speed);
     }
 }
 
