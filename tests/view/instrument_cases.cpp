@@ -157,6 +157,24 @@ CIRCUIT_TEST("instrument use cancels a switched spyglass silently and leaves the
     }
 }
 
+CIRCUIT_TEST("a goat horn counts one use while it is still playing") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Play h(version);
+        h.equip({items::goat_horn, 1}, {items::goat_horn, 1});
+        h.use();
+        for (int i = 0; i < 5; ++i) h.tick();
+        const auto uses = [&] {
+            return h.engine->player(player)->statistics.get(StatisticKind::used, "minecraft:goat_horn");
+        };
+        require(uses() == 1 && h.engine->player(player)->slots[hotbar_first] == ItemStack{items::goat_horn, 1},
+                "the recorded five-turn performance keeps the horn and counts its use");
+        h.release();
+        h.use(1);
+        h.tick();
+        require(uses() == 1, "neither the release nor a blocked second horn counts again");
+    }
+}
+
 CIRCUIT_TEST("instrument use freezes the world without freezing either horn clock") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool stop : {false, true}) {
         Play h(version, 3, -8.f);

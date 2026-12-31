@@ -357,6 +357,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerHorn& c) {
     if (!horn || horn->duration < 0 || !std::isfinite(horn->range) || horn->range < 0)
         return std::unexpected(ErrorCode::not_usable);
     return [&ctx, user = c.player, at = who->position] {
+        statistics::item(ctx, ctx.player(user), statistics::used, items::goat_horn);
         vibration::offer(ctx, {vibration::Event::instrument_play, at, {user.hi, user.lo}});
     };
 }
