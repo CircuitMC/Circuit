@@ -129,6 +129,7 @@ std::string Wanderer::item() {
         const auto name = old_ ? "'\"Ann\"'" : "Ann";
         if (draw(3) == 0) return std::format("name_tag[custom_name={}]", name);
         if (boat(kind) || cart(kind) || kind == "armor_stand" || kind == "end_crystal") return kind;
+        if (kind == "giant" || kind == "illusioner") return "egg";
         return kind + "_spawn_egg";
     }
     }
@@ -394,7 +395,10 @@ void Wanderer::choose(const Rig& rig) {
     const auto here = body ? block_of(body->position) : BlockPos{8, ground, 8};
     const auto around = [&] { return std::format("{} {} {}", here.x + between(-3, 3), here.y + between(-1, 1), here.z + between(-3, 3)); };
     const auto cell = [&] { return !devices_.empty() && chance(65) ? pick(devices_) : around(); };
-    const auto held = [&](Text id) { op(std::format("item replace entity {} weapon.{} with {}", player_, chance(85) ? "mainhand" : "offhand", id)); };
+    const auto held = [&](Text id) {
+        op(std::format("item replace entity {} weapon.{} with {}", player_, chance(85) ? "mainhand" : "offhand", id));
+        if (chance(85)) push("wait 1"); // the client learns of it first
+    };
     const auto view = [&] { return std::format("{} {}", between(-180, 180), between(-60, 90)); };
     switch (deed) {
     case hit:
@@ -512,8 +516,11 @@ void Wanderer::choose(const Rig& rig) {
         break;
     case dig: {
         const auto at_cell = cell();
+        if (chance(15)) op(std::format("gamemode creative {}", player_));
+        if (chance(40)) held(any({"diamond_pickaxe", "diamond_shovel", "iron_axe", "shears", "netherite_pickaxe[enchantments={silk_touch:1}]", "diamond_pickaxe[enchantments={fortune:3}]"}));
         push(std::format("{} dig {}", player_, at_cell));
-        rest(30);
+        if (chance(60)) push(std::format("wait {}", between(15, 60)));
+        else rest(30);
         push(std::format("{} dug {}", player_, at_cell));
         break;
     }
@@ -555,6 +562,7 @@ void Wanderer::choose(const Rig& rig) {
     case wound: {
         const auto victim = selector();
         if (chance(35)) op("kill " + victim);
+        else if (chance(70)) op(std::format("damage {} {} {}", victim, any({"0.5", "1", "4", "30"}), any({"minecraft:magic", "minecraft:explosion", "minecraft:on_fire", "minecraft:fall", "minecraft:cactus", "minecraft:freeze", "minecraft:drown"})));
         else op(std::format("damage {} {} {} by {}", victim, any({"0.5", "1", "4", "30"}), any({"minecraft:player_attack", "minecraft:mob_attack", "minecraft:arrow", "minecraft:thorns", "minecraft:explosion", "minecraft:trident"}),
                             chance(60) ? player_ : selector()));
         rest(4);
@@ -648,7 +656,38 @@ void Wanderer::choose(const Rig& rig) {
         switch (draw(12)) {
         case 0: op(std::format("data merge entity {} {{{}}}", subject, creature(focus_))); break;
         case 1: op(std::format("tag {} add b", subject)); break;
-        case 2: op(std::format("attribute {} {} base set {}", subject, any({"max_health", "scale", "movement_speed", "gravity"}), any({"0.1", "1", "2", "40"}))); break;
+        case 2: {
+            const auto spot = std::format("{} {} {}", here.x + 1, here.y, here.z + 1);
+            switch (draw(5)) {
+            case 0: // writes on a new sign
+                held("oak_sign");
+                push(std::format("{} useon {} {} {} 1 0", player_, here.x + 1, here.y - 1, here.z + 1));
+                push("wait 1");
+                push(std::format("{} sign {} hello", player_, spot));
+                break;
+            case 1:
+                op(std::format("item replace entity {} hotbar.2 with writable_book", player_));
+                push("wait 1");
+                push(player_ + " hold 2");
+                push(player_ + (chance(50) ? " book 2" : " book 2 Title"));
+                break;
+            case 2: push(std::format("{} pick {}", player_, focus_)); break;
+            case 3:
+                op(std::format("gamemode spectator {}", player_));
+                push("wait 1");
+                push(std::format("{} watch {}", player_, focus_));
+                push("wait 3");
+                break;
+            default:
+                op(std::format("gamemode creative {}", player_));
+                push("wait 1");
+                push(player_ + " fly 1");
+                push(std::format("{} move 0.4 {} 0.2", player_, between(1, 30) / 10.));
+                push("wait 5");
+                break;
+            }
+            break;
+        }
         case 3: op(std::format("enchant {} {}", player_, any({"sharpness", "sweeping_edge 3", "loyalty 3", "riptide 3", "channeling", "unbreaking 3", "mending", "multishot"}))); break;
         case 4: op(std::format("xp add {} {} {}", player_, between(-5, 40), any({"levels", "points"}))); break;
         case 5: op(std::format("item replace entity {} {} with {}", subject, any({"weapon.mainhand", "armor.head", "armor.body", "saddle", "horse.chest", "horse.0", "container.0"}), item())); break;

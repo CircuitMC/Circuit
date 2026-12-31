@@ -126,6 +126,8 @@ int usage() {
 }
 
 int command(const std::vector<std::string>& args) {
+    // Without the data packs most of the rules have nothing to do.
+    if (!jars("java-1.21.4") || !jars("java-1.21.8")) return std::cerr << "both jar variables must be set\n", 2;
     if (args[0] == "play" && args.size() > 1) {
         int failed = 0;
         for (std::size_t i = 1; i < args.size(); ++i) {
