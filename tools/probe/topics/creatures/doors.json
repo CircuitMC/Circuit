@@ -1,0 +1,16 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "A spectator watches both halves of a door, the creature approaching it, breaking stages and sounds",
+  "families": ["V26", "V28"],
+  "needs": ["client", "ticks"],
+  "requires": [],
+  "minutes": 30,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31], "properties": {"difficulty": "normal"}},
+  "rules": {
+    "mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0,
+    "patrol_spawning": false, "trader_spawning": false, "insomnia": false
+  },
+  "defaults": {"ticks": 1200}
+}
