@@ -4,6 +4,7 @@
 #include "../../src/gameplay/cow_breeding.hpp"
 #include "../../src/gameplay/ground_walk.hpp"
 #include "../../src/gameplay/ground_path.hpp"
+#include <set>
 
 namespace {
 using namespace circuit::contracts;
@@ -116,5 +117,49 @@ CIRCUIT_TEST("path work distinguishes a new budget, body and destination on the 
     require(walk().end != WayEnd::reached, "cannot fit");
     body.wide = 1;
     require(walk(6).cells.back() == BlockPos{6, 64, 0}, "new destination");
+}
+
+CIRCUIT_TEST("path work for a foothold and an edge reads just the body and its support") {
+    Pen field("java-1.21.4");
+    PathBody body;
+    body.cost = usual_costs();
+    body.near = usual_margins();
+    const BlockPos p{-2, 64, 0};
+    require(foothold(field, body, p) == 64. && field.reads == 3, "no cost margin around a foothold");
+    field.reads = 0;
+    require(way_step(field, body, p, 1, 0) == BlockPos{-1, 64, 0} && field.reads == 6, "two bodies and supports");
+}
+
+CIRCUIT_TEST("path work classifies overlapping cells only once in a fresh search") {
+    struct Course : Pen {
+        Course() : Pen("java-1.21.8") {}
+        std::set<BlockPos> seen;
+        bool missing{};
+        BlockState load_block(BlockPos p) override {
+            seen.insert(p);
+            if (missing && p.x >= 0) {
+                ++reads;
+                return BlockState::unloaded_sentinel();
+            }
+            return Pen::load_block(p);
+        }
+    } field;
+    PathBody body;
+    body.cost = usual_costs();
+    body.near = usual_margins();
+    body.travel = 8;
+    const auto walk = [&](int goal) {
+        field.reads = 0;
+        field.seen.clear();
+        auto way = find_way(field, body, {-4, 64, 31}, {goal, 64, 31});
+        require(!field.seen.empty() && field.reads == field.seen.size(), "one classification per position");
+        return way;
+    };
+    require(walk(4).cells.back() == BlockPos{0, 64, 31}, "against the wall");
+    field.missing = true;
+    require(walk(5).end == WayEnd::incomplete, "the column vanished");
+    field.missing = false;
+    field.gap = 64;
+    require(walk(2).end == WayEnd::reached, "newly loaded opening");
 }
 } // namespace

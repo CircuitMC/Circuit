@@ -65,14 +65,18 @@ public:
             ++stamp_;
         }
         const auto observe = [&](Pos p) {
-            const auto value = read(p);
-            if (probes.size() == limit) return value;
+            // Adjacent bodies and their margins overlap. Reuse pure
+            // classifications within this search. Animal callbacks that
+            // also report rough ground keep their ordinary read sequence.
             const auto h = hash(p);
             auto i = (h ^ h >> 15) % slots_.size();
             while (slots_[i].stamp == stamp_) {
-                if (probes[slots_[i].index].at == p) return value;
+                const auto& prior = probes[slots_[i].index];
+                if (prior.at == p) return rough ? read(p) : prior.value;
                 i = (i + 1) % slots_.size();
             }
+            const auto value = read(p);
+            if (probes.size() == limit) return value;
             slots_[i] = {stamp_, static_cast<std::uint16_t>(probes.size())};
             probes.push_back({p, value});
             return value;

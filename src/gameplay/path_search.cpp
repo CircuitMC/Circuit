@@ -88,7 +88,7 @@ private:
     std::uint32_t stamp_{};
 };
 
-template <class Source>
+template <class Source, bool costs = true>
 class Survey {
 public:
     Survey(Source source, const PathBody& body, Memo& memo) : read_(source), body_(body), memo_(memo) { memo_.clear(); }
@@ -236,7 +236,9 @@ private:
         }
         out.room = Room::stand;
         out.floor = height;
-        if (!out.cost) out.cost = margin(p);
+        // Only a full search prices the neighbors. A foothold or edge
+        // still checks the body's own costs for forbidden cells.
+        if (costs && !out.cost) out.cost = margin(p);
         return out;
     }
 
@@ -375,7 +377,7 @@ Way find_way(const PathCells& cells, const PathBody& body, BlockPos start, Block
 
 std::optional<BlockPos> way_step(RuleContext& ctx, const PathBody& body, BlockPos start, int dx, int dz) {
     if (dx < -1 || dx > 1 || dz < -1 || dz > 1 || (!dx && !dz)) return {};
-    Survey survey(WorldCells{ctx}, body, memo);
+    Survey<WorldCells, false> survey(WorldCells{ctx}, body, memo);
     const auto from = survey.look(start);
     if (memo[from].room == Room::climb || memo[from].room == Room::blocked) memo[from].floor = 0;
     const auto to = survey.step(from, dx, dz);
@@ -383,7 +385,7 @@ std::optional<BlockPos> way_step(RuleContext& ctx, const PathBody& body, BlockPo
 }
 
 std::optional<double> foothold(RuleContext& ctx, const PathBody& body, BlockPos p) {
-    Survey survey(WorldCells{ctx}, body, memo);
+    Survey<WorldCells, false> survey(WorldCells{ctx}, body, memo);
     const auto i = survey.look(p);
     if (!memo[i].holds()) return {};
     return p.y + static_cast<double>(memo[i].floor);
