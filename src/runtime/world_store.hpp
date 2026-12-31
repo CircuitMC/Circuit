@@ -310,6 +310,10 @@ public:
     using Entities = std::vector<std::unique_ptr<gameplay::Entity>>;
     struct Payload {
         std::vector<std::pair<contracts::BlockPos, std::unique_ptr<gameplay::BlockEntity>>> block_entities;
+        // Only dense columns need an index. The vector still owns the
+        // objects and determines their order.
+        using BlockIndex = std::unordered_map<contracts::BlockPos, gameplay::BlockEntity*>;
+        std::unique_ptr<BlockIndex> by_position;
         Entities entities;
         std::array<std::vector<gameplay::ScheduledTick>, 2> ticks;
         gameplay::TurnOffs turn_offs;

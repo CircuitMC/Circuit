@@ -37,9 +37,21 @@ Entity* StrictLevel::find(EntityId id) const {
 
 BlockEntity* StrictLevel::find(BlockPos pos) {
     if (!store.generation(chunk_of(pos))) return nullptr;
-    if (auto* data = store.payload(chunk_of(pos)))
-        for (const auto& [at, be] : data->block_entities)
-            if (at == pos) return be.get();
+    auto* data = store.payload(chunk_of(pos));
+    if (!data) return nullptr;
+    // Build on first use, including after terrain generation or restore.
+    if (!data->by_position && data->block_entities.size() >= 16) {
+        auto index = std::make_unique<ColumnStore::Payload::BlockIndex>();
+        index->reserve(data->block_entities.size());
+        for (const auto& [at, be] : data->block_entities) index->emplace(at, be.get());
+        data->by_position = std::move(index);
+    }
+    if (data->by_position) {
+        const auto it = data->by_position->find(pos);
+        return it == data->by_position->end() ? nullptr : it->second;
+    }
+    for (const auto& [at, be] : data->block_entities)
+        if (at == pos) return be.get();
     return nullptr;
 }
 
@@ -294,10 +306,11 @@ void StrictWorld::create_block_entity(BlockPos pos, BlockType kind) {
     auto& lv = active();
     if (lv.next_block_entity == UINT64_MAX) throw std::overflow_error("strict: block entity order exhausted");
     remove_block_entity(pos);
-    auto& entries = lv.store.ensure_payload(chunk_of(pos)).block_entities;
+    auto& data = lv.store.ensure_payload(chunk_of(pos));
     BlockEntity be{kind, lv.next_block_entity++, std::vector<contracts::ItemStack>(gameplay::container_size(kind)),
                    BlockEntity::initial_cooldown(kind, bundle())};
-    entries.emplace_back(pos, std::make_unique<BlockEntity>(std::move(be)));
+    auto& entry = data.block_entities.emplace_back(pos, std::make_unique<BlockEntity>(std::move(be)));
+    if (data.by_position) data.by_position->emplace(pos, entry.second.get());
     lv.update_activity(chunk_of(pos));
 }
 
@@ -308,6 +321,7 @@ void StrictWorld::remove_block_entity(BlockPos pos) {
         const auto it = std::ranges::find(data->block_entities, pos, [](const auto& entry) { return entry.first; });
         if (it == data->block_entities.end()) return;
         lv.store.touch(c);
+        if (data->by_position) data->by_position->erase(pos);
         data->block_entities.erase(it);
         lv.update_activity(c);
     }

@@ -98,6 +98,15 @@ struct Inventory {
         inv.data = ctx.data();
         return inv;
     }
+    static Inventory hopper(RuleContext& ctx, BlockPos pos, BlockEntity& self) {
+        if (self.loot) return open(ctx, pos);
+        Inventory inv;
+        inv.parts.push_back(pos);
+        inv.entities.push_back(&self);
+        inv.context = &ctx;
+        inv.data = ctx.data();
+        return inv;
+    }
     [[nodiscard]] bool valid() const { return !parts.empty(); }
     // The slots of part `i` in the order items go in or out.
     [[nodiscard]] std::vector<std::size_t> slots(std::size_t i) const {
@@ -498,7 +507,7 @@ void tick_hopper(RuleContext& ctx, BlockPos pos) {
     if (self_entity->cooldown > 0 && --self_entity->cooldown > 0) return;
     self_entity->cooldown = 0;
     if (!s.flag()) return;
-    const auto self = Inventory::open(ctx, pos);
+    const auto self = Inventory::hopper(ctx, pos, *self_entity);
     bool moved = false;
     const auto front = pos.relative(s.facing());
     if (ctx.block(front).is(BlockType::composter)) moved = compost_one(ctx, self, front, contracts::opposite(s.facing()));
@@ -585,7 +594,7 @@ bool hopper_takes_item(RuleContext& ctx, BlockPos pos, EntityId item) {
     if (!self_entity || self_entity->cooldown > 0) return false;
     const auto* e = ctx.peek_entity(item);
     if (!e || e->kind != EntityKind::item || !reaches_hopper(pos, entity_box(*e))) return false;
-    const auto self = Inventory::open(ctx, pos);
+    const auto self = Inventory::hopper(ctx, pos, *self_entity);
     if (!self.valid() || !take_entity(ctx, self, item)) return false;
     self_entity->cooldown = hopper_cooldown;
     return ctx.peek_entity(item) == nullptr;
