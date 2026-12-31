@@ -56,6 +56,10 @@ void StartLight::refresh(DimensionId id, const ChangeFeed& changes, const Column
         edited.insert(chunk_of(edit.pos));
         // The solver needs the world immediately after this one edit.
         const auto before = block(edit.pos);
+        // Re-share the final column below. Until then the solver sees
+        // identical light properties without detaching a packed section.
+        if (before.is(BlockType::redstone_wire) && edit.state.is(BlockType::redstone_wire) &&
+            gameplay::light_info(before) == gameplay::light_info(edit.state)) continue;
         blocks_.write(edit.pos, edit.state, [] {});
         if (field_.has(chunk_of(edit.pos))) field_.change(edit.pos, before, *this);
     }
