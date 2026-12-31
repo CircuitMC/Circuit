@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "column_fixture.hpp"
+#include "saved_world.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/server/anvil.hpp>
@@ -11,6 +12,37 @@ namespace fixture = circuit::test::column_fixture;
 namespace anvil = circuit::server::anvil;
 using fixture::Tag;
 constexpr circuit::entity::Uuid space{72, 54};
+
+CIRCUIT_TEST("ordinary spawner light limits keep the recorded scalar and release-specific pair") {
+    const auto block = registry_block("spawner");
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto column = fixture::read(saved_world::directory(bundle.schema.content_release));
+        const auto& boxes = column.find("block_entities")->items();
+        const auto cage = std::ranges::find_if(boxes, [](const Tag& tag) {
+            return tag.find("x")->integer() == 5 && tag.find("z")->integer() == 13;
+        });
+        require(cage != boxes.end(), "recorded zombie cage");
+        const auto& limits = *cage->find("SpawnData")->find("custom_spawn_rules");
+        // Omit only the unsupported inventory slots. Use the original
+        // limits for a strict import, without the substitution path.
+        std::vector<std::string> lost;
+        auto saved = circuit::server::without_spawn_gear(*cage, lost).value();
+        auto data = *saved.find("SpawnData");
+        data.set("custom_spawn_rules", limits);
+        saved.set("SpawnData", data);
+        const auto read = anvil::read_block_data(bundle, {}, block, saved);
+        require(read && read->plan && read->plan->current.light == cage_plan::LightRule{3, 3, 0, 7},
+                "strict import of the recorded limits");
+        const auto written = anvil::write_block_data(bundle, {}, block, *read);
+        require(written && *written->find("SpawnData")->find("custom_spawn_rules") == limits,
+                "both the values and their tag types survive export");
+        saved.set("SpawnData", circuit::server::spawner_candidate(read->plan->current));
+        require(anvil::read_block_data(bundle, {}, block, saved) == read, "older Circuit compound limits still load");
+        saved.set("Delay", Tag::int_(50));
+        require(!anvil::read_block_data(bundle, {}, block, saved), "the clock still requires shorts");
+    }
+}
 
 CIRCUIT_TEST("trial Anvil state preserves visible histories and clears only the private replay guards") {
     constexpr BlockPos pos{7, 74, 3};

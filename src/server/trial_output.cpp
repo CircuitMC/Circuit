@@ -141,13 +141,25 @@ bool vault_data(Tag& out, const Vault& v, bool client, const TrialWriteItem& sav
 }
 } // namespace
 
-Tag spawner_candidate(const contracts::cage_plan::Candidate& c) {
+Tag spawner_candidate(const contracts::cage_plan::Candidate& c, int save_protocol) {
     auto t = mob_data(c.creature);
     if (!c.light) return t;
     // Both official servers leave out a limit that admits every level.
     auto& rules = t.set("custom_spawn_rules", Tag::compound());
     const auto limit = [&](const char* key, int low, int high) {
         if (!low && high == 15) return;
+        // The cage at (5, -60, 13) in the official worlds has one
+        // constant and one pair. The pair changed type in 1.21.8.
+        if (save_protocol) {
+            if (low == high) rules.set(key, Tag::int_(low));
+            else if (save_protocol == 769) rules.set(key, Tag::int_array({low, high}));
+            else {
+                auto& range = rules.set(key, Tag::list(TagType::int_));
+                range.push(Tag::int_(low));
+                range.push(Tag::int_(high));
+            }
+            return;
+        }
         auto range = Tag::compound();
         range.set("min_inclusive", Tag::int_(low));
         range.set("max_inclusive", Tag::int_(high));
