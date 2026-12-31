@@ -598,7 +598,8 @@ double land(RuleContext& ctx, Entity& body, contracts::Vec3 start, AnimalPayload
     apply_health(body, body.animal_health() - detail::animal_damage(body, raw),
                  wound.landed ? 0.f : std::min(raw, static_cast<float>(AnimalInjury::maximum(body.kind))));
     next.injury = wound;
-    next.snow_contact.reset();
+    next.snow_contact = body.animal().snow_contact;
+    next.restored_hurt = body.animal().restored_hurt;
     if (wound.dead(body.kind)) {
         next.pig = body.animal().pig;
         next.activity.cancel();

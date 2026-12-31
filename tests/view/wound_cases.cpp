@@ -39,4 +39,23 @@ CIRCUIT_TEST("a wound reports health at impact even when regeneration runs in th
         scene.save(state);
     }
 }
+
+CIRCUIT_TEST("a landing wound replaces an imported hurt display") {
+    for (const auto game : games) {
+        Scene scene(game);
+        auto state = scene.step({place({56, 63, 8}, blocks::stone())});
+        auto& body = calf(state, 64.125);
+        const auto id = body.id;
+        body.velocity.y = -.5;
+        body.fall_distance = 6;
+        require(body.set_animal_traits({.mobile = true}), "mobile calf from a region");
+        body.animal().restored_hurt = 8;
+        scene.save(state);
+        state = scene.step();
+        const auto* now = entity_in(state, id);
+        require(now && now->on_ground && now->animal().injury.landed &&
+                now->animal().injury.hurt_time == 10 && !now->animal().restored_hurt, "only the fresh wound remains");
+        scene.save(state);
+    }
+}
 } // namespace
