@@ -212,6 +212,12 @@ CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
                 require(banner.components.added().size() == 1, "mixed inline and registry banner patterns");
                 if (world == std::string_view(release)) {
                     require(now.maps.size() == 1 && now.maps == back->state.maps, "map pixels, frame and banner");
+                    const auto owner = std::ranges::find_if(now.players, [](const auto& player) {
+                        return player.player.hi == 0x83450b92796c35b3ULL && player.player.lo == 0x8382f4e4e7dac4ddULL;
+                    });
+                    require(owner != now.players.end() && owner->avatar && !owner->saved_boat.empty() &&
+                            std::ranges::contains(back->state.players, *owner), "player and parked boat");
+                    require(column_fixture::names(read->report, "83450b92", "player.ender_pearls"), "name the absent pearl");
                     const auto& map = now.maps.front();
                     require(map.frames.size() == 1 && map.banners.size() == 1 &&
                             map.banners.front().pos == circuit::contracts::BlockPos{31, -60, 92} &&
