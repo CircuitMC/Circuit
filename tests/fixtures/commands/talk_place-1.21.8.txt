@@ -46,7 +46,7 @@
 > place feature
 < {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/place feature"},color:"gray",extra:[{"":"..."},{"":"ce feature"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-- place
+> place
 < {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/place"},color:"gray",extra:[{"":"place"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > place nope

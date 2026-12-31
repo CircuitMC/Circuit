@@ -645,7 +645,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                            (args.front() == "tp" || args.front() == "teleport") && args.size() != 4 &&
                            (args[1].starts_with("@a") || args[1].starts_with("@e"))) ||
                           (scores_ && server::geometry::local_placement(args)) ||
-                          (args.size() >= 2 && args.front() == "place"))) {
+                          (args.front() == "place" && (args.size() >= 2 || operations)))) {
         const auto message = [&](std::string text, std::string_view color = "red") {
             out.send(sender.id, wire_.system_chat(protocol::nbt::colored_text(std::move(text), color)));
         };
