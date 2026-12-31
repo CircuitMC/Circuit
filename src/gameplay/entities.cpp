@@ -773,7 +773,8 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
     const bool lava = detail::in_lava(ctx, detail::entity_box(e), &lava_depth);
     const bool summoned = e.item().command_summon;
     const bool legacy_summon = summoned && ctx.bundle().protocol == 769;
-    const bool wet = water_at(ctx, detail::entity_box(e)).inside;
+    const auto water = water_at(ctx, detail::entity_box(e));
+    const bool wet = water.inside;
     // In a fire-to-water transfer 1.21.4 clears the burn first.
     if (wet && (!summoned || legacy_summon)) e.item().fire = 0;
     int burnt = 0;
@@ -799,7 +800,7 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
     // floats up by 0.0005 a tick (while slower than 0.06) and loses 1% of its
     // horizontal speed, instead of falling; more than 0.1 deep in lava it
     // floats as slowly and loses 5% (entities_in_lava).
-    if (const auto water = water_at(ctx, detail::entity_box(e)); water.inside) {
+    if (water.inside) {
         e.fall_distance = 0.0; // water breaks the fall
         v = {v.x + water.push.x, v.y + water.push.y, v.z + water.push.z};
         if (water.depth > 0.1) {
@@ -838,7 +839,7 @@ void run_item(RuleContext& ctx, EntityId id, Entity& e) {
         v = {v.x * static_cast<double>(f), v.y * 0.98, v.z * static_cast<double>(f)};
         if (e.on_ground && v.y < 0.0) v.y *= -0.5;
     }
-    const auto water_after = water_at(ctx, physics::box_at(p, item_size, item_size));
+    const auto water_after = moves ? water_at(ctx, physics::box_at(p, item_size, item_size)) : water;
     if (water_after.inside)
         v = {v.x + water_after.push.x, v.y + water_after.push.y, v.z + water_after.push.z};
     e.velocity = v;
