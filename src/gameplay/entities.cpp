@@ -469,15 +469,27 @@ bool move_entity(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement
 }
 
 std::optional<BlockPos> supporting_block(RuleContext& ctx, const physics::Aabb& box, Vec3 position, Vec3 moved) {
+    const physics::Aabb under{box.min_x, box.min_y - 1.0e-6, box.min_z, box.max_x, box.min_y, box.max_z};
+    auto at = shapes(ctx);
+    // At an integral height the two nearest layers tie, and the lower
+    // wins. Away from horizontal ties no other cell can beat a hit here.
+    // Leave even near ties to the original squared-distance comparison.
+    const auto feet = contracts::block_of(position);
+    if (position.y == feet.y && box.min_y == position.y &&
+        std::abs(position.x - (feet.x + .5)) < .5 - physics::epsilon &&
+        std::abs(position.z - (feet.z + .5)) < .5 - physics::epsilon) {
+        const auto below = feet.relative(Direction::down);
+        for (const auto& b : at(below))
+            if (physics::world_box(below, b).intersects(under)) return below;
+    }
     // The nearest to the entity's position (ties: the lowest, then by z, then x).
-    const auto find = [&](const physics::Aabb& under) -> std::optional<BlockPos> {
+    const auto find = [&](const physics::Aabb& area) -> std::optional<BlockPos> {
         std::optional<BlockPos> best;
         double nearest = std::numeric_limits<double>::max();
         // Support needs only the cell of a hit. Movement still keeps all
         // the boxes of every intersecting shape for axis clipping.
-        auto at = shapes(ctx);
-        physics::for_each_cell(under, [&](BlockPos p) {
-            if (std::ranges::none_of(at(p), [&](const auto& b) { return physics::world_box(p, b).intersects(under); })) return;
+        physics::for_each_cell(area, [&](BlockPos p) {
+            if (std::ranges::none_of(at(p), [&](const auto& b) { return physics::world_box(p, b).intersects(area); })) return;
             const double dx = p.x + 0.5 - position.x, dy = p.y + 0.5 - position.y, dz = p.z + 0.5 - position.z;
             const double d = dx * dx + dy * dy + dz * dz;
             const auto key = [](BlockPos p) { return std::tuple{p.y, p.z, p.x}; };
@@ -488,7 +500,6 @@ std::optional<BlockPos> supporting_block(RuleContext& ctx, const physics::Aabb& 
         });
         return best;
     };
-    const physics::Aabb under{box.min_x, box.min_y - 1.0e-6, box.min_z, box.max_x, box.min_y, box.max_z};
     if (auto found = find(under)) return found;
     if (moved.x == 0.0 && moved.z == 0.0) return std::nullopt;
     return find(under.move(-moved.x, 0.0, -moved.z));

@@ -461,8 +461,10 @@ void StrictWorld::set_column_levels(ChunkPos pos, gameplay::ChunkLevels target, 
                 record(TraceKind::entity_removed, block_of(e->position), e->id.value,
                        static_cast<std::uint64_t>(gameplay::RemovalReason::unloaded), 0);
         }
+        lv.coverage_changed = true;
         lv.loaded.erase(old);
     } else {
+        if (old == lv.loaded.end()) lv.coverage_changed = true;
         lv.loaded.insert_or_assign(pos, target);
     }
     const bool decorate = first && (grove || void_start_platform) && dimension() == DimensionId::overworld;
@@ -929,6 +931,7 @@ void StrictWorld::begin_tick(const ChangeFeed& changes) {
     for (auto id : contracts::level_order) {
         auto& lv = level(id);
         lv.raised.clear();
+        lv.coverage_changed = false;
         lv.store.begin_tick();
         lv.store.resume(header.time);
     }
@@ -1125,7 +1128,7 @@ void StrictWorld::advance(const std::vector<contracts::Command>& inputs, const C
             for (const auto& [pos, levels] : lv.loaded) {
                 if (!lv.runs(pos, header.time, true) || !nearby(pos)) continue;
                 if (fish) fish_columns.push_back(pos);
-                if (light && gameplay::spawning::has_spawn_light(pos, previous_light, loaded))
+                if (light && (!lv.coverage_changed || gameplay::spawning::has_spawn_light(pos, previous_light, loaded)))
                     monster_columns.push_back(pos);
             }
             const auto sea = spatial ? spatial->sea_level() : world().min_y + 1;
