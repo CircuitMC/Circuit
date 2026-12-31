@@ -62,7 +62,7 @@
 = 1 1
 > clear @s stick
 = 1 2
-- clear @s stick
+> clear @s stick
 = 0 0
 < {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
 > scoreboard players set alice zR 5

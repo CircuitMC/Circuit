@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "implicit_block_data.hpp"
 #include "functions.hpp"
+#include <circuit/auth/json.hpp>
 #include "team_command.hpp"
 #include "scheduled_summon.hpp"
 #include "command_data.hpp"
@@ -730,11 +731,12 @@ struct DataTest {
 };
 
 struct FunctionTest { std::size_t id; };
+struct ConstantPredicate { bool value; };
 struct Condition {
     Position pos;
     // A loaded-position check, block, dimension, score, inventory, data or online player test.
     std::variant<std::monostate, evidence::StateSpec, std::shared_ptr<const BlockArgument>, DimensionId, ScoreCondition, EntityTest,
-                 InventoryTest, DataTest, BiomeTest, AreaTest, FunctionTest> target;
+                 InventoryTest, DataTest, BiomeTest, AreaTest, FunctionTest, ConstantPredicate> target;
     bool unless{};
 };
 
@@ -1263,6 +1265,29 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                     return std::unexpected("expected a known v15 function and a following modifier or run");
                 condition.target = FunctionTest{*id};
                 args = args.subspan(3);
+            } else if (args[1] == "predicate" && current && error && packs && args.size() == 3) {
+                // Only the terminal, certain outcomes are recorded. An
+                // intermediate chance would require a random draw.
+                const auto name = function_name(args[2]);
+                if (!name) return std::unexpected("invalid predicate id");
+                const auto* files = packs->resources("predicate");
+                if (!files || !files->contains(*name)) {
+                    const auto end = static_cast<std::size_t>(args[2].data() - text.data() + args[2].size());
+                    if (bundle.protocol == 772)
+                        error->failure = CommandFailure{"argument.resource_or_id.no_such_element", {*name, "minecraft:predicate"}, end};
+                    else
+                        error->failure = CommandFailure{"argument.resource_or_id.failed_to_parse",
+                            {"Failed to get element ResourceKey[minecraft:predicate / " + *name + "]"}, end};
+                    return std::unexpected("unknown predicate");
+                }
+                const auto node = auth::Json::parse(files->at(*name));
+                const auto* type = node ? node->string("condition") : nullptr;
+                const auto* chance = node ? node->find("chance") : nullptr;
+                if (!type || *type != "minecraft:random_chance" || !chance || chance->kind() != auth::Json::Kind::number ||
+                    (chance->as_number() != 0 && chance->as_number() != 1))
+                    return std::unexpected("unsupported predicate");
+                condition.target = ConstantPredicate{chance->as_number() == 1};
+                args = args.subspan(3);
             } else if (args[1] == "blocks") {
                 AreaTest area;
                 if (!current || args.size() < 12 || !condition.pos.parse(args.subspan(2, 3), bundle, true) ||
@@ -1706,8 +1731,11 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         if (args.size() < 2) return std::unexpected("expected one function name");
         const auto id = function_id(args[1], ids);
         // Dynamic names are resolved when the expanded instruction runs.
-        // The out-of-range sentinel can only occur in an instantiated line.
-        if (!id && (!expanded || !function_name(args[1].substr(args[1].starts_with('#') ? 1 : 0))))
+        // A missing direct call is also a runtime failure, with zero
+        // delivered to its stores. Pack dependencies still check at load.
+        const bool direct = error && args.size() == 2 && !args[1].starts_with('#') &&
+                            bundle.rules && bundle.rules->id == portal_rules;
+        if (!id && ((!expanded && !direct) || !function_name(args[1].substr(args[1].starts_with('#') ? 1 : 0))))
             return std::unexpected("references an unknown function");
         step.action = id.value_or(ids.size());
         if (args.size() > 2) {
@@ -2818,6 +2846,7 @@ struct Plan {
     }
 
     std::expected<bool, std::string> test(const Condition& guard, const Frame& frame) {
+        if (const auto* predicate = std::get_if<ConstantPredicate>(&guard.target)) return predicate->value != guard.unless;
         if (const auto* call = std::get_if<FunctionTest>(&guard.target)) {
             if (!source.sender.allowed) return std::unexpected("An authorized execution source is required.");
             const auto& program = programs[call->id];
@@ -5051,6 +5080,17 @@ struct Plan {
                 if (!remaining) break;
             }
         }
+        if (top && source.spoken && !request->give && players->size() == 1) {
+            const auto& target = *players->front();
+            if (!total) return refuse({"clear.failed.single", {std::string(target.name)}}, frame, top, false);
+            const bool modern = source.bundle.protocol == 772;
+            auto reply = view::command_feedback::typed_arguments(
+                request->count ? "commands.clear.success.single" : "commands.clear.test.single",
+                {Tag::int_(total), view::player_label(source.scores, {target.key.hi, target.key.lo},
+                                                       std::string(target.name), modern)}, modern);
+            if (!feedback_budget.spend(reply)) return std::unexpected("Inventory reply too large.");
+            report.feedback.push_back(std::move(reply));
+        }
         if (top) report.reply = Reply::group;
         return deliver(frame, total > 0, total);
     }
@@ -6016,7 +6056,10 @@ struct Plan {
                 frame.invocation->answer = FunctionExit{false, 0, 0, true};
                 return {};
             };
-            if (*call >= programs.size()) return fail();
+            if (*call >= programs.size()) {
+                if (top && source.spoken) return refuse({"arguments.function.unknown", {function_name(called).value()}}, frame, top, fork);
+                return fail();
+            }
             const auto& program = programs[*call];
             if (source.split_call && !step.arguments && !frame.capturing() && frame.invocation == root_invocation &&
                 source.split_call(program.name)) {
@@ -6358,7 +6401,7 @@ std::expected<CommandReport, std::string> Functions::execute(
     if (!parsed) return std::unexpected(std::format("Invalid command ({}).", parsed.error()));
     const auto root = std::make_shared<const Step>(std::move(*parsed));
     std::size_t work = 1;
-    if (const auto* call = std::get_if<std::size_t>(&root->action)) {
+    if (const auto* call = std::get_if<std::size_t>(&root->action); call && *call < index.programs.size()) {
         const auto& program = index.programs[*call];
         if (!program.error.empty()) return std::unexpected(std::format("Function {} disabled ({}).", words.back(), program.error));
         work = program.work;

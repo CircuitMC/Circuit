@@ -94,7 +94,7 @@ $ two/predicate:t/value.json "{"
 > function t:value
 = -
 < {translate:"commands.function.scheduled.single",with:["t:value"]}
-- execute if predicate t:value
+> execute if predicate t:value
 = -
 < {color:"red",extra:[{translate:"argument.resource_or_id.failed_to_parse",with:["Failed to get element ResourceKey[minecraft:predicate / t:value]"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute if predicate t:value"},color:"gray",extra:[{"":"..."},{"":"te t:value"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}

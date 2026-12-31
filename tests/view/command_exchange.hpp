@@ -178,6 +178,9 @@ inline void settle_line(std::string& line) {
     static const std::regex ticks(R"re((text:"LastExecution"\},\{"[#]?":": "\},\{color:"gold",text:")\d+)re");
     line = std::regex_replace(line, ticks, "$1N");
     if (line.contains("commands.schedule.created")) {
+        // The protocol library used by tools/probe prints a long as two words.
+        static const std::regex words(R"re(\[0, (\d+)\]L)re");
+        line = std::regex_replace(line, words, "$1L");
         static const std::regex time(R"re(\d+(\]\}\]\}|"\},\{color:"red",text:"L"))re");
         line = std::regex_replace(line, time, "N$1");
     }
@@ -431,6 +434,19 @@ inline void replay(Server& server, const std::string& name) {
                 (void)server.messages();
                 require(server.score("s", "zS") == -99 && server.score("r", "zR") == -99,
                         std::format("{} #{}: cannot initialize both store scores", name, ordinal));
+            }
+            // tools/probe records an absolute deadline in the chat packet.
+            // Start at that game time so the stored score can be checked
+            // exactly, independently of the speed of the recording client.
+            if (store && text.starts_with("schedule function ") && i < lines.size()) {
+                static const std::regex deadline(R"re(\{"":(\d+)\},\{"":\[0, (\d+)\]L\})re");
+                std::smatch fields;
+                if (std::regex_search(lines[i], fields, deadline)) {
+                    const auto when = std::stoll(fields[2]) - std::stoll(fields[1]);
+                    const auto wait = when - static_cast<long long>(server.engine->time());
+                    require(wait >= 0 && wait < 10000, "schedule time outside replay");
+                    server.tick(static_cast<int>(wait));
+                }
             }
             actual = server.command(store ? "execute store result score r zR store success score s zS run " + text : text);
             if (store) {
