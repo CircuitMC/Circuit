@@ -62,6 +62,36 @@ CIRCUIT_TEST("chest close reconciles a contested shift-click against the player 
     }
 }
 
+CIRCUIT_TEST("a spectator releases a clicked camera when the watched player disappears") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        h.join();
+        const auto other = join_bob(h);
+        h.tick();
+        h.command("gamemode spectator Bob");
+        h.tick();
+        const auto target = h.sessions.find(h.id)->number;
+        const auto self = h.sessions.find(other)->number;
+        std::size_t read{};
+        h.selected(other, read, {});
+        h.network.receive(other, h.play("interact").varint(target).varint(1).boolean(false).take());
+        h.tick();
+        require(h.selected(other, read, {h.packet("set_camera")}) == std::vector<Bytes>{h.wire.set_camera(target)},
+                "watch the clicked player");
+        h.network.receive(other, h.play("accept_teleportation").varint(2).take());
+        h.tick();
+        h.command("tp 400 0 0");
+        for (int i = 0; i < 6; ++i) h.tick();
+        const auto frames = h.selected(other, read, {h.packet("set_camera"), h.packet("remove_entities")});
+        require(frames == std::vector<Bytes>{h.wire.remove_entities({target}), h.wire.set_camera(self)},
+                "restore the spectator's camera once on loss of the watched body");
+        h.network.receive(other, h.play("accept_teleportation").varint(3).take());
+        h.network.receive(other, h.play("move_player_pos").f64(1.5).f64(0).f64(.5).u8(1).take());
+        h.tick();
+        require(h.sessions.find(other)->position == Vec3{1.5, 0, .5}, "the spectator can move independently");
+    }
+}
+
 CIRCUIT_TEST("view distance changes reconsider players in retained columns") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, portal_rules, nullptr, 0, false, {}, false, 2, false, runtime::server_engine_factory(),
