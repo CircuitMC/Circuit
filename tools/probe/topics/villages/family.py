@@ -37,7 +37,7 @@ def run(context):
         elif third == "covered":
             stage.setup(f"setblock 6 {FLOOR + 1} 6 stone")
         elif third == "taken":
-            stage.setup(f"setblock 6 {FLOOR} 6 red_bed[facing=north,part=head,occupied=true]", f"setblock 6 {FLOOR} 7 red_bed[facing=north,part=foot,occupied=true]")
+            stage.setup(f"setblock 6 {FLOOR} 6 red_bed[facing=north,part=head,occupied=true]", f"?setblock 6 {FLOOR} 7 red_bed[facing=north,part=foot,occupied=true]")
         begin, born = server.game_time(), None
         for _ in range(ticks // 20):
             server.step(20)
@@ -102,6 +102,8 @@ def run(context):
                            'active_effects:[{id:"minecraft:weakness",duration:900}]')
         stage.setup(f"tp alice 5.5 {FLOOR} 3.5 0 0", "gamemode survival alice", "item replace entity alice weapon.mainhand with golden_apple 2")
         server.step(1)
+        stage.players["alice"].look(0, 0)   # the columns around a player follow its own next move
+        server.step(5)
         stage.interact("alice", who)
         server.step(1)
         begun = read(who)

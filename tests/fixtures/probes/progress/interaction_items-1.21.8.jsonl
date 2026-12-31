@@ -1,0 +1,286 @@
+{"probe": "progress/interaction_items", "revision": "c4fe40d8844f2f7c", "version": "1.21.8"}
+{"case": "feed cow", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "wheat 3"}, {"events": [], "held": "wheat 3"}]}
+{"case": "feed young cow", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "wheat 3"}]}
+{"case": "feed pig", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "carrot 3"}, {"events": [], "held": "carrot 3"}]}
+{"case": "feed young pig", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "carrot 3"}]}
+{"case": "feed chicken", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "wheat_seeds 3"}, {"events": [], "held": "wheat_seeds 3"}]}
+{"case": "feed young chicken", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "wheat_seeds 3"}]}
+{"case": "feed sheep", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "wheat 3"}, {"events": [], "held": "wheat 3"}]}
+{"case": "feed young sheep", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "wheat 3"}]}
+{"case": "feed rabbit", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "carrot 3"}, {"events": [], "held": "carrot 3"}]}
+{"case": "feed young rabbit", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "carrot 3"}]}
+{"case": "feed frog", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "slime_ball 3"}, {"events": [], "held": "slime_ball 3"}]}
+{"case": "feed young frog", "value": [{"events": [], "held": "slime_ball 4"}]}
+{"case": "feed turtle", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "seagrass 3"}, {"events": [], "held": "seagrass 3"}]}
+{"case": "feed young turtle", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "seagrass 3"}]}
+{"case": "feed axolotl", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "water_bucket 1"}, {"awards": {"alice": ["husbandry/axolotl_in_a_bucket/axolotl_bucket"]}, "events": ["filled", "interacted", "interacted_with", "interacted_with_fewer"], "held": "axolotl_bucket 1"}]}
+{"case": "feed young axolotl", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "water_bucket 1"}]}
+{"case": "feed bee", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "poppy 3"}, {"events": [], "held": "poppy 3"}]}
+{"case": "feed young bee", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "poppy 3"}]}
+{"case": "feed fox", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "sweet_berries 3"}, {"events": [], "held": "sweet_berries 3"}]}
+{"case": "feed young fox", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "sweet_berries 3"}]}
+{"case": "feed goat", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "wheat 3"}, {"events": [], "held": "wheat 3"}]}
+{"case": "feed young goat", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "wheat 3"}]}
+{"case": "feed hoglin", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "crimson_fungus 3"}, {"events": [], "held": "crimson_fungus 3"}]}
+{"case": "feed young hoglin", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "crimson_fungus 3"}]}
+{"case": "feed panda", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "bamboo 3"}, {"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "bamboo 2"}]}
+{"case": "feed young panda", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "bamboo 3"}]}
+{"case": "feed strider", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "warped_fungus 3"}, {"events": [], "held": "warped_fungus 3"}]}
+{"case": "feed young strider", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "warped_fungus 3"}]}
+{"case": "feed camel", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "cactus 3"}, {"events": [], "held": "cactus 3"}]}
+{"case": "feed young camel", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "cactus 3"}]}
+{"case": "feed sniffer", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "torchflower_seeds 3"}, {"events": [], "held": "torchflower_seeds 3"}]}
+{"case": "feed young sniffer", "value": [{"awards": {"alice": ["husbandry/feed_snifflet/feed_snifflet"]}, "events": ["interacted", "interacted_with", "interacted_with_all"], "held": "torchflower_seeds 3"}]}
+{"case": "feed armadillo", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "spider_eye 3"}, {"events": [], "held": "spider_eye 3"}]}
+{"case": "feed young armadillo", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "spider_eye 3"}]}
+{"case": "feed mooshroom", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "wheat 3"}, {"events": [], "held": "wheat 3"}]}
+{"case": "feed young mooshroom", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "wheat 3"}]}
+{"case": "feed ocelot", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "cod 3"}, {"events": [], "held": "cod 3"}]}
+{"case": "feed young ocelot", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "cod 3"}]}
+{"case": "feed horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "golden_carrot 3"}, {"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "golden_carrot 2"}]}
+{"case": "feed young horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "golden_carrot 3"}]}
+{"case": "feed llama", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "hay_block 3"}, {"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "hay_block 2"}]}
+{"case": "feed young llama", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "hay_block 3"}]}
+{"case": "feed tadpole", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "slime_ball 3"}, {"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "slime_ball 2"}]}
+{"case": "feed young tadpole", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "slime_ball 3"}]}
+{"case": "empty hand on cow", "value": [{"events": [], "held": "nothing"}]}
+{"case": "stick on cow", "value": [{"events": [], "held": "stick 4"}]}
+{"case": "lead on cow", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "lead 3"}, {"events": ["interacted"], "held": "lead 3"}]}
+{"case": "one lead on cow", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}, {"events": ["interacted"], "held": "nothing"}]}
+{"case": "name tag on cow", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "name_tag 3"}]}
+{"case": "plain name tag on cow", "value": [{"events": [], "held": "name_tag 4"}]}
+{"case": "empty hand on wolf", "value": [{"events": [], "held": "nothing"}]}
+{"case": "stick on wolf", "value": [{"events": [], "held": "stick 4"}]}
+{"case": "lead on wolf", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "lead 3"}, {"events": ["interacted"], "held": "lead 3"}]}
+{"case": "one lead on wolf", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}, {"events": ["interacted"], "held": "nothing"}]}
+{"case": "name tag on wolf", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "name_tag 3"}]}
+{"case": "plain name tag on wolf", "value": [{"events": [], "held": "name_tag 4"}]}
+{"case": "empty hand on cat", "value": [{"events": [], "held": "nothing"}]}
+{"case": "stick on cat", "value": [{"events": [], "held": "stick 4"}]}
+{"case": "lead on cat", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "lead 3"}, {"events": ["interacted"], "held": "lead 3"}]}
+{"case": "one lead on cat", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}, {"events": ["interacted"], "held": "nothing"}]}
+{"case": "name tag on cat", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "name_tag 3"}]}
+{"case": "plain name tag on cat", "value": [{"events": [], "held": "name_tag 4"}]}
+{"case": "empty hand on frog", "value": [{"events": [], "held": "nothing"}]}
+{"case": "stick on frog", "value": [{"events": [], "held": "stick 4"}]}
+{"case": "lead on frog", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "lead 3"}, {"events": ["interacted"], "held": "lead 3"}]}
+{"case": "one lead on frog", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}, {"events": ["interacted"], "held": "nothing"}]}
+{"case": "name tag on frog", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "name_tag 3"}]}
+{"case": "plain name tag on frog", "value": [{"events": [], "held": "name_tag 4"}]}
+{"case": "empty hand on horse", "value": [{"events": ["rode", "interacted"], "held": "nothing"}]}
+{"case": "stick on horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "stick 4"}]}
+{"case": "lead on horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "lead 3"}, {"events": ["interacted"], "held": "lead 3"}]}
+{"case": "one lead on horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}, {"events": ["interacted"], "held": "nothing"}]}
+{"case": "name tag on horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "name_tag 3"}]}
+{"case": "plain name tag on horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "name_tag 4"}]}
+{"case": "empty hand on iron_golem", "value": [{"events": [], "held": "nothing"}]}
+{"case": "stick on iron_golem", "value": [{"events": [], "held": "stick 4"}]}
+{"case": "lead on iron_golem", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "lead 3"}, {"events": ["interacted"], "held": "lead 3"}]}
+{"case": "one lead on iron_golem", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}, {"events": ["interacted"], "held": "nothing"}]}
+{"case": "name tag on iron_golem", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "name_tag 3"}]}
+{"case": "plain name tag on iron_golem", "value": [{"events": [], "held": "name_tag 4"}]}
+{"case": "empty hand on villager", "value": [{"events": ["interacted"], "held": "nothing"}]}
+{"case": "stick on villager", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "stick 4"}]}
+{"case": "lead on villager", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "lead 4"}, {"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "lead 4"}]}
+{"case": "one lead on villager", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "lead 1"}, {"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "lead 1"}]}
+{"case": "name tag on villager", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "name_tag 3"}]}
+{"case": "plain name tag on villager", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "name_tag 4"}]}
+{"case": "empty hand on zombie", "value": [{"events": [], "held": "nothing"}]}
+{"case": "stick on zombie", "value": [{"events": [], "held": "stick 4"}]}
+{"case": "lead on zombie", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "lead 4"}, {"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "lead 4"}]}
+{"case": "one lead on zombie", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "lead 1"}, {"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "lead 1"}]}
+{"case": "name tag on zombie", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "name_tag 3"}]}
+{"case": "plain name tag on zombie", "value": [{"events": [], "held": "name_tag 4"}]}
+{"case": "empty hand on creeper", "value": [{"events": [], "held": "nothing"}]}
+{"case": "stick on creeper", "value": [{"events": [], "held": "stick 4"}]}
+{"case": "lead on creeper", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "lead 4"}, {"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "lead 4"}]}
+{"case": "one lead on creeper", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "lead 1"}, {"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "lead 1"}]}
+{"case": "name tag on creeper", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "name_tag 3"}]}
+{"case": "plain name tag on creeper", "value": [{"events": [], "held": "name_tag 4"}]}
+{"case": "empty hand on oak_boat", "value": [{"events": ["rode", "interacted"], "held": "nothing"}]}
+{"case": "stick on oak_boat", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_all"], "held": "stick 4"}]}
+{"case": "lead on oak_boat", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "lead 3"}, {"events": ["interacted"], "held": "lead 3"}]}
+{"case": "one lead on oak_boat", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}, {"events": ["interacted"], "held": "nothing"}]}
+{"case": "name tag on oak_boat", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_all"], "held": "name_tag 4"}]}
+{"case": "plain name tag on oak_boat", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_all"], "held": "name_tag 4"}]}
+{"case": "empty hand on minecart", "value": [{"events": ["rode"], "held": "nothing"}]}
+{"case": "stick on minecart", "value": [{"events": ["rode"], "held": "stick 4"}]}
+{"case": "lead on minecart", "value": [{"events": ["rode"], "held": "lead 4"}, {"events": [], "held": "lead 4"}]}
+{"case": "one lead on minecart", "value": [{"events": ["rode"], "held": "lead 1"}, {"events": [], "held": "lead 1"}]}
+{"case": "name tag on minecart", "value": [{"events": ["rode"], "held": "name_tag 4"}]}
+{"case": "plain name tag on minecart", "value": [{"events": ["rode"], "held": "name_tag 4"}]}
+{"case": "bone on wild wolf", "value": [{"awards": {"alice": ["husbandry/tame_an_animal/tamed_animal", "husbandry/whole_pack/pale"]}, "events": ["tamed", "interacted", "interacted_with", "interacted_with_all"], "held": "bone 3"}]}
+{"case": "bone on own wolf", "value": [{"events": ["interacted"], "held": "bone 4"}]}
+{"case": "bone on own hurt wolf", "value": [{"events": ["interacted"], "held": "bone 4"}]}
+{"case": "beef on wild wolf", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "beef 3"}]}
+{"case": "beef on own wolf", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "beef 3"}]}
+{"case": "beef on own hurt wolf", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "beef 3"}]}
+{"case": "red_dye on wild wolf", "value": [{"events": [], "held": "red_dye 4"}]}
+{"case": "red_dye on own wolf", "value": [{"events": [], "held": "red_dye 4"}]}
+{"case": "red_dye on own hurt wolf", "value": [{"events": [], "held": "red_dye 4"}]}
+{"case": "wolf_armor on wild wolf", "value": [{"events": [], "held": "wolf_armor 1"}]}
+{"case": "wolf_armor on own wolf", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}]}
+{"case": "wolf_armor on own hurt wolf", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}]}
+{"case": "armadillo_scute on wild wolf", "value": [{"events": [], "held": "armadillo_scute 4"}]}
+{"case": "armadillo_scute on own wolf", "value": [{"events": ["interacted"], "held": "armadillo_scute 4"}]}
+{"case": "armadillo_scute on own hurt wolf", "value": [{"events": ["interacted"], "held": "armadillo_scute 4"}]}
+{"case": "cooked_beef on wild wolf", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "cooked_beef 3"}]}
+{"case": "cooked_beef on own wolf", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "cooked_beef 3"}]}
+{"case": "cooked_beef on own hurt wolf", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "cooked_beef 3"}]}
+{"case": "empty hand on own wolf", "value": [{"events": ["interacted"], "held": "nothing"}, {"events": ["interacted"], "held": "nothing"}]}
+{"case": "cod on wild cat", "value": [{"awards": {"alice": ["husbandry/complete_catalogue/black", "husbandry/tame_an_animal/tamed_animal"]}, "events": ["tamed", "interacted", "interacted_with", "interacted_with_all"], "held": "cod 3"}]}
+{"case": "cod on own cat", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "cod 3"}]}
+{"case": "cod on own hurt cat", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "cod 3"}]}
+{"case": "red_dye on wild cat", "value": [{"events": [], "held": "red_dye 4"}]}
+{"case": "red_dye on own cat", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "red_dye 4"}]}
+{"case": "red_dye on own hurt cat", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "red_dye 4"}]}
+{"case": "empty hand on own cat", "value": [{"events": ["interacted"], "held": "nothing"}, {"events": ["interacted"], "held": "nothing"}]}
+{"case": "wheat_seeds on wild parrot", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "wheat_seeds 3"}]}
+{"case": "wheat_seeds on own parrot", "value": [{"events": [], "held": "wheat_seeds 4"}]}
+{"case": "wheat_seeds on own hurt parrot", "value": [{"events": [], "held": "wheat_seeds 4"}]}
+{"case": "cookie on wild parrot", "value": [{"awards": {"alice": ["adventure/adventuring_time/plains", "adventure/root/killed_something"]}, "events": ["interacted", "interacted_with", "interacted_with_all"], "held": "cookie 3"}]}
+{"case": "cookie on own parrot", "value": [{"awards": {"alice": ["adventure/adventuring_time/plains", "adventure/root/killed_something"]}, "events": ["interacted", "interacted_with", "interacted_with_all"], "held": "cookie 3"}]}
+{"case": "cookie on own hurt parrot", "value": [{"awards": {"alice": ["adventure/adventuring_time/plains", "adventure/root/killed_something"]}, "events": ["interacted", "interacted_with", "interacted_with_all"], "held": "cookie 3"}]}
+{"case": "empty hand on own parrot", "value": [{"events": [], "held": "nothing"}, {"events": [], "held": "nothing"}]}
+{"case": "air on wild horse", "value": [{"events": ["rode", "interacted"], "held": "nothing"}]}
+{"case": "saddle on wild horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "saddle 1"}]}
+{"case": "iron_horse_armor on wild horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "iron_horse_armor 1"}]}
+{"case": "chest on wild horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "chest 4"}]}
+{"case": "red_carpet on wild horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "red_carpet 4"}]}
+{"case": "wheat on wild horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "wheat 3"}]}
+{"case": "golden_apple on wild horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "golden_apple 3"}]}
+{"case": "apple on wild horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "apple 3"}]}
+{"case": "air on wild donkey", "value": [{"events": ["rode", "interacted"], "held": "nothing"}]}
+{"case": "saddle on wild donkey", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "saddle 1"}]}
+{"case": "iron_horse_armor on wild donkey", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "iron_horse_armor 1"}]}
+{"case": "chest on wild donkey", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "chest 4"}]}
+{"case": "red_carpet on wild donkey", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "red_carpet 4"}]}
+{"case": "wheat on wild donkey", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "wheat 3"}]}
+{"case": "golden_apple on wild donkey", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "golden_apple 3"}]}
+{"case": "apple on wild donkey", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "apple 3"}]}
+{"case": "air on wild llama", "value": [{"events": ["rode", "interacted"], "held": "nothing"}]}
+{"case": "saddle on wild llama", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "saddle 1"}]}
+{"case": "iron_horse_armor on wild llama", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "iron_horse_armor 1"}]}
+{"case": "chest on wild llama", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "chest 4"}]}
+{"case": "red_carpet on wild llama", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "red_carpet 4"}]}
+{"case": "wheat on wild llama", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "wheat 3"}]}
+{"case": "golden_apple on wild llama", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "golden_apple 4"}]}
+{"case": "apple on wild llama", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "apple 4"}]}
+{"case": "air on wild skeleton_horse", "value": [{"events": [], "held": "nothing"}]}
+{"case": "saddle on wild skeleton_horse", "value": [{"events": [], "held": "saddle 1"}]}
+{"case": "iron_horse_armor on wild skeleton_horse", "value": [{"events": [], "held": "iron_horse_armor 1"}]}
+{"case": "chest on wild skeleton_horse", "value": [{"events": [], "held": "chest 4"}]}
+{"case": "red_carpet on wild skeleton_horse", "value": [{"events": [], "held": "red_carpet 4"}]}
+{"case": "wheat on wild skeleton_horse", "value": [{"events": [], "held": "wheat 4"}]}
+{"case": "golden_apple on wild skeleton_horse", "value": [{"events": [], "held": "golden_apple 4"}]}
+{"case": "apple on wild skeleton_horse", "value": [{"events": [], "held": "apple 4"}]}
+{"case": "sneak at wild horse", "value": [{"events": ["rode", "interacted"], "held": "nothing"}]}
+{"case": "air on tame horse", "value": [{"events": ["rode", "interacted"], "held": "nothing"}]}
+{"case": "saddle on tame horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}]}
+{"case": "iron_horse_armor on tame horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}]}
+{"case": "chest on tame horse", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_all"], "held": "chest 4"}]}
+{"case": "red_carpet on tame horse", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_all"], "held": "red_carpet 4"}]}
+{"case": "wheat on tame horse", "value": [{"events": [], "held": "wheat 4"}]}
+{"case": "golden_apple on tame horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "golden_apple 3"}]}
+{"case": "apple on tame horse", "value": [{"events": [], "held": "apple 4"}]}
+{"case": "air on tame donkey", "value": [{"events": ["rode", "interacted"], "held": "nothing"}]}
+{"case": "saddle on tame donkey", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}]}
+{"case": "iron_horse_armor on tame donkey", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_fewer"], "held": "iron_horse_armor 1"}]}
+{"case": "chest on tame donkey", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "chest 3"}]}
+{"case": "red_carpet on tame donkey", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_all"], "held": "red_carpet 4"}]}
+{"case": "wheat on tame donkey", "value": [{"events": [], "held": "wheat 4"}]}
+{"case": "golden_apple on tame donkey", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "golden_apple 3"}]}
+{"case": "apple on tame donkey", "value": [{"events": [], "held": "apple 4"}]}
+{"case": "air on tame llama", "value": [{"events": ["rode", "interacted"], "held": "nothing"}]}
+{"case": "saddle on tame llama", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_fewer"], "held": "saddle 1"}]}
+{"case": "iron_horse_armor on tame llama", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_fewer"], "held": "iron_horse_armor 1"}]}
+{"case": "chest on tame llama", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "chest 3"}]}
+{"case": "red_carpet on tame llama", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "red_carpet 3"}]}
+{"case": "wheat on tame llama", "value": [{"events": [], "held": "wheat 4"}]}
+{"case": "golden_apple on tame llama", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_all"], "held": "golden_apple 4"}]}
+{"case": "apple on tame llama", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_all"], "held": "apple 4"}]}
+{"case": "air on tame skeleton_horse", "value": [{"events": ["rode", "interacted"], "held": "nothing"}]}
+{"case": "saddle on tame skeleton_horse", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}]}
+{"case": "iron_horse_armor on tame skeleton_horse", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_fewer"], "held": "iron_horse_armor 1"}]}
+{"case": "chest on tame skeleton_horse", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_all"], "held": "chest 4"}]}
+{"case": "red_carpet on tame skeleton_horse", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_all"], "held": "red_carpet 4"}]}
+{"case": "wheat on tame skeleton_horse", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_all"], "held": "wheat 4"}]}
+{"case": "golden_apple on tame skeleton_horse", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_all"], "held": "golden_apple 4"}]}
+{"case": "apple on tame skeleton_horse", "value": [{"events": ["rode", "interacted", "interacted_with", "interacted_with_all"], "held": "apple 4"}]}
+{"case": "sneak at tame horse", "value": [{"events": ["rode", "interacted"], "held": "nothing"}]}
+{"case": "scute on wolf armor with damage 0", "value": [{"events": ["interacted"], "held": "armadillo_scute 4"}]}
+{"case": "shears on wolf armor with damage 0", "value": [{"awards": {"alice": ["husbandry/remove_wolf_armor/remove_wolf_armor"]}, "events": ["sheared", "interacted", "interacted_with", "interacted_with_fewer"], "held": "shears 1"}]}
+{"case": "scute on wolf armor with damage 4", "value": [{"events": ["interacted"], "held": "armadillo_scute 4"}]}
+{"case": "shears on wolf armor with damage 4", "value": [{"awards": {"alice": ["husbandry/remove_wolf_armor/remove_wolf_armor"]}, "events": ["sheared", "interacted", "interacted_with", "interacted_with_fewer"], "held": "shears 1"}]}
+{"case": "scute on wolf armor with damage 12", "value": [{"events": ["interacted"], "held": "armadillo_scute 4"}]}
+{"case": "shears on wolf armor with damage 12", "value": [{"awards": {"alice": ["husbandry/remove_wolf_armor/remove_wolf_armor"]}, "events": ["sheared", "interacted", "interacted_with", "interacted_with_fewer"], "held": "shears 1"}]}
+{"case": "bucket on cow", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "bucket 3"}]}
+{"case": "bucket on goat", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "bucket 3"}]}
+{"case": "bowl on mooshroom", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "bowl 3"}]}
+{"case": "bucket on mooshroom", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "bucket 3"}]}
+{"case": "shears on mooshroom", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "shears 1"}]}
+{"case": "poppy on mooshroom {Type:\"brown\"}", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "poppy 3"}]}
+{"case": "shears on sheep", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "shears 1"}]}
+{"case": "shears on sheep {Sheared:1b}", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "shears 1"}]}
+{"case": "red_dye on sheep", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "red_dye 3"}]}
+{"case": "white_dye on sheep", "value": [{"events": [], "held": "white_dye 4"}]}
+{"case": "shears on snow_golem", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "shears 1"}]}
+{"case": "shears on bogged", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "shears 1"}]}
+{"case": "saddle on pig", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}]}
+{"case": "saddle on strider", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}]}
+{"case": "air on pig", "value": [{"events": [], "held": "nothing"}]}
+{"case": "air on camel", "value": [{"events": ["rode", "interacted"], "held": "nothing"}]}
+{"case": "saddle on camel", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}]}
+{"case": "stick on allay", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "stick 3"}]}
+{"case": "amethyst_shard on allay", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "amethyst_shard 3"}]}
+{"case": "water_bucket on cod", "value": [{"awards": {"alice": ["husbandry/tactical_fishing/cod_bucket"]}, "events": ["filled", "interacted", "interacted_with", "interacted_with_fewer"], "held": "cod_bucket 1"}]}
+{"case": "water_bucket on axolotl", "value": [{"awards": {"alice": ["husbandry/axolotl_in_a_bucket/axolotl_bucket"]}, "events": ["filled", "interacted", "interacted_with", "interacted_with_fewer"], "held": "axolotl_bucket 1"}]}
+{"case": "water_bucket on tadpole", "value": [{"awards": {"alice": ["husbandry/tadpole_in_a_bucket/tadpole_bucket"]}, "events": ["filled", "interacted", "interacted_with", "interacted_with_fewer"], "held": "tadpole_bucket 1"}]}
+{"case": "iron_ingot on iron_golem {Health:50f}", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "iron_ingot 3"}]}
+{"case": "iron_ingot on iron_golem", "value": [{"events": [], "held": "iron_ingot 4"}]}
+{"case": "flint_and_steel on creeper", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "flint_and_steel 1"}]}
+{"case": "fire_charge on creeper", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "fire_charge 3"}]}
+{"case": "gold_ingot on piglin {IsImmuneToZombification:1b}", "value": [{"awards": {"alice": ["nether/distract_piglin/distract_piglin_directly"]}, "events": ["interacted", "interacted_with", "interacted_with_all"], "held": "gold_ingot 3"}]}
+{"case": "golden_carrot on piglin {IsImmuneToZombification:1b}", "value": [{"events": [], "held": "golden_carrot 4"}]}
+{"case": "gold_ingot on piglin {IsImmuneToZombification:1b,IsBaby:1b}", "value": [{"events": [], "held": "gold_ingot 4"}]}
+{"case": "golden_apple on zombie_villager", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "golden_apple 4"}]}
+{"case": "golden_apple on zombie_villager {active_effects:[{id:\"minecraft:weakness\",duration:900}]}", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "golden_apple 3"}]}
+{"case": "emerald on villager {VillagerData:{profession:\"minecraft:farmer\",level:1,type:\"minecraft:plains\"}}", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "emerald 4"}]}
+{"case": "air on villager {VillagerData:{profession:\"minecraft:farmer\",level:1,type:\"minecraft:plains\"}}", "value": [{"events": ["interacted"], "held": "nothing"}]}
+{"case": "bread on villager", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "bread 4"}]}
+{"case": "emerald on villager {Age:-24000}", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "emerald 4"}]}
+{"case": "emerald on villager {VillagerData:{profession:\"minecraft:nitwit\",level:1,type:\"minecraft:plains\"}}", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "emerald 4"}]}
+{"case": "emerald on wandering_trader", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "emerald 4"}]}
+{"case": "villager_spawn_egg on villager", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "villager_spawn_egg 3"}]}
+{"case": "cow_spawn_egg on cow", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "cow_spawn_egg 3"}]}
+{"case": "pig_spawn_egg on cow", "value": [{"events": [], "held": "pig_spawn_egg 4"}]}
+{"case": "cod on dolphin", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "cod 3"}]}
+{"case": "brush on armadillo", "value": [{"awards": {"alice": ["adventure/brush_armadillo/brush_armadillo"]}, "events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "brush 1"}]}
+{"case": "bamboo on panda {Age:-24000}", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "bamboo 3"}]}
+{"case": "wheat on trader_llama", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "wheat 3"}]}
+{"case": "carrot on cow", "value": [{"events": [], "held": "carrot 4"}]}
+{"case": "wheat on cow {Age:6000}", "value": [{"events": [], "held": "wheat 4"}]}
+{"case": "wheat on cow {InLove:600}", "value": [{"events": [], "held": "wheat 4"}]}
+{"case": "air on oak_chest_boat", "value": [{"events": ["rode", "interacted"], "held": "nothing"}]}
+{"case": "air on minecart", "value": [{"events": ["rode"], "held": "nothing"}]}
+{"case": "air on chest_minecart", "value": [{"events": ["interacted"], "held": "nothing"}]}
+{"case": "air on hopper_minecart", "value": [{"events": ["interacted"], "held": "nothing"}]}
+{"case": "coal on furnace_minecart", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "coal 3"}]}
+{"case": "stick on furnace_minecart", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "stick 4"}]}
+{"case": "flint_and_steel on tnt_minecart", "value": [{"events": [], "held": "flint_and_steel 1"}]}
+{"case": "air on tnt_minecart", "value": [{"events": [], "held": "nothing"}]}
+{"case": "stick on item_frame {Facing:3b}", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "stick 3"}]}
+{"case": "air on item_frame {Facing:3b,Item:{id:\"minecraft:stick\",count:1}}", "value": [{"events": ["interacted"], "held": "nothing"}]}
+{"case": "stick on glow_item_frame {Facing:3b}", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "stick 3"}]}
+{"case": "iron_helmet on armor_stand", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}]}
+{"case": "air on armor_stand", "value": [{"events": [], "held": "nothing"}]}
+{"case": "stick on armor_stand {ShowArms:1b}", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "stick 3"}]}
+{"case": "air on leash_knot", "value": [{"events": [], "held": "nothing"}]}
+{"case": "stick on interaction {width:1f,height:1f,response:1b}", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "stick 4"}]}
+{"case": "stick on interaction {width:1f,height:1f}", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "stick 4"}]}
+{"case": "stick on end_crystal", "value": [{"events": [], "held": "stick 4"}]}
+{"case": "bucket on squid", "value": [{"events": [], "held": "bucket 4"}]}
+{"case": "white_harness on happy_ghast", "value": [{"events": ["interacted", "interacted_with", "interacted_with_fewer"], "held": "nothing"}]}
+{"case": "snowball on happy_ghast", "value": [{"events": [], "held": "snowball 4"}]}
+{"case": "wheat in the other hand on cow", "value": [{"events": ["interacted", "interacted_with", "interacted_with_all"], "held": "nothing"}]}
+{"case": "boarding a cart twice", "value": [{"events": ["rode"], "held": "nothing"}, {"events": [], "held": "nothing"}]}
