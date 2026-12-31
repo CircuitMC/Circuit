@@ -48,6 +48,7 @@
 #include "cow_contact.hpp"
 #include "cow_group.hpp"
 #include "animal_internal.hpp"
+#include "mob_reward.hpp"
 #include "fall.hpp"
 #include <circuit/gameplay/attributes.hpp>
 #include "ground_walk.hpp"
@@ -631,7 +632,12 @@ publish_turn(RuleContext& ctx, const Entity& self, contracts::Vec3 start, CowUpd
              const ArrowTurn& effects, double landing_distance, unsigned drops = 0) {
     const auto id = self.id;
     const unsigned family = next.birth ? (next.birth->orb ? 2U : 1U) : 0U;
-    const unsigned count = family + static_cast<unsigned>(next.laid_egg) + drops;
+    std::optional<detail::mob_loot::Reward> eggs;
+    if (next.laid_egg) {
+        eggs = detail::plan_eggs(ctx, self);
+        if (!eggs) return std::unexpected(CowError::exhausted);
+    }
+    const unsigned count = family + (eggs ? static_cast<unsigned>(eggs->drops.stacks.size()) : 0u) + drops;
     if (count && (!ctx.final_ids() || !ctx.can_spawn_linked(count))) return std::unexpected(CowError::exhausted);
     landing_particles(ctx, self);
     if (landing_distance && self.kind == EntityKind::pig) {
@@ -672,7 +678,7 @@ publish_turn(RuleContext& ctx, const Entity& self, contracts::Vec3 start, CowUpd
         spawn_family(ctx, birth, id);
         ctx.entity(birth.partner)->animal() = birth.partner_after;
     }
-    if (next.laid_egg) detail::lay_egg(ctx, self.position, next.own_random, next.after.variant);
+    if (eggs) detail::lay_eggs(ctx, self.position, next.own_random, *eggs);
     if (self.position != start) ctx.relocate_entity(id, self.position);
     auto& active = *ctx.entity(id);
     unseat(ctx, active, next.after);

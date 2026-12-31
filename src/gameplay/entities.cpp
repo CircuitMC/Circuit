@@ -23,6 +23,7 @@
 #include <circuit/gameplay/shifted_shapes.hpp>
 #include <circuit/contracts/cauldron_contact.hpp>
 #include "animal_internal.hpp"
+#include "mob_reward.hpp"
 #include "endermite.hpp"
 #include "area_cloud.hpp"
 #include "fireball.hpp"
@@ -1284,21 +1285,33 @@ Vec3 mature_position(RuleContext& ctx, Vec3 feet, contracts::AnimalSpecies speci
 
 } // namespace detail
 
-void detail::lay_egg(RuleContext& ctx, Vec3 position, std::uint64_t seed, ChickenVariant variant) {
+std::optional<detail::mob_loot::Reward> detail::plan_eggs(RuleContext& ctx, const Entity& hen) {
+    if (const auto* table = mob_loot::reward_table(ctx, "minecraft:gameplay/chicken_lay"))
+        return mob_loot::reward(ctx, hen, *table);
+    const auto variant = hen.animal().variant;
+    const auto item = variant == ChickenVariant::cold ? items::blue_egg :
+                      variant == ChickenVariant::warm ? items::brown_egg : items::egg;
+    mob_loot::Reward eggs;
+    eggs.drops.stacks.push_back({item, 1});
+    return eggs;
+}
+
+void detail::lay_eggs(RuleContext& ctx, Vec3 position, std::uint64_t seed, const mob_loot::Reward& eggs) {
+    eggs.publish(ctx);
     // Circuit derives a separate launch stream from the renewal. The
     // observed range does not identify the servers' random draw order.
     LevelRandom launch(static_cast<std::int64_t>(seed));
-    Entity drop;
-    drop.position = position;
-    const auto item = variant == ChickenVariant::cold ? items::blue_egg :
-                      variant == ChickenVariant::warm ? items::brown_egg : items::egg;
-    drop.item().stack = {item, 1};
-    drop.item().pickup_delay = 10;
-    drop.item().fire = ctx.bundle().schema.content_release == "1.21.4" ? -1 : 0;
-    drop.item().rotation.yaw = launch.next_float() * 360.0f;
-    drop.velocity = {launch.next_double() * 0.2 - 0.1, 0.2, launch.next_double() * 0.2 - 0.1};
-    detail::keep_random(drop, launch);
-    detail::record_spawn(ctx, ctx.spawn_entity(drop), drop);
+    for (const auto& stack : eggs.drops.stacks) {
+        Entity drop;
+        drop.position = position;
+        drop.item().stack = stack;
+        drop.item().pickup_delay = 10;
+        drop.item().fire = ctx.bundle().schema.content_release == "1.21.4" ? -1 : 0;
+        drop.item().rotation.yaw = launch.next_float() * 360.0f;
+        drop.velocity = {launch.next_double() * 0.2 - 0.1, 0.2, launch.next_double() * 0.2 - 0.1};
+        detail::keep_random(drop, launch);
+        detail::record_spawn(ctx, ctx.spawn_entity(drop), drop);
+    }
 }
 
 namespace {
@@ -1310,7 +1323,11 @@ void run_animal(RuleContext& ctx, EntityId id, Entity& e) {
     const auto feet = timers.age == -1 ? detail::mature_position(ctx, start, species) : start;
     // Both target releases laid eggs under all four combinations of
     // doMobLoot and doEntityDrops. Commit the timer only after spawning.
-    if (next.laid_egg) detail::lay_egg(ctx, feet, next.after.random_state, e.animal().variant);
+    if (next.laid_egg) {
+        auto eggs = detail::plan_eggs(ctx, e);
+        if (!eggs || (eggs->drops.stacks.size() > 1 && !ctx.can_spawn_linked(eggs->drops.stacks.size()))) return;
+        detail::lay_eggs(ctx, feet, next.after.random_state, *eggs);
+    }
     if (feet != start) ctx.relocate_entity(id, feet);
     auto& current = *ctx.entity(id);
     current.animal().timers = next.after.timers;

@@ -282,6 +282,40 @@ CIRCUIT_TEST("event loot shears through the parent sequence and the current vari
     });
 }
 
+CIRCUIT_TEST("event loot selects the hen's variant without changing the renewal or launch stream") {
+    DensityPack pack;
+    pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")}};
+    for (bool custom : {false, true}) {
+        if (custom)
+            pack.files["data/minecraft/loot_table/gameplay/chicken_lay.json"] =
+                R"({"random_sequence":"lab:hen","pools":[{"rolls":2,"entries":[{"type":"item","name":"apple"}]}]})";
+        pack.save();
+        releases(pack, [&](const VersionBundle& b, const server::ServerData& data) {
+            for (auto variant : {AnimalVariant::temperate, AnimalVariant::cold, AnimalVariant::warm}) {
+                if (b.protocol == 769 && variant != AnimalVariant::temperate) continue;
+                Scene scene(b, data.game);
+                auto state = scene.step({SetGameRule{"doMobLoot", 0}, SetGameRule{"doEntityDrops", 0}});
+                auto& hen = species::put(state, EntityKind::chicken, {6.5, 32., 4.5}, 4411, true);
+                hen.animal().variant = variant;
+                hen.animal().timers.egg_lay_time = 1;
+                Scene standalone(b, {});
+                standalone.open(state);
+                scene.open(state);
+                const auto reference = standalone.step({});
+                const auto laid = scene.step({});
+                require(laid.overworld().entities.front() == reference.overworld().entities.front(), "same renewed timer");
+                if (custom) {
+                    require(count_items(laid, items::apple) == 2 && laid.overworld().entities.size() == 3 &&
+                            laid.overworld().sequences.at(0).first == "lab:hen", "two pack rolls");
+                } else {
+                    require(laid.overworld().entities.size() == 2 && laid.overworld().entities == reference.overworld().entities,
+                            "the official table preserves the entire launched egg");
+                }
+            }
+        });
+    }
+}
+
 CIRCUIT_TEST("event loot rolls piglin barter at expiry and a sniffer gift at seed release") {
     DensityPack pack;
     pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")}};
