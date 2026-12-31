@@ -1159,6 +1159,8 @@ A mob whose record holds one unknown field is kept without that field, unless th
 
 **Folders.** Only a folder that is absent counts as empty. The import stops at a `region`, `entities`, `poi`, `data`, `playerdata`, `advancements` or `stats` that is a file or a link without a target, and at such a region file.
 
+**Locks and unopened loot.** The name of a sealed barrel survives alongside its loot table and seed. Circuit keeps a chest or beacon lock that names a single item and writes it back as `lock`. **Circuit does not enforce the lock during play.** The import notes identify those blocks.
+
 **Seats.** A player file does not tell who sat in front in a shared boat. The player comes back to the front seat, as on the official servers.
 
 **Live states at an export.** A refused export names the entity in the way, with its kind and position. A furnace with a time above 32767 ticks refuses it too, because the format cannot hold the time. An entity that is about to come back into a chunk that has just loaded again is written with that chunk. The drag of a berry bush, cobweb or powder snow is not written, because loading restarts it. A lightning bolt is left out with a remark, as the official servers do. Some live states still refuse an export, among them a farm animal or an endermite that pursues a target.

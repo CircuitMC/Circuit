@@ -1,10 +1,7 @@
 level.dat: text style (boss bar kept as the plain text "Bar")
-minecraft:overworld block 3 -60 4, "u": sealed block entity minecraft:barrel with CustomName
-minecraft:overworld block 5 -60 4, "x": block entity minecraft:beacon with lock
 minecraft:overworld block 5 -60 13: minecraft:mob_spawner field SpawnData.entity.equipment of minecraft:zombie
 minecraft:overworld block 5 -60 13: minecraft:mob_spawner field SpawnPotentials[0].data.entity.equipment of minecraft:zombie
 minecraft:overworld block 5 -60 13: minecraft:mob_spawner field SpawnPotentials[1].data.entity.equipment of minecraft:horse
-minecraft:overworld block 23 -60 4, "h": block entity minecraft:chest with lock
 minecraft:overworld block 25 -60 13: minecraft:trial_spawner field spawn_data.entity.equipment of minecraft:zombie
 minecraft:overworld block 25 -60 13: minecraft:trial_spawner field spawn_potentials[0].data.entity.equipment of minecraft:zombie
 minecraft:overworld chunk 2 0: scheduled tick of minecraft:creaking_heart x2

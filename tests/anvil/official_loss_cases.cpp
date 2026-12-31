@@ -208,6 +208,22 @@ CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
                     const auto& drop = same_actor(now, back->state, "f_item1");
                     require(!drop.item().stack.components.empty(), "dropped stack name");
                 }
+                const auto& sealed = same_block(now, back->state, 3, 4);
+                require(sealed.loot && !sealed.components.empty(), "name and unopened loot on the same barrel");
+                require(std::ranges::count_if(read->report.notes, [](const auto& line) {
+                    return line.contains("lock preserved but not enforced");
+                }) == 2, "the saved predicates are not access controls in Circuit");
+                for (const int x : {5, 23}) {
+                    const auto& locked = same_block(now, back->state, x, 4);
+                    require(locked.components.added().size() == 2, "name and lock both retained");
+                    const auto column = column_fixture::read(target, "region", x / 16);
+                    const auto& boxes = column.find("block_entities")->items();
+                    const auto box = std::ranges::find_if(boxes, [&](const Tag& b) {
+                        return b.find("x")->integer() == x && b.find("z")->integer() == 4;
+                    });
+                    require(box != boxes.end() && box->find("lock") && box->find("lock")->find("items") &&
+                            box->find("lock")->find("items")->text() == "minecraft:stick", "lock on the official field");
+                }
                 const auto& cage = same_block(now, back->state, 5, 13);
                 require(cage.spawner && cage.spawner->delay == 50 && cage.plan && cage.plan->potentials.size() == 2 &&
                         cage.plan->potentials[0].weight == 3 && cage.plan->potentials[1].data.creature.id == "minecraft:horse" &&

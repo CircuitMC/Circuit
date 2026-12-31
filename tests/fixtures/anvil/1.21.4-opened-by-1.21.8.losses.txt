@@ -34,8 +34,6 @@ minecraft:overworld chunk 4 -1: chunk blending_data
 minecraft:overworld chunk 5 -2: chunk blending_data
 minecraft:overworld chunk 5 -1: chunk blending_data
 minecraft:overworld chunk 0 0: chunk blending_data
-minecraft:overworld block 3 -60 4, "u": sealed block entity minecraft:barrel with CustomName
-minecraft:overworld block 5 -60 4, "x": block entity minecraft:beacon with lock
 minecraft:overworld block 5 -60 13: minecraft:mob_spawner field SpawnData.entity.ArmorItems of minecraft:zombie
 minecraft:overworld block 5 -60 13: minecraft:mob_spawner field SpawnData.entity.equipment of minecraft:zombie
 minecraft:overworld block 5 -60 13: minecraft:mob_spawner field SpawnData.entity.HandItems of minecraft:zombie
@@ -53,7 +51,6 @@ minecraft:overworld chunk 0 5: chunk blending_data
 minecraft:overworld chunk 0 6: chunk blending_data
 minecraft:overworld chunk 0 7: chunk blending_data
 minecraft:overworld chunk 1 0: chunk blending_data
-minecraft:overworld block 23 -60 4, "h": block entity minecraft:chest with lock
 minecraft:overworld block 25 -60 13: minecraft:trial_spawner field spawn_data.entity.ArmorItems of minecraft:zombie
 minecraft:overworld block 25 -60 13: minecraft:trial_spawner field spawn_data.entity.equipment of minecraft:zombie
 minecraft:overworld block 25 -60 13: minecraft:trial_spawner field spawn_data.entity.HandItems of minecraft:zombie

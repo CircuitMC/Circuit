@@ -3641,6 +3641,35 @@ private:
             ++report().block_entities;
             return {};
         }
+        const auto read_components = [&] {
+            std::vector<contracts::ComponentPatch::Added> extra;
+            if (const auto* name = be.find("CustomName")) {
+                auto value = content_.custom_name(*name);
+                if (value) extra.push_back(std::move(*value));
+                else unsupported(std::format("block entity {} with {}", id, value.error()));
+            }
+            bool locked{};
+            if (const auto* lock = be.find("lock"); lock && (lock->type() != TagType::compound || !lock->keys().empty())) {
+                // Both recordings use the single-item predicate. It is
+                // stored as a component, independent of the custom name.
+                if ((id == "minecraft:beacon" || id == "minecraft:chest") &&
+                    lock->keys().size() == 1 && child(*lock, "items", TagType::string)) {
+                    auto component = Tag::compound();
+                    component.set("minecraft:lock", *lock);
+                    if (auto value = content_.patch(&component); value && value->rest.added().size() == 1) {
+                        extra.push_back(value->rest.added().front());
+                        locked = true;
+                    }
+                }
+                if (!locked) unsupported(std::format("block entity {} with lock", id));
+            }
+            if (auto patch = content_.patch(be.find("components"), std::move(extra)); !patch || patch->damage)
+                unsupported(std::format("block entity {} with {}", id, patch ? "a damage component" : patch.error()));
+            else {
+                out.components = std::move(patch->rest);
+                if (locked) note(std::format("{} {} {}: {} lock preserved but not enforced during play", pos.x, pos.y, pos.z, id));
+            }
+        };
         // The creation flag belongs to the world. A chest may have been
         // moved, opened or removed, or the same table set independently.
         // A table the server does not have leaves an empty chest, as on the
@@ -3671,10 +3700,11 @@ private:
                 if (key == "id" || key == "x" || key == "y" || key == "z" ||
                     key == "LootTable" || key == "LootTableSeed" || (hopper && key == "TransferCooldown")) continue;
                 if (key == "keepPacked" && child(be, key, TagType::byte_) && !be.find(key)->integer()) continue;
-                if (key == "components" && child(be, key, TagType::compound) && be.find(key)->keys().empty()) continue;
+                if (key == "CustomName" || key == "components" || key == "lock") continue;
                 unsupported(std::format("sealed block entity {} with {}", id, key));
             }
             out = {block->type(), 0, std::vector<contracts::ItemStack>(gameplay::container_size(block->type())), 0};
+            read_components();
             if (hopper && be.find("TransferCooldown")) {
                 const auto cooldown = integer(be, "TransferCooldown");
                 if (!cooldown || *cooldown < -1 || *cooldown > 255)
@@ -3697,21 +3727,11 @@ private:
             ++report().block_entities;
             return {};
         }
-        for (const auto* field : {"LootTable", "LootTableSeed", "lock"})
+        for (const auto* field : {"LootTable", "LootTableSeed"})
             if (const auto* f = be.find(field); f && !(f->type() == TagType::compound && f->keys().empty()))
                 unsupported(std::format("block entity {} with {}", id, field));
         if (integer(be, "keepPacked").value_or(0) != 0) unsupported(std::format("block entity {} with keepPacked", id));
-        // A custom name and other components are kept as components.
-        std::vector<contracts::ComponentPatch::Added> named;
-        if (const auto* name = be.find("CustomName")) {
-            auto value = content_.custom_name(*name);
-            if (value) named.push_back(std::move(*value));
-            else unsupported(std::format("block entity {} with {}", id, value.error()));
-        }
-        if (auto patch = content_.patch(be.find("components"), std::move(named)); !patch || patch->damage)
-            unsupported(std::format("block entity {} with {}", id, patch ? "a damage component" : patch.error()));
-        else
-            out.components = std::move(patch->rest);
+        read_components();
         const auto components = out.components;
         if ((id == "minecraft:chest" || id == "minecraft:trapped_chest") && expect(BlockType::chest)
             && (block->variant() == 1) == (id == "minecraft:trapped_chest")) {
@@ -5459,7 +5479,7 @@ private:
             return std::unexpected("invalid loot chest or host");
         for (const auto& [pos, be] : state_.block_entities) {
             if (be.loot && (!bundle_.rules || bundle_.rules->id != contracts::portal_rules ||
-                            !world_.entity_namespace || !be.components.empty() ||
+                            !world_.entity_namespace ||
                             !bundle_.shape(state_.dimension).contains_y(pos.y)))
                 return std::unexpected("unsupported deferred loot chest state or release");
             if (!be.spawner) continue;
@@ -6408,6 +6428,15 @@ private:
         std::optional<Tag> name;
         Tag components;
         if (auto ok = content_.save(be.components, std::nullopt, components, &name); !ok) ++refused_[ok.error()];
+        if (const auto* lock = components.find("minecraft:lock"); lock &&
+            (be.kind == BlockType::chest || be.kind == BlockType::beacon) &&
+            lock->keys().size() == 1 && child(*lock, "items", TagType::string)) {
+            t.set("lock", *lock);
+            auto rest = Tag::compound();
+            for (std::size_t i = 0; i < components.keys().size(); ++i)
+                if (components.keys()[i] != "minecraft:lock") rest.set(components.keys()[i], components.items()[i]);
+            components = std::move(rest);
+        }
         if (bundle_.protocol != 769 || !components.keys().empty()) t.set("components", std::move(components));
         if (name) t.set("CustomName", std::move(*name));
         t.set("keepPacked", Tag::boolean(false));

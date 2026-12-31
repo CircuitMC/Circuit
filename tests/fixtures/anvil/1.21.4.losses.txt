@@ -1,13 +1,10 @@
 level.dat: text style (boss bar kept as the plain text "Bar")
 data/scoreboard.dat: text style (kept as the plain text "N")
-minecraft:overworld block 3 -60 4, "u": sealed block entity minecraft:barrel with CustomName
-minecraft:overworld block 5 -60 4, "x": block entity minecraft:beacon with lock
 minecraft:overworld block 5 -60 13: minecraft:mob_spawner field SpawnData.entity.ArmorItems of minecraft:zombie
 minecraft:overworld block 5 -60 13: minecraft:mob_spawner field SpawnData.entity.HandItems of minecraft:zombie
 minecraft:overworld block 5 -60 13: minecraft:mob_spawner field SpawnPotentials[0].data.entity.ArmorItems of minecraft:zombie
 minecraft:overworld block 5 -60 13: minecraft:mob_spawner field SpawnPotentials[0].data.entity.HandItems of minecraft:zombie
 minecraft:overworld block 5 -60 13: minecraft:mob_spawner field SpawnPotentials[1].data.entity.SaddleItem of minecraft:horse
-minecraft:overworld block 23 -60 4, "h": block entity minecraft:chest with lock
 minecraft:overworld block 25 -60 13: minecraft:trial_spawner field spawn_data.entity.ArmorItems of minecraft:zombie
 minecraft:overworld block 25 -60 13: minecraft:trial_spawner field spawn_data.entity.HandItems of minecraft:zombie
 minecraft:overworld block 25 -60 13: minecraft:trial_spawner field spawn_potentials[0].data.entity.ArmorItems of minecraft:zombie
