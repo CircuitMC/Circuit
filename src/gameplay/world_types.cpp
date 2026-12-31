@@ -3,6 +3,7 @@
 #include <set>
 #include <circuit/gameplay/editor_cell.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
+#include <circuit/gameplay/hive_resident.hpp>
 #include <circuit/gameplay/spawner.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/contracts/command_storage.hpp>
@@ -137,7 +138,7 @@ bool hive_block(BlockState state) noexcept {
 
 bool BlockEntity::valid_hive() const {
     if (!hive) return true;
-    if (!hive->valid()) return false;
+    if (!hive_resident::valid(*hive)) return false;
     BlockEntity canonical{};
     canonical.kind = BlockType::other;
     canonical.order = order;
@@ -324,6 +325,27 @@ bool BlockEntity::valid_loot() const {
     return *this == canonical;
 }
 
+bool BlockEntity::bound_to(BlockState state) const {
+    if (loot)
+        return state.is(kind) && (!pot_sherds || is_decorated_pot(state)) &&
+               (loot.table != DeferredLoot::Table::spawn_bonus_chest || state.variant() == 0);
+    if (heart) return heart_block(state);
+    if (hive) return hive_block(state);
+    if (treasure) return brushable(state);
+    if (trial) return trial_cell::matches(state, trial);
+    if (conduit) return conduit::block(state);
+    if (program) return command_cell::mode(state).has_value();
+    if (editor) return editor_cell::matches(state, editor);
+    if (gateway) return gateway::block(state);
+    if (catalyst) return catalyst::block(state);
+    if (shrieker) return vibration::shrieker(state);
+    if (sensor) return vibration::sensor(state) && vibration::calibrated(state) == sensor->calibrated;
+    if (sign) return is_sign(state) && hanging_sign(state) == sign->hanging;
+    if (campfire) return is_campfire(state);
+    if (pot_sherds) return is_decorated_pot(state);
+    return jukebox_matches(state, *this);
+}
+
 bool LevelDump::valid_bound_inventories(bool detached, bool borrowed) const {
     std::map<BlockPos, const BlockEntity*> boxes;
     std::set<std::uint64_t> orders;
@@ -342,40 +364,7 @@ bool LevelDump::valid_bound_inventories(bool detached, bool borrowed) const {
         auto it = boxes.find(pos);
         if (it == boxes.end()) continue;
         const auto state = BlockState::decode(raw);
-        if (!it->second || !state) return false;
-        if (it->second->loot) {
-            if (!state->is(it->second->kind)) return false;
-            if (it->second->pot_sherds && !is_decorated_pot(*state)) return false;
-            if (it->second->loot.table == DeferredLoot::Table::spawn_bonus_chest && state->variant() != 0) return false;
-        } else if (it->second->heart) {
-            if (!heart_block(*state)) return false;
-        } else if (it->second->hive) {
-            if (!hive_block(*state)) return false;
-        } else if (it->second->treasure) {
-            if (!brushable(*state)) return false;
-        } else if (it->second->trial) {
-            if (!trial_cell::matches(*state, it->second->trial)) return false;
-        } else if (it->second->conduit) {
-            if (!conduit::block(*state)) return false;
-        } else if (it->second->program) {
-            if (!command_cell::mode(*state)) return false;
-        } else if (it->second->editor) {
-            if (!editor_cell::matches(*state, it->second->editor)) return false;
-        } else if (it->second->gateway) {
-            if (!gateway::block(*state)) return false;
-        } else if (it->second->catalyst) {
-            if (!catalyst::block(*state)) return false;
-        } else if (it->second->shrieker) {
-            if (!vibration::shrieker(*state)) return false;
-        } else if (it->second->sensor) {
-            if (!vibration::sensor(*state) || vibration::calibrated(*state) != it->second->sensor->calibrated) return false;
-        } else if (it->second->sign) {
-            if (!is_sign(*state) || hanging_sign(*state) != it->second->sign->hanging) return false;
-        } else if (it->second->campfire) {
-            if (!is_campfire(*state)) return false;
-        } else if (it->second->pot_sherds) {
-            if (!is_decorated_pot(*state)) return false;
-        } else if (!jukebox_matches(*state, *it->second)) return false;
+        if (!it->second || !state || !it->second->bound_to(*state)) return false;
         it->second = nullptr;
     }
     return std::ranges::none_of(boxes, [](const auto& entry) { return entry.second; });

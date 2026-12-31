@@ -62,7 +62,7 @@ struct SetBlock {
     CommandRecord program{};
     trial::Record trial{}; // tags 176 and 177, operator placement only
     Brushable treasure{}; // Extended tag 255, no active excavation.
-    apiary::Record hive{}; // Extended tag 292.
+    apiary::Record hive{}; // Extended tag 292, or 324 when a bee has a name or effects.
     HeartRecord heart{}; // Extended tag 297.
     cage_plan::Record plan{}; // Extended tag 305, only with a spawner.
     editor::Record editor{}; // Extended tag 308.

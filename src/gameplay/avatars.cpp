@@ -236,6 +236,7 @@ bool apply_transport(RuleContext& ctx, const PlayerTransport& move, DimensionId 
             poses.forget(move.player);
             hands.erase(move.player);
         } else poses.reset_pose(move.player);
+        poses.relocated(move.player);
     }
     player.avatar = std::move(next);
     return true;
@@ -423,6 +424,9 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         absent.game_mode = mode->mode;
         return PlayerPresence{key, absent.position, mode->mode == 3, false, absent.held};
     }
+    // Both official servers skip the positions a client sent before it heard
+    // of a teleport (creatures/teleport_gliding).
+    if (contracts::holds_alternative<PlayerMove>(body) && poses.stale(key)) return std::unexpected(ErrorCode::stale_view);
     auto& inv = ctx.player(key);
     auto& a = inv.avatar.value();
     const auto from = a.position;

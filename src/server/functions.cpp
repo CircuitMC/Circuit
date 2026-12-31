@@ -4967,8 +4967,10 @@ struct Plan {
                     if (body.dimension != from_level) continue;
                     op.targets.push_back({body.id, body.uuid.high, body.uuid.low, body.dimension});
                     if (looking) {
-                        const auto from = turn ? source.engine.entity(body.dimension, body.id)->position : *op.to;
-                        const auto [yaw, pitch] = geometry::body_facing(from, base.look->point);
+                        // An earlier line of the function may have removed its own source.
+                        const auto live = turn ? source.engine.entity(body.dimension, body.id) : std::nullopt;
+                        if (turn && !live) return gone();
+                        const auto [yaw, pitch] = geometry::body_facing(turn ? live->position : *op.to, base.look->point);
                         op.looks.push_back({yaw, pitch});
                     } else if (turn || destination || args.size() > rotation)
                         op.looks.push_back({turn ? std::fmod(base.yaw, 360.f) : wrap(base.yaw), std::clamp(base.pitch, -90.f, 90.f)});

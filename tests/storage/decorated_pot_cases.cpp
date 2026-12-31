@@ -108,6 +108,54 @@ CIRCUIT_TEST("resident timers survive column marker 280 and configured command p
     }
 }
 
+CIRCUIT_TEST("a named bee with effects needs column marker 321 and replay tag 324") {
+    constexpr BlockPos at{-4, 67, 8};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        const auto block = registry::find_block(bundle.schema.content_release, "bee_nest").value();
+        const ChunkKey key{DimensionId::overworld, chunk_of(at)};
+        storage::Checkpoint image{game, std::string(portal_rules), 14, {}, {}};
+        image.state.entity_namespace = circuit::entity::Uuid{14, 99};
+        image.state.next_entity_id = 1;
+        auto& column = image.state.level(DimensionId::overworld);
+        column.chunks.push_back({key.pos, 1, ChunkLevel::unloaded, 34, 34});
+        const auto state = BlockState::registered(registry::block(block).default_state);
+        column.blocks.emplace_back(at, state.raw());
+        column.next_block_entity_order = 1;
+        auto& tile = column.block_entities.emplace_back(at, BlockEntity{}).second;
+        tile.kind = BlockType::other;
+        auto& b = tile.hive.edit().bees.emplace_back();
+        b.minimum = 2400;
+        b.fields = apiary::Bee::regular | apiary::Bee::extra_field;
+        b.name = circuit::test::named(items::name_tag, 1, "Buzz", 0, bundle.protocol).components;
+        b.name_visible = b.glowing = true;
+        b.frozen = 77;
+        b.effects = {{9, {{1, 4000, false, false, false}, {0, -1, true, true, true}}}, {23, {{0, 12, false, true, true}}}};
+        require(tile.valid_hive(), "a complete resident");
+        auto bytes = encode_column(column, 55);
+        require(bytes.at(10) == std::byte{1} && bytes.at(11) == std::byte{65} &&
+                decode_column(bytes, key, 55) == circuit::test::column_payload(column), "marker 321 and cold image");
+        bytes[11] = std::byte{64};
+        require(!decode_column(bytes, key, 55), "wrong marker");
+        require(storage::decode_checkpoint(storage::encode_checkpoint(image)) == image, "whole checkpoint");
+        ReplayLog log{game, std::string(portal_rules), 14, {}, std::string(bundle.rules->block_registry)};
+        SetBlock put{at, state.raw(), {}, true};
+        put.hive = tile.hive;
+        circuit::test::Admissions admit;
+        log.ticks.push_back({1, admit({put})});
+        require(decode_replay(encode_replay(log).value()).value() == log, "the command keeps the resident");
+        auto payload = apiary::encode(tile.hive);
+        for (std::size_t n = 1; n <= payload.size(); ++n)
+            require(!apiary::decode(std::span(payload).first(payload.size() - n)), "truncated occupant rejected");
+        auto wrong = tile;
+        wrong.hive.edit().bees.front().fields &= ~apiary::Bee::extra_field;
+        require(!wrong.valid_hive(), "fields without their bit");
+        wrong = tile;
+        wrong.hive.edit().bees.front().effects.front().levels.back().amplifier = 1;
+        require(!wrong.valid_hive(), "levels of an effect descend");
+    }
+}
+
 CIRCUIT_TEST("column marker 238 protects brush progress and the undisclosed loot source") {
     constexpr BlockPos at{-4, 67, 8};
     for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto dimension : level_order) {

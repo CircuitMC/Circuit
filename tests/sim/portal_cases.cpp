@@ -777,6 +777,40 @@ CIRCUIT_TEST("night begins between 12541 and 12542 and leaving by hand restores 
     }
 }
 
+CIRCUIT_TEST("a player who lies down from a boat or a minecart leaves it") {
+    for (auto id : releases) for (auto kind : {EntityKind::boat, EntityKind::minecart}) {
+        Frames w(id, surface, portal_rules);
+        bedroom(w, 18000, 100);
+        auto state = w.strict->dump();
+        auto& hull = state.level(surface).entities.emplace_back(kind);
+        hull.position = before_bed;
+        hull.assign_spawn_id({state.next_entity_id++});
+        hull.uuid = {21, hull.id.value};
+        const auto carrier = hull.id;
+        w.restore(state);
+        w.step({PlayerBoat{traveler, carrier, PlayerBoat::Action::board}});
+        w.step();
+        const auto aboard = w.strict->dump();
+        require(traveler_at(w, surface).vehicle == carrier, "aboard");
+        w.step({PlayerBoat{traveler, carrier, PlayerBoat::Action::leave}});
+        const auto shore = traveler_at(w, surface).position;
+        w.restore(aboard);
+        w.step({touch_bed});
+        w.step();
+        const auto a = traveler_at(w, surface);
+        const auto night = w.strict->dump();
+        const auto& left = *std::ranges::find(night.overworld().entities, carrier, &Entity::id);
+        require(a.sleeping_at == pillow_at && !a.vehicle.value && !left.vehicle_ride().read().seats[0].occupied(),
+                "asleep and no longer aboard");
+        // The official 1.21.4 server puts the sleeper into the bed, 1.21.8 beside the vehicle.
+        require(a.position == (w.bundle.protocol == 772 ? shore : in_bed), "where the sleeper lies");
+        w.restore(w.strict->dump());
+        w.step({PlayerWake{traveler}});
+        const auto b = traveler_at(w, surface);
+        require(!b.sleeping_at && !b.vehicle.value && b.position == out_of_bed, "up again beside the bed");
+    }
+}
+
 CIRCUIT_TEST("only deeply sleeping players can advance the day and a fixed clock can still wake them") {
     for (auto id : releases) {
         for (int mode = 0; mode != 4; ++mode) {

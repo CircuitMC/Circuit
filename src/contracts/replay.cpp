@@ -332,7 +332,7 @@ std::uint16_t tag_of(const CommandBody& body) {
     if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->barred) return 308;
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->plan) return 305;
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->heart) return 297;
-    if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->hive) return 292;
+    if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->hive) return set->hive->has_extra() ? 324 : 292;
     if (const auto* set = contracts::get_if<SetBlock>(&body); set && set->treasure) return 255;
     if (const auto* use = contracts::get_if<PlayerUse>(&body); use && use->brush_only) return 254;
     if (const auto* edit = contracts::get_if<ScoreMutation>(&body)) {
@@ -2932,7 +2932,7 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
         c.body = std::move(change);
         return valid_extension(c);
     }
-    case 0: case 62: case 81: case 125: case 169: case 176: case 177: case 255: case 292: case 297: case 305: case 308: {
+    case 0: case 62: case 81: case 125: case 169: case 176: case 177: case 255: case 292: case 297: case 305: case 308: case 324: {
         // Tag 308 is shared: 0 places a block with its fields, 1 is an edit,
         // 2 an edit with a template from a file and 3 a use of a block by a
         // player who may not place blocks reserved for operators.
@@ -2989,7 +2989,8 @@ bool decode_command(Reader& r, Command& c, bool player_commands, bool child) {
                 !r.read_plan(b.plan)) return false;
         }
         if (tag == 308 && !r.read_editor(b.editor)) return false;
-        if (tag == 292 && !r.read_hive(b.hive)) return false;
+        // Tag 324 holds a bee with a name or another field that 292 lacks.
+        if ((tag == 292 || tag == 324) && (!r.read_hive(b.hive) || b.hive->has_extra() != (tag == 324))) return false;
         if (tag == 297) {
             auto& link = b.heart.edit();
             if (!r.get(link.high) || !r.get(link.low)) return false;

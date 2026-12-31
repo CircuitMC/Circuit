@@ -67,6 +67,7 @@
     "split_potion_entities": true,
     "happy_ghast": true,
     "test_blocks": true,
+    "strict_placement": true,
     "player_loaded_packet": true,
     "tooltip_display_component": true
   }
