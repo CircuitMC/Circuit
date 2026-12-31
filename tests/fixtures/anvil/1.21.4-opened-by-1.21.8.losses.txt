@@ -95,19 +95,19 @@ minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie attrib
 minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie effect modifiers applied to minecraft:movement_speed
 minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie effect modifiers applied to minecraft:attack_damage
 minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie field Health (44 limited to 20)
-minecraft:overworld at 1.5 -60.0 58.5, minecraft:chicken: entity minecraft:chicken
-minecraft:overworld at 6.8 -59.0 71.8, minecraft:villager: entity minecraft:villager (unknown, missing or incompatible village fields)
-minecraft:overworld at 11.5 -59.0 77.5, minecraft:villager: entity minecraft:villager (unknown, missing or incompatible village fields)
+minecraft:overworld at 1.5 -60.0 58.5, minecraft:chicken: minecraft:chicken field IsChickenJockey
+minecraft:overworld at 6.8 -59.0 71.8, minecraft:villager: minecraft:villager field Fire (-1 read as 0)
+minecraft:overworld at 11.5 -59.0 77.5, minecraft:villager: minecraft:villager field Fire (-1 read as 0)
 minecraft:overworld at 25.5 -60.0 52.5, minecraft:tnt: primed TNT shown as minecraft:stone
 minecraft:overworld at 27.5 -60.0 52.5, minecraft:arrow owner 00000001-0000-0002-0000-000300000004: owned or customized arrow
 minecraft:overworld at 29.5 -60.0 55.5, minecraft:villager: minecraft:villager field sleeping_pos
-minecraft:overworld at 17.5 -59.0 74.8, minecraft:villager: entity minecraft:villager (unknown, missing or incompatible village fields)
+minecraft:overworld at 17.5 -59.0 74.8, minecraft:villager: minecraft:villager field Fire (-1 read as 0)
 minecraft:overworld at 41.5 -60.0 52.5, minecraft:area_effect_cloud: entity minecraft:area_effect_cloud
 minecraft:overworld at 47.5 -60.0 52.5, minecraft:chest_minecart: unsupported minecart cargo, cage or display state
-minecraft:overworld at 44.5 -59.0 88.5, minecraft:horse: entity minecraft:horse (unknown, missing or incompatible equipped actor fields)
+minecraft:overworld at 44.5 -59.0 88.5, minecraft:horse: minecraft:horse field Fire (-1 read as 0)
 minecraft:overworld at 49.5 -60.0 52.5, minecraft:spawner_minecart: unsupported minecart cargo, cage or display state
-minecraft:overworld at 48.5 -59.0 88.5, minecraft:villager: entity minecraft:villager (unknown, missing or incompatible village fields)
-minecraft:overworld at 52.5 -59.0 88.5, minecraft:pig: entity minecraft:pig
+minecraft:overworld at 48.5 -59.0 88.5, minecraft:villager: minecraft:villager field Fire (-1 read as 0)
+minecraft:overworld at 52.5 -59.0 88.5, minecraft:pig: minecraft:pig field Fire (-1 read as 0)
 player 404198aa-cc64-3021-9fdf-8766c0d0096c: player (player 404198aa-cc64-3021-9fdf-8766c0d0096c: incompatible player DataVersion)
 player 83450b92-796c-35b3-8382-f4e4e7dac4dd: player (player 83450b92-796c-35b3-8382-f4e4e7dac4dd: incompatible player DataVersion)
 data/random_sequences.dat: random sequences of DataVersion 4189
@@ -116,11 +116,11 @@ data/map_0.dat: saved data of DataVersion 4189
 minecraft:the_nether chunk 2 -1: chunk PostProcessing
 minecraft:the_nether chunk 2 0: chunk PostProcessing
 minecraft:the_nether chunk 2 1: chunk PostProcessing
-minecraft:the_nether at -14.0 31.0 42.0, minecraft:strider: entity minecraft:strider (unknown, missing or incompatible equipped actor fields)
+minecraft:the_nether at -14.0 31.0 42.0, minecraft:strider: minecraft:strider field Fire (-1 read as 0)
 minecraft:the_nether at -14.0 31.0 42.0, minecraft:strider: entity passengers (set down beside minecraft:strider)
-minecraft:the_nether at -14.0 31.0 42.0, minecraft:strider: entity minecraft:strider (unknown, missing or incompatible equipped actor fields) x2
+minecraft:the_nether at -14.0 31.0 42.0, minecraft:strider: minecraft:strider field Fire (-1 read as 0) x2
 DIM1/data/raids_end.dat: raid data from another release
-minecraft:the_end at -12.5 83.0 39.5, minecraft:end_crystal: entity minecraft:end_crystal
-minecraft:the_end at 12.5 77.0 39.5, minecraft:end_crystal: entity minecraft:end_crystal
-minecraft:the_end at 42.5 86.0 0.5, minecraft:end_crystal: entity minecraft:end_crystal
-minecraft:the_end at 33.5 95.0 24.5, minecraft:end_crystal: entity minecraft:end_crystal
+minecraft:the_end at -12.5 83.0 39.5, minecraft:end_crystal: minecraft:end_crystal field Fire (-1 read as 0)
+minecraft:the_end at 12.5 77.0 39.5, minecraft:end_crystal: minecraft:end_crystal field Fire (-1 read as 0)
+minecraft:the_end at 42.5 86.0 0.5, minecraft:end_crystal: minecraft:end_crystal field Fire (-1 read as 0)
+minecraft:the_end at 33.5 95.0 24.5, minecraft:end_crystal: minecraft:end_crystal field Fire (-1 read as 0)

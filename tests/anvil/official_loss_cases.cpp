@@ -97,18 +97,23 @@ CIRCUIT_TEST("a world of the official servers imports with a named list of losse
 
 // Entity files are regrouped by chunk. Only the local id and the random
 // stream initialized from it can change between the two fresh imports.
+void same_entity(const circuit::gameplay::Entity& actor, const std::vector<circuit::gameplay::Entity>& second,
+                 std::string_view tag) {
+    const auto copy = std::ranges::find(second, actor.uuid, &circuit::gameplay::Entity::uuid);
+    require(copy != second.end(), std::format("reimport {}", tag));
+    auto expected = actor;
+    expected.seeded = false;
+    expected.assign_spawn_id(copy->id);
+    require(expected == *copy, std::format("round trip of {}", tag));
+}
+
 const circuit::gameplay::Entity& same_actor(const circuit::gameplay::WorldDump& before,
                                           const circuit::gameplay::WorldDump& after, std::string_view tag) {
     const auto& first = before.overworld().entities;
     const auto& second = after.overworld().entities;
     const auto actor = std::ranges::find_if(first, [&](const auto& e) { return std::ranges::contains(e.tags().values(), tag); });
     require(actor != first.end(), std::format("import {}", tag));
-    const auto copy = std::ranges::find(second, actor->uuid, &circuit::gameplay::Entity::uuid);
-    require(copy != second.end(), std::format("reimport {}", tag));
-    auto expected = *actor;
-    expected.seeded = false;
-    expected.assign_spawn_id(copy->id);
-    require(expected == *copy, std::format("round trip of {}", tag));
+    same_entity(*actor, second, tag);
     return *actor;
 }
 
@@ -229,6 +234,27 @@ CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
                         require(recorded_actor(original, column.x, column.z, label) == recorded_actor(target, column.x, column.z, label),
                                 std::format("all recorded fields of {} in {}", label, world));
                     }
+                }
+                for (const auto* label : {"n_pig", "n_horse", "n_villager", "f_sleeper", "d_end_crystal", "f_crystal1"})
+                    same_actor(now, back->state, label);
+                const auto& chicken = same_actor(now, back->state, "f_chicken1");
+                require(chicken.animal().timers.egg_lay_time == 444 &&
+                        column_fixture::names(read->report, "1.5 -60.0 58.5", "IsChickenJockey"), "laying clock survives");
+                if (world != std::string_view(release)) {
+                    using enum circuit::contracts::DimensionId;
+                    using Kind = circuit::gameplay::EntityKind;
+                    const auto family = [&](auto level, auto kind, unsigned count) {
+                        unsigned found{};
+                        for (const auto& e : now.level(level).entities)
+                            if (e.kind == kind && (kind != Kind::villager || std::ranges::contains(e.tags().values(), "resident"))) {
+                                same_entity(e, back->state.level(level).entities, "upgraded mob");
+                                ++found;
+                            }
+                        require(found == count, "all upgraded actors with a legacy fire counter");
+                    };
+                    family(overworld, Kind::villager, 3);
+                    family(the_nether, Kind::strider, 3);
+                    family(the_end, Kind::end_crystal, 4);
                 }
                 const auto& affected = same_actor(now, back->state, "f_zeffect");
                 const auto& z = affected.zombie();

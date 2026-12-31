@@ -4131,6 +4131,53 @@ private:
         return out;
     }
 
+    // Keep a complete body when a legacy counter or a small group
+    // of related fields is unrepresentable. The ordinary reader still
+    // has to accept the entire record before any substitution is used.
+    static std::optional<Tag> repair_actor(const Tag& record, std::string_view id, int protocol,
+                                            std::vector<std::string>& fields) {
+        if (id == "minecraft:zombie") return undead::repair_zombie(record, protocol, fields);
+        const bool legacy = protocol == 769;
+        const bool crystal = id == "minecraft:end_crystal";
+        const bool resident = id == "minecraft:villager";
+        const bool animal = id == "minecraft:pig" || id == "minecraft:horse" || id == "minecraft:strider";
+        if (record.keys().size() > 80 || (!crystal && !resident && !animal && id != "minecraft:chicken")) return {};
+
+        // A sleeping resident needs a home. The three coordinates form
+        // one field in the newer release and must be handled together.
+        const bool bed = legacy && resident && record.find("SleepingX") && record.find("SleepingY") && record.find("SleepingZ");
+        auto out = Tag::compound();
+        for (std::size_t i = 0; i < record.keys().size(); ++i) {
+            const auto& key = record.keys()[i];
+            if (bed && (key == "SleepingX" || key == "SleepingY" || key == "SleepingZ")) continue;
+            out.set(key, record.items()[i]);
+        }
+        if (bed) fields.emplace_back("field SleepingX/Y/Z");
+        // The upgraded world retains Fire = -1 on already active mobs.
+        const auto* fire = record.find("Fire");
+        const auto idle = Tag::short_(legacy && crystal ? -1 : 0);
+        if (fire && ((crystal && *fire == Tag::short_(legacy ? 0 : -1)) ||
+                     ((!legacy || id == "minecraft:pig") && (resident || animal) && *fire == Tag::short_(-1)))) {
+            out.set("Fire", idle);
+            fields.push_back(std::format("field Fire ({} read as {})", fire->integer(), idle.integer()));
+        }
+        if (id == "minecraft:chicken" && integer(record, "IsChickenJockey") == 1) {
+            out.set("IsChickenJockey", Tag::boolean(false));
+            fields.emplace_back("field IsChickenJockey");
+        }
+        if (legacy && (id == "minecraft:pig" || resident))
+            for (const auto& [key, size] : {std::pair{"HandDropChances", 2U}, {"ArmorDropChances", 4U}}) {
+                const auto* list = child(record, key, TagType::list);
+                if (!list || list->items().size() != size ||
+                    !std::ranges::all_of(list->items(), [](const Tag& t) { return t == Tag::float_(.085f); })) continue;
+                auto& zeros = out.set(key, Tag::list(TagType::float_));
+                for (unsigned i = 0; i < size; ++i) zeros.push(Tag::float_(0.f));
+                fields.push_back(std::string("field ") + key);
+            }
+        if (fields.empty()) return {};
+        return out;
+    }
+
     // Read one actor. When its codec refuses the record, read it again without
     // what is known to be in the way, and name that.
     std::expected<void, std::string> keep_entity(const StoredChunk& c, const Tag& source, std::optional<entity::Uuid> uuid,
@@ -4229,9 +4276,9 @@ private:
             }
             record = *clean;
         }
-        if (!strict && id == "minecraft:zombie") {
+        if (!strict) {
             std::vector<std::string> fields;
-            auto fixed = undead::repair_zombie(record, bundle_.protocol, fields);
+            const auto fixed = repair_actor(record, id, bundle_.protocol, fields);
             again.clear();
             if (fixed && attempt(*fixed, again, ignored)) {
                 for (const auto& part : lost) unsupported(part);
