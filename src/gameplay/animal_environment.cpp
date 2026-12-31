@@ -300,7 +300,8 @@ void freeze(RuleContext& ctx, EntityId id, const Contact& touch) {
     }
     if (dead(body) || (!body.frozen_ticks && !touch.snow)) return;
     const bool melt = ctx.bundle().protocol == 772 && (touch.fire || touch.lava);
-    const bool immune = body.kind == EntityKind::wither || body.kind == EntityKind::snow_golem;
+    const bool immune = body.kind == EntityKind::wither || body.kind == EntityKind::snow_golem ||
+                        body.kind == EntityKind::polar_bear;
     const auto next = melt ? 0 : damage::frost(body.frozen_ticks, touch.snow && !immune);
     const bool hurts = !immune && next >= damage::frozen_max && body.tick_count % 40 == 0;
     // The attribute depends on the support at the end of this turn.

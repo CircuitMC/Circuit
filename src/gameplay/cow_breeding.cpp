@@ -2257,7 +2257,7 @@ void hit_environment(RuleContext& ctx, EntityId id, contracts::animal_arrow_even
     const bool flame = cause == Environment::in_fire || cause == Environment::campfire;
     const auto kind = ctx.peek_entity(id)->kind;
     const bool sensitive = cause == Environment::freeze &&
-                           (kind == EntityKind::magma_cube || kind == EntityKind::blaze);
+                           (kind == EntityKind::magma_cube || kind == EntityKind::blaze || kind == EntityKind::strider);
     const auto points = cause == Environment::lightning_bolt || sensitive ? 5.f :
         cause == Environment::drown || (flame && soul) ? 2.f : 1.f;
     expose(ctx, id, TraceKind::animal_environment_hurt, points, flame || cause == Environment::hot_floor,

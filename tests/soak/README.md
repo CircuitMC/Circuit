@@ -74,7 +74,8 @@ Everything else is done by Alice, Bob or Cleo:
 ## Test cases
 
 A program run without arguments plays a few fixed seeds, hurts every creature by
-every cause ([`wounds.cpp`](wounds.cpp)), and plays every script in
+every cause and by the blocks that hurt it on the official server
+([`wounds.cpp`](wounds.cpp)), and plays every script in
 [`cases`](cases). A script with an `expect <text>` line shows a defect that is
 known and not repaired: its failure has to contain the text. When it no longer
 fails the test says so, and the line has to go; from then on the script guards

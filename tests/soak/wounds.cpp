@@ -123,4 +123,87 @@ void every_wound(const std::string& version) {
     }
 }
 
+void every_contact(const std::string& version) {
+    using enum EntityKind;
+    // As both official servers answer the probe creatures/contact_damage.
+    constexpr EntityKind fireproof[]{blaze, ghast, magma_cube, shulker, strider, vex, warden, wither, wither_skeleton, zoglin,
+                                     zombified_piglin};
+    // A skeleton becomes a stray there, and stands still without a mind.
+    constexpr EntityKind warm[]{polar_bear, snow_golem, stray, wither, skeleton};
+    constexpr EntityKind tender[]{blaze, magma_cube, strider};
+    constexpr EntityKind airborne[]{allay, bat, bee, ghast, happy_ghast, parrot, phantom, vex, wither};
+    struct Contact {
+        std::string_view block, floor;
+        int ticks;
+        bool fire, walks{};
+    };
+    constexpr Contact contacts[]{{"fire", "netherrack", 3, true}, {"soul_fire", "soul_sand", 3, true}, {"campfire", "stone", 3, true},
+        {"soul_campfire", "stone", 3, true}, {"lava", "stone", 3, true}, {"lava_cauldron", "stone", 3, true},
+        {"", "magma_block", 20, true, true}, {"cactus", "sand", 3, false}, {"powder_snow", "stone", 190, false}};
+    const auto kinds = creatures(version);
+    for (const auto& contact : contacts) {
+        Script script;
+        script.version = version;
+        script.seed = 17;
+        script.every = 40;
+        Tally tally;
+        Rig rig(script, tally);
+        const auto op = [&](std::string command) { rig.run("Alice op " + command); };
+        rig.run("Alice join");
+        rig.run("wait 2");
+        for (const auto* rule : {"doMobSpawning false", "doMobLoot false", "doFireTick false", "mobGriefing false"})
+            op(std::string("gamerule ") + rule);
+        op("time set midnight");
+        op("gamemode creative Alice");
+        op(std::format("fill -32 {0} -32 32 {0} 32 {1}", Rig::floor - 1, contact.floor));
+        rig.run("Alice fly 1");
+        op("tp Alice 8.5 -40 8.5");
+        rig.run("wait 1");
+        // Only the chunk of a player and its neighbors are simulated.
+        for (std::size_t i = 0; i < kinds.size(); ++i) {
+            std::string data = contact.walks ? "" : "NoAI:1b";
+            if (kinds[i] == slime || kinds[i] == magma_cube) data += data.empty() ? "Size:3" : ",Size:3";
+            op(std::format("summon {} {}.5 {} {}.5 {{{}}}", entity_kind_name(kinds[i]), static_cast<int>(i % 11) * 4 - 14, Rig::floor,
+                           static_cast<int>(i / 11) * 5 - 14, data));
+        }
+        rig.run("wait 1");
+        if (contact.block == "lava") op("execute at @e[type=!player] run fill ~-1 ~ ~-1 ~1 ~ ~1 glass");
+        if (!contact.block.empty()) op(std::format("execute at @e[type=!player] run setblock ~ ~ ~ {}", contact.block));
+        std::map<contracts::EntityId, EntityKind> names;
+        std::set<EntityKind> hurt, frosted;
+        std::map<contracts::EntityId, float> health;
+        std::map<EntityKind, float> worst; // the most a single tick took
+        for (int turn = 0; turn < contact.ticks; ++turn) {
+            for (const auto& e : rig.near(contracts::DimensionId::overworld, {8, Rig::floor, 8}, 64)) {
+                names[e.id] = e.kind;
+                if (e.frozen_ticks > 0) frosted.insert(e.kind);
+                if (!e.has_ground_body()) continue;
+                const auto now = e.hostile_mob().health;
+                if (const auto old = health.find(e.id); old != health.end())
+                    worst[e.kind] = std::max(worst[e.kind], old->second - now);
+                health[e.id] = now;
+            }
+            rig.run("wait 1");
+            for (const auto& e : rig.engine().events())
+                if (wound(e.kind) && names.contains({e.a})) hurt.insert(names[{e.a}]);
+        }
+        rig.finish();
+        if (rig.mismatch()) throw std::runtime_error(rig.mismatch()->what());
+        for (const auto kind : kinds)
+            require(std::ranges::contains(names | std::views::values, kind), std::format("{} is there", entity_kind_name(kind)));
+        std::string wrong;
+        const auto expect = [&](bool right, const std::string& what) { if (!right) wrong += "\n  " + what; };
+        for (const auto kind : kinds) {
+            const auto name = std::format("{} and {}", entity_kind_name(kind), contact.block.empty() ? contact.floor : contact.block);
+            if (contact.walks && std::ranges::contains(airborne, kind)) continue;
+            if (contact.block == "powder_snow") {
+                expect(frosted.contains(kind) != std::ranges::contains(warm, kind), name + ": frost");
+                if (std::ranges::contains(tender, kind)) expect(worst[kind] == 5.f, name + ": five points at once");
+                else expect(worst[kind] <= 1.f, name + ": no more than a point");
+            } else expect(hurt.contains(kind) != (contact.fire && std::ranges::contains(fireproof, kind)), name + ": a wound");
+        }
+        require(wrong.empty(), "not as on the official server:" + wrong);
+    }
+}
+
 } // namespace circuit::test::soak
