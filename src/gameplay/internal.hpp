@@ -376,7 +376,7 @@ bool body_in_way(RuleContext& ctx, BlockPos pos, BlockState s);
 // Where the other half of a door, a bed or a tall plant is.
 std::optional<BlockPos> partner_half(BlockPos pos, BlockState s);
 bool keeps_name(RuleContext& ctx, BlockPos pos, BlockState s);
-void keep_components(RuleContext& ctx, BlockPos pos, const ItemStack& item);
+void keep_components(BlockEntity* be, const contracts::ComponentPatch& patch);
 
 // ---- cacti (farmland.cpp) ----
 // An item loses `amount` health; true when that leaves none and it is gone.
@@ -601,7 +601,7 @@ struct ContainerContents {
     contracts::ComponentPatch components;
 };
 bool has_block_payload(const contracts::ComponentPatch& patch) noexcept;
-std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemStack& item, BlockType kind);
+std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemStack& item, BlockState state);
 void fill_container(RuleContext& ctx, BlockPos pos, const ContainerContents& contents);
 bool lid_can_rise(RuleContext& ctx, BlockPos pos, BlockState s);
 

@@ -14,6 +14,7 @@
 //   placed, such an item gives them back.
 #include "internal.hpp"
 #include <circuit/gameplay/bonus_chest.hpp>
+#include <circuit/gameplay/campfire.hpp>
 #include <circuit/gameplay/game_data.hpp>
 #include <algorithm>
 #include <array>
@@ -76,7 +77,7 @@ bool has_block_payload(const contracts::ComponentPatch& patch) noexcept {
 
 // Finish both projections before committing the placement. A command can
 // supply more slots than fit in the destination, including leading gaps.
-std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemStack& item, BlockType kind) {
+std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemStack& item, BlockState state) {
     const auto* data = ctx.data();
     const bool legacy = ctx.bundle().rules->id != contracts::portal_rules;
     if (!data || !data->container_of || !data->with_container) return std::nullopt;
@@ -85,7 +86,7 @@ std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemS
         if (!legacy) return std::nullopt;
         slots.emplace();
     }
-    const auto capacity = container_size(kind);
+    const std::size_t capacity = is_campfire(state) ? 4 : container_size(state.type());
     if (slots->size() > capacity) {
         if (!legacy && !std::ranges::all_of(slots->begin() + capacity, slots->end(), &ItemStack::empty))
             return std::nullopt;
@@ -100,33 +101,26 @@ std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemS
     return ContainerContents{std::move(*slots), std::move(rest).value_or(contracts::ComponentPatch{})};
 }
 
-// What a block entity without an inventory keeps of its item. A campfire
-// takes the food, which is done at once (clicking_contents). Hives, sensors
+// A campfire keeps the components left after taking the food. Hives, sensors
 // and others with records of their own forget what these do not hold.
-void keep_components(RuleContext& ctx, BlockPos pos, const ItemStack& item) {
-    auto* be = ctx.block_entity(pos);
+void keep_components(BlockEntity* be, const contracts::ComponentPatch& patch) {
     if (!be || be->kind != BlockType::other || !be->saved.empty()) return;
-    const auto* data = ctx.data();
-    if (be->campfire) {
-        if (!data || !data->container_of) return;
-        const auto food = data->container_of(item.components);
-        if (!food) return;
-        for (std::size_t i = 0; i < std::min(food->size(), be->slots.size()); ++i) be->slots[i] = (*food)[i];
-        return;
-    }
-    if (be->bound_inventory() && !be->jukebox_ticks) return;
-    const auto state_type = item.components.protocol() == 769 ? 63 : 67;
+    if (be->bound_inventory() && !be->jukebox_ticks && !be->campfire) return;
+    const auto state_type = patch.protocol() == 769 ? 63 : 67;
     std::vector<contracts::ComponentPatch::Added> added;
-    for (const auto& field : item.components.added()) if (field.type != state_type) added.push_back(field);
-    const auto removed = item.components.removed();
-    be->components = contracts::ComponentPatch::make(item.components.protocol(), std::move(added), {removed.begin(), removed.end()},
-                                                     item.components.typed());
+    for (const auto& field : patch.added()) if (field.type != state_type) added.push_back(field);
+    const auto removed = patch.removed();
+    be->components = contracts::ComponentPatch::make(patch.protocol(), std::move(added), {removed.begin(), removed.end()}, patch.typed());
 }
 
 void fill_container(RuleContext& ctx, BlockPos pos, const ContainerContents& contents) {
     auto* be = ctx.block_entity(pos);
     if (!be) return;
     std::ranges::copy(contents.slots, be->slots.begin());
+    if (be->campfire) {
+        keep_components(be, contents.components);
+        return;
+    }
     be->components = contents.components;
     container_changed(ctx, pos);
 }

@@ -5,6 +5,7 @@
 #include "../../src/server/server_data.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/runtime/strict.hpp>
+#include <circuit/storage/checkpoint.hpp>
 
 namespace circuit::test {
 namespace {
@@ -37,6 +38,54 @@ struct PlacementTrial {
                 strict->persistence() == oracle->persistence(), "placed item parity");
     }
 };
+
+CIRCUIT_TEST("placed items keep campfire components and refuse food that cannot fit") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        runtime::EngineOptions options;
+        options.data = server::load_server_data(bundle, {jar, {}}).value().game;
+        for (const auto kind : {items::campfire, items::soul_campfire}) {
+            PlacementTrial trial(bundle, options);
+            auto use = put;
+            use.slot = offhand_slot;
+            const auto name = named(kind, 1, "Hoard", 0, bundle.protocol).components;
+            std::vector<ItemStack> slots(5);
+            slots[3] = {items::beef, 1};
+            const auto give = [&] {
+                const ItemStack stack{kind, 1, 0, options.data->with_container(name, slots).value()};
+                trial.step({SetPlayerSlot{builder, offhand_slot, stack}});
+                return stack;
+            };
+            for (auto extra : {ItemStack{items::stone, 1}, ItemStack{}}) {
+                slots[4] = extra;
+                if (extra.empty()) slots[0] = {items::stone, 65};
+                const auto stack = give();
+                trial.step({use});
+                const auto state = trial.strict->dump();
+                require(state_at(state, target).is_air() && !block_entity_at(state, target) &&
+                        state.players.front().slots[offhand_slot] == stack &&
+                        of_kind(trial.strict->trace(), TraceKind::command_rejected).size() == 1,
+                        "a fifth position or an invalid stack leaves the entire item in hand");
+            }
+            slots.resize(4);
+            slots[0] = {};
+            give();
+            trial.step({place(target, blocks::water_source()), use});
+            const auto state = trial.strict->dump();
+            const auto* be = block_entity_at(state, target);
+            require(be && be->campfire && be->slots == slots && be->components == name &&
+                    state.players.front().slots[offhand_slot].empty(), "one copy of the food on the unlit fire");
+            const storage::Checkpoint saved{std::string(bundle.id), std::string(portal_rules), 41, state, {}};
+            require(storage::decode_checkpoint(storage::encode_checkpoint(saved)).value() == saved, "named campfire survives a checkpoint");
+            trial.step({PlayerBreak{builder, target, true}});
+            const auto broken = trial.strict->dump();
+            require(state_at(broken, target) == blocks::water_source() && count_items(broken, items::beef) == 1,
+                    "one uncooked item and the source water remain");
+        }
+    }
+}
 
 CIRCUIT_TEST("placed items reserve enough block entity orders for the entire placement") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {

@@ -1093,6 +1093,11 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
                               !registry::block_entity_type(placed->registry_state()).empty();
     const bool keeps = empty_entity && detail::growth::live(ctx);
     if (keeps && detail::has_block_payload(held.components)) return std::unexpected(ErrorCode::unsupported);
+    std::optional<detail::ContainerContents> food;
+    if (keeps && is_campfire(*placed)) {
+        food = detail::prepare_container(ctx, held, *placed);
+        if (!food) return std::unexpected(ErrorCode::unsupported);
+    }
     contracts::apiary::Record hive;
     const auto projected = detail::item_placement(ctx, *placed, held.components, empty_entity, &hive);
     if (!projected) return std::unexpected(ErrorCode::unsupported);
@@ -1137,7 +1142,8 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
             !ctx.peek_block_entity(pos))
             ctx.create_block_entity(pos, BlockType::other);
     };
-    return [&ctx, target, state, second, with_entity, c, held, cake_or_candle, sponge, keeps, hive = std::move(hive), layers = std::move(layers), pottery = std::move(pottery)] {
+    return [&ctx, target, state, second, with_entity, c, held, cake_or_candle, sponge, keeps, food = std::move(food),
+            hive = std::move(hive), layers = std::move(layers), pottery = std::move(pottery)] {
         if (cake_or_candle) detail::cake::placement(ctx, c, target, state);
         if (c.survival) {
             auto& inv = ctx.player(c.player);
@@ -1153,7 +1159,10 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         if (layers && ctx.block(target) == state) {
             if (auto* box = ctx.block_entity(target)) box->saved = *layers;
         }
-        if (keeps && ctx.block(target) == state) detail::keep_components(ctx, target, held);
+        if (keeps && ctx.block(target) == state) {
+            if (food) detail::fill_container(ctx, target, *food);
+            else detail::keep_components(ctx.block_entity(target), held.components);
+        }
         if (hive && ctx.block(target) == state) {
             if (auto* box = ctx.block_entity(target); box && box->hive) box->hive = hive;
         }
@@ -2059,7 +2068,7 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         return std::unexpected(ErrorCode::counter_overflow);
     std::optional<detail::ContainerContents> box;
     if (container && (current || state->is(BlockType::shulker_box)) && !held.components.empty()) {
-        box = detail::prepare_container(ctx, held, state->type());
+        box = detail::prepare_container(ctx, held, *state);
         // Historical replays without a codec placed the empty block
         // without issuing an extra comparator update.
         if (!box && current) return std::unexpected(ErrorCode::unsupported);

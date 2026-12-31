@@ -702,7 +702,7 @@ void dispense_box(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t 
         const auto placed = item_placement(ctx, state, stack.components);
         if (!placed || !placed->is(BlockType::shulker_box)) return;
         state = *placed;
-        contents = prepare_container(ctx, stack, state.type());
+        contents = prepare_container(ctx, stack, state);
         if (!contents) return;
     }
     set_block(ctx, front, state);
