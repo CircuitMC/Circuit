@@ -2168,16 +2168,26 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         if (e.kind == EntityKind::end_crystal)
             return display_crystal(observer, c, e, out, born, family);
         if (e.exhibition()) {
-            if (e.kind == EntityKind::marker || c.visible) return;
+            if (e.kind == EntityKind::marker) return;
             const auto viewer = observer.id;
+            const auto& d = e.exhibit().object;
+            if (c.visible && c.stack == d.item) return;
             const Target target{observer.camera.dimension,e.id};
             if (!c.number) c.number = number_for(observer,target);
             const auto key = gameplay::exhibit_type(e.kind);
-            const auto& d = e.exhibit().object;
-            const auto type = tables_.entity_type(gameplay::entity_kind_name(e.kind)).value();
             std::optional<server::WireStack> stack;
             if (!d.item.empty())
                 stack.emplace(tables_.item_id(mapping_.item_name(d.item.item)).value(),d.item.count,d.item.damage,d.item.components);
+            if (c.visible) {
+                // Only the contents changed. An empty stack explicitly clears field 23.
+                Exhibit delta;
+                delta.item = d.item;
+                if (!stack) stack.emplace();
+                out.send(viewer, wire_.exhibit_metadata(c.number, key, delta, stack, 0));
+                c.stack = d.item;
+                return;
+            }
+            const auto type = tables_.entity_type(gameplay::entity_kind_name(e.kind)).value();
             int block_id{};
             if (e.kind == EntityKind::block_display && d.state) {
                 if (!falling_blocks_) falling_blocks_.emplace(tables_,mapping_);
@@ -2197,6 +2207,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             c.visible = true;
             c.position = e.position;
             c.grounded = e.on_ground;
+            c.stack = d.item;
             observer.visible.emplace(c.number,e.id);
             return;
         }

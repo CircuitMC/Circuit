@@ -1663,3 +1663,33 @@ CIRCUIT_TEST("animal effect profile exposes the stored body and head angles befo
         s.both({});
     }
 }
+
+CIRCUIT_TEST("item display replacements reach existing viewers including the empty stack") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        AnimalView s(bundle);
+        auto& e = s.scene.entities.emplace_back(EntityKind::item_display);
+        e.id = first;
+        e.uuid = saved;
+        e.position = {2.5, 0, 1.5};
+        auto& object = e.exhibit().object;
+        object.flags = Exhibit::glowing;
+        s.view.announce(world, e, s.c.out, false);
+        require(!s.c.take(a).empty() && !s.c.take(b).empty(), "both viewers track the empty display");
+        for (const auto& item : {ItemStack{items::diamond, 5}, ItemStack{items::stone, 5}, ItemStack{}}) {
+            object.item = item;
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            protocol::Writer update;
+            update.varint(s.c.packet("set_entity_data")).varint(3).u8(23).varint(7).varint(item.count);
+            if (!item.empty()) {
+                const auto tables = protocol::ContentTables::for_protocol(bundle.protocol);
+                update.varint(tables->item_id(items::info(item.item)->name).value()).varint(0).varint(0);
+            }
+            s.both({update.u8(255).take()});
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both({});
+        }
+    }
+}

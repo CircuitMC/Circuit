@@ -713,7 +713,7 @@ Bytes Wire::exhibit_metadata(std::int32_t id, contracts::ExhibitType type, const
     using enum contracts::ExhibitType;
     if (id <= 0 || !d.valid(type) || type == marker || (d.text_protocol && d.text_protocol != protocol_) ||
         state_id < 0 || (state_id && type != contracts::ExhibitType::block) ||
-        (stack.has_value() != !d.item.empty()) || (stack && stack->count != d.item.count))
+        (!stack && !d.item.empty()) || (stack && (type != item || stack->count != d.item.count)))
         throw std::invalid_argument("invalid display metadata");
     Writer w;
     w.varint(id);
