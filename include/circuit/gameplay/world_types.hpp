@@ -1482,7 +1482,9 @@ struct AnimalInjury {
             return (death_time || hurt_time) && hurt_time <= (death_time < 10 ? 10 - death_time : 0);
         if (damage == limit)
             return (death_time || impact) && hurt_time == (death_time < 10 ? 10 - death_time : 0);
-        return !death_time && (impact || damage % 4 == 0) && (damage || recovered || !hurt_time);
+        // Healing after a hit of the void leaves any loss, also none, while
+        // the hurt window still runs.
+        return !death_time;
     }
     bool operator==(const AnimalInjury&) const = default;
 };

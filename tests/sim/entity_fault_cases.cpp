@@ -1394,4 +1394,23 @@ CIRCUIT_TEST("standing animals in love find each other after a blow lifted one o
         require(state.level(level).entities.front().position.y > 64., "it rises");
     }
 }
+
+CIRCUIT_TEST("an animal heals between the hits of the void") {
+    for (auto game : games) for (const auto kind : {EntityKind::cow, EntityKind::sheep}) {
+        Field f(game);
+        auto state = f.step();
+        auto& body = put(state, kind, {56.5, -135., 8.5});
+        body.animal().activity.origin = animal::CowOrigin::born;
+        require(body.set_splash_effects({{effects::id("regeneration").value(), {{9, 200}}}}), "a strong regeneration");
+        const auto id = body.id;
+        f.save(state);
+        // A point in each turn after a hit of four, which protects it as before.
+        for (int n = 0; n < 24; ++n) {
+            state = f.saved_step();
+            const auto* now = find(state, id);
+            require(now && now->animal().injury.damage == std::max(0, 3 - n % 10) &&
+                    now->animal().injury.hurt_time == 9 - n % 10, "the loss and the window of the hit");
+        }
+    }
+}
 } // namespace
