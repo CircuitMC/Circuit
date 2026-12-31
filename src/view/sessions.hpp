@@ -704,6 +704,7 @@ private:
     void count_chat(net::ConnId id);
     [[nodiscard]] bool chats_too_much(const Player& player) const;
     // Room for component or text payloads in the next tick's log record.
+    [[nodiscard]] bool payload_fits(std::size_t bytes, std::size_t copies = 1) const;
     [[nodiscard]] bool reserve_payload(std::size_t bytes, std::size_t copies = 1);
     // The fields and the structure file of an edit, as the log holds them.
     [[nodiscard]] bool reserve_edit(const contracts::EditEditor&);

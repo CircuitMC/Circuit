@@ -120,5 +120,44 @@ CIRCUIT_TEST("predicted stacks of clicks that wait for a tick stay within the sh
     h.tick();
     require(h.sessions.find(h.id) != nullptr && !h.selected({content}).empty(), "the window is corrected");
 }
+
+// A freeze can commit prefixes for as long as it lasts, and all of them share
+// one log record with the tick that ends it.
+CIRCUIT_TEST("texts for signs and command blocks that wait for a tick stay within the shared limit") {
+    for (auto version : versions) for (const bool sign : {true, false}) {
+        Host h(version, portal_rules, nullptr, 1, true, {}, false, 2, false, runtime::server_engine_factory(),
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, {}, {},
+               [](view::Sessions::Config& c) { c.command_blocks = true; });
+        h.join();
+        h.tick();
+        std::string wide;
+        for (int i = 0; i < 384; ++i) wide += "\xe4\xb8\x96";
+        auto w = h.play(sign ? "sign_update" : "set_command_block");
+        w.position({1, 0, 1});
+        if (sign) {
+            w.boolean(true);
+            for (int i = 0; i < 4; ++i) w.string(wide, 384);
+        } else w.string(std::string(32'000, 'w'), 32'767).varint(2).u8(0);
+        const auto bytes = w.take();
+        TickInput waiting{1, {}};
+        const auto prefix = [&] {
+            for (auto& c : h.queue.drain()) waiting.commands.push_back(std::move(c));
+        };
+        const std::size_t rounds = (70u << 20) / bytes.size() / 50;
+        for (std::size_t i = 0; i < rounds; ++i) {
+            for (int n = 0; n < 50; ++n) h.input(bytes);
+            h.sessions.process(h.network, h.out, *h.engine);
+            h.sessions.publish(*h.engine, h.out);
+            h.out.flush();
+            prefix();
+        }
+        const auto kept = waiting.commands.size();
+        require(kept > 500 && encode_tick_input(waiting).size() <= (40u << 20), "edits kept: " + std::to_string(kept));
+        h.tick();
+        h.input(bytes);
+        h.sessions.process(h.network, h.out, *h.engine);
+        require(h.queue.size() == 1, "the next tick has room again");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar
