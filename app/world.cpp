@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../src/server/block_interpreter.hpp"
 #include "../src/server/entity_data.hpp"
+#include "../src/server/pack_reload.hpp"
 #include "../src/server/editor_data.hpp"
 #include "../src/server/world_generator.hpp"
 #include "world.hpp"
@@ -1168,6 +1169,8 @@ void World::restore(storage::Recovery& recovery, bool play) {
     if (!config_.builtin_pack.empty() && config_.builtin_pack != experiment)
         throw std::invalid_argument("built-in pack conflicts with the saved world");
     config_.builtin_pack = std::move(experiment);
+    if (directory_ && !data_ && config_.builtin_pack.empty())
+        config_.packs = server::restore_pack_list(fs_, config_.world, fingerprint, launch_.packs);
     if (staged && (!spatial || density_preset_.empty() || bonus_chest_))
         throw std::runtime_error("a saved structure stage needs a compatible spatial generator");
     select_data(ties, staged);
@@ -1503,6 +1506,8 @@ void World::start() {
     // Likewise after setting an input aside: no fallback may replay it.
     prepared_ = false;
     const auto handover = std::make_shared<Handover>();
+    if (directory_ && config_.packs.packs != launch_.packs.packs)
+        require(server::save_pack_list(fs_, config_.world, data_->fingerprint(), server::pack_names(config_.packs)));
     if (directory_) directory_->check_generations(generation_check(launch_, *data_, loaded_, generators(), handover));
     keep_templates(std::exchange(replayed_saves_, {}));
     if (rejected_) {
@@ -1524,6 +1529,61 @@ void World::start() {
         handover->wanted = false;
     }
     save(ticket_);
+}
+
+storage::Status World::reload(const server::PackList& selection, std::uint64_t next_ticket, const PreparePacks& prepare) {
+    if (prepared_ || stopped_ || pending_commands() || deferred_ || lifecycle_ != runtime::ChunkLifecycle::live)
+        return std::unexpected("Data packs can only change between completed ticks.");
+    if (bundle_.rules->id != portal_rules || !config_.builtin_pack.empty() || !density_preset_.empty() ||
+        flat_tree_ || structures_.generate || !structures_.flat_sets.empty())
+        return std::unexpected("This world requires its original data packs.");
+    auto packs = server::select_packs(launch_.packs, selection);
+    if (!packs) return std::unexpected(packs.error());
+    auto settings = launch_;
+    settings.packs = *packs;
+    auto next = server::reload_data(bundle_, *packs, *data_);
+    if (!next) return std::unexpected(next.error());
+
+    // Use the same validation as a restart, without startup commands or
+    // active directory ownership. All pointers in the new engine, including
+    // the interpreter and template host, must refer to the new snapshot.
+    World candidate(Probe{}, settings, **next);
+    storage::Recovery recovery;
+    auto& image = recovery.checkpoint;
+    image.seed = config_.seed;
+    image.state = engine_->dump();
+    if (auto ok = server::rebind_packs(image.state, *data_, **next); !ok) return ok;
+    image.extras = extras_;
+    image.extras[metadata] = encode(config_.floor_y, spawn_, commands_.next_admission(), next_ticket,
+        (*next)->fingerprint(), typed_, config_.flat_layers, config_.flat_biome, config_.builtin_pack, config_.void_preset,
+        flat_tree_, spawn_angle_, density_preset_, terrain_, config_.passive_spawning.value_or(false), independent_spawn_,
+        bonus_chest_, structures_, revision_);
+    try {
+        candidate.restore(recovery, true);
+        if (prepare) if (auto ok = prepare(*next); !ok) return ok;
+    } catch (const std::exception& e) {
+        return std::unexpected(e.what());
+    }
+    if (directory_ && packs->packs != launch_.packs.packs)
+        if (auto ok = server::save_pack_list(fs_, config_.world, (*next)->fingerprint(), selection); !ok) return ok;
+
+    // A pack change is a checkpoint boundary. Do not let an older fallback
+    // replay new inputs against the old data, even for a change at tick zero.
+    // As with save(), a storage error from publication is fatal to this owner.
+    engine_ = std::move(candidate.engine_);
+    generator_ = std::move(candidate.generator_);
+    template_host_ = std::move(candidate.template_host_);
+    loaded_ = std::move(*next);
+    data_ = loaded_.get();
+    config_.packs = std::move(*packs);
+    if (directory_) {
+        directory_->check_generations(generation_check(settings, *data_, loaded_, generators(), {}));
+        save(next_ticket);
+        if (!directory_->settle_fallback()) throw std::runtime_error("Cannot reopen the data pack checkpoint");
+        report_checks();
+        save(next_ticket);
+    }
+    return {};
 }
 
 void World::save_if_due(std::uint64_t next_ticket, ForcedSaves selection) {

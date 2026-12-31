@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "../../app/world.hpp"
+#include "../../src/server/pack_reload.hpp"
+#include "../support/check.hpp"
+#include <filesystem>
+#include <fstream>
+
+namespace {
+using namespace circuit;
+using namespace circuit::contracts;
+using test::require;
+namespace fs = std::filesystem;
+
+struct Packs {
+    fs::path root;
+    Packs() {
+        auto path = (fs::temp_directory_path() / "circuit-reload-XXXXXX").string();
+        require(::mkdtemp(path.data()) != nullptr, "temporary packs");
+        root = path;
+        for (const auto name : {"base", "more"})
+            write(std::string(name) + "/pack.mcmeta", R"({"pack":{"pack_format":61,"supported_formats":[61,81],"description":"x"}})");
+    }
+    ~Packs() {
+        std::error_code error;
+        fs::remove_all(root, error);
+    }
+    void write(const std::string& file, std::string_view text) const {
+        fs::create_directories((root / file).parent_path());
+        std::ofstream out(root / file);
+        out << text;
+        out.close();
+        require(out.good(), file);
+    }
+    app::Config config(const char* version) const {
+        auto config = app::parse_config("floor-y=0\nseed=41\ngame-rule.spawnChunkRadius=0\nlog-sync-ticks=1\nplayer-rules=v15\n"
+                                        "entity-namespace=6514614b-38ea-4024-b27d-e4754881f540\n");
+        config.version = version;
+        config.world = root / "world";
+        config.packs.packs = {root / "base", root / "more"};
+        return config;
+    }
+};
+
+CIRCUIT_TEST("pack reload checkpoints the selection, preserves schedules and replays the new functions") {
+    using app::World;
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Packs files;
+        const auto config = files.config(version);
+        files.write("base/data/t/function/later.mcfunction", "time set 123");
+        files.write("more/data/t/function/later.mcfunction", "time set 456");
+        files.write("base/data/t/function/start.mcfunction", "data modify storage t:test n set value 1");
+        files.write("base/data/minecraft/tags/function/load.json", R"({"values":["t:start"]})");
+        gameplay::WorldDump live;
+        std::string fingerprint;
+        {
+            World world(config, World::Open::play);
+            const server::PackList base{"file/base"};
+            const auto reload = [&] { return world.reload(base, world.next_ticket()); };
+            require(!reload(), "the startup group cannot cross a reload");
+            world.advance();
+            StoredPlacement order;
+            order.return_only = true;
+            order.operation = ScheduleFunction{"t:later", false, 5, false};
+            world.commands().admit(std::move(order)).value();
+            world.advance();
+            const auto old = world.loaded_data();
+            const auto before = world.engine().dump();
+            require(!world.reload({"file/../base"}, world.next_ticket()) &&
+                    !world.reload({"file/base", "file/base"}, world.next_ticket()), "only distinct configured names");
+            for (const auto& name : {"recipe", "loot_table", "advancement", "item_modifier", "predicate", "tags/enchantment"}) {
+                const auto path = std::string("base/data/t/") + name + "/bad.json";
+                files.write(path, "{");
+                require(!reload(), name);
+                fs::remove(files.root / path);
+            }
+            files.write("base/data/t/function/later.mcfunction", "nope");
+            require(!reload() && world.loaded_data() == old && world.engine().dump() == before, "an invalid program changes nothing");
+            files.write("base/data/t/function/later.mcfunction", "time set 789");
+            files.write("base/data/t/tags/block/ignored.json", "{");
+            require(!world.reload(base, world.next_ticket(), [](auto) -> storage::Status { return std::unexpected("cannot present"); })
+                    && world.loaded_data() == old && world.engine().dump() == before, "client preflight also precedes commit");
+            const auto ok = reload();
+            require(ok.has_value(), ok ? "" : ok.error());
+            fingerprint = world.loaded_data()->fingerprint();
+            require(!world.loaded_data()->packs->tag("block", "t:ignored") && !world.loaded_data()->packs->notes().empty(),
+                    "malformed fixed tags are skipped with a note");
+            const auto changed = world.engine().dump();
+            require(fingerprint != old->fingerprint() && changed.time == before.time && changed.schedule.entries().size() == 2 &&
+                    changed.schedule.count("t:later", false) == 1, "both the old schedule and the load tag");
+            world.advance();
+            const auto after = world.engine().dump();
+            require(!after.command_storage.empty() && after.schedule.entries().size() == 1, "ran the load tag");
+            for (int n = 0; n < 6; ++n) world.advance();
+            live = world.engine().dump();
+            require(live.schedule.empty() && live.day_time >= 789 && live.day_time < 796 &&
+                    live.command_storage == after.command_storage, "the new body ran on the original schedule");
+        }
+        World reopened(config, World::Open::existing);
+        require(reopened.loaded_data()->fingerprint() == fingerprint && reopened.engine().dump() == live,
+                "the new log replays from its own data and load entry");
+    }
+}
+
+CIRCUIT_TEST("pack reload rebinds crafting positions by name with the official base pack") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Packs files;
+        auto config = files.config(version);
+        const auto jar = test::official_jar(config.bundle().protocol == 772 ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+        if (!jar) continue;
+        config.packs.vanilla_jar = jar;
+        const auto data = app::load_world_data(config);
+        files.write("base/data/a/recipe/aaa.json",
+            R"({"type":"minecraft:crafting_shapeless","ingredients":["minecraft:dirt"],"result":{"id":"minecraft:apple"}})");
+        files.write("base/data/t/tags/item/material.json", R"({"values":["minecraft:dirt"]})");
+        files.write("base/data/t/advancement/test.json", R"({"criteria":{"c":{"trigger":"minecraft:impossible"}}})");
+        files.write("base/data/t/predicate/test.json", R"({"condition":"minecraft:random_chance","chance":1})");
+        files.write("base/data/t/item_modifier/test.json", R"({"function":"minecraft:set_count","count":5})");
+        files.write("base/data/t/loot_table/test.json", R"({"pools":[]})");
+        const auto fresh = server::reload_data(config.bundle(), config.packs, *data);
+        require(fresh.has_value(), fresh ? "" : fresh.error());
+        const auto& next = **fresh;
+        require(next.recipe_book->advancement_ids.contains("t:test") && next.game->item_modifiers.contains("t:test") &&
+                next.game->reward_tables.contains("t:test") && next.packs->tag("item", "t:material") &&
+                next.packs->resources("predicate")->contains("t:test"), "whole stack was compiled");
+        gameplay::WorldDump state;
+        auto& player = state.players.emplace_back();
+        player.known_crafting = {0};
+        const auto& first = data->game->crafting.front().id;
+        require(server::rebind_packs(state, *data, next).has_value() && player.knowledge.data().recipes.contains(first) &&
+                player.known_crafting == std::vector<std::uint32_t>{1} && next.game->crafting.at(1).id == first,
+                "old knowledge remains attached to the same recipe");
+    }
+}
+} // namespace
