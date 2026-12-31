@@ -12,7 +12,6 @@ steps/step_1500_stone_slab/11 spider
 [progress/interaction_items]
 air on chest_minecart
 air on hopper_minecart
-air on item_frame {Facing:3b,Item:{id:"minecraft:stick",count:1}}
 air on leash_knot
 air on minecart
 air on oak_chest_boat
@@ -71,10 +70,8 @@ shears on wolf armor with damage 0
 stick on cow
 stick on end_crystal
 stick on furnace_minecart
-stick on glow_item_frame {Facing:3b}
 stick on interaction {width:1f,height:1f,response:1b}
 stick on interaction {width:1f,height:1f}
-stick on item_frame {Facing:3b}
 stick on minecart
 stick on oak_boat
 wheat in the other hand on cow
