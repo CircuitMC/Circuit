@@ -22,9 +22,14 @@ def navigation(root, release):
     tests = (root / "tests/view/behavior_cases.cpp").read_text()
     topics = set(re.findall(r'compare\("java-' + re.escape(release) + r'", "([^"]+)"\)', tests))
     path = "tests/fixtures/behavior/navigation.txt"
+    bodies = {}
     counts = Counter()
+    by_creature = defaultdict(Counter)
     gaps = []
     for line in (root / path).read_text().splitlines():
+        if line.startswith("body "):
+            name, kind = line.split()[1:3]
+            bodies[name] = kind
         if not line.startswith("try "):
             continue
         fields = line.split()
@@ -38,14 +43,18 @@ def navigation(root, release):
         if answers[release == "1.21.8"] == "?":
             if "open:" + release in flags:
                 raise ValueError(f"{path}: unstable trial marked open: {line}")
-            counts["unstable"] += 1
+            outcome = "unstable"
         elif "open:" + release in flags:
             gaps.append(" ".join(fields[:index]))
+            outcome = "different"
         else:
-            counts["matched"] += 1
+            outcome = "matched"
+        counts[outcome] += 1
+        walker = bodies[fields[2].partition("@")[0]]
+        by_creature[walker][outcome] += 1
     if not counts["matched"]:
         raise ValueError(f"{path}: no comparisons for {release}")
-    return dict(counts, different=len(gaps)), gaps
+    return dict(counts), dict(by_creature), gaps
 
 
 def villages(root):
@@ -181,7 +190,7 @@ def collect(root, manifest):
     release = manifest["release"]
     root = Path(root)
     gaps = {}
-    ways, gaps["navigation"] = navigation(root, release)
+    ways, walkers, gaps["navigation"] = navigation(root, release)
     halls = villages(root)
     gaps["villages"] = [f"{group}: {answer}" for group, answers in halls.items() for answer in answers]
     commands, roots, gaps["commands"], gaps["stores"], blocks = exchanges(root, release)
@@ -191,8 +200,11 @@ def collect(root, manifest):
     components, gaps["admission"] = admission(root, manifest["protocol"])
     registry = (root / f"tests/fixtures/registries/java-{release}.txt").read_text()
     rules = section(registry, r'\ngame_rules ([^\n]+)', "game rules").split()
-    if len(set(rules)) != len(rules):
-        raise ValueError(f"{release}: repeated game rule")
+    source = (root / "src/contracts/version.cpp").read_text()
+    values = section(source, "game_rules_" + release.replace(".", "_") + r'\{(.*?)\n\};', "rule table")
+    active = re.findall(r'GameRule\{"(\w+)", [^}]*, false\}', values)
+    if sorted(active) != sorted(rules) or len(set(rules)) != len(rules):
+        raise ValueError(f"{release}: non-experimental game rules differ from the recording")
     open_dir = root / manifest["circuit_schemas"]["open_traces"]
     gaps["traces"] = [line for line in (open_dir / "EXPECTED.txt").read_text().splitlines()
                       if line and not line.startswith("#")]
@@ -202,7 +214,7 @@ def collect(root, manifest):
     if 'if (open_acacia(cells, extra, engine))' in growth:
         cells = section(growth, r'bool open_acacia.*?\bopen\{(.*?)\};', "extra acacia leaves")
         gaps["acacia"] = re.findall(r'\{\{[0-9, ]+\}, \d+\}', cells)
-    return dict(navigation=ways, villages=halls, commands=commands, roots=roots, declared=declared,
+    return dict(navigation=ways, walkers=walkers, villages=halls, commands=commands, roots=roots, declared=declared,
                 suggestions=offers, block_drops=drops, block_loot=blocks, admission=components, rules=rules, gaps=gaps)
 
 
@@ -234,10 +246,14 @@ def comparisons(bundle, manifest, results):
 
     yield case("navigation", ["V26.navigation"], "tests/fixtures/behavior/navigation.txt",
                "Stable navigation answers by creature and course", results["navigation"], gaps["navigation"])
+    for name, counts in results["walkers"].items():
+        if counts["matched"] or counts["different"]:
+            yield case("navigation/" + name, ["entity/minecraft:" + name], "tests/fixtures/behavior/navigation.txt",
+                       f"Navigation trials with {name} as the walker", counts, counts["different"])
     for title, names in results["villages"].items():
-        group = title.removeprefix("villagers ").removesuffix(" as on both official servers")
-        target = {"claim sites": "poi", "lose sites": "poi", "restock": "trading"}.get(group, "villagers")
-        yield case("villages/" + group.split()[0], ["V28." + target], "tests/view/settlement_cases.cpp",
+        group = title.split()[1].rstrip(",")
+        target = {"claim": "poi", "lose": "poi", "restock": "trading"}.get(group, "villagers")
+        yield case("villages/" + group, ["V28." + target, "entity/minecraft:villager"], "tests/view/settlement_cases.cpp",
                    title, dict(different=len(names), answers=names), names)
     yield case("admission", ["V03.item_components"], f"tests/fixtures/component_admission/{manifest['protocol']}.tsv",
                "Creative slot decisions with named exceptions", results["admission"])

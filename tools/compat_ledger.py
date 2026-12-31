@@ -360,6 +360,15 @@ def referenced_packets(directory=None):
             for expr in re.findall(r'\bpacket\(wire_?, ([^()]+)\)', text):
                 for packet in re.findall(r'"(\w+)"', expr):
                     out.add(f"play/clientbound/{packet}")
+            for state, bound, body in re.findall(
+                    r'packet_name = wire_\.ids\(\)\.name\(State::(\w+), protocol::Bound::(\w+), id\);([^}]+)', text):
+                for packet in re.findall(r'\*packet_name == "(\w+)"', body):
+                    out.add(f"{state}/{bound}/{packet}")
+            # A shared encoder guards the states in which its packet exists.
+            for body in re.findall(r'Bytes Wire::\w+\(State state,[^{]*\{(.*?)\n\}', text, re.S):
+                for packet in re.findall(r'ids_\.id\(state, Bound::clientbound, "(\w+)"\)', body):
+                    for state in re.findall(r'state != State::(\w+)', body):
+                        out.add(f"{state}/clientbound/{packet}")
             for packet, state in re.findall(r'\.(server_links|transfer)\((?:protocol::)?State::(\w+),', text):
                 out.add(f"{state}/clientbound/{packet}")
             if name == "score_wire.cpp":
@@ -524,8 +533,8 @@ def build(inputs):
                     continue
                 spec = {**defaults, **override}
                 source = inputs["sources"][b]
-                placed = name in source["placements"].get(kind, ())
-                present_in_code = (name in source.get(kind, ()) or placed or
+                measured = [c for c, names in source["cases"].items() if name in names.get(kind, ())]
+                present_in_code = (name in source.get(kind, ()) or measured or
                                    (kind == "entity" and name in source["actors"]) or
                                    (kind == "packet" and name in REFERENCED) or
                                    (kind == "command" and name in inputs["recordings"][b]["declared"]))
@@ -536,8 +545,8 @@ def build(inputs):
                 if kind == "entity" and name in source["actors"]:
                     rec["entity_kind"] = source["actors"][name]
                 linked = list(spec.get("cases", []))
-                if placed:
-                    linked.append("placement/official_items")
+                if measured:
+                    linked += measured
                     rec["evidence"] = "compared"
                 if kind == "block":
                     linked += sorted(trace_blocks.get((b, name), ()))
@@ -1072,7 +1081,7 @@ def summary(ledger, manifests):
         ("Data / resource pack format", lambda b: f"{manifests[b]['pack_formats']['data']} / {manifests[b]['pack_formats']['resource']}"),
         ("Public data commit", lambda b: f"`{manifests[b]['public_data']['commit'][:8]}`"),
     ] + [(kind.replace("_", " ").capitalize(), lambda b, k=kind: ledger["inventories"][b][k]["count"])
-         for kind in COUNTED_KINDS + ["game_rule"]])
+         for kind in COUNTED_KINDS + ["game_rule", "data_component"]])
     w("The [manifests](../compatibility/versions/) identify both sets of artifacts. The configuration cases check pack "
       "selection, registries and tags. Restart and conversion checks cover the saved profile. The machine traces below "
       "belong only to their named experiment. Trade generation has local tests. Combinations remain unverified.")
@@ -1083,8 +1092,9 @@ def summary(ledger, manifests):
         for p in PROFILES])
     w("## Named resources")
     w("")
-    w("Block and item placement covers the recorded click contexts. Effect, equipment and enchantment tables identify "
-      "supported entries. A packet lookup shows a code path for that packet. Each of these is a narrow claim.")
+    w("Block and item cases include the recorded click contexts, deterministic drops, fuels, brewing ingredients and "
+      "equipment modifiers. Biome rules include precipitation, habitats and temperature effects. Effect, equipment and "
+      "enchantment tables identify supported entries. A packet lookup shows a code path for that packet.")
     w("")
     for b in bundles:
         w("### Java " + manifests[b]["release"])
@@ -1294,6 +1304,9 @@ def report(ledger, manifests, inputs):
             admission=results["admission"], game_rules=len(results["rules"]))
         ledger["inventories"][b]["game_rule"] = dict(source=f"tests/fixtures/registries/{b}.txt",
                                                        exact=True, names=results["rules"], count=len(results["rules"]))
+        names = inputs["sources"][b]["components"]
+        ledger["inventories"][b]["data_component"] = dict(source="src/protocol/component_schema.cpp",
+                                                           exact=True, names=names, count=len(names))
         for group, entries in results["gaps"].items():
             if entries:
                 ledger["differences"].append(dict(bundle=b, group=group, entries=entries))

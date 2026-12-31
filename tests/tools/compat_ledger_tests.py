@@ -133,6 +133,27 @@ class Coverage(unittest.TestCase):
             for row in coverage.features(self.ledger, bundle, "default"):
                 self.assertFalse(any("@" in c for c in row["cases"]))
 
+    def test_cases_follow_the_resources_the_test_uses(self):
+        for b in self.manifests:
+            rows = {r["id"]: r for r in coverage.features(self.ledger, b, "default")}
+            self.assertIn("collision/fuel", rows["item/minecraft:oak_boat"]["cases"])
+            self.assertNotIn("collision/fuel", rows["item/minecraft:stone"]["cases"])
+            self.assertIn("data/item_attributes", rows["item/minecraft:chainmail_boots"]["cases"])
+            self.assertIn("data/block_drops", rows["block/minecraft:dirt"]["cases"])
+            self.assertNotIn("data/block_drops", rows["block/minecraft:glowstone"]["cases"])
+            for fid in ("biome/minecraft:the_void", "biome/minecraft:plains", "block/minecraft:potted_cactus",
+                        "block/minecraft:command_block", "item/minecraft:bow", "packet/login/clientbound/cookie_request"):
+                self.assertEqual(rows[fid]["impl"], "partial", fid)
+            self.assertEqual(rows["entity/minecraft:villager"]["evidence"], "mismatch")
+            walkers = [c["results"] for c in self.ledger["cases"]
+                       if c["id"].startswith("recording/navigation/") and c["id"].count("/") == 3 and b in c["versions"]]
+            for key in ("matched", "different"):
+                self.assertEqual(sum(row.get(key, 0) for row in walkers),
+                                 self.ledger["observations"][b]["navigation"][key])
+            components = self.ledger["inventories"][b]["data_component"]["names"]
+            self.assertIn("custom_name", components)
+            self.assertEqual("sheep/color" in components, self.manifests[b]["protocol"] == 772)
+
     def test_comparison_totals_reconcile_with_the_feature_rows(self):
         summaries = list(coverage.rows(self.ledger, self.manifests, summary=True))
         self.assertEqual(len(summaries), len(self.manifests))

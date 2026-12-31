@@ -2,7 +2,7 @@
   "defaults": {
     "impl": "data_only",
     "evidence": "none",
-    "note": "Partial includes recorded block placement, food, equipment and spawn egg handling. Storage alone counts as data."
+    "note": "Includes typed item uses, food, gear, placement, brewing ingredients and positive burn times. Storage alone counts as data."
   },
   "classification": [
     [

@@ -91,20 +91,99 @@ def placements(root, release):
             "block": set().union(*rows.values())}
 
 
+def resource_cases(root, release):
+    """Names that participate in a comparison. Exclude e.g. items with a burn time of zero."""
+    fixtures = root / "tests/fixtures"
+
+    def rows(path):
+        for line in (fixtures / path).read_text().splitlines():
+            if line and not line.startswith("#"):
+                yield line.replace("minecraft:", "").split()
+
+    fuel = dict(rows("collision/fuel-1.21.8.txt"))
+    if release == "1.21.4":
+        fuel.update(rows("collision/fuel-1.21.4-only.txt"))
+    brew = {row[1] for row in rows("collision/brewing.txt") if row[0] == "ingredient"}
+    equipment = list(rows(f"items/attributes-{release}.tsv"))
+    drops = {row[1].partition("[")[0] for row in rows("loot/block-drops.tsv")
+             if row[0] == release and row[-1] == "deterministic"}
+    return {"placement/official_items": placements(root, release),
+            "collision/fuel": {"item": {key for key, ticks in fuel.items() if int(ticks) > 0}},
+            "collision/brewing": {"item": brew},
+            "data/item_attributes": {"item": {row[0] for row in equipment},
+                                     "attribute": {row[1] for row in equipment}},
+            "data/block_drops": {"block": drops}}
+
+
+def item_actions(game, names):
+    """Only typed item IDs and explicit item lookups in the rules, never the ID declarations."""
+    items = set()
+    for path in game.glob("*.cpp"):
+        if path.stem in ("item_registry", "block_registry_data"):
+            continue
+        code = re.sub(r"//.*", "", path.read_text())
+        items.update(re.findall(r'\bitems::(\w+)\b(?!\s*\()', code))
+        items.update(re.findall(r'\bitems::by_name\("minecraft:(\w+)"\)', code))
+    for path in (game / "menus.cpp", game / "mount_feed.cpp", game.parent / "server/nested_argument.cpp"):
+        for suffix in re.findall(r'\.ends_with\("(_\w+)"\)', path.read_text()):
+            if suffix in ("_harness", "_bundle", "_banner_pattern", "_dye"):
+                items.update(n for n in names if n.endswith(suffix))
+    return items
+
+
+def block_actions(game, names):
+    """Non-placeable states also occur in the state transitions of these block families."""
+    result = set()
+    for source in ("bone_meal", "buckets", "cauldron_contact", "chorus", "command_tick", "crops", "editor_cell",
+                   "end_portal", "farmland", "nest_tick", "portal", "vessel_use"):
+        result.update(strings((game / (source + ".cpp")).read_text()))
+    if 'name.starts_with("potted_")' in (game / "flower_pot.cpp").read_text():
+        result.update(n for n in names if n.startswith("potted_"))
+    if 'name.ends_with("_candle_cake")' in (game / "cake.cpp").read_text():
+        result.update(n for n in names if n == "candle_cake" or n.endswith("_candle_cake"))
+    return result.intersection(names)
+
+
+def biomes(root):
+    game = root / "src/gameplay"
+    # Biome-specific effects, distinct from merely synchronizing the registry.
+    sections = [("precipitation", r'Profile profiles\[\]\{(.*?)\};'),
+                ("monster_habitat", r'Habitat monsters\(.*?\{(.*?)\n\}'),
+                ("snowman", r'\bhot\{(.*?)\};')]
+    names = set()
+    for path, pattern in sections:
+        names.update(strings(section((game / (path + ".cpp")).read_text(), pattern, path)))
+    end = section((root / "src/server/biome_source.cpp").read_text(), r'end_names\{(.*?)\};', "End biomes")
+    names.update(strings(end))
+    names.update(re.findall(r'biome_at\(p\) == "([^"]+)"', (game / "trade_caravan.cpp").read_text()))
+    return {name.removeprefix("minecraft:") for name in names}
+
+
+def components(root, protocol):
+    data = (root / "src/protocol/component_schema.cpp").read_text()
+    table = strings(section(data, r'const strings\[\] = \{(.*?)\n\};', "component strings"))
+    rows = section(data, rf'components_{protocol}\[\] = \{{(.*?)\n\}};', "component schema")
+    names = [table[int(index)] for index in re.findall(r'\{(\d+), \d+\}', rows)]
+    if not names or len(set(names)) != len(names):
+        raise ValueError(f"{protocol}: invalid component table")
+    return names
+
+
 def collect(root, manifests, inventories):
     root = Path(root)
     game = root / "src/gameplay"
     descriptors = entity_descriptors(root)
     food = set(re.findall(r'make\("(\w+)"', (game / "food.cpp").read_text()))
     gear = set(re.findall(r'\{"(\w+)",\s*\{', (game / "equipment.cpp").read_text()))
-    if 'items::by_name("minecraft:shield")' in (game / "combat.cpp").read_text():
-        gear.add("shield")
+    actions = item_actions(game, set().union(*(i["kinds"]["item"]["names"] for i in inventories.values())))
+    climates = biomes(root)
     eggs = set()
     for file in ("animal_contact", "ground_mob"):
         text = (root / f"include/circuit/gameplay/{file}.hpp").read_text()
         eggs.update(re.findall(r'items::(\w+_(?:spawn_egg|bucket))\b', text))
     effects = strings(section((game / "effects.cpp").read_text(), r'\beffect_names\{(.*?)\};', "status effects"))
     attributes = strings(section((game / "attributes.cpp").read_text(), r'\bentries\{\{(.*?)\}\};', "attributes"))
+    ranges = re.findall(r'local\(name\) == "(waypoint_\w+_range)"', (root / "src/view/waypoint_edit.cpp").read_text())
     damage = section((game / "player.cpp").read_text(), r'damage_type\(Harm harm\).*?names\[\]\{(.*?)\};', "damage types")
     particles = section((root / "src/view/effect_options.cpp").read_text(), r'\btypes\[\]\{(.*?)\};', "bare particles")
     enchants = section((root / "src/server/registries.cpp").read_text(),
@@ -114,14 +193,18 @@ def collect(root, manifests, inventories):
         protocol = m["protocol"]
         inv = inventories[bundle]["kinds"]
         actors = appearances(root, protocol, descriptors, inv["entity"]["names"])
-        placed = placements(root, m["release"])
-        for kind, names in placed.items():
-            missing = names.difference(inv[kind]["names"])
-            if missing:
-                raise ValueError(f"{bundle}: placement {kind} outside inventory: {sorted(missing)}")
-        result[bundle] = dict(actors=actors, placements=placed, item=food | gear | eggs,
+        linked = resource_cases(root, m["release"])
+        for case, kinds in linked.items():
+            for kind, names in kinds.items():
+                missing = names.difference(inv[kind]["names"])
+                # The older release reuses the newer fuel table for names it has.
+                if missing and not (case == "collision/fuel" and m["protocol"] == 769):
+                    raise ValueError(f"{bundle}: {case} {kind} outside inventory: {sorted(missing)}")
+        result[bundle] = dict(actors=actors, cases=linked, item=food | gear | eggs | actions,
+                              block=block_actions(game, inv["block"]["names"]), biome=climates,
+                              components=components(root, protocol),
                               enchantment={s.removeprefix("minecraft:") for s in strings(enchants)},
-                              effect=set(effects), attribute=set(attributes),
+                              effect=set(effects), attribute=set(attributes + ranges),
                               damage_type={s.removeprefix("minecraft:") for s in strings(damage)},
                               particle={name for name, old, new in re.findall(r'\{"(\w+)", (-?\d+), (-?\d+)\}', particles)
                                         if int(old if protocol == 769 else new) >= 0})

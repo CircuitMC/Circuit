@@ -2,7 +2,7 @@
   "defaults": {
     "impl": "data_only",
     "evidence": "none",
-    "note": "The server synchronizes biome names. Selection and generation depend on the world preset."
+    "note": "Includes precipitation, creature habitats, temperature effects and End biome selection. Terrain fidelity needs separate checks."
   },
   "classification": [
     [

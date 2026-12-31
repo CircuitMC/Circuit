@@ -2,7 +2,7 @@
   "defaults": {
     "impl": "data_only",
     "evidence": "none",
-    "note": "Partial includes blocks placed in at least one recorded context under the live rules. This does not cover all states or interactions."
+    "note": "Includes recorded placements and block-specific rules such as growth, commands and portals. A partial row can cover just one state."
   },
   "classification": [
     [

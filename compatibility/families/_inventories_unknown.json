@@ -14,12 +14,6 @@
       "note": "Data-pack directories and dynamic registries per pack format"
     },
     {
-      "id": "data_components",
-      "family": "V03",
-      "milestone": "C1",
-      "note": "Item data component types per release"
-    },
-    {
       "id": "menu_types",
       "family": "V25",
       "milestone": "C5",
