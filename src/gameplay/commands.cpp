@@ -1099,11 +1099,6 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
     const auto state = *projected;
     if (c.place_item && !plain_placement_matches(c.place_item, state))
         return std::unexpected(ErrorCode::not_usable);
-    if (ctx.bundle().rules->id == contracts::portal_rules && (pot || banner || brushable(state) || hive_block(state) || heart_block(state) || jukebox_record(state) || bell::present(state) ||
-        is_campfire(state) || is_sign(state) || vibration::sensor(state) || vibration::shrieker(state) || catalyst::block(state) || conduit::block(state) || gateway::block(state) || command_cell::mode(state) ||
-        editor_cell::kind(state) != editor_cell::Kind::none) &&
-        !ctx.available_block_entity_order())
-        return std::unexpected(ErrorCode::counter_overflow);
     const bool fan = state.is(BlockType::coral_fan) || state.is(BlockType::coral_wall_fan);
     if (detail::has_collision(state) && !fan && (c.free & bit) == 0) return std::unexpected(ErrorCode::occupied);
     if (detail::body_in_way(ctx, target, state)) return std::unexpected(ErrorCode::occupied);
@@ -1128,6 +1123,11 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
             }
         }
     }
+    // Both halves of a bed have records. Check the whole placement before
+    // spending the item or writing the first half.
+    if (detail::growth::live(ctx) && state.is(BlockType::other) && !registry::block_entity_type(state.registry_state()).empty() &&
+        !ctx.available_block_entity_order(second ? 2 : 1))
+        return std::unexpected(ErrorCode::counter_overflow);
     // A block entity of a block without rules of its own starts empty
     // (written out as its type's defaults).
     const auto with_entity = [&ctx, c](BlockPos pos, BlockState s) {
@@ -2055,6 +2055,8 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         if (!state) return std::unexpected(ErrorCode::unsupported);
     }
     if (detail::body_in_way(ctx, target, *state)) return std::unexpected(ErrorCode::occupied);
+    if (current && has_block_entity(state->type()) && !ctx.available_block_entity_order())
+        return std::unexpected(ErrorCode::counter_overflow);
     std::optional<detail::ContainerContents> box;
     if (container && (current || state->is(BlockType::shulker_box)) && !held.components.empty()) {
         box = detail::prepare_container(ctx, held, state->type());

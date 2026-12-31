@@ -322,7 +322,7 @@ public:
     // Block-entity creation order is a level-wide counter, staged like entity ids.
     // Configured placements must preflight the counter before replacing
     // another block. Executors without this contract fail closed.
-    [[nodiscard]] virtual bool available_block_entity_order() const noexcept { return false; }
+    [[nodiscard]] virtual bool available_block_entity_order(std::uint64_t = 1) const noexcept { return false; }
     virtual void create_block_entity(BlockPos pos, BlockType kind) = 0;
     virtual void remove_block_entity(BlockPos pos) = 0;
 

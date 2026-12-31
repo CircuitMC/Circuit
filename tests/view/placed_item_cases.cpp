@@ -16,10 +16,11 @@ struct PlacementTrial {
     std::unique_ptr<runtime::Engine> strict, oracle;
     Admissions admit;
 
-    explicit PlacementTrial(const VersionBundle& bundle, const runtime::EngineOptions& options = {}) {
+    explicit PlacementTrial(const VersionBundle& bundle, const runtime::EngineOptions& options = {}, std::uint64_t order = 0) {
         WorldDump initial;
         initial.entity_namespace = entity::Uuid{41, 67};
         initial.next_entity_id = 1;
+        initial.level(DimensionId::overworld).next_block_entity_order = order;
         strict = runtime::strict_engine_factory()(bundle, 41, options, &initial);
         oracle = circuit::oracle::oracle_engine_factory()(bundle, 41, options, &initial);
         step({ticket(1, {}, 0)});
@@ -36,6 +37,24 @@ struct PlacementTrial {
                 strict->persistence() == oracle->persistence(), "placed item parity");
     }
 };
+
+CIRCUIT_TEST("placed items reserve enough block entity orders for the entire placement") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        for (const auto name : {"chest", "enchanting_table", "red_bed"}) {
+            const auto order = std::string_view(name) == "red_bed" ? UINT64_MAX - 1 : UINT64_MAX;
+            PlacementTrial trial(bundle, {}, order);
+            const ItemStack item{items::by_name(std::string("minecraft:") + name).value(), 1};
+            trial.step({SetPlayerSlot{builder, hotbar_first, item}, put});
+            const auto refused = of_kind(trial.strict->trace(), TraceKind::command_rejected);
+            const auto state = trial.strict->dump();
+            require(refused.size() == 1 && refused[0].b == std::to_underlying(ErrorCode::counter_overflow) &&
+                    state_at(state, target).is_air() && state.overworld().block_entities.empty() &&
+                    state.overworld().next_block_entity_order == order && state.players.front().slots[hotbar_first] == item,
+                    "no partial placement or counter wrap");
+        }
+    }
+}
 
 CIRCUIT_TEST("placed items require room in both directions when a bed turns at a column edge") {
     constexpr BlockPos edge{2, 2, -32};

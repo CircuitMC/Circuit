@@ -356,8 +356,8 @@ public:
     }
     const BlockEntity* peek_block_entity(BlockPos pos) override { return find_block_entity(pos); }
     BlockEntity* block_entity(BlockPos pos) override { return find_block_entity(pos); }
-    bool available_block_entity_order() const noexcept override {
-        return o_.at(dimension()).next_block_entity_order != UINT64_MAX;
+    bool available_block_entity_order(std::uint64_t count = 1) const noexcept override {
+        return count <= UINT64_MAX - o_.at(dimension()).next_block_entity_order;
     }
     void create_block_entity(BlockPos pos, BlockType kind) override {
         lv().block_entities[pos] = BlockEntity{kind, lv().next_block_entity_order++,
