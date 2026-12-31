@@ -1145,6 +1145,7 @@ bool Oracle::Level::resumed(ChunkPos chunk, Tick now) const {
 }
 
 void Oracle::start() {
+    ctx_->replaced().reset();
     if (identities_) identities_->begin(dump());
     if (live_columns_) {
         for (auto& lv : levels_) {
@@ -1228,7 +1229,6 @@ void Oracle::suspend_pearls(contracts::PlayerKey owner) {
 }
 
 void Oracle::execute(const std::vector<contracts::Command>& commands) {
-    ctx_->replaced().reset();
     if (failed_) throw std::logic_error("oracle: previous tick failed");
     if (!gameplay::executable_inputs(commands, bundle_.rules->id, bundle_.id))
         throw std::invalid_argument("oracle: unsupported command");

@@ -112,7 +112,6 @@ void StrictWorld::suspend_pearls(PlayerKey key) {
 }
 
 void StrictWorld::commands(const std::vector<contracts::Command>& inputs, const ChangeFeed& changes) {
-    replaced().reset();
     if (failed) throw std::logic_error("strict: previous tick failed");
     if (!gameplay::executable_inputs(inputs, bundle().rules->id, bundle().id))
         throw std::invalid_argument("strict: unsupported command");
@@ -910,6 +909,7 @@ void StrictWorld::tick_block_entities() {
 }
 
 void StrictWorld::begin_tick(const ChangeFeed& changes) {
+    replaced().reset();
     if (header.time == UINT64_MAX) throw std::overflow_error("strict: time exhausted");
     ++header.time;
     std::swap(previous, current);

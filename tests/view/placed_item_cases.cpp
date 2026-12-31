@@ -10,6 +10,7 @@ namespace circuit::test {
 namespace {
 constexpr PlayerKey builder{23, 83};
 constexpr BlockPos floor_cell{2, 1, 3}, target{2, 2, 3};
+constexpr PlayerUse put{builder, hotbar_first, floor_cell, Direction::up, Direction::north, Direction::north, false, true, 3, 3};
 
 struct PlacementTrial {
     std::unique_ptr<runtime::Engine> strict, oracle;
@@ -35,6 +36,28 @@ struct PlacementTrial {
                 strict->persistence() == oracle->persistence(), "placed item parity");
     }
 };
+
+CIRCUIT_TEST("placed items stay protected from a stale strike across command prefixes") {
+    constexpr PlayerKey miner{24, 84};
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        PlacementTrial split(bundle), whole(bundle);
+        for (auto* trial : {&split, &whole})
+            trial->step({place({3, 1, 3}, blocks::stone()), PlayerPresence{miner, {3.5, 2, 3.5}}, PlayerMode{miner, 0},
+                         SetPlayerSlot{builder, hotbar_first, {items::obsidian, 1}}});
+        const PlayerBreak strike{miner, target, true};
+        const auto prefix = split.admit({put});
+        (void)split.strict->apply_command_prefix(prefix);
+        (void)split.oracle->apply_command_prefix(prefix);
+        split.step({strike});
+        whole.step({put, strike});
+        require(state_at(split.strict->dump(), target) == blocks::obsidian() &&
+                split.strict->dump() == whole.strict->dump() && split.strict->trace() == whole.strict->trace() &&
+                split.strict->changes() == whole.strict->changes(), "the replay of the whole tick keeps the same block");
+        split.step({strike});
+        require(state_at(split.strict->dump(), target).is_air(), "the next tick starts a fresh mining decision");
+    }
+}
 
 CIRCUIT_TEST("placed items only report a creative break for halves that exist") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
