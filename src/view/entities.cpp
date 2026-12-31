@@ -2371,6 +2371,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     const bool pig = portal_view_ && e.kind == EntityKind::pig;
     const bool moving = walking || (pig && e.animal().pig.read().rider != PlayerKey{}) || (portal_view_ && species &&
                                     e.animal().activity.origin == gameplay::animal::BreedOrigin::born);
+    bool sent_angles = spawn;
     if (spawn) {
         if (!c.number) {
             const Target target{observer.camera.dimension, e.id};
@@ -2482,8 +2483,23 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             if (dy != 0 || e.on_ground != c.grounded)
                 out.send(to, vertical_move(wire_, c.number, static_cast<std::int16_t>(dy), e.on_ground));
         } else {
-            out.send(to, wire_.entity_position(c.number, e.position, 0, 0, e.on_ground));
+            out.send(to, wire_.entity_position(c.number, e.position, traits.yaw, traits.pitch, e.on_ground));
+            sent_angles = true;
         }
+    }
+    // A command can turn a stationary adult, including back to zero.
+    // Keep the default orientation implicit until the first turn.
+    if (portal_view_ && species && !moving && (traits.angles() || c.walk)) {
+        if (!c.walk) c.walk = std::make_unique<Walk>();
+        auto& walk = *c.walk;
+        if (!sent_angles && (packed_angle(traits.yaw) != packed_angle(walk.yaw) ||
+                             packed_angle(traits.pitch) != packed_angle(walk.pitch)))
+            out.send(to, packet(wire_, "move_entity_rot").varint(c.number)
+                             .angle(traits.yaw).angle(traits.pitch).boolean(e.on_ground).take());
+        if (!spawn && packed_angle(traits.yaw) != packed_angle(walk.head))
+            out.send(to, wire_.head_rotation(c.number, traits.yaw));
+        walk.yaw = walk.head = traits.yaw;
+        walk.pitch = traits.pitch;
     }
     if (!displaced) {
         c.position = e.position;

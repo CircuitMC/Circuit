@@ -1720,3 +1720,33 @@ CIRCUIT_TEST("a tracked map frame follows its attachment site within a column") 
         require(sites() == std::vector<BlockPos>(2, wall.cell), "unchanged map follows its new anchor");
     }
 }
+
+CIRCUIT_TEST("stationary animal rotation updates the body and head without a movement step") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        AnimalView s(bundle);
+        auto& e = s.scene.entities.emplace_back(active_species(bundle).back().animal(0));
+        s.view.announce(world, e, s.c.out, false);
+        require(!s.c.take(a).empty() && !s.c.take(b).empty(), "both viewers track the pig");
+        const auto turn = [&](float yaw, float pitch) {
+            auto traits = e.animal_traits();
+            traits.yaw = yaw;
+            traits.pitch = pitch;
+            require(e.set_animal_traits(traits), "apply a rotation without moving");
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+        };
+        const auto rotation = [&](float yaw, float pitch) {
+            return protocol::Writer().varint(s.c.packet("move_entity_rot")).varint(3)
+                .angle(yaw).angle(pitch).boolean(e.on_ground).take();
+        };
+        turn(10, 20);
+        s.both({rotation(10, 20), s.c.wire.head_rotation(3, 10)});
+        turn(10.1f, 20.1f);
+        s.both({});
+        turn(10, 25);
+        s.both({rotation(10, 25)});
+        turn(0, 0);
+        s.both({rotation(0, 0), s.c.wire.head_rotation(3, 0)});
+    }
+}
