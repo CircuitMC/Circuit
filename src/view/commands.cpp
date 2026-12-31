@@ -735,7 +735,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             };
         }
         if (source.spoken)
-            source.read_session = [&](std::string_view query, bool visible) -> std::optional<std::int32_t> {
+            source.read_session = [&](std::string_view query, server::CommandSource::Replies* visible) -> std::optional<std::int32_t> {
                 if (query == "seed") {
                     if (!config_.local_seed) return {};
                     if (visible) out.send(sender.id, wire_.system_chat(seed_reply(*config_.local_seed, bundle_.protocol == 772)));

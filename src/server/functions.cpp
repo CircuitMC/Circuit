@@ -1499,10 +1499,11 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
     }
     if (bundle.rules && bundle.rules->id == portal_rules) {
         static constexpr std::string_view verbs[]{
-            "say", "me", "msg", "tell", "w", "tellraw", "title"
+            "say", "me", "msg", "tell", "w", "tellraw", "title", "teammsg", "tm"
         };
         if (std::ranges::find(verbs, args.front()) != std::end(verbs)) {
-            const bool broadcast = args.front() == "say" || args.front() == "me";
+            const bool broadcast = args.front() == "say" || args.front() == "me" ||
+                                   args.front() == "teammsg" || args.front() == "tm";
             if (args.size() < (broadcast ? 2u : 3u) || (!broadcast && !valid_execution_target(args[1], true)))
                 return std::unexpected("expected a message and valid recipients");
             step.action = BlockLine{std::make_shared<const std::string>(text.substr(args.front().data() - text.data()))};
@@ -5323,6 +5324,14 @@ struct Plan {
                 return std::unexpected("No authorized message source.");
             auto recipients = selection(frame, *call->text);
             if (frame.entity) recipients.player = {};
+            if (call->text->starts_with("teammsg ") || call->text->starts_with("tm ")) {
+                if (!source.scores || recipients.online.size() > max_source_modifiers - inventory_work)
+                    return std::unexpected("Team audience unavailable.");
+                inventory_work += recipients.online.size();
+                const auto board = read_board();
+                if (!board) return std::unexpected(board.error());
+                recipients.scores = *board;
+            }
             CommandFailure failure;
             const auto words = text_source(frame);
             const auto count = prepare_message(source, recipients, frame.entity, *call->text, report.notifications, &words, &failure);
@@ -5384,7 +5393,7 @@ struct Plan {
         }
         if (const auto* read = std::get_if<SessionRead>(&step.action)) {
             if (!authorized_actor() || !source.read_session) return std::unexpected("This query has no session to answer it.");
-            const auto value = source.read_session(read->text, top || fork);
+            const auto value = source.read_session(read->text, top || fork ? &report.feedback : nullptr);
             if (!value) return std::unexpected("This query is disabled.");
             if (top) report.reply = Reply::group;
             return deliver(frame, true, *value);

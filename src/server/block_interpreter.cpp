@@ -17,6 +17,8 @@
 #include <circuit/gameplay/placement.hpp>
 #include <circuit/protocol/nbt_text.hpp>
 #include "../view/message_text.hpp"
+#include "../view/named_message.hpp"
+#include "../view/player_label.hpp"
 #include "wire.hpp"
 #include "world_codec.hpp"
 #include "../view/data_command.hpp"
@@ -208,9 +210,10 @@ std::optional<std::int32_t> prepare_message(const CommandSource& source, const S
     const auto root = words.front();
     const bool broadcast = root == "say" || root == "me";
     const bool whisper = root == "tell" || root == "msg" || root == "w";
-    if (!broadcast && !whisper && root != "tellraw" && root != "title") return {};
+    const bool team = root == "teammsg" || root == "tm";
+    if (!team && !broadcast && !whisper && root != "tellraw" && root != "title") return {};
     const bool modern = source.bundle.protocol == 772;
-    const auto offset = broadcast ? 1u : 2u;
+    const auto offset = broadcast || team ? 1u : 2u;
     if (words.size() <= offset) return {};
     const auto cursor = static_cast<std::size_t>(words[offset].data() - command.data());
     const auto payload = command.substr(cursor);
@@ -229,6 +232,40 @@ std::optional<std::int32_t> prepare_message(const CommandSource& source, const S
         return view::command_feedback::display_player({player.key.hi, player.key.lo}, std::string(player.name), modern);
     };
     const auto actor = std::ranges::find(context.online, context.player, &CommandPlayer::name);
+    if (team) {
+        if (!context.scores || !text_source || !text_source->names) return {};
+        const auto* group = context.scores->team_for(context.player);
+        if (actor == context.online.end() || !group) {
+            if (failure) failure->key = "commands.teammsg.failed.noteam";
+            return 0;
+        }
+        const auto& tables = *protocol::ContentTables::for_protocol(source.bundle.protocol);
+        auto text = view::expand_message(command, cursor, tables, [&](std::string_view token, const auto&) {
+            return text_source->names(token);
+        });
+        if (!text) {
+            if (failure) *failure = std::move(text.error());
+            return 0;
+        }
+        const auto body = text->value_or(Tag::string(std::string(payload)));
+        const auto name = view::player_label(context.scores, {actor->key.hi, actor->key.lo}, std::string(actor->name), modern);
+        const auto label = view::team_text::label(context.scores->membership(context.player), *group, modern, true);
+        runtime::BlockEffects staged;
+        const auto send = [&](Kind kind, std::vector<PlayerKey> audience) {
+            runtime::BlockMessage line{.audience = std::move(audience)};
+            line.packet = wire.command_chat(kind, body, name, &label);
+            line.minimal = wire.system_chat(view::message_text::minimal(kind, body, name, &label));
+            return staged.send(std::move(line));
+        };
+        std::vector<PlayerKey> peers;
+        for (const auto& player : context.online)
+            if (player.key != actor->key && group->members.contains(player.name)) peers.push_back(player.key);
+        const auto size = static_cast<std::int32_t>(peers.size() + 1);
+        if (!send(Kind::team_outgoing, {actor->key}) ||
+            (!peers.empty() && !send(Kind::team_incoming, std::move(peers))) ||
+            !effects.append_messages(std::move(staged))) return {};
+        return size;
+    }
     std::vector<const CommandPlayer*> recipients;
     if (!broadcast) {
         for (const auto name : targets(words[1])) {

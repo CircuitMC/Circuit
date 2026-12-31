@@ -2,6 +2,7 @@
 #pragma once
 #include "advancement_watch.hpp"
 #include "bossbar.hpp"
+#include <circuit/runtime/forced_chunks.hpp>
 #include "storage_command.hpp"
 #include "suggestions.hpp"
 #include "entities.hpp"
@@ -829,14 +830,7 @@ private:
     void border_command(const Player&, std::string_view input, contracts::Vec3 origin, net::Outbox&);
     std::array<bool, contracts::dimension_count> save_forced_chunks_{true, true, true};
     void forceload_command(const Player&, contracts::DimensionId, contracts::Vec3 origin, std::string_view input, net::Outbox&);
-    // Query order is the signed packed column key, with Z in the high half.
-    struct ForcedOrder {
-        bool operator()(contracts::ChunkPos a, contracts::ChunkPos b) const {
-            if (a.z != b.z) return a.z < b.z;
-            return static_cast<std::uint32_t>(a.x) < static_cast<std::uint32_t>(b.x);
-        }
-    };
-    using ForcedColumns = std::map<contracts::ChunkPos, std::vector<std::uint32_t>, ForcedOrder>;
+    using ForcedColumns = runtime::ForcedColumns;
     std::array<ForcedColumns, contracts::dimension_count> forced_;
     void gamerule_command(const Player&, std::string_view input, net::Outbox&);
     [[nodiscard]] bool rule_set(std::string_view name) const;

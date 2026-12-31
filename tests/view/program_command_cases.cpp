@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "command_machine.hpp"
+#include "../../src/server/wire.hpp"
+
+namespace {
+using namespace circuit::test;
+using namespace circuit::test::machine;
+constexpr PlayerKey bob{31, 3}, carol{31, 4};
+constexpr BlockPos cell{8, 65, 8};
+
+void players(Machine& m) {
+    m.step({BindPlayerName{alice, "Alice"}, PlayerPresence{bob, {10.5, 64., 8.5}}, BindPlayerName{bob, "Bob"},
+            PlayerPresence{carol, {12.5, 64., 8.5}}, BindPlayerName{carol, "Carol"},
+            ScoreMutation{ScoreMutation::Create{"out", {}}}});
+}
+
+CommandMemory impulse(Machine& m, std::string_view command) {
+    const auto text = std::format(R"(setblock 8 65 8 command_block{{auto:1b,Command:"{}"}})", command);
+    CommandQueue queue;
+    require(host::enqueue_placement(host::command_words(text), {}, m.bundle, queue), "command block placement");
+    m.step({std::move(queue.drain().front().body)});
+    const auto box = m.strict->block_entity(DimensionId::overworld, cell);
+    require(box && *box && (**box).program, "the impulse keeps its command");
+    return *(**box).program;
+}
+
+int result(const WorldDump& state) {
+    const auto board = Scoreboard::restore(state.scores.image()).value();
+    return board.get({"value", "out"}).value_or(-1);
+}
+
+bool contains(const std::vector<std::byte>& packet, std::string_view word) {
+    return std::string_view(reinterpret_cast<const char*>(packet.data()), packet.size()).contains(word);
+}
+
+CIRCUIT_TEST("program commands send teammsg and tm only to the executing player's team") {
+    Pack pack;
+    pack.add("chat", "team add amber\nteam join amber Alice\nteam join amber Bob\n"
+                     "execute as Bob store result score value out run teammsg near @p");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        const auto state = m.step({m.run("function p:chat")});
+        require(result(state) == 2, "count online team members including the sender");
+        const auto check = [&](PlayerKey from, PlayerKey to) {
+            const auto& sent = m.strict->block_effects().messages;
+            const auto matches = [&](PlayerKey player, std::string_view key) {
+                return std::ranges::count_if(sent, [&](const auto& msg) {
+                    return msg.audience == std::vector{player} && contains(msg.minimal, key) &&
+                           contains(msg.packet, "amber") && contains(msg.packet, "near ");
+                });
+            };
+            require(matches(from, "chat.type.team.sent") == 1 && matches(to, "chat.type.team.text") == 1 &&
+                    std::ranges::count_if(sent, [](const auto& msg) { return !msg.minimal.empty(); }) == 2,
+                    "one outgoing echo, one teammate, no public chat");
+        };
+        check(bob, alice);
+        require(impulse(m, "execute as @a[name=Alice] run tm near @p").success == 1, "one successful invocation");
+        check(alice, bob);
+        m.step({place(cell, blocks::air())});
+        require(!impulse(m, "tm near @p").success && m.strict->block_effects().messages.empty(),
+                "a block without an executor has no team");
+    }
+}
+} // namespace
