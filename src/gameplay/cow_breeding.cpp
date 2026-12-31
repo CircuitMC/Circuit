@@ -446,7 +446,9 @@ void advance_effects(Entity& body, ArrowTurn& turn) {
                 turn.magic = {hp, body.animal_health(), window != 0, source};
                 wound.hurt_time = window ? window : 10;
                 detail::remember_impact(body, harm);
-                p.activity.cancel();
+                // Withering ends its love, but not the way to a mate that it
+                // is already on (nav_cost wither_rose, cows and pigs).
+                if (it->id != 19 || p.injury.dead(body.kind)) p.activity.cancel();
                 p.food_follow = {};
                 p.timers.in_love = p.timers.grazing = 0;
             }
@@ -1851,6 +1853,34 @@ void walk_on_shapes(RuleContext& ctx, Entity& self, contracts::Vec3 goal, float 
     if (detail::path_anchor(self.position, 1) != cell || !CowActivity::valid_waypoint(self.position, waypoint)) waypoint = 0;
 }
 
+// After a birth both parents finish the way to each other, up to the cell
+// beside the mate's (nav_cost cobweb, nav_water pool shores). The rest of
+// 6000 ticks tells the pair, which was less than three blocks apart.
+bool finish_way(RuleContext& ctx, Entity& self, float& yaw) {
+    constexpr int rested = 6000 - 120;
+    if (self.animal().timers.age <= rested || !self.animal().activity.walking()) return false;
+    const auto from = contracts::block_of(self.position);
+    const Entity* mate{};
+    double nearest = 16.;
+    for (const auto key : ctx.entities_in_cells({from.x - 4, from.y - 4, from.z - 4}, {from.x + 4, from.y + 4, from.z + 4})) {
+        const auto* other = key == self.id ? nullptr : ctx.peek_entity(key);
+        if (!other || other->kind != self.kind || other->returns || other->animal().injury.dead(other->kind) ||
+            other->animal().timers.age <= rested) continue;
+        const auto dx = other->position.x - self.position.x, dy = other->position.y - self.position.y,
+                   dz = other->position.z - self.position.z;
+        const auto distance = dx * dx + dy * dy + dz * dz;
+        if (distance > nearest || (mate && distance == nearest && other->id > mate->id)) continue;
+        mate = other;
+        nearest = distance;
+    }
+    if (!mate) return false;
+    const auto goal = contracts::block_of(mate->position);
+    if (std::abs(goal.x - from.x) + std::abs(goal.z - from.z) <= 1) return false;
+    std::uint8_t waypoint{};
+    walk_on_shapes(ctx, self, mate->position, 1.f, waypoint, yaw);
+    return true;
+}
+
 std::optional<contracts::Vec3> food_source(RuleContext& ctx, EntityKind kind, contracts::Vec3 feet) {
     const auto food = [kind](const contracts::ItemStack& stack) {
         return !stack.empty() && !stack.damage && stack.components.empty() &&
@@ -2032,7 +2062,8 @@ advance_walking_adult(RuleContext& ctx, Entity self, std::uint64_t slot, contrac
     const auto finished = finish_turn(idle, {}, Pairing{}, ctx.data());
     if (!finished) return std::unexpected(finished.error());
     const auto start = self.position;
-    if (!eligible || !approach_food(ctx, self, idle.after, decision))
+    if ((!eligible || !approach_food(ctx, self, idle.after, decision)) &&
+        !finish_way(ctx, self, idle.after.activity.yaw))
         coast_adult(ctx, self);
     graze(ctx, self, start, idle, decision);
     return commit_turn(ctx, self, start, idle, effects);

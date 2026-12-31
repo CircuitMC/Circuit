@@ -1,10 +1,6 @@
 # One case per line. A section without a version applies to both releases.
 
 [creatures/ways]
-cost/cobweb/0/7 cow
-cost/cobweb/0/7 pig
-cost/cobweb/0/7 strider
-shapes/gap_1_carpet/7 rabbit
 steps/step_1750_stone_snow7/11 spider
 
 [creatures/ways-1.21.4]

@@ -722,6 +722,9 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     const bool returning = ways && finishing(e);
     // On land a turtle crawls at a third of its speed (nav_water).
     if (ways && e.kind == EntityKind::turtle && !water.inside) profile.speed *= .33f;
+    // Recorded at .8 of its speed toward a mate, also after the birth.
+    if (ways && e.kind == EntityKind::rabbit && (returning || (prey && e.mob().equipped().profile.love))) profile.speed *= .8f;
+    const auto opening_speed = v;
     if (const auto trip = e.ground_roam(); trip &&
         (!walking || (hunting ? e.tick_count - trip->started >= GroundRoam::limit - 1 :
                       !returning && (water.inside || m.activity.idle_ticks >= 100))))
@@ -817,20 +820,25 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     } else if (walking && pursuing) {
         // Line of sight gates attacks, not movement toward a remembered target.
         pursue_player(ctx, e, v, profile, water.inside);
-    } else if (walking && !water.inside && (raider(e.kind) || e.kind == EntityKind::witch || m.activity.idle_ticks < 100 || returning)) {
+    } else if (walking && (!water.inside || returning) && (raider(e.kind) || e.kind == EntityKind::witch || m.activity.idle_ticks < 100 || returning)) {
         const GroundWalker walker{profile.width, profile.height, profile.speed, profile.follow};
         if (((!raider(e.kind) && e.kind != EntityKind::witch) || !raiders::march(ctx, e, walker, v)) &&
             (m.activity.idle_ticks < 100 || returning))
             roam_ground(ctx, e, walker, m.yaw, m.head_yaw, v);
     }
-    if (walking && e.kind == EntityKind::rabbit && e.on_ground && !water.inside &&
-        std::hypot(v.x,v.z) > .008) {
+    // A rabbit moves by hops alone. It rests eleven turns on the ground, where
+    // it slides to a stop, and leaves with a tenth of a block more than its push
+    // (probe creatures/ways, shapes/gap_1_carpet). Without a way it stays.
+    if (walking && e.kind == EntityKind::rabbit && e.on_ground && !water.inside && (v.x != opening_speed.x || v.z != opening_speed.z)) {
         auto& r = contracts::wildlife::as<contracts::wildlife::Rabbit>(e.mob().edit_equipped().profile);
         if (!r.hop) {
             v.y = std::max(v.y, .3);
-            r.hop = prey ? 5 : 10;
+            const float angle = m.yaw * (std::numbers::pi_v<float> / 180.f);
+            v.x -= .1 * table_sin(angle);
+            v.z += .1 * table_cos(angle);
+            r.hop = 11;
             ctx.record(TraceKind::rabbit_hop,contracts::block_of(p),id.value,e.mob().silent);
-        } else v.x = v.z = 0.;
+        } else v = opening_speed;
     }
     // What does not sink keeps swimming up, and out where the bank stops it.
     if (walking && water.inside && !profile.no_gravity && water.depth > .4 && swims_up(e.kind) && ways) v.y += .04;

@@ -255,6 +255,11 @@ Plan plan(RuleContext& ctx, const contracts::SetBlock& c, bool* changed = nullpt
     return [&ctx, pos = c.pos, s = *state, changed, joins] {
         const bool placed = set_block(ctx, pos, joins ? detail::clicks::matched_door(ctx, pos, s) : s);
         if (placed && joins) detail::clicks::join_neighbors(ctx, pos);
+        // Taking its shape from the neighbors also starts the water of a
+        // waterlogged block (nav_cost slab_water and conduit).
+        if (placed && joins)
+            if (const auto now = ctx.block(pos); !now.is(BlockType::water) && detail::waterlogged(now))
+                detail::schedule(ctx, TickList::fluid, pos, now.type(), 5, 0);
         if (changed) *changed = placed;
     };
 }
