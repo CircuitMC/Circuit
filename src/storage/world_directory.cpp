@@ -434,8 +434,10 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
         return (kind != SegmentKind::activation || progress.ordinal) && lost_sector(in, at, at + size);
     };
     while (at < in.size()) {
-        // During publication both logs can have the same suffix. The next
-        // base ends this one even for prefix admission and torn-tail checks.
+        // The next segment's base ends this one, even for prefix admission
+        // and torn-tail checks. During publication both logs get the same
+        // ticks. A failed append can also leave a complete record, and an
+        // abandoned input stays here: the manifest has decided.
         if (cut && tick == *cut) {
             at = in.size();
             break;
@@ -513,7 +515,8 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
             // A prefix is always synced before the next record.
             for (std::size_t i = 0; i < later.size(); ++i)
                 synced |= later[i].kind == tail_kind || (later[i].kind == prefix_kind && i + 1 < later.size());
-            const bool scheduled = sync_interval && discarded_through - tick > sync_interval - tick % sync_interval;
+            // A record is written once the one `sync_interval` ticks before it is durable.
+            const bool scheduled = sync_interval && discarded_through - tick > sync_interval;
             if (synced || scheduled)
                 return std::unexpected(std::format(
                     "{}: damaged record after tick {}, but intact records follow up to tick {}. Synced history was damaged; "
@@ -623,17 +626,6 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
         if (auto ok = read_segment(*seg, tick, r, damaged, kind, progress_, end, sync_interval); !ok)
             return std::unexpected(ok.error());
         if (last) break;
-        // A checkpoint can end the history before the log it follows: after
-        // a failed append whose record is complete all the same, or when an
-        // input was abandoned. The manifest that names it has decided.
-        const auto resumed = parse_segment(*after)->tick, base_tick = r.checkpoint.state.time;
-        if (resumed < tick && resumed >= base_tick) {
-            r.notes.push_back(std::format("{}: ignored {} ticks after tick {}, where the next checkpoint was taken",
-                                          *seg, tick - resumed, resumed));
-            r.inputs.resize(resumed - base_tick);
-            r.prefixes.clear();
-            tick = resumed;
-        }
     }
     broken_ = false;
     damaged_ = std::move(damaged);
@@ -917,7 +909,10 @@ Status WorldDirectory::prepare_snapshot(std::move_only_function<Checkpoint()> sn
         auto write = [&fs = fs_, root = root_, snapshot = std::move(snapshot),
                       previous = tracked ? columns_ : std::make_shared<detail::ColumnIndex>(),
                       dirty = tracked ? std::optional{dirty_} : std::nullopt, flat = std::move(flat)]() mutable {
-            return detail::prepare_column_files(fs, root, snapshot(), *previous, std::move(dirty), flat);
+            auto state = snapshot();
+            // The result may wait long for the next save, and this with it.
+            snapshot = nullptr;
+            return detail::prepare_column_files(fs, root, std::move(state), *previous, std::move(dirty), flat);
         };
         if (dynamic_cast<PosixFilesystem*>(&fs_)) {
             preparation_ = std::async(std::launch::async, std::move(write));
@@ -1045,6 +1040,8 @@ Status WorldDirectory::save_columns(Checkpoint c, const contracts::TickInput* fi
         if (auto ok = live->catch_up(); !ok) return ok;
     }
     if (auto ok = fs_.sync_directory(root_); !ok) return ok;
+    // A log that failed since then can lack what the old one still holds.
+    if (live && live->log_failed_) return std::unexpected("log failed while saving");
     if (auto ok = write_manifest(next); !ok) {
         broken_ = true;
         segment_.clear();

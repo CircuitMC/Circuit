@@ -223,8 +223,8 @@ CIRCUIT_TEST("damage to synced log history is refused instead of ending the worl
                 }
             }
             // A lost sector within the synced part looks like a torn write.
-            // Records behind the next scheduled sync tell the difference.
-            for (const std::uint64_t tick : {3, 8, 14}) {
+            // A record more than the interval behind it tells the difference.
+            for (const std::uint64_t tick : {3, 8, 11}) {
                 auto disk = log.disk.crashed();
                 auto bytes = log.disk.read_file(log.file).value();
                 constexpr auto sector = MemoryFilesystem::sector;

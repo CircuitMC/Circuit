@@ -7,13 +7,19 @@
 namespace circuit::storage {
 
 // The simulation owns this object and calls it between turns. While busy,
-// the publisher owns the directory through the cut. Only the log helper
+// the publisher owns the directory through the cut. Only the simulation
 // appends, using a separate pair of cursors. The filesystem must permit
 // simultaneous operations on different files and appending during a sync.
+//
+// With an `interval`, at most interval - 1 completed ticks are ever missing
+// from the disk: append() returns for tick t, which the caller then runs,
+// only once every tick through t - interval + 1 is durable. A sync starts on
+// a helper thread halfway, so that a tick waits only for a disk that needs
+// longer than the other half. Without an interval the caller asks for each.
 class LiveWriter {
 public:
     using Snapshot = std::move_only_function<Checkpoint()>;
-    explicit LiveWriter(WorldDirectory& directory);
+    explicit LiveWriter(WorldDirectory& directory, std::uint64_t interval = 0);
     ~LiveWriter();
 
     // One outstanding save. Take its result exactly once before touching
@@ -21,6 +27,11 @@ public:
     Status start(Snapshot snapshot, std::optional<FlatColumns> flat = {});
     [[nodiscard]] bool busy() const { return save_.valid(); }
     [[nodiscard]] bool framed() const { return framed_; }
+    // Every completed tick through this one survives a power loss.
+    [[nodiscard]] std::uint64_t durable() const { return durable_; }
+    // Waits for a running log sync. Required before the directory is used
+    // directly, because a sync must never follow one that failed.
+    Status settle_log();
     struct Result {
         Status status;
         std::string warning;
@@ -39,30 +50,38 @@ private:
         explicit Rotation(const WorldDirectory& dir);
         Path predecessor, successor;
         Progress old, next;
+        const std::uint64_t cut;
         std::uint64_t tick;
         std::optional<std::uint64_t> tracked;
         std::set<contracts::ChunkKey> dirty;
 
-        // Serializes syncs of both logs. Ordinary writes need not
-        // wait for the save's sync. Never issue another sync after a failure.
-        std::mutex sync;
-        bool synced{};
-        std::atomic<bool> failed{};
-        Status append(Filesystem&, const Path&, std::span<const std::byte>, bool sync);
+        bool synced{}; // the predecessor, since the cut; under sync_
 
         // No I/O under this lock. The publisher takes whole buffers until
-        // it can hand the second file to the log thread with no gap.
+        // it can hand the second file to the simulation with no gap.
         std::mutex handoff;
         std::vector<std::byte> suffix;
         bool mirror{};
     };
     Status catch_up();
     Status write_record(const contracts::TickInput&, bool sync, bool prefix);
-    Status on_log(std::packaged_task<Status()> task);
+    Status write_log(const Path&, std::span<const std::byte>, bool sync);
+    Status guarded(std::move_only_function<Status()> work);
+    Status sync_logs(const Path& current, Rotation* rotation);
+    void begin_sync(std::uint64_t tick);
+    Status collect_sync(bool wait);
     void run();
 
     WorldDirectory& dir_;
+    const std::uint64_t interval_;
     bool framed_, failed_{};
+    // Serializes the syncs of all logs. Ordinary writes need not wait for
+    // one. Never issue another sync after a failure of either.
+    std::mutex sync_;
+    std::atomic<bool> log_failed_{};
+    std::uint64_t durable_{};
+    // At most one. A rotation is not collected before it has ended.
+    std::optional<std::pair<std::uint64_t, std::future<Status>>> syncing_;
     std::unique_ptr<Rotation> rotation_;
     std::future<Result> save_;
     std::mutex mutex_;
