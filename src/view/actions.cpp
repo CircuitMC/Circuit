@@ -1132,7 +1132,9 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
         // The largest pickup reach is just over 1.55 blocks horizontally.
         // Keep the visible network order when only part of the queue is free.
         const auto center = block_of({p.position.x, 0, p.position.z});
-        if (const auto nearby = engine.entities_near(level, center, 2)) {
+        // During a frozen prefix the engine may still have an open tick.
+        // Keep the original visible-only reads until that tick closes.
+        if (const auto nearby = prefix_ ? std::nullopt : engine.entities_near(level, center, 2)) {
             using Candidate = std::pair<std::int32_t, const gameplay::Entity*>;
             std::vector<Candidate> visible;
             for (const auto* e : *nearby)
