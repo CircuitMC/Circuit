@@ -197,6 +197,10 @@ std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState de
         if (const auto own = supported_drop(destroyed)) return {*own};
         return {};
     }
+    // Modeled blocks have a registry state too. A successful empty roll
+    // (glass without Silk Touch, for example) is the entire drop.
+    if (!destroyed.is(BlockType::shulker_box))
+        if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, decay)) return std::move(*drops);
     // A beacon drops itself with its name: its loot table copies the block
     // entity's custom_name alone (the official data packs); without them it
     // keeps every component the block entity holds.
@@ -217,9 +221,6 @@ std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState de
         out.insert(out.begin(), std::move(box));
         return out;
     }
-    // An ender chest drops by its loot table (itself with Silk Touch, else obsidian).
-    if (destroyed.is(BlockType::ender_chest) || destroyed.is(BlockType::chiseled_bookshelf))
-        if (auto drops = table_drops(ctx, pos, destroyed, tool, by_entity, decay)) return std::move(*drops);
     // A composter with bone meal ready drops it after itself (composter_break).
     if (composter_ready(destroyed)) return {{items::composter, 1}, {items::bone_meal, 1}};
     if (const auto item = own_item(destroyed)) return {*item};

@@ -1916,7 +1916,7 @@ std::string describe(const ServerData& data) {
                        data.game->block_tools.size(), tools, tiers);
     for (const auto& d : differences) out += "  " + d + "\n";
     // Loot tables and recipes the rules use, and why not the others.
-    out += std::format("block loot tables of blocks without rules: {}; used: {}\n", data.loot.blocks, data.game->block_loot.size());
+    out += std::format("block loot tables including aliases: {}; used: {}\n", data.loot.blocks, data.game->block_loot.size());
     for (const auto& [reason, n] : data.loot.refused) out += std::format("  not used ({}): {}\n", reason, n);
     std::size_t valid = 0;
     for (const auto& [type, n] : data.recipes.valid) valid += n;
