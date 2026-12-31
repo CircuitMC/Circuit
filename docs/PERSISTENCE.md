@@ -269,12 +269,17 @@ Each tick holds at most 1,048,576 commands and 64 MiB of encoded input. The writ
 
 ### Recovery after power loss
 
-A crash loses at most the inputs since the last log sync (`log-sync-ticks`, 20 by default). Power loss can leave the unsynced end of the log short, filled with zeros, or with some sectors written and earlier ones missing. Recovery replays the records before the first unreadable one, reports what it discarded and keeps the segment as `damaged-<name>`. It does not end the history at damage that a power loss cannot explain. Startup then fails and changes no file in these cases:
-- An intact record follows an unreadable one in an ordinary log, and no sector between them reads as zeros.
-- A record follows more than `log-sync-ticks` ticks after the last readable one. The server writes no record before the tick that many ticks earlier is on the disk. If you lowered the interval after the crash, restore the previous value for the first start.
-- In a WAL 19 segment, a complete frame is damaged and no lost sector explains it, or a later frame shows that a damaged one was already synced.
+Power loss can leave an unsynced append short, filled with zeros, or with later sectors present behind a hole. Recovery stops at the first unreadable record. It scans the remaining bytes for intact records without relying on the damaged length. If it accepts the loss, the startup note names the segment, the byte count, the last recovered tick and, when found, the last intact tick discarded. The segment is kept as `damaged-<name>` once it leaves the manifest.
 
-A damaged last record of an ordinary log has no record behind it, so it cannot be told apart from a torn write. It ends the history with a message.
+The interval is a sliding bound. If tick 7 is the last readable one and `log-sync-ticks=20`, tick 27 can already be in the log when power fails. Only ticks 8 through 26 could have finished without tick 8 reaching disk. Starting the write of tick 28 requires tick 8 to be durable. Use the interval in effect at the crash for the first start. The log does not record the interval or the outcome of individual syncs.
+
+Startup refuses the history without changing a file when any of the following applies.
+
+- An intact record follows the damage and no missing sector explains the first bad record. A missing 512-byte sector reads as zeros from the first affected byte through the sector boundary or end of file. A hole only in a later record does not qualify.
+- An intact record is more than the interval past the last recovered tick, or is exactly that far and nonzero data follows it.
+- A complete WAL 19 frame fails its checks without a matching hole, or later frames show a required sync. A prefix and its closing tail each require a sync before another append. Even if both disappear, the surviving frame ordinals can show the extra record.
+
+These checks cannot distinguish a torn last ordinary record from corruption with the same bytes, or prove when a zeroed sector was lost if no later record establishes the bound. The note and retained log allow inspection in those cases.
 
 After a failed log sync the server never appends to that segment again. The kernel can discard the affected data and report the next sync as successful. The server stops, and the next start saves the recovered state as a new generation.
 

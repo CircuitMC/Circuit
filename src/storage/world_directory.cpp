@@ -112,8 +112,8 @@ struct FrameOrigin {
     std::uint64_t ordinal{}, base{}, generation{};
 };
 struct LaterRecord {
-    std::size_t at{};
-    std::uint64_t tick{};
+    std::size_t at{}, end{};
+    std::uint64_t tick{}, ordinal{};
     std::byte kind{};
 };
 // Intact records behind an unreadable one at `at`, which would have held
@@ -135,7 +135,7 @@ std::vector<LaterRecord> later_records(std::span<const std::byte> in, std::size_
                        get(payload, 17, 8) != frames->world.low || get(payload, 25, 8) != frames->base ||
                        get(payload, 33, 8) != frames->generation)) continue;
         if (crc32_of(payload) != get(in, o + header - 4, 4)) continue;
-        found.push_back({o, tick, frames ? payload.front() : whole_kind});
+        found.push_back({o, o + header + length, tick, frames ? get(payload, 1, 8) : 0, frames ? payload.front() : whole_kind});
         o += header + length - 1;
     }
     return found;
@@ -502,27 +502,44 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
         }
         at += header + length;
     }
-    // Everything before a completed sync is durable, and the writer appends
-    // nothing until a sync completes. So an intact record behind the damage
-    // can prove that this is not a torn write but lost history.
+    // Tick t can be written while the sync that will let it run is still
+    // pending. But t-1 already ran, so t-interval must be durable.
     std::uint64_t discarded_through = 0;
     if (!cut && at < in.size()) {
         std::optional<FrameOrigin> frames;
         if (framed) frames = {*expected_namespace_, progress.ordinal, progress.base, progress.generation};
         if (const auto later = later_records(in, at, tick + 1, frames); !later.empty()) {
-            discarded_through = later.back().tick;
-            bool synced = !framed && !lost_sector(in, at, later.front().at);
-            // A prefix is always synced before the next record.
-            for (std::size_t i = 0; i < later.size(); ++i)
-                synced |= later[i].kind == tail_kind || (later[i].kind == prefix_kind && i + 1 < later.size());
-            // A record is written once the one `sync_interval` ticks before it is durable.
-            const bool scheduled = sync_interval && discarded_through - tick > sync_interval;
-            if (synced || scheduled)
+            // A hole further down the file cannot explain a bad checksum
+            // here. Unless the length itself lost a sector, it also bounds
+            // the search for zeros and cannot overlap the next good record.
+            const auto length = get(in, at, 4);
+            const auto end = at + (framed ? 12 : 8) + length;
+            const bool unexplained = !lost_sector(in, at, at + 4) &&
+                                     (end > later.front().at || !lost_sector(in, at, end));
+
+            // A prefix and its closing tail each wait for a sync before
+            // any further append. More frames than ticks also prove that
+            // a prefix was written, even if it too is missing.
+            bool barrier = progress.commands != 0;
+            auto previous = tick + 1;
+            for (const auto& record : later) {
+                if (record.tick <= previous || (record.kind == prefix_kind && record.end != later.back().end)) barrier = true;
+                if (framed && (record.ordinal - progress.ordinal != record.tick - (tick + 1) ||
+                               (record.kind != whole_kind && record.kind != prefix_kind))) barrier = true;
+                previous = record.tick;
+            }
+            const auto& last = later.back();
+            discarded_through = last.tick;
+            const bool more = std::ranges::any_of(in.subspan(last.end), [](std::byte b) { return b != std::byte{}; });
+            if (last.kind == prefix_kind && more) barrier = true;
+            const auto span = discarded_through - tick;
+            const bool scheduled = sync_interval && (span > sync_interval || (span == sync_interval && more));
+            if (unexplained || barrier || scheduled)
                 return std::unexpected(std::format(
-                    "{}: damaged record after tick {}, but intact records follow up to tick {}. Synced history was damaged; "
-                    "restore a backup{}", name, tick, discarded_through,
-                    synced ? "" : std::format(" (or, if the log was synced less often than every {} ticks, the former interval)",
-                                               sync_interval)));
+                    "{}: damaged record after tick {}, but intact records follow up to tick {}. Restore a backup{}",
+                    name, tick, discarded_through,
+                    unexplained || barrier ? "" :
+                        std::format(" (or, if the log was synced less often than every {} ticks, the former interval)", sync_interval)));
         }
     }
     if (kind == SegmentKind::activation && !progress.ordinal)
@@ -539,7 +556,7 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
         if (!framed && misplaced_prefix(in.subspan(at)))
             return std::unexpected("WAL version 19 data inside an ordinary log");
         notes.push_back(std::format("{}: discarded {} bytes of an incomplete or damaged tail after tick {}{}", name, in.size() - at, tick,
-                                    discarded_through ? std::format(", including unsynced records up to tick {}", discarded_through) : ""));
+                                    discarded_through ? std::format(", including intact records up to tick {}", discarded_through) : ""));
         damaged.insert(name);
     }
     return {};
