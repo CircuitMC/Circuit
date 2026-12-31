@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/access.hpp"
 #include "avatar_fixture.hpp"
+#include <circuit/contracts/replay.hpp>
 #include <circuit/protocol/nbt.hpp>
 #include <limits>
 
@@ -194,6 +195,27 @@ CIRCUIT_TEST("a world that is full while its clock stands still serves operators
         h.move(1);
         h.sessions.process(h.network, h.out, *h.engine);
         require(h.queue.size() || h.sessions.find(h.id)->position.x == 1, "input counts again");
+    }
+}
+
+CIRCUIT_TEST("players who leave a world without room follow in later ticks") {
+    for (auto version : versions) {
+        Host h(version, portal_rules);
+        h.join();
+        const auto other = h.network.connect(h.bundle.protocol);
+        h.network.admit({other, {protocol::Uuid{2, 4}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.tick();
+        h.tick();
+        require(h.engine->dump().tickets.size() == 4, "two tickets for each");
+        h.queue = CommandQueue(6, h.queue.next_admission());
+        h.network.leave(h.id);
+        h.network.leave(other->id());
+        h.sessions.process(h.network, h.out, *h.engine);
+        require(!h.sessions.size() && h.sessions.departures_wait(), "one of them finds no room");
+        h.tick();
+        require(h.engine->dump().tickets.size() == 2 && h.sessions.departures_wait(), "one of them has left");
+        h.tick();
+        require(h.engine->dump().tickets.empty() && !h.sessions.departures_wait(), "both have left");
     }
 }
 } // namespace

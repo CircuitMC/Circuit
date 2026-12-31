@@ -552,6 +552,8 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties) 
     // One more tick records what still waits, also the time that the border
     // moved during a pause or a freeze without players.
     if (world.pending_commands() || sessions.border_waits()) advance();
+    // Those that found no room follow in ticks of their own.
+    while (sessions.departures_wait()) advance();
     world.save(sessions.next_ticket(), World::SavePoint::shutdown, sessions.forced_chunk_saves());
     save_names();
     std::cout << "Stopped at tick " << engine.time() << std::endl;

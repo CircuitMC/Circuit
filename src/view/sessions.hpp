@@ -185,6 +185,9 @@ public:
     // Under strain, connections and operators' controls of the clock are
     // served as ever, and everything that would add to the tick is refused.
     void strain(bool on) noexcept { strained_ = on; }
+    // Whether players left whose last commands found no room in the queue.
+    // Each further tick admits some of them.
+    [[nodiscard]] bool departures_wait() const noexcept { return !releases_.empty(); }
     [[nodiscard]] const Player* find(net::ConnId id) const;
 
     // Call after publish(), even during a freeze. A null result keeps
