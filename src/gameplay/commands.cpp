@@ -1463,6 +1463,12 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPos
         };
     }
     if (contact->action == AnimalAction::shear) {
+        // A shorn adult still answers a player holding shears. Leave
+        // the tool and the sheep alone (progress/interaction_items).
+        const auto& target = contact->target;
+        if (target.kind == EntityKind::sheep && target.animal().sheared && target.animal().timers.age >= 0 &&
+            held.count == 1 && item_wear::fits(held, ctx.bundle().protocol))
+            return [] {};
         const auto cut = detail::plan_shearing(ctx, contact->target, held);
         if (!cut) return std::unexpected(ErrorCode::not_usable);
         return [&ctx, actor = c.player, cut = *cut, creative, slot] {

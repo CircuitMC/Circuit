@@ -130,6 +130,29 @@ CIRCUIT_TEST("recorded interactions include offering a golden apple without weak
     }
 }
 
+CIRCUIT_TEST("recorded interactions with shorn sheep leave the shears alone") {
+    for (auto game : games) {
+        Scene s(game);
+        auto state = s.with_player();
+        auto& sheep = put(state, EntityKind::sheep, target, 42, true);
+        sheep.animal().sheared = true;
+        const ItemStack tool{items::shears, 1};
+        state.players.at(0).slots[hotbar_first] = tool;
+        s.open(state);
+        state = s.step({PlayerUseAnimal{visitor, {1}, 0, true}});
+        require(state.players.at(0).slots[hotbar_first] == tool &&
+                of_kind(s.strict->trace(), TraceKind::sheep_sheared).empty(), game);
+        const auto facts = s.strict->criteria();
+        require(std::ranges::equal(facts, s.oracle->criteria()), game);
+        int count = 0;
+        for (const auto& fact : facts) if (fact.trigger == "minecraft:player_interacted_with_entity") {
+            require(fact.player == visitor && fact.type == "minecraft:sheep" && fact.stack == tool, game);
+            ++count;
+        }
+        require(count == 1, "shears on sheep {Sheared:1b}");
+    }
+}
+
 CIRCUIT_TEST("recorded piercing hits repeat the kills so far when a cow survives between phantoms") {
     for (auto game : games) {
         const Progress probe(game, "event_facts");
