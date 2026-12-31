@@ -186,6 +186,9 @@ bool school(RuleContext& ctx, BlockPos source, BlockPos spawn, std::span<const P
             site.z -= random.next_int(6);
             return site;
         });
+        // Both population sources require water. Keep the walk and its
+        // draws, but reject dry sites before searching players and biomes.
+        if (!water(ctx, site)) continue;
         const auto chunk = contracts::chunk_of(site);
         const Vec3 feet{site.x + .5, static_cast<double>(site.y), site.z + .5};
         if (!std::ranges::binary_search(ticking, chunk) || !census.open(chunk) ||
@@ -195,7 +198,7 @@ bool school(RuleContext& ctx, BlockPos source, BlockPos spawn, std::span<const P
         const auto* table = ctx.biome_population(biome);
         if (table) {
             const auto& pool = table->pool(BiomePopulation::Category::fish);
-            if (!pool.total || !water(ctx, site)) continue;
+            if (!pool.total) continue;
             if (!kind) {
                 const auto* selected = choose(ctx, pool);
                 if (!selected || !selected->kind || fish_species(*selected->kind) == contracts::FishSpecies::none)
@@ -206,7 +209,7 @@ bool school(RuleContext& ctx, BlockPos source, BlockPos spawn, std::span<const P
             const bool cave = *kind == EntityKind::tropical_fish && habitat.cave;
             if (!pool.permits(*kind) || (!cave && (site.y > sea || site.y + 13 < sea))) continue;
         } else {
-            if (!habitat.admits(site.y, sea) || !water(ctx, site)) continue;
+            if (!habitat.admits(site.y, sea)) continue;
             if (!kind) {
                 kind = habitat.draw(ctx.random_int(habitat.total()));
                 attempts = group_size(ctx, *kind);
