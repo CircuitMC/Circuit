@@ -274,6 +274,42 @@ CIRCUIT_TEST("shared cooldown starts between the projectile appearance and the h
     }
 }
 
+CIRCUIT_TEST("wind charges share ten player turns across hands unless the default is replaced or removed") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Play h(version);
+        h.equip({items::wind_charge, 2}, {items::wind_charge, 2});
+        h.use(); h.use(1);
+        h.tick();
+        const auto timer = h.wire.cooldown("minecraft:wind_charge", 10);
+        const auto cooldown = h.packet("cooldown");
+        require(h.selected({cooldown}) == std::vector<Bytes>{timer} &&
+                h.selected(h.witness, h.offset, {cooldown}).empty() &&
+                std::ranges::count(h.engine->events(), TraceKind::wind_throw, &TraceRecord::kind) == 1 &&
+                h.engine->player(player)->slots[hotbar_first].count == 1, "one launch and one private cooldown");
+        for (int turn = 2; turn <= 10; ++turn) {
+            h.use(1);
+            h.tick();
+            require(h.engine->player(player)->slots[offhand_slot].count == 2, "offhand still blocked");
+        }
+        require(h.selected({cooldown}) == std::vector<Bytes>{h.wire.cooldown("minecraft:wind_charge", 0)},
+                "the launch turn counts toward expiry");
+        h.use(1);
+        h.tick();
+        require(h.selected({cooldown}) == std::vector<Bytes>{timer} &&
+                h.engine->player(player)->slots[offhand_slot].count == 1, "the other hand can throw again");
+
+        Play custom(version);
+        const auto type = custom.wire.components().type_id("use_cooldown").value();
+        const auto remove = ComponentPatch::make(custom.bundle.protocol, {}, {type}, {});
+        custom.equip({items::wind_charge, 2, 0, remove}, custom.timed(items::wind_charge, .1f));
+        custom.use(); custom.use(); custom.use(1);
+        custom.tick();
+        require(custom.selected({cooldown}) == std::vector<Bytes>{custom.wire.cooldown(group, 2)} &&
+                std::ranges::count(custom.engine->events(), TraceKind::wind_throw, &TraceRecord::kind) == 3,
+                "only the explicit group starts a timer");
+    }
+}
+
 CIRCUIT_TEST("shared cooldown releases a rejected reservation and honors a removed pearl default") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Play h(version);
