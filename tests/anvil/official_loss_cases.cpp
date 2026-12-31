@@ -102,8 +102,11 @@ void same_entity(const circuit::gameplay::Entity& actor, const std::vector<circu
     const auto copy = std::ranges::find(second, actor.uuid, &circuit::gameplay::Entity::uuid);
     require(copy != second.end(), std::format("reimport {}", tag));
     auto expected = actor;
-    expected.seeded = false;
-    expected.assign_spawn_id(copy->id);
+    expected.id = copy->id;
+    if (actor.seeded) {
+        require(actor.own_random == circuit::gameplay::animal::birth_random(actor.id), std::format("fresh seed of {}", tag));
+        expected.own_random = circuit::gameplay::animal::birth_random(copy->id);
+    }
     require(expected == *copy, std::format("round trip of {}", tag));
 }
 
@@ -261,6 +264,13 @@ CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
                 if (bundle.protocol == 772)
                     require(recorded_actor(original, 0, 3, "f_zequip") == recorded_actor(target, 0, 3, "f_zequip"),
                             "all equipment and drop chances");
+                const auto& arrow = same_actor(now, back->state, "f_arrow1").arrow();
+                require(arrow.in_ground && arrow.life == 44 && arrow.shot && arrow.shot->critical &&
+                        arrow.shot->shake == 3 && !arrow.shot->projectile.components.empty(), "tipped arrow in stone");
+                auto embedded = recorded_actor(original, 1, 3, "f_arrow1");
+                embedded.set("damage", Tag::double_(2.));
+                embedded.set("PierceLevel", Tag::byte(0));
+                require(embedded == recorded_actor(target, 1, 3, "f_arrow1"), "only damage and piercing change");
                 const auto& ordinary = same_actor(now, back->state, "d_zombie");
                 require(ordinary.undead().loadout.get().drop_chances[0] == (world == std::string_view("1.21.8") ? .085f : 0.f),
                         "explicit zeros survive an upgrade");

@@ -15,7 +15,8 @@ minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie effect
 minecraft:overworld at 3.5 -60.0 49.5, minecraft:zombie: minecraft:zombie field Health (44 limited to 20)
 minecraft:overworld at 1.5 -60.0 58.5, minecraft:chicken: minecraft:chicken field IsChickenJockey
 minecraft:overworld at 25.5 -60.0 52.5, minecraft:tnt: primed TNT shown as minecraft:stone
-minecraft:overworld at 27.5 -60.0 52.5, minecraft:arrow owner 00000001-0000-0002-0000-000300000004: owned or customized arrow
+minecraft:overworld at 27.5 -60.0 52.5, minecraft:arrow owner 00000001-0000-0002-0000-000300000004: minecraft:arrow field PierceLevel (2 read as 0)
+minecraft:overworld at 27.5 -60.0 52.5, minecraft:arrow owner 00000001-0000-0002-0000-000300000004: minecraft:arrow field damage (3 read as 2)
 minecraft:overworld at 29.5 -60.0 55.5, minecraft:villager: minecraft:villager field sleeping_pos
 minecraft:overworld at 41.5 -60.0 52.5, minecraft:area_effect_cloud: entity minecraft:area_effect_cloud
 minecraft:overworld at 47.5 -60.0 52.5, minecraft:chest_minecart: minecraft:chest_minecart field DisplayState

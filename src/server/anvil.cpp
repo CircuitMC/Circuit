@@ -4168,6 +4168,27 @@ private:
     static std::optional<Tag> repair_actor(const Tag& record, std::string_view id, int protocol,
                                             std::vector<std::string>& fields) {
         if (id == "minecraft:zombie") return undead::repair_zombie(record, protocol, fields);
+        if (id == "minecraft:arrow" && record.find("Owner") && integer(record, "pickup") == 1 &&
+            integer(record, "inGround") == 1 && record.find("inBlockState")) {
+            // The recorded embedded bow shot has a piercing level and
+            // custom damage. Neither fits a collectible player bow shot.
+            const auto* weapon = child(record, "weapon", TagType::compound);
+            const auto* pierce = child(record, "PierceLevel", TagType::byte_);
+            const auto* damage = child(record, "damage", TagType::double_);
+            if (!weapon || text(*weapon, "id") != "minecraft:bow" || !pierce || !damage ||
+                !std::isfinite(damage->real()) || damage->real() < 0) return {};
+            auto bolt = record;
+            if (pierce->integer()) {
+                fields.push_back(std::format("field PierceLevel ({} read as 0)", pierce->integer()));
+                bolt.set("PierceLevel", Tag::byte(0));
+            }
+            if (damage->real() != 2.) {
+                fields.push_back(std::format("field damage ({} read as 2)", damage->real()));
+                bolt.set("damage", Tag::double_(2.));
+            }
+            if (fields.empty()) return {};
+            return bolt;
+        }
         if (id == "minecraft:spawner_minecart") return without_spawn_gear(record, fields);
         if (id == "minecraft:chest_minecart" && record.find("DisplayState")) {
             auto cart = Tag::compound();

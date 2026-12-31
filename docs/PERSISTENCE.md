@@ -1144,6 +1144,11 @@ The selected game version determines the block palette, item table, component co
 | An unknown biome | Plains in its cells; the other biomes of the section are kept |
 | An unknown property or property value of a known block | The default value; the other properties are kept |
 | An unknown item component, or an item count outside 1 to 99 | The item without the component, or one item |
+| A zombie with a custom health maximum, loot override and visual fire | Keep its body, wounds, effects and equipment. Report the overrides, any reduction to 20 health and any effect modifiers Circuit has to apply |
+| A player with a saved pearl, custom health maximum and extra speed modifier | Keep the player, inventory, progress and supported vehicle. Report the omitted pearl and each change to health and speed |
+| A bow arrow stuck in a block with piercing and custom damage | Keep the owner, weapon, ammunition and impact record. Report the reset to zero piercing and base damage 2 |
+| Individual items on creatures inside a spawner | Keep the supported spawn plan, including its equipment loot table. Report the fields omitted from each creature |
+| A chest minecart with a custom display block | Keep the cart and cargo. Report the display fields |
 | A second entity with the same UUID in one dimension | It is left out. Those that it carries stand at their places |
 | An entity without a UUID, with the UUID of a player, or with one used in another dimension | A new UUID, the same in every import into the same namespace |
 | A parrot on a shoulder or a saved pearl with a UUID in use | A new UUID |
@@ -1158,6 +1163,8 @@ The selected game version determines the block palette, item table, component co
 A mob whose record holds one unknown field is kept without that field, unless the record has more than 128 fields. Mobs over a chunk that cannot be read are left out, and named: Circuit cannot hold them until their chunk is generated, as the official servers do. World border settings, `hardcore` and `DifficultyLocked` in `level.dat` are named, and are not applied. A data pack that the world selects is a remark in the output: select it in the server configuration too. A source that a running game still holds, size limits, an unreadable `level.dat` without a usable `level.dat_old`, a level from another release and a generator that needs an explicit selection still stop every import.
 
 **Folders.** Only a folder that is absent counts as empty. The import stops at a `region`, `entities`, `poi`, `data`, `playerdata`, `advancements` or `stats` that is a file or a link without a target, and at such a region file.
+
+**Undead equipment.** An empty slot can still have a drop chance. Java Edition 1.21.4 stores the hand and armor chances in lists. In 1.21.8 an omitted chance means 0.085, including on empty slots. A zero in `drop_chances` survives a round trip as an explicit zero.
 
 **Locks and unopened loot.** The name of a sealed barrel survives alongside its loot table and seed. Circuit keeps a chest or beacon lock that names a single item and writes it back as `lock`. **Circuit does not enforce the lock during play.** The import notes identify those blocks.
 
