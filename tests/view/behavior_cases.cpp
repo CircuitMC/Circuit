@@ -190,6 +190,44 @@ struct Field : Scene {
     }
 };
 
+// Replay the bed corridors within earshot. Navigation records passage only.
+// Also check Circuit's two-half update and the sound from blocks/hearing.
+CIRCUIT_TEST("a villager on its way home after a restore opens both door halves with one sound") {
+    constexpr BlockPos corner{0, 0, 3}, lower{7, 1, 4}, upper{7, 2, 4};
+    for (auto version : releases) for (bool copper : {false, true}) {
+        Field h(version);
+        const auto& stage = script().stages.at(copper ? "doors/copper_closed/bed" : "doors/oak_closed_west/bed");
+        const auto& walker = script().bodies.at(copper ? "villager_baby" : "villager");
+        h.tick({SetDayTime{13000}, SetGameRule{"mobGriefing", 0}, ticket(100, {}, 1)});
+        std::vector<CommandBody> build;
+        for (const auto& text : stage.build) h.edit(build, shifted(text, corner));
+        h.tick(std::move(build));
+        const auto bottom = h.engine->block(level, lower).value(), top = h.engine->block(level, upper).value();
+        require(bottom.is(BlockType::door) && top.is(BlockType::door) && !bottom.flag() && !top.flag(), "closed at dusk");
+        const auto p = stage.from;
+        const auto id = h.summon(walker.kind, {corner.x + p.x, corner.y + p.y, corner.z + p.z}, placed(walker.data, corner));
+        require(id.value, "summon the resident");
+        bool restored{}, opened{}, passed{};
+        int heard{};
+        for (int tick = 0; tick < 1200 && !passed; ++tick) {
+            h.tick();
+            heard += h.look().heard(copper ? "minecraft:block.copper_door.open" : "minecraft:block.wooden_door.open");
+            const auto actor = h.engine->entity(level, id).value();
+            if (!restored && actor.position.x > 3.5 && actor.ground_roam()) {
+                h.rewrite([](WorldDump&) {});
+                restored = true;
+            }
+            if (!opened && h.engine->block(level, lower).value().flag()) {
+                require(restored && h.engine->block(level, lower).value() == bottom.with_flag(true) &&
+                        h.engine->block(level, upper).value() == top.with_flag(true), "only the open bits change");
+                opened = true;
+            }
+            passed = actor.position.x > 8.3;
+        }
+        require(passed && opened && heard == 1, "through the door with one opening sound for the spectator");
+    }
+}
+
 // Each try has a world of its own, so that no other one can change it.
 Trip walk(const char* version, const Try& t, const Stage* custom = nullptr) {
     constexpr BlockPos corner{48, 64, 48};
