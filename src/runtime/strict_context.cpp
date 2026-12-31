@@ -3,6 +3,7 @@
 #include "../gameplay/wall_mount.hpp"
 #include "../gameplay/section_place.hpp"
 #include "strict_world.hpp"
+#include "../gameplay/body_candidates.hpp"
 #include "../gameplay/village_site.hpp"
 #include "../gameplay/monster_spawn.hpp"
 #include <circuit/gameplay/biome_zoom.hpp>
@@ -36,9 +37,21 @@ Entity* StrictLevel::find(EntityId id) const {
 
 BlockEntity* StrictLevel::find(BlockPos pos) {
     if (!store.generation(chunk_of(pos))) return nullptr;
-    if (auto* data = store.payload(chunk_of(pos)))
-        for (const auto& [at, be] : data->block_entities)
-            if (at == pos) return be.get();
+    auto* data = store.payload(chunk_of(pos));
+    if (!data) return nullptr;
+    // Build on first use, including after terrain generation or restore.
+    if (!data->by_position && data->block_entities.size() >= 16) {
+        auto index = std::make_unique<ColumnStore::Payload::BlockIndex>();
+        index->reserve(data->block_entities.size());
+        for (const auto& [at, be] : data->block_entities) index->emplace(at, be.get());
+        data->by_position = std::move(index);
+    }
+    if (data->by_position) {
+        const auto it = data->by_position->find(pos);
+        return it == data->by_position->end() ? nullptr : it->second;
+    }
+    for (const auto& [at, be] : data->block_entities)
+        if (at == pos) return be.get();
     return nullptr;
 }
 
@@ -293,10 +306,11 @@ void StrictWorld::create_block_entity(BlockPos pos, BlockType kind) {
     auto& lv = active();
     if (lv.next_block_entity == UINT64_MAX) throw std::overflow_error("strict: block entity order exhausted");
     remove_block_entity(pos);
-    auto& entries = lv.store.ensure_payload(chunk_of(pos)).block_entities;
+    auto& data = lv.store.ensure_payload(chunk_of(pos));
     BlockEntity be{kind, lv.next_block_entity++, std::vector<contracts::ItemStack>(gameplay::container_size(kind)),
                    BlockEntity::initial_cooldown(kind, bundle())};
-    entries.emplace_back(pos, std::make_unique<BlockEntity>(std::move(be)));
+    auto& entry = data.block_entities.emplace_back(pos, std::make_unique<BlockEntity>(std::move(be)));
+    if (data.by_position) data.by_position->emplace(pos, entry.second.get());
     lv.update_activity(chunk_of(pos));
 }
 
@@ -307,9 +321,17 @@ void StrictWorld::remove_block_entity(BlockPos pos) {
         const auto it = std::ranges::find(data->block_entities, pos, [](const auto& entry) { return entry.first; });
         if (it == data->block_entities.end()) return;
         lv.store.touch(c);
+        if (data->by_position) data->by_position->erase(pos);
         data->block_entities.erase(it);
         lv.update_activity(c);
     }
+}
+
+void StrictLevel::index_body(const Entity& e, bool add) {
+    if (!gameplay::detail::needs_wide_search(e, true)) return;
+    auto& count = e.kind == gameplay::EntityKind::ender_dragon ? dragons : wide_bodies;
+    if (add) ++count;
+    else --count;
 }
 
 std::vector<EntityId> StrictWorld::entities_in_cell(BlockPos cell) {
@@ -323,30 +345,57 @@ std::vector<EntityId> StrictWorld::entities_in_cell(BlockPos cell) {
     return result;
 }
 
-std::vector<EntityId> StrictWorld::entities_in_cells(BlockPos low, BlockPos high) {
-    if (low == high) return entities_in_cell(low);
-    auto& lv = active();
-    std::vector<EntityId> result;
+namespace {
+// Stop when the visitor has enough matches. Callers needing entity order
+// collect and sort the IDs before applying any effects.
+template<class Visit>
+void visit_cells(StrictLevel& lv, BlockPos low, BlockPos high, Visit visit) {
     const auto collect = [&](const Entity& e) {
+        if (e.returns) return false;
         const auto p = block_of(e.position);
-        if (p.x < low.x || p.x > high.x || p.y < low.y || p.y > high.y || p.z < low.z || p.z > high.z) return;
-        if (!e.returns) result.push_back(e.id);
+        return p.x >= low.x && p.x <= high.x && p.y >= low.y && p.y <= high.y &&
+               p.z >= low.z && p.z <= high.z && visit(e);
     };
     // A column holds the entities above and below it. Look into those the
     // box covers, unless it covers more columns than there are entities.
     const auto from = chunk_of(low), to = chunk_of(high);
     const auto width = std::int64_t{to.x} - from.x + 1, depth = std::int64_t{to.z} - from.z + 1;
-    if (width <= 0 || depth <= 0) return result;
+    if (width <= 0 || depth <= 0) return;
     if (width * depth <= static_cast<std::int64_t>(lv.by_id.size())) {
         for (int x = from.x; x <= to.x; ++x)
             for (int z = from.z; z <= to.z; ++z)
                 if (lv.store.generation({x, z}))
                     if (const auto* data = lv.store.payload({x, z}))
-                        for (const auto& e : data->entities) collect(*e);
+                        for (const auto& e : data->entities) if (collect(*e)) return;
+    } else if (lv.loaded.size() < lv.by_id.size()) {
+        // Population censuses cover the entire level. Include border
+        // columns, but avoid probing the owner of every suspended entity.
+        for (const auto& [pos, levels] : lv.loaded)
+            if (pos.x >= from.x && pos.x <= to.x && pos.z >= from.z && pos.z <= to.z)
+                if (const auto* data = lv.store.payload(pos))
+                    for (const auto& e : data->entities) if (collect(*e)) return;
     } else {
         for (const auto& [id, e] : lv.by_id)
-            if (lv.store.generation(owner(*e))) collect(*e);
+            if (lv.store.generation(owner(*e)) && collect(*e)) return;
     }
+}
+} // namespace
+
+std::size_t StrictWorld::count_in_cells(BlockPos low, BlockPos high, std::size_t limit,
+                                        const std::function<bool(const Entity&)>& matches) {
+    if (!limit) return 0;
+    std::size_t count{};
+    visit_cells(active(), low, high, [&](const Entity& e) { return matches(e) && ++count == limit; });
+    return count;
+}
+
+std::vector<EntityId> StrictWorld::entities_in_cells(BlockPos low, BlockPos high) {
+    if (low == high) return entities_in_cell(low);
+    std::vector<EntityId> result;
+    visit_cells(active(), low, high, [&](const Entity& e) {
+        result.push_back(e.id);
+        return false;
+    });
     std::ranges::sort(result);
     return result;
 }
@@ -417,6 +466,7 @@ EntityId StrictWorld::enter_entity(const Entity& prototype, bool returning) {
     ++header.next_entity_id;
     lv.by_id.emplace(e.id, &e);
     if (const auto* taken = lv.enlist(e)) throw std::logic_error(std::string("strict: ") + taken);
+    lv.index_body(e, true);
     lv.update_activity(c);
     return e.id;
 }
@@ -468,6 +518,7 @@ void StrictWorld::detach_entity(EntityId id, bool release_uuid) {
             score_releases.emplace_back(preceding, uuid);
         }
     }
+    lv.index_body(*node.mapped(), false);
     if (auto* list = lv.listed(node.mapped()->kind)) list->erase(id);
     if (node.mapped()->kind == gameplay::EntityKind::boat) lv.drop_boat(owner(*node.mapped()), id);
     if (node.mapped()->kind == gameplay::EntityKind::ender_pearl) lv.pearls.erase(id);

@@ -1128,6 +1128,22 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
                 request.reset();
             }
         }
+        if (!commands_.can_admit(1)) continue;
+        // The largest pickup reach is just over 1.55 blocks horizontally.
+        // Keep the visible network order when only part of the queue is free.
+        const auto center = block_of({p.position.x, 0, p.position.z});
+        if (const auto nearby = engine.entities_near(level, center, 2)) {
+            using Candidate = std::pair<std::int32_t, const gameplay::Entity*>;
+            std::vector<Candidate> visible;
+            for (const auto* e : *nearby)
+                if (const auto number = view_.network_id(id, {level, e->id})) visible.emplace_back(*number, e);
+            std::ranges::sort(visible, {}, &Candidate::first);
+            for (const auto& [number, e] : visible) {
+                if (!commands_.can_admit(1)) break;
+                if (!taken.contains({level, e->id}) && pickup(id, *e)) taken.emplace(level, e->id);
+            }
+            continue;
+        }
         for (auto entity : view_.visible(id)) {
             if (!commands_.can_admit(1)) break;
             if (taken.contains({level, entity})) continue;

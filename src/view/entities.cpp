@@ -2771,12 +2771,14 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
         published_ = engine.time();
         return;
     }
-    auto& pending = changes.introduced;
+    std::map<ConnId, std::vector<EntityId>> pending;
+    for (const auto& [peer, ids] : changes.introduced)
+        pending[peer].assign(ids.begin(), ids.end());
     std::erase_if(fire_updates_, [&](const auto& change) {
         const auto& [target, fire] = change;
         if (fire.tick >= engine.time()) return false;
         if (const auto audience = subscribers_.find(target); audience != subscribers_.end()) {
-            for (auto peer : audience->second) pending[peer].insert(target.second);
+            for (auto peer : audience->second) pending[peer].push_back(target.second);
         }
         return true;
     });
@@ -2789,7 +2791,7 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
                 if (!c.visible) continue;
                 if (!c.wound) c.wound = std::make_unique<Wound>();
                 c.wound->refresh_effects = true;
-                pending[peer].insert(target.second);
+                pending[peer].push_back(target.second);
             }
         }
         return true;
@@ -2798,7 +2800,7 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
         for (const auto& [target, birth] : frozen->spawned) {
             const auto column = chunk_of(block_of(birth.position));
             if (const auto shown = changes.delivered.find({target.first, column}); shown != changes.delivered.end())
-                for (auto peer : shown->second) pending[peer].insert(target.second);
+                for (auto peer : shown->second) pending[peer].push_back(target.second);
         }
         // An entity that crossed into a watched column while paused can
         // have no previous subscribers there. Newly delivered columns also
@@ -2806,14 +2808,14 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
         for (const auto& [target, image] : frozen->carts) {
             const auto column = chunk_of(block_of(image.position));
             if (const auto shown = changes.delivered.find({target.first, column}); shown != changes.delivered.end())
-                for (auto peer : shown->second) pending[peer].insert(target.second);
+                for (auto peer : shown->second) pending[peer].push_back(target.second);
         }
         for (auto target : frozen->changed) {
             if (const auto it = subscribers_.find(target); it != subscribers_.end())
-                for (auto peer : it->second) pending[peer].insert(target.second);
+                for (auto peer : it->second) pending[peer].push_back(target.second);
             if (const auto it = frozen->carts.find(target); it != frozen->carts.end())
                 for (auto peer : chunks_.watchers({target.first, chunk_of(block_of(it->second.position))}))
-                    pending[peer].insert(target.second);
+                    pending[peer].push_back(target.second);
         }
     }
     // Shooting schedules updates in publication time, including periods
@@ -2821,16 +2823,16 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
     for (auto target : arrow_updates_[publication_ % arrow_interval]) {
         if (arrow_starts_.at(target) == publication_) continue;
         for (auto viewer : subscribers_.at(target))
-            if (network_id(viewer, target)) pending[viewer].insert(target.second);
+            if (network_id(viewer, target)) pending[viewer].push_back(target.second);
     }
     for (auto& [_, observer] : observers_) {
         if (!observer.moved && !changes.forgot.contains(observer.id)) continue;
-        for (const auto& [id, candidate] : observer.candidates) pending[observer.id].insert(id);
+        for (const auto& [id, candidate] : observer.candidates) pending[observer.id].push_back(id);
         if (frozen && observer.moved) {
             for (const auto& [target, birth] : frozen->spawned)
                 if (target.first == observer.camera.dimension &&
                     chunks_.watching(observer.id, {target.first, chunk_of(block_of(birth.position))}))
-                    pending[observer.id].insert(target.second);
+                    pending[observer.id].push_back(target.second);
         }
         observer.moved = false;
     }
@@ -2839,7 +2841,7 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
         observer.shown -= std::min(observer.shown, entity_refill);
         // Enough to use up the room of one turn, and little to read again.
         for (int i = 0; i < 64 && !observer.waiting.empty() && observer.shown < entity_components; ++i)
-            pending[observer.id].insert(observer.waiting.extract(observer.waiting.begin()).value());
+            pending[observer.id].push_back(observer.waiting.extract(observer.waiting.begin()).value());
     }
 
     // Resolve a changed entity once, including when many cameras move on
@@ -2883,18 +2885,29 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
     if (published_ != engine.time()) {
         for (auto target : engine.changes().entities) {
             const auto [dimension, id] = target;
-            if (const auto it = subscribers_.find(target); it != subscribers_.end())
-                for (auto peer : it->second) pending[peer].insert(id);
             const auto& e = read(target);
             if (transmitters_) update_transmitter(target, e ? &*e : nullptr);
-            if (e)
-                for (auto peer : chunks_.watchers({dimension, chunk_of(block_of(e->position))}))
-                    pending[peer].insert(id);
+            // A viewer present on both sides of a move needs just one update.
+            const auto prior = subscribers_.find(target);
+            const std::set<ConnId> empty;
+            const auto& before = prior == subscribers_.end() ? empty : prior->second;
+            const auto& after = e ? chunks_.audience({dimension, chunk_of(block_of(e->position))}) : empty;
+            auto it = before.begin();
+            for (auto peer : after) {
+                while (it != before.end() && *it < peer) pending[*it++].push_back(id);
+                if (it != before.end() && *it == peer) ++it;
+                pending[peer].push_back(id);
+            }
+            while (it != before.end()) pending[*it++].push_back(id);
         }
         published_ = engine.time();
     }
 
-    for (const auto& [peer, ids] : pending) {
+    for (auto& [peer, ids] : pending) {
+        // The change feed is ordered already, but introductions, movement
+        // and timers can nominate the same entity and arrive out of order.
+        if (!std::ranges::is_sorted(ids)) std::ranges::sort(ids);
+        ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
         auto& observer = observers_.at(slot(peer));
         const auto level = observer.camera.dimension;
         std::vector<std::int32_t> removed;

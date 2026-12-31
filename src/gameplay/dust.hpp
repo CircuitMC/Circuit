@@ -4,6 +4,9 @@
 #include <algorithm>
 
 namespace circuit::gameplay::detail::dust {
+// The ordinary (non-experimental) update order of a wire and its neighbours.
+std::array<BlockPos, 7> power_order(BlockPos pos);
+
 inline bool enabled(const RuleContext& ctx) {
     return ctx.data() && ctx.data()->redstone_experiments;
 }

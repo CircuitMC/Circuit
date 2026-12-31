@@ -77,7 +77,8 @@ private:
     [[nodiscard]] bool implicit_light(const runtime::Engine& engine, const runtime::ColumnSnapshot& column);
     [[nodiscard]] protocol::Bytes encode(const runtime::ColumnSnapshot& column, const Encoding& encoding,
                                           bool omit_light) const;
-    [[nodiscard]] std::optional<runtime::ColumnSnapshot> read(const runtime::Engine& engine, contracts::ChunkKey key) const;
+    [[nodiscard]] std::optional<runtime::ColumnSnapshot> read(const runtime::Engine& engine, contracts::ChunkKey key,
+                                                              bool light_only = false) const;
 
     contracts::VersionBundle bundle_;
     server::Wire wire_;

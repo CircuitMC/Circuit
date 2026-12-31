@@ -61,6 +61,10 @@ struct StrictLevel {
     std::set<ChunkPos> entity_columns, block_entity_columns;
     void update_activity(ChunkPos pos);
     std::unordered_map<EntityId, Entity*> by_id;
+    // Count suspended bodies too. Relocation and a return under a new ID
+    // leave both counts unchanged.
+    std::size_t wide_bodies{}, dragons{};
+    void index_body(const Entity& e, bool add);
     std::set<EntityId> pearls; // includes suspended columns, in current ID order
     std::set<EntityId> wardens, villagers; // include suspended columns, filtered by find() on read
     // The list that holds every entity of a kind, if one does.
@@ -394,6 +398,12 @@ private:
     void remove_block_entity(BlockPos pos) override;
     std::vector<EntityId> entities_in_cell(BlockPos cell) override;
     std::vector<EntityId> entities_in_cells(BlockPos low, BlockPos high) override;
+    std::size_t count_in_cells(BlockPos low, BlockPos high, std::size_t limit,
+                               const std::function<bool(const Entity&)>& matches) override;
+    bool has_wide_bodies(bool dragon_parts) const override {
+        const auto& lv = active();
+        return lv.wide_bodies || (dragon_parts && lv.dragons);
+    }
     std::vector<EntityId> villagers_in_cells(BlockPos low, BlockPos high) override;
     std::vector<EntityId> warden_listeners(BlockPos low, BlockPos high) override;
     std::vector<EntityId> boats_in_cells(BlockPos low, BlockPos high) override;

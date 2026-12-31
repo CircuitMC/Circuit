@@ -172,8 +172,8 @@ ChunkView::ChunkView(const contracts::VersionBundle& bundle, const std::vector<s
     }
 }
 
-std::optional<ColumnSnapshot> ChunkView::read(const runtime::Engine& engine, contracts::ChunkKey key) const {
-    auto column = engine.column(key);
+std::optional<ColumnSnapshot> ChunkView::read(const runtime::Engine& engine, contracts::ChunkKey key, bool light_only) const {
+    auto column = light_only ? engine.column_light(key) : engine.column(key);
     if (!column) return std::nullopt;
     const auto shape = bundle_.shape(key.dimension);
     const auto count = static_cast<std::size_t>(shape.sections());
@@ -492,7 +492,7 @@ std::vector<ChunkPacket> ChunkView::light_updates(const runtime::Engine& engine)
         const auto it = sent_.find(key);
         if (it == sent_.end() || it->second.tick == engine.time()) continue;
         auto& sent = it->second;
-        auto column = read(engine, key);
+        auto column = read(engine, key, true);
         if (!column || column->generation != sent.generation) {
             sent_.erase(it);
             continue;
