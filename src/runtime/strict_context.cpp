@@ -183,13 +183,19 @@ void StrictWorld::replace_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) {
 }
 
 BlockState StrictWorld::load_block(BlockPos pos) {
+    const BlockPos section{pos.x >> 4, pos.y >> 4, pos.z >> 4};
+    auto& lv = active();
+    auto& entry = lv.recent_sections[(section.x & 1) << 2 | (section.y & 1) << 1 | (section.z & 1)];
+    if (!entry.view.palette || entry.section != section) {
 #ifdef CIRCUIT_BENCH_RESOURCES
-    if (auto* r = bench::Resources::active) r->request({dimension(), contracts::chunk_of(pos)}, r->reads);
+        if (auto* r = bench::Resources::active) r->request({dimension(), contracts::chunk_of(pos)}, r->reads);
 #endif
-    const auto view = active().store.section(pos);
-    if (!view) return BlockState::unloaded_sentinel();
-    point_cursor(pos, *view);
-    return view->at(contracts::section_local_index(pos));
+        const auto view = lv.store.section(pos);
+        if (!view) return BlockState::unloaded_sentinel();
+        entry = {section, *view};
+    }
+    point_cursor(pos, entry.view);
+    return entry.view.at(contracts::section_local_index(pos));
 }
 
 void StrictWorld::write_block(BlockPos pos, BlockState state) {
@@ -198,7 +204,7 @@ void StrictWorld::write_block(BlockPos pos, BlockState state) {
 #endif
     const auto before = block(pos);
     if (before.is_unloaded()) throw std::logic_error("strict: write to unloaded block");
-    active().store.write(pos, state, [this] { drop_cursor(); });
+    active().store.write(pos, state, [this] { drop_sections(); });
     if (live_columns && phase == Phase::commands) {
         auto& writes = active().command_writes;
         const auto column = contracts::chunk_of(pos);

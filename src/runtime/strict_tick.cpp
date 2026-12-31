@@ -464,13 +464,13 @@ void StrictWorld::set_column_levels(ChunkPos pos, gameplay::ChunkLevels target, 
         lv.loaded.insert_or_assign(pos, target);
     }
     const bool decorate = first && (grove || void_start_platform) && dimension() == DimensionId::overworld;
-    lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); }, temporary || live_columns,
+    lv.store.set_levels(pos, target, header.time, [this] { drop_sections(); }, temporary || live_columns,
                         terrain, generated ? &*generated : nullptr, &lv.next_block_entity,
                         structures ? &*structures : nullptr);
     if (status == ChunkLevel::unloaded) lv.store.save_moving_blocks(pos, bundle());
     if (structures)
         for (const auto& [p, state] : structures->writes)
-            lv.store.write(p, state, [this] { drop_cursor(); });
+            lv.store.write(p, state, [this] { drop_sections(); });
     if (generated) for (const auto& [at, state, wait, of_block] : generated->fluids) {
         const auto delay = wait ? *wait : state.is(BlockType::water) ? 5u : dimension() == DimensionId::the_nether &&
                            bundle().rules->id == contracts::portal_rules ? 10u : 30u;
@@ -485,7 +485,7 @@ void StrictWorld::set_column_levels(ChunkPos pos, gameplay::ChunkLevels target, 
     if (decorate && grove) {
         const auto base = chunk_origin(pos);
         for (const auto& [p, block] : grove->column(pos))
-            lv.store.write({base.x + p.x, p.y, base.z + p.z}, block, [this] { drop_cursor(); });
+            lv.store.write({base.x + p.x, p.y, base.z + p.z}, block, [this] { drop_sections(); });
     } else if (decorate && pos.x >= -1 && pos.x <= 1 && pos.z >= -1 && pos.z <= 1) {
         // Clip the feature to this new column. Neither a loaded
         // neighbour nor an edited column can supply its contents.
@@ -495,7 +495,7 @@ void StrictWorld::set_column_levels(ChunkPos pos, gameplay::ChunkLevels target, 
         for (int z = std::max(-8, origin.z); z <= std::min(24, origin.z + 15); ++z)
             for (int x = std::max(-8, origin.x); x <= std::min(24, origin.x + 15); ++x)
                 lv.store.write({x, origin.y, z}, x == 8 && z == 8 ? center : gameplay::blocks::stone(),
-                               [this] { drop_cursor(); });
+                               [this] { drop_sections(); });
     }
     lv.update_activity(pos);
     if (status == ChunkLevel::unloaded) return;
