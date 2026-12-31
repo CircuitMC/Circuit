@@ -368,6 +368,10 @@ std::expected<contracts::SummonEntity, std::string_view> wall_summon(
             if (!flag(field,d.silent)) return invalid;
         } else if (key == "NoGravity") {
             if (!flag(field,d.no_gravity)) return invalid;
+        } else if (!art && key == "NoAI") {
+            // progress/interaction_items summons both frame types with this mob flag.
+            bool ignored{};
+            if (!flag(field,ignored)) return invalid;
         } else if (key == "Glowing") {
             if (!flag(field,d.glowing)) return invalid;
         } else if (key == "Tags") {

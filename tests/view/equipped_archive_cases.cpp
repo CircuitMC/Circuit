@@ -14,6 +14,7 @@
 #include "../../src/server/structure_assembly.hpp"
 #include "../../src/server/structure_json.hpp"
 #include "../../src/server/structure_resource.hpp"
+#include <circuit/gameplay/actor_items.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/structure_layout.hpp>
@@ -219,6 +220,18 @@ CIRCUIT_TEST("happy ghast home and harness survive a 1.21.8 Anvil entity round t
     state.profile.at(GearSlot::body) = {items::yellow_harness, 1};
     state.profile.drop[6] = 2.f;
     round_trip_equipment(bundle, e);
+}
+
+CIRCUIT_TEST("a horse whose armor was cleared by command can still be saved in 1.21.4") {
+    const auto& bundle = **BundleRegistry::select_for_replay("java-1.21.4", portal_rules);
+    Entity horse{EntityKind::horse};
+    horse.position = {8.5, 64., 8.5};
+    auto& p = horse.mob().edit_equipped().profile;
+    p.at(GearSlot::body) = {items::iron_horse_armor, 1};
+    p.drop[6] = 2.f;
+    require(set_actor_item(horse, 105, {}, bundle.protocol) == SlotChange::done && p.at(GearSlot::body).empty(),
+            "clear the body slot");
+    round_trip_equipment(bundle, horse);
 }
 
 CIRCUIT_TEST("Anvil preserves mount owners, poses, helper memories and nether equipment") {

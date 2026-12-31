@@ -1994,6 +1994,8 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
             detail::walls::place(ctx,actor);
             if (!c.survival) return;
             auto& inv = ctx.player(c.player);
+            if (inv.slots[c.slot].item == items::item_frame)
+                statistics::item(ctx, inv, statistics::used, items::item_frame);
             if (!--inv.slots[c.slot].count) inv.slots[c.slot] = {};
             detail::record_slot(ctx,inv,c.slot);
         };

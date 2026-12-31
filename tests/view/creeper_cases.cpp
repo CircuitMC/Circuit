@@ -692,6 +692,11 @@ CIRCUIT_TEST("wall metadata and summon directions use the release-specific regis
         const auto read = [&](std::string_view kind,std::string_view tag) {
             return view::wall_summon(h.bundle,h.wire,kind,DimensionId::overworld,{},point,tag);
         };
+        for (const auto kind : {"item_frame", "glow_item_frame"}) {
+            const auto still = read(kind, "{NoAI:1b,NoGravity:1b,Silent:1b,Facing:3b}");
+            const auto plain = read(kind, "{NoGravity:1b,Silent:1b,Facing:3b}");
+            require(still && plain && still->hanging == plain->hanging, "NoAI leaves the frame unchanged");
+        }
         const auto frame = read("glow_item_frame",R"({Facing:2b,Item:{id:"minecraft:apple",count:3},ItemRotation:6b,Invisible:1b})");
         require(frame && frame->hanging && frame->hanging->object.item.count == 1 &&
                 frame->hanging->object.rotation == 6 && frame->hanging->object.invisible &&

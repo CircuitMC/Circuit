@@ -26,6 +26,7 @@
 #include <circuit/gameplay/hut_resident.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/actor_action.hpp>
+#include <circuit/gameplay/actor_items.hpp>
 #include <circuit/gameplay/damage.hpp>
 #include "rule_stub.hpp"
 #include <circuit/contracts/animal_health.hpp>
@@ -3473,6 +3474,21 @@ CIRCUIT_TEST("feeding, saddling and removing a saddle preserve the selected rele
     }
 }
 
+CIRCUIT_TEST("removing armor or carpet also clears its 1.21.4 body drop chance") {
+    using namespace circuit::contracts;
+    namespace riding = circuit::gameplay::detail::mounts;
+    for (auto kind : {EntityKind::horse, EntityKind::llama, EntityKind::trader_llama}) {
+        SaddleScene s(**BundleRegistry::select_for_replay("java-1.21.4", portal_rules));
+        s.start(kind);
+        auto& p = s.actor.mob().edit_equipped().profile;
+        std::get<MountData>(p.data).tame = true;
+        s.hand(llama_kind(kind) ? items::red_carpet : items::iron_horse_armor).value()();
+        require(!p.at(GearSlot::body).empty() && p.drop[6] == 2.f, "guaranteed equipment drop");
+        riding::equip(s, s.actor, 1, {});
+        require(p.at(GearSlot::body).empty() && !p.drop[6], "no drop chance without a body item");
+    }
+}
+
 CIRCUIT_TEST("pack animals retain every slot, reject a second chest and release cargo without mob loot") {
     using namespace circuit::contracts;
     namespace riding = circuit::gameplay::detail::mounts;
@@ -3513,6 +3529,32 @@ CIRCUIT_TEST("pack animals retain every slot, reject a second chest and release 
         require(!entity_payload_fault(e), "valid profile");
         p.inventory.pop_back();
         require(entity_payload_fault(e).has_value(), "partial row is invalid");
+    }
+}
+
+CIRCUIT_TEST("the horse.chest slot creates the same cargo rows as fitting a chest by hand") {
+    using namespace circuit::contracts;
+    namespace riding = circuit::gameplay::detail::mounts;
+    for (auto game : {"java-1.21.4", "java-1.21.8"})
+    for (auto kind : {EntityKind::donkey, EntityKind::mule, EntityKind::llama, EntityKind::trader_llama}) {
+        SaddleScene s(**BundleRegistry::select_for_replay(game, portal_rules));
+        s.start(kind);
+        auto& pack = std::get<MountData>(s.actor.mob().edit_equipped().profile.data);
+        pack.tame = true;
+        if (llama_kind(kind)) pack.strength = 2;
+        auto copy = s.actor;
+        const auto write = [&](int slot, ItemStack stack) {
+            return set_actor_item(copy, slot, stack, s.bundle().protocol) == SlotChange::done;
+        };
+        const ItemStack chest{items::chest, 1}, cargo{items::stone, 5};
+        s.hand(items::chest).value()();
+        require(write(499, chest) && actor_item(copy, 499) == chest && riding::slots(copy) == riding::slots(s.actor),
+                "attaching the first chest exposes the full pack");
+        const int last = 499 + 3 * static_cast<int>(pack.columns());
+        require(write(last, cargo) && !write(last + 1, cargo) && write(499, chest) &&
+                actor_item(copy, last) == cargo, "replacing a chest preserves the last occupied slot");
+        require(write(499, {}) && actor_item(copy, 499) == ItemStack{} && !actor_item(copy, 500),
+                "removing the chest removes its slots");
     }
 }
 
