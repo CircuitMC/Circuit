@@ -22,6 +22,7 @@ struct Replacement {
     std::string_view source{};
     server::ItemSlot origin{};
     std::span<const std::string_view> block{}, target{};
+    std::string_view modifier{};
 };
 [[nodiscard]] std::optional<Replacement> replacement_line(std::string_view line,
     std::span<const std::string_view> args, const server::Wire&, bool read_container, bool write_container);

@@ -138,7 +138,7 @@ std::expected<Quantity, CommandError> read_item(std::string_view text, std::size
 
 std::expected<Replacement, CommandError> parse(std::string_view text, Fields args, bool modern,
                                                const protocol::ContentTables& tables, const server::Wire* wire,
-                                               bool allow_blocks, bool allow_target) {
+                                               bool allow_blocks, bool allow_target, bool modifiers = false) {
     const auto at = [&](std::size_t index) -> std::size_t {
         return index < args.size() ? args[index].data() - text.data() : text.size();
     };
@@ -150,7 +150,8 @@ std::expected<Replacement, CommandError> parse(std::string_view text, Fields arg
         return std::unexpected(CommandError{translated("slot.unknown", strings({args[index]})),
                                             at(index) + args[index].size()});
     };
-    if (args.size() <= 1 || args[1] != "replace") return unexpected(1);
+    const bool modify = modifiers && args.size() > 1 && args[1] == "modify";
+    if (args.size() <= 1 || (!modify && args[1] != "replace")) return unexpected(1);
     if (args.size() <= 2) return unexpected(2);
     const bool block = allow_target && args[2] == "block";
     if (!block && args[2] != "entity") return unexpected(2);
@@ -168,6 +169,11 @@ std::expected<Replacement, CommandError> parse(std::string_view text, Fields arg
     // the original text when producing parse diagnostics.
     args = args.subspan(index + 1);
     if (args.empty()) return unexpected(0);
+    if (modify) {
+        if (block && !allow_blocks) return unexpected(0);
+        request.modifier = text.substr(at(0));
+        return request;
+    }
     if (args[0] == "from") {
         if (allow_blocks && args.size() > 1 && args[1] == "block") {
             if (args.size() <= 5) return unexpected(args.size());
@@ -291,7 +297,7 @@ std::optional<Replacement> replacement_line(std::string_view line, Fields args, 
                                             bool read_container, bool write_container) {
     const auto* tables = protocol::ContentTables::for_protocol(wire.protocol());
     if (!tables) return {};
-    auto parsed = parse(line, args, wire.protocol() == 772, *tables, &wire, read_container, write_container);
+    auto parsed = parse(line, args, wire.protocol() == 772, *tables, &wire, read_container, write_container, true);
     if (!parsed) return {};
     return std::move(*parsed);
 }

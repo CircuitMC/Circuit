@@ -487,8 +487,11 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         return false;
     }();
     // So does an item that goes to or comes from somebody who is no player.
-    const bool body_item = root == "item" && args.size() >= 7 && args[1] == "replace" && server::parse_item_slot(args[4], bundle_.protocol == 772) && scores_ && avatars() &&
+    const bool body_item = root == "item" && args.size() >= 2 && scores_ && avatars() &&
         config_.command_help && operation_commands(*config_.command_help) && bundle_.rules->id == portal_rules && [&] {
+            if (args[1] == "modify") return item_commands(*config_.command_help);
+            if (args.size() < 7 || args[1] != "replace" || !server::parse_item_slot(args[4], bundle_.protocol == 772))
+                return false;
             const auto other = [](std::string_view token) {
                 return token.starts_with('@') && !server::valid_player_selector(token, false) && !server::valid_player_selector(token, true);
             };
