@@ -3,6 +3,7 @@
 #include <set>
 #include <circuit/gameplay/editor_cell.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
+#include <circuit/gameplay/hive_resident.hpp>
 #include <circuit/gameplay/spawner.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/contracts/command_storage.hpp>
@@ -137,7 +138,7 @@ bool hive_block(BlockState state) noexcept {
 
 bool BlockEntity::valid_hive() const {
     if (!hive) return true;
-    if (!hive->valid()) return false;
+    if (!hive_resident::valid(*hive)) return false;
     BlockEntity canonical{};
     canonical.kind = BlockType::other;
     canonical.order = order;

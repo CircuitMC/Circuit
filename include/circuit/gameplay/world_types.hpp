@@ -192,7 +192,9 @@ struct BlockEntity {
     [[nodiscard]] bool bound_protocol(std::int32_t protocol) const {
         if (plan && !plan->fits(protocol)) return false;
         if (heart && !heart->valid()) return false;
-        if (hive && !hive->valid()) return false;
+        if (hive && (!hive->valid() || !std::ranges::all_of(hive->bees, [&](const auto& bee) {
+                return bee.name.empty() || bee.name.protocol() == protocol;
+            }))) return false;
         if (treasure && !treasure->valid(protocol)) return false;
         if (trial && !trial.valid(protocol)) return false;
         if (program && !command_cell::valid_memory(*program, protocol)) return false;

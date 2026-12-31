@@ -1,9 +1,32 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include "anvil_effects.hpp"
+#include <circuit/gameplay/hive_resident.hpp>
 #include <circuit/gameplay/world_types.hpp>
+#include <circuit/protocol/components.hpp>
 #include <circuit/protocol/nbt.hpp>
 
 namespace circuit::server {
+
+// The name of a bee as a save spells it, and back.
+inline std::optional<protocol::nbt::Tag> resident_name(const contracts::ComponentPatch& name, int protocol) {
+    const auto* codec = protocol::ComponentCodec::for_protocol(protocol);
+    if (!codec || name.protocol() != protocol || name.added().size() != 1) return {};
+    auto tag = codec->to_save(gameplay::AnimalName::custom_name, name.added().front().value, {});
+    return tag ? std::optional(std::move(*tag)) : std::nullopt;
+}
+inline std::optional<contracts::ComponentPatch> read_resident_name(const protocol::nbt::Tag& tag, int protocol) {
+    const auto* codec = protocol::ComponentCodec::for_protocol(protocol);
+    if (!codec) return {};
+    constexpr auto type = gameplay::AnimalName::custom_name;
+    auto value = codec->from_save(type, tag, {});
+    if (!value) return {};
+    const auto saved = codec->to_save(type, *value, {});
+    if (!saved || codec->from_save(type, *saved, {}) != value) return {};
+    auto patch = contracts::ComponentPatch::make(protocol, {{type, std::move(*value)}}, {}, {});
+    if (!gameplay::AnimalName::valid_text(patch)) return {};
+    return patch;
+}
 
 inline protocol::nbt::Tag hive_tag(const contracts::apiary::Hive& hive, int protocol) {
     using namespace protocol::nbt;
@@ -35,6 +58,17 @@ inline protocol::nbt::Tag hive_tag(const contracts::apiary::Hive& hive, int prot
             for (const auto& tag : bee.tags) tags.push(Tag::string(tag));
             data.set("Tags", std::move(tags));
         }
+        if (!bee.name.empty())
+            if (auto name = resident_name(bee.name, protocol)) data.set("CustomName", std::move(*name));
+        if (bee.name_visible) data.set("CustomNameVisible", Tag::boolean(true));
+        if (bee.glowing) data.set("Glowing", Tag::boolean(true));
+        if (bee.frozen) data.set("TicksFrozen", Tag::int_(bee.frozen));
+        if (!bee.effects.empty()) {
+            auto active = Tag::list(TagType::compound);
+            for (const auto& effect : gameplay::hive_resident::effects_of(bee))
+                active.push(anvil::saved_effects::save_levels(effect));
+            data.set("active_effects", std::move(active));
+        }
         auto entry = Tag::compound();
         entry.set("ticks_in_hive", Tag::int_(bee.ticks));
         entry.set("min_ticks_in_hive", Tag::int_(bee.minimum));
@@ -47,7 +81,7 @@ inline protocol::nbt::Tag hive_tag(const contracts::apiary::Hive& hive, int prot
 
 // A nest can carry sparse entity data. Refuse extensions as a unit so
 // disk import can preserve them without creating a second, live occupant.
-inline std::optional<contracts::apiary::Bee> read_occupant(const protocol::nbt::Tag& entry) {
+inline std::optional<contracts::apiary::Bee> read_occupant(const protocol::nbt::Tag& entry, int protocol) {
     using protocol::nbt::TagType;
     using contracts::apiary::Bee;
     if (entry.type() != TagType::compound || entry.keys().size() != 3) return {};
@@ -139,9 +173,36 @@ inline std::optional<contracts::apiary::Bee> read_occupant(const protocol::nbt::
             }
             continue;
         }
+        if (k == "CustomName") {
+            auto name = read_resident_name(v, protocol);
+            if (!name) return {};
+            bee.name = std::move(*name);
+            continue;
+        }
+        if ((k == "CustomNameVisible" || k == "Glowing") && v == protocol::nbt::Tag::byte(1)) {
+            (k == "Glowing" ? bee.glowing : bee.name_visible) = true;
+            continue;
+        }
+        if (k == "TicksFrozen" && v.type() == TagType::int_ && v.integer() > 0) {
+            bee.frozen = static_cast<std::int32_t>(v.integer());
+            continue;
+        }
+        if (k == "active_effects" && v.type() == TagType::list && !v.items().empty() &&
+            v.items().size() <= gameplay::effects::count) {
+            std::vector<gameplay::effects::Effect> active;
+            for (const auto& item : v.items()) {
+                auto effect = anvil::saved_effects::read_levels(item);
+                if (!effect || !anvil::saved_effects::same_record(item, anvil::saved_effects::save_levels(*effect))) return {};
+                active.push_back(std::move(*effect));
+            }
+            std::ranges::sort(active, {}, &gameplay::effects::Effect::id);
+            gameplay::hive_resident::keep_effects(bee, active);
+            continue;
+        }
         return {};
     }
-    if (!bee.valid()) return {};
+    if (bee.extra()) bee.fields |= Bee::extra_field;
+    if (!gameplay::hive_resident::valid(bee)) return {};
     return bee;
 }
 
@@ -164,7 +225,7 @@ inline std::optional<gameplay::BlockEntity> read_hive(const protocol::nbt::Tag& 
         }
         if (k == "bees" && v.type() == TagType::list && v.items().size() <= 3) {
             for (const auto& data : v.items()) {
-                auto occupant = read_occupant(data);
+                auto occupant = read_occupant(data, protocol);
                 if (!occupant) return {};
                 hive.bees.push_back(std::move(*occupant));
             }

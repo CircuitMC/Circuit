@@ -109,6 +109,41 @@ CIRCUIT_TEST("a parrot hit before it perches leaves the shoulder with a valid at
     }
 }
 
+CIRCUIT_TEST("a bee keeps its name and its effects in the nest") {
+    // Recorded on both official servers (probe creatures/bee_hive).
+    const BlockPos nest{56, 64, 10};
+    for (auto game : species::games) for (bool visible : {false, true}) {
+        Scene s(game);
+        const auto id = registry::find_block(s.bundle.schema.content_release, "bee_nest").value();
+        auto state = s.step({place(nest, BlockState::registered(registry::block(id).default_state))});
+        auto& bee = species::put(state, EntityKind::bee, {56.5, 64.4, 9.4});
+        auto& traits = wildlife::as<wildlife::Bee>(bee.mob().edit_equipped().profile);
+        traits.has_hive = traits.nectar = true;
+        traits.hive = nest;
+        const auto label = named(items::name_tag, 1, "Buzz", 0, s.bundle.protocol).components;
+        require(bee.set_animal_name(label, visible), "a name");
+        const effects::Effect regeneration{effects::id("regeneration").value(), {{1, 4000, false, false, false}}};
+        require(bee.set_splash_effects({regeneration}), "an effect");
+        s.open(state);
+        for (int i = 0; i < 40 && !state.overworld().entities.empty(); ++i) state = s.step();
+        require(state.overworld().entities.empty(), "the bee goes in");
+        const auto& boxes = state.overworld().block_entities;
+        require(boxes.size() == 1 && boxes.front().second.hive->bees.size() == 1, "and stays there");
+        s.save(state);
+        state.level(species::level).block_entities.front().second.hive.edit().bees.front().ticks = 5000;
+        state.day_time = 6000;
+        s.open(state);
+        for (int i = 0; i < 3 && state.overworld().entities.empty(); ++i) state = s.step();
+        const auto& out = only(state, EntityKind::bee);
+        require(out.animal_name() == label && out.animal_name_visible() == visible, "the name comes out again");
+        require(out.animal_effects().size() == 1 && out.animal_effects().front().id == regeneration.id &&
+                out.animal_effects().front().levels.front().amplifier == 1 &&
+                out.animal_effects().front().levels.front().duration > 3900 &&
+                !out.animal_effects().front().levels.front().particles, "and so does the effect");
+        s.save(state);
+    }
+}
+
 CIRCUIT_TEST("a strict fill over a jukebox with a disc or a structure block of another mode can still be saved") {
     using namespace circuit::test::saved;
     Host h("java-1.21.8", DimensionId::overworld);
@@ -230,7 +265,6 @@ CIRCUIT_TEST("a sealed container whose table fails opens empty and the engine ru
             h.save(state);
         }
 }
-
 CIRCUIT_TEST("full chest carts can be removed, one or many at a time") {
     // Both official servers drop the whole load (probe commands/full_load).
     // The engine once refused whatever could need more than a hundred items.
