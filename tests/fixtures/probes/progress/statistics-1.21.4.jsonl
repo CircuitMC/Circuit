@@ -1,0 +1,171 @@
+{"probe": "progress/statistics", "revision": "8bef28cb95b5bd04", "version": "1.21.4"}
+{"case": "dig stone with iron_pickaxe", "value": {"grew": {"mined/stone": 1, "used/iron_pickaxe": 1}, "held": "iron_pickaxe 1", "left": "gone"}}
+{"case": "dig stone with stick", "value": {"grew": {}, "held": "stick 1", "left": "gone"}}
+{"case": "dig stone with air", "value": {"grew": {}, "held": "nothing", "left": "gone"}}
+{"case": "dig dirt with air", "value": {"grew": {"mined/dirt": 1}, "held": "nothing", "left": "gone"}}
+{"case": "dig short_grass with air", "value": {"grew": {"mined/short_grass": 1}, "held": "nothing", "left": "gone"}}
+{"case": "dig short_grass with shears", "value": {"grew": {"mined/short_grass": 1, "used/shears": 1}, "held": "shears 1", "left": "gone"}}
+{"case": "dig diamond_ore with wooden_pickaxe", "value": {"grew": {"used/wooden_pickaxe": 1}, "held": "wooden_pickaxe 1", "left": "gone"}}
+{"case": "dig oak_leaves with shears", "value": {"grew": {"mined/oak_leaves": 1, "picked_up/oak_leaves": 1, "used/shears": 1}, "held": "shears 1", "left": "gone"}}
+{"case": "dig chest with air", "value": {"grew": {"mined/chest": 1}, "held": "nothing", "left": "gone"}}
+{"case": "dig cobweb with iron_sword", "value": {"grew": {"mined/cobweb": 1, "used/iron_sword": 1}, "held": "iron_sword 1", "left": "gone"}}
+{"case": "dig stone with iron_pickaxe[damage=249]", "value": {"grew": {"broken/iron_pickaxe": 1, "mined/stone": 1, "used/iron_pickaxe": 1}, "held": "nothing", "left": "gone"}}
+{"case": "dig torch with iron_pickaxe", "value": {"grew": {"mined/torch": 1, "used/iron_pickaxe": 1}, "held": "iron_pickaxe 1", "left": "gone"}}
+{"case": "dig stone with iron_sword", "value": {"grew": {"used/iron_sword": 1}, "held": "iron_sword 1", "left": "gone"}}
+{"case": "dig stone in creative", "value": {"grew": {}}}
+{"case": "craft sticks once", "value": {"grew": {"crafted/stick": 4, "custom/interact_with_crafting_table": 1}}}
+{"case": "craft sticks with a full row at once", "value": {"grew": {"crafted/stick": 12, "custom/interact_with_crafting_table": 1}}}
+{"case": "throw a crafted stack", "value": {"grew": {"crafted/stick": 1, "custom/drop": 1, "custom/interact_with_crafting_table": 1, "dropped/stick": 4}}}
+{"case": "craft to a hotbar slot", "value": {"grew": {"crafted/stick": 4, "custom/interact_with_crafting_table": 1}}}
+{"case": "open a table and close it", "value": {"grew": {"custom/interact_with_crafting_table": 1}}}
+{"case": "take from a furnace a stack at once", "value": {"grew": {"crafted/iron_ingot": 5, "custom/interact_with_furnace": 1}}}
+{"case": "take from a furnace half a stack", "value": {"grew": {"crafted/iron_ingot": 3, "custom/interact_with_furnace": 1}}}
+{"case": "take from a smoker a stack at once", "value": {"grew": {"crafted/iron_ingot": 5, "custom/interact_with_smoker": 1}}}
+{"case": "take from a smoker half a stack", "value": {"grew": {"crafted/iron_ingot": 3, "custom/interact_with_smoker": 1}}}
+{"case": "take from a blast furnace a stack at once", "value": {"grew": {"crafted/iron_ingot": 5, "custom/interact_with_blast_furnace": 1}}}
+{"case": "take from a blast furnace half a stack", "value": {"grew": {"crafted/iron_ingot": 3, "custom/interact_with_blast_furnace": 1}}}
+{"case": "use stonecutter", "value": {"grew": {"custom/interact_with_stonecutter": 1}}}
+{"case": "use smithing_table", "value": {"grew": {"custom/interact_with_smithing_table": 1}}}
+{"case": "use loom", "value": {"grew": {"custom/interact_with_loom": 1}}}
+{"case": "use cartography_table", "value": {"grew": {"custom/interact_with_cartography_table": 1}}}
+{"case": "use grindstone", "value": {"grew": {"custom/interact_with_grindstone": 1}}}
+{"case": "use anvil", "value": {"grew": {"custom/interact_with_anvil": 1}}}
+{"case": "use enchanting_table", "value": {"grew": {}}}
+{"case": "use brewing_stand", "value": {"grew": {"custom/interact_with_brewingstand": 1}}}
+{"case": "use hopper", "value": {"grew": {"custom/inspect_hopper": 1}}}
+{"case": "use dispenser", "value": {"grew": {"custom/inspect_dispenser": 1}}}
+{"case": "use dropper", "value": {"grew": {"custom/inspect_dropper": 1}}}
+{"case": "use chest", "value": {"grew": {"custom/open_chest": 1}}}
+{"case": "use barrel", "value": {"grew": {"custom/open_barrel": 1}}}
+{"case": "use ender_chest", "value": {"grew": {"custom/open_enderchest": 1}}}
+{"case": "use trapped_chest", "value": {"grew": {"custom/trigger_trapped_chest": 1}}}
+{"case": "use shulker_box", "value": {"grew": {"custom/open_shulker_box": 1}}}
+{"case": "use beacon", "value": {"grew": {"custom/interact_with_beacon": 1}}}
+{"case": "use lectern", "value": {"grew": {}}}
+{"case": "use note_block", "value": {"grew": {"custom/tune_noteblock": 1}}}
+{"case": "use jukebox", "value": {"grew": {}}}
+{"case": "use cake", "value": {"grew": {}}}
+{"case": "use bell", "value": {"grew": {"custom/bell_ring": 1}}}
+{"case": "use crafter", "value": {"grew": {}}}
+{"case": "use flower_pot", "value": {"grew": {}}}
+{"case": "use cauldron", "value": {"grew": {}}}
+{"case": "use water_cauldron[level=3]", "value": {"grew": {}}}
+{"case": "use lever", "value": {"grew": {}}}
+{"case": "use oak_door", "value": {"grew": {}}}
+{"case": "drop one", "value": {"grew": {"custom/drop": 1, "dropped/stone": 1}, "held": "stone 4"}}
+{"case": "drop a stack", "value": {"grew": {"custom/drop": 1, "dropped/stone": 5}, "held": "nothing"}}
+{"case": "drop nothing", "value": {"grew": {}, "held": "nothing"}}
+{"case": "pick up ten", "value": {"grew": {"picked_up/stone": 10}}}
+{"case": "pick up part of ten", "value": {"grew": {}}}
+{"case": "give and take by command", "value": {"grew": {}}}
+{"case": "use bread 2 for 40 ticks", "value": {"grew": {}, "held": "bread 2"}}
+{"case": "use bread 2 for 10 ticks", "value": {"grew": {}, "held": "bread 2"}}
+{"case": "use potion for 40 ticks", "value": {"grew": {"used/potion": 1}, "held": "glass_bottle 1"}}
+{"case": "use milk_bucket for 40 ticks", "value": {"grew": {"used/milk_bucket": 1}, "held": "bucket 1"}}
+{"case": "use snowball 2 for 5 ticks", "value": {"grew": {"used/snowball": 1}, "held": "snowball 1"}}
+{"case": "use egg 2 for 5 ticks", "value": {"grew": {"used/egg": 1}, "held": "egg 1"}}
+{"case": "use ender_pearl 2 for 40 ticks", "value": {"grew": {"custom/damage_resisted": 50, "used/ender_pearl": 1}, "held": "ender_pearl 1"}}
+{"case": "use experience_bottle 2 for 30 ticks", "value": {"grew": {"used/experience_bottle": 1}, "held": "experience_bottle 1"}}
+{"case": "use fishing_rod for 5 ticks", "value": {"grew": {"used/fishing_rod": 1}, "held": "fishing_rod 1"}}
+{"case": "use bow for 25 ticks", "value": {"grew": {"used/bow": 1}, "held": "bow 1"}}
+{"case": "use trident for 25 ticks", "value": {"grew": {"used/trident": 1}, "held": "nothing"}}
+{"case": "use crossbow for 40 ticks", "value": {"grew": {}, "held": "arrow 1"}}
+{"case": "use goat_horn for 5 ticks", "value": {"grew": {"used/goat_horn": 1}, "held": "goat_horn 1"}}
+{"case": "use spyglass for 5 ticks", "value": {"grew": {"used/spyglass": 1}, "held": "spyglass 1"}}
+{"case": "use map 2 for 5 ticks", "value": {"grew": {"used/map": 1}, "held": "map 1"}}
+{"case": "use written_book for 5 ticks", "value": {"grew": {"used/written_book": 1}, "held": "written_book 1"}}
+{"case": "use iron_helmet for 5 ticks", "value": {"grew": {"used/iron_helmet": 1}, "held": "nothing"}}
+{"case": "use shield for 5 ticks", "value": {"grew": {}, "held": "shield 1"}}
+{"case": "use water_bucket for 5 ticks", "value": {"grew": {}, "held": "water_bucket 1"}}
+{"case": "use bucket for 5 ticks", "value": {"grew": {}, "held": "bucket 1"}}
+{"case": "use firework_rocket 2 for 5 ticks", "value": {"grew": {}, "held": "firework_rocket 2"}}
+{"case": "use wind_charge 2 for 5 ticks", "value": {"grew": {"used/wind_charge": 1}, "held": "wind_charge 1"}}
+{"case": "use splash_potion for 5 ticks", "value": {"grew": {"used/splash_potion": 1}, "held": "nothing"}}
+{"case": "use ender_eye 2 for 5 ticks", "value": {"grew": {}, "held": "ender_eye 2"}}
+{"case": "use bundle for 5 ticks", "value": {"grew": {}, "held": "bundle 1"}}
+{"case": "the last bread", "value": {"grew": {}, "held": "bread 1"}}
+{"case": "the last map of a creative player", "value": {"grew": {"used/map": 1}, "held": "map 1"}}
+{"case": "use dirt 3 on stone", "value": {"grew": {"used/dirt": 1}, "held": "dirt 2"}}
+{"case": "use bone_meal 3 on wheat", "value": {"grew": {"used/bone_meal": 1}, "held": "bone_meal 2"}}
+{"case": "use flint_and_steel on stone", "value": {"grew": {"used/flint_and_steel": 1}, "held": "flint_and_steel 1"}}
+{"case": "use flint_and_steel[damage=63] on stone", "value": {"grew": {"broken/flint_and_steel": 1, "used/flint_and_steel": 1}, "held": "nothing"}}
+{"case": "use iron_hoe on dirt", "value": {"grew": {"used/iron_hoe": 1}, "held": "iron_hoe 1"}}
+{"case": "use iron_shovel on grass_block", "value": {"grew": {"used/iron_shovel": 1}, "held": "iron_shovel 1"}}
+{"case": "use iron_axe on oak_log", "value": {"grew": {"used/iron_axe": 1}, "held": "iron_axe 1"}}
+{"case": "use shears on pumpkin", "value": {"grew": {"picked_up/pumpkin_seeds": 4, "used/shears": 1}, "held": "shears 1"}}
+{"case": "use wheat_seeds 3 on farmland", "value": {"grew": {"used/wheat_seeds": 1}, "held": "wheat_seeds 2"}}
+{"case": "use music_disc_cat on jukebox", "value": {"grew": {"custom/play_record": 1}, "held": "nothing"}}
+{"case": "use glow_ink_sac 2 on oak_sign", "value": {"grew": {}, "held": "glow_ink_sac 2"}}
+{"case": "use honeycomb 2 on copper_block", "value": {"grew": {"used/honeycomb": 1}, "held": "honeycomb 1"}}
+{"case": "use glass_bottle 2 on water_cauldron[level=3]", "value": {"grew": {"custom/use_cauldron": 1, "used/glass_bottle": 1}, "held": "glass_bottle 1"}}
+{"case": "use oak_boat on stone", "value": {"grew": {}, "held": "oak_boat 1"}}
+{"case": "use cow_spawn_egg 2 on stone", "value": {"grew": {"used/cow_spawn_egg": 1}, "held": "cow_spawn_egg 1"}}
+{"case": "use armor_stand 2 on stone", "value": {"grew": {}, "held": "armor_stand 2"}}
+{"case": "use item_frame 2 on stone", "value": {"grew": {"used/item_frame": 1}, "held": "item_frame 1"}}
+{"case": "use painting 2 on stone", "value": {"grew": {}, "held": "painting 2"}}
+{"case": "use bucket on water", "value": {"grew": {"used/bucket": 1}, "held": "water_bucket 1"}}
+{"case": "use poppy 2 on flower_pot", "value": {"grew": {"custom/pot_flower": 1}, "held": "poppy 1"}}
+{"case": "use brush on suspicious_sand", "value": {"grew": {"used/brush": 1}, "held": "brush 1"}}
+{"case": "use shears on sheep", "value": {"grew": {}, "held": "shears 1"}}
+{"case": "use shears nearly broken on sheep", "value": {"grew": {"broken/shears": 1}, "held": "nothing"}}
+{"case": "use red_dye 2 on sheep", "value": {"grew": {}, "held": "red_dye 1"}}
+{"case": "use bucket on cow", "value": {"grew": {}, "held": "milk_bucket 1"}}
+{"case": "use wheat 3 on cow", "value": {"grew": {}, "held": "wheat 2"}}
+{"case": "use name_tag on cow", "value": {"grew": {}, "held": "nothing"}}
+{"case": "use lead 2 on cow", "value": {"grew": {}, "held": "lead 1"}}
+{"case": "use saddle on pig", "value": {"grew": {}, "held": "nothing"}}
+{"case": "use air on villager", "value": {"grew": {"custom/talked_to_villager": 1}, "held": "nothing"}}
+{"case": "use air on villager with a job", "value": {"grew": {"custom/talked_to_villager": 1}, "held": "nothing"}}
+{"case": "use iron_ingot 2 on iron_golem", "value": {"grew": {}, "held": "iron_ingot 1"}}
+{"case": "use flint_and_steel on creeper", "value": {"grew": {}, "held": "flint_and_steel 1"}}
+{"case": "use bowl 2 on mooshroom", "value": {"grew": {}, "held": "bowl 1"}}
+{"case": "hit a cow with air", "value": {"grew": {"custom/damage_dealt": 10}, "held": "nothing"}}
+{"case": "kill a chicken with air", "value": {"grew": {"custom/damage_dealt": 5, "custom/mob_kills": 1, "killed/chicken": 1}, "held": "nothing"}}
+{"case": "hit a cow with iron_sword", "value": {"grew": {"custom/damage_dealt": 60, "used/iron_sword": 1}, "held": "iron_sword 1"}}
+{"case": "kill a chicken with iron_sword", "value": {"grew": {"custom/damage_dealt": 5, "custom/mob_kills": 1, "killed/chicken": 1, "used/iron_sword": 1}, "held": "iron_sword 1"}}
+{"case": "hit a cow with iron_sword[damage=249]", "value": {"grew": {"broken/iron_sword": 1, "custom/damage_dealt": 60, "used/iron_sword": 1}, "held": "nothing"}}
+{"case": "kill a chicken with iron_sword[damage=249]", "value": {"grew": {"broken/iron_sword": 1, "custom/damage_dealt": 5, "custom/mob_kills": 1, "killed/chicken": 1, "picked_up/feather": 1, "used/iron_sword": 1}, "held": "feather 1"}}
+{"case": "hit a cow with iron_axe", "value": {"grew": {"custom/damage_dealt": 34, "used/iron_axe": 1}, "held": "iron_axe 1"}}
+{"case": "kill a chicken with iron_axe", "value": {"grew": {"custom/damage_dealt": 5, "custom/mob_kills": 1, "killed/chicken": 1, "used/iron_axe": 1}, "held": "iron_axe 1"}}
+{"case": "hit a cow with iron_pickaxe", "value": {"grew": {"custom/damage_dealt": 26, "used/iron_pickaxe": 1}, "held": "iron_pickaxe 1"}}
+{"case": "kill a chicken with iron_pickaxe", "value": {"grew": {"custom/damage_dealt": 5, "custom/mob_kills": 1, "killed/chicken": 1, "picked_up/chicken": 1, "picked_up/feather": 2, "used/iron_pickaxe": 1}, "held": "iron_pickaxe 1"}}
+{"case": "hit a cow with stick", "value": {"grew": {"custom/damage_dealt": 10}, "held": "stick 1"}}
+{"case": "kill a chicken with stick", "value": {"grew": {"custom/damage_dealt": 5, "custom/mob_kills": 1, "killed/chicken": 1}, "held": "stick 1"}}
+{"case": "hit a cow with trident", "value": {"grew": {"custom/damage_dealt": 90, "used/trident": 1}, "held": "trident 1"}}
+{"case": "kill a chicken with trident", "value": {"grew": {"custom/damage_dealt": 5, "custom/mob_kills": 1, "killed/chicken": 1, "used/trident": 1}, "held": "trident 1"}}
+{"case": "hit a cow with mace", "value": {"grew": {"custom/damage_dealt": 27, "used/mace": 1}, "held": "mace 1"}}
+{"case": "kill a chicken with mace", "value": {"grew": {"custom/damage_dealt": 5, "custom/mob_kills": 1, "killed/chicken": 1, "used/mace": 1}, "held": "mace 1"}}
+{"case": "hit a cow with resistance", "value": {"grew": {"custom/damage_dealt": 36, "custom/damage_dealt_resisted": 24, "used/iron_sword": 1}, "held": "iron_sword 1"}}
+{"case": "hit a cow with absorption", "value": {"grew": {"custom/damage_dealt": 20, "custom/damage_dealt_absorbed": 40, "used/iron_sword": 1}, "held": "iron_sword 1"}}
+{"case": "hit an armor stand", "value": {"grew": {}, "held": "nothing"}}
+{"case": "hurt: generic", "value": {"grew": {"custom/damage_taken": 50}}}
+{"case": "hurt: a fraction", "value": {"grew": {"custom/damage_taken": 13}}}
+{"case": "hurt: with resistance", "value": {"grew": {"custom/damage_resisted": 20, "custom/damage_taken": 30}}}
+{"case": "hurt: with absorption", "value": {"grew": {"custom/damage_absorbed": 40, "custom/damage_taken": 10}}}
+{"case": "hurt: much absorption", "value": {"grew": {"custom/damage_absorbed": 30}}}
+{"case": "hurt: with armor", "value": {"grew": {"custom/damage_taken": 43}}}
+{"case": "hurt: armor that breaks", "value": {"grew": {"broken/iron_chestplate": 1, "custom/damage_taken": 43}}}
+{"case": "hurt: more than the health", "value": {"grew": {"custom/damage_taken": 1000, "custom/deaths": 1}}}
+{"case": "hurt: a totem", "value": {"grew": {}}}
+{"case": "hurt: death by fall", "value": {"grew": {}}}
+{"case": "hurt by a pig", "value": {"grew": {}}}
+{"case": "killed by a pig", "value": {"grew": {}}}
+{"case": "killed by magic of a pig", "value": {"grew": {}}}
+{"case": "wound, a kill and a death after 1", "value": {"grew": {"custom/mob_kills": 1, "killed/pig": 1}}}
+{"case": "wound, a kill and a death after 25", "value": {"grew": {"custom/mob_kills": 1, "killed/pig": 1}}}
+{"case": "one player hits another, for alice", "value": {"grew": {}}}
+{"case": "one player kills another, for alice", "value": {"grew": {"custom/player_kills": 1}}}
+{"case": "one player hits another, for bob", "value": {"grew": {}}}
+{"case": "one player kills another, for bob", "value": {"grew": {}}}
+{"case": "walk ten blocks", "value": {"at": "[0.5d,-60.0d,0.5d]", "grew": {}}}
+{"case": "walk in steps below half a hundredth", "value": {"at": "[0.5d,-60.0d,0.5d]", "grew": {}}}
+{"case": "walk in uneven steps", "value": {"at": "[0.5d,-60.0d,0.5d]", "grew": {}}}
+{"case": "sneak", "value": {"at": "[0.5d,-60.0d,0.5d]", "grew": {}}}
+{"case": "sprint", "value": {"at": "[0.5d,-60.0d,0.5d]", "grew": {}}}
+{"case": "fall slowly", "value": {"at": "[0.5d,-60.0d,0.5d]", "grew": {}}}
+{"case": "wade", "value": {"at": "[0.5d,-60.0d,0.5d]", "grew": {}}}
+{"case": "dive", "value": {"at": "[0.5d,-60.0d,0.5d]", "grew": {}}}
+{"case": "climb", "value": {"at": "[0.5d,-60.0d,0.5d]", "grew": {}}}
+{"case": "forty ticks", "value": {"grew": {"custom/play_time": 47, "custom/time_since_rest": 47, "custom/total_world_time": 47}}}
+{"case": "forty ticks of sneaking", "value": {"grew": {"custom/play_time": 49, "custom/time_since_rest": 49, "custom/total_world_time": 49}}}
+{"case": "a jump", "value": {"grew": {}}}

@@ -1,0 +1,113 @@
+# commands/talk_quiet, Java 1.21.4, official server; tools/probe/recording_fixture.py writes this file.
+# feedback off
+~ random reset * 0
+> gamerule sendCommandFeedback false
+= 1 0
+> random roll 1..2 t:q
+= 1 1
+< {translate:"commands.random.roll",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":1},{"":1},{"":2}]}
+> random roll 1..2 t:q
+= 1 1
+< {translate:"commands.random.roll",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":1},{"":1},{"":2}]}
+> random roll 1..100 t:q
+= 1 28
+< {translate:"commands.random.roll",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":28},{"":1},{"":100}]}
+> random roll 1..2 t:q
+= 1 1
+< {translate:"commands.random.roll",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":1},{"":1},{"":2}]}
+> random value 1..2 t:q
+= 1 1
+> random roll 1..2 t:q
+< {translate:"commands.random.roll",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":2},{"":1},{"":2}]}
+> random value 1..100 t:q
+> time query daytime
+= 1 1
+> tag @s add aa
+= 1 1
+> tag @s add aa
+= 0 0
+< {color:"red",extra:[{translate:"commands.tag.add.failed"}],text:""}
+> tag @s remove nope
+= 0 0
+< {color:"red",extra:[{translate:"commands.tag.remove.failed"}],text:""}
+> seed
+= 1 0
+> say hello
+= 1 1
+> tell alice hello
+= 1 1
+> me waves
+= 1 1
+> tellraw @s "plain"
+= 1 1
+< "plain"
+> title @s actionbar "plain"
+= 1 1
+> data get entity @s Health
+= 1 20
+> data get entity @s Nope
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["Nope"]}],text:""}
+> execute if entity @s
+= 1 1
+> execute if entity @e[type=pig]
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
+> function t:roll
+= -
+< {translate:"commands.random.roll",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":2},{"":1},{"":2}]}
+> function t:back
+= 1 7
+> give @s stick 2
+= 1 1
+> clear @s stick
+= 1 2
+> clear @s stick
+= 0 0
+< {color:"red",extra:[{translate:"clear.failed.single",with:["alice"]}],text:""}
+> scoreboard players set alice zR 5
+= 1 5
+> scoreboard players get alice zR
+= 1 5
+> list
+= 1 1
+> gamemode creative @s
+= 1 1
+> gamemode survival @s
+= 1 1
+> kill @e[type=pig]
+= 0 0
+< {color:"red",extra:[{translate:"argument.entity.notfound.entity"}],text:""}
+> nope
+= -
+< {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
+< {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run nope"},color:"gray",extra:[{"":"..."},{"":" s zS run "},{color:"red",text:"nope",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
+> setblock 0 -60 0 command_block{Command:"random roll 1..2 t:q",auto:1b}
+= 1 1
+< {translate:"commands.random.roll",with:[{"":"@"},{"":2},{"":1},{"":2}]}
+. 5
+> data get block 0 -60 0 SuccessCount
+= 1 1
+> data get block 0 -60 0 LastOutput
+= 0 0
+< {color:"red",extra:[{translate:"arguments.nbtpath.nothing_found",with:["LastOutput"]}],text:""}
+> gamerule sendCommandFeedback
+= 1 0
+> gamerule sendCommandFeedback true
+= 1 1
+< {translate:"commands.gamerule.set",with:["sendCommandFeedback","true"]}
+> random roll 1..2 t:q
+= 1 2
+< {translate:"commands.random.roll",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":2},{"":1},{"":2}]}
+> gamerule logAdminCommands false
+= 1 0
+< {translate:"commands.gamerule.set",with:["logAdminCommands","false"]}
+> random roll 1..2 t:q
+= 1 1
+< {translate:"commands.random.roll",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{"":1},{"":1},{"":2}]}
+> tag @s add bb
+= 1 1
+< {translate:"commands.tag.add.success.single",with:[{"":"bb"},{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"}]}
+> gamerule logAdminCommands true
+= 1 1
+< {translate:"commands.gamerule.set",with:["logAdminCommands","true"]}
