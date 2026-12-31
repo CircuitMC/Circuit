@@ -2315,7 +2315,6 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
         // In creative mode the other half of a door, a bed or a tall plant
         // goes without its item. A lower half or the head of a bed is taken
         // before the half struck, which then breaks by itself (clicking_digs).
-        const bool live = detail::growth::live(ctx);
         const auto partner = !c.survival && live ? detail::partner_half(c.pos, s) : std::nullopt;
         const bool partner_first = partner && (partner->y < c.pos.y || detail::growth::value_of(s, "part") == "foot");
         const bool egg = live && c.survival && detail::growth::name_of(s) == "turtle_egg";
