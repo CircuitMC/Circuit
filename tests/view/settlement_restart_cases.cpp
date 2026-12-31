@@ -158,6 +158,32 @@ CIRCUIT_TEST("villagers resume gossip and call a single golem while calm") {
     }
 }
 
+CIRCUIT_TEST("villagers keep the remaining golem memory when their column returns") {
+    for (const auto* version : versions) {
+        Village h(version);
+        h.tick({SpawnResident{.position = {7.5,64.,8.5}}});
+        auto state = h.strict->dump();
+        auto& actor = state.level(level).entities.front();
+        auto& v = actor.edit_resident();
+        // As saved for f_villager1, including after the official upgrade.
+        v.last_slept = 77;
+        v.golem_delay = 55;
+        v.gift_delay = 400;
+        h.open(state);
+        h.tick({RemoveTicket{11}});
+        h.tick();
+        h.tick({ticket(12, {}, 0)});
+        h.tick();
+        const auto back = h.strict->dump().overworld().entities.at(0);
+        require(back.uuid == actor.uuid && back.id != actor.id && !back.tick_count &&
+                back.resident().last_slept == 77 && back.resident().golem_delay == 55 &&
+                !back.resident().gift_delay, "only the saved memories return with the villager");
+        h.tick();
+        require(h.strict->entity(level, back.id).value().resident().golem_delay == 54,
+                "the first active turn uses one tick of the memory");
+    }
+}
+
 CIRCUIT_TEST("villagers resume panic after the threat leaves") {
     for (const auto* version : versions) for (auto kind : {GroundSpecies::vindicator, GroundSpecies::zoglin, GroundSpecies::illusioner}) {
         Village h(version);

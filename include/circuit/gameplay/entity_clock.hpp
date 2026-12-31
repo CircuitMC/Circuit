@@ -129,7 +129,9 @@ inline void restart_entity_clock(Entity& e, const contracts::VersionBundle& bund
             restore_wound(v);
             v.stop_courtship();
             v.stock_day.reset();
-            v.panic = v.golem_delay = v.assignment = 0;
+            // The saved brain keeps golem_detected_recently and its remaining
+            // ticks (f_villager1 in both official Anvil worlds).
+            v.panic = v.assignment = 0;
             v.skipped_jobs = 0;
             v.gift_delay = 0; // The saves do not hold the wait (villages/hero_breaks).
             v.returning_home = false;
