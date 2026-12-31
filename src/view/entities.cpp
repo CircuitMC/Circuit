@@ -2209,6 +2209,11 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             if (e.kind == EntityKind::marker) return;
             const auto viewer = observer.id;
             const auto& d = e.exhibit().object;
+            if (c.visible && c.position != e.position) {
+                out.send(viewer, wire_.entity_position(c.number, e.position, d.yaw, d.pitch, e.on_ground));
+                c.position = e.position;
+                c.grounded = e.on_ground;
+            }
             if (c.visible && c.stack == d.item) return;
             const Target target{observer.camera.dimension,e.id};
             if (!c.number) c.number = number_for(observer,target);
@@ -2217,7 +2222,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             if (!d.item.empty())
                 stack.emplace(tables_.item_id(mapping_.item_name(d.item.item)).value(),d.item.count,d.item.damage,d.item.components);
             if (c.visible) {
-                // Only the contents changed. An empty stack explicitly clears field 23.
+                // An empty stack explicitly clears field 23.
                 Exhibit delta;
                 delta.item = d.item;
                 if (!stack) stack.emplace();
@@ -2259,7 +2264,9 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                                                         (d.invisible ? 32 : 0) | (d.glowing ? 64 : 0));
             const bool spawn = !c.visible;
             // A filled map can move to another cell without changing its metadata.
-            if (!spawn && c.position == e.position && flags == c.coat && c.stack == d.item && c.value == d.rotation) return;
+            if (!spawn && c.position != e.position)
+                out.send(viewer, wire_.entity_position(c.number, e.position, d.yaw(), d.pitch(), e.on_ground));
+            else if (!spawn && flags == c.coat && c.stack == d.item && c.value == d.rotation) return;
             if (!c.number) c.number = number_for(observer,target);
             std::optional<server::WireStack> stack;
             if (spawn ? !d.item.empty() : c.stack != d.item) {

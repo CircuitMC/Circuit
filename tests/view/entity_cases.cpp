@@ -1708,6 +1708,69 @@ Entity map_frame() {
 }
 } // namespace
 
+CIRCUIT_TEST("teleporting a display updates existing viewers independently of its contents") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        for (auto kind : {EntityKind::block_display, EntityKind::item_display}) {
+            AnimalView s(bundle);
+            auto& e = s.scene.entities.emplace_back(kind);
+            e.id = first;
+            e.uuid = saved;
+            e.position = {2.5, 0, 1.5};
+            auto& object = e.exhibit().object;
+            object.yaw = 30;
+            object.pitch = -15;
+            s.view.announce(world, e, s.c.out, false);
+            require(!s.c.take(a).empty() && !s.c.take(b).empty(), "both viewers track the display");
+            e.position.x += 3;
+            e.on_ground = true;
+            object.flags |= Exhibit::grounded;
+            if (kind == EntityKind::item_display) object.item = {items::stone, 1};
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            const auto position = s.c.wire.entity_position(3, e.position, object.yaw, object.pitch, true);
+            for (auto viewer : {a, b}) {
+                const auto frames = s.c.take(viewer);
+                require(std::ranges::count(frames, position) == 1, "the original display moves exactly once");
+                const auto metadata = std::ranges::count_if(frames, [&](const auto& frame) {
+                    return protocol::open_packet(frame)->id == s.c.packet("set_entity_data");
+                });
+                require(metadata == (kind == EntityKind::item_display), "only changed contents need metadata");
+            }
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both({});
+        }
+    }
+}
+
+CIRCUIT_TEST("teleporting a hanging entity updates the tracked center without another spawn") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        for (auto kind : {EntityKind::item_frame, EntityKind::painting}) {
+            AnimalView s(bundle);
+            auto& e = s.scene.entities.emplace_back(kind);
+            e.id = first;
+            e.uuid = saved;
+            auto& wall = e.wall().object;
+            wall.cell = {2, 0, 1};
+            wall.face = Direction::east;
+            e.position = wall.center(kind == EntityKind::painting);
+            s.view.announce(world, e, s.c.out, false);
+            require(!s.c.take(a).empty() && !s.c.take(b).empty(), "both viewers track the wall object");
+            wall.cell.z += 3;
+            e.position = wall.center(kind == EntityKind::painting);
+            e.on_ground = true;
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both({s.c.wire.entity_position(3, e.position, wall.yaw(), wall.pitch(), true)});
+            s.scene.changed({first});
+            s.view.publish(s.scene, s.c.out);
+            s.both({});
+        }
+    }
+}
+
 CIRCUIT_TEST("a tracked map frame follows its attachment site within a column") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
