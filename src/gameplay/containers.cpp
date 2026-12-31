@@ -30,7 +30,8 @@ bool paired(BlockState a, BlockState b) {
 // its slots.
 struct Inventory {
     std::vector<BlockPos> parts;
-    std::vector<BlockEntity*> entities;
+    std::vector<const BlockEntity*> entities;
+    BlockEntity* local = nullptr;
     std::optional<Direction> face;
     bool furnace = false;
     bool crafter = false;
@@ -55,6 +56,7 @@ struct Inventory {
         inv.buffer = std::make_unique<BlockEntity>();
         inv.buffer->slots = cart::unseal(ctx, e)->slots;
         inv.entities.push_back(inv.buffer.get());
+        inv.local = inv.buffer.get();
         return inv;
     }
     static Inventory passing(RuleContext& ctx, BlockPos pos, EntityId exclude = {}) {
@@ -76,15 +78,15 @@ struct Inventory {
     static Inventory open(RuleContext& ctx, BlockPos pos, std::optional<Direction> face = std::nullopt) {
         Inventory inv;
         if (ctx.bundle().rules->id == contracts::portal_rules && jukebox_record(ctx.block(pos))) {
-            auto* be = ctx.block_entity(pos);
+            const auto* be = ctx.peek_block_entity(pos);
             if (!be || !be->jukebox_ticks) return {};
             inv.jukebox = true;
             inv.parts.push_back(pos);
             inv.entities.push_back(be);
         } else for (const auto p : container_parts(ctx, pos)) {
-            open_bonus(ctx, p);
-            auto* be = ctx.block_entity(p);
+            const auto* be = ctx.peek_block_entity(p);
             if (!be) return {};
+            if (be->loot) open_bonus(ctx, p);
             inv.parts.push_back(p);
             inv.entities.push_back(be);
         }
@@ -103,11 +105,18 @@ struct Inventory {
         Inventory inv;
         inv.parts.push_back(pos);
         inv.entities.push_back(&self);
+        inv.local = &self;
         inv.context = &ctx;
         inv.data = ctx.data();
         return inv;
     }
     [[nodiscard]] bool valid() const { return !parts.empty(); }
+    // Opening an inventory to try a transfer need not dirty either half.
+    // The ticking hopper and a vehicle's private buffer are already writable.
+    BlockEntity& edit(std::size_t i) const {
+        if (local) return *local;
+        return *context->block_entity(parts[i]);
+    }
     // The slots of part `i` in the order items go in or out.
     [[nodiscard]] std::vector<std::size_t> slots(std::size_t i) const {
         if (furnace) return furnace_slots(face.value_or(Direction::up));
@@ -186,31 +195,34 @@ bool all_empty(const BlockEntity& be) {
     return std::ranges::all_of(be.slots, [](const ItemStack& s) { return s.empty(); });
 }
 
+bool empty_hopper(RuleContext& ctx, const Inventory& to) {
+    return !to.mobile.value && to.parts.size() == 1 && ctx.block(to.parts[0]).is(BlockType::hopper) && all_empty(*to.entities[0]);
+}
+
 // Moves one item from `from` to `to`, trying source slots in combined order.
 // A hopper that receives into an empty inventory waits 8 game ticks before it
 // moves the item on, or 7 when it already ticked in this tick before the
 // pushing hopper (hopper_chained): either way it passes the item on 8 ticks later.
 bool transfer_one(RuleContext& ctx, const Inventory& from, const Inventory& to, bool from_hopper = false) {
-    BlockEntity* receiving_hopper = nullptr;
-    if (!to.mobile.value && to.parts.size() == 1 && ctx.block(to.parts[0]).is(BlockType::hopper) && all_empty(*to.entities[0]))
-        receiving_hopper = to.entities[0];
+    const bool receiving_hopper = empty_hopper(ctx, to);
     for (std::size_t i = 0; i < from.entities.size(); ++i)
         for (const auto j : from.slots(i)) {
-            auto& source = from.entities[i]->slots[j];
-            if (source.empty() || !from.gives(j, source)) continue;
-            const auto target = to.insert_slot(source);
+            const auto& stack = from.entities[i]->slots[j];
+            if (stack.empty() || !from.gives(j, stack)) continue;
+            const auto target = to.insert_slot(stack);
             if (!target) continue;
-            auto& destination = to.entities[target->first]->slots[target->second];
+            auto& source = from.edit(i).slots[j];
+            auto& receiver = to.edit(target->first);
+            auto& destination = receiver.slots[target->second];
             const auto before_from = source, before_to = destination;
-            const auto kind = source;
             take_one(source);
-            add_one(destination, kind);
+            add_one(destination, before_from);
             from.record(ctx, i, j, before_from, source);
             from.taken_from(ctx, i, j);
             to.record(ctx, target->first, target->second, before_to, destination);
             to.set_into(ctx, target->first, target->second, before_to);
             if (receiving_hopper)
-                receiving_hopper->cooldown = static_cast<std::uint8_t>(hopper_cooldown - (from_hopper && receiving_hopper->ticked >= ctx.now() ? 1 : 0));
+                receiver.cooldown = static_cast<std::uint8_t>(hopper_cooldown - (from_hopper && receiver.ticked >= ctx.now() ? 1 : 0));
             from.changed(ctx);
             to.changed(ctx);
             return true;
@@ -223,7 +235,7 @@ bool transfer_one(RuleContext& ctx, const Inventory& from, const Inventory& to, 
 bool compost_one(RuleContext& ctx, const Inventory& from, BlockPos composter, Direction face) {
     for (std::size_t i = 0; i < from.entities.size(); ++i)
         for (const auto j : from.slots(i)) {
-            auto& source = from.entities[i]->slots[j];
+            auto& source = from.edit(i).slots[j];
             if (source.empty() || face != Direction::up || !composter_takes(ctx.block(composter), source)) continue;
             const auto before = source;
             take_one(source);
@@ -242,7 +254,7 @@ bool take_bone_meal(RuleContext& ctx, const Inventory& to, BlockPos composter) {
     const ItemStack meal{items::bone_meal, 1};
     const auto target = to.insert_slot(meal);
     if (!target) return false;
-    auto& slot = to.entities[target->first]->slots[target->second];
+    auto& slot = to.edit(target->first).slots[target->second];
     const auto before = slot;
     add_one(slot, meal);
     to.record(ctx, target->first, target->second, before, slot);
@@ -262,7 +274,7 @@ bool take_entity(RuleContext& ctx, const Inventory& self, EntityId id) {
     while (!e->item().stack.empty()) {
         const auto target = self.insert_slot(e->item().stack);
         if (!target) break;
-        auto& slot = self.entities[target->first]->slots[target->second];
+        auto& slot = self.edit(target->first).slots[target->second];
         const auto slot_before = slot;
         add_one(slot, e->item().stack);
         take_one(e->item().stack);
@@ -543,14 +555,14 @@ bool insert_one(RuleContext& ctx, BlockPos pos, const ItemStack& stack, std::opt
     if (!to.valid() || stack.empty()) return false;
     const auto target = to.insert_slot(stack);
     if (!target) return false;
-    BlockEntity* receiving_hopper = nullptr;
-    if (!to.mobile.value && to.parts.size() == 1 && ctx.block(to.parts[0]).is(BlockType::hopper) && all_empty(*to.entities[0])) receiving_hopper = to.entities[0];
-    auto& slot = to.entities[target->first]->slots[target->second];
+    const bool receiving_hopper = empty_hopper(ctx, to);
+    auto& receiver = to.edit(target->first);
+    auto& slot = receiver.slots[target->second];
     const auto before = slot;
     add_one(slot, stack);
     to.record(ctx, target->first, target->second, before, slot);
     to.set_into(ctx, target->first, target->second, before);
-    if (receiving_hopper) receiving_hopper->cooldown = hopper_cooldown;
+    if (receiving_hopper) receiver.cooldown = hopper_cooldown;
     to.changed(ctx);
     return true;
 }
@@ -558,13 +570,12 @@ bool insert_one(RuleContext& ctx, BlockPos pos, const ItemStack& stack, std::opt
 ItemStack insert_stack(RuleContext& ctx, BlockPos pos, ItemStack stack, std::optional<Direction> face) {
     const auto to = Inventory::open(ctx, pos, face);
     if (!to.valid()) return stack;
-    BlockEntity* receiving_hopper = nullptr;
-    if (!to.mobile.value && to.parts.size() == 1 && ctx.block(to.parts[0]).is(BlockType::hopper) && all_empty(*to.entities[0])) receiving_hopper = to.entities[0];
+    const bool receiving_hopper = empty_hopper(ctx, to);
     bool moved = false;
     while (!stack.empty()) {
         const auto target = to.insert_slot(stack);
         if (!target) break;
-        auto& slot = to.entities[target->first]->slots[target->second];
+        auto& slot = to.edit(target->first).slots[target->second];
         const auto before = slot;
         // A chiseled bookshelf's slots hold one book each.
         const int room = to.bookshelf || to.jukebox ? 1 : slot.empty() ? slot_limit(stack) : slot_limit(slot) - slot.count;
@@ -582,7 +593,7 @@ ItemStack insert_stack(RuleContext& ctx, BlockPos pos, ItemStack stack, std::opt
         moved = true;
     }
     if (!moved) return stack;
-    if (receiving_hopper) receiving_hopper->cooldown = hopper_cooldown;
+    if (receiving_hopper) to.edit(0).cooldown = hopper_cooldown;
     to.changed(ctx);
     return stack;
 }

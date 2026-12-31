@@ -4,6 +4,7 @@
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
+#include <circuit/gameplay/items.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <memory>
 #include <vector>
@@ -99,6 +100,29 @@ CIRCUIT_TEST("closing a tick skips idle furnaces but follows cooling progress") 
         restored.step();
         require(restored.engine->changes().block_entities.size() == 1 &&
                 restored.engine->dump().overworld().block_entities.front().second.cook_time == 2, "one furnace cools");
+    }
+}
+
+CIRCUIT_TEST("a hopper inspecting an empty double chest leaves the far column untouched") {
+    for (auto version : versions) {
+        Site site(**BundleRegistry::select_for_simulation(version));
+        site.step({area(1, {}, 1), SetGameRule{"randomTickSpeed", 0}});
+        site.rest(4);
+        const BlockPos hopper{15, 1, 1}, left{15, 2, 1}, right{16, 2, 1};
+        site.step({place(right, blocks::chest()), place(left, blocks::chest(Direction::north, blocks::ChestType::left)),
+                   place(hopper, blocks::hopper())});
+        site.step();
+        const auto idle = site.engine->close_work();
+        require(idle.columns == 1 && idle.records == 2, "only the hopper column needs comparison");
+        site.step({insert(right, 26, items::stone, 2)});
+        site.rest(8);
+        const auto state = site.engine->dump();
+        const auto* source = block_entity_at(state, right);
+        const auto* target = block_entity_at(state, hopper);
+        require(source && source->slots.back().empty() && target && target->slots.front().count == 2,
+                "the hopper reaches the far half on both transfers");
+        require(site.engine->close_work().columns == 2 && site.engine->changes().block_entities.size() == 2,
+                "a successful pull publishes both sides even without an input");
     }
 }
 
