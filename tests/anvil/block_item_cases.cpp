@@ -10,6 +10,7 @@
 #include <circuit/storage/checkpoint.hpp>
 #include <format>
 #include <iostream>
+#include <map>
 #include <set>
 
 namespace {
@@ -142,7 +143,12 @@ void round_trip(const char* release) {
     }
     for (const auto& [name, places] : report) {
         if (recorded.items.contains(name)) continue;
-        if (!put(name, plain(Direction::up), {}, name) && !put(name, plain(Direction::south), {}, name) && !put(name, plain(Direction::down), {}, name) && places)
+        // These items put down a block of another name.
+        static const std::map<std::string, std::string> others{{"bamboo", "bamboo_sapling"}, {"glow_berries", "cave_vines"},
+            {"powder_snow_bucket", "powder_snow"}, {"redstone", "redstone_wire"}, {"string", "tripwire"}};
+        const auto other = others.find(name);
+        const auto& block = other == others.end() ? name : other->second;
+        if (!put(name, plain(Direction::up), {}, block) && !put(name, plain(Direction::south), {}, block) && !put(name, plain(Direction::down), {}, block) && places)
             missing.insert(name);
     }
     for (const auto& name : missing) std::cout << release << " not placed: " << name << '\n';
