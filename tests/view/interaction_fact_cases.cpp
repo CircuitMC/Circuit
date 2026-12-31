@@ -231,6 +231,64 @@ CIRCUIT_TEST("recorded interactions with shorn sheep leave the shears alone") {
     }
 }
 
+CIRCUIT_TEST("restored courtship credits both parents and only a live birth names a child") {
+    for (auto game : games) {
+        const Progress probe(game, "event_facts");
+        for (auto kind : {EntityKind::cat, EntityKind::frog, EntityKind::turtle}) {
+            const bool cats = kind == EntityKind::cat;
+            const auto type = entity_kind_name(kind);
+            const auto name = cats ? "breed cats of alice and alice" :
+                std::format("breed {}, fed by alice and alice", type.substr(10));
+            const auto& row = probe.cases.at(name);
+            std::vector<std::string> expected, events;
+            for (const auto& entry : row.find("events")->items()) {
+                const auto& event = entry.items().at(0).as_string();
+                if (event.starts_with("bred")) {
+                    require(entry.items().at(2).as_string() == "alice", name);
+                    expected.push_back(event);
+                }
+            }
+
+            Scene s(game);
+            auto state = s.with_player();
+            for (unsigned i = 0; i < 2; ++i) {
+                auto& body = put(state, kind, {target.x + i, target.y, target.z});
+                // Save on the last turn before birth. Cats remember a UUID,
+                // frogs and turtles a local entity number.
+                if (cats) {
+                    auto& cat = body.mob().edit_cat();
+                    cat.profile.owner = cat.profile.love_cause = visitor;
+                    cat.profile.in_love = 544;
+                    cat.mate = {21, 2 - i};
+                    cat.courtship = 57;
+                } else {
+                    auto& animal = body.mob().edit_equipped();
+                    animal.profile.love_cause = visitor;
+                    animal.profile.love = 544;
+                    animal.mate = {2 - i};
+                    animal.courtship = 1;
+                }
+            }
+            s.save(state);
+            state = s.step();
+            const auto facts = s.strict->criteria();
+            require(std::ranges::equal(facts, s.oracle->criteria()), name);
+            for (const auto& fact : facts) if (fact.trigger == "minecraft:bred_animals") {
+                require(fact.player == visitor, name);
+                events.push_back("bred");
+                if (fact.type == type && fact.baby == true) events.push_back("bred_child");
+                else require(fact.type.empty() && !fact.baby, name);
+                require(fact.actors.size() == 2 && fact.actors[0].role == "parent" &&
+                        fact.actors[1].role == "partner", name);
+                for (const auto& parent : fact.actors) require(parent.type == type && parent.baby == false, name);
+                events.push_back("bred_two");
+            }
+            require(!expected.empty() && events == expected, name);
+            s.save(state);
+        }
+    }
+}
+
 CIRCUIT_TEST("recorded gold pickup credits the thrower when she takes her own ingot back") {
     for (auto game : games) {
         Scene s(game);
