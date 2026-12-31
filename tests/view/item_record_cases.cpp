@@ -209,5 +209,40 @@ CIRCUIT_TEST("a shulker box whose contents do not fit an item drops them instead
         s.restart(true);
     }
 }
+// The pickup rule of an arrow and the marker on the item that it carries are
+// separate: only a bow and a player's crossbow derive the first from the second.
+CIRCUIT_TEST("a flying arrow carries any ammunition across a save and a restart") {
+    for (auto version : releases) {
+        const auto* jar = pack_of(version);
+        if (!jar) continue;
+        const auto shoot = [&](std::vector<CommandBody> setup, std::vector<CommandBody> trigger, const ItemStack& expected) {
+            Saved s(version, jar);
+            s.tick(std::move(setup));
+            s.tick(std::move(trigger));
+            for (int i = 0; i < 8; ++i) s.tick({});
+            const auto state = s.world->read_engine().dump();
+            const auto& entities = state.overworld().entities;
+            const auto shot = std::ranges::find(entities, gameplay::EntityKind::arrow, &gameplay::Entity::kind);
+            require(shot != entities.end() && shot->arrow().shot && shot->arrow().shot->projectile == expected,
+                    "the arrow carries its item");
+            s.restart(false);
+            s.restart(true);
+        };
+        const auto data = [&] {
+            Saved s(version, jar);
+            return s.data;
+        }();
+        const auto marked = data->game->with_intangible_projectile({items::arrow, 1}).value();
+        shoot({SetBlock{at, gameplay::blocks::dispenser(Direction::up).raw(), std::nullopt}, InsertItem{at, 0, marked}},
+              {SetBlock{at.relative(Direction::down), gameplay::blocks::redstone_block().raw(), std::nullopt}},
+              marked);
+        // A crossbow fires whatever it was loaded with.
+        const ItemStack stone{items::stone, 1};
+        ItemStack loaded{items::crossbow, 1};
+        loaded.components = data->game->with_charged_projectiles({}, std::vector{stone}).value();
+        shoot({PlayerPresence{player, {4.5, 100, 4.5}}, PlayerMode{player, 0}, SetPlayerSlot{player, 36, loaded}},
+              {PlayerCrossbow{player, 36, 0, 0, -90, 7}}, stone);
+    }
+}
 } // namespace
 } // namespace circuit::test

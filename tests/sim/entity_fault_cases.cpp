@@ -1328,4 +1328,89 @@ CIRCUIT_TEST("a passenger that was hit just before the player left the boat come
         require(state.level(level).entities.size() == 2 && state.players.front().avatar->vehicle.value, "all are aboard again");
     }
 }
+
+// Above and below the world no block of a missing column holds a body back,
+// and a projectile passes its missing blocks at any height. A tick that fails
+// here would fail again at every replay.
+CIRCUIT_TEST("what flies faster than the loaded columns reach waits for the next one") {
+    const ItemStack stone{items::stone, 1};
+    for (auto game : games) for (const double height : {100., 330., -80.})
+        for (auto kind : {EntityKind::item, EntityKind::experience_orb, EntityKind::primed_tnt, EntityKind::falling_block,
+                          EntityKind::arrow, EntityKind::trident, EntityKind::firework_rocket, EntityKind::snowball, EntityKind::egg,
+                          EntityKind::ender_pearl, EntityKind::experience_bottle, EntityKind::splash, EntityKind::boat, EntityKind::minecart}) {
+            Field f(game);
+            auto state = f.step();
+            auto& body = put(state, kind, {56.5, height, 8.5});
+            body.velocity = {63., 0., -61.};
+            const SnowballThrow thrown{player, 0, 0, false, {}};
+            const auto carried = [](std::uint16_t item) { return ItemStack{item, 1}; };
+            switch (kind) {
+            case EntityKind::item: body.item().stack = stone; break;
+            case EntityKind::experience_orb: body.orb().experience = 3; break;
+            case EntityKind::primed_tnt: body.tnt().fuse = 60; break;
+            case EntityKind::falling_block: body.falling().carried = blocks::stone(); break;
+            case EntityKind::trident: body.trident().projectile = carried(items::trident); body.trident().ownerless = true; break;
+            case EntityKind::firework_rocket: body.rocket().projectile = carried(items::firework_rocket); body.rocket().lifetime = 30; break;
+            case EntityKind::snowball: body.snowball().thrown = thrown; break;
+            case EntityKind::egg: body.egg().thrown = thrown; break;
+            case EntityKind::ender_pearl: body.ender_pearl().thrown = thrown; break;
+            case EntityKind::experience_bottle: body.experience_bottle().thrown = thrown; break;
+            case EntityKind::splash: body.splash().thrown = thrown; body.splash().thrown->projectile = carried(items::splash_potion); break;
+            default: break;
+            }
+            const auto id = body.id;
+            bool gone{};
+            for (int i = 0; i < 6 && !gone; ++i) {
+                try {
+                    if (!i) f.open(state);
+                    state = f.step();
+                } catch (const std::logic_error& error) {
+                    throw std::runtime_error(std::format("{} at {}: {}", entity_kind_name(kind), height, error.what()));
+                }
+                f.save(state);
+                const auto* now = find(state, id);
+                gone = !now;
+                const auto column = now ? chunk_of(block_of(now->position)) : ChunkPos{};
+                require(gone || std::ranges::any_of(state.level(level).chunks, [&](const auto& c) { return c.pos == column; }),
+                        "it stays over a loaded column");
+            }
+            require(!gone || height < 0, std::format("{} at {} is not lost", entity_kind_name(kind), height));
+        }
+}
+
+CIRCUIT_TEST("standing animals in love find each other after a blow lifted one of them") {
+    for (auto game : games) for (const auto species : {AnimalSpecies::cow, AnimalSpecies::pig}) {
+        Yard yard(game);
+        const bool cattle = species == AnimalSpecies::cow;
+        for (const double x : {60.5, 62.5})
+            yard.f.step({SpawnAnimal{.species = species, .position = {x, 64., 8.5}, .in_love = 600,
+                                     .controlled_cow = cattle, .controlled_livestock = !cattle}});
+        auto state = yard.f.step();
+        auto& bodies = state.level(level).entities;
+        require(bodies.size() == 2, "two that stand still");
+        bodies.front().velocity = {0., .4, 0.}; // as an arrow or an explosion gives it
+        yard.f.save(state);
+        for (int n = 0; n < 5; ++n) state = yard.f.saved_step();
+        require(state.level(level).entities.front().position.y > 64., "it rises");
+    }
+}
+
+CIRCUIT_TEST("an animal heals between the hits of the void") {
+    for (auto game : games) for (const auto kind : {EntityKind::cow, EntityKind::sheep}) {
+        Field f(game);
+        auto state = f.step();
+        auto& body = put(state, kind, {56.5, -135., 8.5});
+        body.animal().activity.origin = animal::CowOrigin::born;
+        require(body.set_splash_effects({{effects::id("regeneration").value(), {{9, 200}}}}), "a strong regeneration");
+        const auto id = body.id;
+        f.save(state);
+        // A point in each turn after a hit of four, which protects it as before.
+        for (int n = 0; n < 24; ++n) {
+            state = f.saved_step();
+            const auto* now = find(state, id);
+            require(now && now->animal().injury.damage == std::max(0, 3 - n % 10) &&
+                    now->animal().injury.hurt_time == 9 - n % 10, "the loss and the window of the hit");
+        }
+    }
+}
 } // namespace

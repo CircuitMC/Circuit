@@ -556,10 +556,12 @@ CIRCUIT_TEST("walking flock columns preserve profile, steering and species-speci
             catch (const std::invalid_argument&) { refused = true; }
             require(refused, "a forced old header cannot drop steering");
             a.injury = {2, 1, 0};
+            require(decode_column(encode_column(l, 55), home, 55) == l, "a void hit that healed in part");
+            a.injury = {2, 10, 0};
             refused = false;
             try { (void)encode_column(l, 55); }
             catch (const std::invalid_argument&) { refused = true; }
-            require(refused, "a partial void hit is not a supported injury");
+            require(refused, "a void hit leaves nine turns at most");
             if (kind == EntityKind::chicken) a.activity.cancel();
             a.injury = {};
             const auto healthy = encode_column(l, 55);
