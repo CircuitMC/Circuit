@@ -2315,7 +2315,15 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
         // goes without its item. A lower half or the head of a bed is taken
         // before the half struck, which then breaks by itself (clicking_digs).
         const bool live = detail::growth::live(ctx);
-        const auto partner = !c.survival && live ? detail::partner_half(c.pos, s) : std::nullopt;
+        auto partner = !c.survival && live ? detail::partner_half(c.pos, s) : std::nullopt;
+        // A single half can stand at the edge of loaded terrain or come
+        // from a state-only write. Only its actual partner breaks with it.
+        if (partner) {
+            const auto other = ctx.block(*partner);
+            if (!same_block(s, other) || detail::partner_half(*partner, other) != c.pos ||
+                (partner->y == c.pos.y && detail::growth::value_of(s, "part") == detail::growth::value_of(other, "part")))
+                partner.reset();
+        }
         const bool partner_first = partner && (partner->y < c.pos.y || detail::growth::value_of(s, "part") == "foot");
         const bool egg = live && c.survival && detail::growth::name_of(s) == "turtle_egg";
         if (live && (detail::is_fire(s) || detail::is_soul_fire(s))) ctx.record(TraceKind::level_event, c.pos, 1009);
