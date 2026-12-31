@@ -38,7 +38,6 @@ minecraft:overworld block 3 -60 4, "u": sealed block entity minecraft:barrel wit
 minecraft:overworld block 5 -60 4, "x": block entity minecraft:beacon with lock
 minecraft:overworld block 5 -60 13: block entity minecraft:mob_spawner (chunk 0 0: unsupported, incomplete or invalid configured spawner)
 minecraft:overworld chunk 0 1: chunk blending_data
-minecraft:overworld block 5 -60 28, minecraft:white_banner: item component minecraft:banner_patterns
 minecraft:overworld chunk 0 2: chunk blending_data
 minecraft:overworld chunk 0 3: chunk blending_data
 minecraft:overworld chunk 0 4: chunk blending_data

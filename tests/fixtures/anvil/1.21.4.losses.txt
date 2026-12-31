@@ -3,7 +3,6 @@ data/scoreboard.dat: text style (kept as the plain text "N")
 minecraft:overworld block 3 -60 4, "u": sealed block entity minecraft:barrel with CustomName
 minecraft:overworld block 5 -60 4, "x": block entity minecraft:beacon with lock
 minecraft:overworld block 5 -60 13: block entity minecraft:mob_spawner (chunk 0 0: unsupported, incomplete or invalid configured spawner)
-minecraft:overworld block 5 -60 28, minecraft:white_banner: item component minecraft:banner_patterns
 minecraft:overworld block 23 -60 4, "h": block entity minecraft:chest with lock
 minecraft:overworld block 25 -60 13: block entity minecraft:trial_spawner (chunk 1 0: invalid trial device)
 minecraft:overworld at 7.5 -60.0 33.5, minecraft:area_effect_cloud: entity minecraft:area_effect_cloud
@@ -29,7 +28,6 @@ minecraft:overworld at 52.5 -59.0 88.5, minecraft:pig: minecraft:pig field Fire 
 minecraft:overworld at 52.5 -59.0 88.5, minecraft:pig: minecraft:pig field HandDropChances
 minecraft:overworld at 52.5 -59.0 88.5, minecraft:pig: minecraft:pig field ArmorDropChances
 player 83450b92-796c-35b3-8382-f4e4e7dac4dd: player (player 83450b92-796c-35b3-8382-f4e4e7dac4dd: unsupported player.ender_pearls)
-data/map_0.dat: unreadable file (invalid map banner color)
 minecraft:the_nether chunk 2 -1: chunk PostProcessing
 minecraft:the_nether chunk 2 0: chunk PostProcessing
 minecraft:the_nether chunk 2 1: chunk PostProcessing

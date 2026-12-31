@@ -2,7 +2,6 @@ level.dat: text style (boss bar kept as the plain text "Bar")
 minecraft:overworld block 3 -60 4, "u": sealed block entity minecraft:barrel with CustomName
 minecraft:overworld block 5 -60 4, "x": block entity minecraft:beacon with lock
 minecraft:overworld block 5 -60 13: block entity minecraft:mob_spawner (chunk 0 0: unsupported, incomplete or invalid configured spawner)
-minecraft:overworld block 5 -60 28, minecraft:white_banner: item component minecraft:banner_patterns
 minecraft:overworld block 23 -60 4, "h": block entity minecraft:chest with lock
 minecraft:overworld block 25 -60 13: block entity minecraft:trial_spawner (chunk 1 0: invalid trial device)
 minecraft:overworld chunk 2 0: scheduled tick of minecraft:creaking_heart x2
@@ -22,7 +21,6 @@ minecraft:overworld at 41.5 -60.0 52.5, minecraft:area_effect_cloud: entity mine
 minecraft:overworld at 47.5 -60.0 52.5, minecraft:chest_minecart: unsupported minecart cargo, cage or display state
 minecraft:overworld at 49.5 -60.0 52.5, minecraft:spawner_minecart: unsupported minecart cargo, cage or display state
 player 83450b92-796c-35b3-8382-f4e4e7dac4dd: player (player 83450b92-796c-35b3-8382-f4e4e7dac4dd: unsupported player.ender_pearls)
-data/map_0.dat: unreadable file (invalid map banner color)
 minecraft:the_nether chunk 2 -1: chunk PostProcessing
 minecraft:the_nether chunk 2 0: chunk PostProcessing
 minecraft:the_nether chunk 2 1: chunk PostProcessing

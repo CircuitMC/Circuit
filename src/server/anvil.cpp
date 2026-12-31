@@ -2569,7 +2569,9 @@ private:
                                          static_cast<std::int32_t>(pos->array()[1]),
                                          static_cast<std::int32_t>(pos->array()[2])};
                     if (key == "banners") {
-                        const auto color = gameplay::banner_dye(text(attachment, "color").value_or(""));
+                        // Both releases omit the dye of the white banner at 31 -60 92.
+                        const auto color = gameplay::banner_dye(attachment.find("color") ?
+                            text(attachment, "color").value_or("") : "white");
                         if (!color) return fail("invalid map banner color");
                         gameplay::MapBanner pin{point, *color};
                         if (const auto* name = attachment.find("name")) {
@@ -5773,7 +5775,8 @@ private:
                 for (const auto& pin : map.banners) {
                     auto entry = Tag::compound();
                     entry.set("pos", Tag::int_array({pin.pos.x, pin.pos.y, pin.pos.z}));
-                    entry.set("color", Tag::string(std::string(gameplay::banner_color(pin.dye))));
+                    const auto color = gameplay::banner_color(pin.dye);
+                    if (color != "white") entry.set("color", Tag::string(std::string(color)));
                     if (!pin.label.empty()) {
                         auto name = content_.map_name(pin.label);
                         if (!name) return std::unexpected(name.error());

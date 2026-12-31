@@ -208,6 +208,15 @@ CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
                     const auto& drop = same_actor(now, back->state, "f_item1");
                     require(!drop.item().stack.components.empty(), "dropped stack name");
                 }
+                const auto& banner = same_block(now, back->state, 5, 28).slots.at(19);
+                require(banner.components.added().size() == 1, "mixed inline and registry banner patterns");
+                if (world == std::string_view(release)) {
+                    require(now.maps.size() == 1 && now.maps == back->state.maps, "map pixels, frame and banner");
+                    const auto& map = now.maps.front();
+                    require(map.frames.size() == 1 && map.banners.size() == 1 &&
+                            map.banners.front().pos == circuit::contracts::BlockPos{31, -60, 92} &&
+                            !map.banners.front().label.empty() && map.banners.front().dye == 0, "named white map banner");
+                }
                 const auto& natural = same_actor(now, back->state, "n_zombie");
                 require(natural.undead().loadout.get().drop_chances[0] == .085f, "default on an empty hand");
                 const auto original = saved_world::directory(world);

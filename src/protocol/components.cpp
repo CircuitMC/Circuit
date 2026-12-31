@@ -670,6 +670,15 @@ Named named_form(const ComponentSchema& s, std::uint16_t type) {
 std::expected<nbt::Tag, std::string> holder_name(Reader& r, std::string_view registry, const ComponentContext& ctx) {
     const auto v = r.varint();
     if (!v) return std::unexpected("truncated");
+    if (!*v && registry == "banner_pattern") {
+        auto asset = r.identifier();
+        auto key = r.string();
+        if (!asset || !key) return std::unexpected("invalid inline banner pattern");
+        auto pattern = nbt::Tag::compound();
+        pattern.set("asset_id", nbt::Tag::string(std::move(*asset)));
+        pattern.set("translation_key", nbt::Tag::string(std::move(*key)));
+        return pattern;
+    }
     if (*v == 0) return std::unexpected(std::format("an inline {} definition has no save form yet", registry));
     const auto name = ctx.name_of ? ctx.name_of(registry, static_cast<std::uint32_t>(*v - 1)) : std::nullopt;
     if (!name) return std::unexpected(std::format("{} id {} has no name", registry, *v - 1));
@@ -1374,10 +1383,20 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
         for (const auto& layer : value.items()) {
             const auto* pattern = layer.type() == nbt::TagType::compound ? layer.find("pattern") : nullptr;
             const auto* color = layer.type() == nbt::TagType::compound ? layer.find("color") : nullptr;
-            const auto p = pattern ? holder_id(*pattern, "banner_pattern", ctx) : std::nullopt;
-            const auto c = color && color->type() == nbt::TagType::string ? dye_id(color->text()) : std::nullopt;
-            if (!p || !c || layer.keys().size() != 2) return bad();
-            w.varint(*p).varint(*c);
+            const auto c = color && color->type() == TagType::string ? dye_id(color->text()) : std::nullopt;
+            if (!pattern || !c || layer.keys().size() != 2) return bad();
+            if (pattern->type() == TagType::compound) {
+                const auto* asset = pattern->find("asset_id");
+                const auto* key = pattern->find("translation_key");
+                if (pattern->keys().size() != 2 || !asset || asset->type() != TagType::string ||
+                    !valid_identifier(asset->text()) || !key || key->type() != TagType::string) return bad();
+                w.varint(0).string(asset->text()).string(key->text());
+            } else {
+                const auto p = holder_id(*pattern, "banner_pattern", ctx);
+                if (!p) return bad();
+                w.varint(*p);
+            }
+            w.varint(*c);
         }
         return canonical_value(type, w.bytes(), ctx);
     }
