@@ -9,4 +9,8 @@ namespace circuit::test::soak {
 // Resistance that takes it whole. The viewers must be shown all of it.
 void every_wound(const std::string& version);
 
+// Every creature of a release touches every block that burns, pricks or
+// freezes, and is hurt by those that hurt it on the official server.
+void every_contact(const std::string& version);
+
 } // namespace circuit::test::soak

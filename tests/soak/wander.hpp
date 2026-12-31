@@ -46,6 +46,7 @@ private:
     void step_up(const Rig& rig);
     bool mount_up(const Rig& rig);
     std::string device(int x, int z);       // a command that builds something at a cell
+    std::string hurting_block();
     std::string selector();                 // of some entity, mostly the one in focus
     void refocus(const Rig& rig);
     void menu(const Rig& rig, const std::string& name);

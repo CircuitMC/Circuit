@@ -177,6 +177,10 @@ CIRCUIT_TEST("every creature is shown to be hurt by every cause, with and withou
     for (const auto* version : {"java-1.21.4", "java-1.21.8"}) if (jars(version)) every_wound(version);
 }
 
+CIRCUIT_TEST("every creature is hurt by the blocks that hurt it on the official server, and by no other") {
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) if (jars(version)) every_contact(version);
+}
+
 CIRCUIT_TEST("a script of random play does the same twice") {
     for (const std::uint64_t seed : {2, 3}) {
         Tally first, second;

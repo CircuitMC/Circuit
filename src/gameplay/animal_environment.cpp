@@ -95,6 +95,7 @@ bool named(BlockState state, std::string_view wanted) {
 bool held_immobile(const Entity& body) {
     if (body.has_ground_body()) return body.hostile_mob().no_ai;
     if (body.undead_family()) return body.undead().no_ai;
+    if (body.fish_family()) return body.fish().no_ai;
     return body.kind == EntityKind::endermite ? body.endermite().traits.no_ai : body.animal().timers.no_ai;
 }
 
@@ -179,6 +180,7 @@ auto& fire_time(auto& body) {
 bool dead(const Entity& body) {
     if (body.has_ground_body()) return !body.hostile_mob().health;
     if (body.undead_family()) return !body.undead().health;
+    if (body.fish_family()) return !body.fish().health;
     return body.kind == EntityKind::endermite ? !body.endermite().health : body.animal().injury.dead(body.kind);
 }
 
@@ -191,6 +193,12 @@ void fire_flag(RuleContext& ctx, const Entity& body, contracts::cauldron_event::
 
 void ignite(RuleContext& ctx, EntityId id, std::uint16_t ticks, bool deferred) {
     auto& body = *ctx.entity(id);
+    if (body.fish_family()) {
+        auto& fire = body.fish().fire; // idle at 0 or -1
+        if (fire <= 0 && deferred) fire_flag(ctx, body, contracts::cauldron_event::Action::creature_ignited);
+        fire = std::max(fire, static_cast<std::int16_t>(ticks));
+        return;
+    }
     auto& fire = fire_time(body);
     if (!fire && deferred) fire_flag(ctx, body, contracts::cauldron_event::Action::creature_ignited);
     fire = std::max(fire, ticks);
@@ -292,7 +300,8 @@ void freeze(RuleContext& ctx, EntityId id, const Contact& touch) {
     }
     if (dead(body) || (!body.frozen_ticks && !touch.snow)) return;
     const bool melt = ctx.bundle().protocol == 772 && (touch.fire || touch.lava);
-    const bool immune = body.kind == EntityKind::wither || body.kind == EntityKind::snow_golem;
+    const bool immune = body.kind == EntityKind::wither || body.kind == EntityKind::snow_golem ||
+                        body.kind == EntityKind::polar_bear;
     const auto next = melt ? 0 : damage::frost(body.frozen_ticks, touch.snow && !immune);
     const bool hurts = !immune && next >= damage::frozen_max && body.tick_count % 40 == 0;
     // The attribute depends on the support at the end of this turn.
@@ -422,7 +431,8 @@ void check_floor(RuleContext& ctx, const Entity& body, Vec3 opening) {
     const bool immune = immune_to_fire(body.kind);
     const bool hot = !immune && hot_floor(ctx, body, box, opening);
     const bool fixed = held_immobile(body);
-    const auto next = fixed ? CreatureDrag::none : touch.drag;
+    const bool fish = body.fish_family();
+    const auto next = fixed || fish ? CreatureDrag::none : touch.drag;
     if (next != body.contact.drag || (touch.drag != CreatureDrag::none && body.fall_distance)) {
         auto& live = *ctx.entity(id);
         live.contact.drag = next;
@@ -446,7 +456,8 @@ void check_floor(RuleContext& ctx, const Entity& body, Vec3 opening) {
     if (hot) hit_environment(ctx, id, Environment::hot_floor);
     if (touch.berries && moved) hit_environment(ctx, id, Environment::sweet_berry_bush);
     const auto& after = *ctx.peek_entity(id);
-    if (!dead(after) && fire_time(after) &&
+    // A fish that reaches water is put out as its next turn starts.
+    if (!fish && !dead(after) && fire_time(after) &&
         (touch.snow || touch.water || (!late && feet != opening && detail::water_at(ctx, box).inside) ||
          detail::climate::rain_at(ctx, contracts::block_of(feet)))) {
         if (late) {

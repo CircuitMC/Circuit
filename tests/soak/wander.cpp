@@ -266,6 +266,12 @@ bool Wanderer::mount_up(const Rig& rig) {
     return true;
 }
 
+std::string Wanderer::hurting_block() {
+    return std::string(any({"lava_cauldron", "water_cauldron[level=3]", "powder_snow_cauldron[level=3]", "fire", "soul_fire", "campfire",
+        "soul_campfire", "magma_block", "lava", "cactus", "sweet_berry_bush[age=3]", "powder_snow", "wither_rose",
+        "pointed_dripstone[vertical_direction=up]", "cobweb", "water"}));
+}
+
 std::string Wanderer::device(int x, int z) {
     const int y = ground;
     const auto at = std::format("{} {} {}", x, y, z);
@@ -297,6 +303,7 @@ std::string Wanderer::device(int x, int z) {
     case 23: return std::format("fill {} {} {} {} {} {} hay_block", x, y, z, x + 1, y, z);
     case 24: return std::format("fill {} {} {} {} {} {} air", x, y - 4, z, x + 1, y - 1, z + 1);
     case 25: return std::format("fill {} {} {} {} {} {} bubble_column", x, y - 1, z, x + 1, y + 2, z);
+    case 26: return std::format("setblock {} {}", at, hurting_block());
     default: return std::format("setblock {} {}", at, any({"stone", "oak_door[half=lower]", "oak_trapdoor", "ladder", "scaffolding", "oak_fence_gate", "soul_sand", "obsidian", "iron_bars", "oak_stairs"}));
     }
 }
@@ -605,9 +612,13 @@ void Wanderer::choose(const Rig& rig) {
     }
     case wound: {
         const auto victim = selector();
-        if (chance(35)) op("kill " + victim);
-        else if (chance(70)) op(std::format("damage {} {} {}", victim, any({"0.5", "1", "4", "30"}), any({"minecraft:magic", "minecraft:explosion", "minecraft:on_fire", "minecraft:fall", "minecraft:cactus", "minecraft:freeze", "minecraft:drown"})));
-        else op(std::format("damage {} {} {} by {}", victim, any({"0.5", "1", "4", "30"}), any({"minecraft:player_attack", "minecraft:mob_attack", "minecraft:arrow", "minecraft:thorns", "minecraft:explosion", "minecraft:trident"}),
+        if (chance(35)) { // by what stands in its place
+            if (chance(15)) op(std::format("execute at {} run summon lightning_bolt ~ ~ ~", victim));
+            else op(std::format("execute at {} run setblock ~ ~{} ~ {}", victim, chance(85) ? "" : "-1", hurting_block()));
+        } else if (chance(35)) op("kill " + victim);
+        else if (chance(70)) op(std::format("damage {} {} {}", victim, any({"0.5", "1", "4", "30"}), any({"minecraft:magic", "minecraft:explosion", "minecraft:on_fire", "minecraft:fall", "minecraft:cactus", "minecraft:freeze", "minecraft:drown",
+            "minecraft:in_fire", "minecraft:lava", "minecraft:hot_floor", "minecraft:campfire", "minecraft:lightning_bolt", "minecraft:wither", "minecraft:starve", "minecraft:dry_out", "minecraft:in_wall", "minecraft:sweet_berry_bush", "minecraft:sonic_boom", "minecraft:stalagmite"})));
+        else op(std::format("damage {} {} {} by {}", victim, any({"0.5", "1", "4", "30"}), any({"minecraft:player_attack", "minecraft:mob_attack", "minecraft:arrow", "minecraft:thorns", "minecraft:explosion", "minecraft:trident", "minecraft:indirect_magic", "minecraft:mob_projectile"}),
                             chance(60) ? player_ : selector()));
         rest(4);
         break;

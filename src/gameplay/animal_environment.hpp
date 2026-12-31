@@ -18,10 +18,12 @@ inline void note_ignition(Entity& body) {
     else if (equipped_kind(body.kind)) body.mob().edit_equipped().cooled = false;
 }
 
+// Observed on both official servers: tools/probe, creatures/contact_damage.
 [[nodiscard]] constexpr bool immune_to_fire(EntityKind kind) noexcept {
     return kind == EntityKind::zombified_piglin || kind == EntityKind::magma_cube ||
            kind == EntityKind::wither_skeleton || kind == EntityKind::wither || kind == EntityKind::warden ||
-           kind == EntityKind::blaze || kind == EntityKind::ghast || kind == EntityKind::strider;
+           kind == EntityKind::blaze || kind == EntityKind::ghast || kind == EntityKind::strider ||
+           kind == EntityKind::shulker || kind == EntityKind::vex || kind == EntityKind::zoglin;
 }
 
 // 64 blocks below the floor every body takes 4 points, and again after ten ticks.

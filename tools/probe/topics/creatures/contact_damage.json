@@ -1,0 +1,39 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Which creatures each block, and lightning, hurts, burns or freezes by contact",
+  "families": ["V23"],
+  "needs": ["console", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 95, 95]},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false},
+  "defaults": {
+    "ticks": 30,
+    "under": "stone",
+    "kinds": ["allay", "armadillo", "axolotl", "bat", "bee", "blaze", "bogged", "breeze", "camel", "cat", "cave_spider",
+      "chicken", "cod", "cow", "creaking", "creeper", "dolphin", "donkey", "drowned", "elder_guardian", "enderman",
+      "endermite", "evoker", "fox", "frog", "ghast", "glow_squid", "goat", "guardian", "happy_ghast", "hoglin", "horse",
+      "husk", "iron_golem", "llama", "magma_cube", "mooshroom", "mule", "ocelot", "panda", "parrot", "phantom", "pig",
+      "piglin", "piglin_brute", "pillager", "polar_bear", "pufferfish", "rabbit", "ravager", "salmon", "sheep", "shulker",
+      "silverfish", "skeleton", "skeleton_horse", "slime", "sniffer", "snow_golem", "spider", "squid", "stray", "strider",
+      "tadpole", "trader_llama", "tropical_fish", "turtle", "vex", "villager", "vindicator", "wandering_trader", "warden",
+      "witch", "wither", "wither_skeleton", "wolf", "zoglin", "zombie", "zombie_horse", "zombie_villager",
+      "zombified_piglin"]
+  },
+  "cases": [
+    {"name": "nothing", "block": "air"},
+    {"name": "fire", "block": "fire", "under": "netherrack"},
+    {"name": "soul fire", "block": "soul_fire", "under": "soul_sand"},
+    {"name": "campfire", "block": "campfire"},
+    {"name": "soul campfire", "block": "soul_campfire"},
+    {"name": "lava", "block": "lava"},
+    {"name": "lava cauldron", "block": "lava_cauldron"},
+    {"name": "magma block", "block": "air", "under": "magma_block", "walks": true},
+    {"name": "cactus", "block": "cactus", "under": "sand", "open": true},
+    {"name": "wither rose", "block": "wither_rose", "under": "dirt", "ticks": 60},
+    {"name": "powder snow", "block": "powder_snow", "ticks": 200, "amounts": true},
+    {"name": "lightning", "block": "air", "bolt": true}
+  ]
+}
