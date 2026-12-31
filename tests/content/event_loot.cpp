@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../sim/species_scene.hpp"
 #include "../support/density_pack.hpp"
 #include "../support/engine_under_test.hpp"
 #include "../support/scenario.hpp"
 #include "../../src/server/item_argument.hpp"
 #include "../../src/server/server_data.hpp"
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/reward_loot.hpp>
 
 namespace circuit::test {
 namespace {
@@ -99,6 +101,68 @@ CIRCUIT_TEST("event loot uses modeled block tables for mining, pistons and TNT")
         state = scene.step({});
         require(state_at(state, s).is_air() && count_items(state, items::diamond) == 1,
                 "the table has no decay function");
+    });
+}
+// The same selectors, in the same order, with and without the tables.
+// The standalone pools have independent recordings in the rules and
+// simulation suites. Compare launches, gear, experience and cursors too.
+WorldDump kill_group(const VersionBundle& b, std::shared_ptr<const GameData> game,
+                     std::initializer_list<EntityKind> kinds, bool burning = false) {
+    Scene scene(b, game);
+    auto state = scene.step({SetDifficulty{2}, SetDayTime{18000}, SetGameRule{"doMobLoot", 1}});
+    StoredPlacement kill{};
+    kill.return_only = true;
+    for (const auto kind : kinds) {
+        auto& e = species::put(state, kind, {2.5 + kill.actors.size() * 2, 32., 2.5}, 4411, true);
+        if (burning && animal_species(kind)) e.animal().timers.arrow_fire = 60;
+        if (burning && e.fish_family()) e.fish().fire = 60;
+        kill.actors.push_back({e.id, e.uuid.high, e.uuid.low, DimensionId::overworld});
+    }
+    scene.open(state);
+    auto result = scene.step({kill});
+    require(of_kind(scene.strict->trace(), TraceKind::command_kill).size() == kinds.size(), "all selected deaths ran");
+    return result;
+}
+
+CIRCUIT_TEST("event loot keeps the recorded creature pools and follows nested and shared pack tables") {
+    DensityPack pack;
+    pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")}};
+    pack.save();
+    releases(pack, [](const VersionBundle& b, const server::ServerData& data) {
+        using enum EntityKind;
+        const auto check = [&](std::initializer_list<EntityKind> kinds, bool burning = false) {
+            const auto loaded = kill_group(b, data.game, kinds, burning);
+            const auto standalone = kill_group(b, {}, kinds, burning);
+            require(loaded.overworld().sequences == standalone.overworld().sequences,
+                    std::format("{} sequence after {}", b.id, entity_kind_name(*kinds.begin())));
+            require(loaded.overworld().entities == standalone.overworld().entities,
+                    std::format("{} ordered drops after {}", b.id, entity_kind_name(*kinds.begin())));
+        };
+        for (bool burning : {false, true}) {
+            check({cow, chicken, pig, sheep, cow}, burning);
+            check({cod, salmon, tropical_fish, pufferfish}, burning);
+        }
+        check({zombie, drowned, skeleton, spider, creeper, witch, zombie});
+        check({blaze, ghast, wither_skeleton, breeze, iron_golem});
+    });
+
+    const std::string root = "data/minecraft/loot_table/entities/";
+    for (const auto* kind : {"cow", "zombie"})
+        pack.files[root + kind + ".json"] = R"({"random_sequence":"lab:shared","pools":[{"rolls":1,"entries":[
+            {"type":"item","name":"diamond","functions":[{"function":"set_count","count":{"min":1,"max":8}}]}]}]})";
+    pack.files[root + "sheep/white.json"] = R"({"pools":[{"rolls":1,"entries":[{"type":"item","name":"apple"}]}]})";
+    pack.save();
+    releases(pack, [](const VersionBundle& b, const server::ServerData& data) {
+        const auto result = kill_group(b, data.game, {EntityKind::cow, EntityKind::zombie, EntityKind::cow, EntityKind::sheep});
+        const auto& table = *data.game->reward_tables.at("minecraft:entities/cow");
+        auto next = RandomSequence::create(seed, table.sequence_hash(), {});
+        unsigned total = 0;
+        for (int i = 0; i < 3; ++i) total += 1 + next.next_int(8);
+        require(count_items(result, items::diamond) == total && count_items(result, items::apple) == 1 &&
+                count_items(result, items::white_wool) == 0, "the parent sheep table uses the pack's white subtable");
+        const auto& streams = result.overworld().sequences;
+        require(streams.size() == 2 && std::ranges::find(streams, std::pair{table.sequence(), next}) != streams.end(),
+                "one shared sequence across species, no speculative species draws");
     });
 }
 } // namespace

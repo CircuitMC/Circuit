@@ -764,14 +764,15 @@ struct DeathDrops {
 };
 
 std::optional<DeathDrops> prepare_drops(RuleContext& ctx, const Entity& body, const AnimalPayload& victim,
-                                        const detail::mob_loot::Kill& kill, const DeathDrops* earlier = nullptr) {
+                                        const detail::mob_loot::Kill& kill, const DeathDrops* earlier = nullptr,
+                                        detail::mob_loot::Cursors* cursors = nullptr) {
     const int looting = kill.looting;
     const bool smelt = kill.smelts;
-    if (detail::mob_loot::replaced(ctx, body.kind)) {
+    if (detail::mob_loot::uses_table(ctx, body.kind)) {
         DeathDrops drops{};
         auto local = LevelRandom::from_state(body.own_random);
         drops.replacement = std::make_shared<detail::mob_loot::Rolled>(detail::mob_loot::roll(
-            ctx, body, kill, earlier ? earlier->replacement.get() : nullptr, local));
+            ctx, body, kill, cursors, local));
         return drops;
     }
     const auto* continuation = earlier ? &earlier->sequence : nullptr;
@@ -1107,6 +1108,7 @@ contracts::Result<MeleeGroup> prepare_group(RuleContext& ctx, const PlayerInvent
         // Only this local preview advances until all births are feasible.
         constexpr auto species_count = static_cast<unsigned>(contracts::AnimalSpecies::pig) + 1;
         std::array<const DeathDrops*, species_count> previous{};
+        detail::mob_loot::Cursors cursors;
         std::array<const detail::CreatureDrops*, detail::creature_pool_count> creature_sequences{};
         for (auto& v : victims) {
             if (!(v.event.flags & hit::killed)) continue;
@@ -1116,7 +1118,7 @@ contracts::Result<MeleeGroup> prepare_group(RuleContext& ctx, const PlayerInvent
                 auto& creature_prior = creature_sequences[detail::creature_pool(v.body.kind)];
                 auto loot = detail::preview_weapon_drops(ctx, v.body, true, creature_prior ? &creature_prior->sequence : nullptr, false,
                     blow.bonus.reflected ? nullptr : &attacker.slots[contracts::hotbar_first + actor.held], true,
-                    creature_prior ? creature_prior->replacement.get() : nullptr);
+                    &cursors);
                 if (!loot) return std::unexpected(ErrorCode::not_usable);
                 v.drops = std::make_unique<detail::CreatureDrops>(std::move(*loot));
                 if (!equipped_kind(v.body.kind) || v.drops->named || v.drops->replacement) creature_prior = v.drops.get();
@@ -1142,7 +1144,7 @@ contracts::Result<MeleeGroup> prepare_group(RuleContext& ctx, const PlayerInvent
             }
             const auto* used = blow.bonus.reflected ? nullptr : &weapon;
             v.loot = prepare_drops(ctx, v.body, v.body.animal(),
-                                   {.credited = true, .weapon = used, .looting = looting, .smelts = smelt, .direct = used != nullptr}, prior);
+                                   {.credited = true, .weapon = used, .looting = looting, .smelts = smelt, .direct = used != nullptr}, prior, &cursors);
             if (!v.loot) return std::unexpected(ErrorCode::not_usable);
             prior = &*v.loot;
             // One to three XP can require two one-point orbs. A merge
@@ -2391,6 +2393,7 @@ contracts::Result<std::function<void()>> plan_kill(RuleContext& ctx, std::span<c
     deaths->reserve(targets.size()); // Sequence pointers must remain stable.
     constexpr auto count = static_cast<unsigned>(contracts::AnimalSpecies::pig) + 1;
     std::array<std::array<const DeathDrops*, count>, contracts::dimension_count> farms{};
+    std::array<detail::mob_loot::Cursors, contracts::dimension_count> cursors;
     std::array<std::array<const detail::CreatureDrops*, detail::creature_pool_count>, contracts::dimension_count> creatures{};
     unsigned reserve{};
     const bool loot = ctx.game_rule("doMobLoot");
@@ -2475,7 +2478,7 @@ contracts::Result<std::function<void()>> plan_kill(RuleContext& ctx, std::span<c
             reserve += saddle_drop(ctx, e, change.credited);
             if (loot && !change.baby) {
                 auto& previous = farms[level][static_cast<unsigned>(*species)];
-                change.farm = prepare_drops(ctx, e, a, {.credited = change.credited}, previous);
+                change.farm = prepare_drops(ctx, e, a, {.credited = change.credited}, previous, &cursors[level]);
                 if (!change.farm) return std::unexpected(ErrorCode::not_usable);
                 previous = &*change.farm;
                 reserve += change.farm->size() + (change.credited ? 2 : 0);
@@ -2491,7 +2494,7 @@ contracts::Result<std::function<void()>> plan_kill(RuleContext& ctx, std::span<c
         if (loot) {
             auto& previous = creatures[level][detail::creature_pool(e.kind)];
             change.other = detail::preview_weapon_drops(ctx, e, change.credited, previous ? &previous->sequence : nullptr, false,
-                                                        nullptr, false, previous ? previous->replacement.get() : nullptr);
+                                                        nullptr, false, &cursors[level]);
             if (!change.other) return std::unexpected(ErrorCode::not_usable);
             if (!equipped_kind(e.kind) || change.other->named || change.other->replacement) previous = &*change.other;
             reserve += change.other->reserve();

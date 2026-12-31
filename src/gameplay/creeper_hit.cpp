@@ -367,13 +367,13 @@ bool apply(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
         const auto* user = player ? ctx.peek_player(owner) : nullptr;
         const auto* held = user && user->avatar && user->avatar->held <= 8 ?
             &user->slots[contracts::hotbar_first + user->avatar->held] : nullptr;
-        drops = preview_weapon_drops(ctx, body, player || initial.player_credit, nullptr, archer, held, false);
-        if (!drops) return false;
         // A direct return qualifies in 772. The following explosion
         // cannot add another record or qualify by radial damage alone.
-        if (ctx.bundle().protocol >= 772 && player && body.kind == EntityKind::ghast &&
-            !blast.radial && projectile && projectile->kind == EntityKind::fireball)
-            if (!drops->replacement) drops->stacks.at(drops->count++) = {items::music_disc_tears, 1};
+        const bool returned = ctx.bundle().protocol >= 772 && player && body.kind == EntityKind::ghast &&
+                              !blast.radial && projectile && projectile->kind == EntityKind::fireball;
+        drops = preview_weapon_drops(ctx, body, player || initial.player_credit, nullptr, archer, held, false, nullptr, returned);
+        if (!drops) return false;
+        if (returned && !drops->replacement) drops->stacks.at(drops->count++) = {items::music_disc_tears, 1};
         if (!drops->can_emit(ctx)) return false;
     } else if (!c.health && equipped_kind(body.kind)) {
         drops = equipment_drops(body, {}, false, false, ctx.bundle().protocol == 769);

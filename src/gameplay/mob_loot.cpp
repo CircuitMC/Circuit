@@ -55,12 +55,14 @@ RewardEntity subject(const Entity& body, const GameData* data, std::string_view 
 }
 } // namespace
 
-bool replaced(const RuleContext& ctx, EntityKind kind) {
+bool uses_table(const RuleContext& ctx, EntityKind kind) {
     const auto* data = ctx.data();
-    return data && !data->replaced_mob_tables.empty() && data->replaced_mob_tables.contains(table_of(kind));
+    if (!data || (data->reward_tables.empty() && data->replaced_mob_tables.empty())) return false;
+    const auto id = table_of(kind);
+    return data->reward_tables.contains(id) || data->replaced_mob_tables.contains(id);
 }
 
-Rolled roll(RuleContext& ctx, const Entity& body, const Kill& kill, const Rolled* earlier, LevelRandom& local) {
+Rolled roll(RuleContext& ctx, const Entity& body, const Kill& kill, Cursors* cursors, LevelRandom& local) {
     Rolled out;
     const auto& data = *ctx.data();
     const auto found = data.reward_tables.find(table_of(body.kind));
@@ -68,10 +70,9 @@ Rolled roll(RuleContext& ctx, const Entity& body, const Kill& kill, const Rolled
     const auto& table = *found->second;
     RewardRandom random{local};
     if (!table.sequence().empty()) {
-        const auto state = earlier && earlier->key == table.sequence() ? std::optional{earlier->next} :
-                           ctx.preview_random_sequence(table.sequence(), table.sequence_hash());
-        if (!state) return out;
-        random.named = *state;
+        if (cursors && cursors->contains(table.sequence())) random.named = cursors->at(table.sequence());
+        else random.named = ctx.preview_random_sequence(table.sequence(), table.sequence_hash());
+        if (!random.named) return out;
     }
     const auto holder = body.uuid.text();
     const auto sky = ctx.sky();
@@ -80,7 +81,16 @@ Rolled roll(RuleContext& ctx, const Entity& body, const Kill& kill, const Rolled
     context.subject = subject(body, &data, holder);
     if (kill.weapon) context.attacker = {.type = "minecraft:player", .smelts_loot = kill.smelts};
     else if (kill.archer) context.attacker = {.type = "minecraft:skeleton"};
-    if (kill.direct) context.direct = context.attacker;
+    if (kill.direct) {
+        context.direct = context.attacker;
+        context.damage = "minecraft:player_attack";
+    } else if (kill.returned_fireball) {
+        context.direct.type = "minecraft:fireball";
+        context.damage = "minecraft:fireball";
+    } else if (kill.archer) {
+        context.direct.type = "minecraft:arrow";
+        context.damage = "minecraft:arrow";
+    }
     context.killed_by_player = kill.credited;
     context.looting = kill.looting;
     context.day_time = sky.day_time;
@@ -107,6 +117,7 @@ Rolled roll(RuleContext& ctx, const Entity& body, const Kill& kill, const Rolled
         out.key = table.sequence();
         out.hash = table.sequence_hash();
         out.next = *random.named;
+        if (cursors) cursors->insert_or_assign(out.key, out.next);
     } else local = random.level;
     return out;
 }
