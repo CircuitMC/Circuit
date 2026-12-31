@@ -220,14 +220,18 @@ const KnownName* Book::known(std::string_view name, Time now) const {
 }
 
 storage::Status Book::save_names(bool background) try {
+    storage::Status previous;
     if (saving_names_.valid()) {
         if (background && saving_names_.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return {};
-        if (auto status = saving_names_.get(); !status) {
+        previous = saving_names_.get();
+        if (!previous) {
             names_changed_ = true;
-            return status;
+            // Shutdown has no later save. Write the latest names here and
+            // still report the earlier failure to the operator.
+            if (background) return previous;
         }
     }
-    if (!disk_ || !names_changed_) return {};
+    if (!disk_ || !names_changed_) return previous;
     auto write = [disk = disk_, root = root_, names = names_]() -> storage::Status {
         auto status = place(*disk, root / names_file, encode(names));
         if (status) status = disk->sync_directory(root);
@@ -235,9 +239,12 @@ storage::Status Book::save_names(bool background) try {
         return {};
     };
     if (background) saving_names_ = std::async(std::launch::async, std::move(write));
-    else if (auto status = write(); !status) return status;
+    else if (auto status = write(); !status) {
+        if (!previous) return std::unexpected(previous.error() + "\n" + status.error());
+        return status;
+    }
     names_changed_ = false;
-    return {};
+    return previous;
 } catch (const std::exception& error) {
     names_changed_ = true;
     return std::unexpected(std::format("cannot save {}: {}", names_file, error.what()));

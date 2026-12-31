@@ -291,6 +291,23 @@ CIRCUIT_TEST("a background name cache failure leaves later names for a fresh wri
     require(saved.contains("Bob") && saved.contains("alice"), "both names saved");
 }
 
+CIRCUIT_TEST("shutdown writes the latest names even when the previous background write failed") {
+    MemoryFilesystem disk;
+    disk.create_directories("server").value();
+    Book book(disk, "server");
+    book.settle();
+    const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+    book.remember({5, 6}, "Bob", now);
+    disk.fail_once(disk.operations(), "first write failed");
+    book.save_names(true).value();
+    book.remember({7, 8}, "Alice", now);
+    const auto status = book.save_names();
+    require(!status && status.error().contains("first write failed"), "the earlier error is reported");
+    auto image = disk.crashed();
+    Book loaded(image, "server");
+    require(loaded.known("Bob", now) && loaded.known("Alice", now), "both names survive without another save");
+}
+
 CIRCUIT_TEST("lists left in another directory are named unless they are empty") {
     MemoryFilesystem disk;
     require(disk.create_directories("server").has_value(), "directory");
