@@ -176,6 +176,12 @@ Modifier Compiler::copy(const Json& node, std::string_view kind, int depth) {
                 const auto value = d.context.queries.data(source);
                 require(value.has_value());
                 root = read_tag(value->bytes());
+                // A player projection is partial. Never copy it wholesale
+                // or treat an unavailable field as a missing path.
+                if (source == RewardSource::subject && d.context.subject.type == "minecraft:player")
+                    for (const auto& copy : copies)
+                        require(!copy.source.empty() && copy.source.front().kind == nbt_path::Step::field &&
+                                root.find(copy.source.front().key));
             }
             const auto old = component_of(*parts, s.item, "custom_data");
             auto data = old ? read_tag(*old) : Tag::compound();

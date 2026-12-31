@@ -2,6 +2,7 @@
 #include "nbt_path.hpp"
 #include "item_argument.hpp"
 #include <circuit/contracts/command_storage.hpp>
+#include <algorithm>
 #include <charconv>
 #include <utility>
 
@@ -79,9 +80,14 @@ std::optional<Path> parse(std::string_view token) {
     return path;
 }
 
-namespace {
 bool matches(const Tag& value, const Tag& pattern) {
     if (value.type() != pattern.type()) return false;
+    if (pattern.type() == TagType::list) {
+        if (pattern.items().empty()) return value.items().empty();
+        return std::ranges::all_of(pattern.items(), [&](const Tag& wanted) {
+            return std::ranges::any_of(value.items(), [&](const Tag& item) { return matches(item, wanted); });
+        });
+    }
     if (pattern.type() != TagType::compound) return pattern == value;
     for (std::size_t i = 0; i < pattern.keys().size(); ++i) {
         const auto* field = value.find(pattern.keys()[i]);
@@ -89,8 +95,6 @@ bool matches(const Tag& value, const Tag& pattern) {
     }
     return true;
 }
-
-} // namespace
 
 bool selected(const Step& step, const Tag& value, std::size_t i, std::size_t length) {
     if (step.kind == Step::all) return true;

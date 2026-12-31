@@ -24,11 +24,15 @@ struct Placing {
     std::int64_t seed{};
     bool actors{true};
     bool strict{}; // no block reacts
+    bool soaks{true}; // a block that can hold water keeps the water it replaces
 };
 // The blocks and entities of a box; no value when a part is not loaded or it
 // is larger than a template can be.
 [[nodiscard]] std::optional<contracts::editor::Template> collect(RuleContext&, contracts::BlockPos low, contracts::BlockPos size, bool actors);
 void build(RuleContext&, const contracts::editor::Template&, const Placing&);
+// Puts other contents into the block that is there, as commands do. False for
+// blocks whose contents nobody would be told about.
+[[nodiscard]] bool rewrite(RuleContext&, contracts::BlockPos, BlockEntity contents);
 void apply_generated(RuleContext&, const GeneratedPlacement&);
 
 } // namespace circuit::gameplay::editor_cell

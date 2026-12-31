@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "editor_data.hpp"
+#include "entity_data.hpp"
 #include "structure_resource.hpp"
 #include <circuit/evidence/content.hpp>
 #include <circuit/gameplay/block_registry.hpp>
@@ -195,7 +196,10 @@ std::expected<Template, std::string> read_template_file(const contracts::Version
     auto root = read_saved_root(bytes);
     if (!root) return std::unexpected(root.error());
     const auto* version = root->find("DataVersion");
-    if (!version || version->type() != TagType::int_ || version->integer() != bundle.data_version)
+    // The recorded lab pack ships its 1.21.4 templates to both releases.
+    // Resolve every state against the destination registry below.
+    if (!version || version->type() != TagType::int_ ||
+        (version->integer() != bundle.data_version && !(bundle.protocol == 772 && version->integer() == 4189)))
         return std::unexpected("template data version does not match this world");
     const auto release = bundle.schema.content_release;
     Template out;
@@ -457,6 +461,12 @@ public:
                 tag->set(std::string(key), Tag::byte(side[static_cast<std::size_t>(turned_face(quarter[static_cast<std::size_t>(face)]))]));
             }
             place = {home.x + 0.5, home.y + 0.5, home.z + 0.5};
+        }
+        // A pack can supply just the non-default fields of a stand.
+        if (id == "minecraft:armor_stand" && !tag->find("Motion")) {
+            auto full = saved_entity("minecraft:armor_stand", *tag, bundle_.protocol);
+            if (!full) return {};
+            tag = std::move(full);
         }
         tag->set("Pos", doubles({place.x, place.y, place.z}));
         // The rules give it a new identity. A file need not hold one.

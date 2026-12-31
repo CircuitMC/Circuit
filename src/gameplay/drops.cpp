@@ -172,7 +172,7 @@ std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos
 namespace {
 bool names_drop(BlockState s) {
     return (is_container(s.type()) && !s.is(BlockType::shulker_box) && !s.is(BlockType::crafter) && !s.is(BlockType::chiseled_bookshelf)) ||
-           growth::name_of(s) == "enchanting_table";
+           s.is(BlockType::beacon) || growth::name_of(s) == "enchanting_table";
 }
 bool players_head(BlockState s) {
     const auto n = growth::name_of(s);

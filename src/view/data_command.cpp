@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../server/implicit_block_data.hpp"
 #include "../server/editor_data.hpp"
 #include "data_command.hpp"
 #include "../server/anvil_locator.hpp"
@@ -20,6 +21,7 @@
 #include "../server/anvil_animals.hpp"
 #include "../server/world_codec.hpp"
 #include <circuit/runtime/engine.hpp>
+#include <circuit/gameplay/item_ids.hpp>
 #include <algorithm>
 #include <utility>
 #include "village_label.hpp"
@@ -349,6 +351,7 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
     std::string_view id;
     switch (box.kind) {
     case gameplay::BlockType::chest: id = "minecraft:chest"; break;
+    case gameplay::BlockType::chiseled_bookshelf: id = "minecraft:chiseled_bookshelf"; break;
     case gameplay::BlockType::brewing_stand: id = "minecraft:brewing_stand"; break;
     case gameplay::BlockType::furnace: id = "minecraft:furnace"; break;
     case gameplay::BlockType::crafter: id = "minecraft:crafter"; break;
@@ -381,6 +384,8 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
         list.push(std::move(*item));
     }
     auto root = Tag::compound();
+    if (box.kind == gameplay::BlockType::chiseled_bookshelf)
+        root.set("last_interacted_slot", Tag::int_(box.signal - 1));
     if (modern) root.set("components", Tag::compound());
     root.set("x", Tag::int_(pos.x));
     root.set("y", Tag::int_(pos.y));
@@ -798,9 +803,35 @@ std::optional<Tag> player_data_source(const gameplay::PlayerInventory& player, s
     return root;
 }
 
-std::optional<Tag> block_data_source(const gameplay::BlockEntity& box, contracts::BlockPos pos,
+std::optional<Tag> block_data_source(const gameplay::BlockEntity& box, gameplay::BlockState state, contracts::BlockPos pos,
     const protocol::ContentTables& tables, const server::Wire& wire) {
-    return inventory(box, pos, wire, tables);
+    if (auto root = inventory(box, pos, wire, tables)) return root;
+    // The rest shows what the save would hold.
+    const bool modern = wire.protocol() == 772;
+    const auto bundle = contracts::BundleRegistry::select_for_replay(modern ? "java-1.21.8" : "java-1.21.4", portal_rules);
+    if (!bundle) return {};
+    auto saved = server::anvil::write_block_data(**bundle, wire.component_context(), state, box);
+    if (!saved) return {};
+    // Placement consumes the block state component. Only the remaining
+    // components appear on the block in the recorded data queries.
+    if (const auto* parts = saved->find("components"); parts && parts->find("minecraft:block_state")) {
+        auto root = Tag::compound();
+        for (const auto& key : saved->keys())
+            if (key != "components") root.set(key, *saved->find(key));
+        auto kept = Tag::compound();
+        for (const auto& key : parts->keys())
+            if (key != "minecraft:block_state") kept.set(key, *parts->find(key));
+        if (!kept.keys().empty()) root.set("components", std::move(kept));
+        *saved = std::move(root);
+    }
+    // A plain book can only be put here by command. It has no pages.
+    if (state.is(gameplay::BlockType::lectern) && !box.slots.empty() && box.slots.front().item == gameplay::items::book)
+        saved->set("Page", Tag::int_(-1));
+    saved->set("x", Tag::int_(pos.x));
+    saved->set("y", Tag::int_(pos.y));
+    saved->set("z", Tag::int_(pos.z));
+    if (modern && !saved->find("components")) saved->set("components", Tag::compound());
+    return server::storage_order(*saved, false);
 }
 
 std::optional<Tag> entity_data_source(const gameplay::Entity& entity, std::string_view key,
@@ -943,9 +974,10 @@ protocol::nbt::Tag block_data_query(std::span<const std::string_view> args, cons
     if (!state) return unsupported(false);
     const auto box = engine.block_entity(source.level, *pos);
     if (!box) return unsupported(false);
-    if (!*box) return error("commands.data.block.invalid");
-    if ((*box)->kind != state->type()) return unsupported(false);
-    auto root = inventory(**box, *pos, wire, tables);
+    if (*box && (*box)->kind != state->type()) return unsupported(false);
+    auto root = *box ? block_data_source(**box, *state, *pos, tables, wire)
+                     : server::implicit_block_data(*state, *pos, wire.protocol() == 772);
+    if (!*box && !root) return error("commands.data.block.invalid");
     if (root) server::apply_container_variant(*root, *state);
     if (!root) return unsupported(false);
     const auto path = args.size() > 6 ? args[6] : std::string_view{};

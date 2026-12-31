@@ -124,6 +124,8 @@ SlotChange set_actor_item(Entity& e, int slot, const ItemStack& stack, std::int3
     }
     const auto gear = gear_of(slot);
     if (!gear) return refused;
+    // An empty hand on a pig stays empty and counts as a successful write.
+    if (e.kind == EntityKind::pig && slot == 98 && stack.empty()) return done;
     if (slot == 105)
         if (const auto takes = body_takes(e, stack, protocol); takes != done) return takes;
     if (*gear == 7) {

@@ -1,0 +1,226 @@
+# One case per line. A section without a version applies to both releases.
+
+[creatures/ways]
+cost/cobweb/0/7 cow
+cost/cobweb/0/7 pig
+cost/cobweb/0/7 strider
+shapes/gap_1_carpet/7 rabbit
+steps/step_1750_stone_snow7/11 spider
+
+[creatures/ways-1.21.4]
+water/lava_lake/9 strider
+
+[creatures/ways-1.21.8]
+steps/step_1500_stone_slab/11 spider
+
+[progress/interaction_items]
+air on chest_minecart
+air on hopper_minecart
+air on item_frame {Facing:3b,Item:{id:"minecraft:stick",count:1}}
+air on leash_knot
+air on minecart
+air on oak_chest_boat
+air on tnt_minecart
+beef on wild wolf
+boarding a cart twice
+bucket on cow
+carrot on cow
+coal on furnace_minecart
+cooked_beef on wild wolf
+cookie on own hurt parrot
+cookie on own parrot
+cookie on wild parrot
+cow_spawn_egg on cow
+empty hand on cow
+empty hand on minecart
+empty hand on oak_boat
+feed chicken
+feed cow
+feed panda
+feed sheep
+feed young chicken
+feed young cow
+feed young sheep
+fire_charge on creeper
+flint_and_steel on creeper
+flint_and_steel on tnt_minecart
+golden_apple on zombie_villager
+golden_apple on zombie_villager {active_effects:[{id:"minecraft:weakness",duration:900}]}
+lead on cow
+lead on frog
+lead on minecart
+lead on oak_boat
+name tag on cow
+name tag on minecart
+name tag on oak_boat
+one lead on cow
+one lead on frog
+one lead on minecart
+one lead on oak_boat
+pig_spawn_egg on cow
+plain name tag on cow
+plain name tag on horse
+plain name tag on minecart
+plain name tag on oak_boat
+plain name tag on villager
+red_dye on own cat
+red_dye on own hurt cat
+red_dye on own hurt wolf
+red_dye on own wolf
+red_dye on sheep
+scute on wolf armor with damage 0
+shears on sheep
+shears on sheep {Sheared:1b}
+shears on wolf armor with damage 0
+stick on cow
+stick on end_crystal
+stick on furnace_minecart
+stick on glow_item_frame {Facing:3b}
+stick on interaction {width:1f,height:1f,response:1b}
+stick on interaction {width:1f,height:1f}
+stick on item_frame {Facing:3b}
+stick on minecart
+stick on oak_boat
+wheat in the other hand on cow
+wheat on cow {Age:6000}
+wheat on cow {InLove:600}
+white_dye on sheep
+
+[progress/interaction_items-1.21.4]
+bone on wild wolf
+cod on wild cat
+scute on wolf armor with damage 12
+scute on wolf armor with damage 4
+shears on wolf armor with damage 12
+shears on wolf armor with damage 4
+
+[progress/interaction_items-1.21.8]
+lead on creeper
+lead on zombie
+one lead on creeper
+one lead on zombie
+
+[progress/statistics]
+climb
+dig chest with air
+dig cobweb with iron_sword
+dig diamond_ore with wooden_pickaxe
+dig stone with air
+dig stone with iron_sword
+dig stone with stick
+dive
+forty ticks
+forty ticks of sneaking
+hit a cow with absorption
+hit a cow with air
+hit a cow with iron_axe
+hit a cow with iron_pickaxe
+hit a cow with iron_sword
+hit a cow with iron_sword[damage=249]
+hit a cow with mace
+hit a cow with resistance
+hit a cow with stick
+hit a cow with trident
+hurt by a pig
+hurt: a totem
+hurt: death by fall
+kill a chicken with air
+kill a chicken with iron_axe
+kill a chicken with iron_pickaxe
+kill a chicken with iron_sword
+kill a chicken with iron_sword[damage=249]
+kill a chicken with mace
+kill a chicken with stick
+kill a chicken with trident
+killed by a pig
+killed by magic of a pig
+one player hits another, for alice
+one player hits another, for bob
+one player kills another, for bob
+pick up part of ten
+sneak
+sprint
+the last map of a creative player
+throw a crafted stack
+use air on villager
+use armor_stand 2 on stone
+use bell
+use bone_meal 3 on wheat
+use brush on suspicious_sand
+use bucket on cow
+use bucket on water
+use cow_spawn_egg 2 on stone
+use crossbow for 40 ticks
+use flint_and_steel on stone
+use flint_and_steel[damage=63] on stone
+use glass_bottle 2 on water_cauldron[level=3]
+use goat_horn for 5 ticks
+use honeycomb 2 on copper_block
+use iron_axe on oak_log
+use iron_helmet for 5 ticks
+use iron_hoe on dirt
+use iron_shovel on grass_block
+use item_frame 2 on stone
+use lead 2 on cow
+use name_tag on cow
+use red_dye 2 on sheep
+use shears nearly broken on sheep
+use shears on pumpkin
+use shears on sheep
+use spyglass for 5 ticks
+use wheat 3 on cow
+use written_book for 5 ticks
+wade
+walk in steps below half a hundredth
+walk in uneven steps
+walk ten blocks
+wound, a kill and a death after 1
+wound, a kill and a death after 25
+
+[progress/statistics-1.21.4]
+dig oak_leaves with shears
+
+[progress/statistics-1.21.8]
+dig torch with iron_pickaxe
+one player kills another, for alice
+
+[progress/told]
+a challenge, unannounced
+a hidden child
+a second join
+an award taken
+an award taken, unannounced
+an award without a look
+an iron helmet put on
+an iron helmet put on, unannounced
+an iron ingot
+an iron ingot, unannounced
+another player joins
+both in one tick
+death
+everything taken
+everything taken again
+everything taken again, unannounced
+everything taken, unannounced
+met after the pack returned
+met again with full hands
+one criterion taken back
+taken back
+the hand empties and fills again
+the hand empties and fills again, unannounced
+the pack leaves
+the pack returns
+the second criterion
+
+[villages/hero_breaks-1.21.4]
+a hero 12 blocks away for 900 ticks
+column away after 300 ticks, run 2
+column away after 300 ticks, run 3
+column away after a gift, run 2
+
+[villages/offers-1.21.4]
+farmer 4 plains
+fletcher 5 plains
+mason 4 plains
+shepherd 2 plains
+wandering trader

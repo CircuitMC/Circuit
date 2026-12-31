@@ -2,7 +2,11 @@
 #include "item_modify.hpp"
 #include "reward_tables.hpp"
 #include "item_argument.hpp"
+#include "snbt.hpp"
 #include "wire.hpp"
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <format>
 
 namespace circuit::server {
@@ -12,18 +16,54 @@ const gameplay::GameData& game(const CommandSource& source) {
     return source.inventory_data ? *source.inventory_data : empty;
 }
 
+// The registry of loot functions, the same in both releases.
+constexpr std::array<std::string_view, 40> loot_functions{
+    "apply_bonus", "copy_components", "copy_custom_data", "copy_name", "copy_state", "enchant_randomly", "enchant_with_levels",
+    "enchanted_count_increase", "exploration_map", "explosion_decay", "fill_player_head", "filtered", "furnace_smelt", "limit_count",
+    "modify_contents", "reference", "sequence", "set_attributes", "set_banner_pattern", "set_book_cover", "set_components",
+    "set_contents", "set_count", "set_custom_data", "set_custom_model_data", "set_damage", "set_enchantments",
+    "set_firework_explosion", "set_fireworks", "set_instrument", "set_item", "set_loot_table", "set_lore", "set_name",
+    "set_ominous_bottle_amplifier", "set_potion", "set_stew_effect", "set_writable_book_pages", "set_written_book_pages",
+    "toggle_tooltips"};
+
+// The text of a modifier in the form that the packs use. Flags are the only
+// bytes in it.
+std::optional<std::string> pack_text(const protocol::nbt::Tag& tag, std::string_view field = {}) {
+    using enum protocol::nbt::TagType;
+    switch (tag.type()) {
+    case byte_:
+        if (field == "add" || field == "replace") return tag.integer() ? "true" : "false";
+        return std::to_string(tag.integer());
+    case short_: case int_: case long_: return std::to_string(tag.integer());
+    case float_: case double_:
+        return std::isfinite(tag.real()) ? std::optional(std::format("{}", tag.real())) : std::nullopt;
+    case string: return '"' + json_escape(tag.text()) + '"';
+    case compound: case list: {
+        const bool named = tag.type() == compound;
+        std::string out(1, named ? '{' : '[');
+        for (std::size_t i = 0; i < tag.items().size(); ++i) {
+            const auto name = named ? std::string_view(tag.keys()[i]) : std::string_view{};
+            const auto value = pack_text(tag.items()[i], name);
+            if (!value) return {};
+            if (i) out += ',';
+            if (named) out += '"' + json_escape(name) + "\":";
+            out += *value;
+        }
+        return out + (named ? '}' : ']');
+    }
+    default: return {};
+    }
+}
+
 std::optional<auth::Json> inline_modifier(std::string_view input, bool modern) {
     if (auto json = auth::Json::parse(input)) return std::move(*json);
-    // The recorded short SNBT form of set_count (commands/irep).
-    // Don't reinterpret arbitrary NBT byte values as JSON booleans.
-    using enum protocol::nbt::TagType;
-    auto tag = storage_literal(input, modern);
-    if (!tag || tag->type() != compound || tag->keys().size() != 2) return {};
-    const auto* function = tag->find("function");
-    const auto* count = tag->find("count");
-    if (!function || function->type() != string || (function->text() != "set_count" && function->text() != "minecraft:set_count") ||
-        !count || count->type() != int_) return {};
-    return auth::Json::parse(std::format(R"({{"function":"minecraft:set_count","count":{}}})", count->integer())).value();
+    const auto read = snbt::read(input, 0, modern);
+    if (!read) return {};
+    const auto text = pack_text(read->tag);
+    if (!text) return {};
+    auto json = auth::Json::parse(*text);
+    if (!json) return {};
+    return std::move(*json);
 }
 
 std::optional<contracts::StorageValue> stored(const CommandSource::DataField& field) {
@@ -54,13 +94,42 @@ std::shared_ptr<const gameplay::ItemModifier> modifier_argument(const CommandSou
         source.summon_wire->component_context());
 }
 
+std::optional<CommandFailure> modifier_failure(std::string_view command, std::size_t at, bool modern) {
+    auto input = command.substr(at);
+    if (!input.starts_with('{') && !input.starts_with('[')) {
+        if (input.starts_with(':')) input.remove_prefix(1);
+        const auto id = (input.contains(':') ? "" : "minecraft:") + std::string(input);
+        if (!protocol::valid_identifier(id)) return {};
+        if (modern) return CommandFailure{"argument.resource_or_id.no_such_element", {id, "minecraft:item_modifier"}, command.size()};
+        return CommandFailure{"argument.resource_or_id.failed_to_parse",
+            {"Failed to get element ResourceKey[minecraft:item_modifier / " + id + "]"}, command.size()};
+    }
+    const auto read = snbt::read(command, at, modern);
+    if (!read) return read.error();
+    // Recorded for a function that no release has.
+    const auto* function = read->tag.type() == protocol::nbt::TagType::compound ? read->tag.find("function") : nullptr;
+    if (!function || function->type() != protocol::nbt::TagType::string || read->tag.keys().size() != 1) return {};
+    const auto id = (function->text().contains(':') ? "" : "minecraft:") + function->text();
+    if (id.starts_with("minecraft:") && std::ranges::contains(loot_functions, std::string_view(id).substr(10))) return {};
+    return CommandFailure{"argument.resource_or_id.failed_to_parse",
+        {std::format("Failed to parse either. First: Unknown registry key in ResourceKey[minecraft:root / minecraft:loot_function_type]: {}; "
+                     "Second: Not a list: {{function:\"{}\"}}", id, function->text())}, read->end};
+}
+
 std::optional<contracts::ItemStack> modify_stack(const CommandSource& source, const gameplay::ItemModifier& program,
                                                  gameplay::RewardContext context, const contracts::ItemStack& stack) {
-    if (stack.empty()) return {};
+    // Recorded: an empty slot is modified without an effect.
+    if (stack.empty()) return contracts::ItemStack{};
     if (context.subject.type == "minecraft:player" && source.read_player)
         context.queries.data = [&](gameplay::RewardSource which) -> std::optional<contracts::StorageValue> {
             if (which != gameplay::RewardSource::subject) return {};
-            return stored(source.read_player(context.subject.player, {}));
+            // The player data reader supplies one field at a time. Keep
+            // the same types as data get, including the list of doubles.
+            auto data = protocol::nbt::Tag::compound();
+            for (const auto* key : {"Pos", "Health", "Air", "SelectedItemSlot"})
+                if (const auto root = source.read_player(context.subject.player, key))
+                    if (const auto* item = root->find(key)) data.set(key, *item);
+            return stored(data);
         };
     bool unavailable{};
     if (source.read_storage)

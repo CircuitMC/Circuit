@@ -2,7 +2,11 @@
 #include <circuit/gameplay/actor_action.hpp>
 #include <deque>
 #include "block_interpreter.hpp"
-#include "place_command.hpp"
+#include "operation_line.hpp"
+#include "terrain_noise.hpp"
+#include <bit>
+#include "../view/command_error.hpp"
+#include "../view/operation_feedback.hpp"
 #include "../gameplay/editor_tick.hpp"
 #include "entity_data.hpp"
 #include "text_component.hpp"
@@ -473,6 +477,95 @@ struct Script {
     }
 };
 
+Blob saved_form(const Tag& tag) {
+    protocol::Writer out;
+    protocol::nbt::write_network(out, tag);
+    return Blob(out.take());
+}
+
+// A placement of the level's generator, a saved structure or a block with
+// contents, with the answer of the official servers.
+CommandSource::LiveAnswer live_placement(BlockSource& source, const OperationLine& line, DimensionId level, BlockPos pos) {
+    using namespace view::command_feedback;
+    using enum OperationLine::Placement::Kind;
+    auto& world = source.world;
+    const bool modern = world.bundle().protocol == 772;
+    const auto refuse = [&](std::string key, std::vector<Tag> args = {}) {
+        return CommandSource::LiveAnswer{false, red_line(typed_arguments(std::move(key), std::move(args), modern))};
+    };
+    const gameplay::CommandActorLevel scope(world, level);
+    if (!world.chunk_generation(chunk_of(pos))) return refuse("argument.pos.unloaded");
+    if (!gameplay::in_world(world.world(), pos)) return refuse("argument.pos.outofworld");
+    if (line.contents) {
+        const auto& op = std::get<FillBlocks>(*line.operation);
+        const auto state = gameplay::BlockState::decode(op.state);
+        const auto* host = world.template_host();
+        editor::Template one;
+        one.size = {1, 1, 1};
+        one.palettes = {{op.state}};
+        one.cells = {{.data = 1}};
+        one.data = {saved_form(*line.contents)};
+        const auto contents = state && host ? host->contents(*state, one.data.front()) : std::nullopt;
+        if (!contents)
+            return {false, protocol::nbt::colored_text("This block data is not supported here.", "red")};
+        if (op.mode == FillBlocks::Mode::keep && !world.block(pos).is_air()) return refuse("commands.setblock.failed");
+        // Repeating the same chest placement fails. Compare the saved
+        // contents without the creation order or the players viewing it.
+        if (op.mode == FillBlocks::Mode::replace && !op.strict && state->is(gameplay::BlockType::chest) &&
+            world.block(pos) == *state) {
+            if (const auto* current = world.peek_block_entity(pos)) {
+                const auto before = host->save(*state, *current);
+                if (!before.empty() && before == host->save(*state, *contents)) return refuse("commands.setblock.failed");
+            }
+        }
+        if (op.mode == FillBlocks::Mode::destroy) {
+            StoredPlacement clear;
+            clear.from = clear.to = pos;
+            clear.return_only = true;
+            clear.operation = FillBlocks{.first = pos, .last = pos, .mode = FillBlocks::Mode::destroy, .single = true};
+            (void)source.apply(Command{0, std::move(clear), level});
+        }
+        gameplay::editor_cell::build(world, one, {.pose = {pos}, .strict = op.strict, .soaks = false});
+        return {true, typed_arguments("commands.setblock.success", {Tag::int_(pos.x), Tag::int_(pos.y), Tag::int_(pos.z)}, modern)};
+    }
+    const auto& op = *line.placement;
+    const std::string key = std::string("commands.place.") + (op.kind == feature ? "feature" : op.kind == jigsaw ? "jigsaw" :
+                                                              op.kind == structure ? "structure" : "template");
+    std::vector<Tag> where{Tag::int_(pos.x), Tag::int_(pos.y), Tag::int_(pos.z)};
+    if (op.kind != jigsaw) where.insert(where.begin(), Tag::string(op.id));
+    if (op.kind == model) {
+        const auto* library = world.templates();
+        auto known = library ? library->find(op.id) : nullptr;
+        if (!known && world.template_host()) known = world.template_host()->find(op.id);
+        if (!known) return refuse(key + ".invalid", {Tag::string(op.id)});
+        source.work.take(known->cells.size() / runtime::FunctionBudget::visits_per_step);
+        // At full integrity the palette follows the origin, even with an explicit seed.
+        const auto seed = op.integrity == 1 ? std::bit_cast<std::int64_t>(terrain_position_seed(pos.x, pos.y, pos.z)) : op.seed;
+        gameplay::editor_cell::build(world, *known, {.pose = {pos, op.mirror, op.rotation}, .integrity = op.integrity,
+                                                     .seed = seed, .strict = op.strict});
+        return {true, typed_arguments(key + ".success", std::move(where), modern)};
+    }
+    const auto* generator = world.generator();
+    if (!generator) return refuse(key + ".failed");
+    const gameplay::GenerationWindow window{
+        [&](ChunkPos chunk) { return world.chunk_generation(chunk).has_value(); },
+        [&](BlockPos p) { return world.block(p); }, [&](BlockPos p) { return world.biome_at(p); }, source.day_time};
+    const auto made = world.random_draws([&](gameplay::LevelRandom& random) {
+        if (op.kind == feature) return generator->feature(level, op.id, pos, window, random);
+        if (op.kind == structure) return generator->structure(level, op.id, pos, window, random);
+        return generator->jigsaw(level, {op.id, op.target, op.depth, pos}, window, random);
+    });
+    if (!made) {
+        using enum gameplay::GenerationFailure;
+        if (made.error().reason == unknown) return refuse(key + ".invalid", {Tag::string(op.id)});
+        if (made.error().reason == unloaded) return refuse("argument.pos.unloaded");
+        return refuse(key + ".failed");
+    }
+    source.work.take(made->blocks.size() / runtime::FunctionBudget::visits_per_step);
+    gameplay::editor_cell::apply_generated(world, *made);
+    return {true, typed_arguments(key + ".success", std::move(where), modern)};
+}
+
 Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& memory, Codecs& codecs, Caller from) {
     const bool quiet = from.quiet;
     std::string_view command = memory.command;
@@ -548,31 +641,6 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
                          EntityTarget{found->dimension, {}, {found->key.hi, found->key.lo}}};
         from.start = &*user;
     }
-    if (words.front() == "place" && words.size() >= 2 && words[1] != "template") {
-        const auto at = from.start ? from.start->at :
-            Vec3{source.pos.x + 0.5, source.pos.y + 0.5, source.pos.z + 0.5};
-        const auto rotation = from.start && from.start->rotation ? *from.start->rotation : std::pair{0.0f, 0.0f};
-        const auto request = generation_command(words, world.bundle(), at, rotation.first, rotation.second);
-        const auto* generator = world.generator();
-        if (!request || !generator) return finish(0);
-        const auto level = from.start ? from.start->level : world.dimension();
-        const gameplay::CommandActorLevel scope(world, level);
-        const auto pos = request->position;
-        if (!gameplay::in_world(world.world(), pos) || !world.chunk_generation(chunk_of(pos))) return finish(0);
-        const gameplay::GenerationWindow window{
-            [&](ChunkPos chunk) { return world.chunk_generation(chunk).has_value(); },
-            [&](BlockPos p) { return world.block(p); }, [&](BlockPos p) { return world.biome_at(p); }, source.day_time};
-        const auto made = world.random_draws([&](gameplay::LevelRandom& random) {
-            using enum gameplay::WorldGenerator::Kind;
-            if (request->kind == feature) return generator->feature(level, request->id, pos, window, random);
-            if (request->kind == structure) return generator->structure(level, request->id, pos, window, random);
-            return generator->jigsaw(level, {request->id, request->target, request->depth, pos}, window, random);
-        });
-        if (!made) return finish(0);
-        source.work.take(made->blocks.size() / runtime::FunctionBudget::visits_per_step);
-        gameplay::editor_cell::apply_generated(world, *made);
-        return finish(1);
-    }
     if (const auto id = Script::called(words); !id.empty()) {
         const auto name = Script::named(id);
         if (const auto* lines = script.lines(id); lines && script.plain(*lines, !name.starts_with('#'))) {
@@ -646,6 +714,13 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     caller.allow_transport = true;
     caller.allow_operations = true;
     caller.permission = 2;
+    caller.live = [&](const OperationLine& line, DimensionId level, BlockPos pos) { return live_placement(source, line, level, pos); };
+    caller.write_contents = [&](DimensionId level, BlockPos pos, const Tag& saved) {
+        const gameplay::CommandActorLevel scope(world, level);
+        const auto* host = world.template_host();
+        auto contents = host ? host->contents(world.block(pos), saved_form(saved)) : std::nullopt;
+        return contents && gameplay::editor_cell::rewrite(world, pos, std::move(*contents));
+    };
     caller.answer_tags = [](const TagAnswer&) { return true; };
     caller.world_spawn_column = world.world_spawn_column();
     caller.allow_modes = caller.allow_effects = caller.allow_kill = true;
@@ -681,8 +756,8 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         result = *inventory;
         return true;
     };
-    caller.read_block = [&](const gameplay::BlockEntity& box, BlockPos p, std::string_view key) -> Field {
-        auto root = view::block_data_source(box, p, tables, wire());
+    caller.read_block = [&](const gameplay::BlockEntity& box, gameplay::BlockState state, BlockPos p, std::string_view key) -> Field {
+        auto root = view::block_data_source(box, state, p, tables, wire());
         if (!root) return {};
         const bool loot_field = (gameplay::is_container(box.kind) || box.pot_sherds) &&
             (key == "LootTable" || key == "LootTableSeed" || (box.loot && key == "Items"));

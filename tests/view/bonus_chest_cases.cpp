@@ -354,7 +354,7 @@ CIRCUIT_TEST("bonus chest inspections are atomic, deduplicated and reflected in 
         engine->advance({{1, AddTicket{1, {}, 0, TicketType::unknown, 33}}});
         const server::Wire wire(bundle.protocol);
         const auto& tables = *protocol::ContentTables::for_protocol(bundle.protocol);
-        const auto raw = view::block_data_source(original, pos, tables, wire);
+        const auto raw = view::block_data_source(original, gameplay::BlockState::of(original.kind), pos, tables, wire);
         require(raw && raw->find("LootTable") && raw->find("LootTableSeed") &&
                 raw->find("LootTableSeed")->integer() == original.loot.seed && !raw->find("Items"), "raw query stays sealed");
         const std::array online{server::CommandPlayer{{1,1}, "alice", {8.5, 2, 6.5}, 1}};
@@ -362,8 +362,8 @@ CIRCUIT_TEST("bonus chest inspections are atomic, deduplicated and reflected in 
         server::CommandSource source{{8,2,6}, bundle, {}, rules, *engine, 0, 2, false, DimensionId::overworld,
                                      nullptr, {true,"alice",online}};
         source.inspect = [](auto, const auto&, const auto&) -> std::optional<int> { return {}; };
-        source.read_block = [&](const auto& box, BlockPos at, std::string_view) {
-            return view::block_data_source(box, at, tables, wire);
+        source.read_block = [&](const auto& box, gameplay::BlockState, BlockPos at, std::string_view) {
+            return view::block_data_source(box, gameplay::BlockState::of(box.kind), at, tables, wire);
         };
         const server::Functions functions;
         const auto at = std::to_string(pos.x) + " " + std::to_string(pos.y) + " " + std::to_string(pos.z);
@@ -383,7 +383,7 @@ CIRCUIT_TEST("bonus chest inspections are atomic, deduplicated and reflected in 
         const auto after = engine->dump();
         const auto& box = after.overworld().block_entities.at(0).second;
         require(!box.loot && box.slots == gameplay::detail::bonus_contents(options.data.get(), original.loot), "draw committed");
-        const auto open = view::block_data_source(box, pos, tables, wire);
+        const auto open = view::block_data_source(box, gameplay::BlockState::of(box.kind), pos, tables, wire);
         require(open && open->find("Items") && !open->find("LootTable") && !open->find("LootTableSeed"), "seal cleared");
         engine->advance({{4, ResolveLoot{pos, original.loot.seed}}});
         require(engine->dump().overworld().block_entities.at(0).second == box, "consumed seed cannot reopen");

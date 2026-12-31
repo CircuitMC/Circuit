@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../server/implicit_block_data.hpp"
 #include "sessions.hpp"
 #include "avatar.hpp"
 #include "command_feedback.hpp"
@@ -33,9 +34,12 @@ void Sessions::data_storage(Player& sender, std::string_view text, std::span<con
             if (!state) return unavailable();
             const auto box = engine.block_entity(source.level, *pos);
             if (!box) return unavailable();
-            if (!*box) return fail("commands.data.block.invalid");
+            if (!*box) {
+                if (auto root = server::implicit_block_data(*state, *pos, wire_.protocol() == 772)) return std::move(*root);
+                return fail("commands.data.block.invalid");
+            }
             if ((*box)->kind != state->type()) return unavailable();
-            auto root = block_data_source(**box, *pos, tables_, wire_);
+            auto root = block_data_source(**box, *state, *pos, tables_, wire_);
             if (!root) return unavailable();
             server::apply_container_variant(*root, *state);
             return std::move(*root);

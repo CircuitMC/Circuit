@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "scene_fixture.hpp"
+#include "probe.hpp"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -190,9 +191,9 @@ struct Field : Scene {
 };
 
 // Each try has a world of its own, so that no other one can change it.
-Trip walk(const char* version, const Try& t) {
+Trip walk(const char* version, const Try& t, const Stage* custom = nullptr) {
     constexpr BlockPos corner{48, 64, 48};
-    const auto& stage = script().stages.at(t.stage);
+    const auto& stage = custom ? *custom : script().stages.at(t.stage);
     const auto& b = script().bodies.at(t.body);
     const auto place = [&](Vec3 p) { return Vec3{corner.x + p.x, corner.y + p.y, corner.z + p.z}; };
     Trip trip;
@@ -238,6 +239,45 @@ Trip walk(const char* version, const Try& t) {
     if (trip.reached) trip.note += std::format(" after {}", trip.reached);
     return trip;
 }
+
+// The copies have different random draws. Ask the same question as the
+// probe (arrival, fall, or route), and require an observed outcome.
+void ways(const std::string& version) {
+    replay_probe("creatures/ways", version, [&](const std::string& name, const auth::Json& value) -> std::string {
+        Try t;
+        Stage snow;
+        if (name.starts_with("from slabs onto snow of ")) {
+            const int layers = std::stoi(name.substr(std::string_view("from slabs onto snow of ").size()));
+            snow.from = {2.5, .5, 1.5};
+            snow.to = {12.5, 1.125, 1.5};
+            snow.build = {"fill 0 -1 0 14 -1 2 stone", "fill 1 0 1 6 0 1 stone_slab[type=bottom]",
+                          "fill 7 0 1 13 0 1 stone", std::format("fill 7 1 1 13 1 1 snow[layers={}]", layers),
+                          "fill 0 0 0 13 4 0 stone", "fill 0 0 2 13 4 2 stone",
+                          "fill 0 0 1 0 4 1 stone", "fill 14 0 0 14 4 2 stone"};
+            t.body = "husk";
+            t.question = "far";
+            t.a = 9.4;
+            t.ticks = 160;
+        } else {
+            const auto found = std::ranges::find_if(script().tries, [&](const Try& entry) {
+                return entry.line.starts_with("try " + name + " ");
+            });
+            require(found != script().tries.end(), "no course for " + name);
+            t = *found;
+        }
+        const auto trip = walk(("java-" + version).c_str(), t, snow.build.empty() ? nullptr : &snow);
+        require(trip.answer != "missing", name + trip.note);
+        const auto* copies = value.find("copies");
+        require(copies && !copies->items().empty(), name);
+        for (const auto& copy : copies->items())
+            if (copy.items().at(0).as_string() == trip.answer) return {};
+        return trip.answer + trip.note;
+    });
+}
+
+CIRCUIT_TEST("creatures take recorded routes in the ways probe (1.21.4)") { ways("1.21.4"); }
+CIRCUIT_TEST("creatures take recorded routes in the ways probe (1.21.8)") { ways("1.21.8"); }
+
 
 bool accepted(std::string_view answer, std::string_view recorded, bool open) {
     return answer != "missing" && (answer == recorded) != open;

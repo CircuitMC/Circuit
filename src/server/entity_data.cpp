@@ -269,6 +269,18 @@ struct Loader {
             if (!item.find("count")) item.set("count", Tag::int_(1));
             saved->set("Item", std::move(item));
         }
+        if (id == "minecraft:chest_minecart") {
+            const auto* items = saved->find("Items");
+            if (items && items->type() == TagType::list && items->element() == TagType::compound) {
+                auto named = Tag::list(TagType::compound);
+                for (auto item : items->items()) {
+                    if (const auto* name = item.find("id"); name && name->type() == TagType::string && !name->text().contains(':'))
+                        item.set("id", Tag::string("minecraft:" + std::string(name->text())));
+                    named.push(std::move(item));
+                }
+                saved->set("Items", std::move(named));
+            }
+        }
         const auto* codec = protocol::ComponentCodec::for_protocol(bundle.protocol);
         const auto name = codec ? codec->type_id("minecraft:custom_name") : std::nullopt;
         for (const auto field : {"CustomName", "text"}) {

@@ -131,7 +131,7 @@ std::optional<std::int32_t> CommandReader::integer(std::int32_t low, std::int32_
     return value;
 }
 
-std::optional<float> CommandReader::decimal(float low) {
+std::optional<float> CommandReader::decimal(float low, float high) {
     if (failure_) return {};
     const auto start = at_;
     const auto digits = number(true);
@@ -144,6 +144,7 @@ std::optional<float> CommandReader::decimal(float low) {
     if (error == std::errc::result_out_of_range) value = 0;
     else if (error != std::errc{} || end != digits.data() + digits.size()) fail("parsing.float.invalid", {std::string(digits)}, start);
     if (!failure_ && value < low) fail("argument.float.low", {low, value}, start);
+    if (!failure_ && value > high) fail("argument.float.big", {high, value}, start);
     if (failure_) return {};
     return value;
 }

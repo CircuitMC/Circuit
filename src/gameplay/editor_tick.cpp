@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "editor_tick.hpp"
+#include <circuit/contracts/sign_event.hpp>
 #include "internal.hpp"
 #include "raid.hpp"
 #include <circuit/gameplay/block_registry.hpp>
@@ -180,6 +181,18 @@ void generate(RuleContext& ctx, BlockPos pos, BlockState state, const contracts:
 }
 } // namespace
 
+bool rewrite(RuleContext& ctx, BlockPos pos, BlockEntity contents) {
+    const auto state = ctx.block(pos);
+    auto* live = ctx.block_entity(pos);
+    const bool text = live && live->sign && contents.sign;
+    if (!live || live->kind != contents.kind || (!text && !is_container(live->kind))) return false;
+    contents.order = live->order;
+    *live = std::move(contents);
+    if (text) ctx.record(TraceKind::sign_text, pos, contracts::sign_event::payload(state.raw(), true));
+    else detail::container_changed(ctx, pos);
+    return true;
+}
+
 void apply_generated(RuleContext& ctx, const GeneratedPlacement& made) {
     std::vector<BlockPos> cells;
     for (const auto& b : made.blocks)
@@ -276,7 +289,7 @@ void build(RuleContext& ctx, const Template& t, const Placing& p) {
         const auto before = ctx.block(pos);
         if (before.is_unloaded()) continue;
         auto state = states[c.state];
-        if (before.is(BlockType::water) && before.level() == 0) state = soaked(state);
+        if (p.soaks && before.is(BlockType::water) && before.level() == 0) state = soaked(state);
         std::optional<BlockEntity> contents;
         if (c.data && host) contents = host->contents(state, t.data[c.data - 1]);
         if (overwrite(ctx, {pos, state, contents ? &*contents : nullptr})) cells.push_back(pos);

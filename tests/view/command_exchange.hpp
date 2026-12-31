@@ -4,6 +4,7 @@
 #include "../storage/memory_fs.hpp"
 #include "../../src/server/access.hpp"
 #include "../../src/server/block_interpreter.hpp"
+#include "../../src/server/editor_data.hpp"
 #include "../../src/server/entity_data.hpp"
 #include "../../src/server/server_data.hpp"
 #include "../../src/server/snbt.hpp"
@@ -239,6 +240,7 @@ struct Server {
         options.overworld_floor_y = -61;
         if (data) {
             options.data = data->game;
+            if (data->packs) options.templates = server::template_host(bundle, &*data->packs, data->components, data->game);
             options.block_interpreter = server::command_interpreter(*data);
             options.load_entity = server::entity_loader(*data);
         }
@@ -492,6 +494,12 @@ inline void replay(Server& server, const std::string& name) {
         for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, settle_line);
         ++compared;
         const bool same = expected == actual && stored == found;
+        if (gap && !same && std::getenv("CIRCUIT_TALK_GAPS")) {
+            std::cerr << std::format("{} gap #{} {}\n", name, ordinal, text);
+            if (stored != found) std::cerr << "  stored " << stored << ", got " << found << '\n';
+            for (const auto& line : expected) std::cerr << "  official " << line << '\n';
+            for (const auto& line : actual) std::cerr << "  circuit  " << line << '\n';
+        }
         // Open on both releases. With sendCommandFeedback off the recording
         // shows the roll but marks its stores untouched. Check the reply and
         // the exact discrepancy until the scores can be recorded separately.
