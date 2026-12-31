@@ -1468,7 +1468,7 @@ Bytes Wire::spawn_egg_sound(std::optional<contracts::AnimalSpecies> animal, std:
                             voice == HostileVoice::horse || voice == HostileVoice::camel || voice == HostileVoice::allay
                             || voice == HostileVoice::strider || voice == HostileVoice::armor_stand ||
                             voice == HostileVoice::happy_ghast || voice == HostileVoice::ghastling ||
-                            voice >= HostileVoice::bat ||
+                            (voice >= HostileVoice::bat && voice <= HostileVoice::wandering_trader) ||
                             (voice >= HostileVoice::donkey && voice <= HostileVoice::trader_llama) ? 6 : 5).i32(x8).i32(y8).i32(z8).f32(animal == cow || voice == HostileVoice::allay ? .4F :
             ((voice >= HostileVoice::donkey && voice <= HostileVoice::trader_llama) || voice == HostileVoice::horse) ?
                 .8F : voice == HostileVoice::warden ? 4.F : voice == HostileVoice::ghast ? 5.F : 1.F).f32(pitch).i64(seed);

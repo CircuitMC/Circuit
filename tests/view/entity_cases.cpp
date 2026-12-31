@@ -5,6 +5,7 @@
 #include "../support/net_fakes.hpp"
 #include "../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
+#include <circuit/protocol/components.hpp>
 #include <circuit/storage/checkpoint.hpp>
 
 namespace {
@@ -1661,6 +1662,49 @@ CIRCUIT_TEST("animal effect profile exposes the stored body and head angles befo
         else s.both({protocol::Writer().varint(s.c.packet("move_entity_rot")).varint(3).i8(-66).i8(0).u8(0).take()});
         s.view.publish(s.scene, s.c.out);
         s.both({});
+    }
+}
+
+CIRCUIT_TEST("changed display items and worn gear share the viewer's item data allowance") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        AnimalView s(bundle);
+        constexpr int size = 64 << 10;
+        const auto type = protocol::ComponentCodec::for_protocol(bundle.protocol)->type_id("custom_data").value();
+        auto data = protocol::Writer().u8(10).u8(7).u16(1).u8('x').i32(size - 10).raw(Bytes(size - 10)).u8(0).take();
+        const ItemStack large{items::stone, 1, 0, ComponentPatch::make(bundle.protocol, {{type, std::move(data)}}, {}, {})};
+        for (unsigned i = 0; i < 66; ++i) {
+            auto& e = s.scene.entities.emplace_back(i % 2 ? EntityKind::item_display : EntityKind::armor_stand);
+            e.id = {first.value + i};
+            e.uuid = {saved.high, saved.low + i};
+            e.position = {2.5, 0, 1.5};
+            e.tick_count = 1;
+            s.view.announce(world, e, s.c.out, false);
+        }
+        require(!s.c.take(a).empty() && !s.c.take(b).empty(), "both viewers track the empty entities");
+        s.scene.changed({});
+        for (auto& e : s.scene.entities) {
+            if (e.kind == EntityKind::item_display) e.exhibit().object.item = large;
+            else e.mob().edit_equipped().profile.gear[0] = large;
+            s.scene.feed.entities.emplace_back(world, e.id);
+        }
+        const auto check = [&](int gear, int displays) {
+            s.view.publish(s.scene, s.c.out);
+            for (auto id : {a, b}) {
+                int worn{}, shown{};
+                for (const auto& p : s.c.take(id)) if (p.size() > size) {
+                    const auto kind = protocol::open_packet(p)->id;
+                    worn += kind == s.c.packet("set_equipment");
+                    shown += kind == s.c.packet("set_entity_data");
+                }
+                require(worn == gear && shown == displays, "4 MiB at once, then 64 KiB each turn in entity order");
+            }
+            s.scene.changed({});
+        };
+        check(32, 32);
+        check(1, 0);
+        check(0, 1);
+        check(0, 0);
     }
 }
 

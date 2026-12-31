@@ -18,6 +18,7 @@
 #include <circuit/gameplay/world_generator.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <circuit/storage/checkpoint.hpp>
+#include <algorithm>
 #include <array>
 #include <filesystem>
 #include <format>
@@ -367,6 +368,43 @@ Heard heard(live::Live& s, std::size_t& from) {
         }
     }
     return out;
+}
+
+CIRCUIT_TEST("a repeater loading new jigsaw fields into the same block updates both viewers") {
+    constexpr BlockPos target{10, 5, 4};
+    for (const auto* version : live::releases) {
+        live::Live s(version, nullptr);
+        const auto bob = s.join({2, 6}, "Bob");
+        s.command(R"(setblock 4 5 4 jigsaw{name:"t:me",target:"t:in",pool:"t:new"})");
+        s.command(R"(setblock 10 5 4 jigsaw{name:"t:me",target:"t:in",pool:"t:old"})");
+        s.command(R"(setblock 4 4 4 structure_block{mode:"SAVE",name:"t:red",posY:1,sizeX:1,sizeY:1,sizeZ:1})");
+        s.command(R"(setblock 10 4 4 structure_block{mode:"LOAD",name:"t:red",posY:1})");
+        s.turn();
+        s.turn({place({3, 4, 4}, blocks::redstone_block()), place({9, 3, 4}, blocks::stone()),
+                place({9, 4, 4}, blocks::repeater(Direction::east))});
+        const auto& engine = s.world->read_engine();
+        const auto fields = [&] { return engine.block_entity(DimensionId::overworld, target).value().value().editor; };
+        const auto before = fields();
+        require(before.jigsaw() && before.jigsaw()->pool == "t:old", "old pool before the pulse");
+        auto alice_read = s.network->delivered(s.id).frames.size();
+        auto bob_read = s.network->delivered(bob).frames.size();
+        s.turn({place({8, 4, 4}, blocks::redstone_block())});
+        bool scheduled{};
+        for (int i = 0; i < 4; ++i) {
+            s.turn();
+            for (const auto& e : engine.events())
+                if (e.key.phase == Phase::block_ticks && e.kind == TraceKind::editor_update && e.pos == target)
+                    scheduled = true;
+        }
+        const auto after = fields();
+        require(scheduled && after.jigsaw() && after.jigsaw()->pool == "t:new", "the repeater loaded the saved pool");
+        const auto packet = s.packets.wire.block_entity_data({target.x, target.y, target.z}, 32,
+            host::editor_data(after, s.config.bundle().protocol));
+        for (const auto peer : {s.id, bob}) {
+            const auto updates = s.selected(peer, peer == s.id ? alice_read : bob_read, "block_entity_data");
+            require(std::ranges::count(updates, packet) == 1, "each watcher learns the new pool once");
+        }
+    }
 }
 
 CIRCUIT_TEST("an operator edits, saves and loads through the window of a structure block") {

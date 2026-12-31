@@ -1484,11 +1484,14 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
                             undead_voice(body->kind == EntityKind::drowned, false, gameplay::skeleton_species(body->kind),
                                          body->kind == EntityKind::zombified_piglin));
                 } else if (body->uses_mob_payload()) {
-                    if (gameplay::equipped_kind(body->kind) && !body->mob().silent && body->kind != EntityKind::armor_stand) {
+                    if (gameplay::equipped_kind(body->kind) && !body->mob().silent &&
+                        body->kind != EntityKind::armor_stand && body->kind != EntityKind::giant) {
                         using Voice = server::Wire::HostileVoice;
                         static_assert(std::to_underlying(Voice::pillager) - std::to_underlying(Voice::horse) ==
                                       std::to_underlying(EntityKind::pillager) - std::to_underlying(EntityKind::horse));
-                        const auto voice = gameplay::wild_kind(body->kind) ?
+                        // The creaking follows the displays in the save tags, outside the mob ranges.
+                        const auto voice = body->kind == EntityKind::creaking ? Voice::creaking :
+                            gameplay::wild_kind(body->kind) ?
                             static_cast<Voice>(std::to_underlying(Voice::bat) +
                             std::to_underlying(body->kind) - std::to_underlying(EntityKind::bat)) :
                             body->kind >= EntityKind::wither ?
