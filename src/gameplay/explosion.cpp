@@ -65,20 +65,20 @@ float modeled_resistance(BlockType t) {
     }();
     return table[static_cast<std::uint8_t>(t)];
 }
-} // namespace
 
-float blast_resistance(BlockState s) {
-    if (s.is(BlockType::other)) {
-        const auto block = registry::block_of(s.registry_state());
-        float r = block ? registry::block(*block).resistance : 0.0f;
-        // A waterlogged block resists as its water does.
-        return waterlogged_block(s) ? std::max(r, 100.0f) : r;
-    }
+float material_resistance(BlockState s) {
     // Kinds of one type may resist differently (iron and oak doors).
-    if (has_variant(s.type()))
+    if (s.is(BlockType::other) || has_variant(s.type()))
         if (const auto state = physics::registry_state_of(s))
             if (const auto block = registry::block_of(*state)) return registry::block(*block).resistance;
     return modeled_resistance(s.type());
+}
+} // namespace
+
+float blast_resistance(BlockState s) {
+    // Modeled blocks hold the same water as their registry states.
+    const auto material = material_resistance(s);
+    return waterlogged_block(s) ? std::max(material, 100.f) : material;
 }
 } // namespace circuit::gameplay
 
@@ -423,7 +423,8 @@ std::vector<Push> hurt_players(RuleContext& ctx, Vec3 center, double reach, cons
         auto& inv = ctx.player(p.player);
         auto& avatar = inv.avatar.value();
         const auto pose = ctx.player_pose(p.player);
-        const double eye = y + (avatar.sleeping_at ? 0.2f : pose == 3 ? 0.4f : pose == 5 ? 1.27f : 1.62f);
+        const bool low = pose == 1 || pose == 3 || pose == 4; // gliding, crawling or spinning
+        const double eye = y + (avatar.sleeping_at ? 0.2f : low ? 0.4f : pose == 5 ? 1.27f : 1.62f);
         const double length = std::sqrt(x * x + eye * eye + z * z);
         if (length == 0) continue;
         const auto box = avatar.sleeping_at ? physics::box_at(at, 0.2, 0.2) : player::body(at, pose);

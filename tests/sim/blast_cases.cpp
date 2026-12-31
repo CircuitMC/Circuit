@@ -4,6 +4,7 @@
 // i = (1 - d / r) * exposure at the distance d of the feet, twice the power
 // r, and a push of i away from the center towards the eyes.
 #include "dispenser_fixture.hpp"
+#include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/spawner.hpp>
 #include <algorithm>
 #include <array>
@@ -224,6 +225,32 @@ CIRCUIT_TEST("primed TNT pushes every creature towards its eyes and hurts it") {
     require(kinds > 125, std::format("only {} creatures, not{}", kinds, restless));
 }
 
+CIRCUIT_TEST("waterlogged blocks resist a creeper blast like their registry states") {
+    // The two resistance reports give water 100 and an ender chest 600.
+    for_each_modeled_state([](BlockState s) {
+        if (!waterlogged_block(s)) return;
+        const auto state = BlockState::registered(registry_equivalent(s).value());
+        require(blast_resistance(s) == blast_resistance(state), block_notation(s));
+    });
+    constexpr BlockPos at{8, 64, 8};
+    for (auto game : games) for (bool wet : {false, true}) {
+        Yard yard(game);
+        const auto rail = blocks::rail().with_extra(wet);
+        auto before = yard.step({watching, place(at, rail), SetGameRule{"mobGriefing", 1}});
+        require(yard.strict->block(home, at) == rail, "rail under the creeper");
+        auto& e = before.level(home).entities.emplace_back(EntityKind::creeper);
+        e.assign_spawn_id({before.next_entity_id++});
+        e.uuid = {24, e.id.value};
+        e.position = {8.5, 64., 8.5};
+        e.creeper().ignited = e.creeper().no_ai = true;
+        e.creeper().fuse = 1;
+        yard.open(before);
+        yard.step({watching, PlayerMode{user, 1}});
+        require(of_kind(yard.strict->events(), TraceKind::explosion).size() == 1, "the creeper exploded");
+        require(yard.strict->block(home, at) == (wet ? rail : blocks::air()), "only the wet rail survives");
+    }
+}
+
 CIRCUIT_TEST("a shulker keeps its place in a blast") {
     for (auto game : games) {
         Yard yard(game);
@@ -420,6 +447,30 @@ CIRCUIT_TEST("a blast breaks the shulker bullets in reach") {
         require(std::ranges::count(before.level(home).entities, EntityKind::shulker_bullet, &Entity::kind) == 4 && left == 1 &&
                 std::ranges::count(yard.strict->trace(), TraceKind::bullet_broken, &TraceRecord::kind) == 3,
                 std::format("{} bullets left on {}", left, game));
+    }
+}
+
+CIRCUIT_TEST("a crystal's saved motion adds no projectile knockback to its radial push") {
+    for (auto game : games) {
+        Yard yard(game);
+        for (auto kind : {EntityKind::villager, EntityKind::cod}) {
+            auto before = yard.hatch(kind, {8.5, 64., 8.5}).value();
+            const auto target = before.level(home).entities.front().id;
+            auto& gem = before.level(home).entities.emplace_back(EntityKind::end_crystal);
+            gem.assign_spawn_id({before.next_entity_id++});
+            gem.uuid = {24, gem.id.value};
+            gem.position = {8.5, 64., 5.5};
+            const auto strike = [&](double motion) {
+                gem.velocity.x = motion;
+                yard.open(before);
+                const auto after = yard.step({watching, PlayerMode{user, 1}, PlayerAttackAnimal{user, gem.id, 30}});
+                const auto* body = entity_in(after, target);
+                require(body && health(*body) == 0.f && body->velocity.z > 0., "lethal push away from the crystal");
+                return std::pair{body->position, body->velocity};
+            };
+            const auto resting = strike(0.);
+            require(strike(1.) == resting, "no sideways push from the crystal's Motion");
+        }
     }
 }
 

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "body_candidates.hpp"
 #include "end_arena.hpp"
 #include "sensor.hpp"
 #include <circuit/contracts/game_mode.hpp>
@@ -20,8 +21,8 @@ bool clear_for_crystal(RuleContext& ctx, BlockPos target) {
         if (!who.spectator && space.intersects(player::body(who.position, ctx.player_pose(who.player)))) return false;
     // The centers of wide bodies and the feet of tall bodies may be in
     // adjacent blocks. Check actual hit boxes after the broad query.
-    for (const auto id : ctx.entities_in_cells({target.x - 4, target.y - 8, target.z - 4},
-                                               {target.x + 4, target.y + 1, target.z + 4})) {
+    for (const auto id : body_candidates(ctx, {target.x - 4, target.y - 8, target.z - 4},
+                                         {target.x + 4, target.y + 1, target.z + 4})) {
         const auto* e = ctx.peek_entity(id);
         if (e && space.intersects(entity_box(*e))) return false;
     }

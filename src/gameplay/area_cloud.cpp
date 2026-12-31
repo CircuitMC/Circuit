@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "area_cloud.hpp"
+#include "body_candidates.hpp"
 #include "cow_breeding.hpp"
 #include "internal.hpp"
 #include "splash.hpp"
+#include <circuit/gameplay/player.hpp>
 #include <algorithm>
 #include <stdexcept>
 #include <tuple>
@@ -31,8 +33,10 @@ std::vector<Contact> contacts(RuleContext& ctx, const Entity& cloud) {
         return body.max_y > center.y && body.min_y < center.y + .5;
     };
     std::vector<Contact> result;
-    const auto ids = ctx.entities_in_cells(contracts::block_of({center.x - radius, center.y - 2., center.z - radius}),
-                                           contracts::block_of({center.x + radius, center.y + .5, center.z + radius}));
+    // The radius tests feet, but even the top of a four-block ghast
+    // can overlap the cloud. Larger variable bodies need the wide search.
+    const auto ids = body_candidates(ctx, contracts::block_of({center.x - radius, center.y - 4., center.z - radius}),
+                                     contracts::block_of({center.x + radius, center.y + .5, center.z + radius}));
     for (const auto id : ids) {
         const auto* body = ctx.peek_entity(id);
         if (body && animal::accepts_arrow(*body) && intersects(entity_box(*body)))
@@ -46,7 +50,7 @@ std::vector<Contact> contacts(RuleContext& ctx, const Entity& cloud) {
         if (a.living.dead || a.game_mode == 3 || a.awaiting_credits || a.dimension != ctx.dimension() ||
             a.position != p.position) continue;
         const auto pose = ctx.player_pose(p.player);
-        const auto height = a.sleeping_at ? .2f : pose == 3 ? .6f : pose == 5 ? 1.5f : 1.8f;
+        const auto height = a.sleeping_at ? .2f : static_cast<float>(player::body({}, pose).max_y);
         if (intersects(physics::box_at(p.position, .6f, height)))
             result.push_back({{p.player.hi, p.player.lo, 0, true}, p.position});
     }

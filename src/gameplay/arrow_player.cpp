@@ -176,7 +176,7 @@ std::optional<ArrowPlayerHit> first_arrow_player(RuleContext& ctx, const Entity&
         if (!inv || !inv->avatar || !targetable(ctx, *inv->avatar, p)) continue;
         const auto pose = ctx.player_pose(p.player);
         const auto width = inv->avatar->sleeping_at ? 0.2f : 0.6f;
-        const auto height = inv->avatar->sleeping_at ? 0.2f : pose == 3 ? 0.6f : pose == 5 ? 1.5f : 1.8f;
+        const auto height = inv->avatar->sleeping_at ? 0.2f : static_cast<float>(player::body({}, pose).max_y);
         const auto fraction = arrow_intersection(arrow, physics::box_at(p.position, width, height), margin);
         if (fraction && *fraction < limit) {
             limit = *fraction;
@@ -430,7 +430,10 @@ static void incendiary_hit(RuleContext& ctx, PlayerKey victim, const Entity& sou
             if (hit.fresh) flags |= contracts::hurt_event::fresh;
             if (hit.lethal) flags |= contracts::hurt_event::killed;
         }
-        push = impact_velocity(a, incident, flags & contracts::hurt_event::fresh, 0, resistance);
+        // A skull without a living shooter deals pure magic on contact.
+        // Only the explosion that follows can push the target.
+        if (harm != Harm::magic)
+            push = impact_velocity(a, incident, flags & contracts::hurt_event::fresh, 0, resistance);
         if (push) flags |= contracts::hurt_event::impulse;
     }
     flags |= static_cast<std::uint64_t>(std::bit_cast<std::uint32_t>(angle)) << 32;

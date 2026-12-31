@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "internal.hpp"
+#include "body_candidates.hpp"
 #include "criteria.hpp"
 #include "sensor.hpp"
 #include "player_internal.hpp"
@@ -31,10 +32,14 @@ void discharge(RuleContext& ctx, EntityId id, Vec3 at, contracts::PlayerKey caus
     // even when its feet are below it or outside it horizontally.
     const physics::Aabb area{at.x - 3., at.y - 3., at.z - 3., at.x + 3., at.y + 9., at.z + 3.};
     std::vector<Criterion::Actor> victims;
-    for (const auto target : entities_intersecting(ctx, area)) {
+    // Allow for the full width and height of a ghast before testing
+    // exact boxes. A wind charge hangs .15 below its position.
+    const auto ids = body_candidates(ctx, contracts::block_of({area.min_x - 2., area.min_y - 4., area.min_z - 2.}),
+                                     contracts::block_of({area.max_x + 2., area.max_y + .15, area.max_z + 2.}));
+    for (const auto target : ids) {
         if (target == id) continue;
         const auto* body = ctx.peek_entity(target);
-        if (!body) continue;
+        if (!body || !area.intersects(entity_box(*body))) continue;
         // A villager is still one for the trigger, though the strike turns it.
         if (cause != contracts::PlayerKey{}) victims.push_back(criteria::describe(*body));
         if (animal_species(body->kind) || body->kind == EntityKind::endermite || body->undead_family() ||

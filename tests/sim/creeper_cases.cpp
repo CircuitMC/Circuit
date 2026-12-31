@@ -408,6 +408,34 @@ CIRCUIT_TEST("striders approach a nearby lava shore and breed on the release age
     }
 }
 
+CIRCUIT_TEST("a lightning charge survives restart and extends the creeper blast with griefing off") {
+    constexpr Vec3 strike{56.5, 64., 12.};
+    constexpr BlockPos glass{57, 64, 12};
+    for (auto game : games) {
+        Field f(game);
+        auto state = f.step({PlayerPresence{player, feet}, PlayerMode{player, 0}, SetGameRule{"doFireTick", 1},
+                             place({56, 63, 8}, blocks::stone()), place({56, 63, 12}, blocks::obsidian()),
+                             place(glass, blocks::glass())});
+        auto& c = Field::add(state, strike).creeper();
+        c.ignited = true;
+        c.fuse = 2;
+        c.explosion_radius = 1;
+        f.open(state);
+        const auto charged = f.step({SummonEntity{"minecraft:lightning_bolt", strike, {}}});
+        require(charged.overworld().entities.front().creeper().powered &&
+                charged.players.front().avatar->living.health == 20.f &&
+                !f.strict->block(level, block_of(strike))->is_air(), "the bolt lights the ground and misses the player");
+        const auto after = f.step();
+        const auto events = f.strict->events();
+        // At 3.5 blocks only the charged blast reaches the player, with impact 1/8.
+        require(after.players.front().avatar->living.health == 17.03125f &&
+                of_kind(events, TraceKind::player_blast).size() == 1 && f.strict->block(level, glass) == blocks::glass(),
+                "the blast hurts and pushes the player while preserving glass");
+        f.open(charged);
+        require(f.step() == after && f.strict->events() == events, "the last fuse turn repeats after restart");
+    }
+}
+
 CIRCUIT_TEST("creeper countdown survives hot recovery and starts over only on a true unload") {
     for (auto game : games) {
         Field field(game);
@@ -878,6 +906,37 @@ CIRCUIT_TEST("creeper landing counts the current release's final step and reserv
     }
 }
 
+CIRCUIT_TEST("gliding lowers the target of a creeper blast and clears an overhead cloud and wind charge") {
+    for (auto game : games) {
+        Field f(game);
+        auto start = f.step({PlayerPresence{player, feet}, PlayerMode{player, 0}, SetPlayerSlot{player, 6, {items::elytra, 1}}});
+        auto& avatar = *start.players.front().avatar;
+        avatar.on_ground = false;
+        avatar.clear_motion();
+        f.open(start);
+        auto flying = f.step({PlayerGlide{player}});
+        require(flying.players.front().avatar->glide.has_value(), "in flight before the blast");
+        place_cloud(flying, {{0, {{0, 400}}}}).position.y += 1.;
+        auto& shot = Field::add(flying, {54.5, 65.4, 8.5});
+        shot.set_kind(EntityKind::wind_charge);
+        shot.velocity.x = 2.2;
+        auto& c = Field::add(flying, {56.5, 64., 10.}).creeper();
+        c.ignited = true;
+        c.fuse = c.explosion_radius = 1;
+        f.open(flying);
+        const auto after = f.step();
+        const auto& bodies = after.overworld().entities;
+        require(bodies.front().area_cloud().victims.empty() &&
+                std::ranges::count(bodies, EntityKind::wind_charge, &Entity::kind) == 1, "both clear the low body");
+        const auto log = f.strict->events();
+        const auto push = std::ranges::find(log, TraceKind::player_blast, &TraceRecord::kind);
+        require(push != log.end() && log.end() - push >= 2 && push[1].kind == TraceKind::player_impulse &&
+                bits_double(push[1].c) < 0. &&
+                std::abs(bits_double(push[1].b) / -bits_double(push[1].c) - .4f / 1.5) < 1.e-10,
+                "the radial push points at the gliding player's eyes");
+    }
+}
+
 CIRCUIT_TEST("creeper blast scales raw damage before armor and preserves shield and radius boundary impulses") {
     for (auto game : games) {
         Field field(game);
@@ -933,6 +992,41 @@ Entity& ground_actor(WorldDump& state, EntityKind kind, Vec3 position = feet) {
     e.mob().persistent = true;
     e.mob().no_gravity = true;
     return e;
+}
+
+CIRCUIT_TEST("lightning and creeper clouds reach the top of a tall creature below them") {
+    for (auto game : games) for (bool overlap : {false, true}) {
+        Field f(game);
+        auto state = f.step({SetGameRule{"doFireTick", 0}});
+        // Both volumes start at 64. The golem's feet stay in cell 61.
+        auto& golem = ground_actor(state, EntityKind::iron_golem, {feet.x, overlap ? 61.5 : 61.2, feet.z});
+        golem.mob().no_ai = true;
+        place_cloud(state, {{0, {{0, 400}}}});
+        f.open(state);
+        const auto after = f.step({SummonEntity{"minecraft:lightning_bolt", {feet.x, 67., feet.z}, {}}});
+        const auto& body = after.overworld().entities.front();
+        require(body.mob().health == (overlap ? 95.f : 100.f), "only an overlapping head takes the strike");
+        require(!body.animal_effects().empty() == overlap, "only an overlapping head takes the dose");
+    }
+}
+
+CIRCUIT_TEST("an End crystal cannot be placed inside a slime centered beyond the pedestal search") {
+    constexpr BlockPos base{56, 63, 10};
+    const PlayerUse use{.player = player, .slot = 36, .pos = base, .face = Direction::up,
+                        .survival = true, .reach = 3, .free = 3};
+    for (auto game : games) for (bool overlap : {false, true}) {
+        Field f(game);
+        auto state = f.step({PlayerPresence{player, {54.5, 64., 10.5}}, PlayerMode{player, 0},
+                             SetPlayerSlot{player, 36, {items::end_crystal, 1}}, place(base, blocks::obsidian())});
+        auto& slime = ground_actor(state, EntityKind::slime, {overlap ? 61.5 : 62.5, 64., 10.5});
+        slime.mob().slime.size = 20;
+        slime.mob().no_ai = true;
+        f.open(state);
+        const auto after = f.step({use});
+        require(std::ranges::count(after.overworld().entities, EntityKind::end_crystal, &Entity::kind) ==
+                    (overlap ? 0 : 1) && after.players.front().slots[36].empty() == !overlap,
+                "an obstructed placement leaves the crystal in hand");
+    }
 }
 
 BlockState structure_part(const Field& field, std::string_view name) {
@@ -1192,6 +1286,55 @@ CIRCUIT_TEST("wither heads retain independent clocks and discard allied, missing
             for (auto t : heads(lost).target) require(!t, "outdated aim cleared");
             require(lost.overworld().entities.size() == blocked.overworld().entities.size(), "no mistaken shot");
         }
+    }
+}
+
+CIRCUIT_TEST("a stray wither skull deals five magic damage and only its blast pushes the player") {
+    for (auto game : games) {
+        Field f(game);
+        auto state = f.step({PlayerPresence{player, feet}, PlayerMode{player, 0}, place({56, 63, 8}, blocks::stone()),
+                             SetPlayerSlot{player, 6, {items::by_name("minecraft:iron_chestplate").value(), 1}}});
+        auto& skull = Field::add(state, {54.5, 64.5, 8.5});
+        skull.set_kind(EntityKind::wither_skull);
+        skull.velocity.x = 2.2;
+        f.open(state);
+        f.step();
+        const auto log = f.strict->events();
+        const auto src = std::ranges::find(log, TraceKind::skull_source, &TraceRecord::kind);
+        require(src != log.end() && log.end() - src >= 2 && src[1].kind == TraceKind::player_hurt &&
+                !(src[1].c & hurt_event::impulse) && of_kind(log, TraceKind::player_blast).size() == 1,
+                "a horizontal hit has no extra knockback before the radial impulse");
+        require(std::ranges::equal(f.strict->criteria(), f.oracle->criteria()), "same magic attribution");
+        const auto facts = f.strict->criteria();
+        const auto hit = std::ranges::find(facts, "minecraft:entity_hurt_player", &Criterion::trigger);
+        require(hit != facts.end() && hit->damage == "minecraft:magic" && hit->taken == 5.f &&
+                hit->type.empty() && hit->direct.empty(), "unattributed magic bypasses armor");
+    }
+}
+
+CIRCUIT_TEST("a skull blast keeps the projectile and its living shooter separate in player damage criteria") {
+    for (auto game : games) for (bool owned : {false, true}) {
+        Field f(game);
+        auto state = f.step({PlayerPresence{player, feet}, PlayerMode{player, 0},
+                             place({56, 63, 8}, blocks::stone()), place({56, 64, 10}, blocks::stone())});
+        circuit::entity::Uuid shooter{};
+        if (owned) {
+            auto& boss = ground_actor(state, EntityKind::wither, {56.5, 64., 1.5});
+            boss.mob().no_ai = true;
+            shooter = boss.uuid;
+        }
+        auto& skull = Field::add(state, {56.5, 64.5, 9.5});
+        skull.set_kind(EntityKind::wither_skull);
+        skull.fireball().owner = shooter;
+        skull.velocity.z = 1.;
+        f.open(state);
+        f.step();
+        require(std::ranges::equal(f.strict->criteria(), f.oracle->criteria()), "same blast attribution");
+        const auto facts = f.strict->criteria();
+        const auto hurt = std::ranges::find(facts, "minecraft:entity_hurt_player", &Criterion::trigger);
+        require(hurt != facts.end() && hurt->player == player && hurt->direct == "minecraft:wither_skull" &&
+                hurt->damage == (owned ? "minecraft:player_explosion" : "minecraft:explosion") &&
+                hurt->type == (owned ? "minecraft:wither" : ""), "a wall hit leaves only the radial wound");
     }
 }
 
