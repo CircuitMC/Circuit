@@ -223,4 +223,16 @@ CIRCUIT_TEST("program commands expose version only on 1.21.8 and keep its replie
         require(block.success == int(modern) && m.strict->block_effects().messages.empty(), "private release data");
     }
 }
+CIRCUIT_TEST("program commands count the live roster for a silent list query") {
+    Pack pack;
+    pack.add("count", "return run list uuids");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        require(result(m.step({m.run("execute store result score value out run function p:count")})) == 3,
+                "the function counts all connected players");
+        require(impulse(m, "execute store result score value out run function p:count").success == 1 &&
+                result(m.strict->dump()) == 3, "the block gets a return value without a directory packet");
+    }
+}
 } // namespace

@@ -587,6 +587,12 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
             if (replies) for (auto& line : *lines) replies->push_back(Tag::string(std::move(line)));
             return static_cast<std::int32_t>(lines->size());
         }
+        if (query == "list" || query == "list uuids") {
+            // The world knows the count, but only a live directory has
+            // join order and configured capacity for a visible reply.
+            if (replies && !quiet && (memory.track || source.player != PlayerKey{})) return {};
+            return static_cast<std::int32_t>(roster.players.size());
+        }
         if (query != "seed") return {};
         const auto seed = static_cast<std::int64_t>(world.end_seed());
         if (replies) replies->push_back(view::command_feedback::seed_reply(seed, modern));
