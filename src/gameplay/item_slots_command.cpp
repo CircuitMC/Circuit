@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-#include "mount.hpp"
 #include "world_operation.hpp"
 #include <circuit/gameplay/actor_items.hpp>
 #include <circuit/gameplay/equip_use.hpp>
@@ -98,12 +97,12 @@ SlotChange set_actor_item(Entity& e, int slot, const ItemStack& stack, std::int3
         return entity_payload_fault(e) ? unsupported : done;
     }
     if (slot >= 499 && pack_kind(e.kind)) {
-        auto& load = e.mob().edit_equipped().profile.inventory;
+        auto& profile = e.mob().edit_equipped().profile;
+        auto& load = profile.inventory;
         if (slot == 499) {
             if (!stack.empty() && stack.item == items::chest) {
-                if (load.empty()) load.resize(detail::mounts::columns(e) * 3);
-            }
-            else if (!load.empty() && stack.empty()) load.clear();
+                if (load.empty()) load.resize(std::get<MountData>(profile.data).columns() * 3);
+            } else if (!load.empty() && stack.empty()) load.clear();
             else return refused;
         } else {
             const auto i = static_cast<std::size_t>(slot - 500);
