@@ -189,12 +189,20 @@ std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState de
                                    bool by_entity, ExplosionDecay* decay) {
     auto out = plain_drops(ctx, pos, destroyed, tool, exploded, by_entity, decay);
     const auto* data = ctx.data();
-    if (out.size() == 1 && keeps_name(ctx, pos, destroyed) && data && data->with_component_from)
+    if (out.size() == 1 && keeps_name(ctx, pos, destroyed) && data && data->with_component_from) {
+        // A loaded container table chooses its own components. The plain
+        // head and enchanting table still have separate keepsake rules.
+        if (const auto block = physics::registry_state_of(destroyed).and_then(registry::block_of)) {
+            const auto table = data->block_loot.find(*block);
+            if (table != data->block_loot.end() && (table->second.program || is_container(destroyed.type()) ||
+                out.front().item != (players_head(destroyed) ? items::player_head : items::enchanting_table))) return out;
+        }
         for (const auto* kept : {"custom_name", "profile", "note_block_sound"}) {
             if (auto next = data->with_component_from(out.front().components, ctx.peek_block_entity(pos)->components, kept))
                 out.front().components = std::move(*next);
             if (!players_head(destroyed)) break;
         }
+    }
     return out;
 }
 

@@ -111,6 +111,37 @@ ItemStack dropped(const WorldDump& state, std::uint16_t item) {
     return {};
 }
 
+CIRCUIT_TEST("event loot leaves a named container's plain replacement unnamed") {
+    DensityPack pack;
+    pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")},
+        {"data/minecraft/loot_table/blocks/barrel.json", R"({"type":"minecraft:block","pools":[{"rolls":1,
+            "entries":[{"type":"minecraft:item","name":"minecraft:stick"}]}]})"},
+        {"data/minecraft/loot_table/blocks/chest.json", R"({"type":"minecraft:block","pools":[{"rolls":1,
+            "entries":[{"type":"minecraft:item","name":"minecraft:diamond","functions":[{"function":"minecraft:copy_components",
+            "source":"block_entity","include":["minecraft:custom_name"]}]}]},
+            {"rolls":1,"entries":[{"type":"minecraft:item","name":"minecraft:emerald"}]}]})"}};
+    pack.save();
+    releases(pack, [](const VersionBundle& b, const server::ServerData& data) {
+        Scene scene(b, data.game);
+        constexpr BlockPos pos{2, 32, 2};
+        auto state = scene.step({place(pos, blocks::barrel(Direction::up)), insert(pos, 3, items::apple, 2)});
+        for (auto& [at, be] : state.level(DimensionId::overworld).block_entities)
+            if (at == pos) be.components = named(items::barrel, 1, "Store", 0, b.protocol).components;
+        scene.open(state);
+        state = scene.step({PlayerBreak{alex, pos, true}});
+        require(dropped(state, items::stick) == ItemStack{items::stick, 1} && !count_items(state, items::barrel) &&
+                count_items(state, items::apple) == 2, "only the table's stick and the loose apples");
+        state = scene.step({place(pos, blocks::chest(Direction::north))});
+        const auto patch = named(items::chest, 1, "Store", 0, b.protocol).components;
+        for (auto& [at, be] : state.level(DimensionId::overworld).block_entities)
+            if (at == pos) be.components = patch;
+        scene.open(state);
+        state = scene.step({PlayerBreak{alex, pos, true}});
+        require(dropped(state, items::diamond).components == patch && dropped(state, items::emerald) == ItemStack{items::emerald, 1},
+                "only the diamond asks for the chest's name");
+    });
+}
+
 CIRCUIT_TEST("event loot copies selected components before removal and keeps container slots separate") {
     DensityPack pack;
     pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")}};

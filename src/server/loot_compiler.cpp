@@ -28,8 +28,8 @@ std::string with_namespace(std::string_view id) {
 class Compiler {
 public:
     Compiler(const data::DataPacks& packs, const protocol::ContentTables& tables, const std::vector<RegistryEntries>& registries,
-             std::string_view release)
-        : packs_(packs), tables_(tables), registries_(registries), release_(release) {}
+             std::string_view release, bool live)
+        : packs_(packs), tables_(tables), registries_(registries), release_(release), live_(live) {}
 
     // The table of `block` ("minecraft:stone").
     loot::Table table(const Json& j, std::string block) {
@@ -328,9 +328,9 @@ private:
         for (const auto& f : array(j, "functions")) {
             const auto* kind = f.string("function");
             if (!kind) refuse("function without a kind");
-            // The rules give the names of containers and what a player's head
-            // keeps back to the drop (gameplay's block_drops).
-            if (*kind == "minecraft:copy_components" && !f.find("conditions")) {
+            // Older histories copy keepsakes in block_drops. Live tables
+            // apply even a short include list to the selected stack only.
+            if (!live_ && *kind == "minecraft:copy_components" && !f.find("conditions")) {
                 const auto* source = f.string("source");
                 static constexpr std::array<std::string_view, 3> kept{"minecraft:custom_name", "minecraft:profile", "minecraft:note_block_sound"};
                 if (source && *source == "block_entity" && f.find("include") && std::ranges::all_of(array(f, "include"), [](const Json& name) {
@@ -393,6 +393,7 @@ private:
     const protocol::ContentTables& tables_;
     const std::vector<RegistryEntries>& registries_;
     std::string_view release_;
+    bool live_;
     std::string block_;
 };
 } // namespace
@@ -405,10 +406,11 @@ LootCompilation compile_block_loot(const data::DataPacks& packs, const contracts
     const auto* content = protocol::ContentTables::for_protocol(bundle.protocol);
     if (!content) return out;
     const auto release = bundle.schema.content_release;
-    Compiler compiler(packs, *content, registries, release);
+    const bool live = bundle.rules && bundle.rules->id == contracts::portal_rules;
+    Compiler compiler(packs, *content, registries, release, live);
     for (std::uint32_t b = 0; b < registry::block_count(); ++b) {
         // Older histories only consulted these three modeled blocks' tables.
-        if ((!bundle.rules || bundle.rules->id != contracts::portal_rules) && gameplay::modeled_block(b) &&
+        if (!live && gameplay::modeled_block(b) &&
             registry::game_name(b) != "wheat" && registry::game_name(b) != "ender_chest"
             && registry::game_name(b) != "chiseled_bookshelf")
             continue;
