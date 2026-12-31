@@ -185,11 +185,18 @@ bool keeps_name(RuleContext& ctx, BlockPos pos, BlockState s) {
 
 static std::vector<ItemStack> plain_drops(RuleContext&, BlockPos, BlockState, const ItemStack&, bool, bool, ExplosionDecay*);
 
+static bool has_table(const GameData* data, BlockState s) {
+    const auto state = data ? physics::registry_state_of(s) : std::nullopt;
+    const auto block = state ? registry::block_of(*state) : std::nullopt;
+    return block && data->block_loot.contains(*block);
+}
+
 std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState destroyed, const ItemStack& tool, bool exploded,
                                    bool by_entity, ExplosionDecay* decay) {
     auto out = plain_drops(ctx, pos, destroyed, tool, exploded, by_entity, decay);
     const auto* data = ctx.data();
-    if (out.size() == 1 && keeps_name(ctx, pos, destroyed) && data && data->with_component_from)
+    // A loaded table copies names itself, or leaves them out on purpose.
+    if (out.size() == 1 && !has_table(data, destroyed) && keeps_name(ctx, pos, destroyed) && data && data->with_component_from)
         for (const auto* kept : {"custom_name", "profile", "note_block_sound"}) {
             if (auto next = data->with_component_from(out.front().components, ctx.peek_block_entity(pos)->components, kept))
                 out.front().components = std::move(*next);
