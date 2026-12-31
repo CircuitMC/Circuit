@@ -204,6 +204,7 @@ struct Server {
     };
     net::ConnId id{};
     std::function<void(std::string_view)> edit_pack{};
+    bool system_only{};
     std::map<std::string, Client, std::less<>> clients;
     view::Suggestions offer{-1, -1, {}};
 
@@ -314,7 +315,7 @@ struct Server {
                 // The recordings leave out who joined and when.
                 if (!line.contains("multiplayer.player.") && !line.contains(" joined the game") && !line.contains(" left the game")) client.chats.push_back(std::move(line));
             }
-            else if (kind == disguised) {
+            else if (kind == disguised && !system_only) {
                 // Like the recorder: message, then the author.
                 auto line = "D:undefined:" + snbt(protocol::nbt::read_network(in).value());
                 (void)in.varint().value();
@@ -385,6 +386,9 @@ inline std::shared_ptr<server::access::Book> ranks() {
 }
 
 inline void replay(Server& server, const std::string& name) {
+    // tools/probe/probekit/talk.py records system_chat only. Older
+    // conversations (including replies) also check disguised_chat.
+    server.system_only = name.starts_with("talk_");
     const auto path = std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/" + name + ".txt";
     std::ifstream file(path);
     require(bool(file), "missing " + path);
@@ -465,6 +469,8 @@ inline void replay(Server& server, const std::string& name) {
             std::ranges::move(server.messages(), std::back_inserter(actual));
             collect();
         }
+        if (server.system_only)
+            require(server.sessions.find(server.id) != nullptr, std::format("{} #{}: recorder disconnected", name, ordinal));
         if (kind == '~') continue;
         if (kind == '*') {
             const auto mask = [](std::string& text) { std::erase_if(text, [](char c) { return c >= '0' && c <= '9'; }); };

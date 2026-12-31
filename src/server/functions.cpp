@@ -1471,6 +1471,25 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         step.action = std::move(line);
         return step;
     }
+    if (error && permission >= 3 && args.front() == "debug" && bundle.rules && bundle.rules->id == portal_rules) {
+        CommandReader in(text, static_cast<std::size_t>(args.front().data() - text.data()));
+        (void)in.token();
+        in.need();
+        const auto verb = in.literal({"start", "stop", "function"});
+        if (verb == 2) {
+            in.need();
+            (void)in.token();
+        }
+        in.finish();
+        if (!in.ok()) {
+            error->failure = in.failure();
+            return std::unexpected("invalid debug command");
+        }
+        if (verb != 2 && !std::ranges::all_of(step.modifiers, store_modifier))
+            return std::unexpected("expected an unbranched profile command");
+        step.action = SessionRead{std::string(text.substr(args.front().data() - text.data()))};
+        return step;
+    }
     // Single session actions may have stores. Never run a session change
     // speculatively in a fork or while compiling a pack function.
     const bool session_action = error && permission >= 2 && std::ranges::all_of(step.modifiers, store_modifier) &&
@@ -1807,7 +1826,7 @@ struct Program {
     std::vector<std::string> lines; // the commands of the steps, as text
     std::size_t work{}, depth{1};
     std::string error;
-    bool tag{}, macro{};
+    bool tag{}, macro{}, forbidden{};
 
     void reject(std::size_t line, std::string_view reason) {
         if (error.empty()) error = std::format("{} {} {}", tag ? "member" : "line", line, reason);
@@ -2016,6 +2035,9 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
             }
             auto step = parse_step(text, words, bundle, index->ids, index->models, &packs, components);
             if (!step) {
+                // A function file cannot call the level-three tracer. Such
+                // a file is absent even to an operator asking to trace it.
+                program.forbidden = words.size() >= 2 && words[0] == "debug" && words[1] == "function";
                 program.reject(line, step.error());
                 break;
             }
@@ -2072,7 +2094,11 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
     return result;
 }
 
-bool Functions::known(std::string_view name) const { return index_ && index_->ids.contains(std::string(name)); }
+bool Functions::known(std::string_view name) const {
+    if (!index_) return false;
+    const auto found = index_->ids.find(std::string(name));
+    return found != index_->ids.end() && !index_->programs[found->second].forbidden;
+}
 
 std::size_t Functions::size() const noexcept { return index_ ? index_->available : 0; }
 const std::vector<std::string>* Functions::lines(std::string_view name) const {
@@ -6019,6 +6045,8 @@ struct Plan {
         }
         if (const auto* read = std::get_if<SessionRead>(&step.action)) {
             if (!authorized_actor()) return std::unexpected("Unauthorized query.");
+            if (read->text.starts_with("debug function ") && frame.forwarding)
+                return refuse({"commands.debug.function.noReturnRun"}, frame, top, fork);
             if (read->text == "version") {
                 if (top) report.reply = Reply::group;
                 if (top || fork) for (auto& line : view::command_feedback::version_reply()) {
@@ -6056,7 +6084,7 @@ struct Plan {
                 frame.invocation->answer = FunctionExit{false, 0, 0, true};
                 return {};
             };
-            if (*call >= programs.size()) {
+            if (*call >= programs.size() || programs[*call].forbidden) {
                 if (top && source.spoken) return refuse({"arguments.function.unknown", {function_name(called).value()}}, frame, top, fork);
                 return fail();
             }
@@ -6403,7 +6431,8 @@ std::expected<CommandReport, std::string> Functions::execute(
     std::size_t work = 1;
     if (const auto* call = std::get_if<std::size_t>(&root->action); call && *call < index.programs.size()) {
         const auto& program = index.programs[*call];
-        if (!program.error.empty()) return std::unexpected(std::format("Function {} disabled ({}).", words.back(), program.error));
+        if (!program.error.empty() && !(source.spoken && program.forbidden && !root->arguments))
+            return std::unexpected(std::format("Function {} disabled ({}).", words.back(), program.error));
         work = program.work;
     }
     for (const auto& modifier : root->modifiers) {

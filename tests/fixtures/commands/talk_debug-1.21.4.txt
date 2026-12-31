@@ -1,25 +1,25 @@
 # commands/talk_debug, Java 1.21.4, official server; tools/probe/recording_fixture.py writes this file.
 # start and stop
-- debug stop
+> debug stop
 = 0 0
 < {color:"red",extra:[{translate:"commands.debug.notRunning"}],text:""}
-- debug start
+> debug start
 = 1 0
 < {translate:"commands.debug.started"}
-- debug start
+> debug start
 = 0 0
 < {color:"red",extra:[{translate:"commands.debug.alreadyRunning"}],text:""}
 . 40
 - debug stop
 < {translate:"commands.debug.stopped",with:[{"":"2.72"},{"":55},{"":"20.19"}]}
-- debug stop
+> debug stop
 = 0 0
 < {color:"red",extra:[{translate:"commands.debug.notRunning"}],text:""}
-- debug
+> debug
 = -
 < {color:"red",extra:[{translate:"command.unknown.command"}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run debug"},color:"gray",extra:[{"":"..."},{"":" run debug"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-- debug nope
+> debug nope
 = -
 < {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run debug nope"},color:"gray",extra:[{"":"..."},{"":"run debug "},{color:"red",text:"nope",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
@@ -37,7 +37,7 @@
 - debug function t:macro
 < {color:"red",extra:[{translate:"commands.function.error.missing_arguments",with:["t:macro"]}],text:""}
 < {translate:"commands.debug.function.success.single",with:[{"":0},{"":"t:macro"},{"":"debug-trace-2026-12-31_16.46.16.txt"}]}
-- debug function t:nope
+> debug function t:nope
 < {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:nope"]}],text:""}
 - debug function #t:many
 < {translate:"commands.debug.function.success.multiple",with:[{"":6},{"":2},{"":"debug-trace-2026-12-31_16.46.17.txt"}]}
@@ -45,9 +45,9 @@
 < {translate:"commands.debug.function.success.multiple",with:[{"":0},{"":0},{"":"debug-trace-2026-12-31_16.46.17.txt"}]}
 - debug function #t:nope
 < {translate:"commands.debug.function.success.multiple",with:[{"":0},{"":0},{"":"debug-trace-2026-12-31_16.46.17.txt"}]}
-- debug function t:debugs
+> debug function t:debugs
 < {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:debugs"]}],text:""}
-- function t:debugs
+> function t:debugs
 < {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:debugs"]}],text:""}
 - debug function t:three
 = 0 0
@@ -55,7 +55,7 @@
 - debug function t:back
 = 1 7
 < {translate:"commands.debug.function.success.single",with:[{"":3},{"":"t:back"},{"":"debug-trace-2026-12-31_16.46.18.txt"}]}
-- debug function t:nope
+> debug function t:nope
 = 0 0
 < {color:"red",extra:[{translate:"arguments.function.unknown",with:["t:nope"]}],text:""}
 # functions inside execute
@@ -68,5 +68,5 @@
 < {translate:"commands.debug.function.success.single",with:[{"":3},{"":"t:back"},{"":"debug-trace-2026-12-31_16.46.19.txt"}]}
 - scoreboard players get r zR
 < {translate:"commands.scoreboard.players.get.success",with:[{"":"r"},{"":7},{translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:"zR"},text:"zR"}]}]}
-- return run debug function t:three
+> return run debug function t:three
 < {color:"red",extra:[{translate:"commands.debug.function.noReturnRun"}],text:""}
