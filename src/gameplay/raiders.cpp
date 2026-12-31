@@ -22,6 +22,7 @@ bool rally(RuleContext& ctx, Entity& e, GroundWalker walker, Vec3& speed) {
     if (!raid || !raid->active || raid->status == RaidStatus::stopped) return false;
     auto& m = e.mob();
     if (raid->status == RaidStatus::loss) {
+        cancel_roam(e);
         if (raider(e.kind) && !m.no_ai) {
             m.edit_equipped().celebration = 20;
             auto random = own_random(e);

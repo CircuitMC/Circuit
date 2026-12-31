@@ -19,6 +19,9 @@ namespace circuit::gameplay::detail {
 namespace {
 using contracts::Vec3;
 void set_trip(Entity& e, std::optional<GroundRoam> route) {
+    // A legal flight can extend beyond the saved goal range. Take the
+    // step this turn and plan again next turn without keeping that goal.
+    if (route && !GroundRoam{route->goal}.valid(0)) route.reset();
     if (!e.set_ground_roam(route)) throw std::logic_error("invalid ground trip");
 }
 

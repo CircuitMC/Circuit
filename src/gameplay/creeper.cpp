@@ -304,6 +304,9 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
         remove(RemovalReason::despawned);
         return;
     }
+    // A turn that skips walking still spends a tick of the route's life.
+    if (const auto trip = initial.ground_roam(); trip && initial.tick_count - trip->started >= GroundRoam::limit)
+        cancel_roam(initial);
     if (kind == EntityKind::creaking) {
         if (!hearts::advance(ctx,initial)) {
             remove(RemovalReason::despawned);
@@ -487,17 +490,22 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
             profile.speed *= body.resident().panic ? .8f : .5f;
             profile.follow = std::max(profile.follow, 48.);
             prey = village::turn(ctx, body);
+            // Entering or leaving bed can move the resident to another column.
+            auto& actor = *ctx.entity(id);
+            if (actor.resident().sleeping) {
+                cancel_roam(actor);
+                return;
+            }
             // At one of its sites it stands beside it, and does not end its
             // way on top (villagers: one cell from its composter all day).
-            if (const auto trip = body.ground_roam(); trip && !prey) {
-                const auto& v = body.resident();
+            if (const auto trip = actor.ground_roam(); trip && !prey) {
+                const auto& v = actor.resident();
                 for (const auto& site : {v.home, v.work, v.meeting, v.potential_job})
                     if (site && site->position == trip->goal) {
-                        cancel_roam(body);
+                        cancel_roam(actor);
                         break;
                     }
             }
-            if (ctx.peek_entity(id)->resident().sleeping) return;
         } else if (body.resident().sleeping) villager_bed(ctx, id, false);
     } else if (alive && kind == EntityKind::piglin && !profile.no_ai && gifts::pay(ctx, id, prey)) {
         // Admiration suspends ordinary combat and random walking.

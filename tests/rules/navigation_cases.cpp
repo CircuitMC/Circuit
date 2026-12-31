@@ -105,4 +105,80 @@ CIRCUIT_TEST("navigation starts fresh on a returning llama and on a passenger of
     }
 }
 
+CIRCUIT_TEST("navigation above the saved trip range permits successful and failed flights") {
+    for (auto game : games) for (double height : {4100., -4100.}) for (bool short_range : {false, true}) {
+        Field field(game);
+        Entity bee{EntityKind::bee};
+        bee.position = {4.5, height, 4.5};
+        require(entity_level(field.bundle(), field.world(), height), "legal entity height");
+        const GroundWalker body{.7f, .6f, .3f, short_range ? 1. : 32.};
+        const auto stop = next_stop(field, bee, body, {8.5, height, 4.5}, Medium::air);
+        require(short_range ? !stop : stop && *stop == Vec3{5.5, height, 4.5}, "same first step as at build height");
+        const auto trip = bee.ground_roam();
+        require(!trip || trip->valid(bee.tick_count), "only keep a representable leg");
+    }
+}
+
+CIRCUIT_TEST("navigation ends on entering bed and on the first turn of an already sleeping villager") {
+    for (auto game : games) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        WorldDump state;
+        state.entity_namespace = circuit::entity::Uuid{161, 83};
+        state.next_entity_id = 1;
+        Admissions admit;
+        const auto tick = [&](std::vector<CommandBody> commands = {}) {
+            auto strict = circuit::runtime::strict_engine_factory()(bundle, 41, {}, &state);
+            auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 41, {}, &state);
+            const auto input = admit(std::move(commands));
+            strict->advance(input);
+            oracle->advance(input);
+            state = strict->dump();
+            require(state == oracle->dump() && strict->trace() == oracle->trace() &&
+                    strict->changes() == oracle->changes() && strict->persistence() == oracle->persistence(),
+                    "both engines agree after restore");
+        };
+        tick({ticket(1, {}, 0), SetDayTime{18000}, SetGameRule{"doDaylightCycle", 0}, SetGameRule{"randomTickSpeed", 0}});
+        const BlockPos head{4, 64, 4};
+        const auto foot = head.relative(Direction::north);
+        tick({place(foot.relative(Direction::down), blocks::stone()), place(head.relative(Direction::down), blocks::stone()),
+              place(foot, registry_block("red_bed", {{"facing", "south"}, {"part", "foot"}})),
+              place(head, registry_block("red_bed", {{"facing", "south"}, {"part", "head"}}))});
+        auto& e = state.level(DimensionId::overworld).entities.emplace_back(EntityKind::villager);
+        e.assign_spawn_id({state.next_entity_id++});
+        e.uuid = {12, e.id.value};
+        e.position = {5.5, 64., 4.5};
+        e.edit_resident().home = VillageSite{DimensionId::overworld, head};
+        for (bool asleep : {false, true}) {
+            auto& actor = state.level(DimensionId::overworld).entities.front();
+            require(actor.resident().sleeping == asleep, "starting sleep state");
+            if (asleep) actor.tick_count = GroundRoam::limit;
+            require(actor.set_ground_roam(GroundRoam{{10, 64, 4}, 0, 6}), "idle trip away from the bed");
+            tick();
+            const auto& sleeper = state.overworld().entities.front();
+            require(sleeper.resident().sleeping && !sleeper.ground_roam() && !entity_payload_fault(sleeper),
+                    "sleep leaves a saveable record");
+        }
+        tick();
+    }
+}
+
+CIRCUIT_TEST("navigation stops when raiders celebrate a loss") {
+    for (auto game : games) {
+        Field field(game);
+        auto& raid = field.raids.levels[0].events.emplace_back();
+        raid.id = 2;
+        raid.started = true;
+        raid.status = RaidStatus::loss;
+        raid.members.push_back({{1, 2}, 24.f, 1});
+        Entity raider{EntityKind::vindicator};
+        raider.assign_spawn_id({1});
+        raider.uuid = {1, 2};
+        std::get<RaiderData>(raider.mob().edit_equipped().profile.data).raid = raid.id;
+        require(raider.set_ground_roam(GroundRoam{{9, 64, 4}, 0, 6}), "on the march");
+        Vec3 speed{};
+        require(raiders::march(field, raider, {.6f, 1.95f, .35f, 32.}, speed) &&
+                raider.mob().equipped().celebration && !raider.ground_roam(), "a celebration ends the march");
+    }
+}
+
 } // namespace
