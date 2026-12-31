@@ -119,6 +119,9 @@ void fill_container(RuleContext& ctx, BlockPos pos, const ContainerContents& con
     std::ranges::copy(contents.slots, be->slots.begin());
     if (be->campfire) {
         keep_components(be, contents.components);
+        for (std::size_t i = 0; i < contents.slots.size(); ++i)
+            if (!contents.slots[i].empty())
+                ctx.record(contracts::TraceKind::campfire_slot, pos, i, contracts::pack_stack(contents.slots[i]), ctx.block(pos).raw());
         return;
     }
     be->components = contents.components;

@@ -602,6 +602,7 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
     std::map<CommittedPrefix::Cell, PassiveSpawner> cages;
     struct CampfireChange {
         std::array<std::uint64_t, 4> food{};
+        std::array<bool, 4> carried{};
         bool empty_start{};
     };
     SignEdits signs;
@@ -938,7 +939,9 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
             }
             if (event.kind == TraceKind::campfire_slot) {
                 const auto state = gameplay::BlockState::decode(static_cast<std::uint32_t>(event.c));
-                if (!applied || !hand || !hand->cook_only || event.pos != hand->pos || event.a >= 4 ||
+                const bool placed = hand && hand->place_campfire_only;
+                if (!applied || !hand || (!placed && !hand->cook_only) || event.a >= 4 || !event.b ||
+                    event.pos != (placed ? hand->pos.relative(hand->face) : hand->pos) ||
                     !gameplay::in_world(bundle_.shape(command.dimension), event.pos) ||
                     event.c > UINT32_MAX || !state || !gameplay::is_campfire(*state))
                     throw std::logic_error("invalid frozen campfire slot");
@@ -948,8 +951,11 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
                 blocks.insert_or_assign(key, runtime::ChangeFeed::Block{event.dimension, event.pos, *state});
                 auto& change = campfires[key];
                 auto& food = change.food[event.a];
-                if (food || (change.empty_start && event.a && !change.food[event.a - 1]))
+                // An item's container can have gaps. A later hand insertion
+                // still has to take the first available position.
+                if (food || (placed && !change.empty_start) || (!placed && change.empty_start && event.a && !change.food[event.a - 1]))
                     throw std::logic_error("duplicate or skipped frozen campfire slot");
+                change.carried[event.a] = placed;
                 food = event.b;
             }
             if (event.kind == TraceKind::bell_swing)
@@ -1661,7 +1667,7 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
         bool gap = false;
         for (std::size_t i = 0; i < slots.size(); ++i) {
             const auto& slot = slots[i];
-            if (gap && group.food[i]) throw std::logic_error("skipped empty campfire slot");
+            if (gap && group.food[i] && !group.carried[i]) throw std::logic_error("skipped empty campfire slot");
             gap |= slot.empty();
             if ((group.food[i] && pack_stack(slot) != group.food[i]) ||
                 (group.empty_start && !group.food[i] && !slot.empty()) ||
