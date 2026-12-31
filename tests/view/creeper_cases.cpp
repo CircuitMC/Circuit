@@ -1123,7 +1123,7 @@ CIRCUIT_TEST("both players hear an armor stand being placed") {
                 auto packet = protocol::open_packet(frame).value();
                 return packet.id == h.packet("sound") && packet.fields.varint() == 82 && packet.fields.varint() == 4 &&
                        packet.fields.i32() == 4 && packet.fields.i32() == 8 && packet.fields.i32() == 20 &&
-                       packet.fields.f32() == 1.f && packet.fields.f32() == 1.f;
+                       packet.fields.f32() == .75f && packet.fields.f32() == .8f;
             });
             require(heard == 1, "armor_stand.place among the blocks' sounds");
         }

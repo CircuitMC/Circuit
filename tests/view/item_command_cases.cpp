@@ -781,8 +781,12 @@ CIRCUIT_TEST("clear preflights every slot and rejects unsafe predicates and stal
         h.queue.admit(SetPlayerSlot{test.key(2), 3, {items::coal, 1}}).value();
         test.advance();
         test.collect();
-        reject("clear @a stick");
-        require(test.stack(0, 36).count == 3 && test.stack(1, 36).count == 2, "last target closed the group");
+        // Something in the crafting grid does not stop the command.
+        h.command("clear @a stick");
+        test.process();
+        test.advance();
+        test.collect();
+        require(test.stack(0, 36).empty() && test.stack(1, 36).empty() && test.stack(2, 3).count == 1, "the grid is no obstacle");
     }
 }
 
