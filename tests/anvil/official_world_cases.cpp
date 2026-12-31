@@ -73,6 +73,28 @@ CIRCUIT_TEST("a filled map keeps the defaults each official release writes") {
     }
 }
 
+CIRCUIT_TEST("an End raid clock alone requires dimension conversion") {
+    for (const std::string release : {"1.21.4", "1.21.8"}) {
+        const auto& bundle = bundle_of(release);
+        const auto file = fs::path("DIM1/data/raids_end.dat");
+        Directory dir;
+        const auto world = dir.root / "world", copy = dir.root / "copy";
+        saved_world::save(world / "level.dat", bare_level(bundle, "Time", Tag::long_(0)));
+        saved_world::put(world / file, saved_world::bytes(saved_world::directory(release) / file));
+        anvil::ImportOptions options{.entity_namespace = realm};
+        const auto refused = anvil::import_world(world, bundle, options);
+        require(!refused && refused.error().contains("minecraft:the_end"), "no silent loss on import");
+        options.unsupported = anvil::Unsupported::substitute;
+        const auto omitted = anvil::import_world(world, bundle, options).value();
+        require(omitted.state.raids.empty() && omitted.report.unsupported.at("dimension minecraft:the_end") == 1,
+                "report the omitted dimension once");
+        const auto read = anvil::import_world(world, bundle, {.entity_namespace = realm, .read_dimensions = true}).value();
+        require(!read.state.raids.levels[1].empty(), "the End clock");
+        const auto out = anvil::export_world(read.state, bundle, copy, {.expected_entity_namespace = realm});
+        require(!out && out.error().contains("End raids") && !fs::exists(copy), "no silent loss on export");
+    }
+}
+
 CIRCUIT_TEST("a level without raids reads as each official release saves it") {
     for (const std::string release : {"1.21.4", "1.21.8"}) {
         const auto& bundle = bundle_of(release);

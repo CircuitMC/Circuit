@@ -2255,6 +2255,9 @@ private:
             auto extra = read_forced_chunks(source, dir / "data" / "chunks.dat");
             if (!extra) return std::unexpected(extra.error());
             bool present = !extra->empty();
+            // The End can have a saved raid clock before it has any terrain.
+            if (name == "the_end" && bundle_.rules && bundle_.rules->id == contracts::portal_rules &&
+                fs::exists(root / "data" / "raids_end.dat")) present = true;
             // Other region files can exist without terrain. Inspect every candidate
             // even after finding data so a later I/O failure still reaches the caller.
             for (const auto* area : {"region", "entities", "poi"}) {
@@ -5302,6 +5305,7 @@ private:
     std::expected<void, std::string> check_dimensions() const {
         if (!options_.write_dimensions) {
             if (!options_.other_forced.empty()) return std::unexpected("dimension tickets require dimension export");
+            if (!world_.raids.levels[1].empty()) return std::unexpected("End raids require dimension export");
             for (const auto& level : world_.levels)
                 if (level.dimension != contracts::DimensionId::overworld)
                     return std::unexpected(std::format("the world has state in {}; Anvil export writes the overworld only yet",
