@@ -434,4 +434,30 @@ CIRCUIT_TEST("program commands replace brewing stand slots and update the bottle
         check(false);
     }
 }
+
+CIRCUIT_TEST("program commands retain summon Thrower and NoAI without inventing projectile equipment") {
+    using circuit::protocol::nbt::Tag;
+    Pack pack;
+    pack.add("spawn", "summon item 10 70 10 {Item:{id:diamond},Thrower:[I;1,-2,3,-4]}\n"
+                      "summon cow 8 70 8 {NoAI:1b}\n"
+                      "data modify storage p:test from set from entity @n[type=item] Thrower\n"
+                      "data modify storage p:test ai set from entity @n[type=cow] NoAI");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        const auto state = m.step({m.run("function p:spawn")});
+        const auto root = document(state);
+        require(root.find("from") && *root.find("from") == Tag::int_array({1, -2, 3, -4}), "an independent item thrower");
+        require(root.find("ai") && *root.find("ai") == Tag::boolean(true), "a cow with AI disabled");
+        const auto& actors = state.level(DimensionId::overworld).entities;
+        const auto cow = std::ranges::find(actors, EntityKind::cow, &Entity::kind);
+        require(cow != actors.end() && cow->animal().timers.no_ai && !cow->animal().no_gravity, "gravity remains enabled");
+        m.kept("a disabled cow and an item thrower");
+        require(!impulse(m, "summon arrow 10 70 10 {Owner:[I;1,2,3,4],pickup:0b}").success,
+                "the saved form cannot retain a weaponless owner");
+        const auto after = m.strict->dump();
+        require(std::ranges::none_of(after.level(DimensionId::overworld).entities,
+            [](const auto& actor) { return actor.kind == EntityKind::arrow; }), "no synthetic weapon or ownerless arrow");
+    }
+}
 } // namespace
