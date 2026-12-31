@@ -41,6 +41,18 @@ bool birth(RuleContext& ctx, EndFight& fight) {
 }
 
 void locate(RuleContext& ctx, EndFight& fight) {
+    // A dragon can leave the central columns. Its UUID stays reserved
+    // while the column is suspended and while it awaits a new entity id.
+    if (fight.dragon) {
+        const auto id = ctx.reserved_actor(*fight.dragon);
+        if (id.value) {
+            const auto* actor = ctx.peek_entity(id);
+            if (!actor || actor->kind == EntityKind::ender_dragon) {
+                fight.absent_ticks = 0;
+                return;
+            }
+        }
+    }
     for (auto id : actors(ctx)) {
         const auto* actor = ctx.peek_entity(id);
         if (actor && actor->kind == EntityKind::ender_dragon && actor->uuid != Uuid{}) {

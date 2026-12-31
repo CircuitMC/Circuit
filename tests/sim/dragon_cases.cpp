@@ -181,6 +181,36 @@ CIRCUIT_TEST("the first End visit owns one boss, and the arena ticket expires wi
     }
 }
 
+CIRCUIT_TEST("a suspended fight owner keeps its UUID even with another dragon at the fountain") {
+    for (auto game : games) {
+        Arena arena(game);
+        const auto other = arena.arrive().level(end).entities.front().id;
+        arena.step({ticket(30, {20, 0}, 1)});
+        SummonEntity distant{"minecraft:ender_dragon", {320.5, 90., .5}, {}};
+        distant.dragon.emplace().no_ai = true;
+        distant.dragon->health = 80.f;
+        auto saved = arena.step({distant});
+        const auto& boss = saved.level(end).entities.at(1);
+        saved.end_fight->dragon = boss.uuid;
+        saved.end_fight->absent_ticks = 1199;
+        for (bool alone : {false, true}) {
+            arena.open(saved);
+            std::vector<CommandBody> leave{RemoveTicket{30}};
+            if (alone) leave.emplace_back(RemoveEntity{other});
+            const auto away = arena.step(std::move(leave));
+            require(away.end_fight->dragon == boss.uuid && !away.end_fight->killed &&
+                    away.next_entity_id == saved.next_entity_id && !arena.strict->dragon_bar() &&
+                    !arena.oracle->dragon_bar(), "neither adopt a different dragon nor spawn a replacement");
+            arena.open(away);
+            arena.step({ticket(30, {20, 0}, 1)});
+            const auto back = arena.step();
+            const auto bar = arena.strict->dragon_bar();
+            require(bar && bar == arena.oracle->dragon_bar() && bar->identity == boss.uuid &&
+                    bar->progress == .4f && !entity_in(back, boss.id), "the same boss returns under a new id");
+        }
+    }
+}
+
 CIRCUIT_TEST("the last two dragon XP awards survive hot recovery and only one gateway is consumed") {
     for (auto game : games) for (bool repeat : {false, true}) {
         Arena arena(game);
