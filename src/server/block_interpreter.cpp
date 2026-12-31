@@ -598,6 +598,16 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         if (replies) replies->push_back(view::command_feedback::seed_reply(seed, modern));
         return static_cast<std::int32_t>(seed);
     };
+    caller.forced = [&] {
+        if (source.effects.forced) return *source.effects.forced;
+        runtime::ForcedChunks marks;
+        for (const auto& ticket : source.tickets.list()) {
+            marks.next = std::max(marks.next, std::uint64_t{ticket.id} + 1);
+            if (ticket.type == TicketType::forced && !ticket.radius && ticket.level == 31 && !ticket.expires)
+                marks.columns.at(std::to_underlying(ticket.dimension))[ticket.center].push_back(ticket.id);
+        }
+        return marks;
+    };
     caller.bars = &source.bars;
     caller.allow_attributes = true;
     if (metered) caller.work = &source.work;
@@ -767,6 +777,7 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     // writes. Messages retain execution order, even under nested forks.
     if (!source.effects.append_messages(std::move(planned->notifications)))
         return reply(source, memory, 0, "Too many messages");
+    if (planned->forced) source.effects.forced = std::move(*planned->forced);
     for (const auto& line : planned->feedback) {
         const auto* key = line.find("translate");
         if (key && view::broadcast_reply(key->text())) report(line);

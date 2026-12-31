@@ -11,6 +11,7 @@
 #include "../view/program_effect.hpp"
 #include "../view/bossbar.hpp"
 #include "../view/attribute_query.hpp"
+#include "../view/forceload.hpp"
 #include "../view/operation_feedback.hpp"
 #include "../view/command_error.hpp"
 #include <circuit/gameplay/actor_items.hpp>
@@ -887,6 +888,7 @@ struct BarLine {
     std::string target{};
 };
 
+struct ForceLine { std::string text; };
 struct EffectLine { std::string text; };
 
 struct BlockLine {
@@ -1020,7 +1022,7 @@ struct Locate {
 struct Step {
     std::vector<Modifier> modifiers;
     std::variant<std::monostate, Placement, std::size_t, Calendar, TemplatePlacement, ScoreLine, TeamLine,
-                 DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, AttributeLine, std::shared_ptr<const BarLine>, EffectLine, BlockLine,
+                 DataRead, StorageAction, LiteralReturn, MacroLine, Locate, SummonLine, InventoryLine, LootLine, SessionRead, Setting, StatusLine, ExperienceLine, SpawnPointLine, TransportLine, ForceLine, AttributeLine, std::shared_ptr<const BarLine>, EffectLine, BlockLine,
                  std::shared_ptr<const OperationLine>> action;
     std::shared_ptr<const CallInput> arguments{};
 };
@@ -1535,6 +1537,14 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             step.action = BlockLine{std::make_shared<const std::string>(text.substr(args.front().data() - text.data()))};
             return step;
         }
+    }
+    if (args.front() == "forceload") {
+        const auto tail = text.substr(args.front().data() - text.data());
+        if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
+            std::ranges::any_of(step.modifiers, needs_number) || !view::valid_forceload(tail))
+            return std::unexpected("expected a supported forced chunk command");
+        step.action = ForceLine{std::string(tail)};
+        return step;
     }
     if (args.front() == "attribute") {
         const auto tail = text.substr(args.front().data() - text.data());
@@ -5380,6 +5390,32 @@ struct Plan {
     std::size_t bar_writes{}, bar_members{};
     text::Budget feedback_budget{};
 
+    std::expected<void, std::string> force_action(const ForceLine& line, const Frame& frame, bool top, bool fork) {
+        if (!authorized_actor() || !source.forced || !source.allow_operations || frame.uncertain)
+            return std::unexpected("Forced chunks unavailable.");
+        if (!report.forced) {
+            report.forced = std::make_shared<runtime::ForcedChunks>(source.forced());
+            for (const auto& entries : report.forced->columns) {
+                if (entries.size() > target_budget) return std::unexpected("Too many forced chunks.");
+                target_budget -= entries.size();
+            }
+        }
+        const auto count = report.forced->columns.at(std::to_underlying(frame.level)).size();
+        if (count > target_budget) return std::unexpected("Too many forced chunk visits.");
+        target_budget -= count;
+        CommandQueue writes;
+        protocol::nbt::Tag output;
+        const bool ok = view::plan_forceload(*report.forced, writes, source.bundle, frame.level, origin(frame), line.text, output);
+        for (auto& command : writes.drain())
+            if (!queue_body(frame.level, std::move(command.body))) return std::unexpected("Too many forced chunk changes.");
+        if (top) report.reply = Reply::group;
+        if (top || (fork && ok)) {
+            if (!feedback_budget.spend(output)) return std::unexpected("Forced chunk reply too large.");
+            report.feedback.push_back(std::move(output));
+        }
+        return deliver(frame, ok, 0);
+    }
+
     std::expected<void, std::string> attribute_action(const AttributeLine& line, const Frame& frame, bool top, bool fork) {
         if (!authorized_actor() || !source.allow_attributes || !source.open_inventory ||
             source.sender.online.size() > max_source_modifiers - inventory_work)
@@ -5532,6 +5568,8 @@ struct Plan {
             return setting_action(*setting, frame, top && !fork);
         if (const auto* query = std::get_if<AttributeLine>(&step.action))
             return attribute_action(*query, frame, top, fork);
+        if (const auto* forced = std::get_if<ForceLine>(&step.action))
+            return force_action(*forced, frame, top, fork);
         if (const auto* bar = std::get_if<std::shared_ptr<const BarLine>>(&step.action))
             return bar_action(**bar, frame, top, fork);
         if (const auto* effect = std::get_if<EffectLine>(&step.action))

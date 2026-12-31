@@ -235,4 +235,29 @@ CIRCUIT_TEST("program commands count the live roster for a silent list query") {
                 result(m.strict->dump()) == 3, "the block gets a return value without a directory packet");
     }
 }
+CIRCUIT_TEST("program commands change permanent chunk marks and query their own changes") {
+    Pack pack;
+    pack.add("mark", "execute positioned -1 64 0 run forceload add ~ ~ ~16 ~\n"
+                     "execute store success score value out run forceload query -1 0");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        const auto state = m.step({m.run("function p:mark")});
+        const auto permanent = [](const auto& t) {
+            return t.type == TicketType::forced && !t.radius && !t.expires && t.level == 31;
+        };
+        require(result(state) == 1 && std::ranges::count_if(state.tickets, permanent) == 2, "both sides of zero");
+        m.kept("permanent marks survive a checkpoint");
+        require(!impulse(m, "forceload add ~ ~").success, "an already marked column fails");
+        const auto& marks = m.strict->block_effects().forced;
+        require(marks && marks->save.front() == (m.bundle.protocol == 769 ? std::optional(false) : std::nullopt),
+                "only 1.21.4 changes the save decision for a duplicate");
+        m.step({place(cell, blocks::air())});
+        require(!impulse(m, "forceload add 0 0 4096 0").success, "257 columns are too many");
+        m.step({place(cell, blocks::air())});
+        require(impulse(m, "forceload remove all").success == 1 &&
+                std::ranges::none_of(m.strict->dump().tickets, permanent), "clear only the permanent marks");
+        m.kept("removal survives a restart");
+    }
+}
 } // namespace

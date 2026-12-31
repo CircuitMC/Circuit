@@ -669,6 +669,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             source.allow_effects = source.allow_modes && (reward || effect_commands(*config_.command_help));
             source.allow_transport = source.allow_modes;
             source.allow_operations = source.allow_modes && (reward || operations);
+            if (source.allow_operations)
+                source.forced = [&] { return runtime::ForcedChunks{forced_, next_ticket_}; };
             source.spoken = operations && !reward;
             source.permission = reward ? std::uint8_t{2} : permission(sender);
             source.force_game_mode = config_.force_game_mode;
@@ -857,6 +859,13 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         // Preserve the previous read boundary even when a destination
         // overwrites the same score or storage value.
         if (!reward && result && result->query && result->last_score) read_hud(sender.id, *result->query, out);
+        if (result && result->forced) {
+            auto& marks = *result->forced;
+            forced_ = std::move(marks.columns);
+            next_ticket_ = marks.next;
+            for (std::size_t i = 0; i < marks.save.size(); ++i)
+                if (marks.save[i]) save_forced_chunks_[i] = *marks.save[i];
+        }
         if (result && draft.staged) {
             pending_storage_ = std::move(draft.staged);
             storage_bytes_ += draft.bytes;
