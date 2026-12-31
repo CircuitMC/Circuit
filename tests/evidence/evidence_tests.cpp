@@ -1401,8 +1401,8 @@ int main(int argc, char** argv) {
 
     suite.run("players place blocks from items as both official servers do", [&] {
         // tests/fixtures/placement: every block item in fifteen contexts. Each
-        // state Circuit places must be the official one; items Circuit does not
-        // place yet are counted.
+        // state Circuit places must be the official one, and under the newest
+        // rules every item that the official servers place must be placed.
         using namespace circuit::test;
         using circuit::contracts::Direction;
         using circuit::contracts::PlayerUse;
@@ -1541,8 +1541,9 @@ int main(int argc, char** argv) {
             if (newest_rule_set) {
                 for (const auto& item : unplaced) std::cout << "  not placed: " << item << '\n';
             }
-            // Keep the current coverage floor while more items gain placement support.
-            require(compared >= (old ? 11768u : 11843u), "fewer placements checked than the reviewed baseline");
+            require(!newest_rule_set || unplaced.empty(), std::format("{} items not placed", unplaced.size()));
+            // The coverage that was reviewed; the older rules place no more items.
+            require(compared >= (newest_rule_set ? old ? 13617u : 13737u : old ? 11768u : 11843u), "fewer placements checked than the reviewed baseline");
             run.finish("placement");
         }
     });

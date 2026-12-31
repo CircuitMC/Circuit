@@ -102,7 +102,7 @@ std::optional<BlockState> item_placement(RuleContext& ctx, BlockState initial, c
                                          bool empty_entity = false, contracts::apiary::Record* hive = nullptr);
 // The other block a placed block brings: a tall flower's upper half above
 // it, a bed's head ahead of its foot.
-std::optional<std::pair<BlockPos, BlockState>> second_part(BlockState placed, BlockPos pos);
+std::optional<std::pair<BlockPos, BlockState>> second_part(RuleContext& ctx, BlockState placed, BlockPos pos);
 // Whether a block obstructs players standing in its cell.
 bool has_collision(BlockState s);
 // Records a player slot (contracts::player_slots: the cursor) after a change.
@@ -360,6 +360,8 @@ bool cactus_hurts(RuleContext& ctx, EntityId id);
 
 // ---- farmland (farmland.cpp) ----
 bool is_farmland(BlockState s);
+// Whether farmland or a dirt path stays under the block `above` it.
+bool keeps_farmland(BlockState above);
 // After an entity's move to `position` by `moved`: its fall, and the block it
 // lands on taking it.
 void entity_fell(RuleContext& ctx, Entity& e, Vec3 position, Vec3 moved, bool on_ground);
@@ -835,6 +837,9 @@ contracts::Result<std::function<void()>> plan_spawn_egg(RuleContext&, const cont
 contracts::Result<std::function<void()>> plan_spawn_egg(RuleContext&, const contracts::PlayerUseItem&, BlockPos);
 contracts::Result<std::function<void()>> plan_spawn_offspring(RuleContext&, contracts::PlayerKey, std::uint8_t slot,
                                                             const Entity& parent);
+// The water, or else the block, in the player's view that a lily pad or
+// frogspawn is put on.
+std::optional<BlockPos> surface_in_view(RuleContext& ctx, const contracts::PlayerUseItem& c);
 contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const contracts::PlayerUseItem& c,
                                                       std::uint64_t admission = 0);
 // An empty map used: a new map and its filled map (cartography.cpp).
@@ -862,9 +867,13 @@ void spreading_dirt_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
 // (weathering.cpp).
 bool is_weathering(BlockState s);
 void weathering_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
+// Redstone ore of either kind that is not lit.
+bool is_dark_ore(BlockState s);
 // Pointed dripstone (dripstone.cpp).
 bool is_pointed_dripstone(BlockState s);
 bool dripstone_supported(RuleContext& ctx, BlockPos pos, BlockState s);
+// The thickness of a piece at `pos` that points to `d`; `merge` joins it to a tip that points at it.
+std::string dripstone_thickness(RuleContext& ctx, BlockPos pos, Direction d, bool merge);
 void dripstone_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction from);
 void tick_dripstone(RuleContext& ctx, BlockPos pos, BlockState s);
 void dripstone_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);

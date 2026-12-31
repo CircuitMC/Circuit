@@ -44,6 +44,8 @@ BlockState plant_at(RuleContext& ctx, BlockPos pos) {
 BlockState flower(RuleContext& ctx, int age) { return with(named(ctx, "chorus_flower"), "age", std::to_string(age)); }
 } // namespace
 
+BlockState chorus_plant_at(RuleContext& ctx, BlockPos pos) { return plant_at(ctx, pos); }
+
 void chorus_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
     const auto up = pos.relative(Direction::up);
     if (!ctx.world().contains_y(up.y) || !ctx.block(up).is_air()) return;

@@ -5,10 +5,10 @@
   "cases": [
     "collision/plants",
     "collision/plant_contexts",
+    "placement/clicks",
     "trace/dripleaves"
   ],
   "deviations": [
-    "players cannot place it yet",
     "does not grow"
   ]
 }

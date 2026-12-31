@@ -11,6 +11,7 @@
     "collision/support",
     "collision/plants",
     "placement/official_items",
+    "placement/clicks",
     "trace/signs_beds",
     "trace/supported_blocks",
     "trace/tall_flowers",
@@ -21,8 +22,8 @@
     "growth/attached_support"
   ],
   "deviations": [
-    "a torch whose clicked side and floor both fail is not placed (the official servers also try the player's other looking directions)",
-    "glow lichen and amethyst are compared only where growth/attached_support holds them"
+    "glow lichen and amethyst losing their support are compared only where growth/attached_support holds them",
+    "the order of the draws for the walls above a pale moss carpet is not observed"
   ],
-  "note": "Placed by players where supported, and broken with their drops when the support goes (torches, lanterns, ladders, signs and banners on updates from their support's side, carpets, flowers and saplings on any update), as both official servers do; signs and banners stand and hang on solid blocks; vines and chorus plants lose their sides or break without their support, as both official servers do (circuit-reference-rules-v15)"
+  "note": "Placed by players where supported, on the clicked block or else the first one in their view that holds them, and broken with their drops when the support goes (torches, lanterns, ladders, signs and banners on updates from their support's side, carpets, flowers and saplings on any update), as both official servers do; signs and banners stand and hang on solid blocks; vines and chorus plants lose their sides or break without their support, as both official servers do (circuit-reference-rules-v15)"
 }

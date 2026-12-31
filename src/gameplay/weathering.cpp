@@ -276,6 +276,11 @@ bool is_weathering(BlockState s) {
     return copper && copper->first < 3;
 }
 
+bool is_dark_ore(BlockState s) {
+    const auto n = name_of(s);
+    return (n == "redstone_ore" || n == "deepslate_redstone_ore") && value_of(s, "lit") == "false";
+}
+
 void weathering_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
     const auto n = name_of(s);
     if (weathering_opening(s)) {
