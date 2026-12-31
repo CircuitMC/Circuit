@@ -2,10 +2,12 @@
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
 #include "../support/scenario.hpp"
+#include "transit.hpp"
 #include <circuit/contracts/container_use.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/level_random.hpp>
 #include <circuit/runtime/strict.hpp>
+#include <circuit/storage/checkpoint.hpp>
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -70,6 +72,28 @@ Entity& add(WorldDump& world, EntityKind kind, Vec3 at) {
     e.seeded = true;
     e.own_random = LevelRandom(77).state();
     return e;
+}
+
+CIRCUIT_TEST("a dragon summoned inside a Nether portal stays in the Overworld") {
+    // Both ender_dragon rows of tests/fixtures/travel/nether_arrivals.txt.
+    for (auto game : games) {
+        transit::Transit trial(game);
+        transit::ignite(trial, transit::lower, {{64, 64, 0}, Direction::east, 3, 4}, 11);
+        transit::ignite(trial, surface, {{512, 64, 0}, Direction::east, 2, 3}, 12);
+        SummonEntity summon{"minecraft:ender_dragon", {512.9, 64.25, .4}, {}};
+        summon.dragon.emplace().no_ai = true;
+        summon.dragon->yaw = 33.f;
+        const auto first = trial.advance(trial.admit({summon}));
+        const auto& actors = first.overworld().entities;
+        const auto dragon = std::ranges::find(actors, EntityKind::ender_dragon, &Entity::kind);
+        require(dragon != actors.end(), "the dragon is in the opening");
+        trial.open(first);
+        trial.advance({});
+        const auto after = trial.advance({});
+        require(std::ranges::contains(after.overworld().entities, dragon->uuid, &Entity::uuid) &&
+                !std::ranges::contains(after.level(transit::lower).entities, dragon->uuid, &Entity::uuid),
+                "the dragon never arrives");
+    }
 }
 
 CIRCUIT_TEST("the parent id does not attack a dragon and the eight part ids have distinct damage") {
@@ -161,6 +185,35 @@ CIRCUIT_TEST("a bottle samples only a reachable dragon cloud, including the wait
     }
 }
 
+CIRCUIT_TEST("bottled dragon breath can be saved before the cloud's next turn") {
+    for (auto game : games) {
+        Arena arena(game);
+        auto world = arena.step({PlayerPresence{owner, {.5, 64., 2.5}}, PlayerMode{owner, 0},
+            SetPlayerSlot{owner, 36, {items::glass_bottle, 1}}}, surface);
+        auto& dragon = add(world, EntityKind::ender_dragon, {.5, 94., 12.5});
+        dragon.dragon().no_ai = true;
+        const auto uuid = dragon.uuid;
+        auto& cloud = add(world, EntityKind::area_effect_cloud, {-.5, 64., 2.5});
+        auto& breath = cloud.area_cloud();
+        breath.dragon_mode = DragonCloud::impact;
+        breath.dragon_owner = uuid;
+        breath.age = 20;
+        breath.radius = 3.f + 4.f / 600.f - 5 * .5f;
+        arena.open(world);
+        // The player can reach across the edge of the ticking columns.
+        const PlayerUseItem use{owner, 36, {}, 0, 0, 4.5, true, {}, true};
+        const auto after = arena.step({RemoveTicket{21}, ticket(22, {}, 0), use}, surface);
+        const auto* left = entity_in(after, cloud.id);
+        require(left && left->area_cloud().age == 20 && left->area_cloud().radius == breath.radius - .5f &&
+                after.players.front().slots[36].item == items::dragon_breath, "filled before expiry");
+        const circuit::storage::Checkpoint point{game, std::string(portal_rules), 0, after, {}};
+        const auto saved = circuit::storage::decode_checkpoint(circuit::storage::encode_checkpoint(point));
+        require(saved && *saved == point, "the depleted cloud survives a checkpoint");
+        arena.open(saved->state);
+        require(!entity_in(arena.step({ticket(23, {}, 1)}, surface), cloud.id), "expires when it ticks again");
+    }
+}
+
 CIRCUIT_TEST("the first End visit owns one boss, and the arena ticket expires without an audience") {
     for (auto game : games) {
         Arena arena(game);
@@ -178,6 +231,36 @@ CIRCUIT_TEST("the first End visit owns one boss, and the arena ticket expires wi
         arena.open(state);
         const auto idle = arena.step();
         require(idle.end_fight == prior, "empty arenas do not dirty fight metadata indefinitely");
+    }
+}
+
+CIRCUIT_TEST("a suspended fight owner keeps its UUID even with another dragon at the fountain") {
+    for (auto game : games) {
+        Arena arena(game);
+        const auto other = arena.arrive().level(end).entities.front().id;
+        arena.step({ticket(30, {20, 0}, 1)});
+        SummonEntity distant{"minecraft:ender_dragon", {320.5, 90., .5}, {}};
+        distant.dragon.emplace().no_ai = true;
+        distant.dragon->health = 80.f;
+        auto saved = arena.step({distant});
+        const auto& boss = saved.level(end).entities.at(1);
+        saved.end_fight->dragon = boss.uuid;
+        saved.end_fight->absent_ticks = 1199;
+        for (bool alone : {false, true}) {
+            arena.open(saved);
+            std::vector<CommandBody> leave{RemoveTicket{30}};
+            if (alone) leave.emplace_back(RemoveEntity{other});
+            const auto away = arena.step(std::move(leave));
+            require(away.end_fight->dragon == boss.uuid && !away.end_fight->killed &&
+                    away.next_entity_id == saved.next_entity_id && !arena.strict->dragon_bar() &&
+                    !arena.oracle->dragon_bar(), "neither adopt a different dragon nor spawn a replacement");
+            arena.open(away);
+            arena.step({ticket(30, {20, 0}, 1)});
+            const auto back = arena.step();
+            const auto bar = arena.strict->dragon_bar();
+            require(bar && bar == arena.oracle->dragon_bar() && bar->identity == boss.uuid &&
+                    bar->progress == .4f && !entity_in(back, boss.id), "the same boss returns under a new id");
+        }
     }
 }
 
@@ -205,6 +288,54 @@ CIRCUIT_TEST("the last two dragon XP awards survive hot recovery and only one ga
     }
 }
 
+std::vector<CommandBody> offerings(BlockPos center) {
+    std::vector<CommandBody> uses;
+    for (auto face : {Direction::north, Direction::east, Direction::south, Direction::west}) {
+        const auto base = center.relative(face, 3);
+        uses.emplace_back(PlayerUse{.player = owner, .slot = 36, .pos = base, .face = Direction::up,
+                                    .survival = false, .reach = 3, .free = 3});
+    }
+    return uses;
+}
+
+CIRCUIT_TEST("a ritual waits for its offerings to return after the last player leaves") {
+    for (auto game : games) {
+        Arena arena(game);
+        const auto first = arena.arrive();
+        const auto center = *first.end_fight->portal;
+        arena.step({RemoveEntity{first.level(end).entities.front().id},
+                    SetPlayerSlot{owner, 36, {items::end_crystal, 4}}});
+        const auto started = arena.step(offerings(center));
+        auto cold = arena.step({PlayerPresence{owner, {}, false, false}, RemoveTicket{29}});
+        for (int i = 0; i < 21; ++i) cold = arena.step();
+        require(cold.end_fight->summoning() && cold.end_fight->ritual_tick &&
+                std::ranges::all_of(cold.level(end).chunks, [](const auto& column) {
+                    return column.level == ChunkLevel::unloaded;
+                }), "the ritual is saved while the whole arena is suspended");
+        for (bool imported : {false, true}) {
+            auto saved = cold;
+            auto& fight = *saved.end_fight;
+            if (imported) {
+                fight.find_crystals = true;
+                fight.offerings = {};
+                fight.ritual_tick = 0;
+            }
+            fight.audience_clock = 19;
+            arena.open(saved);
+            auto state = arena.step({PlayerPresence{owner, {1.5, 66., 1.5}}});
+            require(state.level(end).entities.size() == 4 && state.level(end).entities.front().returns &&
+                    state.end_fight->summoning() &&
+                    state.end_fight->ritual_tick == fight.ritual_tick, "unavailable crystals have not been broken");
+            arena.open(state);
+            for (Tick i = 0; i < reload_resume; ++i) state = arena.step();
+            require(state.end_fight->offerings == started.end_fight->offerings &&
+                    state.end_fight->ritual_tick == fight.ritual_tick + 1 &&
+                    state_at(state, center.relative(Direction::east), end).is_air(),
+                    "the same four UUIDs resume with the exit closed");
+        }
+    }
+}
+
 CIRCUIT_TEST("four offerings bind by identity, abort when broken and ignite all four on the last turn") {
     for (auto game : games) {
         Arena arena(game);
@@ -213,14 +344,7 @@ CIRCUIT_TEST("four offerings bind by identity, abort when broken and ignite all 
         auto won = arena.step({RemoveEntity{boss}, SetPlayerSlot{owner, 36, {items::end_crystal, 4}}});
         require(won.end_fight->killed && won.end_fight->previously_killed && won.end_fight->gateways.size() == 19,
                 "command removal of the tracked dragon restores the exit");
-        const auto center = *won.end_fight->portal;
-        std::vector<CommandBody> offering;
-        for (auto face : {Direction::north, Direction::east, Direction::south, Direction::west}) {
-            const auto base = center.relative(face, 3);
-            offering.emplace_back(PlayerUse{.player = owner, .slot = 36, .pos = base, .face = Direction::up,
-                                             .survival = false, .reach = 3, .free = 3});
-        }
-        auto ritual = arena.step(std::move(offering));
+        auto ritual = arena.step(offerings(*won.end_fight->portal));
         require(ritual.end_fight->summoning() && !ritual.end_fight->find_crystals, "four recorded offerings");
         if (!ritual.end_fight->ritual_tick) ritual = arena.step();
         require(ritual.end_fight->ritual_tick == 1 && ritual.level(end).entities.size() == 4,

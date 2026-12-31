@@ -18,11 +18,16 @@ std::vector<EntityId> actors(RuleContext& ctx) {
 }
 
 bool ready(RuleContext& ctx) {
-    // The fight's level-24 ticket loads through radius nine. The inner
-    // eight are needed for portal, spike and gateway mutations.
+    // The level-24 ticket runs entities through radius seven and blocks
+    // through eight. On reload the blocks precede their actors. Wait for
+    // the latter before counting crystals or declaring an offering lost.
     for (int z = -8; z <= 8; ++z)
-        for (int x = -8; x <= 8; ++x)
-            if (!ctx.chunk_generation({x, z})) return false;
+        for (int x = -8; x <= 8; ++x) {
+            const ChunkPos column{x, z};
+            if (contracts::chebyshev_distance(column, {}) == 8) {
+                if (!ctx.chunk_generation(column)) return false;
+            } else if (!ctx.runs_entities(column)) return false;
+        }
     return true;
 }
 
@@ -41,6 +46,18 @@ bool birth(RuleContext& ctx, EndFight& fight) {
 }
 
 void locate(RuleContext& ctx, EndFight& fight) {
+    // A dragon can leave the central columns. Its UUID stays reserved
+    // while the column is suspended and while it awaits a new entity id.
+    if (fight.dragon) {
+        const auto id = ctx.reserved_actor(*fight.dragon);
+        if (id.value) {
+            const auto* actor = ctx.peek_entity(id);
+            if (!actor || actor->kind == EntityKind::ender_dragon) {
+                fight.absent_ticks = 0;
+                return;
+            }
+        }
+    }
     for (auto id : actors(ctx)) {
         const auto* actor = ctx.peek_entity(id);
         if (actor && actor->kind == EntityKind::ender_dragon && actor->uuid != Uuid{}) {

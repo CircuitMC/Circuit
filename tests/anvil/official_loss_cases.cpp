@@ -4,6 +4,7 @@
 #include "../../src/server/server_data.hpp"
 #include "../../src/server/anvil_losses.hpp"
 #include "../../src/server/storage_edit.hpp"
+#include <circuit/gameplay/end_spike.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <circuit/server/anvil.hpp>
 #include <circuit/storage/checkpoint.hpp>
@@ -55,6 +56,23 @@ anvil::ImportOptions options(const server::ServerData* data = nullptr) {
     return in;
 }
 
+void initial_arena(const anvil::ImportResult& world) {
+    using namespace circuit::gameplay;
+    const auto seed = world.report.seed;
+    require(world.state.end_fight == EndFight::initial(seed), "initial fight flags and full gateway order");
+    // Only four of the ten pillars are in the recorded columns.
+    const auto ring = end_spike::ring(seed);
+    const auto& actors = world.state.level(circuit::contracts::DimensionId::the_end).entities;
+    for (int i = 0; i < 4; ++i) {
+        const auto p = ring[i].pedestal;
+        const circuit::contracts::Vec3 above{p.x + .5, p.y + 1., p.z + .5};
+        require(std::ranges::count_if(actors, [&](const Entity& e) {
+            return e.kind == EntityKind::end_crystal && e.position == above &&
+                   e.crystal().bottom && !e.crystal().beam && !e.crystal().invulnerable;
+        }) == 1, "one unprotected crystal on its recorded pedestal");
+    }
+}
+
 CIRCUIT_TEST("a world of the official servers imports with a named list of losses") {
     for (const auto& [world, release] : {std::pair{"1.21.4", "1.21.4"}, {"1.21.8", "1.21.8"}, {"1.21.4-opened-by-1.21.8", "1.21.8"}}) {
         const auto* jar = official_jar(std::string_view(release) == "1.21.4" ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
@@ -67,6 +85,7 @@ CIRCUIT_TEST("a world of the official servers imports with a named list of losse
         const auto read = anvil::import_world(source, bundle, options(&*data));
         require(read.has_value(), read ? "" : std::format("{}: {}", world, read.error()));
         require(contents(source) == before, "the source is as it was");
+        initial_arena(*read);
         std::map<std::string, std::size_t> counted;
         std::string lines;
         for (const auto& loss : read->report.losses) {
