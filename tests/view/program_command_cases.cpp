@@ -283,4 +283,24 @@ CIRCUIT_TEST("program commands get entity UUID words and keep private block and 
         require(scaled.success && !scaled.output.empty() && result(m.strict->dump()) == 6, "scaled read and stored value");
     }
 }
+
+CIRCUIT_TEST("program commands merge storage and reject a lossy compound block change") {
+    Pack pack;
+    pack.add("merge", "data merge storage p:test {nested:{a:2}}\ndata merge storage p:test {nested:{b:3}}\n"
+                      "execute store result score value out run data get storage p:test nested");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        require(result(m.step({m.run("function p:merge")})) == 2, "merge keeps both keys");
+        m.step({m.run("setblock 9 65 8 command_block{Command:'say old'}")});
+        require(!impulse(m, "data merge block 9 65 8 {Command:'say changed',extra:1}").success,
+                "no partial merge");
+        const auto box = m.strict->block_entity(DimensionId::overworld, {9, 65, 8});
+        require(box && *box && (**box).program && (**box).program->command == "say old", "no change");
+        m.step({place(cell, blocks::air())});
+        require(impulse(m, "data merge block 9 65 8 {Command:'say changed'}").success &&
+                !m.strict->block_effects().messages.empty(), "operator feedback for a supported edit");
+        m.kept("merged command and storage");
+    }
+}
 } // namespace

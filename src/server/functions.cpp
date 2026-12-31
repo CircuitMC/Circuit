@@ -3870,6 +3870,18 @@ struct Plan {
         protocol::Reader reader(write.live ? write.live->bytes() : write.saved.bytes());
         const auto next = protocol::nbt::read_network(reader, {.reject_duplicate_keys = true});
         if (!next || reader.remaining()) return fail();
+        // ChangeBlockData can update the memory or the comparator's
+        // signal. Reject a mixed edit before discarding any other field.
+        const auto writable = [&](std::string_view key) {
+            if (!box.program) return key == "OutputSignal";
+            constexpr std::string_view fields[]{"Command", "SuccessCount", "TrackOutput", "UpdateLastExecution",
+                "LastExecution", "CustomName", "LastOutput", "auto", "powered", "conditionMet"};
+            return std::ranges::find(fields, key) != std::end(fields);
+        };
+        for (const auto& key : next->keys())
+            if (!writable(key) && (!root->find(key) || *root->find(key) != *next->find(key))) return fail();
+        for (const auto& key : root->keys())
+            if (!writable(key) && !next->find(key)) return fail();
         if (!box.program) {
             using Type = protocol::nbt::TagType;
             const auto* signal = next->find("OutputSignal");
@@ -3890,6 +3902,11 @@ struct Plan {
         ++block_data_writes;
         ++report.writes;
         if (source.spoken && (top || fork)) report.statements.push_back(action_reply::block_data(at));
+        if (source.block_source && (top || fork)) {
+            auto reply = view::command_feedback::statement(action_reply::block_data(at), {}, version == 772);
+            if (!feedback_budget.spend(reply)) return std::unexpected("Data output too large.");
+            report.feedback.push_back(std::move(reply));
+        }
         if (top) report.reply = Reply::placement;
         return deliver(frame, true, result->modified);
     }

@@ -720,11 +720,13 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
     caller.store_numeric = [&](std::string_view id, std::string_view path, Tag value, std::uint64_t admission) {
         return edits().assign(id, path, std::move(value), admission);
     };
-    caller.modify_storage = [&](const storage_syntax::Instruction& op, Field field, std::uint64_t admission, bool)
+    caller.modify_storage = [&](const storage_syntax::Instruction& op, Field field, std::uint64_t admission, bool visible)
         -> CommandSource::StorageAttempt {
         auto result = view::storage::evaluate(op, modern, edits().values(), std::move(field));
         if (!result && result.error().reason.type() == protocol::nbt::TagType::string)
             return std::unexpected("Unsupported storage operation.");
+        if (visible && !quiet)
+            data_reply = result ? result->message : view::command_feedback::diagnostic(command, result.error(), modern).message;
         CommandSource::StorageOutcome answer;
         if (result) {
             answer.count = result->modified;
