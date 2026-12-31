@@ -337,6 +337,12 @@ bool has_target(RuleContext& ctx, Use use, BlockPos front, const ItemStack& stac
 
 Vec3 center(BlockPos p) { return {p.x + 0.5, p.y + 0.5, p.z + 0.5}; }
 
+// Check before drawing motion or spending an item. A transfer to an
+// inventory or an existing wearer needs no new entity.
+bool can_dispense_entity(RuleContext& ctx) {
+    return ctx.bundle().rules->id != contracts::portal_rules || (ctx.final_ids() && ctx.can_spawn_linked(1));
+}
+
 // Ejects one item of `stack` through the front, or the whole stack.
 void eject(RuleContext& ctx, BlockPos pos, Direction facing, ItemStack stack, bool whole = false) {
     if (!whole) stack.count = 1;
@@ -552,6 +558,7 @@ void set_boat(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t slot
 }
 
 void set_minecart(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t slot, const ItemStack& stack) {
+    if (!can_dispense_entity(ctx)) return;
     const auto front = pos.relative(facing);
     const auto there = ctx.block(front);
     const auto ascending = [](BlockState rail) { return rail.level() >= 2 && rail.level() <= 5; };
@@ -569,7 +576,7 @@ void set_minecart(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t 
     const auto c = center(pos);
     Entity e{EntityKind::minecart};
     const bool live = ctx.bundle().rules->id == contracts::portal_rules;
-    if (live && (!cart::from_item(e, stack, ctx.bundle().protocol) || !ctx.can_spawn_linked(1))) return;
+    if (live && !cart::from_item(e, stack, ctx.bundle().protocol)) return;
     e.position = {c.x + o.dx * 1.125, std::floor(c.y) + o.dy + offset, c.z + o.dz * 1.125};
     if (cart::improved(ctx)) cart::align(ctx, e);
     record_spawn(ctx, ctx.spawn_entity(e), e);
@@ -661,6 +668,7 @@ void drop_from(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t slo
         if (*accepted) set_slot(ctx, pos, slot, less_one(stack));
         return;
     }
+    if (!can_dispense_entity(ctx)) return;
     eject(ctx, pos, facing, stack);
     set_slot(ctx, pos, slot, less_one(stack));
     if (ctx.bundle().rules->id == contracts::portal_rules) dispensed(ctx, pos, facing);
@@ -774,7 +782,7 @@ void dispense_from(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t
     switch (use) {
     case Use::keep: return;
     case Use::tnt:
-        if (prime_dispensed(ctx, front)) set_slot(ctx, pos, slot, less_one(stack));
+        if (can_dispense_entity(ctx) && prime_dispensed(ctx, front)) set_slot(ctx, pos, slot, less_one(stack));
         return;
     case Use::water: case Use::lava:
         if (!pour_fluid(ctx, front, use == Use::lava)) break;
@@ -797,6 +805,7 @@ void dispense_from(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t
     case Use::flint: case Use::shears: {
         if (!loaded_in_world(ctx, front)) return;
         if (use == Use::flint) {
+            if (is_tnt(ctx.block(front)) && !can_dispense_entity(ctx)) return;
             if (!dispense_fire(ctx, front)) {
                 if (current) dispensed(ctx, pos, facing, 1001);
                 return;
@@ -851,6 +860,7 @@ void dispense_from(RuleContext& ctx, BlockPos pos, Direction facing, std::size_t
         break;
     case Use::eject: break;
     }
+    if (!can_dispense_entity(ctx)) return;
     eject(ctx, pos, facing, stack);
     set_slot(ctx, pos, slot, less_one(stack));
     dispensed(ctx, pos, facing);
