@@ -17,22 +17,29 @@ CIRCUIT_TEST("authenticated chat binds the signer, echoes direct messages and ke
         std::chrono::system_clock::now().time_since_epoch() + std::chrono::hours(1)).count();
     const auto certificate = issuer.sign(EVP_sha1(), Writer().uuid(owner).i64(expires).raw(bytes).take());
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
-        Host h(version, player_rules, nullptr, 0, false, {}, false, 2, false, runtime::server_engine_factory(),
+        Host h(version, player_rules, nullptr, 0, false, {}, false, 3, false, runtime::server_engine_factory(),
                std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, roots,
                std::make_shared<server::access::Book>());
         auto a = h.network.connect(h.bundle.protocol);
         h.id = a->id();
         auto b = h.network.connect(h.bundle.protocol);
+        auto c = h.network.connect(h.bundle.protocol);
         h.network.admit({a, {owner.text(), "Alice", true, {}}, "en_us", 2, 127, 1});
         h.network.admit({b, {protocol::Uuid{1, 6}.text(), "Bob", true, {}}, "en_us", 2, 127, 1});
+        net::JoinRequest carol{c, {protocol::Uuid{1, 7}.text(), "Carol", true, {}}, "en_us", 2, 127, 1};
+        carol.registry_layout = net::RegistryLayout::minimal;
+        h.network.admit(std::move(carol));
         h.confirm(1);
         h.network.receive(b->id(), h.play("accept_teleportation").varint(1).take());
+        h.network.receive(c->id(), h.play("accept_teleportation").varint(1).take());
         h.tick();
         h.sessions.console_admin("op Alice", h.out); // a selector needs permission
         h.out.flush();
         h.selected({});
         std::size_t read{};
         h.selected(b->id(), read, {});
+        std::size_t minimal{};
+        h.selected(c->id(), minimal, {});
         h.input(h.play("chat_session_update").uuid(session).i64(expires).prefixed_bytes(bytes)
                     .prefixed_bytes(certificate).take());
         std::vector<Reference> seen;
@@ -66,6 +73,19 @@ CIRCUIT_TEST("authenticated chat binds the signer, echoes direct messages and ke
         const auto type = h.packet("player_chat");
         require(h.sessions.find(h.id) && h.selected({type}).size() == 4 &&
                 h.selected(b->id(), read, {type}).size() == 4, "two public messages and two direct exchanges");
+        const auto messages = h.selected(c->id(), minimal, {type, h.packet("system_chat"), h.packet("disguised_chat")});
+        require(messages.size() == 2 && protocol::open_packet(messages.front())->id == type,
+                "minimal registry still supports signed public chat");
+        protocol::Reader emote(messages.back());
+        require(emote.varint() == h.packet("system_chat"), "no emote holder in the minimal registry");
+        const auto line = protocol::nbt::read_network(emote).value();
+        const auto* viewer = h.sessions.find(c->id());
+        require(line.find("translate") && line.find("translate")->text() == "chat.type.emote" &&
+                emote.boolean() == false && !emote.remaining() && viewer &&
+                viewer->chat_index == (h.bundle.protocol == 772 ? 1u : 0u), "unindexed emote translation");
+        h.network.receive(c->id(), h.play("chat_ack").varint(2).take());
+        h.sessions.process(h.network, h.out, *h.engine);
+        require(!h.sessions.find(c->id()), "only the ordinary message can be acknowledged");
         h.input(h.play("chat_ack").varint(3).take());
         h.sessions.process(h.network, h.out, *h.engine);
         require(!h.sessions.find(h.id) && h.sessions.find(b->id()), "invalid offset isolated to sender");

@@ -39,6 +39,8 @@ void CommandEcho::send(net::ConnId to, std::span<const std::byte> packet) {
     auto reply = protocol::nbt::read_network(in);
     const auto* key = reply && reply->type() == TagType::compound ? reply->find("translate") : nullptr;
     if (!key || key->type() != TagType::string || !key->text().starts_with("commands.")) return out_.send(to, packet);
+    // The minimal chat registry uses system messages for both sides of a whisper.
+    if (key->text().starts_with("commands.message.display.")) return out_.send(to, packet);
     if (audience_.feedback && !audience_.feedback()) return;
     out_.send(to, packet);
     if (!broadcast_reply(key->text()) || !audience_.operators) return;

@@ -87,6 +87,40 @@ CIRCUIT_TEST("locator edits replace a marker at rest and honor both halves of th
             "range reset retains icon");
 }
 
+CIRCUIT_TEST("worn heads hide a player and zero only the effective waypoint transmit range") {
+    Range w;
+    auto& h = w.h;
+    const auto guest = w.join(4);
+    (void)w.take(guest);
+    h.command("attribute Alice waypoint_transmit_range base set 24");
+    h.queue.admit(SetPlayerSlot{player, 36, {items::creeper_head, 1}}).value();
+    w.tick();
+    require(w.take(guest).empty(), "holding a head leaves the marker alone");
+    for (auto item : {items::creeper_head, items::dragon_head, items::piglin_head,
+                      items::wither_skeleton_skull, items::zombie_head}) {
+        h.queue.admit(SetPlayerSlot{player, 5, {item, 1}}).value();
+        w.tick();
+        require(w.take(guest) == Frames{h.wire.untrack_player(alice)}, "withdraw the covered player");
+        (void)h.selected({});
+        h.command("attribute Alice waypoint_transmit_range get");
+        h.command("attribute Alice waypoint_transmit_range base get");
+        w.tick();
+        const auto replies = h.selected({h.packet("system_chat")});
+        const auto range = [&](std::size_t index) {
+            auto packet = protocol::open_packet(replies.at(index)).value();
+            const auto reply = protocol::nbt::read_network(packet.fields).value();
+            const auto* args = reply.find("with");
+            require(args && args->items().size() == 3 && args->items().back().find(""), "range reply");
+            return args->items().back().find("")->real();
+        };
+        require(replies.size() == 2 && range(0) == 0. && range(1) == 24., "preserve the configured base");
+        h.queue.admit(SetPlayerSlot{player, 5, {items::iron_helmet, 1}}).value();
+        w.tick();
+        require(w.take(guest) == Frames{h.wire.player_waypoint(alice, {0, 0, 0}, false)},
+                "a helmet restores transmission");
+    }
+}
+
 CIRCUIT_TEST("a living waypoint is tracked independently of the ordinary player roster") {
     Range w;
     w.h.command("summon cow 4 0 4 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}");

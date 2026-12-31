@@ -3,6 +3,9 @@
 #include "command_feedback.hpp"
 #include "../server/entity_target.hpp"
 #include <circuit/contracts/uuid_text.hpp>
+#include <circuit/gameplay/equipment.hpp>
+#include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/living.hpp>
 #include <circuit/protocol/content.hpp>
 #include <algorithm>
 #include <format>
@@ -32,7 +35,7 @@ std::optional<Subject> player(const runtime::Engine& engine, const server::Comma
     const auto& body = *inventory->avatar;
     Subject subject{p.key, {}, body.dimension, body.position, body.locator.read(), std::string(p.name),
                     wrap(Tag::string(std::string(p.name)))};
-    subject.invisible = gameplay::living::amplifier(body.living, gameplay::effects::id("invisibility").value()).has_value();
+    subject.concealed = concealed(*inventory);
     pending(subject, queue);
     return subject;
 }
@@ -43,7 +46,7 @@ Subject entity_subject(const gameplay::Entity& e, DimensionId level, const Comma
     Subject subject{{}, e.id, level, e.position, e.locator.read(), uuid_text(e.uuid.high, e.uuid.low),
                     translated("entity.minecraft." + std::string(type))};
     const auto hide = gameplay::effects::id("invisibility");
-    subject.invisible = std::ranges::any_of(e.animal_effects(), [&](const auto& effect) { return effect.id == hide; });
+    subject.concealed = std::ranges::any_of(e.animal_effects(), [&](const auto& effect) { return effect.id == hide; });
     pending(subject, queue);
     return subject;
 }
@@ -68,6 +71,20 @@ Tag entry(const Subject& subject, const gameplay::Scoreboard* scores) {
 }
 } // namespace
 
+bool concealed(const gameplay::PlayerInventory& inventory) {
+    using namespace gameplay;
+    const auto& body = *inventory.avatar;
+    // Each of these items multiplies the transmit range by zero in the
+    // head slot (tests/fixtures/items/attributes-1.21.8.tsv).
+    constexpr std::uint16_t covers[]{
+        items::carved_pumpkin, items::creeper_head, items::dragon_head, items::piglin_head,
+        items::player_head, items::skeleton_skull, items::wither_skeleton_skull, items::zombie_head};
+    const auto head = equipment::inventory_slot(equipment::Slot::head, body.held);
+    static const auto invisibility = effects::id("invisibility").value();
+    return std::ranges::contains(covers, inventory.slots[head].item) ||
+           living::amplifier(body.living, invisibility).has_value();
+}
+
 LocatorIcon styled(const LocatorSettings& settings, std::string_view holder, const gameplay::Scoreboard* scores) {
     auto icon = settings.icon;
     if (scores && !icon.color)
@@ -78,7 +95,7 @@ LocatorIcon styled(const LocatorSettings& settings, std::string_view holder, con
 double Subject::range(bool receive, bool base) const {
     if (receive) return base ? settings.receive.value_or(LocatorSettings::limit) : settings.receiving();
     if (base) return settings.transmit.value_or(actor.value ? 0. : LocatorSettings::limit);
-    return invisible ? 0. : settings.sending(!actor.value);
+    return concealed ? 0. : settings.sending(!actor.value);
 }
 
 std::expected<Subject, CommandError> resolve(const runtime::Engine& engine, std::string_view token,

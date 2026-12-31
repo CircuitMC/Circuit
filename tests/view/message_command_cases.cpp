@@ -49,11 +49,20 @@ struct Messages {
                                     "f88bed65-b990-367d-b3e9-47d677a8dda4"};
     static constexpr std::array names{"alice", "bob", "carol"};
 
+    struct Setup {
+        bool authorized{true}, enabled{true}, limited{}, verified{};
+        const WorldDump* state{};
+        view::ExtraCommands extra{};
+    };
+
     Messages(const char* version, bool authorized = true, bool enabled = true, bool limited = false, bool verified = false)
-        : h(version, portal_rules), sessions(h.bundle, [&] {
+        : Messages(version, Setup{authorized, enabled, limited, verified}) {}
+
+    Messages(const char* version, Setup setup)
+        : h(version, portal_rules, setup.state), sessions(h.bundle, [&] {
             view::Sessions::Config config{20, 2, 1, 64, 1000, start};
-            const auto menu = view::operator_menu(h.bundle, 2, true, enabled);
-            config.allow_local_commands = authorized;
+            const auto menu = view::operator_menu(h.bundle, 2, true, setup.enabled, setup.extra);
+            config.allow_local_commands = setup.authorized;
             config.local_command_tree = h.out.share(menu.packet);
             config.command_help = menu.help;
             return config;
@@ -62,8 +71,8 @@ struct Messages {
         for (unsigned i = 0; i < peers.size(); ++i) {
             auto connection = h.network.connect(h.bundle.protocol);
             peers[i] = connection->id();
-            net::JoinRequest request{connection, {ids[i], names[i], verified && !i, {}}, "en_us", 2, 127, 1};
-            if (limited && i == 1) request.registry_layout = net::RegistryLayout::minimal;
+            net::JoinRequest request{connection, {ids[i], names[i], setup.verified && !i, {}}, "en_us", 2, 127, 1};
+            if (setup.limited && i == 1) request.registry_layout = net::RegistryLayout::minimal;
             h.network.admit(std::move(request));
             h.network.receive(peers[i], h.play("accept_teleportation").varint(1).take());
         }
@@ -196,6 +205,63 @@ CIRCUIT_TEST("message permissions do not follow the target or an inactive cached
         }
         require(m.poll(0) == expected, "only the disabled operator roots return diagnostics to the sender");
         for (unsigned i = 1; i < m.peers.size(); ++i) require(m.poll(i).empty(), "no privilege escalation");
+    }
+}
+
+CIRCUIT_TEST("teammsg and tm follow restored membership and each teammate's chat registry") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        WorldDump initial{};
+        initial.next_entity_id = 1;
+        initial.entity_namespace = ns;
+        Scoreboard::Image scores;
+        auto& team = scores.teams["amber"];
+        team.display.text = "Amber";
+        team.members = {"alice", "bob", "offline"};
+        initial.scores = ScoreSnapshot(std::move(scores));
+        Messages m(version, {.limited = true, .state = &initial, .extra = {.teams = true}});
+        m.h.command("teammsg hello");
+        m.h.network.receive(m.peers[1], m.h.play("chat_command").string("tm hello").take());
+        m.pump();
+        const auto full = m.poll(0), minimal = m.poll(1);
+        require(full.size() == 2 && minimal.size() == 2 && m.poll(2).empty(), "online team members only");
+        for (unsigned i : {0u, 1u}) {
+            protocol::Reader chat(full[i]), system(minimal[i]);
+            require(chat.varint() == m.h.packet("disguised_chat") &&
+                    protocol::nbt::read_network(chat).value().text() == "hello" && chat.varint() == (i ? 6 : 7),
+                    "team holders in the recorded registry order");
+            const auto sender = protocol::nbt::read_network(chat).value();
+            require(sender.find("insertion") && sender.find("insertion")->text() == Messages::names[i] &&
+                    chat.boolean() == true, "decorated sender and team target");
+            const auto target = protocol::nbt::read_network(chat).value();
+            require(!chat.remaining() && system.varint() == m.h.packet("system_chat"), "one translated fallback");
+            const auto line = protocol::nbt::read_network(system).value();
+            const auto* args = line.find("with");
+            require(line.find("translate") && line.find("translate")->text() == (i ? "chat.type.team.sent" : "chat.type.team.text") &&
+                    args && args->items().size() == 3 && args->items()[0] == target && args->items()[1] == sender,
+                    "both clients see the same team and sender");
+        }
+    }
+}
+
+CIRCUIT_TEST("turning off command feedback keeps both sides of a minimal registry whisper") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        WorldDump initial{};
+        initial.next_entity_id = 1;
+        initial.entity_namespace = ns;
+        initial.game_rules["sendCommandFeedback"] = 0;
+        Messages m(version, {.limited = true, .state = &initial, .extra = {.operations = true}});
+        for (auto command : {"gamerule sendCommandFeedback", "tell bob hello"})
+            m.h.network.receive(m.peers[1], m.h.play("chat_command").string(command).take());
+        m.pump();
+        const auto lines = m.poll(1);
+        require(lines.size() == 2 && m.poll(0).empty() && m.poll(2).empty(), "silent query and two private messages");
+        std::size_t i{};
+        for (auto key : {"commands.message.display.outgoing", "commands.message.display.incoming"}) {
+            protocol::Reader in(lines[i++]);
+            require(in.varint() == m.h.packet("system_chat"), "minimal registry whisper");
+            const auto text = protocol::nbt::read_network(in).value();
+            require(text.find("translate") && text.find("translate")->text() == key, "echo before delivery");
+        }
     }
 }
 

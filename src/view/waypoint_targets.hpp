@@ -5,6 +5,8 @@
 #include <circuit/runtime/engine.hpp>
 
 namespace circuit::view::waypoint_edit {
+[[nodiscard]] bool concealed(const gameplay::PlayerInventory&);
+
 struct Subject {
     contracts::PlayerKey player{};
     contracts::EntityId actor{};
@@ -13,7 +15,7 @@ struct Subject {
     contracts::LocatorSettings settings{};
     std::string holder;
     Tag name;
-    bool invisible{};
+    bool concealed{};
 
     [[nodiscard]] double range(bool receive, bool base) const;
 };
