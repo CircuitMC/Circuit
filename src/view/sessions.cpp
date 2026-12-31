@@ -212,6 +212,7 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
     followers_.erase(id);
     clients_.erase(id);
     moved_.erase(id);
+    resized_.erase(id);
     for (auto& [peer, other] : clients_)
         if (const auto it = other.others.find(id); it != other.others.end()) {
             out.send(peer, wire_.remove_entities({it->second}));
@@ -1446,6 +1447,7 @@ void Sessions::play_packet(net::InboundEvent& event, net::Outbox& out, const Dis
         const auto radius = camera_radius(settings->view_distance, config_.view_distance);
         if (radius != p.view_distance) {
             view_.move(p.id, {p.dimension, p.position, radius, config_.tracking_distance});
+            if (player_range(radius) != player_range(p.view_distance)) resized_.insert(p.id);
             p.view_distance = radius;
         }
         if (p.skin_parts != settings->skin_parts || p.main_hand != settings->main_hand) moved_.insert(p.id);

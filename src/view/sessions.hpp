@@ -1016,6 +1016,8 @@ private:
     std::map<std::string, contracts::editor::TemplateHandle, std::less<>> offers_{};
     std::deque<std::pair<contracts::DimensionId, std::vector<contracts::CommandBody>>> releases_;
     std::set<net::ConnId> moved_;
+    std::set<net::ConnId> resized_;
+    [[nodiscard]] double player_range(std::uint8_t radius) const;
     std::map<net::ConnId, std::set<net::ConnId>> followers_;
     std::map<contracts::ChunkKey, std::set<net::ConnId>> cameras_;
     std::map<net::ConnId, std::vector<std::int32_t>> departed_;

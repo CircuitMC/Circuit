@@ -807,6 +807,12 @@ void Sessions::blocks(const runtime::Engine& engine, net::Outbox& out, const Chu
     }
 }
 
+double Sessions::player_range(std::uint8_t radius) const {
+    const double limit = config_.tracking_distance;
+    if (config_.broadcast_range == 100) return limit;
+    return std::min(limit * config_.broadcast_range / 100., 16. * radius);
+}
+
 void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& out) {
     for (const auto& [id, removed] : departed_) out.send(id, wire_.remove_entities(removed));
     departed_.clear();
@@ -821,18 +827,22 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
     };
     for (const auto& [column, ids] : batch.delivered)
         for (auto id : ids) introduce(id, column);
-    for (auto subject : moved_) {
+    const auto reconsider = [&](ConnId subject, bool moved) {
         const auto& player = players_.at(subject);
         const auto at = chunk_of(block_of(player.position));
-        for (auto id : view_.columns().watchers({player.dimension, at})) pending[id].insert(subject);
+        if (moved)
+            for (auto id : view_.columns().watchers({player.dimension, at})) pending[id].insert(subject);
         const int radius = player.view_distance + 1;
         for (int x = -radius; x <= radius; ++x)
             for (int z = -radius; z <= radius; ++z) introduce(subject, {player.dimension, {at.x + x, at.z + z}});
-    }
+        for (const auto& [other, _] : clients_.at(subject).others) pending[subject].insert(other);
+    };
+    for (auto id : resized_) if (!moved_.contains(id)) reconsider(id, false);
+    resized_.clear();
     for (auto id : moved_) {
+        reconsider(id, true);
         if (auto it = followers_.find(id); it != followers_.end())
             for (auto viewer : it->second) pending[viewer].insert(id);
-        for (const auto& [subject, _] : clients_.at(id).others) pending[id].insert(subject);
     }
     for (auto id : batch.forgot)
         for (const auto& [subject, _] : clients_.at(id).others) pending[id].insert(subject);
@@ -860,9 +870,7 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
         const auto& viewer = players_.at(id);
         const auto outside = [&](const Player& p, const Client& peer) {
             const auto dx = p.position.x - viewer.position.x, dz = p.position.z - viewer.position.z;
-            double limit = config_.tracking_distance;
-            if (config_.broadcast_range != 100)
-                limit = std::min(limit * config_.broadcast_range / 100., 16. * viewer.view_distance);
+            const auto limit = player_range(viewer.view_distance);
             return p.dimension != viewer.dimension ||
                    (peer.avatar && peer.avatar->previous && peer.avatar->previous->awaiting_credits) ||
                    (client.avatar && client.avatar->previous && client.avatar->previous->awaiting_credits) ||

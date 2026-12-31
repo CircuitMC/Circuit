@@ -61,5 +61,40 @@ CIRCUIT_TEST("chest close reconciles a contested shift-click against the player 
                 "the losing client no longer sees its predicted stack in the last hotbar slot");
     }
 }
+
+CIRCUIT_TEST("view distance changes reconsider players in retained columns") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 0, false, {}, false, 2, false, runtime::server_engine_factory(),
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, {}, {}, {}, {}, [](auto& config) {
+                   config.view_distance = 4;
+                   config.tracking_distance = 128;
+                   config.broadcast_range = 50;
+                   config.spawn = [](const net::Identity& who) { return who.name == "Bob" ? Vec3{40.5, 0, .5} : spawn; };
+               });
+        h.join();
+        const auto other = join_bob(h);
+        const auto settings = [&](int radius) {
+            return h.play("client_information").string("en_us").i8(static_cast<std::int8_t>(radius)).varint(0)
+                .boolean(true).u8(127).varint(1).boolean(false).boolean(false).varint(0).take();
+        };
+        h.network.receive(other, settings(4));
+        for (int i = 0; i < 4; ++i) h.tick();
+        require(h.selected({h.packet("add_entity")}).empty(), "the viewer starts outside the scaled range");
+        std::size_t read{};
+        require(h.selected(other, read, {h.packet("add_entity")}).size() == 1, "the other player sees the viewer");
+        const auto resize = [&](int radius) {
+            h.input(settings(radius));
+            h.tick();
+            require(h.selected(other, read, {h.packet("entity_position_sync"), h.packet("rotate_head")}).empty(),
+                    "resizing the camera does not move the viewer");
+            return h.selected({h.packet("add_entity"), h.packet("remove_entities")});
+        };
+        const auto added = resize(4);
+        const auto number = h.sessions.find(other)->number;
+        require(added.size() == 1 && protocol::open_packet(added.front())->id == h.packet("add_entity") &&
+                protocol::open_packet(added.front())->fields.varint() == number, "stationary subject becomes visible");
+        require(resize(2) == std::vector<Bytes>{h.wire.remove_entities({number})}, "smaller radius retires the body");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar
