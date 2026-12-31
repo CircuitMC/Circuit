@@ -384,5 +384,6 @@ void first_day(bool older) {
 }
 
 CIRCUIT_TEST("first survival day through the server loop (1.21.4)") { first_day(true); }
+CIRCUIT_TEST("first survival day through the server loop (1.21.8)") { first_day(false); }
 } // namespace
 } // namespace circuit::test
