@@ -1195,6 +1195,32 @@ CIRCUIT_TEST("wither heads retain independent clocks and discard allied, missing
     }
 }
 
+CIRCUIT_TEST("a skull blast keeps the projectile and its living shooter separate in player damage criteria") {
+    for (auto game : games) for (bool owned : {false, true}) {
+        Field f(game);
+        auto state = f.step({PlayerPresence{player, feet}, PlayerMode{player, 0},
+                             place({56, 63, 8}, blocks::stone()), place({56, 64, 10}, blocks::stone())});
+        circuit::entity::Uuid shooter{};
+        if (owned) {
+            auto& boss = ground_actor(state, EntityKind::wither, {56.5, 64., 1.5});
+            boss.mob().no_ai = true;
+            shooter = boss.uuid;
+        }
+        auto& skull = Field::add(state, {56.5, 64.5, 9.5});
+        skull.set_kind(EntityKind::wither_skull);
+        skull.fireball().owner = shooter;
+        skull.velocity.z = 1.;
+        f.open(state);
+        f.step();
+        require(std::ranges::equal(f.strict->criteria(), f.oracle->criteria()), "same blast attribution");
+        const auto facts = f.strict->criteria();
+        const auto hurt = std::ranges::find(facts, "minecraft:entity_hurt_player", &Criterion::trigger);
+        require(hurt != facts.end() && hurt->player == player && hurt->direct == "minecraft:wither_skull" &&
+                hurt->damage == (owned ? "minecraft:player_explosion" : "minecraft:explosion") &&
+                hurt->type == (owned ? "minecraft:wither" : ""), "a wall hit leaves only the radial wound");
+    }
+}
+
 CIRCUIT_TEST("wither charge survives recovery, respects NoAI and explodes only at the transition") {
     for (auto game : games) {
         Field f(game);

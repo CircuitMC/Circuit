@@ -261,18 +261,19 @@ living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const Play
     if (harm == Harm::arrow) source = {type, false, "minecraft:player", projectile_owner, "minecraft:arrow"};
     else if (harm == Harm::trident) source = {type, false, "minecraft:player", projectile_owner, "minecraft:trident"};
     else if (harm == Harm::fireworks) source = {type, false, "minecraft:player", "minecraft:player", "minecraft:firework_rocket"};
-    else if ((harm == Harm::explosion || harm == Harm::player_explosion) && (projectile_owner == "minecraft:fireball" || projectile_owner == "minecraft:tnt_minecart"))
-        source = {type, false, "minecraft:player", actor.human ? "minecraft:player" : actor.kind, projectile_owner};
-    else if (harm == Harm::explosion || (harm == Harm::player_explosion && projectile_owner == "minecraft:end_crystal"))
-        source = {type, false, "minecraft:player", harm == Harm::explosion ? "" : "minecraft:player", "minecraft:end_crystal"};
-    else if (harm == Harm::fireball || harm == Harm::unattributed_fireball || harm == Harm::dragon_breath ||
+    else if (harm == Harm::explosion || harm == Harm::player_explosion) {
+        // Creepers and withers are their own detonators. A projectile
+        // remains the direct source even when it has lost its shooter.
+        const auto attacker = actor.human ? "minecraft:player" : actor.kind;
+        source = {type, projectile_owner.empty() && !attacker.empty(), "minecraft:player", attacker,
+                  projectile_owner.empty() ? attacker : projectile_owner};
+    } else if (harm == Harm::fireball || harm == Harm::unattributed_fireball || harm == Harm::dragon_breath ||
              harm == Harm::wind_charge || harm == Harm::spit || harm == Harm::wither_skull || harm == Harm::mob_projectile)
         source = {type, false, "minecraft:player", actor.human ? "minecraft:player" : actor.kind,
                   harm == Harm::dragon_breath ? "minecraft:area_effect_cloud" : projectile_owner};
     else if (harm == Harm::guardian_ray || (harm == Harm::thorns && !actor.kind.empty() && !actor.human))
         source = {type, true, "minecraft:player", actor.kind, actor.kind};
     else if (harm == Harm::sonic_boom) source = {type, true, "minecraft:player", "minecraft:warden", "minecraft:warden"};
-    else if (harm == Harm::player_explosion) source = {type, true, "minecraft:player", "minecraft:creeper", "minecraft:creeper"};
     else if (splash) source = {type, false, "minecraft:player", "minecraft:player", "minecraft:potion"};
     else if (direct) source = {type, true, "minecraft:player", "minecraft:player", "minecraft:player"};
     const bool bypass = std::ranges::binary_search(data->damage_bypassing_enchantments, type);
@@ -497,10 +498,8 @@ living::Hit hit(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Harm ha
                           direct && harm == Harm::magic ? "minecraft:indirect_magic" : damage_type(harm);
         const auto source_type = harm == Harm::explosion ? std::string_view{} : actor.human ? std::string_view{"minecraft:player"} :
                                  actor.kind.empty() ? projectile_owner : actor.kind;
-        const auto projectile = (harm == Harm::explosion || harm == Harm::player_explosion) &&
-                                (projectile_owner == "minecraft:fireball" || projectile_owner == "minecraft:tnt_minecart") ? projectile_owner :
-                                harm == Harm::explosion || (harm == Harm::player_explosion && projectile_owner == "minecraft:end_crystal") ?
-                                    std::string_view{"minecraft:end_crystal"} :
+        const auto projectile = harm == Harm::explosion || harm == Harm::player_explosion ?
+                                    (projectile_owner.empty() ? source_type : projectile_owner) :
                                 harm == Harm::fireball || harm == Harm::unattributed_fireball || harm == Harm::wind_charge || harm == Harm::spit || harm == Harm::wither_skull || harm == Harm::mob_projectile ? projectile_owner :
                                 harm == Harm::dragon_breath ? std::string_view{"minecraft:area_effect_cloud"} :
                                 harm == Harm::arrow ? std::string_view{"minecraft:arrow"} :
