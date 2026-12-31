@@ -262,6 +262,37 @@ CIRCUIT_TEST("a villager that comes back with its column has forgotten the wait 
     }
 }
 
+CIRCUIT_TEST("a villager offers a gift to a creative hero and ignores a spectating hero") {
+    // villages/hero_gifts, with only the last step of the first wait left.
+    auto game = std::make_shared<GameData>();
+    const std::string table = "minecraft:gameplay/hero_of_the_village/unemployed_gift";
+    game->reward_tables.emplace(table, std::make_shared<const GiftTable>(table, 1));
+    const auto hero = effects::id("hero_of_the_village").value();
+    for (const auto* version : versions) for (std::uint8_t mode : {1, 3}) {
+        Village h(version);
+        std::vector<CommandBody> hall{SpawnResident{.position = {7.5,64.,8.5}}, PlayerPresence{customer,{5.5,64.,8.5}},
+                                      PlayerMode{customer,mode}, PlayerEffect{customer, hero, 0, -1}};
+        for (int y : {64,65}) for (int x = 4; x <= 8; ++x) for (int z = 5; z <= 11; ++z)
+            if (x == 4 || x == 8 || z == 5 || z == 11) hall.push_back(place({x,y,z}, blocks::stone()));
+        h.tick(std::move(hall));
+        const auto player = h.strict->player(customer);
+        require(player->avatar->game_mode == mode && living::amplifier(player->avatar->living, hero) == 0,
+                "both players have Hero of the Village I");
+        auto state = h.strict->dump();
+        state.level(level).entities.front().edit_resident().gift_delay = 120;
+        h.options.data = game;
+        h.open(state);
+        for (int i = 0; i < 40 && !h.strict->entity(level, {2}); ++i) h.tick();
+        const auto gift = h.strict->entity(level, {2});
+        if (mode == 3) {
+            require(!gift && h.mind().gift_delay == 120, "a spectator does not advance the wait");
+        } else {
+            require(gift && gift->kind == EntityKind::item && gift->item().stack == ItemStack{items::wheat_seeds, 1} &&
+                    gift->item_thrower() == h.strict->entity(level, {1})->uuid, "the villager threw seeds");
+        }
+    }
+}
+
 CIRCUIT_TEST("villagers resume the wait for a gift and throw it to the hero they see") {
     auto game = std::make_shared<GameData>();
     std::uint8_t made{};
