@@ -62,6 +62,9 @@ struct RewardContext {
     // The caller stages site selection and map ids with its private roll.
     // A validity probe without a location never produces a world map.
     std::function<std::optional<contracts::ComponentPatch>()> treasure_map{};
+    // A failed roll can still open an empty inventory. Discard any charts
+    // provisionally created by that roll before committing the inventory.
+    std::function<void()> discard_treasure_maps{};
     const RewardBlock* block{};
     const contracts::ItemStack* tool{};
     // The level and the state an enchantment effect tests.

@@ -5,6 +5,7 @@
 #include "../support/check.hpp"
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/reward_loot.hpp>
 #include <circuit/protocol/components.hpp>
 #include <set>
 #include "../support/scenario.hpp"
@@ -173,6 +174,18 @@ CIRCUIT_TEST("cartographers consume one unreferenced start per map and keep dist
     }
 }
 
+// The location-free admission succeeds, but the real table fails after
+// its first item has already requested a chart.
+struct FailedChart final : RewardTable {
+    const std::string& sequence() const noexcept override { static const std::string name{"lab:failed"}; return name; }
+    SequenceIdHash sequence_hash() const noexcept override { return {}; }
+    std::optional<std::vector<ItemStack>> roll(const GameData&, RewardRandom&, const RewardContext& env) const override {
+        if (!env.position) return std::vector<ItemStack>{};
+        require(env.treasure_map && env.treasure_map().has_value(), "a chart was staged");
+        return {};
+    }
+};
+
 CIRCUIT_TEST("buried charts reuse a named survey site but only accepted chest reads allocate map ids") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
@@ -183,6 +196,7 @@ CIRCUIT_TEST("buried charts reuse a named survey site but only accepted chest re
         for (const auto key : {"shipwreck_map", "underwater_ruin_big", "underwater_ruin_small"})
             require(data->reward_tables.contains("minecraft:chests/" + std::string(key)), "treasure pool available");
         data->map_targets["treasure"] = {"lab:frame"};
+        data->reward_tables["lab:failed"] = std::make_shared<FailedChart>();
         data->water_on_maps.clear();
         DensityPack pack;
         hut_sample::populate(pack, bundle, Mode::cabin, false);
@@ -234,6 +248,18 @@ CIRCUIT_TEST("buried charts reuse a named survey site but only accepted chest re
                 opened.maps[1].unlimited_tracking &&
                 opened.overworld().chunks.front().structures.start("lab:frame")->references == 0,
                 "treasure maps do not consume cartographer references");
+
+        for (auto& [pos, box] : state.level(DimensionId::overworld).block_entities)
+            if (pos == a) box.loot.key = "lab:failed";
+        strict = runtime::strict_engine_factory()(bundle, jigsaw::seed, options, &state);
+        reference = oracle::oracle_engine_factory()(bundle, jigsaw::seed, options, &state);
+        const auto retry = step({ResolveLoot{a, 123}, ResolveLoot{b, 123}});
+        const auto empty_box = strict->block_entity(DimensionId::overworld, a).value().value();
+        const auto full_box = strict->block_entity(DimensionId::overworld, b).value().value();
+        require(!empty_box.loot && std::ranges::all_of(empty_box.slots, &ItemStack::empty) &&
+                retry.maps.size() == 1 && retry.last_map_id == 0 &&
+                codec->varint_of(full_box.slots.at(9).components, "map_id") == 0,
+                "the failed table leaves no orphan chart or gap in map ids");
     }
 }
 
