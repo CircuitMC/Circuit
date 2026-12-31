@@ -1204,7 +1204,10 @@ void World::replay(const storage::Recovery& recovery, bool play) {
     }
     for (std::size_t i = 0; i < inputs.size(); ++i) {
         const auto fault = attempt(*engine_, inputs[i].commands);
-        if (!fault) continue;
+        if (!fault) {
+            if (i + 1 == inputs.size()) replayed_saves_ = engine_->block_effects().structures;
+            continue;
+        }
         const auto tick = inputs[i].tick;
         const auto& commands = inputs[i].commands;
         if (i + 1 != inputs.size())
@@ -1282,6 +1285,7 @@ void World::replay(const storage::Recovery& recovery, bool play) {
         }
         if (closing) {
             engine_->advance(part(*closing));
+            replayed_saves_ = engine_->block_effects().structures;
         }
         const auto kept = closing.value_or(0);
         // The next live tick runs these commands. If they failed there, each
@@ -1352,6 +1356,7 @@ void World::start() {
     // Likewise after setting an input aside: no fallback may replay it.
     prepared_ = false;
     const bool again = upgrade || rejected_;
+    keep_templates(std::exchange(replayed_saves_, {}));
     if (rejected_) {
         require(directory_->set_aside(rejected_->base, rejected_->input, rejected_->end, rejected_->reason));
         std::cerr << "world recovery: kept the input and the state before it as rejected-* in " << config_.world.string() << '\n';
@@ -1620,14 +1625,7 @@ World::AppliedCommands World::apply_staged(std::uint64_t next_ticket, bool froze
     if (receipt.first_root != committed_ || receipt.target != input.tick)
         throw std::logic_error("command prefix order changed");
     committed_ += input.commands.size();
-    note_saves(input.commands);
     return AppliedCommands{std::move(input.commands), std::move(receipt)};
-}
-
-void World::note_saves(const std::vector<Command>& commands) {
-    for (const auto& command : commands)
-        if (const auto* edit = contracts::get_if<EditEditor>(&command.body); edit && edit->action == editor::Action::save && edit->cell.structure())
-            saves_.emplace(command.admission, edit->cell.structure()->name);
 }
 
 contracts::editor::TemplateHandle World::template_file(std::string_view name) const {
@@ -1640,20 +1638,12 @@ contracts::editor::TemplateHandle World::template_file(std::string_view name) co
 
 // A structure block that a player saved writes a file, one that redstone
 // saved does not. The world itself keeps both.
-void World::keep_templates() {
-    const auto names = std::exchange(saves_, {});
-    if (config_.world.empty() || names.empty()) return;
-    std::set<std::string_view> done;
-    std::uint64_t admission{};
-    for (const auto& e : engine_->events()) {
-        if (e.key.phase != contracts::Phase::commands) break;
-        if (e.kind == contracts::TraceKind::command_applied) admission = e.a;
-        if (e.kind != contracts::TraceKind::editor_answer || e.a != std::to_underlying(contracts::editor::Answer::save_success)) continue;
-        const auto name = names.find(admission);
-        const auto value = name != names.end() && done.insert(name->second).second ? engine_->structure_templates().find(name->second) : nullptr;
-        if (!value) continue;
-        if (const auto ok = server::store_template_file(bundle_, config_.world, name->second, *value); !ok)
-            std::cerr << "Structure " << name->second << " was not written (" << ok.error() << ")\n";
+void World::keep_templates(const std::vector<runtime::SavedStructure>& saved) {
+    if (config_.world.empty()) return;
+    for (auto it = saved.begin(); it != saved.end(); ++it) {
+        if (std::any_of(std::next(it), saved.end(), [&](const auto& later) { return later.name == it->name; })) continue;
+        if (const auto ok = server::store_template_file(bundle_, config_.world, it->name, *it->value); !ok)
+            std::cerr << "Structure " << it->name << " was not written (" << ok.error() << ")\n";
     }
 }
 
@@ -1698,8 +1688,7 @@ void World::advance() {
         require(directory_->append(input, has_open_tick() || input.tick % config_.sync == 0));
     }
     execute([&] { engine_->advance(input.commands); });
-    note_saves(input.commands);
-    keep_templates();
+    keep_templates(engine_->block_effects().structures);
     baseline_.reset();
     committed_ = 0;
     deferred_ = false;

@@ -156,6 +156,8 @@ public:
     // (template_host.hpp), and the structures this world knows itself.
     [[nodiscard]] virtual const TemplateHost* template_host() const noexcept { return nullptr; }
     [[nodiscard]] virtual contracts::editor::TemplateLibrary* templates() noexcept { return nullptr; }
+    // A player has saved a structure to a file of this name.
+    virtual void structure_saved(const std::string&, contracts::editor::TemplateHandle) {}
     // Every biome cell of a loaded column, whether stored or generated.
     // Replacing them keeps the column's blocks, light and entities.
     [[nodiscard]] virtual std::optional<ColumnBiomes> column_biomes(ChunkPos) const { return {}; }

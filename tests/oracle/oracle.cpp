@@ -160,6 +160,9 @@ public:
     }
     const gameplay::TemplateHost* template_host() const noexcept override { return o_.template_host_.get(); }
     contracts::editor::TemplateLibrary* templates() noexcept override { return &o_.templates_; }
+    void structure_saved(const std::string& name, contracts::editor::TemplateHandle value) override {
+        o_.block_effects_.structures.push_back({name, std::move(value)});
+    }
     std::string_view biome_at(BlockPos pos) const override {
         return o_.biome_at(dimension(), pos);
     }

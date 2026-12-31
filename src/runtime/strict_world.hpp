@@ -331,6 +331,9 @@ private:
     }
     const gameplay::TemplateHost* template_host() const noexcept override { return structure_host.get(); }
     contracts::editor::TemplateLibrary* templates() noexcept override { return &structure_library; }
+    void structure_saved(const std::string& name, contracts::editor::TemplateHandle value) override {
+        block_effects.structures.push_back({name, std::move(value)});
+    }
     std::vector<BlockPos> editor_cells(BlockPos low, BlockPos high) override;
     std::optional<gameplay::ColumnBiomes> column_biomes(ChunkPos pos) const override;
     void replace_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) override;
