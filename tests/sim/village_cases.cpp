@@ -70,6 +70,26 @@ struct Field {
 
 namespace village = circuit::gameplay::detail::village;
 
+CIRCUIT_TEST("a plains expert farmer keeps two distinct offers and their stew effects on restart") {
+    Field field("java-1.21.4");
+    SpawnResident farmer{.position = feet, .no_ai = true, .no_gravity = true};
+    farmer.profile.data = {VillagerType::plains, Profession::farmer, 4, 300};
+    const auto state = field.step({farmer});
+    const auto& offers = state.overworld().entities.at(0).resident().profile.offers;
+    require(offers.size() == 2 && offers[0].sell != offers[1].sell, "two different results");
+    for (const auto& offer : offers) {
+        require(offer.buy == ItemStack{items::emerald, 1} && offer.second.empty() && offer.max_uses == 12 &&
+                offer.xp == 15 && offer.price_multiplier == .05f && offer.reward, "recorded price and reward");
+        if (offer.sell == ItemStack{items::cake, 1}) continue;
+        const auto& stack = offer.sell;
+        require(stack.item == items::suspicious_stew && stack.count == 1 && stack.components.protocol() == 769 &&
+                stack.components.added().size() == 1 && stack.components.added()[0].type == 42, "one flavored stew");
+    }
+    field.open(state);
+    const auto resumed = field.step();
+    require(resumed.overworld().entities.at(0).resident().profile.offers == offers, "same components and order");
+}
+
 CIRCUIT_TEST("trade rebalance resolves the local master book and a two-input armor offer once") {
     for (auto game : games) {
         Field field(game);

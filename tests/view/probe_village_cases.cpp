@@ -172,6 +172,21 @@ std::string catalogue(Hall& h, const std::string& name, const auth::Json& value)
                 if (!offer.second.empty()) key += "; buyB " + id(offer.second);
                 key += "; sell " + id(offer.sell);
                 if (!offer.sell.components.empty() && id(offer.sell).starts_with("leather_")) key += " ['dyed_color']";
+                if (offer.sell.item == items::suspicious_stew) {
+                    const auto& patch = offer.sell.components;
+                    const auto* codec = protocol::ComponentCodec::for_protocol(h.bundle.protocol);
+                    const auto list = codec->stew_effects_of(patch);
+                    const auto names = gameplay::effects::names();
+                    if (patch.added().size() != 1 || !patch.removed().empty() || list.size() != 1 ||
+                        static_cast<std::size_t>(list.front().effect) >= names.size()) {
+                        problem = "unexpected stew components";
+                        continue;
+                    }
+                    const auto& effect = list.front();
+                    key += " [\"suspicious_stew_effects=[{";
+                    if (effect.duration != 160) key += std::format("'duration': {}, ", effect.duration);
+                    key += "'id': 'minecraft:" + std::string(names[effect.effect]) + "'}]\"]";
+                }
                 key += std::format("; uses {}, xp {}, price {}", offer.max_uses, offer.xp == 1 ? "absent" : std::to_string(offer.xp),
                                    offer.price_multiplier);
                 if (!offer.reward) key += ", no experience";

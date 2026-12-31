@@ -215,7 +215,6 @@ column away after 300 ticks, run 3
 column away after a gift, run 2
 
 [villages/offers-1.21.4]
-farmer 4 plains
 fletcher 5 plains
 mason 4 plains
 shepherd 2 plains

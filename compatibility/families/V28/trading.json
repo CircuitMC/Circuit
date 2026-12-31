@@ -6,7 +6,7 @@
   ],
   "impl": "partial",
   "evidence": "compared",
-  "note": "Offers, prices and restocking depend on villager state. The restock group checks a subset.",
+  "note": "The restock comparison checks a wheat offer. The 1.21.4 villages/offers probe also checks generated catalogues and fixed costs by profession and tier.",
   "cases": [
     "observation/village_stock"
   ],
@@ -16,6 +16,6 @@
     "tests/view/settlement_cases.cpp"
   ],
   "deviations": [
-    "The comparison covers one farmer offer. Generated trades, promotion, customer discounts and demand across skipped work periods need separate recordings."
+    "The 1.21.4 catalogue still has gaps for fletchers, masons and shepherds. The 1.21.8 catalogue, promotion, customer discounts and demand across skipped work periods need separate recordings."
   ]
 }

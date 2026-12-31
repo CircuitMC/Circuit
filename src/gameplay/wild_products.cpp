@@ -6,6 +6,7 @@
 #include "leash.hpp"
 #include "item_wear.hpp"
 #include "mob_reward.hpp"
+#include "stew.hpp"
 #include <circuit/gameplay/animal_bounds.hpp>
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
@@ -38,19 +39,6 @@ Ingredient flower(std::uint16_t item) {
     case wither_rose: return {"wither", 140};
     default: return {};
     }
-}
-
-ItemStack stew(int schema, const Mooshroom& m) {
-    if (!m.effect) return {items::mushroom_stew, 1};
-    std::vector<std::byte> bytes{std::byte{1}, std::byte(m.effect - 1)};
-    auto ticks = static_cast<std::uint32_t>(m.duration);
-    while (ticks > 127) {
-        bytes.push_back(std::byte((ticks & 127) | 128));
-        ticks >>= 7;
-    }
-    bytes.push_back(std::byte(ticks));
-    const std::uint16_t type = schema == 769 ? 42 : 44;
-    return {items::suspicious_stew, 1, 0, ComponentPatch::make(schema, {{type, std::move(bytes)}}, {}, {})};
 }
 
 // A shorn mooshroom is replaced by a fresh, fully healed cow. The five
@@ -115,7 +103,8 @@ std::optional<Plan> products(RuleContext& ctx, const PlayerUseAnimal& c, const E
             auto& m = as<Mooshroom>(p);
             const auto feed = flower(tool);
             if (tool == items::bowl) {
-                product = stew(ctx.bundle().schema.component_schema, m);
+                product = m.effect ? suspicious_stew(ctx.bundle().schema.component_schema, m.effect - 1, m.duration)
+                                   : ItemStack{items::mushroom_stew, 1};
                 cue = TraceKind::wild_bowl;
                 variant = m.effect != 0;
                 m.effect = 0;

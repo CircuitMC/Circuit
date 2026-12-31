@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "village_trade.hpp"
 #include "explorer_chart.hpp"
+#include "stew.hpp"
+#include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/merchant.hpp>
 #include "internal.hpp"
 #include <circuit/gameplay/items.hpp>
@@ -12,7 +14,7 @@
 namespace circuit::gameplay::detail::village {
 namespace {
 using Job = contracts::Profession;
-enum class Style : std::uint8_t { plain, gear, book, dyed, provider, chart };
+enum class Style : std::uint8_t { plain, gear, book, dyed, provider, chart, stew };
 struct Quote {
     Job job;
     std::uint8_t tier;
@@ -27,7 +29,14 @@ struct Quote {
     std::uint16_t protocol{};
     std::uint8_t types{127};
     std::string_view part{};
+    std::uint16_t ticks{};
 };
+
+// villages/offers sampled the regular plains farmer on 1.21.4.
+constexpr Quote stew(std::string_view effect, std::uint16_t ticks) {
+    return {Job::farmer, 4, items::emerald, 1, items::suspicious_stew, 1, 0, 0, 12, 15, .05f,
+            Style::stew, 769, 1, effect, ticks};
+}
 
 // Observations of individual profession tiers on protocols 769 and 772.
 // "count" on equipment is the floor of its observed emerald interval.
@@ -127,6 +136,8 @@ constexpr Quote candidates[]{
     {Job::farmer, 3, items::emerald, 3, items::cookie, 18, 0, 0, 12, 10, 0.05f},
     {Job::farmer, 3, items::melon, 4, items::emerald, 1, 0, 0, 12, 20, 0.05f},
     {Job::farmer, 4, items::emerald, 1, items::cake, 1, 0, 0, 12, 15, 0.05f},
+    stew("night_vision", 100), stew("blindness", 120), stew("weakness", 140),
+    stew("poison", 280), stew("saturation", 7), stew("jump_boost", 160),
     {Job::farmer, 5, items::emerald, 4, items::glistering_melon_slice, 3, 0, 0, 12, 30, 0.05f},
     {Job::farmer, 5, items::emerald, 3, items::golden_carrot, 3, 0, 0, 12, 30, 0.05f},
     {Job::fisherman, 1, items::coal, 10, items::emerald, 1, 0, 0, 16, 2, 0.05f},
@@ -419,6 +430,10 @@ std::optional<contracts::MerchantOffer> offer(const Quote& q, const GameData* da
     out.xp = q.xp;
     out.price_multiplier = q.multiplier;
     if (q.style == Style::plain) return out;
+    if (q.style == Style::stew) {
+        out.sell = suspicious_stew(ctx.bundle().schema.component_schema, effects::id(q.part).value(), q.ticks);
+        return out;
+    }
     if (!data) return {};
     const auto type = static_cast<std::size_t>(village);
     if (type >= std::size(contracts::villager_types)) return {};
@@ -480,7 +495,7 @@ void quote_level(RuleContext& ctx, Entity& actor) {
             pool[available++] = &q;
     };
     for (const auto& q : candidates) {
-        if (adjusted && (q.job == Job::armorer ||
+        if (adjusted && (q.job == Job::armorer || q.style == Style::stew ||
             (q.job == Job::librarian && q.tier == 4 && q.style == Style::book))) continue;
         accept(q);
     }
