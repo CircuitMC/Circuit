@@ -1707,9 +1707,9 @@ void World::advance() {
     start_column_ = chunk_of(home);
     shared_home_ = engine_->globals().world_spawn;
     scheduled_radius_.reset();
-    if (config_.command_blocks)
-        for (const auto& setting : engine_->block_effects().rules)
-            if (setting.name == "spawnChunkRadius") scheduled_radius_ = setting.value;
+    // From command blocks, and from functions with or without those.
+    for (const auto& setting : engine_->block_effects().rules)
+        if (setting.name == "spawnChunkRadius") scheduled_radius_ = setting.value;
     typed_ = true;
     if (directory_) {
         const auto& columns = engine_->persistence().columns;
