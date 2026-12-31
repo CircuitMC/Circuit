@@ -35,13 +35,14 @@ bool sinks(EntityKind kind) noexcept {
 }
 
 // How deep a creature goes down at once. One that has a victim risks more, by
-// its health and the difficulty (nav_drops, husks of nine healths).
+// its health and the difficulty (nav_drops, husks of nine healths). None of 16
+// that could have fallen fifteen did (probe creatures/ways).
 int longest_drop(RuleContext& ctx, const Entity& e) {
     if (!e.undead_family() || !e.undead().activity.hunting()) return 3;
     const auto health = e.undead().health;
     const auto spare = static_cast<int>(health - contracts::skeleton_max_health(skeleton_species(e.kind)) * .33f) -
                        (3 - std::clamp<int>(ctx.difficulty(), 1, 3)) * 4;
-    return std::min(15, 3 + std::max(0, spare));
+    return std::min(14, 3 + std::max(0, spare));
 }
 
 AnimalMotionEffects thrust(RuleContext& ctx, const Entity& e, GroundWalker profile, float yaw, Vec3& speed, bool wet = false) {

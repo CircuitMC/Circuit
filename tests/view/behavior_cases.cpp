@@ -303,11 +303,7 @@ void compare(const char* version, std::string_view topic) {
         const bool same = trip.answer == t.answer[newer];
         if (table) std::cout << std::format("{} {} {} {} {} is {}{}\n", same ? "SAME" : "DIFF", version, t.stage,
                                             t.body + (t.flag.empty() ? "" : "@" + t.flag), t.answer[newer], trip.answer, trip.note) << std::flush;
-        // The original recordings keep their open marks. Only the rabbit
-        // still hops across the carpet gap against the recorded answer.
-        const bool closed = t.stage.starts_with("shapes/gap_1_carpet/") && t.body != "rabbit";
-        const bool open = t.open[newer] && !closed;
-        if (!accepted(trip.answer, t.answer[newer], open) && ++count <= 20)
+        if (!accepted(trip.answer, t.answer[newer], t.open[newer]) && ++count <= 20)
             wrong += std::format("\n{} {} {}: recorded {}, here {}{}{}", version, t.stage, t.body, t.answer[newer], trip.answer,
                                  trip.note, same ? "; not open any more" : "");
     }

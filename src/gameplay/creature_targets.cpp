@@ -84,6 +84,14 @@ bool wanted(const Entity& hunter, const Entity& other) {
            (hunter.kind == drowned && other.kind == axolotl);
 }
 
+// What it finds without seeing it. Husks that stood behind glass went for the
+// villager as soon as the glass was gone, though it was nine to thirteen
+// blocks below by then (nav_drops); others walked up to closed doors (nav_doors).
+bool notices(const Entity& hunter, const Entity& other) {
+    using enum EntityKind;
+    return (hunter.kind == zombie || hunter.kind == husk) && (other.kind == villager || other.kind == wandering_trader);
+}
+
 double square(Vec3 a, Vec3 b) {
     const double x = a.x - b.x, y = a.y - b.y, z = a.z - b.z;
     return x * x + y * y + z * z;
@@ -197,11 +205,11 @@ std::optional<Vec3> hunt(RuleContext& ctx, Entity& source, const HostileProfile&
                 const auto d = square(other->position, feet), best = square(prey->position, feet);
                 if (d > best || (d == best && other->id > prey->id)) continue;
             }
-            if (visible(*other)) prey = other;
+            if (notices(source, *other) || visible(*other)) prey = other;
         }
         if (!prey) return {};
         a.victim = prey->uuid;
-        seen = true;
+        seen = visible(*prey);
     }
     const auto goal = prey->position;
     if (!seen) {
