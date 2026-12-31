@@ -3,6 +3,7 @@
 #include "../support/density_pack.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/physics.hpp>
+#include <circuit/gameplay/rules.hpp>
 #include <algorithm>
 #include <map>
 
@@ -19,6 +20,30 @@ std::string distance(gameplay::BlockState block) {
     for (const auto& [key, value] : registry::properties(gameplay::physics::registry_state_of(block).value()))
         if (key == "distance") return value;
     return {};
+}
+
+CIRCUIT_TEST("features and placements replace the same pale garden and spring blocks") {
+    // collision/replaceable-*.txt gives one answer for every state of a block.
+    for (const std::string_view release : {"1.21.4", "1.21.8"}) {
+        server::features::Materials materials;
+        const auto check = [&](std::string_view block, bool replaceable) {
+            const auto slot = materials.add(release, block);
+            require(materials[slot].replaceable == replaceable &&
+                    gameplay::block_replaceable(materials[slot].block) == replaceable, block);
+        };
+        check("minecraft:resin_clump", true);
+        check("minecraft:pale_hanging_moss", false);
+        check("minecraft:pale_moss_carpet", false);
+        if (release == "1.21.8") {
+            check("minecraft:short_dry_grass", true);
+            check("minecraft:tall_dry_grass", true);
+            check("minecraft:leaf_litter", true);
+            check("minecraft:bush", true);
+            check("minecraft:firefly_bush", false);
+            check("minecraft:wildflowers", false);
+            check("minecraft:cactus_flower", false);
+        }
+    }
 }
 
 CIRCUIT_TEST("live growth rejects nested features that require a terrain profile") {

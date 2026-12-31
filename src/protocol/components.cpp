@@ -637,6 +637,7 @@ std::string_view variant_registry(std::string_view component) {
     if (component == "wolf/sound_variant") return "wolf_sound_variant";
     if (component == "pig/variant") return "pig_variant";
     if (component == "cow/variant") return "cow_variant";
+    if (component == "chicken/variant") return "chicken_variant";
     if (component == "frog/variant") return "frog_variant";
     if (component == "cat/variant") return "cat_variant";
     return {};
@@ -1114,6 +1115,9 @@ std::expected<nbt::Tag, std::string> ComponentCodec::to_save(std::uint16_t type,
     }
     case Named::registry_variant: {
         const auto registry = variant_registry(type_name(type));
+        // Chicken variants carry a flag before the registry id (the cold
+        // chicken in components/java-1.21.8.tsv). Only that form is recorded.
+        if (registry == "chicken_variant" && r.boolean() != true) return failed("expected chicken variant registry id");
         const auto id = r.varint();
         const auto entry = id && *id >= 0 && ctx.name_of ? ctx.name_of(registry, static_cast<std::uint32_t>(*id)) : std::nullopt;
         if (!entry) return failed(std::format("unknown entry of {}", registry));
@@ -1407,8 +1411,10 @@ std::expected<Bytes, std::string> ComponentCodec::from_save(std::uint16_t type, 
         return canonical_value(type, w.bytes(), ctx);
     }
     case Named::registry_variant: {
-        const auto entry = holder_id(value, variant_registry(type_name(type)), ctx);
+        const auto registry = variant_registry(type_name(type));
+        const auto entry = holder_id(value, registry, ctx);
         if (!entry) return bad();
+        if (registry == "chicken_variant") w.boolean(true);
         w.varint(*entry - 1);
         return canonical_value(type, w.bytes(), ctx);
     }

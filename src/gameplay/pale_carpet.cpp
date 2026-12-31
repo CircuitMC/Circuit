@@ -21,7 +21,7 @@ bool has(BlockState s, Direction d) { return value_of(s, key_of(d)) != "none"; }
 void carpet_shape_update(RuleContext& ctx, BlockPos pos, BlockState s) {
     const bool bottom = value_of(s, "bottom") == "true";
     const auto below = at(ctx, pos.relative(Direction::down));
-    if (bottom ? below.is_air() : !carpet(below, true)) return destroy_block(ctx, pos);
+    if (bottom ? below.is_air() : !carpet(below, true)) return lose_support(ctx, pos);
     const auto above = at(ctx, pos.relative(Direction::up));
     auto next = s;
     bool any = false;
@@ -30,7 +30,7 @@ void carpet_shape_update(RuleContext& ctx, BlockPos pos, BlockState s) {
         any |= wall;
         next = with(next, key_of(d), !wall ? "none" : bottom && carpet(above, false) && has(above, d) ? "tall" : "low");
     }
-    if (!bottom && !any) destroy_block(ctx, pos);
+    if (!bottom && !any) lose_support(ctx, pos);
     else if (next != s) set_block_quiet(ctx, pos, next);
 }
 

@@ -233,6 +233,22 @@ CIRCUIT_TEST("an item's exceptional damage survives naming and enchanting withou
 }
 
 
+CIRCUIT_TEST("farm variant item arguments preserve the three recorded registry entries") {
+    const Arguments a(772);
+    constexpr auto text = R"(stone[pig/variant="minecraft:cold",cow/variant="minecraft:cold",chicken/variant="minecraft:cold"])";
+    const auto stack = a.parse(text);
+    const auto fields = a.fields(stack);
+    for (auto key : {"minecraft:pig/variant", "minecraft:cow/variant", "minecraft:chicken/variant"})
+        require(field(fields, key) == Tag::string("minecraft:cold"), key);
+    // Last three entries of the stone stack in components/java-1.21.8.tsv.
+    Writer out;
+    a.codec.write(out, {}, stack.components);
+    const auto expected = Writer{}.varint(3).varint(0).u8(0x54).u8(0).u8(0x55).u8(0).u8(0x56).u8(1).u8(0).take();
+    require(out.take() == expected, "the chicken registry id has a leading flag");
+    a.reject(R"(stone[chicken/variant="minecraft:missing"])");
+    Arguments(769).reject(text);
+}
+
 CIRCUIT_TEST("item block state keeps exact strings and resolves the light and hive defaults by release") {
     for (int version : {769, 772}) {
         const Arguments a(version);

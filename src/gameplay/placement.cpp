@@ -4,6 +4,7 @@
 #include "campfire_use.hpp"
 #include "sign_use.hpp"
 #include "pottery.hpp"
+#include "pale_heart.hpp"
 #include "bell.hpp"
 // Blocks that items place, as the server's placement used them since M4,
 // oriented by the player and the clicked face.
@@ -543,7 +544,7 @@ std::optional<BlockState> placed_building(RuleContext& ctx, std::uint32_t block,
                                                                           : std::format("{}_{}", name_of(c.face), side)}});
     }
     if (heart_block(s))
-        return with(s,{{"axis",std::string(axis_of(c.face))},{"natural","false"}});
+        return hearts::placement(ctx, target, with(s, {{"axis", std::string(axis_of(c.face))}, {"natural", "false"}}));
     if (registry::game_name(block) == "resin_clump") return catalysts::mount(ctx,target,s,c);
     if (catalysts::vein(s)) return catalysts::mount(ctx, target, s, c);
     if (vibration::shrieker(s)) return with(s, {{"waterlogged", water}});

@@ -232,7 +232,7 @@ void support(RuleContext& ctx, BlockPos pos, BlockState s) {
     }
     if (!left) {
         ctx.record(TraceKind::level_event, pos, 2001, s.raw()); // clicking_pops
-        drop_items(ctx,pos,s,{},false);
+        growth::drop_unsupported(ctx,pos,s);
         next = waterlogged(s) ? blocks::water_source() : blocks::air();
     }
     if (next != s) set_block(ctx,pos,next);
@@ -253,6 +253,10 @@ void struck(RuleContext& ctx, const Entity& e) {
 int signal(RuleContext& ctx, BlockPos p) {
     const auto* box = ctx.peek_block_entity(p);
     return box && box->heart ? box->heart->power : 0;
+}
+
+BlockState placement(RuleContext& ctx, BlockPos p, BlockState s) {
+    return refresh(ctx,p,s,false);
 }
 
 void shape(RuleContext& ctx, BlockPos p, BlockState s) {
