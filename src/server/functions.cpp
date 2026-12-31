@@ -2057,7 +2057,8 @@ container(const runtime::Engine& engine, DimensionId dimension, BlockPos pos, bo
     const auto size = gameplay::container_size(state->type());
     if (!size) return std::unexpected(Error{destination ? "commands.item.target.not_a_container" :
                                                        "commands.item.source.not_a_container", {}, {}, false, pos});
-    if (destination && !state->is(gameplay::BlockType::chest) && !state->is(gameplay::BlockType::barrel))
+    if (destination && !state->is(gameplay::BlockType::chest) && !state->is(gameplay::BlockType::barrel) &&
+        !state->is(gameplay::BlockType::brewing_stand))
         return std::unexpected(Error{});
     auto entry = engine.block_entity(dimension, pos);
     if (!entry || !*entry || (*entry)->kind != state->type() || (*entry)->slots.size() != size)

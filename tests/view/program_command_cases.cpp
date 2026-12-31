@@ -406,4 +406,32 @@ CIRCUIT_TEST("program commands preserve setblock hive occupants and never captur
         m.kept("placed hive occupants");
     }
 }
+
+CIRCUIT_TEST("program commands replace brewing stand slots and update the bottle display") {
+    Pack pack;
+    pack.add("brew", "item replace block 9 65 8 container.0 with glass_bottle\n"
+                     "item replace block 9 65 8 container.3 with sugar\n"
+                     "execute store result score value out run data get block 9 65 8 Items");
+    const BlockPos stand{9, 65, 8};
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        m.step({m.run("setblock 9 65 8 brewing_stand")});
+        require(result(m.step({m.run("function p:brew")})) == 2, "both physical slots are readable");
+        const auto check = [&](bool bottle) {
+            const auto box = m.strict->block_entity(DimensionId::overworld, stand);
+            require(box && *box && (**box).slots.size() == 5 && (**box).slots[0].empty() != bottle &&
+                    !(**box).slots[3].empty(), "the ingredient is independent of the bottle");
+            require(m.strict->block(DimensionId::overworld, stand).value() == blocks::brewing_stand(bottle ? 1 : 0),
+                    "the stand shows the occupied slot");
+        };
+        check(true);
+        m.kept("brewing stand with bottle and ingredient");
+        require(impulse(m, "item replace block 9 65 8 container.0 with air").success, "empty the first slot");
+        check(false);
+        m.step({place(cell, blocks::air())});
+        require(!impulse(m, "item replace block 9 65 8 container.5 with sugar").success, "no sixth slot");
+        check(false);
+    }
+}
 } // namespace
