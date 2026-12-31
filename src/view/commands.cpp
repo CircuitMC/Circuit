@@ -824,8 +824,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                     return result;
                 };
             }
-            source.read_block = [&](const gameplay::BlockEntity& box, BlockPos pos, std::string_view key) -> Field {
-                auto root = block_data_source(box, pos, tables_, wire_);
+            source.read_block = [&](const gameplay::BlockEntity& box, gameplay::BlockState state, BlockPos pos, std::string_view key) -> Field {
+                auto root = block_data_source(box, state, pos, tables_, wire_);
                 const bool chest_field = (gameplay::is_container(box.kind) || box.pot_sherds) &&
                     (key == "LootTable" || key == "LootTableSeed" || (box.loot && key == "Items"));
                 if (!root || (!key.empty() && !root->find(key) && !box.program && key != "components" && !chest_field)) return {};
@@ -920,7 +920,10 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                                 if (auto name = data_entity_name(*body, tables_)) labels.names.front() = std::move(*name);
                             }
                         }
-                        labels.names.push_back(stack_label(item->stack, bundle_.protocol == 772, tables_, &wire_));
+                        // Each target of a modifier has its own result, so
+                        // the answer for several names none.
+                        if (item->targets.size() == 1 || !request.modified)
+                            labels.names.push_back(stack_label(item->stack, bundle_.protocol == 772, tables_, &wire_));
                     }
                 } else if (source.spoken && request.mode != Mode::silent && !request.command.actors.empty()) {
                     std::vector<server::EntityTarget> chosen;
@@ -952,7 +955,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         // call line by line, like that of a command block.
         if (!result && item_error.planning && !item_error.failure && item_error.key.empty() && source.allow_operations &&
             source.spoken && !suspended_ && (splits_call(functions, args) ||
-                (root == "place" && args.size() >= 2 && args[1] != "template" && source.permission >= 2))) {
+                (item_error.live && source.permission >= 2))) {
             StoredPlacement body;
             body.from = body.to = block_of(sender.position);
             body.return_only = true;
@@ -1101,7 +1104,13 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         sound_seed_ += result->sounds;
         publish_messages(result->notifications, out);
         if (reward || setting_reply) return;
-        for (const auto& line : result->feedback) out.send(sender.id, wire_.system_chat(line));
+        for (const auto& line : result->feedback) {
+            // The new stack can announce an advancement before its receipt.
+            const auto* key = line.find("translate");
+            if (key && key->type() == protocol::nbt::TagType::string && key->text().starts_with("commands.item.entity.set.success."))
+                late_lines_.push_back({sender.id, wire_.system_chat(line)});
+            else out.send(sender.id, wire_.system_chat(line));
+        }
         if (result->show_world_spawn && result->world_spawn && result->statements.empty()) {
             const auto& home = *result->world_spawn;
             const auto p = home.position;

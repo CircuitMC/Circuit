@@ -27,6 +27,9 @@ using Values = std::vector<Tag>;
 // Parse one path up to the first space outside a quoted key or filter.
 // On success the last step gives the number of bytes consumed.
 [[nodiscard]] std::optional<Path> parse(std::string_view text);
+// Whether a value has everything the pattern names. The items of a list are
+// found in any order, and only an empty list has nothing.
+[[nodiscard]] bool matches(const Tag& value, const Tag& pattern);
 [[nodiscard]] bool array(const Tag& value);
 [[nodiscard]] bool selected(const Step&, const Tag&, std::size_t index, std::size_t length);
 

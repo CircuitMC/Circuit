@@ -35,7 +35,7 @@ void Sessions::data_storage(Player& sender, std::string_view text, std::span<con
             if (!box) return unavailable();
             if (!*box) return fail("commands.data.block.invalid");
             if ((*box)->kind != state->type()) return unavailable();
-            auto root = block_data_source(**box, *pos, tables_, wire_);
+            auto root = block_data_source(**box, *state, *pos, tables_, wire_);
             if (!root) return unavailable();
             server::apply_container_variant(*root, *state);
             return std::move(*root);

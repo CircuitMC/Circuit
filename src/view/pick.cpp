@@ -108,7 +108,7 @@ ItemStack Sessions::block_pick(const Player& p, BlockPos at, bool data, const ru
             const bool single = be->jukebox_ticks || name == "lectern" || be->treasure;
             if (!single && !be->loot && game && game->with_container) take(game->with_container(be->components, be->slots));
             else take(be->components);
-            if (auto root = block_data_source(*be, at, tables_, wire_); root && root->type() == TagType::compound) {
+            if (auto root = block_data_source(*be, *block, at, tables_, wire_); root && root->type() == TagType::compound) {
                 auto rest = Tag::compound();
                 static constexpr std::string_view moved[]{"x", "y", "z", "components", "CustomName", "bees", "patterns",
                                                           "sherds", "profile"};

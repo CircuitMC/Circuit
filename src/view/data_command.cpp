@@ -790,9 +790,20 @@ std::optional<Tag> player_data_source(const gameplay::PlayerInventory& player, s
     return root;
 }
 
-std::optional<Tag> block_data_source(const gameplay::BlockEntity& box, contracts::BlockPos pos,
+std::optional<Tag> block_data_source(const gameplay::BlockEntity& box, gameplay::BlockState state, contracts::BlockPos pos,
     const protocol::ContentTables& tables, const server::Wire& wire) {
-    return inventory(box, pos, wire, tables);
+    if (auto root = inventory(box, pos, wire, tables)) return root;
+    // The rest shows what the save would hold.
+    const bool modern = wire.protocol() == 772;
+    const auto bundle = contracts::BundleRegistry::select_for_replay(modern ? "java-1.21.8" : "java-1.21.4", portal_rules);
+    if (!bundle) return {};
+    auto saved = server::anvil::write_block_data(**bundle, wire.component_context(), state, box);
+    if (!saved) return {};
+    saved->set("x", Tag::int_(pos.x));
+    saved->set("y", Tag::int_(pos.y));
+    saved->set("z", Tag::int_(pos.z));
+    if (modern && !saved->find("components")) saved->set("components", Tag::compound());
+    return server::storage_order(*saved, false);
 }
 
 std::optional<Tag> entity_data_source(const gameplay::Entity& entity, std::string_view key,
@@ -937,7 +948,7 @@ protocol::nbt::Tag block_data_query(std::span<const std::string_view> args, cons
     if (!box) return unsupported(false);
     if (!*box) return error("commands.data.block.invalid");
     if ((*box)->kind != state->type()) return unsupported(false);
-    auto root = inventory(**box, *pos, wire, tables);
+    auto root = block_data_source(**box, *state, *pos, tables, wire);
     if (root) server::apply_container_variant(*root, *state);
     if (!root) return unsupported(false);
     const auto path = args.size() > 6 ? args[6] : std::string_view{};

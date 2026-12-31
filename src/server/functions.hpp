@@ -32,6 +32,7 @@ namespace circuit::server {
 
 namespace storage_syntax { struct Instruction; }
 struct ItemMatcher;
+struct OperationLine;
 class Wire;
 struct ItemSlots;
 
@@ -110,8 +111,20 @@ struct CommandSource {
         bool pending{};
         // The text is a command, but nothing of it could be planned.
         bool planning{};
+        // Only the running world can do it: see CommandSource::live.
+        bool live{};
     };
     ItemError* item_error{};
+    // Does a placement of the world's generator or a block with contents at
+    // once and answers. A session has none and leaves its line to the world.
+    struct LiveAnswer {
+        bool success{};
+        protocol::nbt::Tag reply{};
+    };
+    std::function<LiveAnswer(const OperationLine&, contracts::DimensionId, contracts::BlockPos)> live{};
+    // Replaces what a block holds, from its form in the save. False when this
+    // server cannot keep it.
+    std::function<bool(contracts::DimensionId, contracts::BlockPos, const protocol::nbt::Tag&)> write_contents{};
     const protocol::ComponentContext* components{};
     // A synchronous projection of command storage, including admitted
     // writes from this session. Missing keys yield an empty compound.
@@ -122,7 +135,7 @@ struct CommandSource {
     using DataField = std::optional<protocol::nbt::Tag>;
     std::function<DataField(contracts::PlayerKey, std::string_view)> read_player{};
     std::function<DataField(const gameplay::Entity&, std::string_view)> read_entity{};
-    std::function<DataField(const gameplay::BlockEntity&, contracts::BlockPos, std::string_view)> read_block{};
+    std::function<DataField(const gameplay::BlockEntity&, gameplay::BlockState, contracts::BlockPos, std::string_view)> read_block{};
     // A direct score command followed by stored results needs a separate
     // reply boundary before the silent marker for the final assignment.
     std::size_t score_reply_slots{2};
@@ -263,6 +276,7 @@ struct CommandReport {
         FunctionReply function{};
         contracts::DimensionId dimension{};
         std::string typed{}; // an operation's identifier as it was written
+        bool modified{}; // an item modifier: each target has its own result
         std::optional<EntityTarget> speaker{}; // who `random roll` names; else the source
     };
     std::vector<Placement> placements;

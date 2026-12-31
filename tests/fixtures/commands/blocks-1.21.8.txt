@@ -512,10 +512,10 @@
 = -
 < {color:"red",extra:[{translate:"command.unknown.argument"}],text:""}
 < {color:"red",extra:[{click_event:{action:"suggest_command",command:"/execute store result score r zR store success score s zS run fill 0 -60 0 1 -60 1 stone keep x"},color:"gray",extra:[{"":"..."},{"":"tone keep "},{color:"red",text:"x",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-- setblock 5 -60 5 chest{Items:[{Slot:0b,id:"stone",count:3}]}
+> setblock 5 -60 5 chest{Items:[{Slot:0b,id:"stone",count:3}]}
 = 1 1
 < {translate:"commands.setblock.success",with:[5,-60,5]}
-- data get block 5 -60 5 Items
+> data get block 5 -60 5 Items
 = 1 1
 < {translate:"commands.data.block.query",with:[{"":5},{"":-60},{"":5},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stone"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 - setblock 5 -60 5 chest{Items:[{Slot:0b,id:"stone",count:3}]}

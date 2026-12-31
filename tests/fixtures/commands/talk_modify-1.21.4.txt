@@ -33,7 +33,7 @@
 # empty slot, set_count
 ~ clear @s
 ~ item replace entity @s weapon.mainhand with stick 2
-- item modify entity @s hotbar.4 t:five
+> item modify entity @s hotbar.4 t:five
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.air"}],text:""}]}]}
 > data get entity @s Inventory
@@ -42,7 +42,7 @@
 # empty slot, set_item
 ~ clear @s
 ~ item replace entity @s weapon.mainhand with stick 2
-- item modify entity @s hotbar.4 t:item
+> item modify entity @s hotbar.4 t:item
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.air"}],text:""}]}]}
 > data get entity @s Inventory
@@ -51,7 +51,7 @@
 # empty slot, copy data
 ~ clear @s
 ~ item replace entity @s weapon.mainhand with stick 2
-- execute as alice at @s run item modify entity @s hotbar.4 t:who
+> execute as alice at @s run item modify entity @s hotbar.4 t:who
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.air"}],text:""}]}]}
 > data get entity @s Inventory
@@ -96,7 +96,7 @@
 # unknown modifier
 ~ clear @s
 ~ item replace entity @s weapon.mainhand with stick 2
-- item modify entity @s weapon.mainhand t:nope
+> item modify entity @s weapon.mainhand t:nope
 = -
 < {color:"red",extra:[{translate:"argument.resource_or_id.failed_to_parse",with:["Failed to get element ResourceKey[minecraft:item_modifier / t:nope]"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run item modify entity @s weapon.mainhand t:nope"},color:"gray",extra:[{"":"..."},{"":"and t:nope"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
@@ -115,16 +115,16 @@
 # inline list
 ~ clear @s
 ~ item replace entity @s weapon.mainhand with stick 2
-- item modify entity @s weapon.mainhand [{function:"set_count",count:3},{function:"set_lore",lore:["x"],mode:"append"}]
+> item modify entity @s weapon.mainhand [{function:"set_count",count:3},{function:"set_lore",lore:["x"],mode:"append"}]
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{components:{"minecraft:lore":["\"x\""]},count:3,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
-- data get entity @s Inventory
+> data get entity @s Inventory
 = 1 1
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"components"},{"":": "},{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"'"},{color:"green",text:"\"x\""},{"":"'"},{"":"]"},{"":"}"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stick"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 # inline broken
 ~ clear @s
 ~ item replace entity @s weapon.mainhand with stick 2
-- item modify entity @s weapon.mainhand {function:"nope"}
+> item modify entity @s weapon.mainhand {function:"nope"}
 = -
 < {color:"red",extra:[{translate:"argument.resource_or_id.failed_to_parse",with:["Failed to parse either. First: Unknown registry key in ResourceKey[minecraft:root / minecraft:loot_function_type]: minecraft:nope; Second: Not a list: {function:\"nope\"}"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run item modify entity @s weapon.mainhand {function:\"nope\"}"},color:"gray",extra:[{"":"..."},{"":"on:\"nope\"}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
@@ -134,7 +134,7 @@
 # inline syntax
 ~ clear @s
 ~ item replace entity @s weapon.mainhand with stick 2
-- item modify entity @s weapon.mainhand {function:
+> item modify entity @s weapon.mainhand {function:
 = -
 < {color:"red",extra:[{translate:"argument.nbt.expected.value"}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run item modify entity @s weapon.mainhand {function:"},color:"gray",extra:[{"":"..."},{"":"{function:"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
@@ -144,7 +144,7 @@
 # slot unknown
 ~ clear @s
 ~ item replace entity @s weapon.mainhand with stick 2
-- item modify entity @s nope t:five
+> item modify entity @s nope t:five
 = -
 < {color:"red",extra:[{translate:"slot.unknown",with:["nope"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run item modify entity @s nope t:five"},color:"gray",extra:[{"":"..."},{"":"ty @s nope"},{color:"red",text:" t:five",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
@@ -154,7 +154,7 @@
 # slot range
 ~ clear @s
 ~ item replace entity @s weapon.mainhand with stick 2
-- item modify entity @s hotbar.* t:five
+> item modify entity @s hotbar.* t:five
 = -
 < {color:"red",extra:[{translate:"slot.only_single_allowed",with:["hotbar.*"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run item modify entity @s hotbar.* t:five"},color:"gray",extra:[{"":"..."},{"":"s hotbar.*"},{color:"red",text:" t:five",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
@@ -182,30 +182,30 @@
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"2"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stick"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 # slot weapon.offhand
 ~ clear @s
-- item replace entity @s weapon.offhand with stick
+> item replace entity @s weapon.offhand with stick
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
-- item modify entity @s weapon.offhand {function:"set_item",item:"minecraft:diamond"}
+> item modify entity @s weapon.offhand {function:"set_item",item:"minecraft:diamond"}
 = 1 1
 < {translate:"chat.type.advancement.task",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"green",translate:"chat.square_brackets",with:[{hoverEvent:{action:"show_text",contents:{color:"green",extra:[{"":"\n"},{translate:"advancements.story.mine_diamond.description"}],translate:"advancements.story.mine_diamond.title"}},translate:"advancements.story.mine_diamond.title"}]}]}
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:diamond"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
-- data get entity @s Inventory
+> data get entity @s Inventory
 = 1 1
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"-106"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 # slot armor.head
 ~ clear @s
-- item replace entity @s armor.head with stick
+> item replace entity @s armor.head with stick
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
-- item modify entity @s armor.head {function:"set_item",item:"minecraft:diamond"}
+> item modify entity @s armor.head {function:"set_item",item:"minecraft:diamond"}
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:diamond"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
-- data get entity @s Inventory
+> data get entity @s Inventory
 = 1 1
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"103"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 # slot armor.body
 ~ clear @s
-- item replace entity @s armor.body with stick
+> item replace entity @s armor.body with stick
 = 0 0
 < {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]},{"":105}]}],text:""}
 - item modify entity @s armor.body {function:"set_item",item:"minecraft:diamond"}
@@ -216,10 +216,10 @@
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:["[]"],text:""}]}
 # slot enderchest.3
 ~ clear @s
-- item replace entity @s enderchest.3 with stick
+> item replace entity @s enderchest.3 with stick
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
-- item modify entity @s enderchest.3 {function:"set_item",item:"minecraft:diamond"}
+> item modify entity @s enderchest.3 {function:"set_item",item:"minecraft:diamond"}
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:diamond"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
 > data get entity @s Inventory
@@ -227,21 +227,21 @@
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:["[]"],text:""}]}
 # slot inventory.3
 ~ clear @s
-- item replace entity @s inventory.3 with stick
+> item replace entity @s inventory.3 with stick
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
-- item modify entity @s inventory.3 {function:"set_item",item:"minecraft:diamond"}
+> item modify entity @s inventory.3 {function:"set_item",item:"minecraft:diamond"}
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:diamond"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
-- data get entity @s Inventory
+> data get entity @s Inventory
 = 1 1
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"12"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 # slot container.40
 ~ clear @s
-- item replace entity @s container.40 with stick
+> item replace entity @s container.40 with stick
 = 0 0
 < {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]},{"":40}]}],text:""}
-- item modify entity @s container.40 {function:"set_item",item:"minecraft:diamond"}
+> item modify entity @s container.40 {function:"set_item",item:"minecraft:diamond"}
 = 0 0
 < {color:"red",extra:[{translate:"commands.item.target.no_changes",with:[I;40]}],text:""}
 > data get entity @s Inventory
@@ -249,10 +249,10 @@
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:["[]"],text:""}]}
 # slot container.41
 ~ clear @s
-- item replace entity @s container.41 with stick
+> item replace entity @s container.41 with stick
 = 0 0
 < {color:"red",extra:[{translate:"commands.item.target.no_changed.known_item",with:[{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]},{"":41}]}],text:""}
-- item modify entity @s container.41 {function:"set_item",item:"minecraft:diamond"}
+> item modify entity @s container.41 {function:"set_item",item:"minecraft:diamond"}
 = 0 0
 < {color:"red",extra:[{translate:"commands.item.target.no_changes",with:[I;41]}],text:""}
 > data get entity @s Inventory
@@ -282,11 +282,11 @@
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:["[]"],text:""}]}
 # slot player.crafting.4
 ~ clear @s
-- item replace entity @s player.crafting.4 with stick
+> item replace entity @s player.crafting.4 with stick
 = -
 < {color:"red",extra:[{translate:"slot.unknown",with:["player.crafting.4"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run item replace entity @s player.crafting.4 with stick"},color:"gray",extra:[{"":"..."},{"":"crafting.4"},{color:"red",text:" with stick",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-- item modify entity @s player.crafting.4 {function:"set_item",item:"minecraft:diamond"}
+> item modify entity @s player.crafting.4 {function:"set_item",item:"minecraft:diamond"}
 = -
 < {color:"red",extra:[{translate:"slot.unknown",with:["player.crafting.4"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run item modify entity @s player.crafting.4 {function:\"set_item\",item:\"minecraft:diamond\"}"},color:"gray",extra:[{"":"..."},{"":"crafting.4"},{color:"red",text:" {function:\"set_item\",item:\"minecraft:diamond\"}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
@@ -295,55 +295,55 @@
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:["[]"],text:""}]}
 # slot container.0
 ~ clear @s
-- item replace entity @s container.0 with stick
+> item replace entity @s container.0 with stick
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
-- item modify entity @s container.0 {function:"set_item",item:"minecraft:diamond"}
+> item modify entity @s container.0 {function:"set_item",item:"minecraft:diamond"}
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:diamond"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
-- data get entity @s Inventory
+> data get entity @s Inventory
 = 1 1
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 # slot hotbar.0
 ~ clear @s
-- item replace entity @s hotbar.0 with stick
+> item replace entity @s hotbar.0 with stick
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
-- item modify entity @s hotbar.0 {function:"set_item",item:"minecraft:diamond"}
+> item modify entity @s hotbar.0 {function:"set_item",item:"minecraft:diamond"}
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:diamond"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
-- data get entity @s Inventory
+> data get entity @s Inventory
 = 1 1
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 # slot weapon
 ~ clear @s
-- item replace entity @s weapon with stick
+> item replace entity @s weapon with stick
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
-- item modify entity @s weapon {function:"set_item",item:"minecraft:diamond"}
+> item modify entity @s weapon {function:"set_item",item:"minecraft:diamond"}
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:diamond"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
-- data get entity @s Inventory
+> data get entity @s Inventory
 = 1 1
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 # slot contents
 ~ clear @s
-- item replace entity @s contents with stick
+> item replace entity @s contents with stick
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:stick"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
-- item modify entity @s contents {function:"set_item",item:"minecraft:diamond"}
+> item modify entity @s contents {function:"set_item",item:"minecraft:diamond"}
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{color:"white",hoverEvent:{action:"show_item",contents:{count:1,id:"minecraft:diamond"}},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.diamond"}],text:""}]}]}
-- data get entity @s Inventory
+> data get entity @s Inventory
 = 1 1
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:diamond"},{"":"\""},{"":"}"},{"":"]"}],text:""}]}
 # slot saddle
 ~ clear @s
-- item replace entity @s saddle with stick
+> item replace entity @s saddle with stick
 = -
 < {color:"red",extra:[{translate:"slot.unknown",with:["saddle"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run item replace entity @s saddle with stick"},color:"gray",extra:[{"":"..."},{"":" @s saddle"},{color:"red",text:" with stick",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-- item modify entity @s saddle {function:"set_item",item:"minecraft:diamond"}
+> item modify entity @s saddle {function:"set_item",item:"minecraft:diamond"}
 = -
 < {color:"red",extra:[{translate:"slot.unknown",with:["saddle"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run item modify entity @s saddle {function:\"set_item\",item:\"minecraft:diamond\"}"},color:"gray",extra:[{"":"..."},{"":" @s saddle"},{color:"red",text:" {function:\"set_item\",item:\"minecraft:diamond\"}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
@@ -352,11 +352,11 @@
 < {translate:"commands.data.entity.query",with:[{clickEvent:{action:"suggest_command",value:"/tell alice "},hoverEvent:{action:"show_entity",contents:{id:U,name:"alice",type:"minecraft:player"}},insertion:"alice",text:"alice"},{extra:["[]"],text:""}]}
 # slot mob.inventory.0
 ~ clear @s
-- item replace entity @s mob.inventory.0 with stick
+> item replace entity @s mob.inventory.0 with stick
 = -
 < {color:"red",extra:[{translate:"slot.unknown",with:["mob.inventory.0"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run item replace entity @s mob.inventory.0 with stick"},color:"gray",extra:[{"":"..."},{"":"nventory.0"},{color:"red",text:" with stick",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
-- item modify entity @s mob.inventory.0 {function:"set_item",item:"minecraft:diamond"}
+> item modify entity @s mob.inventory.0 {function:"set_item",item:"minecraft:diamond"}
 = -
 < {color:"red",extra:[{translate:"slot.unknown",with:["mob.inventory.0"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run item modify entity @s mob.inventory.0 {function:\"set_item\",item:\"minecraft:diamond\"}"},color:"gray",extra:[{"":"..."},{"":"nventory.0"},{color:"red",text:" {function:\"set_item\",item:\"minecraft:diamond\"}",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
@@ -366,39 +366,39 @@
 # block chest
 ~ setblock 3 -60 3 air
 ~ setblock 3 -60 3 chest{Items:[{Slot:0b,id:"dirt",count:1}]}
-- item modify block 3 -60 3 container.0 t:five
+> item modify block 3 -60 3 container.0 t:five
 = 1 1
 < {translate:"commands.item.block.set.success",with:[{"":3},{"":-60},{"":3},{color:"white",hoverEvent:{action:"show_item",contents:{count:5,id:"minecraft:dirt"}},translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.dirt"}],text:""}]}]}
-- data get block 3 -60 3
+> data get block 3 -60 3
 = 1 1
 < {translate:"commands.data.block.query",with:[{"":3},{"":-60},{"":3},{extra:[{"":"{"},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"Items"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"5"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:dirt"},{"":"\""},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:chest"},{"":"\""},{"":"}"}],text:""}]}
 # block chest empty slot
 ~ setblock 3 -60 3 air
 ~ setblock 3 -60 3 chest{Items:[{Slot:0b,id:"dirt",count:1}]}
-- item modify block 3 -60 3 container.5 t:five
+> item modify block 3 -60 3 container.5 t:five
 = 1 1
 < {translate:"commands.item.block.set.success",with:[{"":3},{"":-60},{"":3},{translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.air"}],text:""}]}]}
-- data get block 3 -60 3
+> data get block 3 -60 3
 = 1 1
 < {translate:"commands.data.block.query",with:[{"":3},{"":-60},{"":3},{extra:[{"":"{"},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"Items"},{"":": "},{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"1"},{"":", "},{color:"aqua",text:"Slot"},{"":": "},{color:"gold",text:"0"},{color:"red",text:"b"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:dirt"},{"":"\""},{"":"}"},{"":"]"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"3"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:chest"},{"":"\""},{"":"}"}],text:""}]}
 # block chest slot 27
 ~ setblock 3 -60 3 air
 ~ setblock 3 -60 3 chest{Items:[{Slot:0b,id:"dirt",count:1}]}
-- item modify block 3 -60 3 container.27 t:five
+> item modify block 3 -60 3 container.27 t:five
 = 0 0
 < {color:"red",extra:[{translate:"commands.item.target.no_such_slot",with:[I;27]}],text:""}
 # block weapon slot
 ~ setblock 3 -60 3 air
 ~ setblock 3 -60 3 chest{Items:[{Slot:0b,id:"dirt",count:1}]}
-- item modify block 3 -60 3 weapon.mainhand t:five
+> item modify block 3 -60 3 weapon.mainhand t:five
 = 0 0
 < {color:"red",extra:[{translate:"commands.item.target.no_such_slot",with:[I;98]}],text:""}
 # block not container
-- item modify block 3 -61 3 container.0 t:five
+> item modify block 3 -61 3 container.0 t:five
 = 0 0
 < {color:"red",extra:[{translate:"commands.item.target.not_a_container",with:[I;3,-61,3]}],text:""}
 # block unloaded
-- item modify block 30000 -61 3 container.0 t:five
+> item modify block 30000 -61 3 container.0 t:five
 = 0 0
 < {color:"red",extra:[{translate:"argument.pos.unloaded"}],text:""}
 # block furnace
@@ -422,7 +422,7 @@
 # this_entity is
 ~ clear @s
 ~ item replace entity @s weapon.mainhand with stick 2
-- execute as @e[tag=st] at @s run item modify entity @s weapon.mainhand t:who
+> execute as @e[tag=st] at @s run item modify entity @s weapon.mainhand t:who
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:"Stand",type:"minecraft:armor_stand"}},insertion:U,text:"Stand"},{translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.air"}],text:""}]}]}
 > data get entity @s Inventory
@@ -431,7 +431,7 @@
 # origin is
 ~ clear @s
 ~ item replace entity @s weapon.mainhand with stick 2
-- execute as @e[tag=st] at @s run item modify entity @s weapon.mainhand t:where
+> execute as @e[tag=st] at @s run item modify entity @s weapon.mainhand t:where
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:"Stand",type:"minecraft:armor_stand"}},insertion:U,text:"Stand"},{translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.air"}],text:""}]}]}
 > data get entity @s Inventory
@@ -541,7 +541,7 @@
 ~ kill @e[tag=holder]
 ~ kill @e[tag=holder]
 ~ summon pig 10 -60 10 {NoAI:1b,Tags:["holder"]}
-- item modify entity @e[tag=holder] container.0 t:item
+> item modify entity @e[tag=holder] container.0 t:item
 = 0 0
 < {color:"red",extra:[{translate:"commands.item.target.no_changes",with:[I;0]}],text:""}
 > execute if items entity @e[tag=holder] container.0 diamond
@@ -554,7 +554,7 @@
 ~ kill @e[tag=holder]
 ~ kill @e[tag=holder]
 ~ summon horse 10 -60 10 {NoAI:1b,Tame:1b,Tags:["holder"]}
-- item modify entity @e[tag=holder] armor.body t:item
+> item modify entity @e[tag=holder] armor.body t:item
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.horse"},type:"minecraft:horse"}},insertion:U,translate:"entity.minecraft.horse"},{translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.air"}],text:""}]}]}
 > execute if items entity @e[tag=holder] armor.body diamond
@@ -567,7 +567,7 @@
 ~ kill @e[tag=holder]
 ~ kill @e[tag=holder]
 ~ summon horse 10 -60 10 {NoAI:1b,Tame:1b,Tags:["holder"]}
-- item modify entity @e[tag=holder] horse.saddle t:item
+> item modify entity @e[tag=holder] horse.saddle t:item
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.horse"},type:"minecraft:horse"}},insertion:U,translate:"entity.minecraft.horse"},{translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.air"}],text:""}]}]}
 > execute if items entity @e[tag=holder] horse.saddle diamond
@@ -580,7 +580,7 @@
 ~ kill @e[tag=holder]
 ~ kill @e[tag=holder]
 ~ summon horse 10 -60 10 {NoAI:1b,Tame:1b,Tags:["holder"]}
-- item modify entity @e[tag=holder] saddle t:item
+> item modify entity @e[tag=holder] saddle t:item
 = -
 < {color:"red",extra:[{translate:"slot.unknown",with:["saddle"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run item modify entity @e[tag=holder] saddle t:item"},color:"gray",extra:[{"":"..."},{"":"er] saddle"},{color:"red",text:" t:item",underlined:1b},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
@@ -596,7 +596,7 @@
 ~ kill @e[tag=holder]
 ~ kill @e[tag=holder]
 ~ summon horse 10 -60 10 {NoAI:1b,Tame:1b,Tags:["holder"]}
-- item modify entity @e[tag=holder] horse.0 t:item
+> item modify entity @e[tag=holder] horse.0 t:item
 = 0 0
 < {color:"red",extra:[{translate:"commands.item.target.no_changes",with:[I;500]}],text:""}
 > execute if items entity @e[tag=holder] horse.0 diamond
@@ -687,7 +687,7 @@
 ~ kill @e[tag=holder]
 ~ kill @e[tag=holder]
 ~ summon allay 10 -60 10 {NoAI:1b,Inventory:[{id:"bread",count:2}],Tags:["holder"]}
-- item modify entity @e[tag=holder] weapon.mainhand t:item
+> item modify entity @e[tag=holder] weapon.mainhand t:item
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.allay"},type:"minecraft:allay"}},insertion:U,translate:"entity.minecraft.allay"},{translate:"chat.square_brackets",with:[{extra:[{translate:"block.minecraft.air"}],text:""}]}]}
 > execute if items entity @e[tag=holder] weapon.mainhand diamond
@@ -700,25 +700,25 @@
 ~ summon husk 5 -60 9 {NoAI:1b,Tags:["m"]}
 ~ summon husk 7 -60 9 {NoAI:1b,Tags:["m"]}
 ~ item replace entity @e[tag=m] weapon.mainhand with stick 2
-- item modify entity @e[tag=m] weapon.mainhand t:five
+> item modify entity @e[tag=m] weapon.mainhand t:five
 = 1 2
 < {translate:"commands.item.entity.set.success.multiple",with:[I;2]}
 > data get entity @e[tag=m,limit=1] HandItems
 = 1 2
 < {translate:"commands.data.entity.query",with:[{hoverEvent:{action:"show_entity",contents:{id:U,name:{translate:"entity.minecraft.husk"},type:"minecraft:husk"}},insertion:U,translate:"entity.minecraft.husk"},{extra:[{"":"["},{"":"{"},{color:"aqua",text:"count"},{"":": "},{color:"gold",text:"5"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:stick"},{"":"\""},{"":"}"},{"":", "},{"":"{}"},{"":"]"}],text:""}]}
-- item modify entity @e[tag=m] weapon.offhand t:five
+> item modify entity @e[tag=m] weapon.offhand t:five
 = 1 2
 < {translate:"commands.item.entity.set.success.multiple",with:[I;2]}
-- item modify entity @e[tag=m] weapon.mainhand t:zero
+> item modify entity @e[tag=m] weapon.mainhand t:zero
 = 1 2
 < {translate:"commands.item.entity.set.success.multiple",with:[I;2]}
-- item modify entity @e[tag=m] weapon.mainhand t:five
+> item modify entity @e[tag=m] weapon.mainhand t:five
 = 1 2
 < {translate:"commands.item.entity.set.success.multiple",with:[I;2]}
-- item modify entity @e[tag=m] hotbar.0 t:five
+> item modify entity @e[tag=m] hotbar.0 t:five
 = 0 0
 < {color:"red",extra:[{translate:"commands.item.target.no_changes",with:[I;0]}],text:""}
-- item modify entity @e[tag=m] inventory.0 t:item
+> item modify entity @e[tag=m] inventory.0 t:item
 = 0 0
 < {color:"red",extra:[{translate:"commands.item.target.no_changes",with:[I;9]}],text:""}
 ~ kill @e[tag=m]

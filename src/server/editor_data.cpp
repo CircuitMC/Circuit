@@ -195,7 +195,10 @@ std::expected<Template, std::string> read_template_file(const contracts::Version
     auto root = read_saved_root(bytes);
     if (!root) return std::unexpected(root.error());
     const auto* version = root->find("DataVersion");
-    if (!version || version->type() != TagType::int_ || version->integer() != bundle.data_version)
+    // The recorded lab pack ships its 1.21.4 templates to both releases.
+    // Resolve every state against the destination registry below.
+    if (!version || version->type() != TagType::int_ ||
+        (version->integer() != bundle.data_version && !(bundle.protocol == 772 && version->integer() == 4189)))
         return std::unexpected("template data version does not match this world");
     const auto release = bundle.schema.content_release;
     Template out;
@@ -459,6 +462,7 @@ public:
             place = {home.x + 0.5, home.y + 0.5, home.z + 0.5};
         }
         tag->set("Pos", doubles({place.x, place.y, place.z}));
+        if (id == "minecraft:armor_stand" && !tag->find("Motion")) tag->set("Motion", doubles({0, 0, 0}));
         // The rules give it a new identity. A file need not hold one.
         tag->set("UUID", Tag::int_array({0, 0, 0, 1}));
         if (const auto* angles = tag->find("Rotation"); angles && angles->type() == TagType::list && angles->items().size() == 2) {

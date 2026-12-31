@@ -35,5 +35,5 @@ namespace circuit::view {
 [[nodiscard]] std::optional<protocol::nbt::Tag> player_data_source(const gameplay::PlayerInventory&,
     std::uint8_t held, bool settled, std::string_view key, const protocol::ContentTables&, const server::Wire&);
 [[nodiscard]] std::optional<protocol::nbt::Tag> block_data_source(const gameplay::BlockEntity&,
-    contracts::BlockPos, const protocol::ContentTables&, const server::Wire&);
+    gameplay::BlockState, contracts::BlockPos, const protocol::ContentTables&, const server::Wire&);
 } // namespace circuit::view

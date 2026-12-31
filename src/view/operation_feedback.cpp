@@ -69,7 +69,8 @@ struct Replies {
     Tag operator()(const SetActorItem& op) const {
         if (done())
             return value().integer() == 1 ? say("commands.item.entity.set.success.single", {name(), name(1)})
-                                          : say("commands.item.entity.set.success.multiple", {value(), name(1)});
+                 : labels.names.size() > 1 ? say("commands.item.entity.set.success.multiple", {value(), name(1)})
+                                           : say("commands.item.entity.set.success.multiple", {value()});
         return fault() == OperationFault::unchanged ?
             refuse("commands.item.target.no_changed.known_item", {name(1), Tag::int_(op.slot)}) : common();
     }
