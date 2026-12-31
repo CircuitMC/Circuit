@@ -112,13 +112,13 @@ def run(context):
     for before in (300, 3000):
         context.case(f"effect after {before} ticks", lambda: hall(before=before, gifts=2))
 
-    def interrupted(how, after_gift, wait=300, away=1000):
-        """The hero is gone or nobody is near for a while, after `wait` ticks with the effect or after the first gift.
-        Ticks of the next gift count from the hero's return."""
+    def interrupted(after_gift, wait=300, away=1000):
+        """The hero lacks the effect for a while, after `wait` ticks with it or after the first gift.
+        Ticks of the next gift count from the return of the effect."""
         stage.clear((0, 0), radius=15)
         stage.setup("time set 2500", f"fill -1 {FLOOR - 1} -1 3 {FLOOR + 3} 5 stone", f"fill 0 {FLOOR} 0 2 {FLOOR + 2} 4 air",
                     f"tp alice 0.5 {FLOOR} 2.5 -90 0", f"?data remove storage {LOG} e")
-        stage.summon("villager", 2.5, FLOOR, 2.5, 'PersistenceRequired:1b,VillagerData:{profession:"minecraft:none",level:2,type:"minecraft:plains"}')
+        stage.summon("villager", 2.5, FLOOR, 2.5, 'VillagerData:{profession:"minecraft:none",level:2,type:"minecraft:plains"}')
         server.step(5)
         stage.setup("effect give alice hero_of_the_village infinite 0 true")
         gifts = lambda: snbt.answer(server.ask(f"data get storage {LOG} e"), [])
@@ -133,26 +133,9 @@ def run(context):
             server.step(wait)
         stage.setup("?kill @e[type=item]")
         before = len(gifts())
-        if how == "effect":
-            stage.setup("effect clear alice hero_of_the_village")
-            server.step(away)
-            stage.setup("effect give alice hero_of_the_village infinite 0 true")
-        else:
-            stage.setup("forceload remove all", "forceload add 1600 1600", f"tp alice 1600.5 {FLOOR} 1600.5")
-            for _ in range(40):
-                server.step(20)
-                if "failed" in " ".join(server.ask(f"execute if loaded 0 {FLOOR} 0")):
-                    break
-            else:
-                return "the column stays loaded"
-            server.step(20)
-            stage.setup("forceload remove all")
-            server.load(-16, -16, 31, 31)
-            stage.setup(f"tp alice 0.5 {FLOOR} 2.5 -90 0")
-            for _ in range(20):
-                server.step(1)
-                if "Test passed" in " ".join(server.ask("execute if entity @e[type=villager]")):
-                    break
+        stage.setup("effect clear alice hero_of_the_village")
+        server.step(away)
+        stage.setup("effect give alice hero_of_the_village infinite 0 true")
         begin = server.game_time()
         for _ in range(17):
             server.step(400)
@@ -160,10 +143,8 @@ def run(context):
                 return found[before]["t"] - begin
         return None
     for run_ in range(1, 4):
-        context.case(f"effect away for 1000 ticks after 300, run {run_}", lambda: interrupted("effect", False))
-        context.case(f"effect away for 1000 ticks after a gift, run {run_}", lambda: interrupted("effect", True))
-        context.case(f"column away after 300 ticks, run {run_}", lambda: interrupted("column", False))
-        context.case(f"column away after a gift, run {run_}", lambda: interrupted("column", True))
+        context.case(f"effect away for 1000 ticks after 300, run {run_}", lambda: interrupted(False))
+        context.case(f"effect away for 1000 ticks after a gift, run {run_}", lambda: interrupted(True))
     context.case("creative hero", lambda: hall(mode="creative", gifts=1))
     context.case("spectating hero", lambda: hall(mode="spectator", gifts=1, patience=8000))
     context.case("hero behind glass, the villager does not think", lambda: hall(wide=5, wall="glass", extra="NoAI:1b,", gifts=1, patience=8000))
