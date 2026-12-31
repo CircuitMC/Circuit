@@ -398,7 +398,6 @@ void Config::set(std::string_view key, const std::string& value) {
 
 void Config::apply_survival_defaults() {
     if (!survival_defaults) return;
-    if (world.empty()) throw std::invalid_argument("player-rules=survival requires world-directory or --world");
     if (!entity_namespace) throw std::invalid_argument("player-rules=survival requires a stable entity-namespace UUID");
     if (packs.vanilla_jar.empty()) throw std::invalid_argument("player-rules=survival requires vanilla-server-jar for " + version);
     if (packs.biome_reports.empty()) throw std::invalid_argument("player-rules=survival requires biome-reports for " + version);
