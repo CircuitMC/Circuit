@@ -15,13 +15,15 @@ struct CommandEffect {
     std::optional<std::uint8_t> source;
     std::string_view target;
     contracts::Vec3 position{}, delta{};
+    contracts::DimensionId level{};
     float volume{1}, pitch{1}, minimum{}, speed{};
     std::int32_t count{};
     bool force{};
 };
 
 [[nodiscard]] std::optional<command_feedback::CommandError> parse_effect(
-    CommandEffect&, std::string_view, std::span<const std::string_view>, std::int32_t protocol, float yaw, float pitch);
+    CommandEffect&, std::string_view, std::span<const std::string_view>, std::int32_t protocol, float yaw, float pitch,
+    std::optional<contracts::Vec3> local_origin = {});
 
 // No value means the plan would exceed its message budget.
 [[nodiscard]] std::optional<protocol::nbt::Tag> stage_effect(

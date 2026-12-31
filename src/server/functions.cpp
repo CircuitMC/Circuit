@@ -1522,14 +1522,13 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             return step;
         }
     }
-    if (args.front() == "stopsound") {
+    if (args.front() == "stopsound" || args.front() == "particle") {
         const auto tail = text.substr(args.front().data() - text.data());
         view::CommandEffect effect{};
-        effect.kind = view::CommandEffect::Kind::stop;
         if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
             std::ranges::any_of(step.modifiers, needs_number) ||
             view::parse_effect(effect, tail, args, bundle.protocol, 0, 0) || !valid_execution_target(effect.target, true))
-            return std::unexpected("expected a supported sound command");
+            return std::unexpected("expected a supported effect command");
         step.action = EffectLine{std::string(tail)};
         return step;
     }
@@ -5336,14 +5335,22 @@ struct Plan {
         inventory_work += source.sender.online.size();
         const auto args = command_words(line.text);
         view::CommandEffect effect{};
-        effect.kind = view::CommandEffect::Kind::stop;
-        if (view::parse_effect(effect, line.text, args, source.bundle.protocol, 0, 0))
+        const bool local = std::ranges::any_of(args, [](auto arg) { return arg.starts_with('^'); });
+        const auto anchor = local ? anchor_point(frame) : std::nullopt;
+        if ((args.front() != "stopsound" && frame.uncertain) || (local && (!frame.rotation || !anchor)))
+            return std::unexpected("Missing effect origin.");
+        const auto [yaw, pitch] = frame.rotation.value_or(Angles{});
+        effect.position = origin(frame);
+        effect.level = frame.level;
+        if (view::parse_effect(effect, line.text, args, source.bundle.protocol, yaw, pitch, anchor))
             return std::unexpected("Invalid effect command.");
         const auto players = player_group(frame, effect.target);
         if (!players) return std::unexpected(players.error());
         if (players->empty()) return refuse({"argument.entity.notfound.player"}, frame, top, fork);
         auto reply = view::stage_effect(effect, source.message_wire(), *players, report.notifications);
         if (!reply) return std::unexpected("Effect delivery exceeds the command budget.");
+        if (reply->type() == protocol::nbt::TagType::end)
+            return refuse({"commands.particle.failed"}, frame, top, fork);
         if (top || fork) report.feedback.push_back(std::move(*reply));
         if (top) report.reply = Reply::group;
         return deliver(frame, true, 0);

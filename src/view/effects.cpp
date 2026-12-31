@@ -35,7 +35,9 @@ bool decimal(std::string_view text, T& value) {
 } // namespace
 
 std::optional<CommandError> parse_effect(CommandEffect& e, std::string_view text, Fields args, std::int32_t protocol,
-                                  float yaw, float pitch) {
+                                         float yaw, float pitch, std::optional<Vec3> local_origin) {
+    using Kind = CommandEffect::Kind;
+    e.kind = args[0] == "playsound" ? Kind::play : args[0] == "stopsound" ? Kind::stop : Kind::particle;
     const auto count = args.size();
     const auto at = [&](std::size_t index) -> std::size_t {
         return index >= count ? text.size() : args[index].data() - text.data();
@@ -97,7 +99,10 @@ std::optional<CommandError> parse_effect(CommandEffect& e, std::string_view text
                 return CommandError{translated("argument.pos.mixed"), at(i)};
         return CommandError{translated("argument.pos3d.incomplete"), at(start)};
     };
-    const auto point = command_point(args.subspan(pos), origin, yaw, pitch);
+    const auto base = [&](std::size_t index) {
+        return index < count && args[index].starts_with('^') ? local_origin.value_or(origin) : origin;
+    };
+    const auto point = command_point(args.subspan(pos), base(pos), yaw, pitch);
     if (!point) return location_error(pos);
     e.position = *point;
     if (count == pos + 3) return {};
@@ -124,7 +129,7 @@ std::optional<CommandError> parse_effect(CommandEffect& e, std::string_view text
     } else {
         // Relative delta coordinates still resolve against the command
         // source, even when the destination differs from that source.
-        const auto delta = command_point(args.subspan(5), origin, yaw, pitch, false);
+        const auto delta = command_point(args.subspan(5), base(5), yaw, pitch, false);
         if (!delta || !server::effect_data::delta_valid(*delta)) return location_error(5);
         e.delta = *delta;
         if (auto error = value(8, e.speed)) return error;
@@ -160,6 +165,15 @@ Tag feedback(std::string key, Tag values) {
     return result;
 }
 
+bool sees_particle(const CommandEffect& effect, Vec3 location) {
+    const auto pos = effect.position;
+    const double radius = effect.force ? 512 : 32;
+    const double x = pos.x - (std::floor(location.x) + 0.5);
+    const double y = pos.y - (std::floor(location.y) + 0.5);
+    const double z = pos.z - (std::floor(location.z) + 0.5);
+    return x * x + y * y + z * z < radius * radius;
+}
+
 Tag stop_reply(const CommandEffect& effect, std::int32_t protocol) {
     std::string suffix = effect.source ? "source." : "sourceless.";
     auto values = Tag::list(TagType::string);
@@ -173,6 +187,18 @@ Tag stop_reply(const CommandEffect& effect, std::int32_t protocol) {
 std::optional<Tag> stage_effect(const CommandEffect& effect, const server::Wire& wire,
                                 std::span<const server::CommandPlayer* const> players, runtime::BlockEffects& effects) {
     runtime::BlockMessage message;
+    if (effect.kind == CommandEffect::Kind::particle) {
+        for (const auto* player : players) {
+            if (player->dimension != effect.level) continue;
+            if (!player->positioned) return {};
+            if (sees_particle(effect, player->position)) message.audience.push_back(player->key);
+        }
+        if (message.audience.empty()) return Tag{};
+        message.packet = wire.simple_particle(effect.name, effect.position, effect.delta, effect.speed,
+                                               effect.count, effect.force);
+        if (!effects.send(std::move(message))) return {};
+        return feedback("commands.particle.success", strings({effect.name}));
+    }
     for (const auto* player : players) message.audience.push_back(player->key);
     message.packet = wire.stop_sound(effect.source, effect.name);
     if (!effects.send(std::move(message))) return {};
@@ -189,7 +215,6 @@ void Sessions::effect_command(Player& sender, std::string_view text, Fields args
     };
     CommandEffect effect{};
     using Kind = CommandEffect::Kind;
-    effect.kind = args[0] == "playsound" ? Kind::play : args[0] == "stopsound" ? Kind::stop : Kind::particle;
     effect.position = sender.position;
     if (const auto error = parse_effect(effect, text, args, bundle_.protocol, yaw, pitch)) return fail(*error);
     const auto selected = this->audience(sender, effect.target);
@@ -211,17 +236,11 @@ void Sessions::effect_command(Player& sender, std::string_view text, Fields args
     const auto pos = effect.position;
     if (effect.kind == Kind::particle) {
         bool sent = false;
-        const double radius = effect.force ? 512 : 32;
         const auto frame = out.share(wire_.simple_particle(effect.name, pos, effect.delta, effect.speed,
                                                            effect.count, effect.force));
         for (auto key : selected) {
             const auto& observer = target(key);
-            const auto location = observer.position;
-            if (sender.dimension != observer.dimension) continue;
-            const double x = pos.x - (std::floor(location.x) + 0.5);
-            const double y = pos.y - (std::floor(location.y) + 0.5);
-            const double z = pos.z - (std::floor(location.z) + 0.5);
-            if (x * x + y * y + z * z >= radius * radius) continue;
+            if (sender.dimension != observer.dimension || !sees_particle(effect, observer.position)) continue;
             out.send(observer.id, frame);
             sent = true;
         }

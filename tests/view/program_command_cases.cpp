@@ -86,4 +86,29 @@ CIRCUIT_TEST("program commands stop sounds with the active audience, filters and
                 contains(messages.back().packet, "commands.stopsound.success.source.any"), "command output and filter");
     }
 }
+
+CIRCUIT_TEST("program commands resolve particle coordinates and range from the active frame") {
+    Pack pack;
+    pack.add("spark", "execute positioned 42.5 64.5 8.5 store success score value out run particle flame ~ ~ ~ 0 0 0 0 4 normal @a");
+    pack.add("bad", "particle dust");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        require(m.data.functions.size() == 1, "parameterized particles remain unavailable");
+        const host::Wire wire(m.bundle.protocol);
+        const auto state = m.step({m.run("function p:spark")});
+        const auto& sent = m.strict->block_effects().messages;
+        require(result(state) == 1 && std::ranges::any_of(sent, [&](const auto& msg) {
+            return msg.audience == std::vector{carol} &&
+                   msg.packet == wire.simple_particle("minecraft:flame", {42.5, 64.5, 8.5}, {}, 0, 4, false);
+        }), "Bob is exactly 32 blocks away");
+        require(impulse(m, "particle flame ~ ~1 ~ 0 0 0 0 1 force @p").success == 1, "one selected observer");
+        const auto& first = m.strict->block_effects().messages.front();
+        require(first.audience == std::vector{alice} &&
+                first.packet == wire.simple_particle("minecraft:flame", {8.5, 66.5, 8.5}, {}, 0, 1, true),
+                "one block above the impulse's center");
+        m.step({place(cell, blocks::air())});
+        require(!impulse(m, "particle flame 200 64 0").success, "no normal delivery outside the radius");
+    }
+}
 } // namespace
