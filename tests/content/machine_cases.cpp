@@ -89,4 +89,36 @@ CIRCUIT_TEST("minecarts run as on the official servers with the minecart improve
     run_part("CIRCUIT_VANILLA_JAR_1_21_8", "java-1.21.8", "machines-minecart_improvements", 0, 1, "minecart_improvements");
     run_part("CIRCUIT_VANILLA_JAR_1_21_4", "java-1.21.4", "machines-1.21.4-minecart_improvements", 0, 1, "minecart_improvements");
 }
+
+CIRCUIT_TEST("falling minecarts retain their pitch across a checkpoint without player rules") {
+    // The first falling cart of c_minecart_ground moves horizontally while
+    // gaining downward speed. Save before it can land.
+    const auto cart = evidence::parse_summon("summon minecraft:minecart 0.5 4 0.5 {Motion:[0.6d,0.0d,0.05d]}").value();
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) for (bool persistent : {false, true}) {
+        const auto& bundle = persistent ? **contracts::BundleRegistry::select_for_replay(version, contracts::identity_rules)
+                                        : **contracts::BundleRegistry::select_for_simulation(version);
+        gameplay::WorldDump fresh;
+        fresh.next_entity_id = 1;
+        fresh.entity_namespace = entity::Uuid{1, 2};
+        for (bool improved : {false, true}) {
+            const auto game = std::make_shared<gameplay::GameData>();
+            game->minecart_improvements = improved;
+            runtime::EngineOptions options;
+            options.data = game;
+            const auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 0, options, persistent ? &fresh : nullptr);
+            oracle->advance({{1, contracts::AddTicket{1, {}, 1}}});
+            oracle->advance({{2, cart}});
+            oracle->advance({});
+            const auto state = oracle->dump();
+            const auto& cars = state.overworld().entities;
+            require(cars.size() == 1 && (cars.front().minecart().pitch != 0) == improved, "only the experiment tilts the cart");
+            const auto back = stored_and_read(bundle, 0, state);
+            require(back == state, "checkpoint keeps the tilt and velocity");
+            const auto resumed = restore_engine(bundle, 0, back, options);
+            oracle->advance({});
+            resumed->advance({});
+            require(oracle->dump() == resumed->dump() && oracle->trace() == resumed->trace(), "same next turn after recovery");
+        }
+    }
+}
 } // namespace
