@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/storage/live_writer.hpp>
+#include <iostream>
 #include <utility>
 
 namespace circuit::storage {
@@ -161,7 +162,7 @@ std::optional<LiveWriter::Result> LiveWriter::poll(std::chrono::nanoseconds wait
     // A sync that still runs uses the rotation. Do not make a tick wait for it.
     if (syncing_ && syncing_->second.wait_for(wait) != std::future_status::ready) return {};
     const auto synced = settle_log();
-    auto result = save_.get();
+    auto result = std::exchange(save_, {}).get();
     if (result.status && !synced) result.status = synced;
     auto saved = std::move(rotation_);
     // Only the simulation thread collects, between append calls. No thread
@@ -258,15 +259,19 @@ Status LiveWriter::write_record(const contracts::TickInput& input, bool sync, bo
     if (!prefix) r.tick = input.tick;
     const auto& next = framed_ ? rebased : record;
     {
-        std::lock_guard lock(r.handoff);
+        std::unique_lock lock(r.handoff);
         if (!r.mirror) {
             constexpr std::size_t limit = 64u << 20;
-            if (next.size() > limit - r.suffix.size()) {
-                log_failed_ = true;
-                return std::unexpected("save fell behind by over 64 MiB of log");
+            if (next.size() <= limit - r.suffix.size()) {
+                r.suffix.insert(r.suffix.end(), next.begin(), next.end());
+                return {};
             }
-            r.suffix.insert(r.suffix.end(), next.begin(), next.end());
-            return {};
+            // The old file already has this input. Let the publisher
+            // drain everything before it, then write this record directly.
+            // Even a single legal input can exceed the limit once framed.
+            lock.unlock();
+            std::cerr << "Waiting for world save at tick " << r.cut << " (64 MiB log buffer)\n";
+            if (const auto& result = save_.get(); !result.status) return result.status;
         }
     }
     std::unique_lock lock(sync_, std::defer_lock);

@@ -83,7 +83,8 @@ private:
     // At most one. A rotation is not collected before it has ended.
     std::optional<std::pair<std::uint64_t, std::future<Status>>> syncing_;
     std::unique_ptr<Rotation> rotation_;
-    std::future<Result> save_;
+    // A full suffix can wait for the result without consuming it before poll().
+    std::shared_future<Result> save_;
     std::mutex mutex_;
     std::condition_variable ready_;
     std::packaged_task<Status()> job_;

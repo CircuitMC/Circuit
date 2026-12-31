@@ -270,6 +270,62 @@ CIRCUIT_TEST("a crash or full disk at each live publication operation preserves 
     }
 }
 
+CIRCUIT_TEST("a full live log buffer waits for publication and writes the next record once") {
+    const auto id = versions[0];
+    const auto patch = ComponentPatch::make(769, {{3, std::vector<std::byte>(1u << 20)}}, {}, {});
+    const auto large = [&](Tick tick, unsigned count) {
+        TickInput in{tick, {}};
+        for (unsigned i = 0; i < count; ++i)
+            in.commands.push_back({tick * 100 + i, SetPlayerSlot{{4, 9}, 36, {5, 1, 0, patch}}});
+        return in;
+    };
+    const auto first = large(2, 63), next = large(3, 2);
+    for (const bool fail : {false, true}) {
+        struct Full : MemoryFilesystem {
+            std::binary_semaphore written{0};
+            bool watch{};
+            Status append(const Path& p, std::span<const std::byte> data, bool sync) override {
+                auto ok = MemoryFilesystem::append(p, data, sync);
+                if (std::exchange(watch, false)) written.release();
+                return ok;
+            }
+        } disk;
+        auto dir = open_world(disk, id);
+        dir.checkpoint_columns(state(id, 0)).value();
+        LiveWriter writer(dir);
+        writer.activate([&] { return state(id, 0); }, input(1), {}).status.value();
+        writer.append({1, {}}, true).value();
+        Gate staging;
+        writer.start([&] {
+            staging.stop();
+            if (fail) throw std::runtime_error("failed while staging");
+            return state(id, 1);
+        }).value();
+        staging.wait();
+        writer.append(first, false).value();
+        disk.watch = true;
+        auto appending = std::async(std::launch::async, [&] { return writer.append(next, true); });
+        const bool written = disk.written.try_acquire_for(10s);
+        const bool waiting = appending.wait_for(100ms) == std::future_status::timeout;
+        staging.release.release();
+        const auto status = appending.get();
+        require(written && waiting, "the second record waits without holding the handoff lock");
+        const auto result = writer.poll(15s).value();
+        if (fail) {
+            require(!status && status.error().contains("failed while staging") && !result.status && !dir.logging(),
+                    "both calls report a failed publication");
+            continue;
+        }
+        require(status && result.status && writer.durable() == 3, "the waiting tick synced both copies");
+        writer.append({4, {}}, true).value();
+        auto image = disk.crashed();
+        auto reader = open_world(image, id);
+        const auto r = reader.recover().value().value();
+        require(r.checkpoint.state.time == 1 && r.notes.empty() && r.inputs.size() == 3 &&
+                r.inputs[0] == first && r.inputs[1] == next && r.inputs[2] == TickInput{4, {}}, "no gap or duplicate");
+    }
+}
+
 CIRCUIT_TEST("a failed live log sync is never retried and a short write never admits a later tick") {
     const auto id = versions[1];
     for (const auto failure : {"old sync", "short write", "catch-up sync", "memory"}) {
