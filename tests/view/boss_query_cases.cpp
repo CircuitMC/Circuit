@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
 #include "../../src/view/bossbar.hpp"
+#include "../../src/view/command_help.hpp"
 #include <algorithm>
 #include <array>
 #include <span>
@@ -19,6 +20,49 @@ protocol::nbt::Tag feedback(const Bytes& frame) {
 
 void complete(Host& host, int number, std::string_view text) {
     host.input(host.play("command_suggestion").varint(number).string(text).take());
+}
+
+CIRCUIT_TEST("boss value queries reach other operators once even when waiting for a write") {
+    // Both echo recordings share the value reply and keep the list private.
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto menu = view::operator_menu(bundle, 2, true, true, {.operations = true});
+        Host h(version, portal_rules, nullptr, 0, true, {}, false, 2, false, runtime::server_engine_factory(),
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, menu.help);
+        h.join();
+        const auto peer = h.network.connect(h.bundle.protocol);
+        const auto bob = peer->id();
+        h.network.admit({peer, {protocol::Uuid{1, 6}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(bob, h.play("accept_teleportation").varint(1).take());
+        h.tick();
+        std::size_t offset{};
+        const std::vector chat{h.packet("system_chat")};
+        h.selected({});
+        h.selected(bob, offset, {});
+        h.command(R"(bossbar add meter "Meter")");
+        h.command("bossbar set meter value 5");
+        const auto read = [&] {
+            h.command("bossbar get meter value");
+            h.command("bossbar list");
+            h.tick();
+            return h.selected(bob, offset, chat);
+        };
+        const auto queued = read();
+        const auto direct = read();
+        require(queued.size() == 3 && direct.size() == 1 && queued.back() == direct.front(),
+                "create, set and value, then only the immediate value");
+        const auto line = feedback(queued.back());
+        const auto& answer = line.find("with")->items().at(1);
+        require(line.find("translate")->text() == "chat.type.admin" &&
+                answer.find("translate")->text() == "commands.bossbar.get.value" &&
+                answer.find("with")->items().at(1).find("")->integer() == 5, "the committed value");
+        h.command("gamerule sendCommandFeedback false");
+        h.tick();
+        h.selected({});
+        h.selected(bob, offset, {});
+        h.command("bossbar set meter value 6");
+        require(read().empty() && h.selected(chat).empty(), "deferred successes respect disabled feedback");
+    }
 }
 
 CIRCUIT_TEST("boss reads follow each score and bar receipt without waiting for thaw or consuming admissions") {
