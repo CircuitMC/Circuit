@@ -255,6 +255,10 @@ int signal(RuleContext& ctx, BlockPos p) {
     return box && box->heart ? box->heart->power : 0;
 }
 
+BlockState placement(RuleContext& ctx, BlockPos p, BlockState s) {
+    return refresh(ctx,p,s,false);
+}
+
 void shape(RuleContext& ctx, BlockPos p, BlockState s) {
     const auto* box = ctx.peek_block_entity(p);
     if (!box || !box->heart) return;

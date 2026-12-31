@@ -123,7 +123,9 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
     if (replaced) create_contents(ctx, pos, next);
     if (replaced && next.is(BlockType::other) && ctx.bundle().rules->id == contracts::portal_rules &&
         assemble_golem(ctx, pos, next, builder)) return true;
-    on_placed(ctx, pos, next, prev);
+    // A player's heart already checked its logs before the item's block_state
+    // was applied. Checking again here would erase an explicit awake state.
+    if (builder == contracts::PlayerKey{} || !heart_block(next)) on_placed(ctx, pos, next, prev);
     notify_neighbors(ctx, pos, std::nullopt, prev);
     if (ctx.bundle().rules->id == contracts::portal_rules && vibration::sensor(prev) &&
         (replaced || !vibration::sensor(next))) {
