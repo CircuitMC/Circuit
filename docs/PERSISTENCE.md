@@ -293,7 +293,7 @@ The next start, automatic or not, withdraws the input if all of these hold:
 - it fails again with the same error in a new engine at the previous tick;
 - the world at the previous tick can advance without input.
 
-The world continues from the last good tick. If clients had already received results from earlier prefixes of the same tick, those prefixes are kept when they can be executed alone. Startup prints the error and the number of withdrawn commands. Before the first save it keeps three files, which later saves never remove:
+The world continues from the last good tick. If clients had already received results from earlier prefixes of the same tick, the longest run of those prefixes that can be executed is kept. Startup prints the error and the number of withdrawn commands. Before the first save it keeps three files, which later saves never remove:
 
 | File | Content |
 | --- | --- |

@@ -415,6 +415,47 @@ CIRCUIT_TEST("a restart that removes the passenger in front moves the one behind
         check_replay(c, data, last);
     });
 }
+
+// Only the second of three committed prefixes leads to the fault.
+CIRCUIT_TEST("a restart keeps every prefix of a frozen tick in front of the one that fails") {
+    on_both([](const app::Config& c, const server::ServerData& data) {
+        WorldDump good, last;
+        bool armed = false;
+        std::uint64_t bad{};
+        Inject bug([&](const FaultUnit& u) {
+            if (const auto* command = std::get_if<unit::Command>(&u.work)) {
+                // Another engine starts with the first command of the tick.
+                if (command->admission < bad) armed = false;
+                if (command->admission == bad) armed = true;
+            }
+            return std::holds_alternative<unit::LevelStage>(u.work) && std::exchange(armed, false);
+        });
+        const auto create = [](std::string name) { return ScoreMutation{ScoreMutation::Create{name, name}}; };
+        {
+            World w(c, data, World::Open::play);
+            furnish(w);
+            good = w.engine().dump();
+            for (const auto* name : {"first", "second", "third"}) {
+                const auto at = w.commands().admit(create(name)).value();
+                if (name == std::string_view("second")) bad = at;
+                require(w.apply_frozen(w.next_ticket()).has_value(), "a prefix of its own");
+            }
+            fail(w);
+        }
+        {
+            World w(c, data, World::Open::play);
+            const auto state = w.engine().dump();
+            require(state.time == good.time + 1, "the tick is closed");
+            require(state.scores.image().objectives.size() == 1 && state.scores.image().objectives[0].name == "first",
+                    "what came before the cause stays");
+            require(rejected(c.world, ".txt").contains("Withdrawn: 2 of its 3 commands"), "the report counts the others");
+            check_history(c, w, good);
+            last = w.engine().dump();
+        }
+        check_replay(c, data, last);
+    });
+}
+
 CIRCUIT_TEST("a checkpoint whose state the engine refuses gives way to the previous one") {
     on_both([](const app::Config& c, const server::ServerData& data) {
         constexpr BlockPos button_at{4, 1, 4};

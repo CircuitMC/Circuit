@@ -1262,14 +1262,28 @@ void World::replay(const storage::Recovery& recovery, bool play) {
         // Clients may have seen the effect of earlier prefixes of this
         // tick. Close the tick with those alone if they can be executed.
         // After a repair the whole input may run as well.
-        std::size_t kept = 0;
-        for (const auto count : {repaired ? commands.size() : 0, recovery.last_joined}) {
-            const std::vector<Command> part(commands.begin(), commands.begin() + static_cast<std::ptrdiff_t>(count));
-            if ((!count && !(repaired && commands.empty())) || attempt(*start(state), part)) continue;
-            engine_->advance(part);
-            kept = count;
-            break;
+        const auto part = [&](std::size_t count) {
+            return std::vector<Command>(commands.begin(), commands.begin() + static_cast<std::ptrdiff_t>(count));
+        };
+        std::optional<std::size_t> closing;
+        if (repaired && !attempt(*start(state), commands)) closing = commands.size();
+        else {
+            // One of them can hold the cause itself, and then so does every
+            // later one. A long freeze commits thousands: bisect.
+            auto next = recovery.prefixes.begin();
+            for (auto end = recovery.prefixes.end(); next != end;) {
+                const auto middle = next + (end - next) / 2;
+                if (attempt(*start(state), part(*middle))) end = middle;
+                else {
+                    closing = *middle;
+                    next = middle + 1;
+                }
+            }
         }
+        if (closing) {
+            engine_->advance(part(*closing));
+        }
+        const auto kept = closing.value_or(0);
         // The next live tick runs these commands. If they failed there, each
         // restart would set aside another input and stop again.
         if (play && lifecycle_ == runtime::ChunkLifecycle::live) {
