@@ -174,6 +174,44 @@ bool sees_particle(const CommandEffect& effect, Vec3 location) {
     return x * x + y * y + z * z < radius * radius;
 }
 
+struct Sound {
+    Vec3 at;
+    float volume;
+};
+
+std::optional<Sound> heard(const CommandEffect& effect, Vec3 location) {
+    const auto pos = effect.position;
+    const double radius = std::max(1.0f, effect.volume) * 16.0;
+    const double x = pos.x - location.x, y = pos.y - location.y, z = pos.z - location.z;
+    const double distance = std::hypot(x, y, z);
+    auto at = pos;
+    auto volume = effect.volume;
+    if (distance > radius) {
+        if (!effect.minimum) return {};
+        volume = effect.minimum;
+        at = {location.x + 2 * (x / distance), location.y + 2 * (y / distance), location.z + 2 * (z / distance)};
+    }
+    return Sound{at, volume};
+}
+
+Tag play_reply(const CommandEffect& effect, std::int32_t protocol, std::size_t selected, std::size_t delivered, Tag listener) {
+    // 769 reports the full selection even when some targets are out of
+    // range. 772 names the only listener if just one received a sound.
+    const auto reported = protocol == 769 ? selected : delivered;
+    auto args_out = Tag::list(TagType::compound);
+    auto name = Tag::compound();
+    name.set("", Tag::string(effect.name));
+    args_out.push(std::move(name));
+    if (reported == 1) {
+        args_out.push(std::move(listener));
+        return feedback("commands.playsound.success.single", std::move(args_out));
+    }
+    auto count = Tag::compound();
+    count.set("", Tag::int_(static_cast<std::int32_t>(reported)));
+    args_out.push(std::move(count));
+    return feedback("commands.playsound.success.multiple", std::move(args_out));
+}
+
 Tag stop_reply(const CommandEffect& effect, std::int32_t protocol) {
     std::string suffix = effect.source ? "source." : "sourceless.";
     auto values = Tag::list(TagType::string);
@@ -187,6 +225,33 @@ Tag stop_reply(const CommandEffect& effect, std::int32_t protocol) {
 std::optional<Tag> stage_effect(const CommandEffect& effect, const server::Wire& wire,
                                 std::span<const server::CommandPlayer* const> players, runtime::BlockEffects& effects) {
     runtime::BlockMessage message;
+    if (effect.kind == CommandEffect::Kind::play) {
+        const server::CommandPlayer* last{};
+        std::size_t delivered{};
+        for (const auto* player : players) {
+            if (!player->positioned) return {};
+            const auto sound = heard(effect, player->position);
+            if (!sound) continue;
+            last = player;
+            ++delivered;
+            if (sound->at == effect.position && sound->volume == effect.volume) {
+                message.audience.push_back(player->key);
+                continue;
+            }
+            runtime::BlockMessage distant{.audience = {player->key}};
+            distant.packet = wire.play_named_sound(effect.name, *effect.source, sound->at, sound->volume,
+                                                    effect.pitch, effect.seed);
+            if (!effects.send(std::move(distant))) return {};
+        }
+        if (!last) return Tag{};
+        if (!message.audience.empty()) {
+            message.packet = wire.play_named_sound(effect.name, *effect.source, effect.position, effect.volume,
+                                                    effect.pitch, effect.seed);
+            if (!effects.send(std::move(message))) return {};
+        }
+        return play_reply(effect, wire.protocol(), players.size(), delivered,
+                          display_player({last->key.hi, last->key.lo}, std::string(last->name), wire.protocol() == 772));
+    }
     if (effect.kind == CommandEffect::Kind::particle) {
         for (const auto* player : players) {
             if (player->dimension != effect.level) continue;
@@ -253,41 +318,19 @@ void Sessions::effect_command(Player& sender, std::string_view text, Fields args
     std::size_t delivered = 0;
     const Player* last_listener{};
     const auto seed = static_cast<std::int64_t>(sound_seed_);
-    const double radius = std::max(1.0f, effect.volume) * 16.0;
     for (auto key : selected) {
         const auto& listener = target(key);
-        const auto location = listener.position;
-        const double x = pos.x - location.x, y = pos.y - location.y, z = pos.z - location.z;
-        const double distance = std::hypot(x, y, z);
-        auto at = pos;
-        auto volume = effect.volume;
-        if (distance > radius) {
-            if (!effect.minimum) continue;
-            volume = effect.minimum;
-            at = {location.x + 2 * (x / distance), location.y + 2 * (y / distance), location.z + 2 * (z / distance)};
-        }
-        out.send(listener.id, wire_.play_named_sound(effect.name, *effect.source, at, volume, effect.pitch, seed));
+        const auto sound = heard(effect, listener.position);
+        if (!sound) continue;
+        out.send(listener.id, wire_.play_named_sound(effect.name, *effect.source, sound->at, sound->volume, effect.pitch, seed));
         last_listener = &listener;
         ++delivered;
     }
     if (!delivered) return fail({translated("commands.playsound.failed")});
     ++sound_seed_;
 
-    // 769 reports the full selection even when some targets are out of
-    // range. 772 names the only listener if just one received a sound.
-    const auto reported = bundle_.protocol == 769 ? selected.size() : delivered;
-    auto args_out = Tag::list(TagType::compound);
-    auto name = Tag::compound();
-    name.set("", Tag::string(effect.name));
-    args_out.push(std::move(name));
-    if (reported == 1) {
-        args_out.push(display_name(*last_listener, bundle_.protocol == 772));
-        return reply("commands.playsound.success.single", std::move(args_out));
-    }
-    auto count = Tag::compound();
-    count.set("", Tag::int_(static_cast<std::int32_t>(reported)));
-    args_out.push(std::move(count));
-    reply("commands.playsound.success.multiple", std::move(args_out));
+    out.send(sender.id, wire_.system_chat(play_reply(effect, bundle_.protocol, selected.size(), delivered,
+                                                     display_name(*last_listener, bundle_.protocol == 772))));
 }
 
 } // namespace circuit::view

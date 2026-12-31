@@ -1522,7 +1522,7 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             return step;
         }
     }
-    if (args.front() == "stopsound" || args.front() == "particle") {
+    if (args.front() == "stopsound" || args.front() == "particle" || args.front() == "playsound") {
         const auto tail = text.substr(args.front().data() - text.data());
         view::CommandEffect effect{};
         if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
@@ -5347,10 +5347,13 @@ struct Plan {
         const auto players = player_group(frame, effect.target);
         if (!players) return std::unexpected(players.error());
         if (players->empty()) return refuse({"argument.entity.notfound.player"}, frame, top, fork);
+        effect.seed = static_cast<std::int64_t>(source.sound_seed + report.sounds);
         auto reply = view::stage_effect(effect, source.message_wire(), *players, report.notifications);
         if (!reply) return std::unexpected("Effect delivery exceeds the command budget.");
         if (reply->type() == protocol::nbt::TagType::end)
-            return refuse({"commands.particle.failed"}, frame, top, fork);
+            return refuse({effect.kind == view::CommandEffect::Kind::play ? "commands.playsound.failed" :
+                           "commands.particle.failed"}, frame, top, fork);
+        if (effect.kind == view::CommandEffect::Kind::play) ++report.sounds;
         if (top || fork) report.feedback.push_back(std::move(*reply));
         if (top) report.reply = Reply::group;
         return deliver(frame, true, 0);

@@ -599,6 +599,9 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
         command.contains("clear") || command.contains("item") || command.contains("loot"))
         caller.summon_wire = &wire();
     caller.message_wire = wire;
+    // At most 4096 messages in a tick. Share one seed between listeners
+    // without drawing from a level's RNG or retaining a session counter.
+    caller.sound_seed = (world.now() << 13) + source.effects.messages.size();
     caller.message_author = source.server ? nullptr : &memory;
     caller.inventory_access = {true, true, true, true, true, true};
     caller.open_inventory = [&](PlayerKey key, gameplay::PlayerInventory& result) {

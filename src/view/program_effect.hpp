@@ -19,6 +19,7 @@ struct CommandEffect {
     float volume{1}, pitch{1}, minimum{}, speed{};
     std::int32_t count{};
     bool force{};
+    std::int64_t seed{};
 };
 
 [[nodiscard]] std::optional<command_feedback::CommandError> parse_effect(

@@ -111,4 +111,28 @@ CIRCUIT_TEST("program commands resolve particle coordinates and range from the a
         require(!impulse(m, "particle flame 200 64 0").success, "no normal delivery outside the radius");
     }
 }
+
+CIRCUIT_TEST("program commands play sounds at the source and project a minimum to distant listeners") {
+    Pack pack;
+    pack.add("bell", "execute as Bob positioned 42.5 64 8.5 store success score value out run playsound bell master @s ~ ~ ~ 1 1 0.25");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        const host::Wire wire(m.bundle.protocol);
+        const auto state = m.step({m.run("function p:bell")});
+        const auto& sent = m.strict->block_effects().messages;
+        auto expected = wire.play_named_sound("minecraft:bell", 0, {12.5, 64., 8.5}, .25f, 1, 0);
+        expected.resize(expected.size() - 8); // only the seed varies
+        require(result(state) == 1 && std::ranges::any_of(sent, [&](const auto& msg) {
+            return msg.audience == std::vector{bob} && msg.packet.size() >= expected.size() &&
+                   std::ranges::equal(msg.packet | std::views::take(expected.size()), expected);
+        }), "minimum volume two blocks toward the source");
+        require(!impulse(m, "playsound bell").success, "a stationary block has no default player");
+        m.step({place(cell, blocks::air())});
+        require(impulse(m, "playsound bell music @a").success == 1, "one invocation");
+        const auto& sounds = m.strict->block_effects().messages;
+        require(sounds.size() == 2 && sounds.front().audience.size() == 3 &&
+                contains(sounds.back().packet, "commands.playsound.success.multiple"), "shared sound and operator reply");
+    }
+}
 } // namespace

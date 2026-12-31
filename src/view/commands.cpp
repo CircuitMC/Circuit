@@ -684,6 +684,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             source.item_error = &item_error;
             source.settings = bundle_.rules->id == portal_rules;
             if (source.settings) source.message_wire = [this]() -> const server::Wire& { return wire_; };
+            source.sound_seed = sound_seed_;
             source.difficulty = difficulty_;
             source.allow_spawnpoint = reward || spawnpoint;
             source.world_spawn_column = clients_.at(sender.id).world_spawn_column;
@@ -1089,6 +1090,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             out.send(sender.id, wire_.system_chat(command_feedback::function_schedule(result->scheduled)));
             announced = true;
         }
+        sound_seed_ += result->sounds;
         publish_messages(result->notifications, out);
         if (reward || setting_reply) return;
         for (const auto& line : result->feedback) out.send(sender.id, wire_.system_chat(line));
