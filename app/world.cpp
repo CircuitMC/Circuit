@@ -567,6 +567,7 @@ std::expected<gameplay::Terrain::Handle, std::string> World::recover_terrain(con
     }
     if (r.remaining() || (!selected && !config_.builtin_pack.empty()))
         return std::unexpected("invalid spatial experiment metadata");
+    recover_selection(*fingerprint);
     if (!data_) {
         loaded_ = load_world_data(config_);
         data_ = loaded_.get();
@@ -591,18 +592,34 @@ std::expected<gameplay::Terrain::Handle, std::string> World::recover_terrain(con
 }
 
 std::expected<gameplay::Terrain::Handle, std::string> World::read_terrain(Recipe recipe) {
+    // The compact fixed-biome profile has no tie-breaker field.
+    if (shared_ && shared_->terrain && !shared_->terrain->biomes()) recipe.ties = shared_->recipe.ties;
     recipe_ = std::move(recipe);
     if (shared_ && shared_->terrain && shared_->recipe == recipe_) return shared_->terrain;
+    const data::DataPacks::ObserveTags observe(*data_->packs, generator_tags_);
     auto result = server::read_spatial_preset(bundle_, *data_->packs, recipe_.preset, recipe_.seed, recipe_.definitions, recipe_.ties,
                                               recipe_.staged, recipe_.revision);
     if (result && recipe_.cached) *result = gameplay::Terrain::cache_columns(std::move(*result));
     return result;
 }
 
+// A compact column can need its source before restore() sees the
+// checkpoint. A retry on the fallback can select a different stack.
+void World::recover_selection(const std::string& fingerprint) {
+    if (!directory_ || !config_.builtin_pack.empty() || (data_ && !loaded_)) return;
+    if (loaded_ && loaded_->fingerprint() == fingerprint) return;
+    terrain_.reset();
+    generator_tags_.clear();
+    data_ = nullptr;
+    loaded_.reset();
+    config_.packs = server::restore_pack_list(fs_, config_.world, fingerprint, launch_.packs);
+}
+
 std::shared_ptr<const World::Generators> World::generators() const {
     const auto now = options(); // makes those that no engine needed yet
     return std::make_shared<const Generators>(config_.seed, recipe_, terrain_, structures_, config_.flat_layers, config_.flat_biome,
-                                              revision_, programs_, now.generator, now.templates);
+                                              revision_, programs_, now.generator, now.templates, surface_,
+                                              density_preset_, flat_tree_);
 }
 
 // Like spatial terrain, an omitted structure is authenticated before
@@ -653,6 +670,7 @@ std::expected<gameplay::StructureProgram::Handle, std::string> World::recover_st
     auto states = gameplay::expand_flat_layers(bundle_, layers);
     if (r.remaining() || !states || *floor != bundle_.world.min_y + static_cast<std::int32_t>(states->size()) - 1)
         return std::unexpected("inconsistent compact structure profile");
+    recover_selection(*identity);
     if (!data_) {
         loaded_ = load_world_data(config_);
         data_ = loaded_.get();
@@ -660,6 +678,9 @@ std::expected<gameplay::StructureProgram::Handle, std::string> World::recover_st
     check_selection(config_, bundle_, *data_);
     if (!data_->packs || *identity != data_->fingerprint())
         return std::unexpected("compact structures require the original data packs");
+    if (shared_ && shared_->seed == header.seed && shared_->revision == revision && shared_->structures == *settings &&
+        shared_->layers == layers && shared_->biome == biome && shared_->programs.front())
+        return shared_->programs.front();
     return server::flat_structure_program(bundle_, header.seed, *data_->packs, biome, *floor + 1,
                                           settings->flat_sets, layers, revision);
 }
@@ -683,6 +704,15 @@ void World::select_data(gameplay::ClimateTies ties, bool stage_structures) {
                 throw std::runtime_error("invalid recovered terrain source");
             return;
         }
+        if (shared_ && shared_->preset == density_preset_ && shared_->layers == config_.flat_layers) {
+            if (shared_->terrain) {
+                auto terrain = read_terrain({density_preset_, config_.seed, true, stage_structures, config_.omit_pristine_columns,
+                                             ties, revision_});
+                if (!terrain) throw std::invalid_argument(terrain.error());
+                terrain_ = std::move(*terrain);
+            } else config_.flat_type = true;
+            return;
+        }
         auto layers = server::read_density_preset(bundle_, *data_->packs, density_preset_);
         if (layers) {
             if (!config_.flat_layers.empty() && *layers != config_.flat_layers)
@@ -700,6 +730,10 @@ void World::select_data(gameplay::ClimateTies ties, bool stage_structures) {
     if (config_.flat_features) {
         if (!data_->packs || config_.packs.packs.empty() || !config_.builtin_pack.empty())
             throw std::invalid_argument("flat trees require the selected data pack");
+        if (shared_ && shared_->tree && shared_->biome == config_.flat_biome) {
+            flat_tree_ = shared_->tree;
+            return;
+        }
         auto tree = server::read_flat_tree(*data_->packs, config_.flat_biome);
         if (!tree) throw std::invalid_argument(tree.error());
         flat_tree_ = std::move(*tree);
@@ -720,6 +754,7 @@ void World::select_structures(std::string_view fingerprint) {
             programs_ = shared_->programs;
             return;
         }
+        const data::DataPacks::ObserveTags observe(*data_->packs, generator_tags_);
         gameplay::StructurePrograms selected;
         for (auto level : contracts::level_order) {
             const auto* field = terrain_->select(level);
@@ -743,6 +778,7 @@ void World::select_structures(std::string_view fingerprint) {
         programs_ = shared_->programs;
         return;
     }
+    const data::DataPacks::ObserveTags observe(*data_->packs, generator_tags_);
     auto selected = server::flat_structure_program(bundle_, config_.seed, *data_->packs, config_.flat_biome,
         flat_surface(bundle_, config_.flat_layers) + 1, structures_.flat_sets, config_.flat_layers, revision_);
     if (!selected) throw std::invalid_argument(selected.error());
@@ -908,7 +944,7 @@ World::World(const Config& config, Open mode, const server::ServerData* data, st
             throw std::invalid_argument("this density preset has no spatial population tables");
         if (terrain_) {
             const auto zero = terrain_->column({});
-            const auto surface = spatial_surface(bundle_, zero);
+            const auto surface = surface_ = spatial_surface(bundle_, zero);
             config_.floor_y = surface.value_or(bundle_.world.min_y);
             if (const auto center = terrain_->initial_spawn_chunk()) {
                 spawn_ = initial_spawn(bundle_, *terrain_, *center, zero);
@@ -1174,8 +1210,7 @@ void World::restore(storage::Recovery& recovery, bool play) {
     if (!config_.builtin_pack.empty() && config_.builtin_pack != experiment)
         throw std::invalid_argument("built-in pack conflicts with the saved world");
     config_.builtin_pack = std::move(experiment);
-    if (directory_ && !data_ && config_.builtin_pack.empty())
-        config_.packs = server::restore_pack_list(fs_, config_.world, fingerprint, launch_.packs);
+    recover_selection(fingerprint);
     if (staged && (!spatial || density_preset_.empty() || bonus_chest_))
         throw std::runtime_error("a saved structure stage needs a compatible spatial generator");
     select_data(ties, staged);
@@ -1186,7 +1221,8 @@ void World::restore(storage::Recovery& recovery, bool play) {
     // A real spawn can exist away from an empty or roof-height origin.
     // In that case only the independent representation may use min_y as
     // the generator reference. Terrain always supplies the actual blocks.
-    const auto surface = terrain_ ? spatial_surface(bundle_, *terrain_) : std::optional{config_.floor_y};
+    const auto surface = surface_ = !terrain_ ? std::optional{config_.floor_y} :
+        shared_ && shared_->terrain == terrain_ ? shared_->surface : spatial_surface(bundle_, *terrain_);
     if (spatial != static_cast<bool>(terrain_) || sampled_biomes != static_cast<bool>(biomes()) ||
         (biomes() && biomes()->climate_ties() != ties) ||
         (!surface && !independent_spawn_) || config_.floor_y != surface.value_or(bundle_.world.min_y))
@@ -1519,7 +1555,11 @@ void World::start() {
     const auto handover = std::make_shared<Handover>();
     if (directory_ && config_.packs.packs != launch_.packs.packs)
         require(server::save_pack_list(fs_, config_.world, data_->fingerprint(), server::pack_names(config_.packs)));
-    if (directory_) directory_->check_generations(generation_check(launch_, *data_, loaded_, generators(), handover));
+    if (directory_) {
+        auto settings = launch_;
+        settings.packs = config_.packs;
+        directory_->check_generations(generation_check(settings, *data_, loaded_, generators(), handover));
+    }
     keep_templates(std::exchange(replayed_saves_, {}));
     if (rejected_) {
         require(directory_->set_aside(rejected_->base, rejected_->input, rejected_->end, rejected_->reason));
@@ -1542,51 +1582,96 @@ void World::start() {
     save(ticket_);
 }
 
+std::future<World::ApplyPacks> World::prepare_reload(const server::PackList& selection) {
+    // Capture only immutable input. The worker never reads the live world,
+    // the command queue or a client. Its result runs on the owner.
+    return std::async(std::launch::async,
+        [this, &bundle = bundle_, active = data_, keep = loaded_, settings = launch_, selection,
+         tags = generator_tags_, sources = generators()]() mutable -> ApplyPacks {
+            const auto failed = [](std::string reason) -> ApplyPacks {
+                return [reason = std::move(reason)](auto, const auto&) -> storage::Status { return std::unexpected(reason); };
+            };
+            if (bundle.rules->id != portal_rules || !active->experiment().empty())
+                return failed("This world requires its original data packs.");
+            auto packs = server::select_packs(settings.packs, selection);
+            if (!packs) return failed(packs.error());
+            settings.packs = std::move(*packs);
+            auto result = server::reload_data(bundle, settings.packs, *active, tags);
+            if (!result) return failed(result.error());
+            auto next = std::move(*result);
+            // Identical inputs and no load functions need no new history.
+            // Release the redundant compilation here, off the tick thread.
+            const auto* load = next->packs->tag("function", "minecraft:load");
+            if (keep && next->fingerprint() == active->fingerprint() && (!load || load->empty())) {
+                next = keep;
+            } else {
+                auto changed = std::make_shared<Generators>(*sources);
+                // The terrain and all its stages remain a single immutable
+                // program. The live placement services borrow the new stack.
+                changed->generator = server::world_generator(bundle, *next->packs, sources->terrain, sources->seed);
+                changed->templates = server::template_host(bundle, &*next->packs, next->components, next->game);
+                if (!sources->terrain && sources->programs.front()) {
+                    // Compact flat structure rows also bind the whole stack
+                    // fingerprint. Reissue their source with the new identity.
+                    auto pass = server::flat_structure_program(bundle, sources->seed, *next->packs, sources->biome,
+                        flat_surface(bundle, sources->layers) + 1, sources->structures.flat_sets, sources->layers, sources->revision);
+                    if (!pass) return failed(pass.error());
+                    changed->programs.front() = std::move(*pass);
+                }
+                sources = std::move(changed);
+            }
+            return [this, active, keep, settings = std::move(settings), next = std::move(next),
+                    sources = std::move(sources)](std::uint64_t ticket, const PreparePacks& prepare) mutable -> storage::Status {
+                if (active != data_ || !next) return std::unexpected("The active packs changed during reload.");
+                return install_packs(std::move(settings), std::move(next), std::move(sources), ticket, prepare);
+            };
+        });
+}
+
 storage::Status World::reload(const server::PackList& selection, std::uint64_t next_ticket, const PreparePacks& prepare) {
+    return prepare_reload(selection).get()(next_ticket, prepare);
+}
+
+storage::Status World::install_packs(Config settings, std::shared_ptr<const server::ServerData> next,
+                                     std::shared_ptr<const Generators> shared, std::uint64_t next_ticket,
+                                     const PreparePacks& prepare) {
     if (prepared_ || stopped_ || pending_commands() || deferred_ || lifecycle_ != runtime::ChunkLifecycle::live)
         return std::unexpected("Data packs can only change between completed ticks.");
-    if (bundle_.rules->id != portal_rules || !config_.builtin_pack.empty() || !density_preset_.empty() ||
-        flat_tree_ || structures_.generate || !structures_.flat_sets.empty())
-        return std::unexpected("This world requires its original data packs.");
-    auto packs = server::select_packs(launch_.packs, selection);
-    if (!packs) return std::unexpected(packs.error());
-    auto settings = launch_;
-    settings.packs = *packs;
-    auto next = server::reload_data(bundle_, *packs, *data_);
-    if (!next) return std::unexpected(next.error());
-
-    // Use the same validation as a restart, without startup commands or
-    // active directory ownership. All pointers in the new engine, including
-    // the interpreter and template host, must refer to the new snapshot.
-    World candidate(Probe{}, settings, **next);
-    storage::Recovery recovery;
-    auto& image = recovery.checkpoint;
-    image.seed = config_.seed;
-    image.state = engine_->dump();
-    if (auto ok = server::rebind_packs(image.state, *data_, **next); !ok) return ok;
-    image.extras = extras_;
-    image.extras[metadata] = encode(config_.floor_y, spawn_, commands_.next_admission(), next_ticket,
-        (*next)->fingerprint(), typed_, config_.flat_layers, config_.flat_biome, config_.builtin_pack, config_.void_preset,
-        flat_tree_, spawn_angle_, density_preset_, terrain_, config_.passive_spawning.value_or(false), independent_spawn_,
-        bonus_chest_, structures_, revision_);
     try {
+        if (next == loaded_) return prepare ? prepare(next) : storage::Status{};
+        // Validate against the tick that actually finished, even if other
+        // columns or scheduled calls arrived during compilation.
+        World candidate(Probe{}, settings, *next);
+        candidate.shared_ = std::move(shared);
+        storage::Recovery recovery;
+        auto& image = recovery.checkpoint;
+        image.seed = config_.seed;
+        image.state = engine_->dump();
+        if (auto ok = server::rebind_packs(image.state, *data_, *next); !ok) return ok;
+        image.extras = extras_;
+        image.extras[metadata] = encode(config_.floor_y, spawn_, commands_.next_admission(), next_ticket,
+            next->fingerprint(), typed_, config_.flat_layers, config_.flat_biome, config_.builtin_pack, config_.void_preset,
+            flat_tree_, spawn_angle_, density_preset_, terrain_, config_.passive_spawning.value_or(false), independent_spawn_,
+            bonus_chest_, structures_, revision_);
         candidate.restore(recovery, true);
-        if (prepare) if (auto ok = prepare(*next); !ok) return ok;
+        if (prepare) if (auto ok = prepare(next); !ok) return ok;
+        if (directory_ && settings.packs.packs != launch_.packs.packs)
+            if (auto ok = server::save_pack_list(fs_, config_.world, next->fingerprint(), server::pack_names(settings.packs)); !ok)
+                return ok;
+
+        engine_ = std::move(candidate.engine_);
+        programs_ = std::move(candidate.programs_);
+        generator_ = std::move(candidate.generator_);
+        template_host_ = std::move(candidate.template_host_);
+        loaded_ = std::move(next);
+        data_ = loaded_.get();
     } catch (const std::exception& e) {
         return std::unexpected(e.what());
     }
-    if (directory_ && packs->packs != launch_.packs.packs)
-        if (auto ok = server::save_pack_list(fs_, config_.world, (*next)->fingerprint(), selection); !ok) return ok;
-
     // A pack change is a checkpoint boundary. Do not let an older fallback
     // replay new inputs against the old data, even for a change at tick zero.
     // As with save(), a storage error from publication is fatal to this owner.
-    engine_ = std::move(candidate.engine_);
-    generator_ = std::move(candidate.generator_);
-    template_host_ = std::move(candidate.template_host_);
-    loaded_ = std::move(*next);
-    data_ = loaded_.get();
-    config_.packs = std::move(*packs);
+    config_.packs = settings.packs;
     if (directory_) {
         directory_->check_generations(generation_check(settings, *data_, loaded_, generators(), {}));
         save(next_ticket);

@@ -105,7 +105,7 @@ Every tag that requires a missing one is left out too. A malformed file of these
 
 Optional entries (`{"id": ..., "required": false}`) that do not exist are skipped.
 
-Circuit numbers tags for blocks, items, entity types, fluids, game events, points of interest and the registries it synchronizes. Cat variants have static IDs in 1.21.4 and synchronized IDs in 1.21.8. Tags for structures and world presets are noted and skipped.
+Circuit numbers tags for blocks, items, entity types, fluids, game events, points of interest and the registries it synchronizes. Cat variants have static IDs in 1.21.4 and synchronized IDs in 1.21.8. Structure tags are resolved against the pack's structure registry. World preset tags are skipped.
 
 ## Configuration and registry IDs
 
@@ -205,10 +205,22 @@ The rules read the loaded data, so a world records the fingerprint of the data i
 
 Without data packs the fingerprint is `none`.
 
+### What the generator keeps
+
+On both Java releases the dimension and world generation registries are fixed when the world opens. The documented reload reads recipes, loot tables, advancements, predicates, item modifiers, functions and tags again.
+
+Circuit takes the dimension definitions and types, world presets, noise settings, noise and density functions, biome sources and parameters, biomes, carvers, configured and placed features, structure sets, structures, template pools, processors and templates from the opening stack. The bundle supplies the supported dimension shapes. The verified biome reports and the origin of built-in noise settings also matter. Circuit checks the effective files byte for byte after filters and overrides. A hidden change matters only when a later selection exposes it.
+
+Some tags are inputs to generation. Examples include block tags for carvers, ores and feature predicates, `replaceable_by_trees`, `features_cannot_replace`, the ordered coral lists and biome tags used to select structures. The compiler records its actual lookups, including absent tags. A change to a nested tag matters if it changes a result, including order where the generator chooses by index. Other tags can change, including block and biome tags used only in play.
+
+**Needs a recording on both versions.** The general tag reload rule does not settle a feature's use of a previously compiled tag. On a fixed seed, replace a block tag used by both a placed feature's block predicate and `execute if block`. Compare the command, `place feature`, and a fresh column against a control with the old tag and one opened with the new tag. Repeat with a biome tag selecting a structure, checking `execute if biome` and a start on each side of the reload. Include a start whose neighbouring piece is still pending. Until then Circuit refuses a changed generator input. A restart must be able to reproduce every omitted column from the selected stack.
+
 ### A change while the server runs
 
-In a v15 world with ordinary flat terrain, a level 2 operator can use `/reload` to read the selected files again. Circuit checks the new definitions and the saved items, builds a replacement engine from the last completed tick and prepares the client updates before switching. A failed check leaves the previous definitions in use. A storage failure during checkpoint publication is fatal, as for other saves.
+In a v15 world, including `player-rules=survival`, a level 2 operator can use `/reload` to read the selected files again. A helper reads and compiles one selection at a time. Play continues on the installed data. Circuit checks the saved items, builds a replacement engine from the last completed tick and prepares the client updates before switching. A failed check leaves the previous definitions in use. A storage failure during checkpoint publication is fatal, as for other saves. Built-in experiments still require their original stack.
+
+The simulation keeps the same terrain across all three dimensions. A column finishes on the generation program it started with. Pending starts, their references, residents and queued block and fluid turns travel with the world state. A compact flat structure source is bound again to the new fingerprint. A restart resolves the saved selection before reconstructing omitted columns.
 
 The server retains command storage and scheduled calls. The calls resolve against the new functions. A nonempty `#minecraft:load` is due on the next turn through the scheduler. Recipe and advancement progress follows names across the change. The server refuses a change while a selected recipe or loom pattern still depends on an old list position, or if synchronized registry IDs would change.
 
-The log starts a new segment at the change. Both the checkpoint and its fallback use the new fingerprint before any more ticks run. A selection different from the launch order is stored as external pack names in `packs-data-<fingerprint>.txt` next to the manifest. Keep the configured paths and these lists with the world. The list does not contain the pack files. If you edit them again while a log needs replay, restore the files matching the last successful change before restarting.
+The log starts a new segment at the change. Both the checkpoint and its fallback use the new fingerprint before any more ticks run. Writing and verifying the two generations can delay the next tick on slow storage. Identical data with no load functions needs no save. A selection different from the launch order is stored as external pack names in `packs-data-<fingerprint>.txt` next to the manifest. Keep the configured paths and these lists with the world. The list does not contain the pack files. Keep a copy of the previous files while a change is pending. Generated worlds and worlds with input to replay require the files matching the saved fingerprint on restart.
