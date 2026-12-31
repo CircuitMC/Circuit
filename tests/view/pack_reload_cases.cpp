@@ -2,6 +2,7 @@
 #include "../../app/world.hpp"
 #include "../../src/server/pack_reload.hpp"
 #include "../support/check.hpp"
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 
@@ -58,6 +59,12 @@ CIRCUIT_TEST("pack reload checkpoints the selection, preserves schedules and rep
             const auto reload = [&] { return world.reload(base, world.next_ticket()); };
             require(!reload(), "the startup group cannot cross a reload");
             world.advance();
+            auto tag = protocol::nbt::Tag::compound();
+            tag.set("before", protocol::nbt::Tag::int_(17));
+            protocol::Writer bytes;
+            protocol::nbt::write_network(bytes, tag);
+            const CommandStorage original{"t:prior", StorageValue::read(bytes.bytes()).value()};
+            world.commands().admit(original).value();
             StoredPlacement order;
             order.return_only = true;
             order.operation = ScheduleFunction{"t:later", false, 5, false};
@@ -90,6 +97,8 @@ CIRCUIT_TEST("pack reload checkpoints the selection, preserves schedules and rep
             world.advance();
             const auto after = world.engine().dump();
             require(!after.command_storage.empty() && after.schedule.entries().size() == 1, "ran the load tag");
+            require(after.command_storage.image().size() == 2 && std::ranges::contains(after.command_storage.image(), original),
+                    "the load function added its value and retained the existing storage");
             for (int n = 0; n < 6; ++n) world.advance();
             live = world.engine().dump();
             require(live.schedule.empty() && live.day_time >= 789 && live.day_time < 796 &&
