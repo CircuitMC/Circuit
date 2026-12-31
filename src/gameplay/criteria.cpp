@@ -249,7 +249,15 @@ void given(RuleContext& ctx, const Entity& item, const Entity& taker) {
 
 void received(RuleContext& ctx, const Entity& item, PlayerKey taker) {
     const auto thrower = item.item_thrower();
-    if (!thrower || *thrower == entity::Uuid{taker.hi, taker.lo}) return;
+    if (!thrower) return;
+    if (*thrower == entity::Uuid{taker.hi, taker.lo}) {
+        // Collecting one's own throw fires the thrower's trigger with
+        // a player as the entity (progress/event_facts, dropped gold).
+        if (const auto who = ctx.presence_of(taker))
+            ctx.credit(taker, {.trigger = "minecraft:thrown_item_picked_up_by_entity", .type = "minecraft:player",
+                               .at = contracts::block_of(who->position), .stack = item.item().stack, .target = who->position});
+        return;
+    }
     Criterion fact{.trigger = "minecraft:thrown_item_picked_up_by_player", .stack = item.item().stack};
     if (const auto id = ctx.reserved_actor(*thrower); id.value) {
         const auto* e = ctx.peek_entity(id);

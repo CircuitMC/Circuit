@@ -153,6 +153,34 @@ CIRCUIT_TEST("recorded interactions with shorn sheep leave the shears alone") {
     }
 }
 
+CIRCUIT_TEST("recorded gold pickup credits the thrower when she takes her own ingot back") {
+    for (auto game : games) {
+        Scene s(game);
+        s.with_player();
+        const ItemStack gold{items::gold_ingot, 2};
+        s.step({place({56, 63, 8}, blocks::stone()), SetPlayerSlot{visitor, hotbar_first, gold},
+                DropItem{visitor, hotbar_first, false, feet, {}}});
+        for (int tick = 0; tick < 40; ++tick) s.step();
+        const auto state = s.step({PickUp{visitor, {1}, hotbar_first}});
+        require(state.players.at(0).slots[hotbar_first] == gold, "the ingot came back");
+        const auto facts = s.strict->criteria();
+        require(std::ranges::equal(facts, s.oracle->criteria()), game);
+        std::vector<std::string> events, expected;
+        for (const auto& fact : facts) {
+            require(fact.trigger != "minecraft:thrown_item_picked_up_by_player", "no other thrower");
+            if (fact.trigger != "minecraft:thrown_item_picked_up_by_entity") continue;
+            require(fact.player == visitor && fact.stack == ItemStack{items::gold_ingot, 1}, game);
+            events.push_back("picked_up");
+            if (fact.type == "minecraft:player") events.push_back("picked_up_by_player");
+        }
+        const Progress probe(game, "event_facts");
+        const auto* list = probe.cases.at("gold dropped before a adult piglin").find("events");
+        require(list && !list->items().empty(), game);
+        for (const auto& event : list->items()) expected.push_back(event.as_string());
+        require(events == expected, "the player took the gold back before the piglin could");
+    }
+}
+
 CIRCUIT_TEST("recorded piercing hits repeat the kills so far when a cow survives between phantoms") {
     for (auto game : games) {
         const Progress probe(game, "event_facts");
