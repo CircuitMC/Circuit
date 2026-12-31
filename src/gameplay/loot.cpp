@@ -164,6 +164,7 @@ std::optional<std::vector<contracts::ItemStack>> drops(const Table& table, const
         env.tool = &ctx.tool;
         env.luck = ctx.luck;
         env.block_drop = true;
+        env.by_entity = ctx.by_entity;
         env.explosion_radius = ctx.explosion_radius;
         RewardRandom rng;
         if (ctx.random) rng.named = *ctx.random;

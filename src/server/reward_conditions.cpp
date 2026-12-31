@@ -304,7 +304,10 @@ Condition Compiler::condition(const Json& node, int depth) {
         fields(node, {"condition", "entity", "predicate"});
         const auto* target = node.string("entity");
         require(target != nullptr);
-        if (const auto* p = node.find("predicate")) return entity(*p, *target, depth + 1);
+        const auto* p = node.find("predicate");
+        if (*target == "this" && (!p || (p->kind() == Json::Kind::object && p->members().empty())))
+            return [](Draw& d) { return d.context.by_entity || !d.context.subject.type.empty(); };
+        if (p) return entity(*p, *target, depth + 1);
         return [role = entity_role(*target)](Draw& d) { return entity_in(d.context, role) != nullptr; };
     }
     if (kind == "entity_scores") {

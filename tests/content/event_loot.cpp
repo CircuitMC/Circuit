@@ -105,6 +105,34 @@ CIRCUIT_TEST("event loot uses modeled block tables for mining, pistons and TNT")
     });
 }
 
+CIRCUIT_TEST("event loot keeps the breaker and level conditions in a nested block table") {
+    DensityPack pack;
+    const std::string nested = R"({"type":"minecraft:block","pools":[{"rolls":1,
+        "entries":[{"type":"minecraft:loot_table","value":"lab:break"}]}]})";
+    pack.files = {{"pack.mcmeta", pack.files.at("pack.mcmeta")},
+        {"data/minecraft/loot_table/blocks/slime_block.json", nested},
+        {"data/minecraft/loot_table/blocks/redstone_wire.json", nested},
+        {"data/lab/loot_table/break.json", R"({"pools":[
+            {"rolls":1,"conditions":[{"condition":"entity_properties","entity":"this","predicate":{}}],
+             "entries":[{"type":"item","name":"apple"}]},
+            {"rolls":1,"conditions":[{"condition":"time_check","value":{"min":17000,"max":19000}},
+                                     {"condition":"weather_check","raining":false}],
+             "entries":[{"type":"item","name":"diamond"}]}]})"}};
+    pack.save();
+    for (const auto* version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& b = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto data = server::load_server_data(b, {{}, {pack.root}}).value();
+        Scene scene(b, data.game);
+        constexpr BlockPos pos{2, 32, 2};
+        scene.step({SetDayTime{18000}, place(pos, blocks::slime()), place({4, 31, 12}, blocks::stone()),
+                    place({3, 32, 12}, blocks::piston(Direction::east)), place({4, 32, 12}, blocks::wire())});
+        auto state = scene.step({PlayerBreak{alex, pos, true}});
+        require(count_items(state, items::apple) == 1 && count_items(state, items::diamond) == 1, "player in a dry night");
+        state = scene.step({place({2, 32, 12}, blocks::redstone_block())});
+        require(count_items(state, items::apple) == 1 && count_items(state, items::diamond) == 2, "piston has no breaker");
+    }
+}
+
 ItemStack dropped(const WorldDump& state, std::uint16_t item) {
     for (const auto& e : state.overworld().entities)
         if (e.kind == EntityKind::item && e.item().stack.item == item) return e.item().stack;

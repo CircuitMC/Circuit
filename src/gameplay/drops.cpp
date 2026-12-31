@@ -142,6 +142,11 @@ std::optional<std::vector<ItemStack>> table_drops(RuleContext& ctx, BlockPos pos
         env.block = &source;
         env.position = pos;
         env.dimension = ctx.dimension();
+        const auto sky = ctx.sky();
+        env.day_time = sky.day_time;
+        env.raining = sky.raining;
+        env.thundering = sky.thundering;
+        env.biome = ctx.biome_at(pos);
         env.queries.components = [&, be](RewardSource from) -> std::optional<contracts::ComponentPatch> {
             if (!be || from != RewardSource::block) return {};
             if (s.is(BlockType::shulker_box) && shulker_keeps_contents(ctx)) {

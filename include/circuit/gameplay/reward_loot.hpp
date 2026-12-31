@@ -72,6 +72,7 @@ struct RewardContext {
     // for a count of zero.
     float explosion_radius{};
     bool block_drop{};
+    bool by_entity{}; // Breaker present, even when we do not know its type.
 };
 
 // A table is fully resolved before it can be placed in a sealed inventory.
