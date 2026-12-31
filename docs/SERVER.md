@@ -647,7 +647,7 @@ These commands can name a block table available to both compilers. For example, 
 
 Structure inventories can keep a named loot table and nonzero seed until first use. This includes decorated pots, hoppers, dispensers, droppers and shulker boxes. The shuffle uses the inventory's own slot count. Inspecting saved block data leaves the table sealed. Reading actual items, activating a dispenser or transferring contents through a hopper can reveal the items. Keep the referenced tables available on restart.
 
-Tables can reference other tables and use weighted entries, empty entries, ordered item tags, alternatives, groups and sequences. Supported modifiers include item counts and limits, durability, smelting, enchantments, potion types, stew effects, instruments and ominous bottle levels. Unsupported conditions or modifiers, including exploration maps that need a structure search, make the whole table unavailable. A saved named chest, trapped chest or barrel needs a nonzero `LootTableSeed`, the selected pack and no explicit item list. A successful player opening can earn a container loot criterion. Automated access resolves the contents without awarding player credit.
+Tables can reference other tables and use weighted entries, empty entries, ordered item tags, alternatives, groups and sequences. Supported modifiers include item counts and limits, durability, smelting, enchantments, potion types, stew effects, instruments and ominous bottle levels. Shipwreck and underwater ruin tables can turn a map into a buried treasure map when the search finds a target. Other exploration map settings leave the map blank. Unsupported conditions or modifiers can make the whole table unavailable. A saved named chest, trapped chest or barrel needs a nonzero `LootTableSeed`, the selected pack and no explicit item list. A successful player opening can earn a container loot criterion. Automated access resolves the contents without awarding player credit.
 
 Use `/setworldspawn [x y z] [angle]` with player rules v15 to move the shared overworld spawn. Omit the coordinates to use the command position. The angle defaults to zero and a relative angle uses the execution rotation. The command can point into unloaded terrain or outside the build layers. The compass of a client keeps twelve bits of the height, so 5000 is shown as 904, like on the official server. Choose a safe landing area within the session’s movement range. Executing it in another dimension returns zero and leaves the overworld unchanged.
 
@@ -1683,6 +1683,8 @@ In v15, use an ordinary, chest, hopper, furnace or TNT minecart item on a rail o
 
 A powered activator rail switches off a hopper cart. An unpowered activator switches it back on. A collecting cart can take one item per tick from a container above it, or pick up an item stack in its collection volume. An ordinary hopper below can extract from the moving inventory. Cargo fullness affects rolling resistance and the comparator output of detector rails. On destruction the cargo falls out first. Survival attacks also drop the vehicle when `doEntityDrops` is true. A broken spawner cart yields an ordinary minecart. Creative attacks and direct removal leave only the cargo. This rule coverage concerns minecarts.
 
+Chest and hopper minecarts can carry a supported `LootTable` until an inventory read or destruction. A nonzero `LootTableSeed` selects a private roll. With no seed or a zero seed, the table and slot shuffle share the named sequence or the level random stream. A comparator reading a detector rail can reveal the cargo before a player opens the cart.
+
 For example, these operator commands create a loaded cart, a cart with collection disabled and a mobile pig spawner.
 
 ```text
@@ -1691,7 +1693,7 @@ For example, these operator commands create a loaded cart, a cart with collectio
 /summon minecraft:spawner_minecart ~ ~ ~ {Delay:20s,SpawnData:{entity:{id:"minecraft:pig"}}}
 ```
 
-The mobile spawner uses the nearby-player check and mob placement rules of a stationary spawner. An empty spawner resets its delay without producing a mob. Supported data includes one spawn choice, the standard short timing and range fields, custom names and explicit item slots. Weighted alternatives, arbitrary mob data, passengers, custom display blocks, loot-table-backed cart inventories and riding controls are outside this scope. These rules use ordinary rail physics.
+The mobile spawner uses the nearby-player check and mob placement rules of a stationary spawner. An empty spawner resets its delay without producing a mob. Supported data includes one spawn choice, the standard short timing and range fields, custom names and explicit item slots. Weighted alternatives, arbitrary mob data, passengers, custom display blocks and riding controls are outside this scope. These rules use ordinary rail physics.
 
 Use coal or charcoal in either hand to add 3,600 ticks of fuel to a furnace minecart. A charge must fit in full under the 32,000 tick limit. A cart with fuel takes its new push direction away from the player, even on an empty-hand interaction. The hot flag follows the fuel remaining after the next movement. On ordinary rails a furnace cart can travel up to 0.2 blocks per horizontal axis each tick, reduced to 0.15 in water. Its momentum can exceed this displacement limit.
 
