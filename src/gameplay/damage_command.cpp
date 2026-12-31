@@ -146,10 +146,10 @@ Planned hurt_user(RuleContext& ctx, const DamageAction& op, const PlayerInventor
 
 bool hurting(const Entity& body) {
     if (body.fish_family()) return body.fish().hurt_time;
-    if (body.undead_family()) return body.undead().hurt_time;
-    if (body.has_ground_body()) return body.hostile_mob().hurt_time;
+    if (body.undead_family()) return body.undead().protected_hit();
+    if (body.has_ground_body()) return body.hostile_mob().protected_hit();
     if (body.kind == EntityKind::endermite) return body.endermite().hurt_time;
-    return body.animal().injury.hurt_time;
+    return body.animal().snow_contact.value_or(body.animal().injury.hurt_time);
 }
 
 float health(const Entity& body) {
@@ -206,6 +206,11 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
     const auto wound = animal::named_wound(op.type);
     if (!wound || !animal::woundable(*body)) return refused(OperationFault::unsupported);
     if (!animal::vulnerable(ctx, *body, *wound, op.amount)) return refused(OperationFault::invulnerable);
+    // Only complete Resistance can leave a survivor that must remember
+    // a command amount beyond the native raw impact field's range.
+    if (op.amount > AnimalEffectProfile::maximum_hit &&
+        (animal_species(body->kind) || body->kind == EntityKind::endermite) && detail::resistance_level(*body) >= 4)
+        return refused(OperationFault::unsupported);
     Plan plan{true, 1};
     plan.apply = [&ctx, push = pushes(op.type), level = op.target.level, id = body->id, wound = *wound, amount = op.amount, source = *source,
                   cause = player::harm_of(op.type).value_or(Harm::generic)] {

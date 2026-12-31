@@ -45,12 +45,7 @@ bool wound(RuleContext& ctx, const Entity& target, float amount, TraceKind type,
         if (projectile->kind == EntityKind::arrow) {
             const auto& arrow = projectile->arrow();
             if (arrow.fire > 0 && f.fire < 100) f.fire = 100;
-            if (f.health && arrow.shot && !arrow.shot->projectile.empty()) {
-                LivingState list;
-                list.effects = body.animal_effects();
-                if (apply_arrow_effects(ctx, list, *projectile) && !body.set_splash_effects(std::move(list.effects)))
-                    throw std::logic_error("invalid fish ammunition effects");
-            }
+            if (f.health && arrow.shot) apply_arrow_effects(ctx, body, *projectile);
             const auto horizontal = std::hypot(v.x, v.z);
             if (arrow.shot && arrow.shot->punch && horizontal >= 1e-4) {
                 const auto boost = .6 * arrow.shot->punch / horizontal;

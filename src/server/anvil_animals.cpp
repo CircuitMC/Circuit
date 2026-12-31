@@ -400,9 +400,11 @@ bool supported(const Entity& e, const VersionBundle& bundle, contracts::Dimensio
             std::abs(traits.body_yaw(p.activity.yaw)) >= 360.f) return false;
     } else if (!e.has_active_kind(contracts::portal_rules) || !p.timers.no_ai ||
                (!p.no_gravity && !traits.held_motion)) return false;
+    // Once protection expires the previous impact is inert, including
+    // when healing has reduced the remaining deficit below that impact.
     return !p.hatched && !p.snow_contact &&
            (!p.player_credit || e.animal_attacker().player) &&
-           !p.timers.grazing && !p.injury.recovered && !p.food_follow.present() &&
+           !p.timers.grazing && !p.food_follow.present() &&
            (p.injury.dead(e.kind) || !p.injury.hurt_time) &&
            std::ranges::all_of(e.animal_effects(), can_save_effect);
 }

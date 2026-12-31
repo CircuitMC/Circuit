@@ -21,7 +21,7 @@ std::optional<ArrowPlayerHit> first_arrow_player(RuleContext&, const Entity& arr
 // Roll once for the closest target, after filtering and before applying damage.
 // On rejection the projectile driver handles the bounce instead of consuming it.
 int roll_arrow_damage(Entity& arrow);
-bool apply_arrow_effects(RuleContext&, LivingState&, const Entity& arrow);
+void apply_arrow_effects(RuleContext&, Entity& victim, const Entity& arrow);
 bool hit_arrow_player(RuleContext&, const Entity& arrow, contracts::PlayerKey victim,
                       contracts::Vec3 impact, int damage);
 

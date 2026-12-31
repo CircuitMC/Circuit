@@ -6,6 +6,7 @@
 #include "creature_targets.hpp"
 #include "endermite.hpp"
 #include "animal_impact.hpp"
+#include "arrow_target.hpp"
 #include "fall.hpp"
 #include <circuit/contracts/animal_health.hpp>
 #include <circuit/gameplay/damage.hpp>
@@ -37,8 +38,9 @@ void advance_magic(RuleContext& ctx, Entity& e) {
             if (it->id == 9) m.health = std::min(8.f, m.health + 1.f);
             else if (it->id == 19 || (it->id == 18 && m.health > 1)) {
                 const auto before = m.health;
-                const auto prior = m.hurt_time ? prior_impact(e) : 0.f;
-                if (prior < 1 && (!m.hurt_time || prior)) {
+                const bool guarded = m.hurt_time != 0;
+                const auto prior = guarded ? prior_impact(e) : 0.f;
+                if (prior < 1) {
                     const auto after = std::max(0.f, before - animal_damage(e, 1.f - prior));
                     const bool drop = !after && m.player_credit && ctx.game_rule("doMobLoot");
                     if (!drop || (ctx.final_ids() && ctx.can_spawn_linked(1))) {
@@ -48,9 +50,9 @@ void advance_magic(RuleContext& ctx, Entity& e) {
                             m.player_credit = 0;
                         }
                         note_hostile_hit(m.activity, 1);
-                        if (!prior) begin_endermite_hurt(m);
+                        if (!guarded) begin_endermite_hurt(m);
                         const auto source = it->id == 19 ? contracts::animal_arrow_event::wither : 0U;
-                        arrow_sound_origin(ctx, e, e.position, {1.f, before, after, prior != 0}, source);
+                        arrow_sound_origin(ctx, e, e.position, {1.f, before, after, guarded}, source);
                         ctx.record(TraceKind::animal_magic_hurt, contracts::block_of(e.position), e.id.value,
                                    contracts::encode_animal_health(after), contracts::encode_animal_health(before));
                         const auto feet = e.position;
@@ -124,6 +126,7 @@ bool hit_endermite(RuleContext& ctx, const Entity& target, const Entity& project
     if (projectile.kind == EntityKind::small_fireball && m.activity.arrow_fire < 100) m.activity.arrow_fire = 100;
     if (projectile.kind == EntityKind::arrow) {
         const auto& arrow = projectile.arrow();
+        if (!arrow.shot) return false;
         if (arrow.fire > 0 && m.activity.arrow_fire < 100) m.activity.arrow_fire = 100;
         const auto horizontal = std::hypot(v.x, v.z);
         if (arrow.shot->punch && horizontal >= 1e-4) {
@@ -159,6 +162,7 @@ bool hit_endermite(RuleContext& ctx, const Entity& target, const Entity& project
     active.endermite() = m;
     remember_impact(active, body.animal_effect_profile().high_hit);
     assign_attacker(active, body.animal_attacker());
+    if (m.health && projectile.kind == EntityKind::arrow) apply_arrow_effects(ctx, active, projectile);
     active.velocity = body.velocity;
     active.own_random = body.own_random;
     arrow_sound_origin(ctx, body, body.position, {amount, before, m.health, guarded}, 0, &projectile);
@@ -190,7 +194,10 @@ void run_endermite(RuleContext& ctx, EntityId id, Entity& e) {
     }
     if (!keep) m.set_lifetime(age + 1);
     if (m.traits.restored_hurt) --m.traits.restored_hurt;
-    if (m.hurt_time && !--m.hurt_time) m.activity.last_hit = 0;
+    if (m.hurt_time && !--m.hurt_time) {
+        m.activity.last_hit = 0;
+        remember_impact(e, 0.f);
+    }
     if (m.player_credit) --m.player_credit;
     if (m.health && !e.animal_effects().empty()) advance_magic(ctx, e);
     if (!m.health && ++m.death_time == 20) {

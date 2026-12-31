@@ -379,7 +379,8 @@ namespace {
 // feedback must both survive the reservation check before publication.
 struct ArrowTurn {
     struct Loss { float before{}, after{}; bool guarded{}; std::uint32_t source{}; };
-    Loss magic;
+    Loss void_hit, magic;
+    float before_landing{};
 };
 
 void apply_health(Entity& body, float remaining, float last) {
@@ -413,14 +414,6 @@ void publish_animal_extra(Entity& out, const Entity& source) {
     detail::remember_impact(out, source.animal_effect_profile().high_hit);
 }
 
-void apply_ammunition(RuleContext& ctx, Entity& victim, const Entity& arrow) {
-    if (arrow.arrow().shot->projectile.empty() || victim.animal().injury.dead(victim.kind)) return;
-    LivingState list;
-    list.effects = victim.animal_effects();
-    if (!detail::apply_arrow_effects(ctx, list, arrow)) return;
-    if (!victim.set_animal_effects(std::move(list.effects))) throw std::logic_error("invalid arrow effects");
-}
-
 // Share the hidden-level
 // rules and pulse cadence, without using player-specific health caps.
 void advance_effects(Entity& body, ArrowTurn& turn) {
@@ -447,10 +440,11 @@ void advance_effects(Entity& body, ArrowTurn& turn) {
             } else if (harm > prior && (prior || !wound.hurt_time)) {
                 const auto source = it->id == 19 ? contracts::animal_arrow_event::wither :
                                     it->id == 6 ? contracts::animal_arrow_event::instant_damage : 0U;
+                const auto window = p.snow_contact.value_or(wound.hurt_time);
                 wound.landed = false;
                 apply_health(body, hp - detail::animal_damage(body, harm - prior), std::min(limit, harm));
-                turn.magic = {hp, body.animal_health(), prior != 0, source};
-                if (!prior) wound.hurt_time = 10;
+                turn.magic = {hp, body.animal_health(), window != 0, source};
+                wound.hurt_time = window ? window : 10;
                 detail::remember_impact(body, harm);
                 p.activity.cancel();
                 p.food_follow = {};
@@ -466,12 +460,13 @@ void advance_effects(Entity& body, ArrowTurn& turn) {
 // Void hits are tested at the opening position. The cooldown counts down
 // even outside the hazard. A dying body keeps moving for nineteen turns
 // but neither ages nor takes part in mate selection during that time.
-void advance_injury(Entity& body, bool exposed) {
+void advance_injury(Entity& body, bool exposed, ArrowTurn& turn) {
     auto& wound = body.animal().injury;
     if (wound.dead(body.kind)) {
         ++wound.death_time;
     } else if (exposed && !wound.hurt_time) {
-        const float hp = body.animal_health() - 4;
+        const float before = body.animal_health();
+        const float hp = before - 4;
         wound.hurt_time = 10;
         if (hp <= 0) {
             wound.landed = false; // The lethal source is now the void.
@@ -479,8 +474,10 @@ void advance_injury(Entity& body, bool exposed) {
         }
         // The wound of a body that keeps its feet records the hit itself.
         apply_health(body, hp, body.animal().fixed_profile() ? 4.f : hp <= 0 ? 0.f : body.animal_last_hit());
+        turn.void_hit = {before, body.animal_health()};
     }
-    if (wound.hurt_time) --wound.hurt_time;
+    // A landing later in this same turn can open a different window.
+    if (wound.hurt_time && !--wound.hurt_time) detail::remember_impact(body, 0.f);
 }
 
 // The measured profile is a flat stone surface. This part advances
@@ -601,7 +598,8 @@ double land(RuleContext& ctx, Entity& body, contracts::Vec3 start, AnimalPayload
     apply_health(body, body.animal_health() - detail::animal_damage(body, raw),
                  wound.landed ? 0.f : std::min(raw, static_cast<float>(AnimalInjury::maximum(body.kind))));
     next.injury = wound;
-    next.snow_contact.reset();
+    next.snow_contact = body.animal().snow_contact;
+    next.restored_hurt = body.animal().restored_hurt;
     if (wound.dead(body.kind)) {
         next.pig = body.animal().pig;
         next.activity.cancel();
@@ -657,24 +655,19 @@ publish_turn(RuleContext& ctx, const Entity& self, contracts::Vec3 start, CowUpd
     // committed contacts before any family or death drops in this root.
     if (ctx.bundle().rules->id == contracts::portal_rules) {
         const auto& old = *ctx.peek_entity(id);
-        const auto report = [&](TraceKind kind, ArrowTurn::Loss change) {
-            if (!change.before) return;
-            detail::arrow_sound_origin(ctx, old, start, {1.f, change.before, change.after, change.guarded}, change.source);
-            ctx.record(kind, contracts::block_of(start), id.value,
+        // An effect can heal after a void hit or before a landing. Report
+        // the health at each impact, independently of the final metadata.
+        if (const auto& change = effects.void_hit; change.before)
+            ctx.record(TraceKind::animal_void_hurt, contracts::block_of(start), id.value,
                        contracts::encode_animal_health(change.after), contracts::encode_animal_health(change.before));
-        };
-        report(TraceKind::animal_magic_hurt, effects.magic);
-        const auto before = old.animal_health();
-        const auto after = self.animal_health();
-        const bool landing = landing_distance > 0;
-        const bool resisted = landing && self.on_ground && old.fall_distance > 0 &&
-                              detail::resisted(self, before, after);
-        if ((after < before || resisted) && !effects.magic.before) {
-            ctx.record(landing ? TraceKind::animal_fall_hurt : TraceKind::animal_void_hurt,
-                       contracts::block_of(landing ? self.position : start), id.value,
-                       resisted ? detail::fall_health(self, after) : contracts::encode_animal_health(after),
-                       contracts::encode_animal_health(before));
+        if (const auto& change = effects.magic; change.before) {
+            detail::arrow_sound_origin(ctx, old, start, {1.f, change.before, change.after, change.guarded}, change.source);
+            ctx.record(TraceKind::animal_magic_hurt, contracts::block_of(start), id.value,
+                       contracts::encode_animal_health(change.after), contracts::encode_animal_health(change.before));
         }
+        if (landing_distance)
+            ctx.record(TraceKind::animal_fall_hurt, contracts::block_of(self.position), id.value,
+                       detail::fall_health(self, self.animal_health()), contracts::encode_animal_health(effects.before_landing));
     }
     if (next.birth) {
         const auto& birth = *next.birth;
@@ -853,7 +846,8 @@ void emit_drops(RuleContext& ctx, const Entity& body, contracts::Vec3 position, 
 }
 
 std::expected<void, CowError>
-commit_turn(RuleContext& ctx, Entity& body, contracts::Vec3 start, CowUpdate& next, const ArrowTurn& effects) {
+commit_turn(RuleContext& ctx, Entity& body, contracts::Vec3 start, CowUpdate& next, ArrowTurn effects) {
+    effects.before_landing = body.animal_health();
     const auto distance = land(ctx, body, start, next.after);
     const bool rewarded = next.after.player_credit != 0;
     if (next.after.injury.dead(body.kind)) next.after.player_credit = 0;
@@ -1469,7 +1463,7 @@ bool apply_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, c
         p.timers.arrow_fire = 100;
     if (shot) {
         if (projectile.arrow().fire > 0 && p.timers.arrow_fire < 100) p.timers.arrow_fire = 100;
-        apply_ammunition(ctx, body, projectile);
+        if (!wound.dead(body.kind)) detail::apply_arrow_effects(ctx, body, projectile);
     }
     const auto v = detail::impact_direction(projectile, body, !protected_hit);
     const auto horizontal = std::hypot(v.x, v.z);
@@ -1648,7 +1642,7 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
         self.animal().timers.arrow_fire ||
         !self.animal_effects().empty() || in_void(ctx, self)) {
         auto& wound = self.animal().injury;
-        advance_injury(self, in_void(ctx, self));
+        advance_injury(self, in_void(ctx, self), effects);
         if (wound.death_time == 20) {
             const bool impact = wound.landed || wound.arrow_damage;
             const auto reason = impact ? RemovalReason::hurt : RemovalReason::fell_out_of_world;
@@ -1660,10 +1654,11 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
         // The last credited turn still rewards a lethal opening fire pulse,
         // but the clock expires before a wither pulse or a landing.
         if (auto& credit = self.animal().player_credit; credit && !wound.dead(self.kind)) --credit;
+        // Age a zero-point wound at the same time as a damaging one.
+        if (auto& timer = self.animal().snow_contact; timer && *timer) --*timer;
         advance_effects(self, effects);
         if (pushed || self.animal().fixed_motion() || self.animal_traits().held_motion) move_fixed_victim(ctx, self);
         if (auto& timer = self.animal().snow_contact; timer) {
-            if (*timer) --*timer;
             if (!*timer && (!self.animal().fixed_profile() || self.animal().fixed_wound() ||
                             self.velocity == contracts::Vec3{}))
                 timer.reset();
@@ -2360,21 +2355,17 @@ bool vulnerable(RuleContext& ctx, const Entity& e, const NamedWound& wound, floa
     }
     if (e.undead_family() || e.has_ground_body())
         if (detail::contact_defense(ctx.data(), e, wound.kind, wound.source).immune) return false;
-    if (e.has_ground_body()) {
-        const auto& c = e.hostile_mob();
-        return c.health && !c.invulnerable && !(e.kind == EntityKind::warden && e.mob().warden.read().buried()) &&
-               !(c.protected_hit() && amount <= c.activity.last_hit);
-    }
+    if (e.has_ground_body()) return detail::hostile_impact(e, amount).has_value();
     if (e.undead_family()) {
         const auto& u = e.undead();
-        return u.health && !(u.protected_hit() && amount <= u.activity.last_hit);
+        return u.health && !u.invulnerable && !(u.protected_hit() && amount <= u.activity.last_hit);
     }
     const bool mite = e.kind == EntityKind::endermite;
     if (!(mite ? e.endermite().health : e.animal_health())) return false;
     if (!mite && e.animal().snow_contact) return true;
     const auto window = mite ? e.endermite().hurt_time : e.animal().injury.hurt_time;
     const auto prior = window ? detail::prior_impact(e) : 0.f;
-    return !window || (prior && prior < amount);
+    return !window || ((mite || prior) && prior < amount);
 }
 
 void wound(RuleContext& ctx, EntityId id, const NamedWound& wound, float amount) {

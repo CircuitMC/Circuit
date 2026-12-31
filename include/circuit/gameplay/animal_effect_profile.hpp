@@ -19,6 +19,7 @@ struct AnimalEffectProfile {
     std::optional<effects::Level> expired_poison;
     // Resistance can leave a body alive after a hit above its maximum
     // health. A stronger hit compares against the raw amount.
+    static constexpr float maximum_hit = 2147483648.f;
     float high_hit{};
     bool operator==(const AnimalEffectProfile&) const = default;
     [[nodiscard]] bool frozen() const noexcept { return detached || speed_base || expired_poison; }
