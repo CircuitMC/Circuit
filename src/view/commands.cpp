@@ -494,6 +494,8 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             if (args[1] == "modify") return item_commands(*config_.command_help);
             if (args.size() < 7 || args[1] != "replace" || !server::parse_item_slot(args[4], bundle_.protocol == 772))
                 return false;
+            if (args[2] == "entity" && (args[4].starts_with("player.") ||
+                (args.size() > 8 && args[5] == "from" && args[8].starts_with("player.")))) return true;
             const auto other = [](std::string_view token) {
                 return token.starts_with('@') && !server::valid_player_selector(token, false) && !server::valid_player_selector(token, true);
             };

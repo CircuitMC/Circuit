@@ -92,7 +92,7 @@
 < {translate:"commands.data.block.query",with:[{"":42},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"crafting_ticks_remaining"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"triggered"},{"":": "},{color:"gold",text:"0"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"42"},{"":", "},{color:"aqua",text:"disabled_slots"},{"":": "},{"":"["},{color:"red",text:"I"},{"":";"},{"":"]"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"Items"},{"":": "},{"":"[]"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:crafter"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 44 -60 4 enchanting_table strict
 < {translate:"commands.setblock.success",with:[44,-60,4]}
-- data get block 44 -60 4
+> data get block 44 -60 4
 < {translate:"commands.data.block.query",with:[{"":44},{"":-60},{"":4},{extra:[{"":"{"},{color:"aqua",text:"components"},{"":": "},{"":"{}"},{"":", "},{color:"aqua",text:"x"},{"":": "},{color:"gold",text:"44"},{"":", "},{color:"aqua",text:"y"},{"":": "},{color:"gold",text:"-60"},{"":", "},{color:"aqua",text:"z"},{"":": "},{color:"gold",text:"4"},{"":", "},{color:"aqua",text:"id"},{"":": "},{"":"\""},{color:"green",text:"minecraft:enchanting_table"},{"":"\""},{"":"}"}],text:""}]}
 > setblock 46 -60 4 trapped_chest strict
 < {translate:"commands.setblock.success",with:[46,-60,4]}

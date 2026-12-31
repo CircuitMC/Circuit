@@ -17,7 +17,13 @@ using namespace contracts;
 namespace items = gameplay::items;
 namespace equipment = gameplay::equipment;
 
+// Player-menu slots have no equipment or container number here. These
+// private indices never enter a command receipt or an actor operation.
+constexpr int cursor = -1, crafting = -5;
+
 std::optional<std::uint8_t> ItemSlot::index(std::uint8_t held) const {
+    if (number == cursor) return player_slots;
+    if (number >= crafting && number < crafting + 4) return 1 + number - crafting;
     if (number >= 200 && number < 200 + ender_slots) return ender_first + number - 200;
     if (number >= 0 && number < 9) return hotbar_first + number;
     if (number >= 9 && number < hotbar_first) return number;
@@ -39,6 +45,7 @@ bool ItemSlot::allows(const ItemStack& stack) const {
 
 const ItemStack* ItemSlot::read(const gameplay::PlayerInventory& inventory, std::uint8_t held) const {
     if (const auto slot = index(held)) {
+        if (*slot == player_slots) return &inventory.cursor;
         if (*slot >= extra_equipment_first) return &inventory.extra_equipment[*slot - extra_equipment_first];
         if (*slot >= ender_first) return &inventory.ender[*slot - ender_first];
         return &inventory.slots[*slot];
@@ -47,6 +54,7 @@ const ItemStack* ItemSlot::read(const gameplay::PlayerInventory& inventory, std:
 }
 
 std::optional<ItemSlot> parse_item_slot(std::string_view word, bool modern) {
+    if (word == "player.cursor") return ItemSlot{cursor};
     if (word == "weapon" || word == "weapon.mainhand") return ItemSlot{98};
     if (word == "weapon.offhand") return ItemSlot{99};
     if (word == "armor.feet") return ItemSlot{100};
@@ -68,6 +76,7 @@ std::optional<ItemSlot> parse_item_slot(std::string_view word, bool modern) {
             return {};
         return ItemSlot{start + static_cast<int>(i)};
     };
+    if (word.starts_with("player.crafting.")) return indexed("player.crafting.", crafting, 4);
     if (word.starts_with("hotbar.")) return indexed("hotbar.", 0, 9);
     if (word.starts_with("inventory.")) return indexed("inventory.", 9, 27);
     if (word.starts_with("enderchest.")) return indexed("enderchest.", 200, ender_slots);
@@ -137,6 +146,7 @@ parse_item_predicate(std::string_view word, const protocol::ContentTables& table
 }
 
 std::optional<ItemSlots> parse_item_slots(std::string_view word, bool modern) {
+    if (word == "player.crafting.*") return ItemSlots{crafting, crafting + 3};
     if (word == "hotbar.*") return ItemSlots{0, 8};
     if (word == "container.*") return ItemSlots{0, 35};
     if (word == "inventory.*") return ItemSlots{9, 35};

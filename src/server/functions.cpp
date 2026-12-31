@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "implicit_block_data.hpp"
 #include "functions.hpp"
 #include "team_command.hpp"
 #include "scheduled_summon.hpp"
@@ -2108,7 +2109,8 @@ container(const runtime::Engine& engine, DimensionId dimension, BlockPos pos, bo
     if (!size) return std::unexpected(Error{destination ? "commands.item.target.not_a_container" :
                                                        "commands.item.source.not_a_container", {}, {}, false, pos});
     if (destination && !state->is(gameplay::BlockType::chest) && !state->is(gameplay::BlockType::barrel) &&
-        !state->is(gameplay::BlockType::brewing_stand))
+        !state->is(gameplay::BlockType::brewing_stand) && !state->is(gameplay::BlockType::furnace) &&
+        !state->is(gameplay::BlockType::chiseled_bookshelf))
         return std::unexpected(Error{});
     auto entry = engine.block_entity(dimension, pos);
     if (!entry || !*entry || (*entry)->kind != state->type() || (*entry)->slots.size() != size)
@@ -2655,12 +2657,16 @@ struct Plan {
             if (!state) return std::unexpected("Block data is unavailable.");
             auto box = source.engine.block_entity(frame.level, at);
             if (!box) return std::unexpected("Block entity is unavailable.");
-            if (!*box) return missing("commands.data.block.invalid");
-            if ((*box)->kind != state->type()) return std::unexpected("Inconsistent block entity.");
             if (answer) answer->subject = at;
-            project_opening(**box, frame.level, at);
-            root = source.read_block(**box, *state, at, field);
-            if (root) apply_container_variant(*root, *state);
+            if (*box) {
+                if ((*box)->kind != state->type()) return std::unexpected("Inconsistent block entity.");
+                project_opening(**box, frame.level, at);
+                root = source.read_block(**box, *state, at, field);
+                if (root) apply_container_variant(*root, *state);
+            } else {
+                root = implicit_block_data(*state, at, source.bundle.protocol == 772);
+                if (!root) return missing("commands.data.block.invalid");
+            }
         } else {
             if (!entities_ready) entities_ready = source.entity_reads_ready(queue);
             if (source.item_error) source.item_error->pending = !*entities_ready;
@@ -2903,7 +2909,10 @@ struct Plan {
                     const auto root = source.read_block(**box, *actual, at, {});
                     if (!root) return std::unexpected("Block contents are unavailable.");
                     hit = nbt_path::matches(*root, *(*pattern)->data);
-                } else hit = false;
+                } else {
+                    const auto root = implicit_block_data(*actual, at, source.bundle.protocol == 772);
+                    hit = root && nbt_path::matches(*root, *(*pattern)->data);
+                }
             }
             return *hit != guard.unless;
         }
@@ -4809,6 +4818,15 @@ struct Plan {
                 stack = std::move(*value);
             }
             if (top && !modified_reply(stack, nullptr, dest->position)) return std::unexpected("Item reply too large.");
+            // A bookshelf reports the proposed stack but keeps its book
+            // if the result is outside the bookshelf_books tag.
+            const auto state = source.engine.block(frame.level, dest->position);
+            if (state && state->is(gameplay::BlockType::chiseled_bookshelf) && !stack.empty()) {
+                if (!source.inventory_data || source.inventory_data->bookshelf_books.empty())
+                    return std::unexpected("The bookshelf needs its book tag.");
+                if (!std::ranges::binary_search(source.inventory_data->bookshelf_books, stack.item))
+                    return deliver(frame, true, 1);
+            }
             if (!queue_body(frame.level, InsertItem{dest->position, static_cast<std::uint8_t>(slot.number), stack, true, read}))
                 return std::unexpected("Too many container changes.");
             opened.at({frame.level, dest->position})[slot.number] = std::move(stack);
@@ -4824,6 +4842,7 @@ struct Plan {
         for (const auto& who : *everybody)
             if (who.id.value) op.targets.push_back({who.id, who.uuid.high, who.uuid.low, who.dimension});
         if (!op.targets.empty()) {
+            if (slot.number < 0) return std::unexpected("A player menu slot requires a player.");
             if (!source.allow_operations) return std::unexpected("An authorized world operation source is required.");
             if (op.targets.size() != everybody->size()) return std::unexpected("Players and other entities need separate item commands.");
             if (modifier) {
@@ -4858,6 +4877,15 @@ struct Plan {
             return {};
         }
         if (everybody->empty() && source.spoken) return refuse({"argument.entity.notfound.entity"}, frame, top, false);
+        // In 1.21.4 a player cannot wear body armour, but modifying the
+        // empty slot still returns air, just as on the newer release.
+        if (modifier && slot.number == 105 && source.bundle.protocol == 769 && everybody->size() == 1) {
+            const auto* target = roster_player(everybody->front().uuid);
+            if (target) {
+                if (top && !modified_reply({}, target)) return std::unexpected("Item reply too large.");
+                return deliver(frame, true, 1);
+            }
+        }
         if (modifier && !slot.index(0)) return no_changes();
         if (!modifier && (!slot.index(0) || !slot.allows(stack))) {
             if (top && source.spoken) {
@@ -4894,6 +4922,7 @@ struct Plan {
                 return std::unexpected("Too many slot changes.");
             if (ender) inv.ender[index - ender_first] = stack;
             else if (slot.extra) inv.extra_equipment[index - extra_equipment_first] = stack;
+            else if (index == player_slots) inv.cursor = stack;
             else inv.slots[index] = stack;
             ++slot_writes;
         }

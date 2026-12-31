@@ -158,7 +158,7 @@ std::expected<Replacement, CommandError> parse(std::string_view text, Fields arg
     const std::size_t index = block ? 6 : 4;
     if (args.size() <= index) return unexpected(args.size());
     const auto slot = server::parse_item_slot(args[index], modern);
-    if (!slot) return unknown_slot(index);
+    if (!slot || (slot->number < 0 && (block || !modifiers))) return unknown_slot(index);
     Replacement request{*slot};
     if (block) {
         request.target = args.subspan(3, 3);
@@ -178,7 +178,7 @@ std::expected<Replacement, CommandError> parse(std::string_view text, Fields arg
         if (allow_blocks && args.size() > 1 && args[1] == "block") {
             if (args.size() <= 5) return unexpected(args.size());
             const auto origin = server::parse_item_slot(args[5], modern);
-            if (!origin) return unknown_slot(5);
+            if (!origin || origin->number < 0) return unknown_slot(5);
             if (args.size() != 6) return unexpected(6);
             request.block = args.subspan(2, 3);
             request.origin = *origin;
@@ -193,7 +193,7 @@ std::expected<Replacement, CommandError> parse(std::string_view text, Fields arg
             return unexpected(2);
         }
         const auto origin = server::parse_item_slot(args[3], modern);
-        if (!origin) return unknown_slot(3);
+        if (!origin || (origin->number < 0 && !modifiers)) return unknown_slot(3);
         if (args.size() != 4) return unexpected(4);
         request.source = args[2];
         request.origin = *origin;

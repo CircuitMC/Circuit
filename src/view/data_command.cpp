@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../server/implicit_block_data.hpp"
 #include "../server/editor_data.hpp"
 #include "data_command.hpp"
 #include "../server/anvil_locator.hpp"
@@ -341,6 +342,7 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
     std::string_view id;
     switch (box.kind) {
     case gameplay::BlockType::chest: id = "minecraft:chest"; break;
+    case gameplay::BlockType::chiseled_bookshelf: id = "minecraft:chiseled_bookshelf"; break;
     case gameplay::BlockType::brewing_stand: id = "minecraft:brewing_stand"; break;
     case gameplay::BlockType::furnace: id = "minecraft:furnace"; break;
     case gameplay::BlockType::crafter: id = "minecraft:crafter"; break;
@@ -378,7 +380,10 @@ std::optional<Tag> inventory(const gameplay::BlockEntity& box, BlockPos pos, con
     root.set("y", Tag::int_(pos.y));
     // An empty shulker box has no list, unlike the other containers.
     if (box.kind != gameplay::BlockType::shulker_box || !list.items().empty()) root.set("Items", std::move(list));
-    if (box.kind == gameplay::BlockType::brewing_stand) {
+    if (box.kind == gameplay::BlockType::chiseled_bookshelf) {
+        const int last = box.signal ? box.signal - 1 : (modern ? -1 : 0);
+        root.set("last_interacted_slot", Tag::int_(last));
+    } else if (box.kind == gameplay::BlockType::brewing_stand) {
         root.set("BrewTime", Tag::short_(static_cast<std::int16_t>(box.cook_time)));
         root.set("Fuel", Tag::byte(static_cast<std::int8_t>(box.lit_time)));
     } else if (box.kind == gameplay::BlockType::furnace) {
@@ -946,9 +951,10 @@ protocol::nbt::Tag block_data_query(std::span<const std::string_view> args, cons
     if (!state) return unsupported(false);
     const auto box = engine.block_entity(source.level, *pos);
     if (!box) return unsupported(false);
-    if (!*box) return error("commands.data.block.invalid");
-    if ((*box)->kind != state->type()) return unsupported(false);
-    auto root = block_data_source(**box, *state, *pos, tables, wire);
+    if (*box && (*box)->kind != state->type()) return unsupported(false);
+    auto root = *box ? block_data_source(**box, *state, *pos, tables, wire)
+                     : server::implicit_block_data(*state, *pos, wire.protocol() == 772);
+    if (!*box && !root) return error("commands.data.block.invalid");
     if (root) server::apply_container_variant(*root, *state);
     if (!root) return unsupported(false);
     const auto path = args.size() > 6 ? args[6] : std::string_view{};
