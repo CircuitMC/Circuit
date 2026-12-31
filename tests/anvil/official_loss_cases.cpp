@@ -221,6 +221,15 @@ CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
                 const auto restored = recorded_actor(target, 2, 3, "f_villager1");
                 for (const auto* field : {"Brain", "Offers", "Gossips", "Inventory"})
                     require(restored.find(field) && *restored.find(field) == *librarian.find(field), field);
+                for (const auto* label : {"d_creeper", "f_creeper1", "d_iron_golem", "f_iron1", "d_spider", "d_cave_spider",
+                                          "d_silverfish", "d_warden", "f_warden1", "d_slime", "f_slime1", "d_magma_cube"}) {
+                    const auto& mob = same_actor(now, back->state, label);
+                    if (world == std::string_view(release)) {
+                        const auto column = circuit::contracts::chunk_of(circuit::contracts::block_of(mob.position));
+                        require(recorded_actor(original, column.x, column.z, label) == recorded_actor(target, column.x, column.z, label),
+                                std::format("all recorded fields of {} in {}", label, world));
+                    }
+                }
                 const auto& affected = same_actor(now, back->state, "f_zeffect");
                 const auto& z = affected.zombie();
                 require(z.baby && z.can_break_doors && z.silent && z.invulnerable && z.glowing && z.no_gravity &&
@@ -334,6 +343,29 @@ CIRCUIT_TEST("undead attributes are substituted only on request and empty slots 
     pig.set("drop_chances", object({{"legs", Tag::float_(.3f)}}));
     w.entities({pig});
     named(w.read().report, "minecraft:pig field drop_chances");
+}
+
+CIRCUIT_TEST("an unsupported warden listener is named and costs no neighboring creeper") {
+    World w;
+    column_fixture::write(w.root, w.column());
+    const auto source = saved_world::directory("1.21.8");
+    auto warden = recorded_actor(source, 0, 3, "f_warden1");
+    warden.set("Pos", at(1, 70, 1));
+    auto listener = *warden.find("listener");
+    listener.set("event_delay", Tag::int_(2));
+    warden.set("listener", listener);
+    auto creeper = recorded_actor(source, 0, 3, "f_creeper1");
+    creeper.set("Pos", at(3, 70, 1));
+    w.entities({warden, creeper});
+    auto strict = options();
+    strict.unsupported = anvil::Unsupported::reject;
+    const auto refused = anvil::import_world(w.root, w.bundle, strict);
+    require(!refused && refused.error().contains("warden"), "no silent listener reset");
+    const auto kept = w.read();
+    named(kept.report, "entity minecraft:warden");
+    const auto& actors = kept.state.overworld().entities;
+    require(actors.size() == 1 && actors.front().kind == circuit::gameplay::EntityKind::creeper &&
+            actors.front().creeper().powered && actors.front().creeper().fuse == 20, "charged creeper");
 }
 
 CIRCUIT_TEST("a cut off chunk record is named and the others are read") {

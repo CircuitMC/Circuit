@@ -5490,7 +5490,7 @@ private:
             ticks[owner].push_back(&entry);
         }
         std::set<contracts::EntityId> ids;
-        std::size_t cold_fish{}, cold_endermen{}, cold_breezes{}, cold_fliers{}, cold_residents{}, cold_village{}, cold_undead{}, cold_equipped{}, cold_carts{}, cold_boats{}, cold_drives{}, cold_clouds{}, cold_balls{}, cold_ominous{}, cold_fangs{}, cold_wall{}, cold_eyes{}, cold_display{}, unbound_vexes{}, lost_contacts{};
+        std::size_t cold_fish{}, cold_ground{}, cold_endermen{}, cold_breezes{}, cold_fliers{}, cold_residents{}, cold_village{}, cold_undead{}, cold_equipped{}, cold_carts{}, cold_boats{}, cold_drives{}, cold_clouds{}, cold_balls{}, cold_ominous{}, cold_fangs{}, cold_wall{}, cold_eyes{}, cold_display{}, unbound_vexes{}, lost_contacts{};
         auto counted = terrain.size() + state_.pending_structures.size();
         if (counted > ImportOptions{}.max_chunks)
             return std::unexpected("too many terrain and structure columns for default import");
@@ -5522,6 +5522,7 @@ private:
             if (e.hanging() && (e.wall().support_ticks || (bundle_.protocol == 769 &&
                 e.wall().object.item.empty() && (e.wall().object.rotation || e.wall().object.chance != 1.f)))) ++cold_wall;
             if (e.kind == gameplay::EntityKind::area_effect_cloud && !e.area_cloud().victims.empty()) ++cold_clouds;
+            if (hostile_living::ground(e.kind) && hostile_living::cold(e)) ++cold_ground;
             if (e.kind == gameplay::EntityKind::enderman && hostile_living::cold(e)) ++cold_endermen;
             if (e.kind == gameplay::EntityKind::breeze && hostile_living::cold(e)) ++cold_breezes;
             if (e.fire_mob() && hostile_living::cold(e)) ++cold_fliers;
@@ -5624,6 +5625,8 @@ private:
             std::format("Anvil resets the previous water contact of {} fireballs", cold_balls));
         if (cold_equipped) report_.notes.push_back(
             std::format("Anvil resets temporary movement or interaction state for {} equipped actors", cold_equipped));
+        if (cold_ground) report_.notes.push_back(
+            std::format("Anvil resets temporary navigation, combat and action timers for {} ground mobs", cold_ground));
         if (cold_undead) report_.notes.push_back(
             std::format("Anvil resets temporary undead navigation and combat state for {} creatures", cold_undead));
         if (cold_village) report_.notes.push_back(
