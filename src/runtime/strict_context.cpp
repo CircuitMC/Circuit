@@ -224,9 +224,12 @@ std::uint8_t StrictWorld::sky_light(BlockPos pos) { return sample(dimension(), p
 std::uint8_t StrictWorld::block_light(BlockPos pos) { return sample(dimension(), pos).first; }
 bool StrictWorld::spawn_light_ready(ChunkPos pos) const {
     const auto& source = light_source(dimension());
+    const auto& lv = active();
+    if (!lv.loaded.contains(pos)) return false;
+    if (!lv.coverage_changed) return true;
     const auto previous = [&](ChunkPos p) { return source.loaded(p); };
-    const auto loaded = [&](ChunkPos p) { return active().loaded.contains(p); };
-    return loaded(pos) && gameplay::spawning::has_spawn_light(pos, previous, loaded);
+    const auto loaded = [&](ChunkPos p) { return lv.loaded.contains(p); };
+    return gameplay::spawning::has_spawn_light(pos, previous, loaded);
 }
 
 bool StrictWorld::player_near(ChunkPos chunk) { return gameplay::player_near(active().players, chunk); }

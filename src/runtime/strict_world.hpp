@@ -59,6 +59,9 @@ struct StrictLevel {
     };
     std::array<ReadSection, 8> recent_sections{};
     ColumnLevels loaded;
+    // Until the first arrival or departure, the tick's light source
+    // and the live store cover exactly the same columns.
+    bool coverage_changed{};
     bool reconcile{true};
     bool tickets_changed{true};
     std::vector<ChunkPos> command_writes;
