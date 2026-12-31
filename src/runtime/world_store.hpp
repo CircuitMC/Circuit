@@ -194,6 +194,7 @@ public:
     [[nodiscard]] std::optional<gameplay::SectionView> section(contracts::BlockPos pos) const;
     [[nodiscard]] std::optional<std::int32_t> column_top(std::int32_t x, std::int32_t z) const;
     [[nodiscard]] bool ticks_randomly(contracts::BlockPos pos) const;
+    [[nodiscard]] std::int32_t next_random_section(contracts::ChunkPos pos, std::int32_t first) const;
     [[nodiscard]] std::optional<contracts::Generation> generation(contracts::ChunkPos pos) const;
     [[nodiscard]] std::optional<std::uint32_t> light_coverage(contracts::ChunkPos pos) const;
 

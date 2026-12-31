@@ -126,6 +126,21 @@ CIRCUIT_TEST("fresh flat columns share immutable sections until the first unequa
             "reverse block order still restores the same two-state terrain");
 }
 
+CIRCUIT_TEST("random ticks skip empty sections and see new growth above a private override") {
+    ColumnStore store({-64, 384});
+    const std::vector<std::pair<std::int32_t, BlockState>> rows{{0, blocks::wheat()}, {64, blocks::wheat()}};
+    store.set_flat_terrain(rows);
+    store.set_levels({}, active, 1, no_cursor);
+    require(store.next_random_section({}, 0) == 4 && store.next_random_section({}, 5) == 8, "shared rows");
+    for (int x = 0; x < 16; ++x)
+        for (int z = 0; z < 16; ++z) store.write({x, 0, z}, blocks::air(), no_cursor);
+    require(store.next_random_section({}, 0) == 8, "removed row stays hidden");
+    store.write({0, 80, 0}, blocks::wheat(), no_cursor);
+    require(store.next_random_section({}, 9) == 9 && store.next_random_section({}, 10) == 24, "new upper section");
+    store.set_levels({}, {}, 2, no_cursor);
+    require(store.next_random_section({}, 0) == 24, "unloaded sections are hidden");
+}
+
 CIRCUIT_TEST("flat section templates reject bad rows without publishing a partial surface") {
     ColumnStore store({-64, 384});
     using Rows = std::vector<std::pair<std::int32_t, BlockState>>;

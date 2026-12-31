@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <array>
 #include <bit>
 #include <circuit/entity/identity_index.hpp>
 #include "projection.hpp"
@@ -49,6 +50,14 @@ using gameplay::WorldDump;
 struct StrictLevel {
     StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state, const std::atomic<bool>* interrupt = nullptr);
     ColumnStore store;
+    // Adjacent sections share a corner, so their coordinates differ in
+    // at least one low bit. Keep all eight views when a rule crosses back
+    // and forth over a section boundary. Each level borrows its own views.
+    struct ReadSection {
+        BlockPos section;
+        gameplay::SectionView view;
+    };
+    std::array<ReadSection, 8> recent_sections{};
     ColumnLevels loaded;
     bool reconcile{true};
     bool tickets_changed{true};
@@ -263,6 +272,10 @@ public:
 
 private:
     StrictLevel& active() const { return level(dimension()); }
+    void drop_sections() {
+        drop_cursor();
+        for (auto& entry : active().recent_sections) entry.view = {};
+    }
     void restore(const WorldDump& initial, const std::atomic<bool>* interrupt);
     [[nodiscard]] WorldDump headers() const;
     void publish();

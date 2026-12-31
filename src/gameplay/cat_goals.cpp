@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "cat.hpp"
+#include "body_candidates.hpp"
 #include "creeper.hpp"
 #include "entity_bearing.hpp"
 #include "internal.hpp"
@@ -203,7 +204,7 @@ std::optional<Vec3> avoid_predator(RuleContext& ctx, const Entity& creeper) {
     const auto feared = creeper.spider_family() ? EntityKind::armadillo : EntityKind::cat;
     double best = 36.;
     const Entity* closest{};
-    for (auto id : entities_intersecting(ctx, entity_box(creeper).inflate(6., 3., 6.))) {
+    for (auto id : fixed_bodies_intersecting(ctx, entity_box(creeper).inflate(6., 3., 6.))) {
         const auto* other = ctx.peek_entity(id);
         if (!other || other->kind != feared || !other->mob().health || other->returns) continue;
         const auto d = apart(creeper.position, other->position);

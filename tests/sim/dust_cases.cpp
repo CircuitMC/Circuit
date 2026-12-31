@@ -21,6 +21,27 @@ CIRCUIT_TEST("ordinary dust keeps hash bucket order and insertion order on ties"
             }
 }
 
+CIRCUIT_TEST("ordinary dust revisits eight adjacent sections after writes and reload") {
+    for (auto game : games) {
+        dispenser::Rack line(game, surface);
+        line.step({ticket(23, {}, 1)});
+        std::vector<CommandBody> setup;
+        for (int x : {-1, 0}) for (int z : {-1, 0}) {
+            setup.push_back(place({x, -1, z}, stone()));
+            setup.push_back(place({x, 0, z}, wire()));
+        }
+        line.step(std::move(setup));
+        constexpr BlockPos source{-2, 0, -1};
+        line.step({place(source, redstone_block())});
+        const auto lit = line.strict->block(surface, {0, 0, 0}).value();
+        require(lit.is(BlockType::redstone_wire) && lit.level(), "the line crosses both chunk boundaries");
+        line.step({place(source, air()), place({-1, -1, 0}, air())});
+        line.step({RemoveTicket{23}, RemoveTicket{22}});
+        line.step({ticket(24, {}, 1)});
+        line.step({place({-1, -1, 0}, glass()), place({-1, 0, 0}, wire()), place(source, redstone_block())});
+    }
+}
+
 struct Line : dispenser::Rack {
     explicit Line(const char* game) : Rack(game, surface) {
         const auto data = std::make_shared<GameData>();
