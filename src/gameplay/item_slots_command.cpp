@@ -144,7 +144,9 @@ SlotChange set_actor_item(Entity& e, int slot, const ItemStack& stack, std::int3
         profile.equipment[*gear] = stack;
         if (!profile.compatible(protocol) || !e.undead().loadout.set(std::move(profile))) return unsupported;
     } else if (e.has_ground_body() && !e.spider_or_creeper()) {
-        e.mob().edit_equipped().profile.gear[*gear] = stack;
+        auto& profile = e.mob().edit_equipped().profile;
+        profile.gear[*gear] = stack;
+        if (protocol == 769 && *gear == 6 && stack.empty()) profile.drop[*gear] = 0.f;
     } else return unsupported;
     return entity_payload_fault(e) ? unsupported : done;
 }

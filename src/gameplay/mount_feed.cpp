@@ -191,7 +191,9 @@ void equip(RuleContext& ctx, Entity& e, unsigned slot, ItemStack stack) {
     auto& p = e.mob().edit_equipped().profile;
     if (p.at(part) == stack) return;
     p.at(part) = stack;
-    p.drop[std::to_underlying(part)] = !slot && ctx.bundle().protocol == 769 ? 0.f : 2.f;
+    // In 1.21.4 only a present body item has a saved drop chance.
+    const bool legacy = ctx.bundle().protocol == 769;
+    p.drop[std::to_underlying(part)] = legacy && (!slot || stack.empty()) ? 0.f : 2.f;
     ctx.record(TraceKind::mount_equipment, block_of(e.position), e.id.value, slot, pack_stack(stack));
     if (e.kind == EntityKind::happy_ghast) {
         if (!stack.empty() && e.tick_count) sound(ctx, e, TraceKind::ghast_harness);
