@@ -471,15 +471,19 @@ std::optional<BlockPos> supporting_block(RuleContext& ctx, const physics::Aabb& 
     const auto find = [&](const physics::Aabb& under) -> std::optional<BlockPos> {
         std::optional<BlockPos> best;
         double nearest = std::numeric_limits<double>::max();
-        for (const auto& c : physics::colliders(under, shapes(ctx))) {
-            const double dx = c.pos.x + 0.5 - position.x, dy = c.pos.y + 0.5 - position.y, dz = c.pos.z + 0.5 - position.z;
+        // Support needs only the cell of a hit. Movement still keeps all
+        // the boxes of every intersecting shape for axis clipping.
+        auto at = shapes(ctx);
+        physics::for_each_cell(under, [&](BlockPos p) {
+            if (std::ranges::none_of(at(p), [&](const auto& b) { return physics::world_box(p, b).intersects(under); })) return;
+            const double dx = p.x + 0.5 - position.x, dy = p.y + 0.5 - position.y, dz = p.z + 0.5 - position.z;
             const double d = dx * dx + dy * dy + dz * dz;
             const auto key = [](BlockPos p) { return std::tuple{p.y, p.z, p.x}; };
-            if (d < nearest || (d == nearest && key(c.pos) < key(*best))) {
-                best = c.pos;
+            if (d < nearest || (d == nearest && key(p) < key(*best))) {
+                best = p;
                 nearest = d;
             }
-        }
+        });
         return best;
     };
     const physics::Aabb under{box.min_x, box.min_y - 1.0e-6, box.min_z, box.max_x, box.min_y, box.max_z};
