@@ -357,8 +357,8 @@ public:
     }
     const BlockEntity* peek_block_entity(BlockPos pos) override { return find_block_entity(pos); }
     BlockEntity* block_entity(BlockPos pos) override { return find_block_entity(pos); }
-    bool available_block_entity_order() const noexcept override {
-        return o_.at(dimension()).next_block_entity_order != UINT64_MAX;
+    bool available_block_entity_order(std::uint64_t count = 1) const noexcept override {
+        return count <= UINT64_MAX - o_.at(dimension()).next_block_entity_order;
     }
     void create_block_entity(BlockPos pos, BlockType kind) override {
         lv().block_entities[pos] = BlockEntity{kind, lv().next_block_entity_order++,
@@ -1146,6 +1146,7 @@ bool Oracle::Level::resumed(ChunkPos chunk, Tick now) const {
 }
 
 void Oracle::start() {
+    ctx_->replaced().reset();
     if (identities_) identities_->begin(dump());
     if (live_columns_) {
         for (auto& lv : levels_) {
@@ -1229,7 +1230,6 @@ void Oracle::suspend_pearls(contracts::PlayerKey owner) {
 }
 
 void Oracle::execute(const std::vector<contracts::Command>& commands) {
-    ctx_->replaced().reset();
     if (failed_) throw std::logic_error("oracle: previous tick failed");
     if (!gameplay::executable_inputs(commands, bundle_.rules->id, bundle_.id))
         throw std::invalid_argument("oracle: unsupported command");

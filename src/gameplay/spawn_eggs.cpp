@@ -288,12 +288,18 @@ contracts::Vec3 landing(RuleContext& ctx, EntityKind kind, BlockPos target, bool
 
 Plan retarget(RuleContext& ctx, Hand hand, BlockPos pos) {
     const auto* cage = ctx.peek_block_entity(pos);
-    // What an egg leaves of a plan is not recorded.
-    if (cage && (!cage->spawner || !cage->spawner->valid() || cage->plan)) return std::unexpected(ErrorCode::not_usable);
+    // Player placement creates an empty record. Anvil may omit it. Both
+    // represent the same cage, but never overwrite opaque data or a plan.
+    if (cage && !cage->spawner) {
+        BlockEntity empty{};
+        empty.kind = BlockType::other;
+        empty.order = cage->order;
+        if (*cage != empty) return std::unexpected(ErrorCode::not_usable);
+    } else if (cage && (!cage->spawner->valid() || cage->plan)) return std::unexpected(ErrorCode::not_usable);
     if (ctx.dimension() != contracts::DimensionId::overworld || (!cage && !ctx.available_block_entity_order()))
         return std::unexpected(ErrorCode::not_usable);
     // A cage placed without data has the default times and ranges.
-    auto next = cage ? *cage->spawner : contracts::PassiveSpawner{};
+    auto next = cage && cage->spawner ? *cage->spawner : contracts::PassiveSpawner{};
     if (!set_spawner_target(next, hand.kind)) return std::unexpected(ErrorCode::not_usable);
     return [&ctx, hand, pos, next] {
         // Re-selection still sends a tile update. Only the resolved id

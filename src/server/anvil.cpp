@@ -3598,15 +3598,17 @@ private:
             const auto record = [&]() -> std::optional<BlockEntity> {
                 for (const auto& key : be.keys()) {
                     if (key == "id" || key == "x" || key == "y" || key == "z" ||
-                        key == "RecordItem" || key == "ticks_since_song_started") continue;
+                        key == "components" || key == "RecordItem" || key == "ticks_since_song_started") continue;
                     if (key == "keepPacked" && integer(be, key) == 0) continue;
-                    if (key == "components" && child(be, key, TagType::compound) && be.find(key)->keys().empty()) continue;
                     return {};
                 }
                 BlockEntity box;
                 box.kind = BlockType::other;
                 box.jukebox_ticks = -1;
                 box.slots.resize(1);
+                auto patch = content_.patch(be.find("components"));
+                if (!patch || patch->damage) return {};
+                box.components = std::move(patch->rest);
                 if (const auto* item = be.find("RecordItem")) {
                     if (item->type() != TagType::compound ||
                         (item->find("count") && integer(*item, "count") != 1)) return {};
@@ -6322,6 +6324,11 @@ private:
             box.set("x", Tag::int_(pos.x));
             box.set("y", Tag::int_(pos.y));
             box.set("z", Tag::int_(pos.z));
+            if (!be.components.empty()) {
+                Tag extra;
+                if (auto ok = content_.save(be.components, std::nullopt, extra); !ok) ++refused_[ok.error()];
+                else box.set("components", std::move(extra));
+            }
             if (const auto& disc = be.slots.front(); !disc.empty()) {
                 auto item = Tag::compound();
                 item.set("id", Tag::string(content_.item_name(disc.item)));
@@ -6466,7 +6473,12 @@ private:
         }
         std::optional<Tag> name;
         Tag components;
-        if (auto ok = content_.save(be.components, std::nullopt, components, &name); !ok) ++refused_[ok.error()];
+        // A shelf, lectern, ender chest, comparator or daylight detector
+        // keeps custom_name among its components (clicking_keepsakes).
+        const bool custom_name = (gameplay::is_container(be.kind) && be.kind != BlockType::chiseled_bookshelf) ||
+                                 be.kind == BlockType::beacon;
+        if (auto ok = content_.save(be.components, std::nullopt, components, custom_name ? &name : nullptr); !ok)
+            ++refused_[ok.error()];
         if (const auto* lock = components.find("minecraft:lock"); lock &&
             (be.kind == BlockType::chest || be.kind == BlockType::beacon) &&
             lock->keys().size() == 1 && child(*lock, "items", TagType::string)) {

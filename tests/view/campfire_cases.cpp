@@ -37,6 +37,54 @@ CIRCUIT_TEST("campfire sounds, tile positions and saved clocks have independent 
     }
 }
 
+CIRCUIT_TEST("a frozen campfire placement shows sparse food to both players before thaw") {
+    constexpr BlockPos at{0, 0, 2};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        Host h(version, portal_rules, nullptr, 0, false, data);
+        h.join();
+        const auto peer = h.network.connect(bundle.protocol);
+        const auto bob = peer->id();
+        h.network.admit({peer, {protocol::Uuid{8, 7}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(bob, h.play("accept_teleportation").varint(1).take());
+        h.tick();
+        std::vector<ItemStack> food(4);
+        food[2] = {items::beef, 1};
+        const ItemStack fire{items::campfire, 1, 0, data->game->with_container({}, food).value()};
+        h.tick({place(at.relative(Direction::down), blocks::stone()), SetPlayerSlot{player, hotbar_first, fire}});
+        h.tick();
+        std::size_t cursor{};
+        h.selected({});
+        h.selected(bob, cursor, {});
+        h.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::none, h.out);
+        h.input(h.play("use_item_on").varint(0).position({0, -1, 2}).varint(1)
+            .f32(.5f).f32(1.f).f32(.5f).boolean(false).boolean(false).varint(1).take());
+        runtime::EngineOptions options;
+        options.overworld_floor_y = -1;
+        options.data = data->game;
+        const auto state = h.engine->dump();
+        auto closed = runtime::server_engine_factory()(bundle, 7, options, &state);
+        h.sessions.process(h.network, h.out, *closed);
+        const auto commands = h.queue.drain();
+        require(commands.size() == 1 && contracts::get<PlayerUse>(commands.front().body).place_campfire_only,
+                "one adjacent placement");
+        const auto receipt = h.engine->apply_command_prefix(commands);
+        require(receipt.campfires.at({level, at}) == food, "the item supplied only slot two");
+        h.sessions.commit_prefix(commands, receipt);
+        h.sessions.publish(*closed, h.out);
+        h.out.flush();
+        const std::vector ids{h.packet("block_entity_data")};
+        const auto packet = h.wire.block_entity_data({0, 0, 2}, 33, view::campfire_data(food, h.wire).value());
+        require(h.selected(ids) == std::vector<Bytes>{packet} && h.selected(bob, cursor, ids) == std::vector<Bytes>{packet},
+                "both players see the same ingredient");
+        h.engine->advance({});
+        require(h.engine->block_entity(level, at).value().value().slots[2].empty(), "the ingredient cooks on thaw");
+    }
+}
+
 CIRCUIT_TEST("campfire clicks coalesce per batch, validate the receipt and do not advance food while frozen") {
     constexpr BlockPos at{0, 0, 2};
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {

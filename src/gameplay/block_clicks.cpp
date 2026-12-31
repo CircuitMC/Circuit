@@ -63,7 +63,9 @@ contracts::ComponentPatch pointing(const contracts::ComponentPatch& patch, std::
     std::vector<contracts::ComponentPatch::Added> added(patch.added().begin(), patch.added().end());
     std::erase_if(added, [&](const auto& a) { return a.type == type; });
     added.insert(std::ranges::upper_bound(added, type, {}, &contracts::ComponentPatch::Added::type), {type, std::move(value)});
-    return contracts::ComponentPatch::make(schema, std::move(added), {patch.removed().begin(), patch.removed().end()}, patch.typed());
+    std::vector<std::uint16_t> removed(patch.removed().begin(), patch.removed().end());
+    std::erase(removed, type);
+    return contracts::ComponentPatch::make(schema, std::move(added), std::move(removed), patch.typed());
 }
 } // namespace
 
@@ -90,7 +92,8 @@ std::optional<Plan> lock_compass(RuleContext& ctx, const contracts::PlayerUse& u
             --slot.count;
             record_slot(ctx, inv, use.slot);
         }
-        auto left = add_to_player(ctx, inv, std::move(one), inv.avatar ? inv.avatar->held : 0);
+        const auto selected = static_cast<std::uint8_t>(contracts::hotbar_first + (inv.avatar ? inv.avatar->held : 0));
+        auto left = add_to_player(ctx, inv, std::move(one), selected);
         if (left.empty() || !inv.avatar) return;
         const auto seed = Rng::derive_seed({ctx.now(), admission, use.player.hi, use.player.lo});
         drop_from_hand(ctx, eyes, inv.avatar->yaw, inv.avatar->pitch, seed, std::move(left));

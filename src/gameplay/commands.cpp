@@ -1094,17 +1094,17 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
                               !registry::block_entity_type(placed->registry_state()).empty();
     const bool keeps = empty_entity && detail::growth::live(ctx);
     if (keeps && detail::has_block_payload(held.components)) return std::unexpected(ErrorCode::unsupported);
+    std::optional<detail::ContainerContents> food;
+    if (keeps && is_campfire(*placed)) {
+        food = detail::prepare_container(ctx, held, *placed);
+        if (!food) return std::unexpected(ErrorCode::unsupported);
+    }
     contracts::apiary::Record hive;
     const auto projected = detail::item_placement(ctx, *placed, held.components, empty_entity, &hive);
     if (!projected) return std::unexpected(ErrorCode::unsupported);
     const auto state = *projected;
     if (c.place_item && !plain_placement_matches(c.place_item, state))
         return std::unexpected(ErrorCode::not_usable);
-    if (ctx.bundle().rules->id == contracts::portal_rules && (pot || banner || brushable(state) || hive_block(state) || heart_block(state) || jukebox_record(state) || bell::present(state) ||
-        is_campfire(state) || is_sign(state) || vibration::sensor(state) || vibration::shrieker(state) || catalyst::block(state) || conduit::block(state) || gateway::block(state) || command_cell::mode(state) ||
-        editor_cell::kind(state) != editor_cell::Kind::none) &&
-        !ctx.available_block_entity_order())
-        return std::unexpected(ErrorCode::counter_overflow);
     const bool fan = state.is(BlockType::coral_fan) || state.is(BlockType::coral_wall_fan);
     if (detail::has_collision(state) && !fan && (c.free & bit) == 0) return std::unexpected(ErrorCode::occupied);
     if (detail::body_in_way(ctx, target, state)) return std::unexpected(ErrorCode::occupied);
@@ -1123,9 +1123,17 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         // turns it another way (clicking_keepsakes).
         if (detail::growth::live(ctx) && !detail::growth::value_of(state, "part").empty()) {
             const auto ahead = target.relative(c.horizontal);
-            if (ctx.chunk_generation(contracts::chunk_of(ahead)) && !goes_into(ctx, ctx.block(ahead), held.item)) return std::unexpected(ErrorCode::occupied);
+            if (ahead != second->first) {
+                if (auto ok = check_loaded(ctx, ahead); !ok) return std::unexpected(ok.error());
+                if (!goes_into(ctx, ctx.block(ahead), held.item)) return std::unexpected(ErrorCode::occupied);
+            }
         }
     }
+    // Both halves of a bed have records. Check the whole placement before
+    // spending the item or writing the first half.
+    if (detail::growth::live(ctx) && state.is(BlockType::other) && !registry::block_entity_type(state.registry_state()).empty() &&
+        !ctx.available_block_entity_order(second ? 2 : 1))
+        return std::unexpected(ErrorCode::counter_overflow);
     // A block entity of a block without rules of its own starts empty
     // (written out as its type's defaults).
     const auto with_entity = [&ctx, c](BlockPos pos, BlockState s) {
@@ -1135,7 +1143,8 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
             !ctx.peek_block_entity(pos))
             ctx.create_block_entity(pos, BlockType::other);
     };
-    return [&ctx, target, state, second, with_entity, c, held, cake_or_candle, sponge, keeps, hive = std::move(hive), layers = std::move(layers), pottery = std::move(pottery)] {
+    return [&ctx, target, state, second, with_entity, c, held, cake_or_candle, sponge, keeps, food = std::move(food),
+            hive = std::move(hive), layers = std::move(layers), pottery = std::move(pottery)] {
         if (cake_or_candle) detail::cake::placement(ctx, c, target, state);
         if (c.survival) {
             auto& inv = ctx.player(c.player);
@@ -1151,7 +1160,10 @@ Plan plan_building(RuleContext& ctx, const contracts::PlayerUse& c, const ItemSt
         if (layers && ctx.block(target) == state) {
             if (auto* box = ctx.block_entity(target)) box->saved = *layers;
         }
-        if (keeps && ctx.block(target) == state) detail::keep_components(ctx, target, held);
+        if (keeps && ctx.block(target) == state) {
+            if (food) detail::fill_container(ctx, target, *food);
+            else detail::keep_components(ctx.block_entity(target), held.components);
+        }
         if (hive && ctx.block(target) == state) {
             if (auto* box = ctx.block_entity(target); box && box->hive) box->hive = hive;
         }
@@ -2053,9 +2065,11 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         if (!state) return std::unexpected(ErrorCode::unsupported);
     }
     if (detail::body_in_way(ctx, target, *state)) return std::unexpected(ErrorCode::occupied);
+    if (current && has_block_entity(state->type()) && !ctx.available_block_entity_order())
+        return std::unexpected(ErrorCode::counter_overflow);
     std::optional<detail::ContainerContents> box;
     if (container && (current || state->is(BlockType::shulker_box)) && !held.components.empty()) {
-        box = detail::prepare_container(ctx, held, state->type());
+        box = detail::prepare_container(ctx, held, *state);
         // Historical replays without a codec placed the empty block
         // without issuing an extra comparator update.
         if (!box && current) return std::unexpected(ErrorCode::unsupported);
@@ -2077,9 +2091,11 @@ Plan plan_use(RuleContext& ctx, const contracts::PlayerUse& c, const AvatarPoses
         ctx.credit(c.player, {.trigger = "minecraft:placed_block", .at = target, .stack = held,
                               .block_state = ctx.block(target).raw()});
         if (box) detail::fill_container(ctx, target, *box);
-        // A beacon keeps its item's name (its components), which it drops with.
-        if (s.is(BlockType::beacon) && !held.components.empty())
-            if (auto* be = ctx.block_entity(target)) be->components = held.components;
+        else if (!held.components.empty() && has_block_entity(s.type())) {
+            if (detail::growth::live(ctx)) detail::keep_components(ctx.block_entity(target), held.components);
+            else if (s.is(BlockType::beacon))
+                if (auto* be = ctx.block_entity(target)) be->components = held.components;
+        }
         // A door's upper half follows its lower half.
         if (s.is(BlockType::door)) set_block(ctx, target.relative(Direction::up), s.with_level(static_cast<std::uint8_t>(s.level() | 1)));
         // A diode placed with its input on starts after one tick.
@@ -2316,7 +2332,15 @@ Plan plan(RuleContext& ctx, const contracts::PlayerBreak& c) {
         // In creative mode the other half of a door, a bed or a tall plant
         // goes without its item. A lower half or the head of a bed is taken
         // before the half struck, which then breaks by itself (clicking_digs).
-        const auto partner = !c.survival && live ? detail::partner_half(c.pos, s) : std::nullopt;
+        auto partner = !c.survival && live ? detail::partner_half(c.pos, s) : std::nullopt;
+        // A single half can stand at the edge of loaded terrain or come
+        // from a state-only write. Only its actual partner breaks with it.
+        if (partner) {
+            const auto other = ctx.block(*partner);
+            if (!same_block(s, other) || detail::partner_half(*partner, other) != c.pos ||
+                (partner->y == c.pos.y && detail::growth::value_of(s, "part") == detail::growth::value_of(other, "part")))
+                partner.reset();
+        }
         const bool partner_first = partner && (partner->y < c.pos.y || detail::growth::value_of(s, "part") == "foot");
         const bool egg = live && c.survival && detail::growth::name_of(s) == "turtle_egg";
         if (live && (detail::is_fire(s) || detail::is_soul_fire(s))) ctx.record(TraceKind::level_event, c.pos, 1009);

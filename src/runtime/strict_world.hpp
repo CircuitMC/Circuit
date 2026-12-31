@@ -406,7 +406,9 @@ private:
     std::vector<BlockPos> vibration_listeners(BlockPos source) override;
     const BlockEntity* peek_block_entity(BlockPos pos) override { return active().find(pos); }
     BlockEntity* block_entity(BlockPos pos) override;
-    bool available_block_entity_order() const noexcept override { return active().next_block_entity != UINT64_MAX; }
+    bool available_block_entity_order(std::uint64_t count = 1) const noexcept override {
+        return count <= UINT64_MAX - active().next_block_entity;
+    }
     void create_block_entity(BlockPos pos, BlockType kind) override;
     void remove_block_entity(BlockPos pos) override;
     std::vector<EntityId> entities_in_cell(BlockPos cell) override;
