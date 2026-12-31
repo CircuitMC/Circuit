@@ -7,6 +7,10 @@ namespace circuit::server {
 [[nodiscard]] std::shared_ptr<const gameplay::ItemModifier>
 modifier_argument(const CommandSource&, std::string_view);
 
+// Why modifier_argument found nothing in the rest of a command, with the
+// cursor in that command. Nothing when only this server cannot read it.
+[[nodiscard]] std::optional<CommandFailure> modifier_failure(std::string_view command, std::size_t at, bool modern);
+
 // An ordinal slot write can log a computed stack. It cannot also advance
 // the world's random stream. Leave those programs to a world-side caller.
 [[nodiscard]] std::optional<contracts::ItemStack> modify_stack(

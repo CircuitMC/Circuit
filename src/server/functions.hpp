@@ -263,6 +263,7 @@ struct CommandReport {
         FunctionReply function{};
         contracts::DimensionId dimension{};
         std::string typed{}; // an operation's identifier as it was written
+        bool modified{}; // an item modifier: each target has its own result
         std::optional<EntityTarget> speaker{}; // who `random roll` names; else the source
     };
     std::vector<Placement> placements;

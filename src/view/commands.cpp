@@ -920,7 +920,10 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
                                 if (auto name = data_entity_name(*body, tables_)) labels.names.front() = std::move(*name);
                             }
                         }
-                        labels.names.push_back(stack_label(item->stack, bundle_.protocol == 772, tables_, &wire_));
+                        // Each target of a modifier has its own result, so
+                        // the answer for several names none.
+                        if (item->targets.size() == 1 || !request.modified)
+                            labels.names.push_back(stack_label(item->stack, bundle_.protocol == 772, tables_, &wire_));
                     }
                 } else if (source.spoken && request.mode != Mode::silent && !request.command.actors.empty()) {
                     std::vector<server::EntityTarget> chosen;

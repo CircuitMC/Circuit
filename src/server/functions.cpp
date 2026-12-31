@@ -1010,6 +1010,7 @@ struct LootLine {
 };
 struct InventoryLine {
     std::string text;
+    std::size_t at{}; // Where the text begins in the whole command.
 };
 struct SummonLine {
     std::string text;
@@ -1512,9 +1513,20 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             (args[2] != "block" && (args[2] != "entity" || (!valid_execution_target(args[3], true) && !args[3].starts_with("@e") &&
                                                       !args[3].starts_with("@n")))))
             return std::unexpected("expected a v15 item replacement or modification");
-        if (modify && !parse_item_slot(args[args[2] == "block" ? 6 : 4], bundle.protocol == 772))
+        // A name of several slots is known, but not to this command.
+        const auto one_slot = [&](std::size_t i) {
+            if (i >= args.size() || parse_item_slot(args[i], bundle.protocol == 772)) return true;
+            const auto word = args[i];
+            if (error) *error = {parse_item_slots(word, bundle.protocol == 772) ? "slot.only_single_allowed" : "slot.unknown",
+                                 static_cast<std::size_t>(word.data() - text.data()) + word.size(), std::string(word)};
+            return false;
+        };
+        const std::size_t slot = args[2] == "block" ? 6 : 4;
+        if (!one_slot(slot)) return std::unexpected("invalid item slot");
+        if (!modify && args.size() > slot + 2 && args[slot + 1] == "from" && !one_slot(slot + (args[slot + 2] == "block" ? 6 : 4)))
             return std::unexpected("invalid item slot");
-        step.action = InventoryLine{std::string(text.substr(args.front().data() - text.data()))};
+        step.action = InventoryLine{std::string(text.substr(args.front().data() - text.data())),
+                                    static_cast<std::size_t>(args.front().data() - text.data())};
         return step;
     }
     if (args.front() == "give" || args.front() == "clear") {
@@ -1522,7 +1534,8 @@ std::expected<Step, std::string_view> parse_step(std::string_view text, std::spa
             (args.front() == "give" && args.size() < 3) ||
             (args.size() > 1 && !valid_execution_target(args[1], true)))
             return std::unexpected("expected a v15 player inventory command");
-        step.action = InventoryLine{std::string(text.substr(args.front().data() - text.data()))};
+        step.action = InventoryLine{std::string(text.substr(args.front().data() - text.data())),
+                                    static_cast<std::size_t>(args.front().data() - text.data())};
         return step;
     }
     if (args.front() == "gamerule" || args.front() == "difficulty" || args.front() == "defaultgamemode") {
@@ -4593,6 +4606,8 @@ struct Plan {
     }
 
     std::size_t slot_writes{};
+    // Why the last inventory position named no slot, when a player is told.
+    std::optional<CommandFailure> slot_refusal{};
 
     // Materialise table contents once. A later source, destination or
     // inventory condition in this invocation observes the same image.
@@ -4608,8 +4623,17 @@ struct Plan {
             return std::unexpected("Inventory position is unavailable.");
         inventory_work += work;
         auto box = container(source.engine, frame.level, at, destination);
-        if (!box || slot < 0 || !std::cmp_less(slot, box->slots.size()))
-            return std::unexpected("Unknown inventory or slot.");
+        if (!box) {
+            const auto& error = box.error();
+            if (error.key.empty()) return std::unexpected("Unknown inventory.");
+            slot_refusal = CommandFailure{std::string(error.key)};
+            if (error.position) slot_refusal->arguments = {error.position->x, error.position->y, error.position->z};
+            return std::unexpected(std::string(error.key));
+        }
+        if (slot < 0 || !std::cmp_less(slot, box->slots.size())) {
+            slot_refusal = CommandFailure{destination ? "commands.item.target.no_such_slot" : "commands.item.source.no_such_slot", {slot}};
+            return std::unexpected("Unknown slot.");
+        }
         project_opening(*box, frame.level, at);
         if (box->loot) {
             if (!box->valid_loot() || !gameplay::can_open_loot(source.inventory_data, box->loot))
@@ -4660,10 +4684,21 @@ struct Plan {
         return result;
     }
 
-    bool modified_reply(const ItemStack& stack, const CommandPlayer* player, BlockPos pos = {}) {
+    // Several targets are only counted when each keeps its own result.
+    bool modified_reply(const ItemStack& stack, const CommandPlayer* player, BlockPos pos = {},
+                        std::size_t several = 0, bool counted = false) {
         if (!source.spoken) return true;
         const auto modern = source.bundle.protocol == 772;
         auto fields = Tag::list(protocol::nbt::TagType::compound);
+        const auto* tables = protocol::ContentTables::for_protocol(source.bundle.protocol);
+        if (several) {
+            std::vector<Tag> named{Tag::int_(static_cast<std::int32_t>(several))};
+            if (!counted) named.push_back(view::stack_label(stack, modern, *tables, source.summon_wire));
+            auto reply = view::command_feedback::typed_arguments("commands.item.entity.set.success.multiple", std::move(named), modern);
+            if (!feedback_budget.spend(reply)) return false;
+            report.feedback.push_back(std::move(reply));
+            return true;
+        }
         if (player) {
             fields.push(view::player_label(source.scores, {player->key.hi, player->key.lo}, std::string(player->name), modern));
         } else {
@@ -4673,7 +4708,7 @@ struct Plan {
                 fields.push(std::move(arg));
             }
         }
-        fields.push(view::stack_label(stack, modern, *protocol::ContentTables::for_protocol(source.bundle.protocol), source.summon_wire));
+        fields.push(view::stack_label(stack, modern, *tables, source.summon_wire));
         auto reply = view::command_feedback::translated(
             player ? "commands.item.entity.set.success.single" : "commands.item.block.set.success", std::move(fields));
         if (!feedback_budget.spend(reply)) return false;
@@ -4691,14 +4726,27 @@ struct Plan {
         std::shared_ptr<const gameplay::ItemModifier> modifier;
         if (!request->modifier.empty()) {
             modifier = modifier_argument(source, request->modifier);
-            if (!modifier) return std::unexpected("Unknown or invalid item modifier.");
+            if (!modifier) {
+                if (source.item_error)
+                    source.item_error->failure = modifier_failure(
+                        line.text, static_cast<std::size_t>(request->modifier.data() - line.text.data()), source.bundle.protocol == 772);
+                if (source.item_error && source.item_error->failure && source.item_error->failure->cursor)
+                    *source.item_error->failure->cursor += line.at;
+                return std::unexpected("Unknown or invalid item modifier.");
+            }
         }
+        // A position without the slot is an answer, not a broken command.
+        const auto unusable = [&](const std::string& error) -> std::expected<void, std::string> {
+            if (!slot_refusal || !source.spoken) return std::unexpected(error);
+            const auto why = *std::exchange(slot_refusal, std::nullopt);
+            return refuse(why, frame, top, false);
+        };
         if (top) report.reply = Reply::group;
         auto stack = request->stack;
         std::optional<SlotRead> read;
         if (!request->block.empty()) {
             auto copied = projected_slot(frame, request->block, request->origin.number, false);
-            if (!copied) return std::unexpected(copied.error());
+            if (!copied) return unusable(copied.error());
             stack = std::move(copied->stack);
         } else if (!request->source.empty()) {
             const auto chosen = everyone(frame, request->source);
@@ -4728,13 +4776,13 @@ struct Plan {
         const auto slot = request->destination;
         if (!request->target.empty()) {
             auto dest = projected_slot(frame, request->target, slot.number, true);
-            if (!dest) return std::unexpected(dest.error());
+            if (!dest) return unusable(dest.error());
             if (modifier) {
                 auto value = modified(*modifier, frame, dest->stack);
                 if (!value) return std::unexpected("Cannot modify this container slot.");
                 stack = std::move(*value);
-                if (top && !modified_reply(stack, nullptr, dest->position)) return std::unexpected("Item reply too large.");
             }
+            if (top && !modified_reply(stack, nullptr, dest->position)) return std::unexpected("Item reply too large.");
             if (!queue_body(frame.level, InsertItem{dest->position, static_cast<std::uint8_t>(slot.number), stack, true, read}))
                 return std::unexpected("Too many container changes.");
             opened.at({frame.level, dest->position})[slot.number] = std::move(stack);
@@ -4744,6 +4792,9 @@ struct Plan {
         const auto everybody = everyone(frame, args[3]);
         if (!everybody) return std::unexpected(everybody.error());
         SetActorItem op{{}, static_cast<std::uint16_t>(slot.number), stack};
+        const auto no_changes = [&] {
+            return source.spoken ? refuse({"commands.item.target.no_changes", {slot.number}}, frame, top, false) : deliver(frame, false, 0);
+        };
         for (const auto& who : *everybody)
             if (who.id.value) op.targets.push_back({who.id, who.uuid.high, who.uuid.low, who.dimension});
         if (!op.targets.empty()) {
@@ -4752,14 +4803,20 @@ struct Plan {
             if (modifier) {
                 // SetActorItem carries one resulting stack for all targets.
                 std::optional<ItemStack> common;
-                for (const auto& who : *everybody) {
+                std::vector<BoundActor> owners;
+                for (std::size_t i = 0; i < everybody->size(); ++i) {
+                    const auto& who = (*everybody)[i];
                     const auto body = source.engine.entity(who.dimension, who.id);
-                    auto old = body && body->uuid == who.uuid ? gameplay::actor_item(*body, slot.number) : std::nullopt;
-                    if (!old) return std::unexpected("Cannot read this equipment slot.");
+                    if (!body || body->uuid != who.uuid) return std::unexpected("Cannot read this equipment slot.");
+                    auto old = gameplay::actor_item(*body, slot.number);
+                    if (!old) continue; // Others may have the slot.
+                    owners.push_back(op.targets[i]);
                     auto value = modified(*modifier, frame, *old);
                     if (!value || (common && *common != *value)) return std::unexpected("Cannot modify these equipment slots together.");
                     common = std::move(value);
                 }
+                if (owners.empty()) return no_changes();
+                op.targets = std::move(owners);
                 op.stack = std::move(*common);
             }
             StoredPlacement job;
@@ -4769,10 +4826,25 @@ struct Plan {
             if (!valid_operation(*job.operation) || operation_work(*job.operation) > max_writes - report.writes)
                 return std::unexpected("The item change exceeds the server's limits.");
             entities_stale = true;
-            return defer_operation(std::move(job), frame, top, false);
+            const auto index = report.placements.size();
+            if (auto ok = defer_operation(std::move(job), frame, top, false); !ok) return ok;
+            report.placements[index].modified = bool(modifier);
+            return {};
         }
         if (everybody->empty() && source.spoken) return refuse({"argument.entity.notfound.entity"}, frame, top, false);
-        if (!slot.index(0) || (!modifier && !slot.allows(stack))) return deliver(frame, false, 0);
+        if (modifier && !slot.index(0)) return no_changes();
+        if (!modifier && (!slot.index(0) || !slot.allows(stack))) {
+            if (top && source.spoken) {
+                const bool modern = source.bundle.protocol == 772;
+                auto reply = view::command_feedback::red_line(view::command_feedback::typed_arguments(
+                    "commands.item.target.no_changed.known_item",
+                    {view::stack_label(stack, modern, *protocol::ContentTables::for_protocol(source.bundle.protocol), source.summon_wire),
+                     Tag::int_(slot.number)}, modern));
+                if (!feedback_budget.spend(reply)) return std::unexpected("Item reply too large.");
+                report.feedback.push_back(std::move(reply));
+            }
+            return deliver(frame, false, 0);
+        }
         const auto targets = player_group(frame, args[3]);
         if (!targets) return std::unexpected(targets.error());
         for (const auto* target : *targets) {
@@ -4788,8 +4860,8 @@ struct Plan {
                 read = slot_read(target->key, index, *old);
                 if (!read) return std::unexpected("Too many large items.");
                 stack = std::move(*value);
-                if (top && targets->size() == 1 && !modified_reply(stack, target)) return std::unexpected("Item reply too large.");
             }
+            if (top && targets->size() == 1 && !modified_reply(stack, target)) return std::unexpected("Item reply too large.");
             const bool ender = index >= ender_first && index < ender_first + ender_slots;
             const bool guarded = source.bundle.rules->id == portal_rules;
             if (!queue_body(target->dimension, SetPlayerSlot{target->key, index, stack, slot.extra, ender, guarded, read}))
@@ -4799,6 +4871,8 @@ struct Plan {
             else inv.slots[index] = stack;
             ++slot_writes;
         }
+        if (top && targets->size() > 1 && !modified_reply(stack, nullptr, {}, targets->size(), bool(modifier)))
+            return std::unexpected("Item reply too large.");
         // Replacement succeeds even when the target already held the same stack.
         return deliver(frame, !targets->empty(), static_cast<std::int32_t>(targets->size()));
     }
