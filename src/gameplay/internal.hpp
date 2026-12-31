@@ -265,14 +265,15 @@ void drop_without_tool(RuleContext& ctx, BlockPos pos, BlockState destroyed);
 void destroy_by_command(RuleContext& ctx, BlockPos pos);
 // A table applies its own explosion tests. Only fixed drops need the
 // explosion's fallback decay pass.
-struct ExplosionDecay {
+struct DestructionDrops {
     float radius{};
     bool handled{};
+    bool keep_sealed{}; // TNT and command destruction (kept_data)
 };
 // The stacks a block drops (loot tables roll from their random sequences):
 // what `tool` harvests, or, when it `exploded`, what it drops without a tool.
 std::vector<ItemStack> block_drops(RuleContext& ctx, BlockPos pos, BlockState destroyed, const ItemStack& tool, bool exploded,
-                                   bool by_entity = false, ExplosionDecay* decay = nullptr);
+                                   bool by_entity = false, DestructionDrops* cause = nullptr);
 // Spawns one stack as a block drop at `pos` (drawing its offset and velocity).
 void pop_resource(RuleContext& ctx, BlockPos pos, ItemStack stack);
 // Scatters a removed container's contents around its cell, as both target
@@ -594,7 +595,7 @@ std::optional<std::uint8_t> shulker_box_color(std::uint16_t item);
 bool is_shulker_box_item(std::uint16_t item);
 // `spilled` receives the contents when no item can hold them, for example
 // because one of them is nested as deeply as an item may be.
-ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s, std::vector<ItemStack>& spilled);
+ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s, std::vector<ItemStack>& spilled, bool keep_sealed = false);
 bool shulker_keeps_contents(RuleContext& ctx);
 struct ContainerContents {
     std::vector<ItemStack> slots;

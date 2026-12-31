@@ -43,11 +43,18 @@ std::optional<std::uint8_t> shulker_box_color(std::uint16_t item) {
 
 bool is_shulker_box_item(std::uint16_t item) { return shulker_box_color(item).has_value(); }
 
-ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s, std::vector<ItemStack>& spilled) {
+ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s, std::vector<ItemStack>& spilled, bool keep_sealed) {
     ItemStack box{box_items()[s.variant() % names.size()], 1};
     const auto* be = ctx.peek_block_entity(pos);
     const auto* data = ctx.data();
     if (!be || !data || !data->with_container) return box;
+    // In kept_data only the player breaks roll the sealed box's slots.
+    if (keep_sealed && be->loot && data->with_container_loot) {
+        if (auto patch = data->with_container_loot(be->components, be->loot.id(), be->loot.seed)) {
+            box.components = std::move(*patch);
+            return box;
+        }
+    }
     // Its name and other components, and its contents.
     LootCharts charts;
     RewardContext env;
