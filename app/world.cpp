@@ -1403,7 +1403,7 @@ void World::save(std::uint64_t next_ticket, SavePoint point, ForcedSaves selecti
     update_metadata(next_ticket);
     auto state = engine_->dump();
     bool replaced = false;
-    if (bundle_.data_version == 4189 && config_.allow_local_commands) {
+    if (bundle_.data_version == 4189) {
         // WAL recovery needs the live tickets, even for a dimension whose
         // last operation was a duplicate. Restore its previous selection
         // only at clean shutdown, after the last tick has committed.
