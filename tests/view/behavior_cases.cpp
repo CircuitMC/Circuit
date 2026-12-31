@@ -178,8 +178,13 @@ struct Field : Scene {
             return {};
         }
         tick();
-        for (const auto id : present())
-            if (!before.contains(id)) return id;
+        const auto expected = "minecraft:" + std::string(kind);
+        for (const auto id : present()) {
+            if (before.contains(id)) continue;
+            const auto body = engine->entity(level, id);
+            if (body && entity_kind_name(body->kind) == expected) return id;
+        }
+        refused = std::format(" no new {}", expected);
         return {};
     }
 };
@@ -202,6 +207,7 @@ Trip walk(const char* version, const Try& t) {
     if (b.target == "-" || (target = h.summon(b.target, place(stage.to), placed(b.target_data, corner))).value)
         walker = h.summon(b.kind, place(stage.from), placed(b.data, corner));
     if (!walker.value) return {"missing", h.refused};
+    if (target.value && !h.engine->entity(level, target)) return {"missing", " lost " + b.target};
     for (int age = 0; age <= t.ticks && !trip.decided(t); ++age) {
         std::vector<CommandBody> input;
         for (const auto& [when, text] : stage.later) {
@@ -233,6 +239,16 @@ Trip walk(const char* version, const Try& t) {
     return trip;
 }
 
+bool accepted(std::string_view answer, std::string_view recorded, bool open) {
+    return answer != "missing" && (answer == recorded) != open;
+}
+
+CIRCUIT_TEST("an open navigation answer still requires both summons") {
+    require(accepted("direct", "ring", true), "a known disagreement");
+    require(!accepted("ring", "ring", true), "report an agreement");
+    require(!accepted("missing", "ring", true), "a refused summon cannot stand in for a route");
+}
+
 void compare(const char* version, std::string_view topic) {
     const bool newer = std::string_view(version).ends_with("8");
     const char* only = std::getenv("CIRCUIT_BEHAVIOR");
@@ -247,7 +263,7 @@ void compare(const char* version, std::string_view topic) {
         const bool same = trip.answer == t.answer[newer];
         if (table) std::cout << std::format("{} {} {} {} {} is {}{}\n", same ? "SAME" : "DIFF", version, t.stage,
                                             t.body + (t.flag.empty() ? "" : "@" + t.flag), t.answer[newer], trip.answer, trip.note) << std::flush;
-        if (same == t.open[newer] && ++count <= 20)
+        if (!accepted(trip.answer, t.answer[newer], t.open[newer]) && ++count <= 20)
             wrong += std::format("\n{} {} {}: recorded {}, here {}{}{}", version, t.stage, t.body, t.answer[newer], trip.answer,
                                  trip.note, same ? "; not open any more" : "");
     }
