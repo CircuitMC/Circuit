@@ -16,14 +16,18 @@ skip|survival|||112-116
 item|glow_lichen
 skip|survival|||112-116
 item|vine
+put|survival|4|0 1 0=vine[east=false,north=false,south=false,up=true,west=false]|102
 skip|survival|||112-116
 item|pointed_dripstone
 skip|survival|||112-116
 item|cocoa_beans
+put|survival|5|0 1 0=air|98
+put|survival|5||102
 skip|survival|||112-116
 item|tube_coral
 skip|survival|||112-116
 item|pale_moss_carpet
+put|survival|4||76
 skip|survival|||112-116
 item|pitcher_plant
 skip|survival|||112-116

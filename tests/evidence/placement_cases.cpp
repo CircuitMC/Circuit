@@ -6,24 +6,17 @@
 #include "../support/engine_run.hpp"
 #include "../support/newest_rules.hpp"
 #include "../support/placement_scenes.hpp"
+#include <regex>
 
 namespace {
 using namespace circuit::test;
 
-// A state as the fixture writes it: without the namespace, properties in order.
+// The ages of vines and kelp are drawn.
 std::string notation_of(BlockState s) {
-    auto text = block_notation(s);
-    if (text.starts_with("minecraft:")) text.erase(0, 10);
-    const auto open = text.find('[');
-    if (open == std::string::npos) return text;
-    auto props = scenes::split(text.substr(open + 1, text.size() - open - 2), ',');
-    std::ranges::sort(props);
-    // The ages of vines and kelp are drawn.
-    const auto name = text.substr(0, open);
-    if (name == "kelp" || name == "cave_vines") std::erase_if(props, [](const std::string& p) { return p.starts_with("age="); });
-    std::string out = name + "[";
-    for (std::size_t i = 0; i < props.size(); ++i) out += (i ? "," : "") + props[i];
-    return out + "]";
+    auto text = scenes::notation_of(s);
+    if (text.starts_with("kelp[") || text.starts_with("cave_vines["))
+        text = text.substr(0, text.find('[')) + "[" + std::regex_replace(text.substr(text.find('[') + 1), std::regex("age=[0-9]+,?"), "");
+    return text;
 }
 
 void compare(const char* release, std::size_t expected) {

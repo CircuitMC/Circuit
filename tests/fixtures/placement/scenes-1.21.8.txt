@@ -870,11 +870,11 @@ put|creative|5||1-2
 put|creative|5|0 0 0=leaf_litter[facing=north,segment_amount=2]|5
 put|survival|4|0 0 0=leaf_litter[facing=north,segment_amount=1]|6 36
 put|survival|4|0 0 0=leaf_litter[facing=east,segment_amount=1]|7 27 35
-put|survival|4|0 0 0=leaf_litter[facing=south,segment_amount=1]|0 3-4 9-10 18-26 31-32 34 38-40 42 44 46 49-52 54-59 62 65-68 70 72 74-79
+put|survival|4|0 0 0=leaf_litter[facing=south,segment_amount=1]|0 3-4 9-10 18-26 31-34 38-40 42 44 46 49-52 54-59 62 65-68 70 72 74-79
 put|survival|4|0 0 0=leaf_litter[facing=west,segment_amount=1]|8 17 37
 put|survival|5||1-2 11-16 30 41 43 45 47-48 53 60-61 63-64 69 71 73 115-116 164-165
 put|survival|4|0 0 0=leaf_litter[facing=north,segment_amount=2]|5 28-29
-put|survival|4|0 0 0=leaf_litter[facing=south,segment_amount=1];0 1 0=air|33 80
+put|survival|4|0 0 0=leaf_litter[facing=south,segment_amount=1];0 1 0=air|80
 put|survival|4|0 0 0=leaf_litter[facing=east,segment_amount=2]|112
 put|survival|4|0 0 0=leaf_litter[facing=east,segment_amount=3]|113
 put|survival|4|0 0 0=leaf_litter[facing=east,segment_amount=4]|114
@@ -883,9 +883,9 @@ put|survival|4|0 0 0=leaf_litter[facing=north,segment_amount=4]|163
 item|cactus_flower|cactus_flower|
 put|creative|5|0 0 0=cactus_flower|0 3-4
 put|creative|5||1-2 5
-put|survival|4|0 0 0=cactus_flower|0 3-4 6-10 17-27 31-32 34-40 42 44 46 49-59 62-63 65-68 70-79 112-116
+put|survival|4|0 0 0=cactus_flower|0 3-4 6-10 17-27 31-40 42 44 46 49-59 62-63 65-68 70-79 112-116
 put|survival|5||1-2 5 11-16 28-30 41 43 45 47-48 60-61 64 69
-put|survival|4|0 0 0=cactus_flower;0 1 0=air|33 80
+put|survival|4|0 0 0=cactus_flower;0 1 0=air|80
 item|pale_moss_carpet|pale_moss_carpet|
 put|creative|5|0 0 0=pale_moss_carpet[bottom=true,east=none,north=none,south=none,west=none]|0 3-4
 put|creative|5||1-2
@@ -1018,7 +1018,7 @@ put|creative|5|0 0 0=amethyst_cluster[facing=up,waterlogged=true]|3
 put|creative|5|0 0 0=amethyst_cluster[facing=south,waterlogged=false]|2
 put|creative|5|0 0 0=amethyst_cluster[facing=down,waterlogged=false]|1
 put|creative|5||5
-put|survival|4|0 0 0=amethyst_cluster[facing=up,waterlogged=false]|0 4 6-10 20-26 31-32 34-39 42 44 46 50 52 54-59 62 65-68 70 72 78-79 97-98 104-105 112-136
+put|survival|4|0 0 0=amethyst_cluster[facing=up,waterlogged=false]|0 4 6-10 20-26 31-32 34-39 42 44 46 50 52 54-59 62 65-68 70 72 78-79 104-105 112-136
 put|survival|4|0 0 0=amethyst_cluster[facing=down,waterlogged=false]|1 11-13 49 91 93 99 106
 put|survival|4|0 0 0=amethyst_cluster[facing=south,waterlogged=false]|2 107 109-110
 put|survival|4|0 0 0=amethyst_cluster[facing=west,waterlogged=false]|14 17 40 81 85-89 108
@@ -1027,8 +1027,9 @@ put|survival|4|0 0 0=amethyst_cluster[facing=east,waterlogged=false]|16
 put|survival|4|0 0 0=amethyst_cluster[facing=up,waterlogged=true]|3 51 74-77 111
 put|survival|4|0 0 0=amethyst_cluster[facing=south,waterlogged=true]|18
 put|survival|4|0 0 0=amethyst_cluster[facing=down,waterlogged=true]|19
-put|survival|5||5 27-30 41 43 45 47-48 53 60-61 63-64 69 71 73 82-84 90 92 94-96 100-103
-put|survival|4|0 0 0=amethyst_cluster[facing=up,waterlogged=false];0 1 0=air|33 80
+put|survival|5||5 27-30 41 43 45 47-48 53 60-61 63-64 69 71 73 82-84 90 92 94-97 100-101 103
+put|survival|4|0 0 0=amethyst_cluster[facing=up,waterlogged=false];0 1 0=air|33 80 98
+put|survival|4|0 1 0=amethyst_cluster[facing=down,waterlogged=false]|102
 item|glow_lichen|glow_lichen|
 put|creative|5|0 0 0=glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]|0 4-5
 put|creative|5|0 0 0=glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]|3
@@ -1043,9 +1044,9 @@ put|survival|4|0 0 0=glow_lichen[down=false,east=false,north=false,south=false,u
 put|survival|4|0 0 0=glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]|3 51 74-77
 put|survival|4|0 0 0=glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=true,west=false]|18
 put|survival|4|0 0 0=glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=true,west=false]|19
-put|survival|4|0 1 0=glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]|30
-put|survival|4|0 0 0=glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false];0 1 0=air;1 0 0=air|33
-put|survival|5||43 45 47-48 53 61 63-64 69 71 73 83-84 90 94-96 100-102 110
+put|survival|4|0 1 0=glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]|30 102
+put|survival|4|0 0 0=glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false];1 0 0=air|33
+put|survival|5||43 45 47-48 53 61 63-64 69 71 73 83-84 90 94-96 100-101 110
 put|survival|4|0 0 0=glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false];0 1 0=air|80
 put|survival|4|0 0 0=glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=true]|109
 put|survival|4|0 0 0=glow_lichen[down=true,east=false,north=true,south=false,up=false,waterlogged=true,west=false]|111
@@ -1053,13 +1054,14 @@ item|vine|vine|
 put|creative|5||0 3-5
 put|creative|5|0 0 0=vine[east=false,north=true,south=false,up=false,west=false]|2
 put|creative|5|0 0 0=vine[east=false,north=false,south=false,up=true,west=false]|1
-put|survival|5||0 3-10 20-24 28-29 33 42-43 45-48 51-77 80 83-84 90 93-98 100-103 112-116 118 120 122 124 126 128 130 132 134 136
+put|survival|5||0 3-10 20-24 28-29 33 42-43 45-48 51-77 80 83-84 90 93-98 100-101 103 112-116 118 120 122 124 126 128 130 132 134 136
 put|survival|4|0 0 0=vine[east=false,north=false,south=false,up=true,west=false]|1 11-13 19 31 49 78-79 91-92 99 104-106 121 131
 put|survival|4|0 0 0=vine[east=false,north=true,south=false,up=false,west=false]|2 18 25-26 34 37-39 41 44 50 110-111 127
 put|survival|4|0 0 0=vine[east=true,north=false,south=false,up=false,west=false]|14 17 32 40 81-82 85-89 108 123
 put|survival|4|0 0 0=vine[east=false,north=false,south=true,up=false,west=false]|15 117 135
 put|survival|4|0 0 0=vine[east=false,north=false,south=false,up=false,west=true]|16 27 35-36 109 119 125 129 133
 put|survival|4|0 1 0=vine[east=false,north=false,south=false,up=true,west=false]|30
+put|survival|4|0 1 0=air|102
 put|survival|4|0 0 0=vine[east=false,north=true,south=false,up=false,west=true]|107
 item|pointed_dripstone|pointed_dripstone|
 put|creative|5|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]|0 4
@@ -1067,22 +1069,21 @@ put|creative|5|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=up,water
 put|creative|5||2
 put|creative|5|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]|1
 put|creative|5|0 0 0=pointed_dripstone[thickness=frustum,vertical_direction=up,waterlogged=false];0 1 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]|5
-put|survival|4|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]|0 4 6-10 17 20-27 31-40 42 44 46 50 52 54-59 62 65-68 70 72 78-79 98 103 105-106 109 112-120 122-124 126-130 132-134 136
+put|survival|4|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]|0 4 6-10 17 20-27 31-40 42 44 46 50 52 54-59 62 65-68 70 72 78-79 103 105-106 109 112-120 122-124 126-130 132-134 136
 put|survival|4|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]|1 11-13 49 91 93 104 121 125 131 135
-put|survival|5||2 14-16 28-29 41 43 45 47-48 53 60-61 63-64 69 71 73 81-90 92 94-96 107-108 110
+put|survival|5||2 14-16 28-29 41 43 45 47-48 53 60-61 63-64 69 71 73 81-90 92 94-98 102 107-108 110
 put|survival|4|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=true]|3 18 51 74-77 111
 put|survival|4|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=true]|19
 put|survival|4|0 0 0=pointed_dripstone[thickness=frustum,vertical_direction=up,waterlogged=false];0 1 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]|5
 put|survival|4|0 1 0=pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]|30
 put|survival|4|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false];0 1 0=air|80
-put|survival|4|0 0 0=pointed_dripstone[thickness=tip_merge,vertical_direction=up,waterlogged=false];0 1 0=pointed_dripstone[thickness=tip_merge,vertical_direction=down,waterlogged=false]|97
 put|survival|4|0 -1 0=pointed_dripstone[thickness=tip_merge,vertical_direction=up,waterlogged=false];0 0 0=pointed_dripstone[thickness=tip_merge,vertical_direction=down,waterlogged=false]|99
 put|survival|4|0 -1 0=pointed_dripstone[thickness=frustum,vertical_direction=up,waterlogged=false];0 0 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]|100
 put|survival|4|0 -2 0=pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false];0 -1 0=pointed_dripstone[thickness=frustum,vertical_direction=up,waterlogged=false];0 0 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]|101
-put|survival|4|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false];0 1 0=pointed_dripstone[thickness=frustum,vertical_direction=down,waterlogged=false]|102
 item|cocoa_beans|cocoa|
 put|creative|5||0-5
-put|survival|5||0-84 87-136
+put|survival|5||0-84 87-101 103-136
+put|survival|5|0 1 0=air|102
 put|survival|4|0 0 0=cocoa[age=0,facing=east]|85-86
 item|tube_coral|tube_coral[waterlogged=false]|
 put|creative|5|0 0 0=tube_coral[waterlogged=false]|0 4
@@ -1243,6 +1244,6 @@ put|survival|4|0 0 0=sea_pickle[pickles=1,waterlogged=false]|0 4 6-10 17 20-27 3
 put|survival|5||1-2 11-16 30 41 43 45 47-48 164-165
 put|survival|4|0 0 0=sea_pickle[pickles=1,waterlogged=true]|3 18-19 51
 put|survival|4|0 0 0=sea_pickle[pickles=2,waterlogged=true]|5 28-29
-put|survival|4|0 0 0=sea_pickle[pickles=1,waterlogged=false];0 1 0=water[level=0]|33
+put|survival|4||33
 put|survival|4|0 0 0=sea_pickle[pickles=3,waterlogged=true]|162
 put|survival|4|0 0 0=sea_pickle[pickles=4,waterlogged=true]|163
