@@ -181,4 +181,31 @@ CIRCUIT_TEST("navigation stops when raiders celebrate a loss") {
     }
 }
 
+CIRCUIT_TEST("navigation forgets a lost victim but keeps a golem's idle walk") {
+    for (auto game : games) for (bool hunting : {false, true}) {
+        Field field(game);
+        Entity golem{EntityKind::iron_golem};
+        golem.assign_spawn_id({1});
+        if (hunting) golem.mob().victim = {1, 2};
+        require(golem.set_ground_roam(GroundRoam{{9, 64, 4}, 0, 6}), "active walk");
+        const HostileProfile profile{1.4f, 2.7f, .25f, 2.3, 16., 15.f, false, false, true};
+        require(!hunt_ground_mob(field, golem, profile) && golem.mob().victim == circuit::entity::Uuid{}, "empty field");
+        require(golem.ground_roam().has_value() != hunting, "only a lost target cancels navigation");
+    }
+}
+
+CIRCUIT_TEST("navigation rechecks a bee's next flight cell when it fills with water") {
+    for (auto game : games) {
+        Field field(game);
+        Entity bee{EntityKind::bee};
+        bee.position = {4.5, 64., 4.5};
+        const auto fly = [&] { return next_stop(field, bee, {.7f, .6f, .3f, 32.}, {8.5, 64., 4.5}, Medium::air); };
+        const auto first = fly();
+        require(first && *first == Vec3{5.5, 64., 4.5}, "straight through air");
+        field.blocks[block_of(*first)] = blocks::water_source();
+        ++bee.tick_count;
+        const auto second = fly();
+        require(second && second != first && bee.ground_roam() && bee.ground_roam()->goal == block_of(*second), "replan around water");
+    }
+}
 } // namespace

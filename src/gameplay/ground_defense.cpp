@@ -7,6 +7,7 @@
 #include "team_rules.hpp"
 #include "enderman_attention.hpp"
 #include "hostile.hpp"
+#include "ground_walk.hpp"
 #include "slime.hpp"
 #include "block_ray.hpp"
 #include "creeper_hit.hpp"
@@ -112,6 +113,7 @@ std::optional<contracts::Vec3> hunt_ground_mob(RuleContext& ctx, Entity& source,
         limit = square;
     }
     if (!closest) {
+        if (!looking) cancel_roam(source);
         m.victim = {};
         if (source.kind == EntityKind::enderman) enderman::disengage(m);
         return {};
