@@ -3935,11 +3935,25 @@ struct Plan {
         if (!edit) return fail();
         auto result = storage_edit::apply(*root, op.command.target.steps, *edit, version == 772);
         if (!result || !result->modified || !result->write) return fail();
-        if (!editable) return std::unexpected("Unsupported block data change.");
         const auto& write = *result->write;
         protocol::Reader reader(write.live ? write.live->bytes() : write.saved.bytes());
         const auto next = protocol::nbt::read_network(reader, {.reject_duplicate_keys = true});
         if (!next || reader.remaining()) return fail();
+        if (!editable) {
+            if (!source.write_contents) {
+                if (source.item_error) source.item_error->live = true;
+                return std::unexpected("This command needs the running world.");
+            }
+            if (frame.invocation) return std::unexpected("The lines before it are not in the world yet.");
+            if (!source.write_contents(frame.level, at, *next)) return std::unexpected("Unsupported block data change.");
+            if (top || fork) {
+                auto reply = view::command_feedback::statement(action_reply::block_data(at), {}, version == 772);
+                if (!feedback_budget.spend(reply)) return std::unexpected("Data output too large.");
+                report.feedback.push_back(std::move(reply));
+            }
+            if (top) report.reply = Reply::group;
+            return deliver(frame, true, result->modified);
+        }
         // ChangeBlockData can update the memory or the comparator's
         // signal. Reject a mixed edit before discarding any other field.
         const auto writable = [&](std::string_view key) {
