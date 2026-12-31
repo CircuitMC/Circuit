@@ -770,6 +770,40 @@ int main() {
         require(observed.contains("lore") && observed.contains("dyed_color") && observed.contains("item_name"), "official stack coverage");
     });
 
+    suite.run("farm variant components save by name and restore the official slot bytes", [] {
+        const auto& codec = *ComponentCodec::for_protocol(772);
+        auto ctx = open_context(772);
+        // The three registries in registries/java-1.21.8.txt start with cold.
+        const std::set<std::string_view> registries{"pig_variant", "cow_variant", "chicken_variant"};
+        ctx.name_of = [&](std::string_view registry, std::uint32_t id) -> std::optional<std::string_view> {
+            if (registries.contains(registry) && id == 0) return "minecraft:cold";
+            return {};
+        };
+        ctx.id_of = [&](std::string_view registry, std::string_view name) -> std::optional<std::uint32_t> {
+            if (registries.contains(registry) && name == "minecraft:cold") return 0;
+            return {};
+        };
+        const std::set<std::string_view> variants{"pig/variant", "cow/variant", "chicken/variant"};
+        std::set<std::string_view> seen;
+        for (const auto& [command, bytes] : official_stacks("1.21.8")) {
+            if (!command.contains("chicken/variant")) continue;
+            Reader r(bytes);
+            require(r.varint() && r.varint(), "stack header");
+            const auto patch = codec.read(r, ctx).value();
+            for (const auto& part : patch.rest.added()) {
+                const auto key = codec.type_name(part.type);
+                if (!variants.contains(key)) continue;
+                const auto saved = codec.to_save(part.type, part.value, ctx);
+                require(saved && *saved == nbt::Tag::string("minecraft:cold") &&
+                        codec.from_save(part.type, *saved, ctx) == part.value, std::string(key));
+                seen.insert(key);
+            }
+        }
+        require(seen == variants, "the three farm variants");
+        for (const auto key : variants)
+            require(!ComponentCodec::for_protocol(769)->type_id(key), "no farm variant component in 1.21.4");
+    });
+
     suite.run("save forms name registry entries", [] {
         const auto& codec = *ComponentCodec::for_protocol(772);
         auto ctx = open_context(772);
