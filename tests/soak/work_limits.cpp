@@ -46,6 +46,36 @@ CIRCUIT_TEST("work limits reject oversized rules before a tick starts") {
     }
 }
 
+CIRCUIT_TEST("work limits leave random ticks active at the maximum accepted speed") {
+    for (auto game : versions) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        WorldDump state;
+        state.entity_namespace = entity::Uuid{7, 29};
+        state.next_entity_id = 1;
+        runtime::EngineOptions options;
+        options.chunk_lifecycle = runtime::ChunkLifecycle::live;
+        options.flat_layers = {{"minecraft:bedrock", 1}, {"minecraft:dirt", 2}, {"minecraft:grass_block", 1}};
+        auto strict = runtime::strict_engine_factory()(bundle, 7, options, &state);
+        auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, options, &state);
+        const std::vector<Command> setup{
+            {1, SetGameRule{"randomTickSpeed", 0}},
+            {2, AddTicket{1, {}, 0, TicketType::player_loading, 31}},
+            {3, AddTicket{2, {}, 0, TicketType::player_simulation, 31}},
+            {4, PlayerPresence{{1, 1}, {8.5, -60, 8.5}}}};
+        strict->advance(setup);
+        oracle->advance(setup);
+        const auto before = strict->dump().overworld().random_tick;
+        const std::vector<Command> commands{{5, SetGameRule{"randomTickSpeed", 1'000'000}}};
+        strict->advance(commands);
+        oracle->advance(commands);
+        const auto after = strict->dump();
+        require(after.game_rules.at("randomTickSpeed") == 1'000'000 && before != after.overworld().random_tick,
+                "the accepted tick consumed random positions");
+        require(after == oracle->dump() && strict->trace() == oracle->trace() && strict->changes() == oracle->changes(),
+                "both engines made the same picks");
+    }
+}
+
 CIRCUIT_TEST("work limits apply to pack functions, execute and player commands") {
     Rig::Directory pack;
     std::ofstream(pack.path / "pack.mcmeta") << R"({"pack":{"pack_format":61,"supported_formats":[61,81]}})";
