@@ -7,6 +7,7 @@ namespace circuit::gameplay::detail::village {
 // After a blow of a zombie: half of the villagers it kills turn on normal
 // difficulty and every one on hard.
 void infect(RuleContext&, EntityId);
+void strike(RuleContext&, const Entity& villager);
 [[nodiscard]] std::optional<contracts::Vec3> turn(RuleContext&, Entity&);
 void attacked(Entity&, contracts::PlayerKey);
 void witnesses(RuleContext&, const Entity&, contracts::PlayerKey);

@@ -42,20 +42,14 @@ int recovery(RuleContext& ctx, Entity& body) {
     return ticks;
 }
 
-// Replacement transfers the profession and accumulated reputation. The
-// new living body starts with its own health, arrival order and local clock.
-Entity replace(const Entity& old, bool cure, LevelRandom& rng) {
-    Entity child{cure ? EntityKind::villager : EntityKind::zombie_villager};
+// The new body starts with its own health, arrival order and local clock.
+Entity replace(const Entity& old, EntityKind kind, LevelRandom& rng) {
+    Entity child{kind};
     child.position = old.position;
     child.velocity = old.velocity;
     if (old.animal_display().present() &&
         !child.set_animal_name(old.animal_name(), old.animal_name_visible()))
         throw std::logic_error("invalid converted villager name");
-    auto& v = child.edit_resident();
-    const auto& prior = old.resident();
-    v.profile = prior.profile;
-    v.gossips = prior.gossips;
-    v.empty_offers = prior.empty_offers;
     const auto common = [](const auto& from, auto& to) {
         to.yaw = from.yaw;
         to.pitch = from.pitch;
@@ -69,9 +63,22 @@ Entity replace(const Entity& old, bool cure, LevelRandom& rng) {
     };
     LivingState effects;
     effects.effects = old.animal_effects();
+    if (kind == EntityKind::witch) {
+        // The witch in commands/life still has both of the villager's tags.
+        common(old.mob(), child.mob());
+        child.mob().tags = old.mob().tags;
+        if (!child.set_splash_effects(std::move(effects.effects))) throw std::logic_error("invalid converted effects");
+        keep_random(child, rng);
+        return child;
+    }
+    auto& v = child.edit_resident();
+    const auto& prior = old.resident();
+    v.profile = prior.profile;
+    v.gossips = prior.gossips;
+    v.empty_offers = prior.empty_offers;
     const double initial = rng.next_double();
     const double bonus = (initial - rng.next_double()) * .11485;
-    if (cure) {
+    if (kind == EntityKind::villager) {
         common(old.zombie(), child.mob());
         child.mob().follow_bonus = bonus;
         child.mob().tags = old.projectile_tags();
@@ -98,14 +105,15 @@ Entity replace(const Entity& old, bool cure, LevelRandom& rng) {
     return child;
 }
 
-void convert(RuleContext& ctx, const Entity& original, bool cure) {
+void convert(RuleContext& ctx, const Entity& original, EntityKind kind) {
+    const bool cure = kind == EntityKind::villager;
     const auto id = original.id;
     if (!cure && original.resident().sleeping) villager_bed(ctx, id, false);
     const Entity old = *ctx.peek_entity(id);
     const auto pos = block_of(old.position);
     const auto boat = ctx.vehicle_of(old.id);
     auto rng = own_random(old);
-    auto child = replace(old, cure, rng);
+    auto child = replace(old, kind, rng);
     child.last_tick = ctx.now();
     leads::carry(old, child);
     const bool second_lead = cure && old.leash();
@@ -115,7 +123,7 @@ void convert(RuleContext& ctx, const Entity& original, bool cure) {
         const auto& gear = old.zombie().loadout.get();
         for (std::size_t i = 0; i < gear.equipment.size(); ++i)
             if (!gear.equipment[i].empty() && gear.drop_chances[i] > 1.f) drops.push_back(gear.equipment[i]);
-    } else if (ctx.bundle().protocol == 769) {
+    } else if (kind == EntityKind::zombie_villager && ctx.bundle().protocol == 769) {
         auto profile = child.zombie().loadout.get();
         profile.drop_chances.fill(.085f);
         if (!child.zombie().loadout.set(std::move(profile))) throw std::logic_error("invalid infection drop chances");
@@ -136,6 +144,8 @@ void convert(RuleContext& ctx, const Entity& original, bool cure) {
     }
     ctx.record(TraceKind::entity_removed, pos, old.id.value, static_cast<std::uint64_t>(RemovalReason::despawned));
     ctx.remove_entity(old.id);
+    // The resident level events are only for curing and infection.
+    if (kind == EntityKind::witch) return;
     ctx.record(TraceKind::resident_conversion, pos, old.id.value, fresh.value,
                (cure ? 1U : 2U) | (silent ? 256U : 0U));
     if (cure)
@@ -155,8 +165,12 @@ bool cure(RuleContext& ctx, Entity& actor) {
         actor.edit_resident().curing = remaining;
         return false;
     }
-    convert(ctx, actor, true);
+    convert(ctx, actor, EntityKind::villager);
     return true;
+}
+
+void strike(RuleContext& ctx, const Entity& villager) {
+    convert(ctx, villager, EntityKind::witch);
 }
 
 void attacked(Entity& victim, PlayerKey attacker) {
@@ -169,6 +183,7 @@ void attacked(Entity& victim, PlayerKey attacker) {
 void infect(RuleContext& ctx, EntityId id) {
     auto* victim = ctx.entity(id);
     if (!victim || victim->kind != EntityKind::villager || victim->mob().health > 0.f) return;
-    if (ctx.difficulty() == 3 || (ctx.difficulty() == 2 && ctx.random_float() < .5f)) convert(ctx, *victim, false);
+    if (ctx.difficulty() == 3 || (ctx.difficulty() == 2 && ctx.random_float() < .5f))
+        convert(ctx, *victim, EntityKind::zombie_villager);
 }
 } // namespace circuit::gameplay::detail::village
