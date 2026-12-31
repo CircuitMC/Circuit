@@ -12,6 +12,8 @@
 #include "../../src/protocol/sound_tables.hpp"
 #include "../../src/server/access.hpp"
 #include "../../src/server/cart_data.hpp"
+#include "../../src/server/block_interpreter.hpp"
+#include "../../src/server/editor_data.hpp"
 #include "../../src/server/predicate_snbt.hpp"
 #include "../../src/view/data_command.hpp"
 #include "../oracle/oracle_engine.hpp"
@@ -169,8 +171,13 @@ struct Yard {
         view::ExtraCommands all;
         all.effects = all.items = all.clear = all.give = all.block_source = all.block_target = all.data = all.player_data = true;
         all.storage = all.entity_data = all.operations = true;
+        const auto factory = [&](const VersionBundle& game, std::uint64_t seed, runtime::EngineOptions options, const WorldDump* state) {
+            options.block_interpreter = server::command_interpreter(*data);
+            if (data->packs) options.templates = server::template_host(game, &*data->packs, data->components, data->game);
+            return runtime::server_engine_factory()(game, seed, options, state);
+        };
         h = std::make_unique<Host>((std::string("java-") + version).c_str(), portal_rules, nullptr, 0, false, data, false, 2, true,
-                                   runtime::server_engine_factory(), std::numeric_limits<std::size_t>::max(),
+                                   factory, std::numeric_limits<std::size_t>::max(),
                                    view::ChunkProjection::current, view::operator_menu(bundle, 4, true, true, all).help,
                                    nullptr, book, std::function<void(std::string_view)>{},
                                    [](view::Sessions::Config& config) { config.enforce_whitelist = false; });
@@ -307,7 +314,14 @@ struct Yard {
         const auto put = [&](BlockPos by, const std::string& state) {
             const auto at = place_of(by);
             const auto data = state.find('{');
-            // Nor does one give a block a name: the player puts a named one down.
+            if (data != std::string::npos && (state.starts_with("chiseled_bookshelf") ||
+                state.starts_with("lectern[has_book=true]") || state.starts_with("beacon{"))) {
+                h->tick();
+                h->command(std::format("setblock {} {} {} {}", at.x, at.y, at.z, state));
+                h->tick();
+                return;
+            }
+            // Put the remaining named blocks down by hand.
             if (const auto quote = state.find("{CustomName:"); quote != std::string::npos) {
                 h->command(std::format("setblock {} {} {} short_grass", at.x, at.y, at.z));
                 // Its state is the default one, as the recording's command set it.
@@ -327,15 +341,6 @@ struct Yard {
                 return;
             }
             h->command(std::format("setblock {} {} {} {}", at.x, at.y, at.z, state.substr(0, data)));
-            // No command fills a shelf: the player puts the book in.
-            if (const auto id = state.find("id:\""); state.starts_with("chiseled_bookshelf") && state.contains("slot_0_occupied=true]{")) {
-                h->command(std::format("setblock {} {} {} chiseled_bookshelf[facing=south]", at.x, at.y, at.z));
-                h->command("item replace entity Alice hotbar.0 with " + state.substr(id + 4, state.find('"', id + 4) - id - 4));
-                h->tick();
-                use(by, 3, {.1f, .8f, 1.f});
-                h->command("clear Alice");
-                return;
-            }
             if (data != std::string::npos) h->tick(), h->command(std::format("data merge block {} {} {} {}", at.x, at.y, at.z, state.substr(data)));
         };
         const bool hung = c.aside("dig") && c.name.ends_with(" below"); // it needs the block above first
@@ -599,6 +604,14 @@ std::set<std::string> left_out(const Click& c) {
 void compare(const char* release) {
     if (!official_jar(std::string_view(release) == "1.21.8" ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4")) return;
     Yard yard(release);
+    // The former inventory-only reader returned "no data" for these
+    // blocks. Compare the newly visible field separately in both directions.
+    std::ifstream marks(CIRCUIT_SOURCE_DIR "/tests/view/click_data_gaps.txt");
+    require(marks.is_open(), "click_data_gaps.txt");
+    std::set<std::string> gaps;
+    const auto prefix = std::string(release) + " ";
+    for (std::string line; std::getline(marks, line);)
+        if (line.starts_with(prefix)) require(gaps.insert(line.substr(prefix.size())).second, line);
     std::size_t compared{}, wrong{};
     std::string report;
     for (const auto& c : clicks(release)) {
@@ -611,11 +624,20 @@ void compare(const char* release) {
         const auto got = yard.click(c, agrees);
         std::string bad = agrees ? "" : "\n    the oracle differs";
         const auto skipped = left_out(c);
-        for (const auto& [name, value] : got)
-            if (const auto& want = c.wanted.at(name); value != (name == "drops" ? in_piles(split(want, ';')) : want) && value != "no data" && !skipped.contains(name)) bad += std::format("\n    {}: {} instead of {}", name, value, want);
+        for (const auto& [name, value] : got) {
+            const auto& want = c.wanted.at(name);
+            if (name == "data" && gaps.erase(c.name)) {
+                if (value == "no data") bad += "\n    lost access to block data";
+                else if (value == want) bad += "\n    block data no longer a gap";
+                else if (std::getenv("CIRCUIT_TALK_GAPS"))
+                    std::cerr << std::format("{} {} data: {} instead of {}\n", release, c.name, value, want);
+            } else if (value != (name == "drops" ? in_piles(split(want, ';')) : want) && value != "no data" && !skipped.contains(name))
+                bad += std::format("\n    {}: {} instead of {}", name, value, want);
+        }
         ++compared;
         if (!bad.empty()) ++wrong, report += std::format("\n{} {}{}", release, c.name, bad);
     }
+    if (!std::getenv("CIRCUIT_CLICK") && !gaps.empty()) require(false, "missing data gap " + *gaps.begin());
     require(compared > 0, "clicks to compare");
     require(!wrong, std::format("{} of {} clicks differ{}", wrong, compared, report));
 }

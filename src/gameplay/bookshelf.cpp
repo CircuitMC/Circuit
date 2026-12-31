@@ -87,6 +87,9 @@ bool use_bookshelf(RuleContext& ctx, PlayerInventory& inv, BlockPos pos, std::si
         container_changed(ctx, pos);
         return true;
     }
+    // A command can supply a book without setting the occupied bit.
+    // In that case an empty hand leaves it on the shelf (clicking_contents).
+    if (held.empty() && !(ctx.block(pos).variant() & (1u << slot))) return false;
     // A full slot's book comes out into the inventory (the hand first), or
     // drops at the player's feet without room.
     const auto book = be->slots[slot];
