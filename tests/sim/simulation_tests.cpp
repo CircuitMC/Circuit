@@ -11,6 +11,7 @@
 #include "../support/engine_run.hpp"
 #include "../support/light_reference.hpp"
 #include "../support/scenarios.hpp"
+#include "../support/saved_ticks.hpp"
 #include <cmath>
 #include <limits>
 #include <circuit/contracts/replay.hpp>
@@ -125,7 +126,8 @@ std::string compare(const Scenario& s, const Inputs& in, const VersionBundle& b,
         }
         if (restore && (t == 1 || t == s.ticks / 3 || t == 2 * s.ticks / 3 || t == s.ticks - 1)) {
             const auto saved = engines.front().second->dump();
-            auto restored = factory(b, s.seed, {}, &saved);
+            const auto opened = round_trip({std::string(b.id), std::string(b.rules->id), s.seed, saved, {}});
+            auto restored = factory(b, s.seed, {}, &opened.state);
             if (auto diff = exact_difference(restored->dump(), saved); !diff.empty())
                 return std::format("{} {}: restored state at {}: {}", b.id, s.name, t, diff);
             engines.emplace_back(t, std::move(restored));
