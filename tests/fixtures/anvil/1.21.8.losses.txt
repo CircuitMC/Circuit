@@ -34,7 +34,6 @@ minecraft:overworld at 39.5 -60.0 39.5, minecraft:magma_cube: entity minecraft:m
 minecraft:overworld at 37.5 -60.0 42.5, minecraft:silverfish: entity minecraft:silverfish
 minecraft:overworld at 43.5 -60.0 42.5, minecraft:slime: entity minecraft:slime
 minecraft:overworld at 35.5 -60.0 45.5, minecraft:warden: entity minecraft:warden
-minecraft:overworld at 45.5 -60.0 49.5, minecraft:villager: entity minecraft:villager (invalid village resident)
 minecraft:overworld at 41.5 -60.0 52.5, minecraft:area_effect_cloud: entity minecraft:area_effect_cloud
 minecraft:overworld at 47.5 -60.0 52.5, minecraft:chest_minecart: unsupported minecart cargo, cage or display state
 minecraft:overworld at 57.5 -60.0 42.5, minecraft:spider: entity minecraft:spider

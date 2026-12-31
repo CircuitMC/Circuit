@@ -157,7 +157,7 @@ bool cold(const Entity& e) {
     const auto live = [](const auto& m) {
         return m.head_yaw != m.yaw || m.activity != gameplay::HostileActivity{};
     };
-    return v.stock_day || v.golem_delay || v.panic || v.breeding || v.assignment || v.promotion || v.refusal ||
+    return v.stock_day || v.panic || v.breeding || v.assignment || v.promotion || v.refusal ||
            (e.kind == EntityKind::villager ? live(e.mob()) : live(e.zombie()));
 }
 

@@ -214,6 +214,13 @@ CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
                 const auto& ordinary = same_actor(now, back->state, "d_zombie");
                 require(ordinary.undead().loadout.get().drop_chances[0] == (world == std::string_view("1.21.8") ? .085f : 0.f),
                         "explicit zeros survive an upgrade");
+                const auto& villager = same_actor(now, back->state, "f_villager1").resident();
+                require(villager.golem_delay == 55 && villager.last_slept == 77 && villager.profile.offers.size() == 1 &&
+                        villager.inventory.size() == 1 && villager.gossips.size() == 1, "golem memory, trade, inventory and gossip");
+                const auto librarian = recorded_actor(original, 2, 3, "f_villager1");
+                const auto restored = recorded_actor(target, 2, 3, "f_villager1");
+                for (const auto* field : {"Brain", "Offers", "Gossips", "Inventory"})
+                    require(restored.find(field) && *restored.find(field) == *librarian.find(field), field);
                 const auto& affected = same_actor(now, back->state, "f_zeffect");
                 const auto& z = affected.zombie();
                 require(z.baby && z.can_break_doors && z.silent && z.invulnerable && z.glowing && z.no_gravity &&
