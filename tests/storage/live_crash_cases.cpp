@@ -173,6 +173,42 @@ CIRCUIT_TEST("a crash in front of any step of a live save finds every tick that 
     }
 }
 
+CIRCUIT_TEST("a manifest never names a log that failed before it was written") {
+    for (const auto id : versions) {
+        std::size_t failures = 0;
+        for (std::size_t step = 0; step < 32; ++step) {
+            Steps disk;
+            auto dir = open_world(disk, id);
+            dir.checkpoint_columns(state(id, 0)).value();
+            LiveWriter writer(dir);
+            writer.append(input(1), true).value();
+            disk.seen = 0;
+            disk.at = step;
+            writer.start([id] { return state(id, 1); }).value();
+            if (!disk.entered.try_acquire_for(2s)) break;
+            const auto successor = root / storage::segment_name(1, 2);
+            const bool early = disk.exists(root / "manifest.tmp") || disk.stopped == "rename manifest" ||
+                               !disk.exists(successor) || disk.stopped.starts_with("sync") || disk.stopped.starts_with("append") ||
+                               disk.stopped.starts_with("write manifest") || disk.stopped.starts_with("remove");
+            if (!early && disk.stopped == "directory writer" && !failures) {
+                // Both logs get the tick. Only the new one loses it, and the
+                // ticks before it, which the old one keeps.
+                writer.append(input(2), false).value();
+                disk.fail_sync_once(disk.operations() + 1);
+                require(!writer.append(input(3), true), "the sync of the new log fails");
+                disk.release.release();
+                require(!writer.poll(60s).value().status, "and the save with it");
+                require(reopened(disk.crashed(nullptr, true), id, 1) == 3, "the old log still counts");
+                ++failures;
+                continue;
+            }
+            disk.release.release();
+            writer.poll(60s).value().status.value();
+        }
+        require(failures == 1, "met the step before the manifest");
+    }
+}
+
 CIRCUIT_TEST("a save and an early write let go of the snapshot before they need the disk") {
     const auto id = versions[1];
     Steps disk;
