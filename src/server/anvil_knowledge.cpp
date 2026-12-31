@@ -86,18 +86,20 @@ std::string timestamp(std::int64_t ms) {
 }
 
 using Completion = std::map<std::string, bool>;
-bool read_advancement(std::map<std::string, std::int64_t>& entries, const Json& record) {
+bool read_advancement(KnowledgeData::Criteria& entries, const Json& record, std::vector<std::string>& malformed) {
     if (record.kind() != Json::Kind::object || record.members().size() != 2) return false;
     const auto* criteria = record.find("criteria");
     const auto* flag = record.find("done");
     if (!criteria || criteria->kind() != Json::Kind::object || criteria->members().empty() ||
         !flag || flag->kind() != Json::Kind::boolean) return false;
     for (const auto& [key, value] : criteria->members()) {
-        if (value.kind() != Json::Kind::string) return false;
-        const auto ms = date(value.as_string());
-        if (!ms || !entries.emplace(key, *ms).second) return false;
+        const auto [it, inserted] = entries.try_emplace(key);
+        if (!inserted) return false;
+        const auto ms = value.kind() == Json::Kind::string ? date(value.as_string()) : std::nullopt;
+        if (!ms) malformed.push_back(key);
+        else it->second = *ms;
     }
-    return true;
+    return entries.size() != malformed.size();
 }
 
 bool read_advancements(KnowledgeData& data, Completion& done, std::string_view text, std::int32_t version, const Omitted& omitted) {
@@ -111,14 +113,22 @@ bool read_advancements(KnowledgeData& data, Completion& done, std::string_view t
             seen_version = true;
             continue;
         }
-        std::map<std::string, std::int64_t> entries;
-        if (!read_advancement(entries, record)) {
+        KnowledgeData::Criteria entries;
+        std::vector<std::string> malformed;
+        if (!read_advancement(entries, record, malformed)) {
             if (!omitted) return false;
             omitted(name, "malformed");
             continue;
         }
         if (entries.size() > remaining || !done.emplace(name, record.find("done")->as_bool()).second) return false;
         remaining -= entries.size();
+        // Keep the other acquisition dates. Completion is recomputed from
+        // the surviving criteria after binding to this world's definitions.
+        for (const auto& key : malformed) {
+            if (!omitted) return false;
+            omitted(name, "malformed criterion " + key);
+            entries.erase(key);
+        }
         data.advancements.emplace(name, std::move(entries));
     }
     return seen_version;

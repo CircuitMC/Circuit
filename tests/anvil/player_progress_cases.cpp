@@ -70,6 +70,33 @@ CIRCUIT_TEST("Anvil player progress ties highlights to stable names and derives 
     }
 }
 
+CIRCUIT_TEST("a malformed criterion leaves the other acquisition dates and recipe highlights intact") {
+    const auto book = definitions();
+    const server::anvil::PlayerFiles available{&book};
+    const auto recipe = recipes();
+    for (const auto* id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, portal_rules);
+        const auto progress = "{\"DataVersion\":" + std::to_string(bundle.data_version) +
+            R"(,"pack:travel":{"criteria":{"b":"now","a":"1970-01-01 00:00:03 +0000"},"done":true}})";
+        PlayerInventory p;
+        require(!players::read_progress(p, &recipe, progress, bundle, available), "strict import rejects the date");
+        std::vector<std::string> losses;
+        const auto report = [&](const auto& name, const auto& why) { losses.push_back(name + ": " + why); };
+        const auto kept = players::read_progress(p, &recipe, progress, bundle, available, report);
+        require(kept.has_value(), kept ? "" : kept.error());
+        require(losses.size() == 2 && losses[0].contains("pack:travel: malformed criterion b") &&
+                losses[1].contains("criteria missing"), "report the date and changed completion");
+        const auto& data = p.knowledge.data();
+        require(data.advancements.at("pack:travel") == KnowledgeData::Criteria{{"a", 3000}} &&
+                data.recipes.at("minecraft:oak_planks"), "the other date and highlighted recipe");
+        const auto out = players::write_progress(p, bundle, available).value();
+        PlayerInventory back;
+        require(out.advancements.contains("\"done\":false") &&
+                players::read_progress(back, &out.recipes, out.advancements, bundle, available) &&
+                back.knowledge == p.knowledge, "the partial advancement loads strictly");
+    }
+}
+
 CIRCUIT_TEST("Anvil player progress refuses duplicate criteria, false completion and invalid settings atomically") {
     auto book = definitions();
     server::anvil::PlayerFiles available{&book};
