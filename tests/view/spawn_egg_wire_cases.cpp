@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/protocol/sound_tables.hpp"
 #include "../../src/server/wire.hpp"
 #include "../support/check.hpp"
+#include <circuit/protocol/framing.hpp>
 #include <bit>
 #include <limits>
 #include <stdexcept>
@@ -105,6 +107,24 @@ CIRCUIT_TEST("hostile spawn eggs match each captured dispenser ambient packet at
             require(rejected, "no ambient call for a creeper or a submerged hurt voice");
         }
     }
+}
+
+CIRCUIT_TEST("happy ghast and ghastling sound packets name the right registry entries") {
+    using Voice = server::Wire::HostileVoice;
+    const server::Wire wire(772, {});
+    const auto names = protocol::detail::sound_table(772);
+    const auto check = [&](const auto& bytes, std::string_view name) {
+        const auto holder = protocol::open_packet(bytes).value().fields.varint().value();
+        require(holder > 0 && std::cmp_less_equal(holder, names.size()) &&
+                names[static_cast<std::size_t>(holder - 1)] == name, name);
+    };
+    for (auto voice : {Voice::happy_ghast, Voice::ghastling}) {
+        const std::string prefix = voice == Voice::happy_ghast ? "minecraft:entity.happy_ghast." : "minecraft:entity.ghastling.";
+        check(wire.spawn_egg_sound({}, 4, -480, 20, 1.f, 1, voice), prefix + "ambient");
+        check(wire.hostile_hurt_sound(voice, false, 4, -480, 20, 1.f, 1), prefix + "hurt");
+        check(wire.hostile_hurt_sound(voice, true, 4, -480, 20, 1.f, 1), prefix + "death");
+    }
+    check(wire.ghastling_sound(132, 1), "minecraft:entity.ghastling.spawn");
 }
 
 CIRCUIT_TEST("spider eggs and direct hits use the complete wire holder for each sound") {
