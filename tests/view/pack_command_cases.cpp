@@ -31,6 +31,31 @@ struct Catalogue {
     }
 };
 
+CIRCUIT_TEST("ordinary worlds report the recorded minecart pack errors without starting a reload") {
+    using namespace test::exchange;
+    for (bool modern : {false, true}) {
+        const auto data = content(modern);
+        if (!data) continue;
+        bool requested{};
+        Server host(modern ? "java-1.21.8" : "java-1.21.4", data, {}, false, [&](view::Sessions::Config& config) {
+            config.reload = [&](const server::PackList&) -> std::future<view::Sessions::ApplyPacks> {
+                requested = true;
+                throw std::logic_error("unexpected reload");
+            };
+        });
+        std::ifstream file(std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/talk_packs-" +
+                           (modern ? "1.21.8.txt" : "1.21.4.txt"));
+        // Compare the caller's chat directly, without the recorder's score stores.
+        for (const auto command : {"datapack enable minecart_improvements", "datapack disable minecart_improvements"}) {
+            std::string line;
+            while (std::getline(file, line) && line != std::string("> ") + command) {}
+            require(std::getline(file, line) && line == "= 0 0" && std::getline(file, line) && line.starts_with("< "),
+                    "missing recorded pack failure");
+            require(host.command(command) == std::vector{line.substr(2)} && !requested, command);
+        }
+    }
+}
+
 CIRCUIT_TEST("pack commands change only configured names and prepare client updates between ticks") {
     using namespace test::exchange;
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {

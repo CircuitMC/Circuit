@@ -86,6 +86,19 @@ void Sessions::pack_command(const Player& sender, std::string_view text, net::Ou
     auto names = pack_list(true);
     if (text != "reload") {
         const auto words = read_words(text);
+        // The built-in pack is known, but its feature must already be
+        // enabled in the world. External packs use the file/ prefix.
+        if (words && words->size() == 3 && words->front() == "datapack" && words->back() == "minecart_improvements" &&
+            config_.data && config_.data->packs && config_.data->packs->has_vanilla() && config_.data->experiment().empty()) {
+            using namespace command_feedback;
+            const auto& name = words->back();
+            if ((*words)[1] == "enable")
+                return out.send(sender.id, wire_.system_chat(red_line(translated(
+                    "commands.datapack.enable.failed.no_flags", strings({name, "minecraft:" + name})))));
+            if ((*words)[1] == "disable")
+                return out.send(sender.id, wire_.system_chat(red_line(translated(
+                    "commands.datapack.disable.failed", strings({name})))));
+        }
         if (!words || !select(names, pack_list(false), *words)) return reply("Invalid data pack selection.");
     }
     if (!names.empty() && names.front() == "vanilla") names.erase(names.begin());
