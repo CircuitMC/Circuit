@@ -122,4 +122,21 @@ CIRCUIT_TEST("a stronger command wound takes over a zero point window without an
         scene.save(state);
     }
 }
+
+CIRCUIT_TEST("a wound before a mount's first turn respects its rolled maximum") {
+    for (const auto game : games) for (const auto kind : {EntityKind::horse, EntityKind::donkey}) {
+        Scene scene(game);
+        auto state = scene.with_player();
+        auto& body = put(state, kind, {56.5, 64., 10.}, 42, true);
+        const auto id = body.id;
+        std::get<MountData>(body.mob().edit_equipped().profile.data).maximum = 22.;
+        require(body.mob().health == 53.f, "initial summon health");
+        scene.save(state);
+        state = scene.step({harm(body, 1.f)});
+        const auto* now = entity_in(state, id);
+        require(now && now->mob().health > 0 && now->mob().health <= 22.f && now->mob().activity.last_hit == 1.f,
+                "accepted wound with a valid remaining health");
+        scene.save(state);
+    }
+}
 } // namespace

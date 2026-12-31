@@ -184,7 +184,10 @@ bool wound_hostile_mob(Entity& body, float amount, bool credited, bool bypass, b
     if (credited && !kill && body.kind == EntityKind::armadillo) armadillos::startle(body);
     if (!kill && marine::swimmer(body.kind) && body.kind != EntityKind::axolotl)
         marine::attacked(body, previous_health - c.health);
+    // A wound can precede the first living turn. Only an untouched
+    // summon may still have more health than its rolled maximum.
     if (body.slime_family()) c.health = std::min(c.health, body.mob().slime.maximum());
+    if (equine(body.kind)) c.health = std::min(c.health, body.mob().equipped().profile.maximum(ground_species(body.kind)));
     if (body.kind == EntityKind::wither && c.health) {
         auto& state = body.mob().edit_equipped().aim.edit();
         if (!state.break_delay) state.break_delay = 20;
