@@ -3,8 +3,8 @@
 #include <circuit/auth/json.hpp>
 #include <circuit/protocol/statistics.hpp>
 #include <algorithm>
-#include <array>
 #include <limits>
+#include <set>
 
 namespace circuit::server::anvil::players {
 namespace {
@@ -30,7 +30,8 @@ bool bounded(std::string_view text) {
 }
 } // namespace
 
-std::expected<Statistics, std::string> read_statistics(std::string_view text, const contracts::VersionBundle& bundle) {
+std::expected<Statistics, std::string> read_statistics(std::string_view text, const contracts::VersionBundle& bundle,
+                                                       std::vector<std::string>* omitted) {
     if (!bounded(text)) return std::unexpected("non-integral or oversized statistics");
     const auto root = Json::parse(text, 4);
     if (!root || root->kind() != Json::Kind::object || root->members().size() != 2)
@@ -45,23 +46,34 @@ std::expected<Statistics, std::string> read_statistics(std::string_view text, co
     if (!tables) return std::unexpected("missing statistic registry");
     const auto categories = contracts::statistic_names(bundle.protocol).kinds;
     Statistics result;
-    std::array<bool, Statistics::groups> seen{};
+    std::set<std::string_view> seen;
+    auto remaining = Statistics::max_entries;
     for (const auto& [name, group] : rows->members()) {
-        const auto found = std::ranges::find(categories, name);
-        if (found == categories.end()) return std::unexpected("unknown statistic category");
-        const auto i = static_cast<unsigned>(found - categories.begin());
-        if (seen[i] || group.kind() != Json::Kind::object || group.members().size() > Statistics::max_entries - result.size())
+        if (name.size() > Statistics::max_name || !seen.insert(name).second ||
+            group.kind() != Json::Kind::object || group.members().size() > remaining)
             return std::unexpected("invalid or repeated statistic group " + name);
-        seen[i] = true;
-        const auto kind = static_cast<StatisticKind>(i);
+        remaining -= group.members().size();
+        const auto found = std::ranges::find(categories, name);
+        if (found == categories.end()) {
+            if (!omitted) return std::unexpected("unknown statistic category");
+            omitted->push_back("unknown category " + name);
+        }
+        std::set<std::string_view> keys;
         for (const auto& [key, count] : group.members()) {
             if (count.kind() != Json::Kind::number || count.as_number() < std::numeric_limits<std::int32_t>::min() ||
                 count.as_number() > std::numeric_limits<std::int32_t>::max())
                 return std::unexpected("statistic outside signed integer range");
-            if (key.size() > Statistics::max_name || result.group(kind).contains(key) ||
-                !protocol::statistic_id(*tables, kind, key) ||
-                !result.set(bundle.protocol, kind, key, static_cast<std::int32_t>(count.as_number())))
-                return std::unexpected("unknown or repeated statistic in " + name);
+            if (key.size() > Statistics::max_name || !keys.insert(key).second)
+                return std::unexpected("invalid or repeated statistic in " + name);
+            if (found == categories.end()) continue;
+            const auto kind = static_cast<StatisticKind>(found - categories.begin());
+            if (!protocol::statistic_id(*tables, kind, key)) {
+                if (!omitted) return std::unexpected("unknown statistic in " + name);
+                omitted->push_back("unknown " + name + " statistic " + key);
+                continue;
+            }
+            if (!result.set(bundle.protocol, kind, key, static_cast<std::int32_t>(count.as_number())))
+                return std::unexpected("invalid statistic in " + name);
         }
     }
     return result;

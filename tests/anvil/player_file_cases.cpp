@@ -178,6 +178,39 @@ CIRCUIT_TEST("Anvil statistics use the player identity and exact versioned regis
     }
 }
 
+CIRCUIT_TEST("substituting unknown statistics keeps the player's other counters and explicit zeros") {
+    using enum circuit::contracts::StatisticKind;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(game);
+        const auto& bundle = items.bundle;
+        fixture::Directory temp;
+        const auto target = temp.root / "saved";
+        anvil::export_world(home(items), bundle, target, output()).value();
+        const auto file = target / "stats" / (uuid_text(key.hi, key.lo) + ".json");
+        std::ofstream(file) << R"({"stats":{"minecraft:custom":{"minecraft:play_time":433,)"
+                               R"("minecraft:happy_ghast_one_cm":12,"minecraft:unknown":1,"minecraft:deaths":0},)"
+                               R"("minecraft:used":{"minecraft:map":1},"pack:unknown":{"pack:foo":5}},"DataVersion":)"
+                            << bundle.data_version << "}";
+        require(!anvil::import_world(target, bundle, input()), "unknown counters need explicit substitution");
+        auto options = input();
+        options.unsupported = anvil::Unsupported::substitute;
+        const auto result = anvil::import_world(target, bundle, options).value();
+        const auto& stats = result.state.players.at(0).statistics;
+        const bool modern = bundle.protocol == 772;
+        require(stats.get(custom, "minecraft:play_time") == 433 && stats.group(custom).at("minecraft:deaths") == 0 &&
+                stats.get(used, "minecraft:map") == 1 && stats.get(custom, "minecraft:happy_ghast_one_cm") == (modern ? 12 : 0),
+                "only registered counters survive");
+        require(result.report.losses.size() == (modern ? 2u : 3u) &&
+                std::ranges::any_of(result.report.losses, [](const auto& l) { return l.detail.contains("minecraft:unknown"); }) &&
+                std::ranges::any_of(result.report.losses, [](const auto& l) { return l.detail.contains("pack:unknown"); }),
+                "name each missing counter and category");
+        const auto copy = temp.root / "copy";
+        anvil::export_world(result.state, bundle, copy, output()).value();
+        require(anvil::import_world(copy, bundle, input()).value().state.players == result.state.players,
+                "the repaired files load strictly");
+    }
+}
+
 CIRCUIT_TEST("single riders keep one private pig, horse or camel across Anvil and native recovery") {
     namespace mount = circuit::gameplay::detail::mounts;
     namespace boats = circuit::gameplay::detail::boats;

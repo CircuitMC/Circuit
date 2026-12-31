@@ -294,9 +294,12 @@ load(const fs::path& world, const contracts::VersionBundle& bundle, const Player
         auto counts = beside(*stats, "statistics");
         if (!counts) return std::unexpected(counts.error());
         if (*counts) {
-            auto values = read_statistics(text_of(**counts), bundle);
-            if (values) decoded->statistics = std::move(*values);
-            else if (!lost) return std::unexpected("stats/" + id + ".json: " + values.error());
+            std::vector<std::string> omitted;
+            auto values = read_statistics(text_of(**counts), bundle, lost ? &omitted : nullptr);
+            if (values) {
+                decoded->statistics = std::move(*values);
+                for (const auto& why : omitted) lost("player " + id, "statistics of a player", why);
+            } else if (!lost) return std::unexpected("stats/" + id + ".json: " + values.error());
             else lost("player " + id, "statistics of a player", values.error());
         }
         return decoded;
