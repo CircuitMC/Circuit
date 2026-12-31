@@ -96,6 +96,9 @@ struct GenerationCheck {
     TerrainLoader terrain{};
     StructureLoader structures{};
     std::function<Status(Checkpoint)> accept;
+    // Receives, before the first read, the flag that ends the check early.
+    // `accept` should then throw or return soon; the result is not used.
+    std::function<void(const std::atomic<bool>&)> watch{};
 };
 using MakeGenerationCheck = std::function<GenerationCheck()>;
 
@@ -106,7 +109,7 @@ struct GenerationReport {
     std::uint64_t tick{};
     bool trusted{}, refused{};
     std::string reason;   // empty when trusted
-    std::string fallback; // the generation that a start would fall back to
+    std::string fallback; // what a start would fall back to when the check ended; a success may replace it
     std::chrono::nanoseconds elapsed{};
 };
 
@@ -134,7 +137,8 @@ public:
     // this directory. Legacy rules may only open pre-identity histories.
     WorldDirectory(Filesystem& fs, Path root, std::string bundle_id, std::string rules_id,
                    std::optional<entity::Uuid> expected_namespace = {}, WalMode mode = WalMode::ordinary);
-    // Interrupts a running check and waits for it.
+    // Interrupts a running check and waits for it. Old files get a few more
+    // seconds; the next save removes what remains.
     ~WorldDirectory();
 
     // Takes ownership of the directory, creating it if needed. The other
@@ -220,14 +224,15 @@ public:
     // The next finished check, in order. Never waits for a running one.
     std::optional<GenerationReport> next_report();
 
-    // Waits until the current generation was checked. Its report is still
-    // delivered.
+    // Waits until the current generation was checked and the files of older
+    // ones are gone. The report is still delivered.
     void finish_check();
 
     // After a change that no start may go behind: once the current generation
-    // is trusted, the next save names it as the fallback. Waits for the check
-    // and returns whether the current generation is trusted.
-    bool settle_fallback();
+    // is trusted, the next save names it as the fallback. Waits for the check,
+    // at most for `limit`, and returns whether the current generation is
+    // trusted. After the limit the check is interrupted.
+    bool settle_fallback(std::optional<std::chrono::nanoseconds> limit = {});
 
     // The last generation that was read back.
     [[nodiscard]] std::string trusted_generation() {
@@ -322,9 +327,10 @@ private:
     std::string finish_preparation();
     Status write_manifest(const Manifest& m) const;
     std::expected<std::optional<Manifest>, std::string> read_manifest() const;
+    using Columns = std::shared_ptr<const std::map<contracts::ChunkKey, std::string>>;
     struct Generation {
         std::string name, sha;
-        std::map<contracts::ChunkKey, std::string> columns;
+        Columns columns;
     };
     struct CheckResult {
         Status status;
@@ -342,6 +348,11 @@ private:
         Generation generation;
         std::shared_ptr<std::atomic<bool>> stop;
         std::future<CheckResult> result;
+    };
+    // Returns the damaged files that were kept under another name.
+    struct RunningCleanup {
+        std::shared_ptr<std::atomic<bool>> stop;
+        std::future<std::set<std::string>> result;
     };
     // Only reads members that never change, so that a check can call it.
     std::expected<Checkpoint, std::string> load(const std::string& name, const std::string& sha, bool& unsupported,
@@ -368,6 +379,10 @@ private:
     Status read_segment(const std::string& name, std::uint64_t& tick, Recovery& out, std::set<std::string>& damaged,
                         SegmentKind kind, Progress& progress, bool last, std::uint64_t sync_interval) const;
     void remove_unreferenced(const Manifest& m);
+    // Without waiting, only a finished one. An interrupted one ends after the
+    // file it is at.
+    void collect_cleanup(bool wait);
+    void stop_cleanup();
     CheckResult read_back(const Generation& generation, const MakeGenerationCheck& make, const std::atomic<bool>& stop) const;
     void begin_check(const Generation& generation);
     void collect_check(bool wait);
@@ -384,7 +399,7 @@ private:
     Progress progress_;
     std::optional<Manifest> manifest_;
     bool column_layout_{}; // even after a fallback to the imported v1 snapshot
-    std::map<contracts::ChunkKey, std::string> columns_; // external files in the last recovered or written index
+    Columns columns_ = std::make_shared<Columns::element_type>(); // external files in the last recovered or written index
     // The last generation that was read back. Before any was, the oldest.
     std::optional<Generation> trusted_;
     // What the manifest names, and the next one will, as the previous
@@ -394,6 +409,7 @@ private:
     MakeGenerationCheck make_check_;
     std::optional<RunningCheck> check_;
     std::optional<RunningSwitch> switch_;
+    std::optional<RunningCleanup> cleanup_;
     std::deque<GenerationReport> reports_;
     std::optional<FlatColumns> last_flat_;
     std::set<contracts::ChunkKey> dirty_;

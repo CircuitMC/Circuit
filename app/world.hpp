@@ -113,10 +113,15 @@ public:
     [[nodiscard]] const std::optional<storage::GenerationReport>& checked() const noexcept { return checked_; }
     // Waits for a running check. The serving loop never does.
     void finish_check();
+    // Answers, when set, whether a check may take the memory of a second world.
+    // For tests; set it only while no check runs.
+    static inline std::function<bool()> room_for_check{};
     // What a start with these settings demands of a saved generation. The
     // data has to outlive the check when `loaded` is null.
     [[nodiscard]] static storage::MakeGenerationCheck generation_check(const Config& config, const server::ServerData& data,
-                                                                       std::shared_ptr<const server::ServerData> loaded = {});
+                                                                       std::shared_ptr<const server::ServerData> loaded = {}) {
+        return generation_check(config, data, std::move(loaded), {}, {});
+    }
     server::anvil::ExportReport export_to(const std::filesystem::path& target,
                                            std::optional<contracts::PlayerKey> local_player = {}) const;
 
@@ -125,6 +130,41 @@ private:
     // Opens a generation that was read already, without a directory.
     struct Probe {};
     World(Probe, const Config& config, const server::ServerData& data);
+    // Everything that decides what a spatial terrain is.
+    struct Recipe {
+        std::string preset;
+        std::uint64_t seed{};
+        bool definitions{}, staged{}, cached{};
+        gameplay::ClimateTies ties{};
+        server::GeneratorRevision revision{};
+        bool operator==(const Recipe&) const = default;
+    };
+    [[nodiscard]] std::expected<gameplay::Terrain::Handle, std::string> read_terrain(Recipe recipe);
+    // The immutable generators of a live world. A check that arrives at the
+    // same settings uses them instead of compiling them again.
+    struct Generators {
+        std::uint64_t seed{};
+        Recipe recipe;
+        gameplay::Terrain::Handle terrain;
+        gameplay::StructureSettings structures;
+        gameplay::FlatLayers layers;
+        std::string biome;
+        server::GeneratorRevision revision{};
+        gameplay::StructurePrograms programs;
+        gameplay::WorldGenerator::Handle generator;
+        gameplay::TemplateHost::Handle templates;
+    };
+    [[nodiscard]] std::shared_ptr<const Generators> generators() const;
+    // During a start the world that was read back takes the place of the one
+    // in memory. Set and read only while no check runs.
+    struct Handover {
+        bool wanted{};
+        std::unique_ptr<runtime::Engine> engine;
+    };
+    static storage::MakeGenerationCheck generation_check(const Config& config, const server::ServerData& data,
+                                                         std::shared_ptr<const server::ServerData> loaded,
+                                                         std::shared_ptr<const Generators> shared,
+                                                         std::shared_ptr<Handover> handover);
     void report_checks();
     enum class FrozenBatch { defer, stage, apply };
     [[nodiscard]] FrozenBatch frozen_batch() const;
@@ -198,6 +238,9 @@ private:
     std::optional<Rejected> rejected_;
     std::optional<std::string> fault_;
     bool fell_back_{}, probe_{};
+    Recipe recipe_; // of terrain_
+    std::shared_ptr<const Generators> shared_;
+    const std::atomic<bool>* interrupt_{};
     std::optional<storage::GenerationReport> checked_;
 };
 

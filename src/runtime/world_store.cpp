@@ -210,7 +210,7 @@ ColumnStore::Entities& ColumnStore::entities(ChunkPos pos) {
     return column ? column->data().entities : awaiting_[pos];
 }
 
-ColumnStore::ColumnStore(contracts::WorldShape shape, const LevelDump& initial, Import mode)
+ColumnStore::ColumnStore(contracts::WorldShape shape, const LevelDump& initial, Import mode, const std::atomic<bool>* interrupt)
     : shape_(shape), dimension_(initial.dimension) {
     if (shape.min_y % 16 || shape.height <= 0 || shape.height % 16 || shape.min_y > INT32_MAX - shape.height)
         throw std::invalid_argument("invalid section range");
@@ -227,6 +227,7 @@ ColumnStore::ColumnStore(contracts::WorldShape shape, const LevelDump& initial, 
     }
     columns_.reserve(initial.chunks.size());
     for (const auto& record : initial.chunks) {
+        poll(interrupt);
         visit(record.pos);
         constexpr auto bound = contracts::world_border / 16;
         if (record.pos.x < -bound || record.pos.x >= bound || record.pos.z < -bound || record.pos.z >= bound)
@@ -243,6 +244,7 @@ ColumnStore::ColumnStore(contracts::WorldShape shape, const LevelDump& initial, 
         if (stored.level == ChunkLevel::unloaded) stored.load = stored.simulation = contracts::unloaded_level;
     }
     for (const auto& [pos, raw] : initial.blocks) {
+        poll(interrupt);
         const auto state = gameplay::BlockState::decode(raw);
         if (!state) throw std::invalid_argument("invalid block state");
         if (*state == gameplay::blocks::air()) continue;
@@ -252,6 +254,7 @@ ColumnStore::ColumnStore(contracts::WorldShape shape, const LevelDump& initial, 
     for (const auto& entry : initial.block_entities)
         owner(entry.first).data().block_entities.emplace_back(entry.first, std::make_unique<gameplay::BlockEntity>(entry.second));
     for (const auto& entity : initial.entities) {
+        poll(interrupt);
         // Entities can fall below the build height. Only X and Z choose
         // the column, using floor division even for negative fractions.
         if (!contracts::within_border(entity.position)) throw std::invalid_argument("invalid entity position");
