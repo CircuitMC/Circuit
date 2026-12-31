@@ -18,6 +18,7 @@
 #include <circuit/gameplay/rng.hpp>
 #include <circuit/runtime/engine.hpp>
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <format>
 #include <map>
@@ -93,6 +94,30 @@ std::string exact_difference(const WorldDump& a, const WorldDump& b) {
     return {};
 }
 
+// Independently project the oracle trace. Scheduling, random draws, internal
+// signal propagation and command block diagnostics stay in the trace only.
+std::vector<TraceRecord> expected_events(const std::vector<TraceRecord>& trace) {
+    using enum TraceKind;
+    constexpr std::array internal{tick_scheduled, tick_executed, chain_truncated, piston_blocked, signal_changed,
+                                  level_random_draw, block_executed, command_edited, cart_executed, cart_edited};
+    std::vector<TraceRecord> out;
+    for (const auto& r : trace)
+        if (!std::ranges::contains(internal, r.kind)) out.push_back(r);
+    return out;
+}
+
+CIRCUIT_TEST("ordered events retain visible records and exclude each diagnostic kind") {
+    using enum TraceKind;
+    std::vector<TraceRecord> trace;
+    for (auto kind : {tick_scheduled, command_applied, tick_executed, chain_truncated, entity_spawned, piston_blocked,
+                      signal_changed, level_random_draw, block_executed, command_edited, cart_executed, cart_edited,
+                      entity_removed, command_rejected, command_applied})
+        trace.push_back({{}, kind, {}, trace.size()});
+    const std::vector<TraceRecord> expected{trace[1], trace[4], trace[12], trace[13], trace[14]};
+    require(expected_events(trace) == expected, "the reference event sequence");
+    require(circuit::runtime::visible_events(trace) == expected, "the runtime event sequence");
+}
+
 // Keep only two oracle dumps. Restored engines join the comparison after
 // their split, so no tick (including the first after restore) goes unchecked.
 std::string compare(const Scenario& s, const Inputs& in, const VersionBundle& b,
@@ -106,7 +131,7 @@ std::string compare(const Scenario& s, const Inputs& in, const VersionBundle& b,
         oracle.advance(commands);
         auto after = oracle.dump();
         const auto feed = changes_between(before, after);
-        const auto events = circuit::runtime::visible_events(oracle.trace());
+        const auto events = expected_events(oracle.trace());
         const auto dirty = circuit::runtime::persistence_between(before, after);
         for (auto& [split, engine] : engines) {
             engine->advance(commands);
@@ -518,7 +543,7 @@ int main() {
                 const auto at = first_divergence(engine->trace(), oracle.trace());
                 auto after = oracle.dump();
                 require(engine->changes() == changes_between(before, after), std::format("seed {} tick {} change feed", seed, t));
-                require(engine->events() == circuit::runtime::visible_events(oracle.trace()),
+                require(engine->events() == expected_events(oracle.trace()),
                         std::format("seed {} tick {} ordered events", seed, t));
                 require(engine->persistence() == circuit::runtime::persistence_between(before, after),
                         std::format("seed {} tick {} persistence", seed, t));
