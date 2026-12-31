@@ -485,12 +485,12 @@ Status WorldDirectory::read_segment(const std::string& name, std::uint64_t& tick
         if (!prefix) tick = input->tick;
         if (continuation) {
             auto& commands = out.back().commands;
-            recovery.last_joined = commands.size();
+            recovery.prefixes.push_back(commands.size());
             commands.insert(commands.end(), std::make_move_iterator(input->commands.begin()),
                             std::make_move_iterator(input->commands.end()));
         } else {
             out.push_back(std::move(*input));
-            recovery.last_joined = 0;
+            recovery.prefixes.clear();
         }
         at += header + length;
     }
@@ -623,7 +623,7 @@ std::expected<std::optional<Recovery>, std::string> WorldDirectory::recover_lock
             r.notes.push_back(std::format("{}: ignored {} ticks after tick {}, where the next checkpoint was taken",
                                           *seg, tick - resumed, resumed));
             r.inputs.resize(resumed - base_tick);
-            r.last_joined = 0;
+            r.prefixes.clear();
             tick = resumed;
         }
     }

@@ -3910,7 +3910,9 @@ CIRCUIT_TEST("a camel keeps two seats, a single controller and one parked owner"
         boats::park(s, second, std::move(parked), [&](EntityId id) { s.remove_entity(id); });
         require(boats::valid_parked(s.guest), "private root image remains linked");
         std::uint64_t next = 72;
-        const auto returned = boats::resume_root(s.guest, s.guest.avatar->dimension, next);
+        auto returned = boats::resume_root(std::exchange(s.guest.saved_boat, {}), next, s.bundle());
+        require(!s.guest.avatar->vehicle.value, "nobody is linked to a body that is not in the world");
+        boats::seat_returned(s, returned.front());
         require(returned.size() == 1 && returned[0].id.value == 72 && returned.front().uuid == e.uuid &&
                 s.guest.avatar->vehicle == returned[0].id && next == 73 && s.guest.saved_boat.empty(),
                 "one return under a fresh local id");

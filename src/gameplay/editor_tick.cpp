@@ -122,7 +122,10 @@ bool save(RuleContext& ctx, BlockPos pos, const Structure& s, bool file) {
     if (s.name.empty() || !library || (file && !library->writable(s.name))) return false;
     auto made = collect(ctx, {pos.x + s.offset.x, pos.y + s.offset.y, pos.z + s.offset.z}, s.size, !s.ignore_entities);
     if (!made) return false;
-    return library->store(s.name, std::make_shared<const Template>(std::move(*made)));
+    const auto value = std::make_shared<const Template>(std::move(*made));
+    if (!library->store(s.name, value)) return false;
+    if (file) ctx.structure_saved(s.name, value);
+    return true;
 }
 
 void load(RuleContext& ctx, BlockPos pos, const Structure& s, const Template& t) {

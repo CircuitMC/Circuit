@@ -15,6 +15,7 @@
 #include "../src/server/storage_edit.hpp"
 #include <circuit/runtime/strict.hpp>
 #include <circuit/runtime/interrupt.hpp>
+#include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/light.hpp>
 #include <circuit/gameplay/physics.hpp>
@@ -1285,8 +1286,15 @@ std::vector<std::pair<CommandBody, DimensionId>> World::startup_commands(const g
 // replay divergence, and exhausted memory or an operating system error says
 // nothing about the world.
 void World::replay(const storage::Recovery& recovery, bool play) {
+    bool told = false;
     const auto start = [&](const gameplay::WorldDump& state) {
-        return runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
+        namespace boats = gameplay::detail::boats;
+        if (boats::valid_links(state)) return runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
+        auto mended = state;
+        const auto lines = boats::mend_links(mended);
+        if (!std::exchange(told, true))
+            for (const auto& line : lines) std::cerr << "The saved world was repaired: " << line << '\n';
+        return runtime::server_engine_factory()(bundle_, config_.seed, options(), &mended);
     };
     struct Fault {
         std::string error;
@@ -1313,7 +1321,10 @@ void World::replay(const storage::Recovery& recovery, bool play) {
     }
     for (std::size_t i = 0; i < inputs.size(); ++i) {
         const auto fault = attempt(*engine_, inputs[i].commands);
-        if (!fault) continue;
+        if (!fault) {
+            if (i + 1 == inputs.size()) replayed_saves_ = engine_->block_effects().structures;
+            continue;
+        }
         const auto tick = inputs[i].tick;
         const auto& commands = inputs[i].commands;
         if (i + 1 != inputs.size())
@@ -1371,14 +1382,29 @@ void World::replay(const storage::Recovery& recovery, bool play) {
         // Clients may have seen the effect of earlier prefixes of this
         // tick. Close the tick with those alone if they can be executed.
         // After a repair the whole input may run as well.
-        std::size_t kept = 0;
-        for (const auto count : {repaired ? commands.size() : 0, recovery.last_joined}) {
-            const std::vector<Command> part(commands.begin(), commands.begin() + static_cast<std::ptrdiff_t>(count));
-            if ((!count && !(repaired && commands.empty())) || attempt(*start(state), part)) continue;
-            engine_->advance(part);
-            kept = count;
-            break;
+        const auto part = [&](std::size_t count) {
+            return std::vector<Command>(commands.begin(), commands.begin() + static_cast<std::ptrdiff_t>(count));
+        };
+        std::optional<std::size_t> closing;
+        if (repaired && !attempt(*start(state), commands)) closing = commands.size();
+        else {
+            // One of them can hold the cause itself, and then so does every
+            // later one. A long freeze commits thousands: bisect.
+            auto next = recovery.prefixes.begin();
+            for (auto end = recovery.prefixes.end(); next != end;) {
+                const auto middle = next + (end - next) / 2;
+                if (attempt(*start(state), part(*middle))) end = middle;
+                else {
+                    closing = *middle;
+                    next = middle + 1;
+                }
+            }
         }
+        if (closing) {
+            engine_->advance(part(*closing));
+            replayed_saves_ = engine_->block_effects().structures;
+        }
+        const auto kept = closing.value_or(0);
         // The next live tick runs these commands. If they failed there, each
         // restart would set aside another input and stop again.
         if (play && lifecycle_ == runtime::ChunkLifecycle::live) {
@@ -1453,6 +1479,7 @@ void World::start() {
     prepared_ = false;
     const auto handover = std::make_shared<Handover>();
     if (directory_) directory_->check_generations(generation_check(launch_, *data_, loaded_, generators(), handover));
+    keep_templates(std::exchange(replayed_saves_, {}));
     if (rejected_) {
         require(directory_->set_aside(rejected_->base, rejected_->input, rejected_->end, rejected_->reason));
         std::cerr << "world recovery: kept the input and the state before it as rejected-* in " << config_.world.string() << '\n';
@@ -1511,7 +1538,7 @@ void World::save(std::uint64_t next_ticket, SavePoint point, ForcedSaves selecti
     update_metadata(next_ticket);
     auto state = engine_->dump();
     bool replaced = false;
-    if (bundle_.data_version == 4189 && config_.allow_local_commands) {
+    if (bundle_.data_version == 4189) {
         // WAL recovery needs the live tickets, even for a dimension whose
         // last operation was a duplicate. Restore its previous selection
         // only at clean shutdown, after the last tick has committed.
@@ -1740,14 +1767,7 @@ World::AppliedCommands World::apply_staged(std::uint64_t next_ticket, bool froze
     if (receipt.first_root != committed_ || receipt.target != input.tick)
         throw std::logic_error("command prefix order changed");
     committed_ += input.commands.size();
-    note_saves(input.commands);
     return AppliedCommands{std::move(input.commands), std::move(receipt)};
-}
-
-void World::note_saves(const std::vector<Command>& commands) {
-    for (const auto& command : commands)
-        if (const auto* edit = contracts::get_if<EditEditor>(&command.body); edit && edit->action == editor::Action::save && edit->cell.structure())
-            saves_.emplace(command.admission, edit->cell.structure()->name);
 }
 
 contracts::editor::TemplateHandle World::template_file(std::string_view name) const {
@@ -1760,20 +1780,12 @@ contracts::editor::TemplateHandle World::template_file(std::string_view name) co
 
 // A structure block that a player saved writes a file, one that redstone
 // saved does not. The world itself keeps both.
-void World::keep_templates() {
-    const auto names = std::exchange(saves_, {});
-    if (config_.world.empty() || names.empty()) return;
-    std::set<std::string_view> done;
-    std::uint64_t admission{};
-    for (const auto& e : engine_->events()) {
-        if (e.key.phase != contracts::Phase::commands) break;
-        if (e.kind == contracts::TraceKind::command_applied) admission = e.a;
-        if (e.kind != contracts::TraceKind::editor_answer || e.a != std::to_underlying(contracts::editor::Answer::save_success)) continue;
-        const auto name = names.find(admission);
-        const auto value = name != names.end() && done.insert(name->second).second ? engine_->structure_templates().find(name->second) : nullptr;
-        if (!value) continue;
-        if (const auto ok = server::store_template_file(bundle_, config_.world, name->second, *value); !ok)
-            std::cerr << "Structure " << name->second << " was not written (" << ok.error() << ")\n";
+void World::keep_templates(const std::vector<runtime::SavedStructure>& saved) {
+    if (config_.world.empty()) return;
+    for (auto it = saved.begin(); it != saved.end(); ++it) {
+        if (std::any_of(std::next(it), saved.end(), [&](const auto& later) { return later.name == it->name; })) continue;
+        if (const auto ok = server::store_template_file(bundle_, config_.world, it->name, *it->value); !ok)
+            std::cerr << "Structure " << it->name << " was not written (" << ok.error() << ")\n";
     }
 }
 
@@ -1818,8 +1830,7 @@ void World::advance() {
         require(directory_->append(input, has_open_tick() || input.tick % config_.sync == 0));
     }
     execute([&] { engine_->advance(input.commands); });
-    note_saves(input.commands);
-    keep_templates();
+    keep_templates(engine_->block_effects().structures);
     baseline_.reset();
     committed_ = 0;
     deferred_ = false;
@@ -1827,9 +1838,9 @@ void World::advance() {
     start_column_ = chunk_of(home);
     shared_home_ = engine_->globals().world_spawn;
     scheduled_radius_.reset();
-    if (config_.command_blocks)
-        for (const auto& setting : engine_->block_effects().rules)
-            if (setting.name == "spawnChunkRadius") scheduled_radius_ = setting.value;
+    // From command blocks, and from functions with or without those.
+    for (const auto& setting : engine_->block_effects().rules)
+        if (setting.name == "spawnChunkRadius") scheduled_radius_ = setting.value;
     typed_ = true;
     if (directory_) {
         const auto& columns = engine_->persistence().columns;

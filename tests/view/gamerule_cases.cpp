@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include "../../src/view/command_help.hpp"
+#include <limits>
 
 namespace circuit::test::avatar {
 namespace {
@@ -247,6 +249,38 @@ CIRCUIT_TEST("gamerule checks the world spawn ticket when a saved player returns
                     h.engine->dump().game_rules.at("spawnChunkRadius") == 0 && calls == 1,
                     "disabling the ticket is allowed without resolving spawn again");
         }
+    }
+}
+
+// The start ticket of the new spawn must fit whatever radius follows, also
+// when the queue was emptied into a tick that has not run yet.
+CIRCUIT_TEST("gamerule checks the world spawn that an earlier command of the same tick chose") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (const bool deferred : {false, true}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto menu = view::operator_menu(bundle, 2, true, true, {.spawnpoint = true});
+        Host h(version, portal_rules, nullptr, 1, true, {}, false, 2, false, runtime::server_engine_factory(),
+               std::numeric_limits<std::size_t>::max(), view::ChunkProjection::current, menu.help);
+        h.join();
+        h.tick();
+        h.selected({});
+        h.command("setworldspawn 29999744 64 0");
+        h.sessions.process(h.network, h.out, *h.engine);
+        std::vector<Command> waiting;
+        if (deferred) waiting = h.queue.drain();
+        h.command("gamerule spawnChunkRadius 15");
+        h.command("execute if entity @s run gamerule spawnChunkRadius 15");
+        h.sessions.process(h.network, h.out, *h.engine);
+        for (auto& c : h.queue.drain()) waiting.push_back(std::move(c));
+        h.sessions.prepare_tick(*h.engine);
+        h.engine->advance(waiting);
+        h.sessions.publish(*h.engine, h.out);
+        h.out.flush();
+        const auto state = h.engine->dump();
+        require(state.world_spawn && state.world_spawn->position.x == 29999744, "the spawn moved");
+        require(!state.game_rules.contains("spawnChunkRadius"), "the radius that does not fit there was refused");
+        h.command("gamerule spawnChunkRadius 14");
+        h.tick();
+        require(h.engine->dump().game_rules.at("spawnChunkRadius") == 14, "one that fits is accepted");
     }
 }
 

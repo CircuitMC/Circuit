@@ -116,9 +116,10 @@ struct GenerationReport {
 struct Recovery {
     Checkpoint checkpoint;
     std::vector<contracts::TickInput> inputs; // ticks after the checkpoint, in order
-    // The last input's leading commands that earlier records of the same tick
-    // hold (acknowledged prefixes); 0 when one record holds the whole tick.
-    std::size_t last_joined{};
+    // Where the acknowledged prefixes of the last input end: how many of its
+    // commands each record of that tick but the last one completes, in
+    // order. Empty when one record holds the whole tick.
+    std::vector<std::size_t> prefixes;
     std::vector<std::string> notes;           // fallbacks used and data discarded
     // Its writer could not read the chosen checkpoint back.
     bool unreadable{};
@@ -169,7 +170,7 @@ public:
     // After recover() and before saving: withdraw the last recovered input
     // because the simulation cannot execute it. `base` is the state before
     // it. The history then ends at tick `end`: base.state.time, or one more
-    // if the caller applied Recovery::last_joined commands of the input.
+    // if the caller applied one of its Recovery::prefixes.
     // Durably keeps rejected-<tick>-<gen>.bin (a single-file checkpoint of
     // `base`), .log (a segment with the whole input) and .txt (`reason`)
     // before it changes this object, and never touches the live files.

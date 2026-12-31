@@ -95,13 +95,7 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
                     for (const auto& seat : e->vehicle_ride().read().seats)
                         if (seat.creature.value && !riders.emplace(seat.creature, e->id).second)
                             invalid("duplicate boat passenger");
-                if (auto* list = listed(e->kind)) list->insert(e->id);
-                if (e->kind == gameplay::EntityKind::boat) boats[c.pos].insert(e->id);
-                if (e->kind == gameplay::EntityKind::fishing_bobber &&
-                    !lines.emplace(e->fishing().owner, e->id).second) invalid("duplicate fishing line");
-                if (gameplay::indexed_actor(*e) && e->uuid != entity::Uuid{} &&
-                    !shooters.emplace(e->uuid, e->id).second) invalid("duplicate shooter identity");
-                if (e->kind == gameplay::EntityKind::ender_pearl) pearls.insert(e->id);
+                if (const auto* taken = enlist(*e)) invalid(taken);
             }
         }
     }
@@ -128,7 +122,7 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
             if (e->item_thrower()) invalid("item thrower without terrain");
             if (e->has_item_portal_state()) invalid("portal item without terrain");
             by_id.emplace(e->id, e.get());
-            if (e->kind == gameplay::EntityKind::ender_pearl) pearls.insert(e->id);
+            if (const auto* taken = enlist(*e)) invalid(taken);
         }
     for (const auto& event : events)
         if (!gameplay::in_world(shape, event.pos) || !store.record(chunk_of(event.pos))) invalid("event position");
@@ -313,7 +307,8 @@ void StrictWorld::restore(const WorldDump& state, const std::atomic<bool>* inter
     header.weather = state.weather;
     header.sequence_settings = state.sequence_settings;
     header.last_map_id = state.last_map_id;
-    darken = gameplay::sky_darken(header.weather, header.day_time - (game_rule("doDaylightCycle") != 0));
+    if (state.darkness && (!extended_players || *state.darkness > 11)) invalid("darkness");
+    darken = state.darkness.value_or(settled_darkness());
 
     std::set<EntityId> ids;
     std::set<PlayerKey> present;
@@ -388,10 +383,14 @@ void StrictWorld::restore(const WorldDump& state, const std::atomic<bool>* inter
             !maps.restore(m.id, m)) invalid("map");
 }
 
+// What a tick computes that ended with this time, weather and rules.
+std::uint8_t StrictWorld::settled_darkness() const {
+    return gameplay::sky_darken(header.weather, header.day_time - (gameplay::game_rule_value(bundle(), header.game_rules, "doDaylightCycle") != 0));
+}
+
 WorldDump StrictWorld::headers() const {
     auto out = header;
-    out.tickets = tickets.list();
-    std::ranges::sort(out.tickets, {}, &gameplay::Ticket::id);
+    out.tickets = tickets.list(); // by id
     for (auto id : contracts::level_order) {
         const auto& src = level(id);
         if (src.store.empty() && src.players.empty() && !src.last_active && src.sequences.empty()) continue;
@@ -405,6 +404,7 @@ WorldDump StrictWorld::headers() const {
         dst.sequences.assign(src.sequences.begin(), src.sequences.end());
         for (const auto& [key, p] : src.players) dst.presences.push_back(p);
     }
+    if (darken != settled_darkness()) out.darkness = darken;
     return out;
 }
 
