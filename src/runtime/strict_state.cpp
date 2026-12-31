@@ -412,14 +412,53 @@ WorldDump StrictWorld::headers() const {
     return out;
 }
 
-WorldDump StrictWorld::dump() const {
+// Synchronous and live saves have the same cut. Only the expansion of
+// block palettes and the final ordering can be left to the publisher.
+WorldDump StrictWorld::capture(PackedLevels* deferred) const {
     auto out = current;
-    for (auto& entry : out.levels) level(entry.dimension).store.append_to(entry, header.time);
+    for (auto& entry : out.levels) {
+        const auto& store = level(entry.dimension).store;
+        if (deferred) (*deferred)[std::to_underlying(entry.dimension)] = store.snapshot(entry, header.time);
+        else store.append_to(entry, header.time);
+    }
     for (const auto& [key, p] : inventories)
         if (!p.empty()) out.players.push_back(p);
     for (const auto& [key, m] : maps) out.maps.push_back(m);
+    return out;
+}
+
+WorldDump StrictWorld::dump() const {
+    auto out = capture(nullptr);
     canonicalize_snapshot(out);
     return out;
+}
+
+Snapshot StrictWorld::snapshot() const {
+    PackedLevels packed;
+    auto out = capture(&packed);
+    // These records edit in place once the last other owner goes away.
+    // Reference counts do not synchronize a publisher's last read with
+    // that edit. Detach on the simulation thread, before handing them off.
+    for (auto& level : out.levels)
+        for (auto& [pos, block] : level.block_entities) {
+            if (block.heart) block.heart.edit();
+            if (block.hive) block.hive.edit();
+        }
+    for (auto& player : out.players) {
+        if (player.statistics.empty()) continue;
+        contracts::Statistics copy;
+        for (unsigned i = 0; i < contracts::Statistics::groups; ++i) {
+            const auto kind = static_cast<contracts::StatisticKind>(i);
+            for (const auto& [name, value] : player.statistics.group(kind))
+                if (!copy.set(bundle().protocol, kind, name, value)) invalid("snapshot statistics");
+        }
+        player.statistics = std::move(copy);
+    }
+    return [out = std::move(out), packed = std::move(packed)]() mutable {
+        for (auto& entry : out.levels) packed[std::to_underlying(entry.dimension)](entry);
+        canonicalize_snapshot(out);
+        return std::move(out);
+    };
 }
 
 std::optional<PlayerInventory> StrictWorld::saved_player(PlayerKey key) const {

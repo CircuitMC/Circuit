@@ -132,6 +132,8 @@ struct PendingCheckpoint {
     std::string base_checkpoint, base_sha; // the checkpoint that was current when it began
 };
 
+class LiveWriter;
+
 class WorldDirectory {
 public:
     // Persistent rules require the namespace obtained independently of
@@ -157,9 +159,10 @@ public:
     // After that transition the manifest requires version 19. Each
     // segment binds its world, generation, base tick and prior logged
     // admission. Zero denotes an unknown predecessor at activation.
-    // `sync_interval`, when not zero, states that the writer of the log
-    // synced every tick divisible by it. Lost sectors before such a tick are
-    // then recognized as corruption if a later record exists.
+    // `sync_interval`, when not zero, states that the writer of the log had
+    // synced tick t - sync_interval before it wrote the record of tick t.
+    // Lost sectors are then recognized as corruption if a record further
+    // behind them exists.
     // `refused`, when not empty, says why the engine did not accept the
     // state of the current checkpoint. It then counts as unreadable.
     std::expected<std::optional<Recovery>, std::string> recover(const TerrainLoader& terrain = {},
@@ -224,6 +227,8 @@ public:
 
     // The next finished check, in order. Never waits for a running one.
     std::optional<GenerationReport> next_report();
+    // A switch only advances the fallback. On failure both sets of files stay.
+    std::string take_switch_error();
 
     // Waits until the current generation was checked and the files of older
     // ones are gone. The report is still delivered.
@@ -313,6 +318,8 @@ public:
     static std::expected<std::optional<Identity>, std::string> identity(const Filesystem& fs, const Path& root);
 
 private:
+    friend class LiveWriter;
+    Status prepare_snapshot(std::move_only_function<Checkpoint()> snapshot, std::optional<FlatColumns> flat, bool hint);
     struct Manifest {
         std::string checkpoint, checkpoint_sha;
         std::string previous, previous_sha;
@@ -326,7 +333,7 @@ private:
                                                                    std::string_view refused = {});
     Status sync_segment();
     std::string finish_preparation();
-    Status write_manifest(const Manifest& m) const;
+    Status write_manifest(const Manifest& m, const LiveWriter* live = nullptr) const;
     std::expected<std::optional<Manifest>, std::string> read_manifest() const;
     using Columns = std::shared_ptr<const std::map<contracts::ChunkKey, std::string>>;
     struct Generation {
@@ -370,15 +377,15 @@ private:
     };
     enum class SegmentKind { ordinary, activation, framed };
     Status save_columns(Checkpoint, const contracts::TickInput* first, std::string* preparation_error,
-                        std::optional<FlatColumns> flat);
-    Status encode_record(const contracts::TickInput&, bool prefix, bool framed, Progress&,
+                        std::optional<FlatColumns> flat, LiveWriter* live = nullptr);
+    Status encode_record(const contracts::TickInput&, bool prefix, bool framed, std::uint64_t last_tick, Progress&,
                          std::vector<std::byte>& out) const;
     Status append_record(const contracts::TickInput& input, bool sync, bool prefix);
     // Read complete records after `tick` and advance it. Report torn tails in
     // notes. Only the last segment can show that a torn tail was synced: a
     // later one has to continue from the tick reached.
     Status read_segment(const std::string& name, std::uint64_t& tick, Recovery& out, std::set<std::string>& damaged,
-                        SegmentKind kind, Progress& progress, bool last, std::uint64_t sync_interval) const;
+                        SegmentKind kind, Progress& progress, std::optional<std::uint64_t> cut, std::uint64_t sync_interval) const;
     void remove_unreferenced(const Manifest& m);
     // Without waiting, only a finished one. An interrupted one ends after the
     // file it is at.
@@ -410,6 +417,7 @@ private:
     MakeGenerationCheck make_check_;
     std::optional<RunningCheck> check_;
     std::optional<RunningSwitch> switch_;
+    std::string switch_error_;
     std::optional<RunningCleanup> cleanup_;
     std::deque<GenerationReport> reports_;
     std::optional<FlatColumns> last_flat_;

@@ -2632,11 +2632,14 @@ void natural_revision(bool recent) {
         require(w.generator_revision() == GeneratorRevision::latest, "a new world takes the newest revision");
         w.commands().admit(ticket(1000, {3, 0}, 0)).value();
         w.advance();
-        w.save(1001);
-        // Generated after the save: only the journal knows it.
+        const auto cut = w.engine().time();
+        w.request_save(1001, {true, true, true});
+        // Generate after capture, before waiting for the publisher. Only the journal knows it.
         w.commands().admit(ticket(1001, {5, 0}, 0)).value();
         w.advance();
         expected = w.engine().dump();
+        w.finish_check();
+        require(w.checked() && w.checked()->trusted && w.checked()->tick == cut, "the captured revision opens at the cut");
     }
     {
         World w(next, World::Open::play);
@@ -2862,6 +2865,7 @@ CIRCUIT_TEST("flat autosaves omit reproducible terrain but retain a removed bloc
                     require(terrain_files(c) == 0, "early writer and publication both skipped pristine files");
                 }
             }
+            w.finish_check();
             require(terrain_files(c) == 1 && w.engine().block(level, removed) == blocks::air(),
                     "only the edited column needs its own file");
             w.commands().admit(ticket(1110, {-32, 1}, 0)).value();

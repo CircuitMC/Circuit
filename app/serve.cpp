@@ -17,6 +17,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <condition_variable>
+#include <cstdlib>
 #include <iostream>
 #include <optional>
 #include <random>
@@ -31,6 +33,10 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     using namespace std::chrono;
     using view::Sessions;
     const auto& bundle = config.bundle();
+    // The listener also owns the name cache. Its disk must outlive its
+    // last save, even when the stack unwinds after a simulation failure.
+    std::jthread deadline;
+    storage::PosixFilesystem access_disk;
     net::ListenerConfig listener;
     listener.version = config.version;
     listener.motd = config.motd;
@@ -61,7 +67,6 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     // Resolve any saved pack while holding the world lock. Bind before
     // publishing the startup checkpoint, including for a new world.
     auto world = World::open(config, World::Open::prepare);
-    storage::PosixFilesystem access_disk;
     const auto& access_root = config.server_directory.empty() ? config.world : config.server_directory;
     auto access = access_root.empty() ? std::make_shared<server::access::Book>() :
                   std::make_shared<server::access::Book>(access_disk, access_root, server::access::Settings{
@@ -204,10 +209,30 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     // A fault while the server stops ends the program: nobody asked it to run on.
     bool stopping = false;
     Console console(read_console ? STDIN_FILENO : -1, std::move(console_input));
+    // A blocked kernel write cannot safely be cancelled or detached. Leave
+    // both histories in place and fail the process if its end takes too long.
+    const auto limit_shutdown = [&] {
+        if (config.world.empty() || deadline.joinable()) return;
+        deadline = std::jthread([](std::stop_token stop) {
+            std::condition_variable_any wake;
+            std::mutex mutex;
+            std::unique_lock lock(mutex);
+            wake.wait_for(lock, stop, seconds(60), [] { return false; });
+            if (stop.stop_requested()) return;
+            constexpr char message[] = "World shutdown timed out after 60 seconds. Save unconfirmed.\n";
+            const auto written = ::write(STDERR_FILENO, message, sizeof(message) - 1);
+            (void)written;
+            std::_Exit(1);
+        });
+    };
     const auto simulate = [&](auto&& run) {
         try {
             return run();
-        } catch (const std::exception&) {
+        } catch (const std::exception& e) {
+            // Closing the world waits for a save that is still writing. Say
+            // why the server stops before that, and never wait for ever.
+            std::cerr << "Stopping: " << e.what() << std::endl;
+            limit_shutdown();
             if (!world.fault()) throw;
             throw SimulationFault(*world.fault(), config.contain_faults && !config.world.empty() && !stopping && !server.stop_requested(),
                                   console.unread());
@@ -230,13 +255,35 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     std::cout << "Serving " << bundle.id << (config.offline ? " strict offline at " : " strict online at ") << bound.address << ":" << bound.port
               << " tick " << world.engine().time() << std::endl;
     bool delayed_save = false;
+    bool select_forced = false;
     std::set<net::ConnId> delayed_replies;
-    const auto save_names = [&] {
-        if (const auto status = access->save_names(); !status) std::cerr << status.error() << '\n';
+    std::set<net::ConnId> saving_replies;
+    std::optional<std::uint64_t> requested;
+    const auto save_names = [&](bool background = true) {
+        if (const auto status = access->save_names(background); !status) std::cerr << status.error() << '\n';
     };
-    const auto checkpoint = [&] {
-        world.save(sessions.next_ticket(), World::SavePoint::checkpoint, sessions.forced_chunk_saves());
+    // Poll even when paused. Never acknowledge a request with the result of
+    // an earlier cut. Requests waiting for the same cut can share it.
+    const auto checkpoint = [&](bool automatic) {
+        if (select_forced && !world.has_open_tick()) {
+            world.remember_forced(sessions.forced_chunk_saves());
+            select_forced = false;
+        }
+        if (!world.poll_save()) return false;
+        if (requested) {
+            for (const auto id : saving_replies)
+                sessions.control_reply(id, view::command_feedback::translated("commands.save.success"), *out);
+            saving_replies.clear();
+            std::cout << "Saved at tick " << *requested << std::endl;
+            requested.reset();
+        }
+        if (!delayed_save || world.has_open_tick()) return false;
+        world.request_save(sessions.next_ticket(), automatic ? sessions.forced_chunk_saves() : World::ForcedSaves{});
+        requested = world.engine().time();
+        saving_replies.swap(delayed_replies);
+        delayed_save = false;
         save_names();
+        return true;
     };
     TickControl control;
     using Notice = Sessions::TickNotice;
@@ -318,12 +365,10 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
         case ConsoleCommand::save:
             if (config.world.empty()) {
                 std::cout << "No world directory configured" << std::endl;
-            } else if (world.has_open_tick()) {
-                delayed_save = true;
-                std::cout << "Save deferred until the next completed tick" << std::endl;
             } else {
-                checkpoint();
-                std::cout << "Saved at tick " << world.engine().time() << std::endl;
+                delayed_save = select_forced = true;
+                if (world.has_open_tick()) std::cout << "Save deferred until the next completed tick" << std::endl;
+                else if (!world.poll_save()) std::cout << "Save deferred until the current save finishes" << std::endl;
             }
             break;
         case ConsoleCommand::admin:
@@ -364,8 +409,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
             switch (kind) {
             case ConsoleCommand::save:
                 if (config.world.empty()) line("commands.save.failed", {}, true);
-                else if (delayed_save) delayed_replies.insert(id);
-                else line("commands.save.success");
+                else delayed_replies.insert(id);
                 break;
             case ConsoleCommand::save_on:
             case ConsoleCommand::save_off:
@@ -455,6 +499,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
         // Inspect the previous tick before admitting new player input.
         if (read_console && !poll_console()) break;
         if (!requests.empty() && !poll_operators()) break;
+        simulate([&] { return checkpoint(false); });
         if (prior_rate != control.rate()) next = Clock::now();
         const bool sprint = control.sprinting();
         Clock::duration early_work{};
@@ -503,14 +548,10 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
         if (run) {
             if (prepared) simulate([&] { world.advance(); });
             else advance();
-            if (delayed_save) {
-                checkpoint();
-                delayed_save = false;
-                for (const auto id : delayed_replies)
-                    sessions.control_reply(id, view::command_feedback::translated("commands.save.success"), *out);
-                delayed_replies.clear();
-                std::cout << "Saved at tick " << world.engine().time() << std::endl;
-            } else if (saving) world.save_if_due(sessions.next_ticket(), sessions.forced_chunk_saves());
+            simulate([&] {
+                if (!checkpoint(saving && world.engine().time() % config.autosave == 0) && saving)
+                    world.save_if_due(sessions.next_ticket(), sessions.forced_chunk_saves());
+            });
             // Commands find offline players by this file, also after a crash.
             if (world.engine().time() % config.autosave == 0) save_names();
         } else if (control.frozen()) {
@@ -550,6 +591,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     // stop() joins every producer. Only then does one last prefix contain
     // every outstanding disconnect, including those of a paused world.
     stopping = true;
+    limit_shutdown();
     server.stop();
     if (backlogged) advance();
     sessions.strain(false);
@@ -562,7 +604,8 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     // Those that found no room follow in ticks of their own.
     while (sessions.departures_wait()) advance();
     world.save(sessions.next_ticket(), World::SavePoint::shutdown, sessions.forced_chunk_saves());
-    save_names();
+    save_names(false);
+    if (requested) std::cout << "Saved at tick " << *requested << std::endl;
     std::cout << "Stopped at tick " << world.engine().time() << std::endl;
 }
 

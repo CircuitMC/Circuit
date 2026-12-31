@@ -882,7 +882,7 @@ storage::MakeGenerationCheck World::generation_check(const Config& config, const
 }
 
 void World::report_checks() {
-    if (!directory_) return;
+    if (!directory_ || (writer_ && writer_->busy())) return;
     while (auto report = directory_->next_report()) {
         if (!report->trusted)
             std::cerr << std::format("world save: the save at tick {} {}: {}. A start would use {} and the log since then.\n",
@@ -890,9 +890,12 @@ void World::report_checks() {
                                      report->fallback);
         checked_ = std::move(report);
     }
+    if (auto error = directory_->take_switch_error(); !error.empty())
+        std::cerr << "world save: could not advance the fallback (" << error << ")\n";
 }
 
 void World::finish_check() {
+    finish_save();
     if (directory_) directory_->finish_check();
     report_checks();
 }
@@ -1599,6 +1602,79 @@ void World::start() {
         handover->wanted = false;
     }
     save(ticket_);
+    if (directory_) writer_ = std::make_unique<storage::LiveWriter>(*directory_, config_.sync);
+}
+
+storage::LiveWriter::Snapshot World::snapshot() const {
+    return [state = runtime::snapshot(*engine_), bundle = std::string(bundle_.id), rules = std::string(bundle_.rules->id),
+            seed = config_.seed, extras = extras_]() mutable {
+        return storage::Checkpoint{std::move(bundle), std::move(rules), seed, state(), std::move(extras)};
+    };
+}
+
+void World::saved(storage::LiveWriter::Result result) {
+    if (!result.warning.empty()) std::cerr << "Early column writes failed (" << result.warning << ")\n";
+    if (!result.status)
+        throw std::runtime_error(std::format("world save at tick {} failed: {}", saving_tick_, result.status.error()));
+}
+
+bool World::poll_save() {
+    if (!writer_) return true;
+    if (!writer_->busy()) {
+        require(writer_->settle_log(false));
+        return true;
+    }
+    auto result = writer_->poll();
+    if (!result) return false;
+    saved(std::move(*result));
+    return true;
+}
+
+void World::finish_save() {
+    if (!writer_ || !writer_->busy()) return;
+    // A slow disk is no failure. Only a server that ends has a deadline, and
+    // the serving loop holds it.
+    for (;;) {
+        std::cerr << "Waiting for world save at tick " << saving_tick_ << '\n';
+        if (auto result = writer_->poll(std::chrono::seconds(60))) return saved(std::move(*result));
+    }
+}
+
+void World::select_forced(ForcedSaves selection, std::span<const gameplay::Ticket> tickets) {
+    for (auto level : level_order) {
+        const auto index = std::to_underlying(level);
+        if (!selection[index] || (level != overworld && bundle_.rules->id != portal_rules)) continue;
+        auto& previous = saved_forced_[index];
+        previous.clear();
+        for (const auto& t : tickets)
+            if (t.dimension == level && permanent_forced_chunk(t, typed_)) previous.push_back(t);
+    }
+}
+
+void World::remember_forced(ForcedSaves selection) {
+    // This selection belongs to the game clock. A busy writer can skip the
+    // physical checkpoint without changing what a clean stop will retain.
+    if (bundle_.data_version == 4189 && std::ranges::contains(selection, true))
+        select_forced(selection, runtime::saved_tickets(*engine_));
+}
+
+void World::request_save(std::uint64_t next_ticket, ForcedSaves selection) {
+    if (!writer_ || stopped_ || prepared_ || has_open_tick()) throw std::logic_error("no completed tick to save");
+    remember_forced(selection);
+    if (!poll_save()) {
+        std::cerr << "Skipping autosave at tick " << engine_->time() << " (still saving tick " << saving_tick_ << ")\n";
+        return;
+    }
+    update_metadata(next_ticket);
+    saving_tick_ = engine_->time();
+    try {
+        require(writer_->start(snapshot(), column_template()));
+    } catch (const std::bad_alloc&) {
+        throw std::runtime_error("world save failed: out of memory taking the snapshot");
+    } catch (const std::system_error& error) {
+        throw std::runtime_error(std::format("world save failed: cannot start its thread: {}", error.what()));
+    }
+    changed_columns_ = false;
 }
 
 std::future<World::ApplyPacks> World::prepare_reload(const server::PackList& selection) {
@@ -1656,6 +1732,10 @@ storage::Status World::install_packs(Config settings, std::shared_ptr<const serv
                                      const PreparePacks& prepare) {
     if (prepared_ || stopped_ || pending_commands() || deferred_ || lifecycle_ != runtime::ChunkLifecycle::live)
         return std::unexpected("Data packs can only change between completed ticks.");
+    // A running save holds the old data. Its check must not meet the new one,
+    // and the pack list may only change beside a finished generation. A save
+    // that failed ends the server; it is not an answer to the reload.
+    if (next != loaded_) finish_save();
     try {
         if (next == loaded_) return prepare ? prepare(next) : storage::Status{};
         // Validate against the tick that actually finished, even if other
@@ -1705,18 +1785,25 @@ void World::save_if_due(std::uint64_t next_ticket, ForcedSaves selection) {
     if (has_open_tick()) throw std::logic_error("cannot schedule a save during an open command phase");
     if (prepared_) throw std::logic_error("world awaiting startup");
     if (stopped_) throw std::logic_error("world already stopped");
-    if (!directory_ || !engine_->time()) return;
+    if (!writer_ || !engine_->time()) return;
     const auto interval = config_.autosave;
     const auto offset = engine_->time() % interval;
-    if (!offset) return save(next_ticket, SavePoint::checkpoint, selection);
+    if (!offset) return request_save(next_ticket, selection);
 
     // Give the writer up to 20 seconds at the normal tick rate. For short
     // intervals leave half the window for fresh changes to accumulate.
     const auto lead = std::min<std::uint32_t>(400, interval / 2);
     if (!changed_columns_ || offset != interval - lead) return;
-    const auto status = directory_->prepare_columns(
-        {std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed, engine_->dump(), {}}, column_template());
-    if (!status) std::cerr << "Skipping early column writes (" << status.error() << ")\n";
+    if (!poll_save()) {
+        std::cerr << "Skipping early column writes (still saving tick " << saving_tick_ << ")\n";
+        return;
+    }
+    try {
+        const auto status = writer_->prepare(snapshot(), column_template());
+        if (!status) std::cerr << "Skipping early column writes (" << status.error() << ")\n";
+    } catch (const std::exception& error) {
+        std::cerr << "Skipping early column writes (" << error.what() << ")\n";
+    }
 }
 
 void World::update_metadata(std::uint64_t next_ticket) {
@@ -1735,6 +1822,12 @@ void World::save(std::uint64_t next_ticket, SavePoint point, ForcedSaves selecti
         return;
     }
     if (lifecycle_ != runtime::ChunkLifecycle::live) throw std::logic_error("cannot save a historical replay");
+    finish_save();
+    if (writer_ && point == SavePoint::checkpoint) {
+        request_save(next_ticket, selection);
+        return finish_save();
+    }
+    if (writer_) require(writer_->settle_log());
     update_metadata(next_ticket);
     auto state = engine_->dump();
     bool replaced = false;
@@ -1743,6 +1836,7 @@ void World::save(std::uint64_t next_ticket, SavePoint point, ForcedSaves selecti
         // last operation was a duplicate. Restore its previous selection
         // only at clean shutdown, after the last tick has committed.
         auto& tickets = state.tickets;
+        select_forced(selection, tickets);
         for (auto level : level_order) {
             if (level != overworld && bundle_.rules->id != portal_rules) continue;
             const auto index = std::to_underlying(level);
@@ -1750,12 +1844,8 @@ void World::save(std::uint64_t next_ticket, SavePoint point, ForcedSaves selecti
                 return t.dimension == level && permanent_forced_chunk(t, typed_);
             };
             auto& previous = saved_forced_[index];
-            if (selection[index]) {
-                previous.clear();
-                for (const auto& t : tickets)
-                    if (managed(t)) previous.push_back(t);
-            } else if (point == SavePoint::shutdown &&
-                       !std::ranges::equal(tickets | std::views::filter(managed), previous)) {
+            if (!selection[index] && point == SavePoint::shutdown &&
+                !std::ranges::equal(tickets | std::views::filter(managed), previous)) {
                 std::erase_if(tickets, managed);
                 tickets.insert(tickets.end(), previous.begin(), previous.end());
                 replaced = true;
@@ -1883,12 +1973,21 @@ World::FrozenBatch World::frozen_batch() const {
 bool World::can_tick_frozen_players() const {
     return config_.player_rules && bundle_.rules->id == portal_rules && !prepared_ && !stopped_ && !deferred_ &&
            (!committed_ || baseline_) && pending_commands() < command_capacity / 2 &&
+           // Their turns must not pile up behind activation_waits().
+           !(writer_ && writer_->busy() && !writer_->framed()) &&
            frozen_batch() != FrozenBatch::defer;
+}
+
+// The first group of a world publishes a checkpoint with the new log format.
+// It would have to sit out a running save on the simulation thread, so it
+// stays in the queue instead.
+bool World::activation_waits() {
+    return writer_ && !writer_->framed() && !poll_save();
 }
 
 std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_ticket) {
     if (prepared_ || stopped_) throw std::logic_error("world is not running");
-    if (!config_.player_rules || deferred_ || !commands_.size() || (committed_ && !baseline_)) return {};
+    if (!config_.player_rules || deferred_ || !commands_.size() || (committed_ && !baseline_) || activation_waits()) return {};
 
     const auto batch = frozen_batch();
     deferred_ = batch == FrozenBatch::defer;
@@ -1905,7 +2004,7 @@ std::optional<World::AppliedCommands> World::apply_frozen(std::uint64_t next_tic
 std::optional<World::AppliedCommands> World::apply_teleports(std::uint64_t next_ticket, bool operator_commands) {
     if (prepared_ || stopped_) throw std::logic_error("world is not running");
     if (!config_.player_rules || (!config_.allow_local_commands && !operator_commands) ||
-        deferred_ || has_open_tick() ||
+        deferred_ || has_open_tick() || activation_waits() ||
         !staged_.empty() || !commands_.size() || commands_.size() > command_capacity / 2) return {};
     // Inspect in place. A group that has to wait must remain cancellable
     // and keep its original admissions and capacity.
@@ -1947,21 +2046,27 @@ World::AppliedCommands World::apply_staged(std::uint64_t next_ticket, bool froze
     if (directory_ && commands_.next_admission() > INT64_MAX) throw std::overflow_error("admission exhausted");
     if (engine_->time() == UINT64_MAX) throw std::overflow_error("time exhausted");
     TickInput input{engine_->time() + 1, std::exchange(staged_, {})};
-    const bool activate = directory_ && !directory_->uses_prefix_wal();
-    if ((frozen && !baseline_) || activate) {
+    const bool activate = writer_ && !writer_->framed();
+    storage::LiveWriter::Snapshot base;
+    if (activate) {
+        // Publish the old tick and first group together. Until this
+        // point an ordinary world keeps its original log format.
+        finish_save();
+        update_metadata(next_ticket);
+        saving_tick_ = engine_->time();
+    }
+    if (frozen && !baseline_) {
         auto state = engine_->dump();
-        if (frozen) baseline_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
+        baseline_ = runtime::server_engine_factory()(bundle_, config_.seed, options(), &state);
         if (activate) {
-            // Publish the old tick and first group together. Until this
-            // point an ordinary world keeps its original log format.
-            update_metadata(next_ticket);
-            std::string warning;
-            require(directory_->checkpoint_with_prefix({std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed,
-                                                        std::move(state), extras_}, input, &warning, column_template()));
-            if (!warning.empty()) std::cerr << "Early column writes failed (" << warning << ")\n";
-            changed_columns_ = false;
-        } else if (directory_) require(directory_->append_prefix(input));
-    } else if (directory_) require(directory_->append_prefix(input));
+            storage::Checkpoint c{std::string(bundle_.id), std::string(bundle_.rules->id), config_.seed, std::move(state), extras_};
+            base = [c = std::move(c)]() mutable { return std::move(c); };
+        }
+    }
+    if (activate) {
+        saved(writer_->activate(base ? std::move(base) : snapshot(), input, column_template()));
+        changed_columns_ = false;
+    } else if (writer_) require(writer_->append(input, true, true));
 
     auto receipt = execute([&] { return engine_->apply_command_prefix(input.commands); });
     if (receipt.first_root != committed_ || receipt.target != input.tick)
@@ -1992,6 +2097,8 @@ void World::keep_templates(const std::vector<runtime::SavedStructure>& saved) {
 void World::advance(std::vector<contracts::Command>* admitted) {
     if (prepared_) throw std::logic_error("world awaiting startup");
     if (stopped_) throw std::logic_error("cannot advance a stopped world");
+    if (directory_ && !writer_) throw std::logic_error("world opened for reading");
+    (void)poll_save();
     TickInput input{engine_->time() + 1, commands_.drain()};
     if (has_open_tick() || !staged_.empty())
         commands_ = CommandQueue(command_capacity, commands_.next_admission());
@@ -2027,7 +2134,7 @@ void World::advance(std::vector<contracts::Command>* admitted) {
     if (directory_) {
         // Recovery must be able to store the next admission in signed metadata.
         if (commands_.next_admission() > INT64_MAX) throw std::overflow_error("admission exhausted");
-        require(directory_->append(input, has_open_tick() || input.tick % config_.sync == 0));
+        require(writer_->append(input, has_open_tick()));
     }
     if (admitted) *admitted = std::move(input.commands);
     execute([&] { engine_->advance(admitted ? *admitted : input.commands); });
@@ -2045,7 +2152,7 @@ void World::advance(std::vector<contracts::Command>* admitted) {
     typed_ = true;
     if (directory_) {
         const auto& columns = engine_->persistence().columns;
-        directory_->mark_dirty(input.tick, columns);
+        writer_->mark_dirty(input.tick, columns);
         if (!columns.empty()) changed_columns_ = true;
         report_checks();
     }

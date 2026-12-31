@@ -27,11 +27,12 @@ namespace circuit::test {
 using storage::Path;
 using storage::Status;
 
-class MemoryFilesystem final : public storage::Filesystem {
+class MemoryFilesystem : public storage::Filesystem {
 public:
     struct File {
         std::vector<std::byte> durable, current;
         std::vector<std::pair<std::size_t, std::size_t>> lost; // ranges a failed sync gave up
+        std::vector<std::size_t> ends; // the size after each append
     };
     static constexpr std::size_t sector = 512;
 
@@ -51,6 +52,19 @@ public:
     void fail_read_once(Path path) { failed_read_ = std::move(path); }
 
     const std::vector<std::string>& writes() const { return writes_; }
+
+    // The process died, but the kernel still has the entire page cache.
+    MemoryFilesystem process_crash() const {
+        MemoryFilesystem after;
+        for (const auto& [name, file] : current_)
+            after.current_[name] = std::make_shared<File>(*file);
+        for (const auto& [name, file] : durable_) {
+            const auto it = current_.find(name);
+            after.durable_[name] = it != current_.end() && it->second == file ?
+                after.current_.at(name) : std::make_shared<File>(*file);
+        }
+        return after;
+    }
 
     // Also exercise unsynced directory changes that did reach the disk.
     MemoryFilesystem crashed(std::mt19937_64* torn = nullptr, bool visible_names = false) const {
@@ -75,7 +89,8 @@ public:
     // An image after power loss with whole sectors of the unsynced data
     // missing. In order: written up to some point, then zeros, which can
     // extend past the end of the data. Otherwise each sector independently.
-    MemoryFilesystem power_loss(std::mt19937_64& rng, bool in_order) const {
+    // With `whole_writes` the file has a size that it had after some append.
+    MemoryFilesystem power_loss(std::mt19937_64& rng, bool in_order, bool whole_writes = false) const {
         auto after = crashed();
         const auto pick = [&](std::size_t most) { return std::uniform_int_distribution<std::size_t>(0, most)(rng); };
         for (auto& [path, copy] : after.durable_) {
@@ -83,7 +98,12 @@ public:
             const auto start = file.durable.size();
             if (file.current.size() <= start) continue;
             auto data = file.current;
-            data.resize(start + pick(data.size() - start));
+            if (whole_writes) {
+                std::vector<std::size_t> sizes{start};
+                for (const auto end : file.ends)
+                    if (end > start) sizes.push_back(end);
+                data.resize(sizes[pick(sizes.size() - 1)]);
+            } else data.resize(start + pick(data.size() - start));
             const auto written = start + pick(data.size() - start);
             for (std::size_t at = start; at < data.size();) {
                 const auto end = std::min(data.size(), (at / sector + 1) * sector);
@@ -121,6 +141,7 @@ public:
         if (it == current_.end()) return std::unexpected("append: no such file");
         auto& file = *it->second;
         file.current.insert(file.current.end(), data.begin(), data.end());
+        file.ends.push_back(file.current.size());
         if (!sync) return {};
         if (ops_ - 1 == fail_sync_) {
             file.lost.emplace_back(file.durable.size(), file.current.size());
@@ -130,6 +151,12 @@ public:
         for (const auto& [from, to] : file.lost)
             std::fill(file.durable.begin() + static_cast<std::ptrdiff_t>(from), file.durable.begin() + static_cast<std::ptrdiff_t>(to), std::byte{});
         return {};
+    }
+    // The end of a sync that covered the first `size` bytes.
+    void settle(const Path& p, std::size_t size) {
+        const auto it = current_.find(p.string());
+        if (it == current_.end() || it->second->durable.size() >= size) return;
+        it->second->durable.assign(it->second->current.begin(), it->second->current.begin() + static_cast<std::ptrdiff_t>(size));
     }
     Status rename(const Path& from, const Path& to) override {
         if (auto ok = step(); !ok) return ok;

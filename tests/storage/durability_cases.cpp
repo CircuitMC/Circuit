@@ -202,6 +202,65 @@ CIRCUIT_TEST("unsynced log sectors can reach the disk in any order without losin
     }
 }
 
+CIRCUIT_TEST("log recovery reports intact ticks behind a lost sector and refuses to cross the sync bound") {
+    for (const auto id : versions) for (const bool framed : {false, true}) {
+        // Off a multiple of 20. Tick 27 may be in the log before the
+        // simulation can run it. Even starting tick 28 requires tick 8.
+        const auto log = make_log(id, framed, 28);
+        auto bytes = log.disk.read_file(log.file).value();
+        constexpr auto sector = MemoryFilesystem::sector;
+        const auto start = log.ends[7];
+        const auto end = (start / sector + 1) * sector;
+        std::fill(bytes.begin() + start, bytes.begin() + end, std::byte{});
+        const auto image = [&](std::size_t size) {
+            auto disk = log.disk.crashed();
+            disk.write_file(log.file, std::span(bytes).first(size)).value();
+            return disk;
+        };
+        for (const auto last : {26, 27}) {
+            auto disk = image(log.ends[last]);
+            auto reader = open_world(disk, id);
+            const auto r = reader.recover({}, 20);
+            require(r && *r && history(**r, 7), r ? "only the intact prefix" : r.error());
+            const auto& notes = (**r).notes;
+            require(notes.size() == 1 && notes.front().contains(log.file.filename().string()) &&
+                    notes.front().contains("after tick 7") && notes.front().contains(std::format("up to tick {}", last)),
+                    "the note identifies the log and the discarded ticks");
+        }
+        for (const auto size : {log.ends[27] + 1, log.ends[28]}) {
+            auto disk = image(size);
+            refused(disk, id, 20, "tick 28 started");
+        }
+        // A bad checksum in tick 7 cannot be explained by the hole in
+        // tick 8, even if there is no good record between them.
+        bytes[log.ends[6] + (framed ? 8 : 4)] ^= std::byte{1};
+        auto disk = image(log.ends[16]);
+        refused(disk, id, 20, "unrelated sector");
+    }
+}
+
+CIRCUIT_TEST("a missing command prefix still proves a barrier when its tail is missing too") {
+    for (const auto id : versions) {
+        MemoryFilesystem disk;
+        const auto file = root / storage::segment_name(0, 2);
+        std::size_t from;
+        {
+            auto w = open_world(disk, id);
+            w.checkpoint_columns(snapshot(id, 0)).value();
+            w.checkpoint_with_prefix(snapshot(id, 0), input(1)).value();
+            w.append({1, {}}, true).value();
+            from = disk.read_file(file)->size();
+            w.append_prefix(input(2)).value();
+            w.append({2, {}}, true).value();
+            w.append(input(3), true).value();
+        }
+        auto& bytes = *disk.bytes(file);
+        const auto end = (from / MemoryFilesystem::sector + 1) * MemoryFilesystem::sector;
+        std::fill(bytes.begin() + from, bytes.begin() + end, std::byte{});
+        refused(disk, id, 20, "the ordinal of tick 3 proves a prefix was synced");
+    }
+}
+
 CIRCUIT_TEST("damage to synced log history is refused instead of ending the world there") {
     for (const auto* id : versions) {
         for (const bool framed : {false, true}) {
@@ -223,8 +282,8 @@ CIRCUIT_TEST("damage to synced log history is refused instead of ending the worl
                 }
             }
             // A lost sector within the synced part looks like a torn write.
-            // Records behind the next scheduled sync tell the difference.
-            for (const std::uint64_t tick : {3, 8, 14}) {
+            // A record more than the interval behind it tells the difference.
+            for (const std::uint64_t tick : {3, 8, 11}) {
                 auto disk = log.disk.crashed();
                 auto bytes = log.disk.read_file(log.file).value();
                 constexpr auto sector = MemoryFilesystem::sector;

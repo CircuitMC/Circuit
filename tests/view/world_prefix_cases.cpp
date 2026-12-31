@@ -277,6 +277,7 @@ CIRCUIT_TEST("a later prefix survives a checkpoint and recovers only its durable
             first_group(world);
             world.advance();
             world.save_if_due(next_ticket, true);
+            world.finish_check();
             const auto checkpoint = dir.manifest();
             require(checkpoint.contains("wal19 "), "autosave retains prefix format");
             use(world);

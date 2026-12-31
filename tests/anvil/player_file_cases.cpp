@@ -10,6 +10,7 @@
 #include <circuit/storage/checkpoint.hpp>
 #include <format>
 #include <limits>
+#include <utility>
 
 namespace {
 using namespace circuit::test;

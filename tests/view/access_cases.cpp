@@ -256,6 +256,23 @@ CIRCUIT_TEST("a cache of names that cannot be synced is reported and written aga
     require(book.save_names().has_value() && get(disk, "usercache.json").contains("Bob"), "the next save writes it");
 }
 
+CIRCUIT_TEST("a background name cache failure leaves later names for a fresh write") {
+    MemoryFilesystem disk;
+    disk.create_directories("server").value();
+    Book book(disk, "server");
+    book.settle();
+    const auto now = std::chrono::floor<std::chrono::seconds>(std::chrono::system_clock::now());
+    book.remember({5, 6}, "Bob", now);
+    disk.fail_once(disk.operations() + 2, "directory sync failed");
+    book.save_names(true).value();
+    book.remember({7, 8}, "alice", now);
+    auto status = book.save_names();
+    require(!status && status.error().contains("directory sync failed"), "collect the earlier error");
+    book.save_names().value();
+    const auto saved = get(disk, "usercache.json");
+    require(saved.contains("Bob") && saved.contains("alice"), "both names saved");
+}
+
 CIRCUIT_TEST("lists left in another directory are named unless they are empty") {
     MemoryFilesystem disk;
     require(disk.create_directories("server").has_value(), "directory");
