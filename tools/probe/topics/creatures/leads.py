@@ -31,7 +31,7 @@ def run(context):
             stage.interact("alice", other)
             server.step(1)
             answer = " ".join(server.ask(f"execute if data entity {other} leash"))
-            result.append({"tied": "passed" in answer, "held": stage.held("alice"), "lying": [f"{one['count']} {one['id']}" for one in stage.drops()]})
+            result.append({"tied": "passed" in answer, "held": stage.held("alice"), "lying": stage.drops()})
         if sneak:
             stage.players["alice"].sneak(False)
         return result

@@ -7,6 +7,7 @@ from probekit.stage import FLOOR, Stage
 def run(context):
     server = context.server
     stage = Stage(context, "alice")
+    stage.setup("tick rate 100")
     customer = ",".join(map(str, stage.uuid("alice")))
     read = lambda handle: snbt.answer(server.ask(f"data get entity {handle}"))
 

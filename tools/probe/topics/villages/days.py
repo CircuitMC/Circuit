@@ -13,6 +13,7 @@ from probekit.stage import FLOOR, Stage
 def run(context):
     server = context.server
     stage = Stage(context, "alice")
+    stage.setup("tick rate 100")
     cycle = context.version.name("rule", "daylight_cycle")
 
     def hall(x, wide=12, deep=9):

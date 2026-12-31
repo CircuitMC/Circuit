@@ -13,6 +13,7 @@ from probekit.stage import FLOOR, Stage
 def run(context):
     server = context.server
     stage = Stage(context, "alice")
+    stage.setup("tick rate 100")
 
     def reset(time=3000, wide=16, deep=16):
         stage.setup("?kill @e[type=!player]", "gamemode creative alice", f"tp alice 100.5 {FLOOR} -30.5")

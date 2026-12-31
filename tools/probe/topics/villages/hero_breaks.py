@@ -21,7 +21,7 @@ def prepare(context):
 def run(context):
     server = context.server
     stage = Stage(context, "alice", "bob")
-    server.setup("gamerule spawnChunkRadius 0")
+    server.setup("gamerule spawnChunkRadius 0", "tick rate 200")
     gifts = lambda: snbt.answer(server.ask(f"data get storage {LOG} e"), [])
 
     def hall(wide=3, time=2500, profession="none", villager=2.5, build=(), extra=""):
