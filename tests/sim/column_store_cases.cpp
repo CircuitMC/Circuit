@@ -212,6 +212,39 @@ CIRCUIT_TEST("column index matches the oracle in both insertion orders across ve
     }
 }
 
+CIRCUIT_TEST("column index revisits distant neighborhoods after growth, unload and removal") {
+    ColumnStore store({-64, 384});
+    ColumnStore light({-64, 384});
+    // Each group competes for the same nearby slots, including across zero.
+    std::vector<ChunkPos> places;
+    for (int i = -40; i < 40; ++i)
+        for (int j = -8; j <= 8; ++j) {
+            const ChunkPos pos{32 * i, j};
+            places.push_back(pos);
+            require(!store.record(pos), "not yet created");
+            store.set_levels(pos, active, 1, no_cursor);
+            light.share(pos, store);
+            require(store.generation(pos) && light.generation(pos), "arrival after a miss");
+        }
+    for (const auto pos : places) {
+        const auto* live = store.record(pos);
+        const auto* shared = light.record(pos);
+        require(live && shared && live->pos == pos && shared->pos == pos, "distinct owners");
+        if (pos.z != 0) continue;
+        store.set_levels(pos, {}, 2, no_cursor);
+        light.forget(pos);
+    }
+    for (const auto pos : places) {
+        if (pos.z == 0) {
+            require(store.record(pos) && !store.generation(pos) && !light.record(pos), "saved here, gone from light");
+            store.set_levels(pos, active, 3, no_cursor);
+            light.share(pos, store);
+        }
+        require(store.generation(pos) == Generation{pos.z == 0 ? 1u : 0u}, "current lifetime");
+        require(light.generation(pos) && light.record(pos)->pos == pos, "light sees the returning column");
+    }
+}
+
 CIRCUIT_TEST("column index keeps a borrowed section across rehash and drops it before access changes") {
     ColumnStore store({-64, 384});
     constexpr BlockPos p{-17, -64, -1}, other{-18, -64, -1};

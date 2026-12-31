@@ -307,10 +307,7 @@ public:
     // the sections `live` has, or had at the start; and drop it again.
     void share_start(contracts::ChunkPos pos, const ColumnStore& live);
     void share(contracts::ChunkPos pos, const ColumnStore& live);
-    void forget(contracts::ChunkPos pos) {
-        near(pos) = {};
-        columns_.erase(pos);
-    }
+    void forget(contracts::ChunkPos pos);
 
     // Rules may retain pointers across other insertions and removals in
     // the same root. Keep the per-column lists dense and the pointees fixed.
@@ -399,6 +396,16 @@ private:
         auto& known = near(pos);
         if (known.column && known.pos == pos) return known.column;
         return search_column(pos);
+    }
+    // Moving between distant players evicts whole neighborhoods from near_.
+    // Keep a second, bounded set of pointers for these revisits. Cache no
+    // misses or load levels: arrivals and departures take effect immediately.
+    struct alignas(64) Bucket {
+        std::array<Near, 4> entries{};
+    };
+    mutable std::vector<Bucket> recent_;
+    [[nodiscard]] Bucket& bucket(contracts::ChunkPos pos) const {
+        return recent_[std::hash<contracts::ChunkPos>{}(pos) & (recent_.size() - 1)];
     }
     Column* search_column(contracts::ChunkPos pos) const;
 

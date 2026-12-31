@@ -289,12 +289,36 @@ ColumnStore::Column& ColumnStore::owner(BlockPos pos) {
 }
 
 ColumnStore::Column* ColumnStore::search_column(ChunkPos pos) const {
+    if (!recent_.empty())
+        for (const auto& entry : bucket(pos).entries)
+            if (entry.column && entry.pos == pos) {
+                near(pos) = entry;
+                return entry.column;
+            }
     const auto it = columns_.find(pos);
     if (it == columns_.end()) return nullptr;
     // The map is only const here; its columns belong to the store.
     auto* column = const_cast<Column*>(&it->second);
     near(pos) = {pos, column};
+    // Aim for two entries per column, up to 1 MiB per store. Growing
+    // changes the bucket mask, so let the next reads refill the cache.
+    constexpr std::size_t limit = (1 << 20) / sizeof(Bucket);
+    if (columns_.size() > near_.size() && columns_.size() > 2 * recent_.size() && recent_.size() < limit)
+        recent_ = std::vector<Bucket>(std::bit_ceil(std::min(limit, (columns_.size() + 1) / 2)));
+    if (!recent_.empty()) {
+        auto& entries = bucket(pos).entries;
+        std::shift_right(entries.begin(), entries.end(), 1);
+        entries.front() = {pos, column};
+    }
     return column;
+}
+
+void ColumnStore::forget(ChunkPos pos) {
+    near(pos) = {};
+    if (!recent_.empty())
+        for (auto& entry : bucket(pos).entries)
+            if (entry.pos == pos) entry = {};
+    columns_.erase(pos);
 }
 
 const ColumnStore::Column* ColumnStore::loaded(ChunkPos pos) const {
@@ -960,8 +984,8 @@ ColumnStore::Image ColumnStore::image_of(ChunkPos pos, Tick now) const {
 // An unloaded column drops its image when the tick closes. Take it again
 // before the first change; the column is still as last published.
 void ColumnStore::remember(ChunkPos pos) {
-    const auto it = columns_.find(pos);
-    if (it == columns_.end() || it->second.record.level != ChunkLevel::unloaded) return;
+    const auto* column = find_column(pos);
+    if (!column || column->record.level != ChunkLevel::unloaded) return;
     if (!audit_) images_.try_emplace(pos, image_of(pos, 0));
     else require_marked(pos, 0);
 }
@@ -1050,8 +1074,7 @@ void ColumnStore::compare(ChunkPos pos, Tick now, Published& out) {
     visit(pos);
     ++out.work.columns;
     auto& image = images_[pos];
-    const auto it = columns_.find(pos);
-    const auto* column = it == columns_.end() ? nullptr : &it->second;
+    const auto* column = find_column(pos);
     const auto* data = column ? column->payload.get() : nullptr;
     const auto* waiting = data ? &data->entities : nullptr;
     if (!column)
