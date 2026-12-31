@@ -1904,7 +1904,7 @@ void World::keep_templates(const std::vector<runtime::SavedStructure>& saved) {
     }
 }
 
-void World::advance() {
+void World::advance(std::vector<contracts::Command>* admitted) {
     if (prepared_) throw std::logic_error("world awaiting startup");
     if (stopped_) throw std::logic_error("cannot advance a stopped world");
     TickInput input{engine_->time() + 1, commands_.drain()};
@@ -1944,7 +1944,8 @@ void World::advance() {
         if (commands_.next_admission() > INT64_MAX) throw std::overflow_error("admission exhausted");
         require(directory_->append(input, has_open_tick() || input.tick % config_.sync == 0));
     }
-    execute([&] { engine_->advance(input.commands); });
+    if (admitted) *admitted = std::move(input.commands);
+    execute([&] { engine_->advance(admitted ? *admitted : input.commands); });
     keep_templates(engine_->block_effects().structures);
     baseline_.reset();
     committed_ = 0;

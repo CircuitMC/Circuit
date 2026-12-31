@@ -94,7 +94,9 @@ public:
     // The session must verify the ticket pairs and player identities
     // after prepare_tick. This consumes at most one complete group.
     [[nodiscard]] std::optional<AppliedCommands> apply_teleports(std::uint64_t next_ticket, bool operator_commands = false);
-    void advance();
+    // If requested, return the complete input, including tickets the world
+    // adds after draining the queue. It is available even if execution throws.
+    void advance(std::vector<contracts::Command>* admitted = nullptr);
     // Set once a call above threw from inside the simulation: the tick, the
     // unit at fault and the error. The input is in the log already.
     [[nodiscard]] const std::optional<std::string>& fault() const noexcept { return fault_; }

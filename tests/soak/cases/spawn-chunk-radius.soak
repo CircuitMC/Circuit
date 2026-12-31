@@ -1,0 +1,17 @@
+# The world appends the net spawn ticket change to the commands of a tick.
+version java-1.21.8
+seed 17
+every 1
+Alice join
+wait 2
+Alice op gamerule spawnChunkRadius 1
+wait 1
+Alice op gamerule spawnChunkRadius 2
+Alice op gamerule spawnChunkRadius 3
+wait 1
+Alice op setworldspawn 24 -60 8
+wait 1
+Alice op gamerule spawnChunkRadius 0
+wait 1
+crash
+wait 2
