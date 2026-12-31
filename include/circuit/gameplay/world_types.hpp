@@ -1386,6 +1386,9 @@ struct BoatRide {
     std::uint8_t paddles{}, submerged{};
     [[nodiscard]] bool valid(bool chest) const noexcept;
     [[nodiscard]] bool active() const noexcept { return seats[0].occupied() || paddles || submerged; }
+    // Whoever sits behind moves up, and nobody steers any more once the
+    // front seat has changed.
+    void vacate(std::size_t seat) noexcept;
     bool operator==(const BoatRide&) const = default;
 };
 

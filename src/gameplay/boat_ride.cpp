@@ -196,15 +196,14 @@ void steer(RuleContext& ctx, Entity& boat, std::uint8_t bits) {
 }
 
 void unseat(RuleContext& ctx, Entity& boat, std::size_t i, bool dismount) {
-    auto& seats = boat.vehicle_ride().edit().seats;
-    const auto seat = seats[i];
+    const auto seat = boat.vehicle_ride().read().seats[i];
     if (!seat.occupied()) return;
     if (!i) {
         if (boat.kind == EntityKind::boat) steer(ctx, boat, 0);
         else boat.minecart().input = 0;
         seats[0] = seats[1];
     }
-    seats[1] = {};
+    boat.vehicle_ride().edit().vacate(i);
     const auto cell = block_of(boat.position);
     if (seat.creature.value) {
         ctx.bind_vehicle(seat.creature, {});

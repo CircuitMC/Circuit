@@ -371,6 +371,50 @@ CIRCUIT_TEST("a repair takes exactly the named unit out of a state") {
     });
 }
 
+CIRCUIT_TEST("a restart that removes the passenger in front moves the one behind up") {
+    on_both([](const app::Config& c, const server::ServerData& data) {
+        constexpr Vec3 berth{12.5, 1., 4.5};
+        const auto boat = [](const WorldDump& state) -> const Entity& {
+            const auto it = std::ranges::find(state.overworld().entities, EntityKind::boat, &Entity::kind);
+            require(it != state.overworld().entities.end(), "the boat is there");
+            return *it;
+        };
+        const auto seats = [&](const WorldDump& state) { return boat(state).vehicle_ride().read().seats; };
+        WorldDump good, last;
+        Inject bug(nullptr);
+        {
+            World w(c, data, World::Open::play);
+            furnish(w);
+            w.commands().admit(SummonEntity{"minecraft:oak_boat", berth, {}}).value();
+            w.commands().admit(SpawnAnimal{.species = AnimalSpecies::pig, .position = berth}).value();
+            w.advance();
+            for (int i = 0; i < 20 && !seats(good = w.engine().dump())[0].occupied(); ++i) w.advance();
+            require(seats(good)[0].creature.value != 0, "a pig in front");
+            w.commands().admit(SpawnAnimal{.species = AnimalSpecies::pig, .position = berth}).value();
+            for (int i = 0; i < 20 && !seats(good = w.engine().dump())[1].occupied(); ++i) w.advance();
+            require(seats(good)[1].occupied(), "somebody behind it");
+            const auto front = std::ranges::find(good.overworld().entities, seats(good)[0].creature, &Entity::id)->uuid;
+            faulty = [front, from = good.time](const FaultUnit& u) {
+                const auto* e = std::get_if<unit::Entity>(&u.work);
+                return e && e->uuid == front && u.tick > from;
+            };
+            w.commands().admit(place(glass_at, blocks::glass())).value();
+            fail(w);
+        }
+        {
+            World w(c, data, World::Open::play);
+            const auto state = w.engine().dump();
+            require(state.time == good.time + 1 && has_block(state, glass_at), "the input ran after the repair");
+            require(state.overworld().entities.size() == good.overworld().entities.size() - 1, "only the pig in front is gone");
+            const auto now = seats(state), then = seats(good);
+            require(now[0] == then[1] && !now[1].occupied(), "the seat in front is taken again");
+            require(rejected(c.world, ".txt").contains("released from its seat"), "the report names the seat");
+            check_history(c, w, good);
+            last = w.engine().dump();
+        }
+        check_replay(c, data, last);
+    });
+}
 CIRCUIT_TEST("a checkpoint whose state the engine refuses gives way to the previous one") {
     on_both([](const app::Config& c, const server::ServerData& data) {
         constexpr BlockPos button_at{4, 1, 4};

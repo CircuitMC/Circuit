@@ -5211,6 +5211,15 @@ bool CartData::valid() const {
     return true;
 }
 
+void BoatRide::vacate(std::size_t seat) noexcept {
+    if (!seat) {
+        paddles = 0;
+        strokes = {};
+        seats[0] = seats[1];
+    }
+    seats[1] = {};
+}
+
 bool BoatRide::valid(bool chest) const noexcept {
     if (paddles > 3 || submerged > 60 || strokes[0] > 15 || strokes[1] > 15 ||
         (strokes[0] && !(paddles & 1)) || (strokes[1] && !(paddles & 2))) return false;
