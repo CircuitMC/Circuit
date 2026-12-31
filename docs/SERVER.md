@@ -174,6 +174,28 @@ On a release build with one player in a flat grass world (1.21.8, seed 7, view d
 
 A larger rule value is refused in a command, a function or a Circuit configuration file. A pack reports the offending function and line. A saved world or Anvil import with a larger value opens at the ceiling and reports the change. Recovery skips an oversized rule write in the log, keeps the previous value and replays the remaining commands. Circuit also limits `max-chained-neighbor-updates` to 0–1,000,000. A negative or larger value in an old save, logged server setting or `server.properties` uses the default of 1,000,000 with a warning.
 
+The following bounds apply even if a command requests the largest integer. They limit work per tick or per operation. A busy world can still miss its 50 ms tick target.
+
+| Setting or command | What limits the work |
+| --- | --- |
+| `maxCommandChainLength`, `/summon` in functions | The rule limits a walk through chain blocks to 65,536 links. Pack loading rejects recursive calls. Planning allows 32 nested calls and 4,096 steps. Functions running line by line share a budget of 65,536 lines a tick, with room to finish the current call. |
+| `maxCommandForkCount` | Each expansion of a selector group is limited to 4,096 branches. |
+| `maxEntityCramming` | A threshold compared with the number of nearby bodies. Only actual occupants are counted. |
+| `commandModificationBlockLimit`, `/fill`, `/clone`, `/fillbiome` | The rule normally permits 32,768 blocks. A placement batch has a separate budget of 32,768 cells. The box must fit before the server visits the interior. For biomes the corners are first rounded down to multiples of four. |
+| `snowAccumulationHeight` | Precipitation stops adding layers at eight. |
+| `playersSleepingPercentage` | Counts present players. Above 100 the night cannot be skipped by sleeping. |
+| `spawnChunkRadius`, `spawnRadius` | The spawn ticket accepts 0–32 chunks. The player spawn search uses 0–64 blocks. |
+| `minecartMaxSpeed` | The experimental rule accepts 1–1,000. |
+| Scheduled block and fluid ticks | Each level takes at most 65,536 due entries from each list in a tick. Each level processes up to 1,000,000 block events per tick. |
+| `/tick sprint`, `/tick step` | A counter of up to 2,147,483,647 advances. Each advance runs a separate tick. |
+| `/spreadplayers` | At most 4,096 targets and 10,000 rounds. Searches share 4,194,304 distance checks and block reads per tick. |
+| `/particle` | The count travels in one packet per recipient. The client makes the particles. |
+| `/experience` | Level changes use arithmetic. Point changes carry across levels at increasing cost per level, so even a signed 32-bit amount spans only about 22,000 levels from zero. |
+| `/place` | Feature and structure names select generator programs. Jigsaw depth is 1–20. A template has at most 32,768 block entries. |
+| `/random` | A range has 2–2,147,483,647 possible outcomes. One bounded draw selects a value. Resetting all sequences clears the existing streams. |
+| `/worldborder` | Stores a target size and duration. The server computes the current size from elapsed time. |
+| `/schedule` | A positive delay sets a due tick. Up to 4,096 entries can wait. Due calls share the function budget. |
+
 ### Command blocks and command minecarts
 
 Set `player-rules=v15` and `enable-command-block=true` to run command blocks on a trusted world. The latter controls execution. Editing in the client also requires creative mode and local command access. An enabled block can execute without a nearby operator while its chunk is ticking.

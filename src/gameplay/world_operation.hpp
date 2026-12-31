@@ -76,7 +76,7 @@ std::optional<BlockState> exchange(RuleContext&, contracts::BlockPos, BlockState
 [[nodiscard]] Planned enchant(RuleContext&, const contracts::EnchantAction&);
 [[nodiscard]] Planned clone(RuleContext&, const contracts::CloneAction&, const PlacementBudget&);
 [[nodiscard]] Planned fill_blocks(RuleContext&, const contracts::FillBlocks&, const PlacementBudget&);
-[[nodiscard]] Planned fill_biome(RuleContext&, const contracts::FillBiome&);
+[[nodiscard]] Planned fill_biome(RuleContext&, const contracts::FillBiome&, const PlacementBudget&);
 [[nodiscard]] Planned spread_players(RuleContext&, const contracts::SpreadPlayers&, Scoreboard&, std::size_t& allowance);
 
 } // namespace circuit::gameplay::operation

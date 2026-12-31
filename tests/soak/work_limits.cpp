@@ -145,5 +145,35 @@ CIRCUIT_TEST("work limits recover old checkpoints and unapplied journals on both
         require(reader.engine().dump() == recovered, "the recovered world advances and reopens");
     }
 }
+
+CIRCUIT_TEST("work limits refuse a biome box before visiting intermediate columns") {
+    for (auto game : versions) {
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        WorldDump state;
+        state.entity_namespace = entity::Uuid{93, 221};
+        state.next_entity_id = 1;
+        auto strict = runtime::strict_engine_factory()(bundle, 93, {}, &state);
+        auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 93, {}, &state);
+        const std::vector<Command> setup{
+            {1, AddTicket{1, {}, 0, TicketType::forced, 33}},
+            {2, AddTicket{2, {8, 0}, 0, TicketType::forced, 33}},
+            {3, SetGameRule{"commandModificationBlockLimit", INT32_MAX}}};
+        strict->advance(setup);
+        oracle->advance(setup);
+        // The corners are loaded, the middle is not. A late capacity check
+        // would first try to copy the columns and fail on the gap.
+        StoredPlacement place{};
+        place.return_only = true;
+        place.operation = FillBiome{{0, -60, 0}, {128, 200, 0}, "minecraft:desert"};
+        const std::vector<Command> commands{{4, place}};
+        strict->advance(commands);
+        oracle->advance(commands);
+        const auto records = strict->placement_updates();
+        require(strict->dump() == oracle->dump() && strict->trace() == oracle->trace() &&
+                std::ranges::equal(records, oracle->placement_updates()), "same refusal and unchanged columns");
+        require(records.size() == 1 && records.front().result.status == PlacementStatus::capacity,
+                "work limit before column traversal");
+    }
+}
 } // namespace
 } // namespace circuit::test::soak

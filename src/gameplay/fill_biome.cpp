@@ -6,7 +6,7 @@
 namespace circuit::gameplay::operation {
 using namespace contracts;
 
-Planned fill_biome(RuleContext& ctx, const FillBiome& op) {
+Planned fill_biome(RuleContext& ctx, const FillBiome& op, const PlacementBudget& budget) {
     for (const auto pos : {op.first, op.last}) {
         if (!within_border(pos) || !ctx.chunk_generation(chunk_of(pos))) return refused(OperationFault::unloaded);
         if (!in_world(ctx.world(), pos)) return refused(OperationFault::outside);
@@ -23,6 +23,8 @@ Planned fill_biome(RuleContext& ctx, const FillBiome& op) {
     const std::vector<double> box{low.x * 4., low.y * 4., low.z * 4., high.x * 4., high.y * 4., high.z * 4.,
                                   static_cast<double>(ctx.dimension())};
     if (volume > limit) return refused(OperationFault::too_big, {double(limit), double(volume)});
+    if (std::cmp_greater(volume, budget.cells) || std::cmp_greater(volume, StoredPlacement::max_cells))
+        return std::unexpected(PlacementStatus::capacity);
     const auto bottom = cell(ctx.world().min_y);
     std::int32_t count{};
     auto edits = std::make_shared<std::vector<std::pair<ChunkPos, ColumnBiomes>>>();
