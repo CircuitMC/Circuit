@@ -13,6 +13,10 @@ void every_wound(const std::string& version);
 // freezes, and is hurt by those that hurt it on the official server.
 void every_contact(const std::string& version);
 
+// The same blocks under a player, also one who sneaks or wears boots that
+// protect, and under items.
+void player_contacts(const std::string& version);
+
 // What the blast of a creature or of its shot destroys, and what it leaves
 // alone where creatures may not break blocks.
 void blasted_things(const std::string& version);

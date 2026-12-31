@@ -151,7 +151,7 @@ enum class Harm : std::uint8_t {
     sweet_berry_bush, player_attack, thorns, bad_respawn_point, arrow, ender_pearl, mob_attack, fireworks, trident, lightning_bolt,
     fly_into_wall, player_explosion, explosion, sonic_boom, fireball, unattributed_fireball, dragon_breath, wind_charge, spit,
     wither_skull, mob_projectile, guardian_ray,
-    // Reached only through the damage command.
+    // Most of these are reached only through the damage command.
     generic, cramming, campfire, outside_border, dry_out, stalagmite, falling_anvil, falling_block, falling_stalactite,
     sting, thrown, mace_smash,
     // The same types as projectiles, blasts and attackers use, when the
