@@ -94,8 +94,11 @@ Plan place(RuleContext& ctx, const contracts::PlayerUse& use, const PlayerInvent
     if (!block_replaceable(here)) return std::unexpected(ErrorCode::occupied);
     const auto next = support(ctx, target, detail::growth::live(ctx) ? detail::block_items::in_water(here) : here == blocks::water_source());
     if (!extending && next.distance == 7) return std::unexpected(ErrorCode::not_usable);
-    const auto state = layout().state(next);
-    return [&ctx, use, held, target, state] {
+    // Support decides if the item fits. Its block_state then sets the
+    // initial distance, before the scheduled support check (clicking_contents).
+    const auto placed = detail::item_placement(ctx, layout().state(next), held.components);
+    if (!placed) return std::unexpected(ErrorCode::unsupported);
+    return [&ctx, use, held, target, state = *placed] {
         if (use.survival) {
             auto& inventory = ctx.player(use.player);
             auto& slot = inventory.slots[use.slot];
