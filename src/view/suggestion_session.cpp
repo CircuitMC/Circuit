@@ -17,7 +17,7 @@ constexpr std::size_t max_tag_visits = 65536;
 } // namespace
 
 std::vector<std::string> Sessions::names_for(const Player& sender, NameList list, std::string_view subject,
-                                             const runtime::Engine* engine, bool& live) const {
+                                             const runtime::Engine* engine, NamesRead& read) const {
     std::vector<std::string> names;
     const auto& self = sender.profile.name;
     const auto entries = [&] { return config_.access ? &config_.access->entries() : nullptr; };
@@ -50,16 +50,16 @@ std::vector<std::string> Sessions::names_for(const Player& sender, NameList list
         break;
     }
     case sequences:
-        live = true;
+        read.live = true;
         if (engine) names = engine->sequence_names();
         break;
     case scheduled:
-        live = true;
+        read.live = true;
         if (engine) names = engine->scheduled_functions();
         break;
     case entity_tags:
-        live = true;
-        if (engine) names = tags_of(sender, subject, *engine);
+        read.live = true;
+        if (engine) names = tags_of(sender, subject, *engine, read.visits);
         break;
     case operators:
         if (const auto* known = entries()) for (const auto& [id, entry] : known->operators) names.push_back(entry.name);
@@ -86,7 +86,8 @@ std::vector<std::string> Sessions::names_for(const Player& sender, NameList list
 }
 
 // The command tags of the entities a target names, in ascending order.
-std::vector<std::string> Sessions::tags_of(const Player& sender, std::string_view target, const runtime::Engine& engine) const {
+std::vector<std::string> Sessions::tags_of(const Player& sender, std::string_view target, const runtime::Engine& engine,
+                                           std::size_t& visits) const {
     std::set<std::string> tags;
     const auto collect = [&](std::span<const std::string> values) { tags.insert(values.begin(), values.end()); };
     const auto player = [&](contracts::PlayerKey key) {
@@ -104,6 +105,7 @@ std::vector<std::string> Sessions::tags_of(const Player& sender, std::string_vie
         const auto key = sender.key();
         const auto found = server::selector::match(*parsed, world, sender.dimension, sender.position,
                                                    server::EntityTarget{sender.dimension, {}, {key.hi, key.lo}}, budget);
+        visits += max_tag_visits - budget;
         if (!found) return {};
         for (const auto& entry : *found) {
             if (!entry.id.value) player({entry.uuid.high, entry.uuid.low});
@@ -131,15 +133,17 @@ void Sessions::suggest_command(const Player& sender, const CommandHint& request,
         out.send(sender.id, wire_.suggestions(request.transaction, found.start, found.length, matches, tips));
     };
     if (level < 2 && !config_.permission_help[0]) return answer({});
-    bool live{};
+    NamesRead read;
     const SuggestionSource source{bundle_, &tables_, config_.data.get(), [&](NameList list, std::string_view subject) {
-        return names_for(sender, list, subject, engine, live);
+        return names_for(sender, list, subject, engine, read);
     }, all && scoped && scoped != all ? std::span<const menu_detail::Node>(scoped->nodes) : std::span<const menu_detail::Node>{}, level >= 2};
     const auto found = suggest(help ? help->nodes : plain_tree_, request.text, source);
+    // Known only afterwards: it counts against the later input of this turn.
+    if (read.visits) spend_work(clients_.at(sender.id), read.visits, 0);
     const bool pending = !score_requests_.empty() || !bar_requests_.empty() || !storage_requests_.empty() || !placement_requests_.empty();
     // An answer follows the changes that were typed before the question,
     // unless it needs the engine of this moment.
-    if (engine && pending && !live) {
+    if (engine && pending && !read.live) {
         if (request.text.size() > max_waiting_text || score_requests_.size() >= score_reply_limit) return answer({});
         return read_hud(sender.id, CommandHint(request), out);
     }

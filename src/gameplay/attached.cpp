@@ -90,6 +90,12 @@ void attached_shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Directi
         return;
     }
     if (n == "glow_lichen") {
+        // One on no face at all, as only a command puts it down, goes with any
+        // update (placement scenes).
+        if (std::ranges::none_of(contracts::all_directions, [&](Direction o) { return value_of(s, key_of(o)) == "true"; })) {
+            destroy_block(ctx, pos);
+            return;
+        }
         if (value_of(s, key_of(d)) != "true" || holds_side(ctx, pos.relative(d), d)) return;
         const auto left = with(s, key_of(d), "false");
         if (std::ranges::any_of(contracts::all_directions, [&](Direction o) { return value_of(left, key_of(o)) == "true"; })) set_block_quiet(ctx, pos, left);

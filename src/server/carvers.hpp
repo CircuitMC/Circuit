@@ -2,6 +2,7 @@
 #pragma once
 #include "aquifer.hpp"
 #include "feature_order.hpp"
+#include "tile_cache.hpp"
 #include <circuit/data/packs.hpp>
 #include <circuit/gameplay/biomes.hpp>
 #include <circuit/gameplay/level_random.hpp>
@@ -52,6 +53,9 @@ struct Program {
     std::vector<std::vector<std::size_t>> sequences;
     gameplay::BiomeField::Handle biomes;
     std::optional<Aquifer> aquifer;
+    // Each source chooses all its paths from the same quart cell.
+    using Sources = TileCache<std::uint8_t, 32>;
+    std::shared_ptr<Sources> sources = std::make_shared<Sources>();
 
     [[nodiscard]] bool empty() const { return definitions.empty(); }
     void apply(contracts::ChunkPos, gameplay::Terrain::Cells&) const;

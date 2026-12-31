@@ -2,6 +2,7 @@
 #pragma once
 #include "advancement_watch.hpp"
 #include "bossbar.hpp"
+#include <circuit/runtime/forced_chunks.hpp>
 #include "storage_command.hpp"
 #include "suggestions.hpp"
 #include "entities.hpp"
@@ -182,6 +183,12 @@ public:
     [[nodiscard]] std::uint64_t next_ticket() const { return next_ticket_; }
     [[nodiscard]] bool save_forced_chunks() const { return save_forced_chunks_.front(); }
     [[nodiscard]] auto forced_chunk_saves() const { return save_forced_chunks_; }
+    // Under strain, connections and operators' controls of the clock are
+    // served as ever, and everything that would add to the tick is refused.
+    void strain(bool on) noexcept { strained_ = on; }
+    // Whether players left whose last commands found no room in the queue.
+    // Each further tick admits some of them.
+    [[nodiscard]] bool departures_wait() const noexcept { return !releases_.empty(); }
     [[nodiscard]] const Player* find(net::ConnId id) const;
 
     // Call after publish(), even during a freeze. A null result keeps
@@ -334,9 +341,14 @@ private:
     void reply_hud(std::optional<net::ConnId>, const HudQuery&, net::Outbox&);
     void complete_command(net::ConnId, const server::Wire::Completion&, const runtime::Engine*, net::Outbox&);
     void suggest_command(const Player&, const CommandHint&, const runtime::Engine*, net::Outbox&);
+    struct NamesRead {
+        bool live{};          // from the engine of this moment
+        std::size_t visits{}; // entities looked at
+    };
     [[nodiscard]] std::vector<std::string> names_for(const Player&, NameList, std::string_view subject,
-                                                     const runtime::Engine*, bool& live) const;
-    [[nodiscard]] std::vector<std::string> tags_of(const Player&, std::string_view target, const runtime::Engine&) const;
+                                                     const runtime::Engine*, NamesRead&) const;
+    [[nodiscard]] std::vector<std::string> tags_of(const Player&, std::string_view target, const runtime::Engine&,
+                                                   std::size_t& visits) const;
     std::vector<menu_detail::Node> plain_tree_{}; // for hosts without a command tree
     void score_command(std::optional<net::ConnId>, std::string_view, net::Outbox&);
     [[nodiscard]] protocol::Uuid bar_display(const std::string& key);
@@ -582,7 +594,8 @@ private:
         // Menu-zero slots whose components did not fit into a turn. The
         // client shows the bare item until a later turn sends them.
         std::set<int> postponed{};
-        struct Turn { std::size_t work{}, shown{}; } turn{};
+        std::size_t turn_work{}; // decoding work since the last tick
+        std::size_t shown{};     // component bytes sent lately, see limits.cpp
         std::uint32_t chatter{}; // what recent chat and commands add up to
         std::map<int, contracts::ItemStack> hidden_slots{};
         std::size_t grid_resends{};
@@ -701,9 +714,15 @@ private:
     // Bounds on one connection's share of a turn, see limits.cpp.
     [[nodiscard]] std::size_t work_allowance(const Client&) const;
     void spend_work(Client&, std::size_t work, std::size_t bytes);
+    // Whether the turn has room to answer a suggestion request, which it then takes.
+    [[nodiscard]] bool may_suggest(Client&, std::size_t text);
+    // The same for reading the components of the item an action uses.
+    [[nodiscard]] bool may_use(const Player&, const server::Intent&, const runtime::Engine*);
+    [[nodiscard]] std::size_t station_bytes(const Player&, const server::Intent&, const runtime::Engine&) const;
     void count_chat(net::ConnId id);
     [[nodiscard]] bool chats_too_much(const Player& player) const;
     // Room for component or text payloads in the next tick's log record.
+    [[nodiscard]] bool payload_fits(std::size_t bytes, std::size_t copies = 1) const;
     [[nodiscard]] bool reserve_payload(std::size_t bytes, std::size_t copies = 1);
     // The fields and the structure file of an edit, as the log holds them.
     [[nodiscard]] bool reserve_edit(const contracts::EditEditor&);
@@ -774,7 +793,8 @@ private:
     void arrive_camera(const Player&, const Player&, std::int32_t, net::Outbox&);
     void clear_command(Player&, std::string_view, std::span<const std::string_view>, const runtime::Engine&, net::Outbox&);
     void refresh_result(net::ConnId, net::Outbox&);
-    void replace_slot(const Player&, std::uint8_t slot, const contracts::ItemStack&);
+    // `read` names what the new stack was computed from.
+    void replace_slot(const Player&, std::uint8_t slot, const contracts::ItemStack&, std::optional<contracts::SlotRead> read = {});
     void loot_command(Player&, std::string_view, std::span<const std::string_view>, net::Outbox&);
     void loot_reply(net::ConnId, const contracts::TraceRecord*, const runtime::Engine&,
                     std::optional<contracts::BlockPos>, net::Outbox&);
@@ -829,14 +849,7 @@ private:
     void border_command(const Player&, std::string_view input, contracts::Vec3 origin, net::Outbox&);
     std::array<bool, contracts::dimension_count> save_forced_chunks_{true, true, true};
     void forceload_command(const Player&, contracts::DimensionId, contracts::Vec3 origin, std::string_view input, net::Outbox&);
-    // Query order is the signed packed column key, with Z in the high half.
-    struct ForcedOrder {
-        bool operator()(contracts::ChunkPos a, contracts::ChunkPos b) const {
-            if (a.z != b.z) return a.z < b.z;
-            return static_cast<std::uint32_t>(a.x) < static_cast<std::uint32_t>(b.x);
-        }
-    };
-    using ForcedColumns = std::map<contracts::ChunkPos, std::vector<std::uint32_t>, ForcedOrder>;
+    using ForcedColumns = runtime::ForcedColumns;
     std::array<ForcedColumns, contracts::dimension_count> forced_;
     void gamerule_command(const Player&, std::string_view input, net::Outbox&);
     [[nodiscard]] bool rule_set(std::string_view name) const;
@@ -865,6 +878,12 @@ private:
     gameplay::Rng spawn_rng_{0};
     std::int32_t spawn_radius_{};
     std::optional<contracts::SetWorldSpawn> published_spawn_{};
+    // Of the last admitted world spawn that no tick has published yet.
+    std::optional<contracts::ChunkPos> admitted_spawn_{};
+    // Where the start ticket will be when the next command runs.
+    [[nodiscard]] std::optional<contracts::ChunkPos> spawn_column(net::ConnId id) const {
+        return admitted_spawn_ ? admitted_spawn_ : clients_.at(id).world_spawn_column;
+    }
     contracts::Vec3 spawn_point(contracts::Vec3 home, const runtime::Engine& engine);
     void retire(Player&);
     // Where the world takes players without a point of their own.
@@ -1009,8 +1028,9 @@ private:
     std::map<protocol::Uuid, Departure> departures_;
     std::map<protocol::Uuid, std::set<gameplay::attributes::Attribute>> known_attributes_;
     std::map<net::ConnId, Client> clients_;
-    Client::Turn turn_{}; // sum over all clients
+    std::size_t turn_work_{}, shown_{}; // sums over all clients
     std::size_t payload_{}; // admitted since the last world tick
+    bool strained_{};
     // Structure files read since then by their names, also those not found.
     static constexpr std::size_t max_offers = 64;
     std::map<std::string, contracts::editor::TemplateHandle, std::less<>> offers_{};

@@ -18,6 +18,7 @@ gameplay::Growth one_plant(const contracts::VersionBundle& bundle, const data::D
     plan->release = bundle.schema.content_release;
     plan->shape = bundle.world;
     plan->official = true;
+    plan->biomes.vegetation = true;
     plan->materials.add(gameplay::blocks::air());
     Mask everywhere;
     everywhere.set();

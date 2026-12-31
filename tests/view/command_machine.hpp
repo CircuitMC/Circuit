@@ -96,6 +96,11 @@ struct Machine {
         auto state = strict->dump();
         require(state == oracle->dump() && strict->trace() == oracle->trace() && strict->block_effects() == oracle->block_effects() &&
                 strict->events() == oracle->events(), "both engines agree");
+        const auto* raids = strict->raids();
+        const auto* expected = oracle->raids();
+        require(raids && expected && *raids == *expected && *raids == state.raids &&
+                strict->scheduled_functions() == oracle->scheduled_functions() &&
+                strict->sequence_names() == oracle->sequence_names(), "both engines tell clients the same");
         return state;
     }
     static std::vector<std::byte> image(const WorldDump& state, std::string_view id) {

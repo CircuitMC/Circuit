@@ -49,10 +49,17 @@ while (($#)); do
     esac
     shift
 done
-[[ -n $tree && -n $work && -n $trees ]] || { usage >&2; exit 2; }
+read -r -a modes <<<"${trees//$'\n'/ }"
+[[ -n $tree && -n $work && ${#modes[@]} -gt 0 ]] || { usage >&2; exit 2; }
 [[ $jobs =~ ^[1-9][0-9]*$ && $test_jobs =~ ^[1-9][0-9]*$ && $side_by_side =~ ^[1-9][0-9]*$ ]] || { usage >&2; exit 2; }
-for kind in $trees; do
+declare -A selected=()
+for kind in "${modes[@]}"; do
     case $kind in debug | asan | ubsan | tsan) ;; *) echo "t2.sh: unknown tree '$kind'" >&2; exit 2 ;; esac
+    if [[ -n ${selected[$kind]:-} ]]; then
+        echo "t2.sh: repeated tree '$kind'" >&2
+        exit 2
+    fi
+    selected[$kind]=1
 done
 tree=$(cd "$tree" 2>/dev/null && pwd) || { echo "t2.sh: --tree is not a directory" >&2; exit 2; }
 mkdir -p "$work" || exit 2
@@ -80,7 +87,7 @@ else
         echo "note: $tree has uncommitted changes; they are not part of this gate"
     fi
 fi
-echo "== T2 merge gate: $label; trees: $trees; work directory $work"
+echo "== T2 merge gate: $label; trees: ${modes[*]}; work directory $work"
 
 # The steps every tree must report; one that is missing afterwards did not run.
 expected_steps() {
@@ -144,12 +151,12 @@ gate_require_jars ""
 jar_steps=("${gate_steps[@]}")
 
 # Clear all previous reports before launching any workers.
-for kind in $trees; do
+for kind in "${modes[@]}"; do
     mkdir -p "$work/$kind" && rm -f "$work/$kind/steps" || exit 1
 done
 
 running=0
-for kind in $trees; do
+for kind in "${modes[@]}"; do
     while ((running >= side_by_side)); do
         wait -n
         running=$((running - 1))
@@ -161,7 +168,7 @@ wait
 
 # Collect what every tree reported; anything expected and absent did not run.
 gate_steps=("${jar_steps[@]}")
-for kind in $trees; do
+for kind in "${modes[@]}"; do
     reported=()
     if [[ -s $work/$kind/steps ]]; then
         mapfile -t reported <"$work/$kind/steps"

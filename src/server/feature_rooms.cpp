@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "feature_faces.hpp"
 #include <circuit/gameplay/world_types.hpp>
+#include <algorithm>
 #include <bit>
 #include <numeric>
 
@@ -10,6 +11,8 @@ using namespace caves;
 using gameplay::BlockEntity;
 using gameplay::BlockType;
 using gameplay::DeferredLoot;
+
+constexpr auto dungeon = "minecraft:chests/simple_dungeon";
 
 struct Chests {
     std::array<Slot, 6> slots{};
@@ -27,7 +30,7 @@ struct Chests {
         auto seed = std::bit_cast<std::int64_t>(gameplay::decoration::long_word(rng.source));
         if (!seed) seed = 1;
         if (bonus) box.loot = {DeferredLoot::Table::spawn_bonus_chest, seed};
-        else box.loot = {DeferredLoot::Table::named, seed, "minecraft:chests/simple_dungeon"};
+        else box.loot = {DeferredLoot::Table::named, seed, dungeon};
         return view.install(pos, slots[std::to_underlying(facing)], std::move(box));
     }
 };
@@ -122,8 +125,11 @@ struct Room {
 
 Action Compiler::rooms(std::string_view id, const Json& config) const {
     if (config.kind() != Kind::object || !config.members().empty()) return {};
-    if (id == "minecraft:bonus_chest") return bonus(*this);
-    if (id == "minecraft:monster_room") return Room(*this);
-    return {};
+    const bool start = id == "minecraft:bonus_chest";
+    if (!start && id != "minecraft:monster_room") return {};
+    const auto table = start ? DeferredLoot::bonus_name : std::string_view{dungeon};
+    if (!std::ranges::contains(plan.loot_tables, table)) plan.loot_tables.emplace_back(table);
+    if (start) return bonus(*this);
+    return Room(*this);
 }
 } // namespace circuit::server::features

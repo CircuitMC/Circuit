@@ -41,7 +41,10 @@ bool relocate(RuleContext& ctx, Entity& body, Vec3 owner) {
         const auto below = ctx.block(cell.relative(contracts::Direction::down));
         if (below.is_unloaded() || !is_solid(below) || holds_water_fluid(below)) continue;
         if (!spawning::spawn_space(ctx, physics::box_at(feet, size.width, size.height), false)) continue;
-        body.position = feet;
+        const auto from = contracts::chunk_of(contracts::block_of(body.position)), to = contracts::chunk_of(cell);
+        if (from != to)
+            ctx.record(contracts::TraceKind::entity_changed_chunk, cell, body.id.value, contracts::pack_chunk(from), contracts::pack_chunk(to));
+        ctx.relocate_entity(body.id, feet);
         body.fall_distance = 0;
         keep_random(body, random);
         return true;

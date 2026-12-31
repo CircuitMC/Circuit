@@ -187,6 +187,28 @@ bool valid_avatars(const WorldDump& state, bool players, bool travel, bool adven
     return true;
 }
 
+std::optional<DimensionId> departure(RuleContext& ctx, const CommandBody& body) {
+    const auto* p = contracts::get_if<PlayerPresence>(&body);
+    if (!p || !p->present || p->held > 8 || ctx.bundle().rules->id != portal_rules) return {};
+    const auto* inv = ctx.peek_player(p->player);
+    if (!inv || !inv->avatar) return {};
+    auto next = *inv->avatar;
+    const auto from = next.dimension;
+    if (from == ctx.dimension() || (!next.vehicle.value && !next.sleeping_at) || next.living.dead || next.awaiting_credits)
+        return {};
+    next.vehicle = {};
+    next.sleeping_at.reset();
+    next.sleep_timer = 0;
+    next.position = p->position;
+    if (!living::valid(next)) return {}; // the presence will be refused
+    return from;
+}
+
+void depart(RuleContext& ctx, PlayerKey key) {
+    detail::boats::detach(ctx, key);
+    if (auto& a = ctx.player(key).avatar.value(); a.sleeping_at) detail::leave_bed(ctx, key, a, detail::WakeReason::interrupted);
+}
+
 bool apply_transport(RuleContext& ctx, const PlayerTransport& move, DimensionId destination,
                      AvatarPoses& poses, AttackHands& hands) {
     using Mode = PlayerTransport::Mode;
@@ -236,6 +258,7 @@ bool apply_transport(RuleContext& ctx, const PlayerTransport& move, DimensionId 
             poses.forget(move.player);
             hands.erase(move.player);
         } else poses.reset_pose(move.player);
+        poses.relocated(move.player);
     }
     player.avatar = std::move(next);
     return true;
@@ -423,6 +446,9 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         absent.game_mode = mode->mode;
         return PlayerPresence{key, absent.position, mode->mode == 3, false, absent.held};
     }
+    // Both official servers skip the positions a client sent before it heard
+    // of a teleport (creatures/teleport_gliding).
+    if (contracts::holds_alternative<PlayerMove>(body) && poses.stale(key)) return std::unexpected(ErrorCode::stale_view);
     auto& inv = ctx.player(key);
     auto& a = inv.avatar.value();
     const auto from = a.position;

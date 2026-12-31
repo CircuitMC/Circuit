@@ -333,6 +333,18 @@ void receive_container(RuleContext& ctx, PlayerInventory& inv, std::uint8_t slot
     }
 }
 
+std::optional<BlockPos> surface_in_view(RuleContext& ctx, const contracts::PlayerUseItem& c) {
+    const auto d = view(c.yaw, c.pitch);
+    Vec3 to{c.eye.x + d.x * c.reach, c.eye.y + d.y * c.reach, c.eye.z + d.z * c.reach};
+    std::optional<BlockPos> block;
+    if (const auto contact = first_block(ctx, c.eye, to, RayPurpose::item); contact && contact->fraction < 1.0) {
+        if (in_world(ctx.world(), contact->block) && loaded(ctx, contact->block)) block = contact->block;
+        to = contact->at;
+    }
+    const auto water = fluid_on(ctx, c.eye, to, true);
+    return water ? water : block;
+}
+
 contracts::Result<std::function<void()>> plan_use_item(RuleContext& ctx, const contracts::PlayerUseItem& c,
                                                       std::uint64_t admission) {
     if (c.slot < contracts::hotbar_first || c.slot >= contracts::player_slots) return std::unexpected(ErrorCode::invalid_slot);

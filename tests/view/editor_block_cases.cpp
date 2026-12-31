@@ -657,6 +657,49 @@ CIRCUIT_TEST("a frozen clock does not hold up the edits of a structure block") {
     }
 }
 
+// The answer is out before the tick is, and a server that ends in between
+// has only the log.
+CIRCUIT_TEST("a structure that a frozen clock saved gets its file from the log") {
+    constexpr BlockPos box{9, 0, 8};
+    for (const auto* version : live::releases) for (const bool redstone : {false, true}) {
+        live::Live s(version, nullptr);
+        s.command("gamemode creative");
+        s.turn();
+        s.command("setblock 9 0 8 structure_block");
+        s.command("setblock 9 1 8 stone");
+        s.turn();
+        s.turn();
+        s.freeze();
+        s.frozen_turn();
+        std::size_t from = s.network->delivered(s.id).frames.size();
+        s.input(window_edit(s, box, 1, 0, "t:a/one", 1));
+        require(s.frozen_turn() && heard(s, from).bytes.contains("structure_block.save_success"), "saved");
+        const auto file = s.dir.path / "generated/t/structures/a/one.nbt";
+        const auto stone = [&] {
+            const auto kept = s.world->template_file("t:a/one");
+            return kept && kept->cells.size() == 1 && kept->palettes.at(0).at(kept->cells[0].state) == blocks::stone().raw();
+        };
+        if (redstone) {
+            // The same tick saves another block under the same name.
+            s.freeze(false);
+            s.turn({place({9, 1, 8}, blocks::glass()), place({9, 0, 9}, blocks::redstone_block())});
+            s.turn();
+            const auto inside = s.world->read_engine().structure_templates().find("t:a/one");
+            require(inside && inside->palettes.at(0).at(inside->cells.at(0).state) == blocks::glass().raw(), "redstone saved glass in the world");
+            require(stone(), "the file has what the player saved");
+            continue;
+        }
+        require(!std::filesystem::exists(file), "no file before the tick");
+        s.sessions.reset();
+        s.world.reset();
+        s.world = std::make_unique<circuit::app::World>(s.config, *s.data, circuit::app::World::Open::existing);
+        require(!std::filesystem::exists(file), "a world that is only read writes nothing");
+        s.world.reset();
+        s.open(circuit::app::World::Open::play);
+        require(stone(), "the log still has the save");
+    }
+}
+
 CIRCUIT_TEST("a creative player without rights neither places nor breaks the blocks of operators") {
     constexpr BlockPos box{9, 0, 8};
     for (const auto* version : live::releases) {

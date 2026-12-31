@@ -53,8 +53,13 @@ BlockState vine_with(RuleContext& ctx, Faces faces) {
 
 bool holds(RuleContext& ctx, BlockPos pos, Direction d) {
     if (d == Direction::down) return false;
+    if (d == Direction::up) {
+        // The block above must be whole on its top too: neither half of a slab
+        // holds a vine (placement scenes).
+        const auto over = pos.relative(d);
+        return holds_side(ctx, over, Direction::up) && holds_side(ctx, over, Direction::down);
+    }
     if (holds_side(ctx, pos.relative(d), d)) return true;
-    if (d == Direction::up) return false;
     const auto above = at(ctx, pos.relative(Direction::up));
     return vine(above) && (faces_of(above) & bit(d));
 }
@@ -89,6 +94,8 @@ void spread_beside(RuleContext& ctx, BlockPos pos, Faces mine, Direction d) {
     if (ctx.random_float() < 0.05F && holds_side(ctx, to.relative(Direction::up), Direction::up)) set_block(ctx, to, vine_with(ctx, bit(Direction::up)));
 }
 } // namespace
+
+bool vine_holds(RuleContext& ctx, BlockPos pos, Direction side) { return holds(ctx, pos, side); }
 
 void vine_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (!ctx.game_rule("doVinesSpread") || ctx.random_int(4) != 0) return;

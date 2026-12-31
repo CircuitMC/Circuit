@@ -157,6 +157,8 @@ public:
     // (template_host.hpp), and the structures this world knows itself.
     [[nodiscard]] virtual const TemplateHost* template_host() const noexcept { return nullptr; }
     [[nodiscard]] virtual contracts::editor::TemplateLibrary* templates() noexcept { return nullptr; }
+    // A player has saved a structure to a file of this name.
+    virtual void structure_saved(const std::string&, contracts::editor::TemplateHandle) {}
     // Every biome cell of a loaded column, whether stored or generated.
     // Replacing them keeps the column's blocks, light and entities.
     [[nodiscard]] virtual std::optional<ColumnBiomes> column_biomes(ChunkPos) const { return {}; }
@@ -413,6 +415,10 @@ public:
     // Load the landing search area in this level before reading or
     // changing its terrain. Like a pearl lease this may attach columns.
     virtual bool hold_gateway(ChunkPos) { return false; }
+    // Load the column in which the things of a dying or leaving player
+    // fall, until the next chunk stage unless another ticket keeps it.
+    // A teleport can precede the first ticket of its destination.
+    virtual bool hold_drops(ChunkPos) { return false; }
     // A pearl lands its owner in the current level. The position
     // belongs to the start of the flight turn that made contact.
     // Contexts without player travel decline the transfer.
@@ -435,7 +441,8 @@ public:
     // Entity roots can update their own frame attachment without
     // obtaining mutable access to the pixels, banners or holders.
     virtual void track_frame(std::int32_t, MapFrame, bool) {}
-    virtual std::vector<std::int32_t> map_ids() = 0;
+    // The maps with a holder, by id.
+    virtual std::vector<std::int32_t> held_maps() = 0;
     virtual std::int32_t add_map(MapData data) = 0;
     virtual std::int32_t last_map_id() = 0; // -1 before the first
     // The players in the current level, by key (contracts::PlayerPresence).

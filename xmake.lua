@@ -18,6 +18,10 @@ if is_mode("debug") and not has_config("full_symbols") then
     add_cxflags("-Wno-maybe-uninitialized", {force = true})
 end
 set_warnings("allextra")
+-- One rounding for each operation, whatever the target: a compiler may
+-- otherwise fuse a product and a sum where the processor can, and the last
+-- bit of positions and velocities would depend on it.
+add_cxflags("-ffp-contract=off", {force = true})
 set_policy("build.fence", true)
 
 -- Function names and line numbers are enough for back traces and sanitizer
@@ -64,6 +68,14 @@ add_requireconfs("pace.openssl3", {system = false, version = "3.5.7", override =
 add_includedirs("include")
 if is_plat("linux") then add_syslinks("pthread") end
 
+-- The large world consumers share a precompiled prefix within each target.
+-- Keep other targets and sanitizer builds independent of it.
+local function world_headers()
+    if is_mode("debug", "release") then
+        set_pcxxheader("src/world_pch.hpp")
+    end
+end
+
 target("circuit_contracts")
     set_kind("static")
     add_files("src/contracts/*.cpp")
@@ -78,8 +90,11 @@ target_end()
 
 -- Reference rules; executors supply storage and ordering through RuleContext.
 target("circuit_gameplay")
+    world_headers()
     set_kind("static")
     add_files("src/gameplay/*.cpp")
+    add_files("src/gameplay/structure_layout.cpp", "src/gameplay/terrain_trees.cpp",
+              {cxflags = "-ffp-contract=off"})
     add_deps("circuit_contracts", "circuit_codec", "circuit_json")
 target_end()
 
@@ -225,6 +240,7 @@ local saved_ticks = {
 
 -- The engine under test against the oracle (tests/support/engine_under_test.hpp).
 target("simulation_tests")
+    world_headers()
     set_kind("binary")
     set_default(false)
     add_files("tests/sim/*.cpp", "tests/support/saved_ticks.cpp")
@@ -253,8 +269,17 @@ target_end()
 -- the packet layouts (wire), the block palette and section encoding, and Anvil
 -- import and export. The lanes split it by owner.
 target("circuit_server")
+    world_headers()
     set_kind("static")
     add_files("src/server/*.cpp", "src/view/*.cpp")
+    -- Keep the intermediate rounding of generator arithmetic on FMA hosts.
+    -- A one-bit change at a density threshold can invalidate a saved column.
+    for _, source in ipairs({"spatial_density", "terrain_noise", "density", "density_preset", "surface_column",
+                              "biome_source", "aquifer", "ore_*", "carver_*", "feature_*", "flat_tree",
+                              "structure_*", "settlement_*", "mine_blocks", "mansion_blocks", "portal_blocks",
+                              "ruin_slice", "monument_blocks", "stronghold_blocks", "trial_blocks", "city_blocks"}) do
+        add_files("src/server/" .. source .. ".cpp", {cxflags = "-ffp-contract=off"})
+    end
     add_deps("circuit_protocol", "circuit_auth", "circuit_evidence", "circuit_storage", "circuit_data")
 target_end()
 
@@ -313,6 +338,7 @@ target("storage_tests")
 target_end()
 
 target("content_tests")
+    world_headers()
     set_kind("binary")
     set_default(false)
     add_files("tests/content/*.cpp", "tests/view/*.cpp", "app/config.cpp", "app/server_properties.cpp", "app/console.cpp", "app/fixtures.cpp", "app/world.cpp", "app/fault_repair.cpp")
@@ -330,6 +356,22 @@ target("circuit-server")
     set_kind("binary")
     add_files("app/*.cpp")
     add_deps("circuit_net")
+target_end()
+
+-- Random play on a whole saved world beside the oracle (tests/soak/README.md).
+-- The program notes the options of the world's engine and where the last
+-- exception came from.
+target("soak_tests")
+    set_kind("binary")
+    set_default(false)
+    set_strip("none") -- names for the places in a release build
+    add_files("tests/soak/*.cpp", "app/config.cpp", "app/server_properties.cpp", "app/world.cpp", "app/fault_repair.cpp")
+    add_ldflags("-Wl,--wrap=_ZN7circuit7runtime21server_engine_factoryEv", "-Wl,--wrap=__cxa_throw",
+        "-Wl,--wrap=fsync", "-Wl,--wrap=fdatasync", "-Wl,--wrap=syncfs", "-Wl,--wrap=sync_file_range", {force = true})
+    add_deps("circuit_server", "circuit_oracle")
+    on_config(function (target)
+        target:add("defines", format('CIRCUIT_SOURCE_DIR="%s"', os.projectdir()))
+    end)
 target_end()
 
 -- The server program after a fault inside a tick. The tests are linked with a

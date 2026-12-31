@@ -29,6 +29,6 @@ private:
 [[nodiscard]] gameplay::Terrain::Handle guarded_features(
     const contracts::VersionBundle&, gameplay::Terrain::Handle ground, std::vector<gameplay::BlockState> palette,
     gameplay::Terrain::Sample, gameplay::Terrain::InitialFluids = {}, gameplay::Terrain::InitialBlocks = {},
-    gameplay::Terrain::InitialEntities = {});
+    gameplay::Terrain::InitialEntities = {}, std::vector<std::string> loot_tables = {});
 
 } // namespace circuit::server

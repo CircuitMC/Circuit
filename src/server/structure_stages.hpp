@@ -11,6 +11,9 @@ std::expected<gameplay::PendingStructureColumn, std::string> initial_column(
     const contracts::VersionBundle&, contracts::ChunkPos, protocol::nbt::Tag starts,
     contracts::DimensionId level = contracts::DimensionId::overworld);
 
+bool empty_start(const contracts::VersionBundle&, contracts::DimensionId,
+                 contracts::ChunkPos, const gameplay::PendingStructureColumn&);
+
 std::expected<gameplay::StructureBirth, std::string> continue_column(
     const gameplay::StructureProgram&, const contracts::VersionBundle&, std::string_view biome,
     contracts::ChunkPos, const gameplay::PendingStructureColumn&, const gameplay::StructureProgram::Existing&,

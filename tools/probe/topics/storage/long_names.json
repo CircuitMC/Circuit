@@ -1,0 +1,67 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "A random sequence and a recipe whose names are longer than 256 characters: used, saved and named in the files of the world",
+  "families": [
+    "V25",
+    "V31"
+  ],
+  "needs": [
+    "console"
+  ],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      0,
+      0,
+      15,
+      15
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false
+  },
+  "pack": {
+    "loot_table:demo/long.json": {
+      "type": "minecraft:generic",
+      "random_sequence": "demo:folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/end",
+      "pools": [
+        {
+          "rolls": {
+            "type": "minecraft:uniform",
+            "min": 1,
+            "max": 4
+          },
+          "entries": [
+            {
+              "type": "minecraft:item",
+              "name": "minecraft:stone"
+            }
+          ]
+        }
+      ]
+    },
+    "data/demo/recipe/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/folder_with_a_long_name/end.json": {
+      "type": "minecraft:smelting",
+      "ingredient": "minecraft:diamond",
+      "result": {
+        "id": "minecraft:stick"
+      },
+      "cookingtime": 20
+    }
+  },
+  "cases": [
+    {
+      "name": "a random sequence in its file",
+      "read": "sequence"
+    },
+    {
+      "name": "a recipe in the history of a furnace",
+      "read": "recipe"
+    }
+  ]
+}

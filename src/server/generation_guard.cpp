@@ -96,7 +96,8 @@ private:
 
 Terrain::Handle guarded_features(const contracts::VersionBundle& bundle, Terrain::Handle ground,
                                  std::vector<gameplay::BlockState> palette, Terrain::Sample sample,
-                                 Terrain::InitialFluids fluids, Terrain::InitialBlocks blocks, Terrain::InitialEntities entities) {
+                                 Terrain::InitialFluids fluids, Terrain::InitialBlocks blocks, Terrain::InitialEntities entities,
+                                 std::vector<std::string> loot_tables) {
     const auto guard = std::make_shared<const Guard>(ground, std::move(sample));
     if (fluids) fluids = [guard, run = std::move(fluids)](ChunkPos pos, Terrain::FluidUpdates& out) {
         guard->list(pos, out, [&] { run(pos, out); });
@@ -108,6 +109,6 @@ Terrain::Handle guarded_features(const contracts::VersionBundle& bundle, Terrain
         guard->list(pos, out, [&] { run(pos, out, day); });
     };
     return Terrain::with_features(bundle, std::move(ground), std::move(palette),
-        [guard](ChunkPos pos) { return guard->column(pos); }, std::move(fluids), std::move(blocks), std::move(entities));
+        [guard](ChunkPos pos) { return guard->column(pos); }, std::move(fluids), std::move(blocks), std::move(entities), std::move(loot_tables));
 }
 } // namespace circuit::server

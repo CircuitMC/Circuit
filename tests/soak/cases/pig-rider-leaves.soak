@@ -1,0 +1,15 @@
+# A player who rides a pig disconnects.
+version java-1.21.8
+seed 17
+every 20
+expect advance: bad variant access
+Alice join
+wait 2
+Alice op summon pig 8.5 -60 10.5 {equipment:{saddle:{id:"minecraft:saddle",count:1}}}
+wait 2
+Alice touch pig 0 0 0
+wait 3
+Alice leave
+wait 5
+Alice join
+wait 5

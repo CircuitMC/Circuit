@@ -261,6 +261,13 @@ struct Loader {
         if (id == "minecraft:item") {
             const auto* stack = saved->find("Item");
             if (!stack || stack->type() != TagType::compound) return {};
+            // The item command grammar also accepts an unqualified id
+            // and a single item without an explicit count.
+            auto item = *stack;
+            if (const auto* name = item.find("id"); name && name->type() == TagType::string && !name->text().contains(':'))
+                item.set("id", Tag::string("minecraft:" + std::string(name->text())));
+            if (!item.find("count")) item.set("count", Tag::int_(1));
+            saved->set("Item", std::move(item));
         }
         const auto* codec = protocol::ComponentCodec::for_protocol(bundle.protocol);
         const auto name = codec ? codec->type_id("minecraft:custom_name") : std::nullopt;
@@ -297,6 +304,14 @@ struct Loader {
         if (!named) saved->set("UUID", Tag::int_array({0, 0, 0, static_cast<std::int32_t>(party.size() + 1)}));
         auto body = anvil::read_entity(bundle, components, origin.level, *saved, origin.now, origin.player);
         if (!body || !storage::valid_components(*body)) return std::unexpected(unsupported);
+        // Optional fields have no default to compare in loses(). Do
+        // not accept a body that dropped a requested identity or AI flag.
+        if (id == "minecraft:item" && data.find("Thrower") && !body->item_thrower()) return std::unexpected(unsupported);
+        if (id == "minecraft:arrow" && data.find("Owner") && (!body->arrow().shot || body->arrow().shot->ownerless))
+            return std::unexpected(unsupported);
+        if (id == "minecraft:cow")
+            if (const auto* ai = saved->find("NoAI"); ai && body->animal().timers.no_ai != (ai->integer() != 0))
+                return std::unexpected(unsupported);
         const auto normal = *saved_entity(kind, Tag::compound(), bundle.protocol);
         if (const auto written = anvil::write_entity(bundle, components, origin.level, {&*body});
             written ? loses(data, *saved, normal, *written) : ignores(data, *saved, normal, *body)) return std::unexpected(unsupported);

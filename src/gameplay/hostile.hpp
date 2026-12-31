@@ -51,4 +51,8 @@ void lower_weapon(Entity&);
 [[nodiscard]] float melee_strength(RuleContext&, const Entity& attacker, float base);
 // Recheck the current hand and armor before applying a melee hit.
 void hostile_swing(RuleContext&, const Entity& attacker, contracts::PlayerKey victim, float attack);
+// Whether a spider stays calm in the light where it is; nothing when that is
+// not known yet.
+[[nodiscard]] std::optional<bool> spider_bright(RuleContext&, const Entity&);
+
 } // namespace circuit::gameplay::detail

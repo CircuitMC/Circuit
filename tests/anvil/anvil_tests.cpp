@@ -2177,7 +2177,8 @@ int main() {
             tag.set("DataVersion", Tag::int_(bundle().data_version));
             write(dir / "data/random_sequences.dat", gzip_bytes(named(tag)));
         };
-        const auto path = std::string(246, 'a'), qualified = "a:" + std::string(254, 'z');
+        // Both official servers save names beyond 256 characters (storage/long_names).
+        const auto path = std::string(300, 'a'), qualified = "a:" + std::string(circuit::protocol::max_string_units - 2, 'z');
         put({"a.b_c-1:foo/bar", qualified, path, "blocks/stone", "minecraft:blocks/stone"});
         const auto strict = anvil::import_world(dir, bundle());
         require(!strict && strict.error().contains("minecraft:blocks/stone"), "conflicting aliases require explicit substitution");
@@ -2190,7 +2191,7 @@ int main() {
                 keys[2].first == "minecraft:" + path && keys[3].first == "minecraft:blocks/stone" &&
                 keys[3].second == circuit::gameplay::RandomSequence{5, 2}, "normalize and replace aliases in file order");
         for (const auto& key : std::vector<std::string>{"", ":path", "ns:", "x:y:z", "ns/a:b", "ns:UP", "a b", "aé",
-                                                        path + "a", qualified + "z"}) {
+                                                        qualified + "z"}) {
             put({key});
             const auto result = anvil::import_world(dir, bundle(), {.unsupported = anvil::Unsupported::substitute});
             require(!anvil::import_world(dir, bundle()) && result && result->state.overworld().sequences.empty() &&

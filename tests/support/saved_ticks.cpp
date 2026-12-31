@@ -16,12 +16,24 @@
 #include "../oracle/oracle_engine.hpp"
 #include "check.hpp"
 #include "disturbances.hpp"
+#include "saved_ticks.hpp"
 #include <algorithm>
 #include <circuit/runtime/strict.hpp>
-#include <circuit/storage/checkpoint.hpp>
 #include <fstream>
 #include <iterator>
-#include <set>
+
+namespace circuit::test {
+storage::Checkpoint round_trip(const storage::Checkpoint& saved) {
+    constexpr storage::CheckpointOptions options{.compression_level = 0};
+    const auto bytes = storage::encode_checkpoint(saved, options);
+    auto opened = storage::decode_checkpoint(bytes, {.expected_entity_namespace = saved.state.entity_namespace});
+    if (!opened) throw std::runtime_error("decode: " + opened.error());
+    if (*opened != saved)
+        throw std::runtime_error("decoded another state: " + gameplay::first_difference(saved.state, opened->state).substr(0, 600));
+    if (storage::encode_checkpoint(*opened, options) != bytes) throw std::runtime_error("noncanonical checkpoint");
+    return std::move(*opened);
+}
+} // namespace circuit::test
 
 namespace circuit::runtime {
 EngineFactory real_strict() asm("__real__ZN7circuit7runtime21strict_engine_factoryEv");
@@ -52,11 +64,11 @@ std::string difference(const WorldDump& a, const WorldDump& b) { return first_di
 
 class SavedTicks final : public Engine {
 public:
-    SavedTicks(std::unique_ptr<Engine> engine, EngineFactory make, bool codec, const VersionBundle& bundle,
+    SavedTicks(std::unique_ptr<Engine> engine, EngineFactory make, bool search, const VersionBundle& bundle,
                std::uint64_t seed, const EngineOptions& options)
-        : engine_(std::move(engine)), make_(std::move(make)), bundle_(bundle), options_(options), seed_(seed), codec_(codec) {}
+        : engine_(std::move(engine)), make_(std::move(make)), bundle_(bundle), options_(options), seed_(seed), search_(search) {}
     ~SavedTicks() override {
-        if (!(disturbed() && codec_ && ticks_ && ticks_ % disturbed() && alive_ && event_.empty())) return;
+        if (!(disturbed() && search_ && ticks_ && ticks_ % disturbed() && alive_ && event_.empty())) return;
         // A case with subjects opens many engines: search it by name only.
         if (!subject_.empty() && !std::getenv("CIRCUIT_DISTURBANCE")) return;
         // The case may already be busy with its next subject.
@@ -67,13 +79,15 @@ public:
     // This engine runs the copy that `name` happens to.
     void meets(std::string name) { event_ = std::move(name); }
 
+    std::uint64_t checkpoints() const { return checkpoints_; }
+
     void advance(const std::vector<Command>& commands) override {
         alive_ = false;
         engine_->advance(commands);
         alive_ = true;
         const auto n = ticks_++;
         if (interval() && ((n < 4 && spacing_ == 1) || n % std::max(event_.empty() ? interval() : 5, spacing_) == 0)) check();
-        if (disturbed() && codec_ && event_.empty() && ticks_ % disturbed() == 0) disturb();
+        if (disturbed() && search_ && event_.empty() && ticks_ % disturbed() == 0) disturb();
     }
     CommandPrefix apply_command_prefix(const std::vector<Command>& commands) override {
         return engine_->apply_command_prefix(commands);
@@ -143,17 +157,11 @@ private:
             std::size_t columns = 0;
             for (const auto& level : saved.state.levels) columns += level.chunks.size();
             spacing_ = columns > 256 ? columns * 4 : 1;
-            // Worlds under older rules are replayed from their fixtures, never saved anew.
-            if (codec_ && bundle_.rules->id == portal_rules && saved.state.entity_namespace) {
-                stage = "encode";
-                const auto bytes = storage::encode_checkpoint(saved, {.compression_level = 0});
-                stage = "decode";
-                auto opened = storage::decode_checkpoint(bytes);
-                if (!opened) return fault(stage, opened.error());
-                if (*opened != saved) return fault(stage, "another state: " + difference(saved.state, opened->state));
-            }
+            stage = "checkpoint";
+            const auto opened = test::round_trip(saved);
+            ++checkpoints_;
             stage = "restore";
-            if (const auto now = make_(bundle_, seed_, options_, &saved.state)->dump(); now != saved.state)
+            if (const auto now = make_(bundle_, seed_, options_, &opened.state)->dump(); now != saved.state)
                 fault(stage, "another state: " + difference(saved.state, now));
         } catch (const std::exception& e) {
             fault(stage, e.what());
@@ -163,28 +171,12 @@ private:
         test::note_fault(std::format("{} of a saved world{}{}: {}", stage, event_.empty() ? "" : " after ", event_, reason),
                          std::format("after tick {} of {}", engine_->time(), bundle_.id));
     }
-    // Cases open the same few actors again and again. One world of each make is enough.
-    bool unseen(const WorldDump& w) const {
-        std::set<std::string> parts;
-        for (const auto& level : w.levels) {
-            for (const auto& e : level.entities)
-                parts.insert(std::format("{}/{}/{}{}{}{}{}{}", static_cast<int>(level.dimension), static_cast<int>(e.kind),
-                                         e.leash() != nullptr, !e.animal_effects().empty(), e.jockey().value != 0, e.on_ground,
-                                         e.returns != 0, !e.animal_name().empty()));
-            for (const auto& [_, cell] : level.block_entities) parts.insert(std::format("b{}", static_cast<int>(cell.kind)));
-        }
-        for (const auto& p : w.players)
-            if (p.avatar) parts.insert(std::format("p{}/{}", static_cast<int>(p.avatar->dimension), p.avatar->vehicle.value != 0));
-        std::string all(bundle_.id);
-        for (const auto& part : parts) all += ' ' + part;
-        static std::set<std::string> seen;
-        return seen.insert(std::move(all)).second;
-    }
-    void disturb() const {
-        const char* only = std::getenv("CIRCUIT_DISTURBANCE");
+public:
+    void disturb(const std::vector<test::Disturbance>& events = test::disturbances(),
+                 const char* only = std::getenv("CIRCUIT_DISTURBANCE")) const {
         const auto opening = engine_->dump();
-        if (bundle_.rules->id != portal_rules || !opening.entity_namespace || !unseen(opening)) return;
-        for (const auto& event : test::disturbances()) {
+        if (bundle_.rules->id != portal_rules || !opening.entity_namespace) return;
+        for (const auto& event : events) {
             if (only && event.name.find(only) == std::string_view::npos) continue;
             auto start = opening;
             if (event.prepare) event.prepare(start);
@@ -212,31 +204,69 @@ private:
         }
     }
 
+private:
     std::unique_ptr<Engine> engine_;
     EngineFactory make_;
     const VersionBundle bundle_;
     EngineOptions options_;
     std::uint64_t seed_, ticks_{};
-    mutable std::uint64_t spacing_{1};
-    bool codec_, alive_{true};
+    mutable std::uint64_t spacing_{1}, checkpoints_{};
+    bool search_, alive_{true};
     std::string event_{}; // what a disturbed copy met
     std::string subject_{test::fault_subject()};
 };
 
-EngineFactory checked(EngineFactory make, bool codec) {
-    if (!interval()) return make;
-    return [make = std::move(make), codec](const VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options,
+CIRCUIT_TEST("disturbances check both weather states of the same world") {
+    const auto& b = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);
+    int trials = 0;
+    const std::vector<test::Disturbance> events{{"weather", [&](const WorldDump&, std::vector<Command>&) { ++trials; }, {}, 1}};
+    const auto make = real_strict();
+    for (bool raining : {false, true}) {
+        WorldDump state;
+        state.next_entity_id = 1;
+        state.entity_namespace = entity::Uuid{7, 9};
+        state.weather.raining = raining;
+        SavedTicks world(make(b, 7, {}, &state), make, true, b, 7, {});
+        world.disturb(events, nullptr);
+    }
+    test::require(trials == 2, "neither weather state suppresses the other");
+}
+
+CIRCUIT_TEST("sampled v12 ticks pass the checkpoint codec on both releases") {
+    if (!interval()) return;
+    for (const auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        const auto make = real_strict();
+        SavedTicks world(make(bundle, 17, {}, nullptr), make, true, bundle, 17, {});
+        world.advance({});
+        test::require(!world.dump().entity_namespace && world.checkpoints() == 1, "round-trip the legacy checkpoint");
+    }
+}
+
+EngineFactory checked(EngineFactory make, bool named, std::uint64_t every = interval(), std::uint64_t search = disturbed()) {
+    // The search for disturbances works without the check of every tick.
+    if (!every && !search) return make;
+    return [make = std::move(make), named](const VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options,
                                            const WorldDump* state) -> std::unique_ptr<Engine> {
-        return std::make_unique<SavedTicks>(make(bundle, seed, options, state), make, codec, bundle, seed, options);
+        return std::make_unique<SavedTicks>(make(bundle, seed, options, state), make, named, bundle, seed, options);
     };
 }
 } // namespace
 
-// The oracle must hold the same states, so that encoding them once is enough.
+// Only the runtime starts the optional differential disturbance search.
 EngineFactory checked_strict() { return checked(real_strict(), true); }
 EngineFactory checked_server() { return checked(real_server(), true); }
 EngineFactory checked_oracle() { return checked(real_oracle(), false); }
 } // namespace circuit::runtime
+
+CIRCUIT_TEST("the search for disturbances does not need the check of every saved tick") {
+    using namespace circuit::runtime;
+    const auto plain = real_strict();
+    const auto wrapped = [&](std::uint64_t every, std::uint64_t search) {
+        return checked(plain, true, every, search).target_type() != plain.target_type();
+    };
+    circuit::test::require(!wrapped(0, 0) && wrapped(1, 0) && wrapped(0, 1) && wrapped(1, 1), "either setting wraps the engines");
+}
 
 CIRCUIT_TEST("the wrapped engine answers every query of an engine") {
     const auto count = [](const char* path, std::string_view what) {

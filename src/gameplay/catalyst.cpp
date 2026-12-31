@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "block_items.hpp"
 #include "catalyst.hpp"
+#include "growth.hpp"
 #include <circuit/gameplay/game_data.hpp>
 #include <circuit/gameplay/sculk_spread.hpp>
 #include <bit>
@@ -134,14 +136,17 @@ std::optional<BlockState> mount(RuleContext& ctx, BlockPos p, BlockState empty, 
         const auto target = p.relative(d);
         if (!ctx.world().contains_y(target.y) || !within_border(target)) return {};
         const auto raw = physics::registry_state_of(ctx.block(target));
-        if (!raw || !registry::face_covered(*raw, opposite(d))) return {};
+        // Lichen also holds on blocks that only support as a whole one: mud,
+        // soul sand, eight layers of snow (placement scenes).
+        const bool lichen = growth::name_of(empty) == "glow_lichen";
+        if (!raw || !(lichen ? growth::holds_side(ctx, target, d) : registry::face_covered(*raw, opposite(d)))) return {};
         auto shape = properties;
         for (auto& [key, value] : shape) {
             if (key == sides[std::to_underlying(d)]) {
                 if (value == "true") return {};
                 value = "true";
             } else if (key == "waterlogged" && !existing)
-                value = prev == blocks::water_source() || waterlogged(prev) ? "true" : "false";
+                value = block_items::in_water(prev) ? "true" : "false";
         }
         const auto state = registry::state_of(*registry::block_of(base.registry_state()),shape);
         if (!state) return {};
@@ -150,19 +155,7 @@ std::optional<BlockState> mount(RuleContext& ctx, BlockPos p, BlockState empty, 
     // Touching a support prefers its face. Clicking an existing vein
     // chooses a free supported face in order of the player's view.
     if (p != use.pos) if (auto placed = attach(opposite(use.face))) return placed;
-    const auto* inv = ctx.peek_player(use.player);
-    const double pitch = inv && inv->avatar ? inv->avatar->pitch * std::numbers::pi / 180. : 0.;
-    const double yaw = use.yaw * std::numbers::pi / 180.;
-    const double x = -std::sin(yaw)*std::cos(pitch), y = -std::sin(pitch), z = std::cos(yaw)*std::cos(pitch);
-    using Axis = std::pair<double,Direction>;
-    const auto magnitude = [](double d) { return std::abs(d) < 1e-7 ? 0. : std::abs(d); };
-    std::array order{Axis{magnitude(y), y < 0. ? Direction::down : Direction::up},
-                     Axis{magnitude(x), x < 0. ? Direction::west : Direction::east},
-                     Axis{magnitude(z), z < 0. ? Direction::north : Direction::south}};
-    std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
-    if (auto placed = attach(use.look)) return placed;
-    for (const auto& axis : order) if (auto placed = attach(axis.second)) return placed;
-    for (auto i = order.rbegin(); i != order.rend(); ++i) if (auto placed = attach(opposite(i->second))) return placed;
+    for (const auto d : block_items::by_view(ctx, use)) if (auto placed = attach(d)) return placed;
     return {};
 }
 

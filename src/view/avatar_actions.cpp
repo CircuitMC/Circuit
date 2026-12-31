@@ -419,10 +419,9 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
             request_move(p, input::Move{std::nullopt, std::pair{yaw, pitch}, grounded});
             if (client.correction) return true;
         }
-        if (brush) {
-            start_brush(p, slot, engine);
-            return true;
-        }
+        // Only a use on a block starts a brush, where a protected one refuses
+        // it. Recorded on both official releases: a use in the air does not.
+        if (brush) return true;
         if (trident) {
             if (can_hold_trident(*current, slot)) {
                 a.use.emplace(AvatarView::Use{item, slot, 72000, 72000, false});

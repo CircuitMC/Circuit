@@ -1,0 +1,18 @@
+# A glide of more than ten blocks in one tick, which the rules accept from any
+# client up to 17.3.
+version java-1.21.8
+seed 17
+every 1
+expect encode: invalid player motion or incompatible rules
+Alice join
+wait 2
+Alice op item replace entity Alice armor.chest with elytra
+Alice op tp Alice 8 40 8
+wait 3
+Alice move 0.2 -0.3 0.1
+Alice glide
+wait 1
+Alice move 0.3 -0.4 0.3
+wait 1
+Alice move 0.3 -12 0.3
+wait 5

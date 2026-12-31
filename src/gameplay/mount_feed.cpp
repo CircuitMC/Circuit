@@ -232,6 +232,7 @@ Plan use(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& e, std::uint8
         if (mount(e.kind) && tame && !p.young() && c.sneaking) {
             if (!accessible(ctx, c.player, c.target, creative)) return std::unexpected(ErrorCode::not_usable);
             return [&ctx, c] {
+                end_drag(ctx, c.player);
                 const auto& live = *ctx.peek_entity(c.target);
                 ctx.record(TraceKind::mount_open, block_of(live.position), c.target.value, c.player.hi, c.player.lo);
             };

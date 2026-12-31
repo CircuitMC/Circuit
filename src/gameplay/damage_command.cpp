@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "animal_attacker.hpp"
 #include "animal_environment.hpp"
 #include "animal_resistance.hpp"
 #include "creature_targets.hpp"
@@ -158,12 +159,15 @@ float health(const Entity& body) {
 }
 
 // The rewards of a death depend on whether a player hurt the creature lately.
-void remember_player(Entity& body) {
+// The time and the player that go with it are renewed together, as if the
+// player had hit it themselves (creatures/damage_by_player).
+void remember_player(RuleContext& ctx, Entity& body, PlayerKey player) {
     if (body.fish_family()) body.fish().player_credit = player_credit_ticks;
     else if (body.undead_family()) body.undead().player_credit = player_credit_ticks;
     else if (body.has_ground_body()) body.hostile_mob().player_credit = player_credit_ticks;
     else if (body.kind == EntityKind::endermite) body.endermite().player_credit = player_credit_ticks;
     else body.animal().player_credit = player_credit_ticks;
+    detail::remember_attacker(body, player, ctx.bundle());
 }
 
 // Recorded on both versions: these do not push, wherever they come from.
@@ -211,7 +215,7 @@ Planned damage(RuleContext& ctx, const DamageAction& op) {
         const bool fresh = !hurting(*old);
         const auto before = health(*old);
         const auto feet = old->position;
-        if (source.actor.human) remember_player(*ctx.entity(id));
+        if (source.actor.human) remember_player(ctx, *ctx.entity(id), {source.actor.id.high, source.actor.id.low});
         animal::wound(ctx, id, wound, amount);
         auto* live = ctx.entity(id);
         if (!live) return;

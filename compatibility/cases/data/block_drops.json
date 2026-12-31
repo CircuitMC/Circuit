@@ -4,7 +4,7 @@
     "java-1.21.4",
     "java-1.21.8"
   ],
-  "location": "tests/fixtures/loot/block-drops.tsv, checked by tests/server/server_tests.cpp with the operator's jars; external: circuit-clienttest/craft-loot.js (place, dig)",
+  "location": "tests/fixtures/loot/block-drops.tsv, checked by tests/content/content_tests.cpp with the operator's jars; external: circuit-clienttest/craft-loot.js (place, dig)",
   "status": "passing",
-  "description": "23 blocks and tools per version broken on the official servers; Circuit drops the same items in the 19 cases whose tables are deterministic (on 1.21.8 also live, from the imported world), and nothing in the 4 that draw random numbers"
+  "description": "23 block and tool combinations per version. The 19 deterministic drops match the official servers exactly. The other four require a successful harvest, a resolved loot table and the recorded drop in at least one of 128 controlled sequences. Their original random states were not recorded."
 }

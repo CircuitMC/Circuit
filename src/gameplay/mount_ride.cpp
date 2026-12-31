@@ -103,21 +103,27 @@ Vec3 exit_feet(RuleContext& ctx, const Entity& body) {
 }
 } // namespace
 
+// The next rider moves up.
+void vacate(Entity& body, std::size_t seat) {
+    if (body.kind == EntityKind::pig) return set_driver(body, {});
+    auto& a = body.mob().edit_equipped();
+    if (!seat) {
+        a.saddled_jump = false;
+        a.jump = 0;
+    }
+    const auto left = a.riders.begin() + static_cast<std::ptrdiff_t>(seat);
+    std::move(left + 1, a.riders.end(), left);
+    a.riders.back() = {};
+}
+
 void leave(RuleContext& ctx, Entity& body, PlayerKey key, bool dismount) {
     if (key == PlayerKey{}) return;
-    if (body.kind == EntityKind::pig) {
-        if (body.animal().pig.read().rider != key) return;
-        set_driver(body, {});
-    } else {
+    const auto riders = passengers(body);
+    const auto seat = std::ranges::find(riders, key);
+    if (seat == riders.end()) return;
+    vacate(body, static_cast<std::size_t>(seat - riders.begin()));
+    if (body.kind != EntityKind::pig) {
         auto& a = body.mob().edit_equipped();
-        const auto seat = std::ranges::find(a.riders, key);
-        if (seat == a.riders.end()) return;
-        if (seat == a.riders.begin()) {
-            a.saddled_jump = false;
-            a.jump = 0;
-        }
-        std::move(seat + 1, a.riders.end(), seat);
-        a.riders.back() = {};
         if (body.kind == EntityKind::happy_ghast) {
             if (dismount) std::get<HappyGhastData>(a.profile.data).still = 10;
             if (a.riders[0] == PlayerKey{}) {
@@ -380,6 +386,7 @@ Plan ride(RuleContext& ctx, const PlayerMount& c) {
         if (!accessible(ctx, c.player, c.target, a.game_mode == 1)) return std::unexpected(ErrorCode::not_usable);
         if (c.action == Action::open)
             return [&ctx, c] {
+                end_drag(ctx, c.player);
                 const auto& e = *ctx.peek_entity(c.target);
                 ctx.record(TraceKind::mount_open, block_of(e.position), c.target.value, c.player.hi, c.player.lo);
             };

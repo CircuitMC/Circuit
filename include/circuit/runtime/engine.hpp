@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/runtime/block_program.hpp>
 #include <circuit/runtime/fault.hpp>
+#include <circuit/runtime/interrupt.hpp>
 #include <circuit/gameplay/score_events.hpp>
 #include <circuit/contracts/commands.hpp>
 #include <circuit/contracts/errors.hpp>
@@ -94,6 +95,9 @@ struct EngineOptions {
     gameplay::EntityLoader load_entity{};
     // Contents of saved structures, given to live execution and replay alike.
     gameplay::TemplateHost::Handle templates{};
+    // Only read while the engine is made. Once it is set, the construction
+    // ends with Interrupted.
+    const std::atomic<bool>* interrupt{};
 };
 
 // Small, owned projection of the last completed tick for client updates.

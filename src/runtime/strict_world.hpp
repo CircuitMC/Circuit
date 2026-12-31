@@ -7,6 +7,7 @@
 #include "tracked_map.hpp"
 #include "world_store.hpp"
 #include "../gameplay/item_travel.hpp"
+#include "../gameplay/root_boat.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/structure_program.hpp>
@@ -46,7 +47,7 @@ using gameplay::WorldDump;
 // The column owns the data. Only indices, FIFO order and counters span
 // columns. No iteration over a hash table determines a rule's turn.
 struct StrictLevel {
-    StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state);
+    StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state, const std::atomic<bool>* interrupt = nullptr);
     ColumnStore store;
     ColumnLevels loaded;
     bool reconcile{true};
@@ -73,6 +74,9 @@ struct StrictLevel {
     [[nodiscard]] std::vector<EntityId> in_cells(const std::set<EntityId>& ids, BlockPos low, BlockPos high) const;
     std::map<ChunkPos, std::set<EntityId>> boats; // by column, suspended ones too
     void drop_boat(ChunkPos pos, EntityId id);
+    // Enters an entity that is new to this level into the index of its kind
+    // and into those of owners and identities. Names an entry that is taken.
+    [[nodiscard]] const char* enlist(const Entity& e);
     std::map<PlayerKey, EntityId> lines;
     std::map<EntityId, EntityId> riders;
     std::map<entity::Uuid, EntityId> shooters; // potential projectile owners, including suspended columns
@@ -259,7 +263,7 @@ public:
 
 private:
     StrictLevel& active() const { return level(dimension()); }
-    void restore(const WorldDump& initial);
+    void restore(const WorldDump& initial, const std::atomic<bool>* interrupt);
     [[nodiscard]] WorldDump headers() const;
     void publish();
     void root(Phase phase, std::uint64_t index);
@@ -283,6 +287,7 @@ private:
         // Each with the level of its login. A later command of the same
         // batch can take the player elsewhere, but not the saved vehicle.
         std::map<PlayerKey, DimensionId> pearl_returns;
+        std::vector<gameplay::detail::boats::Stray> strays;
         // The hook can outlive the socket until the level resumes.
         std::set<entity::Uuid> cut_lines;
     };
@@ -332,6 +337,9 @@ private:
     }
     const gameplay::TemplateHost* template_host() const noexcept override { return structure_host.get(); }
     contracts::editor::TemplateLibrary* templates() noexcept override { return &structure_library; }
+    void structure_saved(const std::string& name, contracts::editor::TemplateHandle value) override {
+        block_effects.structures.push_back({name, std::move(value)});
+    }
     std::vector<BlockPos> editor_cells(BlockPos low, BlockPos high) override;
     std::optional<gameplay::ColumnBiomes> column_biomes(ChunkPos pos) const override;
     void replace_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) override;
@@ -361,6 +369,7 @@ private:
     bool final_ids() const noexcept override { return true; }
     bool hold_pearl(ChunkPos pos) override;
     bool hold_gateway(ChunkPos pos) override;
+    bool hold_drops(ChunkPos pos) override;
     bool section_ticks_randomly(ChunkPos chunk, std::int32_t section) override;
     std::uint8_t difficulty() override { return header.difficulty; }
     bool command_blocks() const override { return header.command_blocks; }
@@ -437,7 +446,7 @@ private:
     const MapData* peek_map(std::int32_t id) override;
     MapData* map(std::int32_t id) override;
     void track_frame(std::int32_t id, gameplay::MapFrame frame, bool remove) override;
-    std::vector<std::int32_t> map_ids() override;
+    std::vector<std::int32_t> held_maps() override;
     std::int32_t add_map(MapData data) override;
     std::int32_t last_map_id() override { return header.last_map_id; }
     std::vector<Presence> presences() override;
@@ -507,6 +516,7 @@ private:
     gameplay::CommandStore command_store;
     contracts::editor::TemplateLibrary structure_library;
     std::uint8_t darken{};
+    [[nodiscard]] std::uint8_t settled_darkness() const;
     std::array<std::unique_ptr<StrictLevel>, contracts::dimension_count> levels;
     mutable std::array<std::unique_ptr<StartLight>, contracts::dimension_count> lights;
     gameplay::TicketSet tickets;

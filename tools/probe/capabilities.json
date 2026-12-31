@@ -26,6 +26,10 @@
       "question": "Do test blocks and test instance blocks exist?",
       "detect": {"command": "setblock 0 300 0 minecraft:test_block", "accepted": true, "refused": false}
     },
+    "strict_placement": {
+      "question": "Do setblock and fill take `strict`, which leaves neighbors and contents alone?",
+      "detect": {"command": "setblock 0 300 0 stone strict", "accepted": true, "refused": false}
+    },
     "player_loaded_packet": {
       "question": "Does the client announce with a packet of its own that its world is ready?",
       "manual": "The protocol library lists player_loaded among the packets to the server."
@@ -45,6 +49,11 @@
       "question": "Do items carry components or a tag?",
       "values": ["tag", "components"],
       "detect": {"command": "give @a minecraft:stick[minecraft:damage=1]", "accepted": "components", "refused": "tag"}
+    },
+    "sneaking": {
+      "question": "Does the client start to sneak with an action of its entity or with the keys it holds?",
+      "values": ["entity_action", "player_input"],
+      "manual": "The protocol library's definition of entity_action: whether it has start_sneaking."
     },
     "window_click_carried": {
       "question": "How does a click tell the server what the cursor holds: as an item or as an optional hash?",
@@ -72,6 +81,7 @@
   "paths": {
     "report_generator": "The main class in the server jar that writes the registry reports.",
     "registries": "The registry report, below the generator's output directory.",
+    "blocks": "The report of all block states, below the generator's output directory.",
     "command_storage": "The file of a command storage namespace, below the world directory.",
     "language": "The English language file, inside the server jar."
   }

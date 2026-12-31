@@ -1,0 +1,85 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What a container and a furnace keep of data that is ambiguous or outside its field",
+  "families": [
+    "V25"
+  ],
+  "needs": [
+    "console"
+  ],
+  "requires": [],
+  "minutes": 1,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      0,
+      0,
+      15,
+      15
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false
+  },
+  "defaults": {
+    "setup": [
+      "?setblock 8 -60 8 air",
+      "setblock 8 -60 8 ${block}"
+    ]
+  },
+  "ask": [
+    "data get block 8 -60 8"
+  ],
+  "cases": [
+    {
+      "name": "chest: two items in one slot",
+      "block": "chest{Items:[{Slot:0b,id:\"minecraft:stone\",count:3},{Slot:0b,id:\"minecraft:dirt\",count:2}]}"
+    },
+    {
+      "name": "chest: two items in one slot with another between them",
+      "block": "chest{Items:[{Slot:4b,id:\"minecraft:dirt\",count:2},{Slot:0b,id:\"minecraft:apple\",count:1},{Slot:4b,id:\"minecraft:stone\",count:3}]}"
+    },
+    {
+      "name": "chest: an unknown item after a known one in the same slot",
+      "block": "chest{Items:[{Slot:0b,id:\"minecraft:stone\",count:3},{Slot:0b,id:\"minecraft:no_such_item\",count:2}]}"
+    },
+    {
+      "name": "chest: a slot past the end",
+      "block": "chest{Items:[{Slot:27b,id:\"minecraft:stone\",count:3},{Slot:-1b,id:\"minecraft:dirt\",count:2}]}"
+    },
+    {
+      "name": "furnace: times of the largest short",
+      "block": "furnace{cooking_time_spent:32767,cooking_total_time:32767,lit_time_remaining:32767,lit_total_time:32767}"
+    },
+    {
+      "name": "furnace: times past the largest short",
+      "block": "furnace{cooking_time_spent:32768,cooking_total_time:40000,lit_time_remaining:65536,lit_total_time:65537}"
+    },
+    {
+      "name": "furnace: a recipe history with names without a namespace",
+      "block": "furnace{RecipesUsed:{\"minecraft:stone\":2,glass:3}}"
+    },
+    {
+      "name": "furnace: one recipe under two names",
+      "block": "furnace{RecipesUsed:{stone:2,\"minecraft:stone\":5}}"
+    },
+    {
+      "name": "furnace: counts of zero, below zero and of other number types",
+      "block": "furnace{RecipesUsed:{\"minecraft:stone\":0,\"minecraft:glass\":-4,\"minecraft:brick\":7b,\"minecraft:charcoal\":9L}}"
+    },
+    {
+      "name": "furnace: a history with one invalid name",
+      "block": "furnace{RecipesUsed:{\"minecraft:stone\":2,\"No Name\":3}}",
+      "setup": [
+        "?setblock 8 -60 8 air",
+        "?setblock 8 -60 8 ${block}"
+      ]
+    },
+    {
+      "name": "furnace: a history with one count that is no number",
+      "block": "furnace{RecipesUsed:{\"minecraft:stone\":2,\"minecraft:glass\":\"3\"}}"
+    }
+  ]
+}

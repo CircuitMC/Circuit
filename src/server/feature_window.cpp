@@ -445,6 +445,9 @@ public:
             return (y - first + 1) * layer + (z + pad) * width + x + pad;
         };
         std::vector<Slot> halo(size);
+        // Bare ground cannot support leaves, but can still refuse a write.
+        // Distinguish untouched cells from cells explicitly cleared to air.
+        std::vector<bool> touched(plan_.biomes.vegetation && !plan_.wooded_ground ? size : 0);
         const auto& materials = plan_.materials;
         std::vector<int> queue;
         for (int dz = -1; dz <= 1; ++dz)
@@ -466,12 +469,21 @@ public:
                             std::copy_n(original.begin() + y * 256 + (z & 15) * 16 + (x0 & 15), x1 - x0,
                                         halo.begin() + index(x0, y, z));
                 }
+                Terrain::Cells substrate;
                 visit(other, [&](const Change& change) {
                     const int y = change.cell / 256;
                     if (y < first || y > last) return;
                     const int x = dx * 16 + (change.cell & 15), z = dz * 16 + ((change.cell >> 4) & 15);
-                    if (x >= x0 && x < x1 && z >= z0 && z < z1)
-                        place(halo[index(x, y, z)], change);
+                    if (x < x0 || x >= x1 || z < z0 || z >= z1) return;
+                    const auto at = index(x, y, z);
+                    if (!touched.empty() && !touched[at]) {
+                        touched[at] = true;
+                        if (change.guard() || materials[change.state].leaves) {
+                            if (substrate.empty()) substrate = plan_.ground->column(other);
+                            halo[at] = substrate[change.cell];
+                        }
+                    }
+                    place(halo[at], change);
                 });
             }
         // The unoccupied one-cell shell terminates propagation on all
@@ -523,6 +535,7 @@ Program prepare_features(const contracts::VersionBundle& bundle, const Terrain::
                          const BiomeMap& biomes, std::uint64_t seed) {
     Program plan;
     plan.release = bundle.schema.content_release;
+    plan.ground = ground;
     plan.seed = seed;
     plan.shape = plan.generated = bundle.world;
     plan.factors = gameplay::decoration::weights(seed);
@@ -545,9 +558,14 @@ Undecorated undecorated(Terrain::Handle source) {
 
 Terrain::Handle apply_features(const contracts::VersionBundle& bundle, Terrain::Handle ground, Program plan) {
     if (plan.placements.empty()) return ground;
-    if (!plan.ground) plan.ground = Terrain::cache_columns(ground, column_budget);
+    if (plan.ground == ground) plan.ground = Terrain::cache_columns(ground, column_budget);
+    // A trunk provider may have marked an existing terrain slot as a log.
+    if (plan.biomes.vegetation)
+        for (std::size_t i = 0; i < ground->palette().size(); ++i)
+            plan.wooded_ground |= plan.materials.logs[i];
     auto states = std::move(plan.materials.states);
     const bool turns = plan.turns, objects = plan.materials.objects, residents = plan.residents;
+    auto loot = std::move(plan.loot_tables);
     auto pass = std::make_shared<Pass>(std::move(plan));
     Terrain::InitialEntities actors;
     if (residents) actors = [pass](Chunk p, std::vector<gameplay::Entity>& out, std::int64_t day_time) {
@@ -558,7 +576,8 @@ Terrain::Handle apply_features(const contracts::VersionBundle& bundle, Terrain::
     Terrain::InitialFluids updates;
     if (turns) updates = [pass](Chunk p, Terrain::FluidUpdates& out) { pass->turns(p, out); };
     return guarded_features(bundle, std::move(ground), std::move(states),
-                                  [pass](Chunk p) { return pass->column(p); }, std::move(updates), std::move(boxes), std::move(actors));
+                                  [pass](Chunk p) { return pass->column(p); }, std::move(updates), std::move(boxes),
+                                  std::move(actors), std::move(loot));
 }
 Terrain::Handle decorate(const contracts::VersionBundle& bundle, const data::DataPacks& packs, Terrain::Handle ground,
                          const Undecorated& bare, const BiomeMap& biomes, const Schedule& lists, unsigned first, unsigned last,

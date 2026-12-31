@@ -141,6 +141,8 @@ struct BlockEntity {
     // of its own, kept as the target version saves it (network NBT, without
     // the position) and never interpreted.
     contracts::Blob saved{};
+    // As large as a chunk that the import accepts.
+    static constexpr std::size_t max_saved_bytes = std::size_t{64} << 20;
     // An active spawner has structured state only. Never interpret an
     // opaque block entity from a previous history as this profile.
     std::optional<contracts::PassiveSpawner> spawner{};
@@ -187,10 +189,14 @@ struct BlockEntity {
     contracts::editor::Record editor{};
     [[nodiscard]] bool valid_editor() const;
     [[nodiscard]] bool bound_inventory() const noexcept { return editor || heart || hive || treasure || trial || conduit || jukebox_ticks || pot_sherds || campfire || sign || sensor || shrieker || catalyst || gateway || program; }
+    // Whether the state of a block can hold this bound inventory or loot.
+    [[nodiscard]] bool bound_to(BlockState state) const;
     [[nodiscard]] bool bound_protocol(std::int32_t protocol) const {
         if (plan && !plan->fits(protocol)) return false;
         if (heart && !heart->valid()) return false;
-        if (hive && !hive->valid()) return false;
+        if (hive && (!hive->valid() || !std::ranges::all_of(hive->bees, [&](const auto& bee) {
+                return bee.name.empty() || bee.name.protocol() == protocol;
+            }))) return false;
         if (treasure && !treasure->valid(protocol)) return false;
         if (trial && !trial.valid(protocol)) return false;
         if (program && !command_cell::valid_memory(*program, protocol)) return false;
@@ -1386,6 +1392,9 @@ struct BoatRide {
     std::uint8_t paddles{}, submerged{};
     [[nodiscard]] bool valid(bool chest) const noexcept;
     [[nodiscard]] bool active() const noexcept { return seats[0].occupied() || paddles || submerged; }
+    // Whoever sits behind moves up, and nobody steers any more once the
+    // front seat has changed.
+    void vacate(std::size_t seat) noexcept;
     bool operator==(const BoatRide&) const = default;
 };
 
@@ -2768,6 +2777,9 @@ struct WorldDump {
     // overworld has a daylight cycle. It advances by one each tick after the
     // commands while doDaylightCycle is on.
     std::int64_t day_time{};
+    // How dark the last tick made the sky, if the day time, the weather and
+    // the rules do not say so: a block or function changed them after that.
+    std::optional<std::uint8_t> darkness{};
     // The world's difficulty (contracts::SetDifficulty), peaceful until set.
     std::uint8_t difficulty{};
     // A journalled host option. Never inferred from imported block data.

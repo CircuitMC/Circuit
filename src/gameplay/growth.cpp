@@ -90,6 +90,10 @@ bool shape_update(RuleContext& ctx, BlockPos pos, BlockState s, Direction d) {
     }
     else if (attached(s)) attached_shape_update(ctx, pos, s, d);
     else if (n == "pale_moss_carpet") carpet_shape_update(ctx, pos, s);
+    // A mushroom block closes its face toward another of its kind (placement scenes).
+    else if (n == "brown_mushroom_block" || n == "red_mushroom_block" || n == "mushroom_stem") {
+        if (name_of(at(ctx, pos.relative(d))) == n) set_block_quiet(ctx, pos, with(s, key_of(d), "false"));
+    }
     else return false;
     return true;
 }

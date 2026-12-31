@@ -97,6 +97,63 @@ evidence::Fixture settled(evidence::Fixture f) {
     return f;
 }
 
+// A cell outside the recorded writes has to return to its initial state.
+// Use the first write after setup, even when the cell was not air.
+struct ExtraCells {
+    std::map<contracts::BlockPos, std::uint32_t> initial;
+
+    void observe(const evidence::Fixture& f, const std::vector<contracts::TraceRecord>& records) {
+        for (const auto& r : records) {
+            if (r.kind != contracts::TraceKind::block_changed || !f.contains(r.pos)) continue;
+            initial.try_emplace(r.pos, static_cast<std::uint32_t>(r.a));
+        }
+    }
+
+    std::vector<contracts::BlockPos> different(const evidence::Fixture& f, const auto& read) {
+        for (const auto& p : f.block_probes)
+            if (p.tick == f.ticks) initial.erase(p.pos);
+        std::vector<contracts::BlockPos> extra;
+        for (const auto& [pos, state] : initial)
+            if (read(pos) != state) extra.push_back(pos);
+        return extra;
+    }
+};
+
+CIRCUIT_TEST("settled features reject an extra cell but permit a temporary write") {
+    evidence::Fixture trace;
+    trace.area_max = {5, 5, 5};
+    trace.ticks = 2;
+    trace.recorded_changes.push_back({1, "commands", {1, 1, 1}, "minecraft:air", "minecraft:stone"});
+    trace = settled(std::move(trace));
+    const contracts::BlockPos extra{2, 1, 1};
+    ExtraCells cells;
+    const contracts::TraceRecord change{{}, contracts::TraceKind::block_changed, extra, 7, 9};
+    cells.observe(trace, {change});
+    require(cells.different(trace, [](auto) { return 9u; }) == std::vector{extra}, "a permanent extra block");
+    require(cells.different(trace, [](auto) { return 7u; }).empty(), "the original state was restored");
+}
+
+// Open on both releases. The official acacia leaves these cells as air.
+// Keep the gap to exactly these leaves and distances. A fix must close it.
+bool open_acacia(const ExtraCells& cells, const std::vector<contracts::BlockPos>& extra, const runtime::Engine& engine) {
+    static const std::map<contracts::BlockPos, int> open{
+        {{16, 4, 14}, 3}, {{16, 4, 15}, 2}, {{16, 4, 16}, 1}, {{16, 4, 17}, 2}, {{16, 4, 18}, 3},
+        {{17, 4, 13}, 5}, {{17, 4, 14}, 4}, {{17, 4, 18}, 4}, {{17, 4, 19}, 5},
+        {{18, 4, 13}, 4}, {{18, 4, 19}, 4},
+        {{19, 4, 13}, 3}, {{19, 4, 19}, 3}, {{19, 5, 14}, 3}, {{19, 5, 18}, 3},
+        {{20, 4, 13}, 4}, {{20, 4, 19}, 4},
+        {{21, 4, 13}, 5}, {{21, 4, 14}, 4}, {{21, 4, 18}, 4}, {{21, 4, 19}, 5}, {{21, 5, 16}, 3},
+        {{22, 4, 14}, 5}, {{22, 4, 15}, 4}, {{22, 4, 16}, 3}, {{22, 4, 17}, 4}, {{22, 4, 18}, 5},
+    };
+    if (extra.size() != open.size()) return false;
+    for (const auto pos : extra) {
+        if (!open.contains(pos) || cells.initial.at(pos) != gameplay::blocks::air().raw()) return false;
+        const auto leaf = std::format("minecraft:acacia_leaves[distance={},persistent=false,waterlogged=false]", open.at(pos));
+        if (gameplay::block_notation(engine.block({}, pos).value()) != leaf) return false;
+    }
+    return true;
+}
+
 void compare_features(const char* release, const char* bundle_id, const char* variable) {
     const auto data = official(bundle_id, variable);
     if (!data) return;
@@ -109,11 +166,32 @@ void compare_features(const char* release, const char* bundle_id, const char* va
         const auto biome = take_biome(trace);
         require(!trace.rng.empty() && !trace.block_probes.empty(), "a recording that draws and changes blocks");
         for (const bool reference : {false, true}) {
-            const auto r = evidence::evaluate_fixture(
-                trace, reference ? newest_executor(oracle::oracle_engine_factory(), data->packs, {biome, data->generator})
-                                 : newest_executor(engine_under_test(), data->packs, {biome, data->generator, saved(bundle_id)}));
+            ExtraCells cells;
+            bool checked = false;
+            const auto save = saved(bundle_id);
+            const auto after = [&](const runtime::Engine& engine) {
+                if (!reference) save(engine);
+                // Engine ticks one and two load the area and apply fixture tick zero.
+                if (engine.time() <= 2) return;
+                cells.observe(trace, engine.trace());
+                if (engine.time() != trace.ticks + 2) return;
+                checked = true;
+                const auto extra = cells.different(trace, [&](auto pos) { return engine.block({}, pos).value().raw(); });
+                if (entry.path().filename() == "tree_acacia.ctrace") {
+                    if (open_acacia(cells, extra, engine)) return;
+                    if (extra.empty()) failures += "\ntree_acacia.ctrace: not open any more";
+                }
+                for (const auto pos : extra)
+                    failures += std::format("\n{} on {}: additional change at {} {} {} from {} to {}", entry.path().filename().string(),
+                                            reference ? "the oracle" : "the engine", pos.x, pos.y, pos.z,
+                                            gameplay::block_notation(gameplay::BlockState::decode(cells.initial.at(pos)).value()),
+                                            gameplay::block_notation(engine.block({}, pos).value()));
+            };
+            const auto factory = reference ? oracle::oracle_engine_factory() : engine_under_test();
+            const auto r = evidence::evaluate_fixture(trace, newest_executor(factory, data->packs, {biome, data->generator, after}));
             if (r.outcome != evidence::FixtureReport::Outcome::passed)
                 failures += std::format("\n{} on {}: {}", entry.path().filename().string(), reference ? "the oracle" : "the engine", r.detail);
+            else require(checked, "checked the final tick of " + entry.path().filename().string());
         }
         ++compared;
     }

@@ -3,6 +3,7 @@
 #include <circuit/gameplay/context.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include "projection.hpp"
+#include <circuit/runtime/interrupt.hpp>
 #include <circuit/gameplay/structure_program.hpp>
 #include <algorithm>
 #include <array>
@@ -18,6 +19,7 @@
 #include <utility>
 #include <vector>
 
+namespace circuit::gameplay { struct GeneratedColumn; }
 namespace circuit::gameplay::detail { class PortalSearch; }
 
 namespace circuit::runtime::detail {
@@ -178,7 +180,8 @@ public:
     // column-owned list is immaterial. The level-wide event FIFO stays with
     // the executor, as do all counters and random state.
     enum class Import { all, light_blocks };
-    explicit ColumnStore(contracts::WorldShape shape, const gameplay::LevelDump& initial = {}, Import mode = Import::all);
+    explicit ColumnStore(contracts::WorldShape shape, const gameplay::LevelDump& initial = {}, Import mode = Import::all,
+                         const std::atomic<bool>* interrupt = nullptr);
 
     // A view borrows the palette and words until the next cursor drop.
     void find_portal(gameplay::detail::PortalSearch& search) const;
@@ -232,7 +235,7 @@ public:
     void set_levels(contracts::ChunkPos pos, gameplay::ChunkLevels levels, contracts::Tick now,
                     const std::function<void()>& drop_cursor, bool live_columns = false,
                     const gameplay::Terrain* terrain = nullptr,
-                    gameplay::Terrain::FluidUpdates* pending = nullptr,
+                    gameplay::GeneratedColumn* generated = nullptr,
                     std::uint64_t* next_order = nullptr,
                     gameplay::StructureBirth* birth = nullptr);
     // After set_levels unloaded the column.

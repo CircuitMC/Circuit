@@ -31,6 +31,7 @@ using ActorName = std::function<std::optional<protocol::nbt::Tag>(const contract
                                                                 const Language* language = nullptr);
 [[nodiscard]] protocol::nbt::Tag statement(const server::Statement&, const ActorName&, bool modern);
 [[nodiscard]] std::optional<protocol::nbt::Tag> tag_list_reply(const server::TagAnswer&, const ActorName&, bool modern);
+[[nodiscard]] std::vector<protocol::nbt::Tag> version_reply();
 // What a caller reads before the functions run.
 [[nodiscard]] protocol::nbt::Tag function_schedule(const std::vector<std::string>& names);
 [[nodiscard]] protocol::nbt::Tag function_error(const server::CommandReport::FunctionFailure&);

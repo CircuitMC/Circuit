@@ -1,0 +1,1248 @@
+# What a click with a block item puts into the world, as the official server answered a protocol client
+# (tools/probe/topics/blocks/placing_*.json; written by tools/probe/placement_fixture.py).
+# Java Edition 1.21.8.
+# scene|name|yaw pitch|how|clicked cell, face, cursor|cells around the target 0 0 0|
+# item|name|its block|the property that counts pieces, then put|mode|items left of 5|changed cells|scenes.
+# Water that flows or rises on afterwards, the ages of vines and kelp, and the walls above a pale moss carpet, which are
+# drawn, are left out; such a carpet's own walls are written low.
+scene|floor north|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|ceiling north|180 -60||0 1 0 0 0.5 0 0.5|0 1 0=stone|
+scene|side south|180 10||0 0 -1 3 0.5 0.5 1|0 0 -1=stone|
+scene|floor in water|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=oak_fence;1 0 0=oak_fence;0 0 -1=oak_fence;0 0 1=oak_fence;0 0 0=water|
+scene|in short grass|180 30||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 0 0=short_grass|
+scene|on itself|180 30||0 0 0 1 0.5 1 0.5|0 -1 0=stone;0 0 0=$own|
+scene|floor south|0 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|floor west|90 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|floor east|270 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|floor looking down|180 80||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|floor looking up|180 -80||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|ceiling south|0 -60||0 1 0 0 0.5 0 0.5|0 1 0=stone|
+scene|ceiling west|90 -60||0 1 0 0 0.5 0 0.5|0 1 0=stone|
+scene|ceiling east|270 -60||0 1 0 0 0.5 0 0.5|0 1 0=stone|
+scene|side west|270 10||1 0 0 4 0 0.5 0.5|1 0 0=stone|
+scene|side north|0 10||0 0 1 2 0.5 0.5 0|0 0 1=stone|
+scene|side east|90 10||-1 0 0 5 1 0.5 0.5|-1 0 0=stone|
+scene|side over a floor|270 10||1 0 0 4 0 0.5 0.5|0 -1 0=stone;1 0 0=stone|
+scene|side in water|180 10||0 0 -1 3 0.5 0.5 1|0 -1 0=stone;-1 0 0=oak_fence;1 0 0=oak_fence;0 0 -1=stone;0 0 1=oak_fence;0 0 0=water|
+scene|ceiling in water|180 -60||0 1 0 0 0.5 0 0.5|0 -1 0=stone;-1 0 0=oak_fence;1 0 0=oak_fence;0 0 -1=oak_fence;0 0 1=oak_fence;0 1 0=stone;0 0 0=water|
+scene|floor in falling water|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=oak_fence;1 0 0=oak_fence;0 0 -1=oak_fence;0 0 1=oak_fence;-1 1 0=oak_fence;1 1 0=oak_fence;0 1 -1=oak_fence;0 1 1=oak_fence;0 1 0=water;0 0 0=water[level=8]|
+scene|floor in flowing water|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=oak_fence;1 0 0=water;0 0 -1=oak_fence;0 0 1=oak_fence;1 -1 0=stone;2 0 0=oak_fence;1 0 -1=oak_fence;1 0 1=oak_fence;0 0 0=water[level=1]|
+scene|floor that holds water|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=oak_slab[type=top,waterlogged=true];0 -2 0=stone;1 -1 0=stone;-1 -1 0=stone;0 -1 1=stone;0 -1 -1=stone|
+scene|floor in lava|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=oak_fence;1 0 0=oak_fence;0 0 -1=oak_fence;0 0 1=oak_fence;0 0 0=lava|
+scene|in a snow layer|180 30||0 0 0 1 0.5 1 0.5|0 -1 0=stone;0 0 0=snow|
+scene|in short grass by walls|170 10||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 0 -1=stone;-1 0 0=stone;0 0 0=short_grass|
+scene|in short grass by walls, looking down|170 70||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 0 -1=stone;-1 0 0=stone;0 0 0=short_grass|
+scene|in short grass by walls, clicked beside|100 10||0 0 0 4 0 0.5 0.5|0 -1 0=grass_block;0 0 -1=stone;-1 0 0=stone;0 0 0=short_grass|
+scene|on itself, sneaking away|170 10||0 0 0 3 0.5 0.5 1|0 -1 0=stone;0 0 0=$own|
+scene|in itself from the floor|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;0 0 0=$own|
+scene|under itself|180 -60||0 1 0 0 0.5 0 0.5|0 2 0=stone;0 1 0=$own|
+scene|under stone|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;0 1 0=stone|
+scene|by a log|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;1 0 0=oak_log|
+scene|by itself|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;1 -1 0=stone;1 0 0=$own;0 2 0=stone;0 1 0=$own|
+scene|corner, looking 170 10|170 10||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;0 0 -1=stone;-1 0 0=stone|
+scene|corner, looking 100 10|100 10||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;0 0 -1=stone;-1 0 0=stone|
+scene|corner, looking 10 10|10 10||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;0 0 -1=stone;-1 0 0=stone|
+scene|corner, looking 280 10|280 10||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;0 0 -1=stone;-1 0 0=stone|
+scene|corner, looking 170 70|170 70||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;0 0 -1=stone;-1 0 0=stone|
+scene|corner, looking 135 -70|135 -70||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;0 0 -1=stone;-1 0 0=stone|
+scene|shaft|170 10||1 0 0 4 0 0.5 0.5|0 -1 0=stone;0 1 0=stone;0 0 -1=stone;-1 0 0=stone;1 0 0=stone|
+scene|sides without a floor|170 10||1 0 0 4 0 0.5 0.5|0 0 -1=stone;-1 0 0=stone;1 0 0=oak_fence|
+scene|on clay|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=clay|
+scene|on hopper|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=hopper|
+scene|in a room|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|on moss carpet|180 30||0 0 0 1 0.5 1 0.5|0 -1 0=stone;0 0 -1=stone;-1 0 0=stone;0 0 0=pale_moss_carpet[north=low,west=low]|
+scene|in light|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;0 0 0=light[level=3]|
+scene|on light|180 30||0 0 0 1 0.5 1 0.5|0 -1 0=stone;0 0 0=light[level=3]|
+scene|beside a chorus plant|270 10||1 0 0 4 0 0.5 0.5|1 -1 0=end_stone;1 0 0=chorus_plant[down=true]|
+scene|ceiling by a wall|180 -60||0 1 0 0 0.5 0 0.5|0 -1 0=stone;0 1 0=stone;0 0 -1=stone|
+scene|looking up by a wall|180 -60||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 0 -1=stone;0 0 0=short_grass|
+scene|in bubbles|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=soul_sand;-1 0 0=oak_fence;1 0 0=oak_fence;0 0 -1=oak_fence;0 0 1=oak_fence;-1 1 0=oak_fence;1 1 0=oak_fence;0 1 -1=oak_fence;0 1 1=oak_fence;0 1 0=water;0 0 0=bubble_column[drag=false]|
+scene|on sand|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=sand|
+scene|on farmland|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=farmland|
+scene|on soul_sand|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=soul_sand|
+scene|on moss_block|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=moss_block|
+scene|on podzol|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=podzol|
+scene|on end_stone|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=end_stone|
+scene|on magma_block|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=magma_block|
+scene|on glass|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=glass|
+scene|on oak_leaves[persistent=true]|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=oak_leaves[persistent=true]|
+scene|on oak_slab|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=oak_slab|
+scene|on oak_slab[type=top]|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=oak_slab[type=top]|
+scene|on oak_fence|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=oak_fence|
+scene|on chorus_plant|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=end_stone;0 -1 0=chorus_plant[down=true]|
+scene|on jungle_log|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=jungle_log|
+scene|on glowstone|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=glowstone|
+scene|on netherrack|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=netherrack|
+scene|on crimson_nylium|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=crimson_nylium|
+scene|on dirt_path|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=dirt_path|
+scene|on mud|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=mud|
+scene|on cactus|180 30||0 -1 0 1 0.5 1 0.5|0 -3 0=stone;0 -2 0=sand;0 -1 0=cactus|
+scene|on sand by water|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=sand;0 -2 0=stone;1 -2 0=stone;1 -1 0=water;2 -1 0=stone;1 -1 1=stone;1 -1 -1=stone|
+scene|on farmland under stone|180 30||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=farmland;0 2 0=stone|
+scene|in water on sand|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=sand;0 -2 0=stone;-1 0 0=oak_fence;1 0 0=oak_fence;0 0 -1=oak_fence;0 0 1=oak_fence;0 0 0=water|
+scene|in water on clay|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=clay;-1 0 0=oak_fence;1 0 0=oak_fence;0 0 -1=oak_fence;0 0 1=oak_fence;0 0 0=water|
+scene|in water on magma|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=magma_block;-1 0 0=oak_fence;1 0 0=oak_fence;0 0 -1=oak_fence;0 0 1=oak_fence;0 0 0=water|
+scene|in deep water|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=clay;-1 0 0=oak_fence;1 0 0=oak_fence;0 0 -1=oak_fence;0 0 1=oak_fence;-1 1 0=oak_fence;1 1 0=oak_fence;0 1 -1=oak_fence;0 1 1=oak_fence;0 1 0=water;0 0 0=water|
+scene|on clay under stone|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=clay;0 1 0=stone|
+scene|on grass under stone|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=grass_block;0 1 0=stone|
+scene|on grass under short grass|180 30||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 0 0=tall_grass[half=lower];0 1 0=tall_grass[half=upper]|
+scene|side of glass|270 10||1 0 0 4 0 0.5 0.5|1 0 0=glass|
+scene|side of oak_leaves[persistent=true]|270 10||1 0 0 4 0 0.5 0.5|1 0 0=oak_leaves[persistent=true]|
+scene|side of oak_slab|270 10||1 0 0 4 0 0.5 0.5|1 0 0=oak_slab|
+scene|side of oak_fence|270 10||1 0 0 4 0 0.5 0.5|1 0 0=oak_fence|
+scene|side of jungle_log|270 10||1 0 0 4 0 0.5 0.5|1 0 0=jungle_log|
+scene|side of stripped_jungle_wood|270 10||1 0 0 4 0 0.5 0.5|1 0 0=stripped_jungle_wood|
+scene|side of oak_log|270 10||1 0 0 4 0 0.5 0.5|1 0 0=oak_log|
+scene|side of soul_sand|270 10||1 0 0 4 0 0.5 0.5|1 0 0=soul_sand|
+scene|side of snow[layers=8]|270 10||1 0 0 4 0 0.5 0.5|1 -1 0=stone;1 0 0=snow[layers=8]|
+scene|side of chorus_plant|270 10||1 0 0 4 0 0.5 0.5|1 -1 0=end_stone;1 0 0=chorus_plant[down=true]|
+scene|ceiling of glass|180 -60||0 1 0 0 0.5 0 0.5|0 1 0=glass|
+scene|ceiling of oak_leaves[persistent=true]|180 -60||0 1 0 0 0.5 0 0.5|0 1 0=oak_leaves[persistent=true]|
+scene|ceiling of oak_slab|180 -60||0 1 0 0 0.5 0 0.5|0 1 0=oak_slab|
+scene|ceiling of oak_slab[type=top]|180 -60||0 1 0 0 0.5 0 0.5|0 1 0=oak_slab[type=top]|
+scene|ceiling of oak_fence|180 -60||0 1 0 0 0.5 0 0.5|0 1 0=oak_fence|
+scene|ceiling of hopper|180 -60||0 1 0 0 0.5 0 0.5|0 1 0=hopper|
+scene|under a hanging cone|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;0 2 0=stone;0 1 0=pointed_dripstone[vertical_direction=down,thickness=tip]|
+scene|under a hanging cone, sneaking|180 30|sneaking|0 -1 0 1 0.5 1 0.5|0 -1 0=stone;0 2 0=stone;0 1 0=pointed_dripstone[vertical_direction=down,thickness=tip]|
+scene|over a standing cone|180 -60||0 1 0 0 0.5 0 0.5|0 -2 0=stone;0 -1 0=pointed_dripstone[vertical_direction=up,thickness=tip];0 1 0=stone|
+scene|on a standing cone|180 60||0 -1 0 1 0.5 1 0.5|0 -2 0=stone;0 -1 0=pointed_dripstone[vertical_direction=up,thickness=tip]|
+scene|on two standing cones|180 60||0 -1 0 1 0.5 1 0.5|0 -3 0=stone;0 -2 0=pointed_dripstone[vertical_direction=up,thickness=frustum];0 -1 0=pointed_dripstone[vertical_direction=up,thickness=tip]|
+scene|on a hanging cone|180 -60||0 1 0 0 0.5 0 0.5|0 2 0=stone;0 1 0=pointed_dripstone[vertical_direction=down,thickness=tip]|
+scene|beside a cone|270 10||1 0 0 4 0 0.5 0.5|1 -1 0=stone;0 -1 0=stone;1 0 0=pointed_dripstone[vertical_direction=up,thickness=tip]|
+scene|between two floors looking up|180 -60||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;0 1 0=stone|
+scene|between two floors looking level|180 10||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;0 1 0=stone|
+scene|between two floors from above|180 60||0 1 0 0 0.5 0 0.5|0 -1 0=stone;0 1 0=stone|
+scene|on a vine|100 10||0 0 0 3 0.5 0.5 1|0 0 -1=stone;-1 0 0=stone;0 0 0=vine[north=true]|
+scene|under a vine|170 10||1 0 0 4 0 0.5 0.5|0 1 -1=stone;0 1 0=vine[north=true];1 0 0=stone|
+scene|on lichen|100 10||0 0 0 3 0.5 0.5 1|0 -1 0=stone;0 0 -1=stone;-1 0 0=stone;0 0 0=glow_lichen[north=true]|
+scene|on lichen everywhere|170 10||0 0 0 3 0.5 0.5 1|0 0 -1=stone;0 0 0=glow_lichen[north=true]|
+scene|on wet lichen|180 70||0 0 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=oak_fence;1 0 0=oak_fence;0 0 -1=stone;0 0 1=oak_fence;0 0 0=glow_lichen[north=true,waterlogged=true]|
+scene|on 1 leaf litter|180 30||0 0 0 1 0.5 1 0.5|0 -1 0=stone;0 0 0=leaf_litter[segment_amount=1,facing=east]|
+scene|on 2 leaf litter|180 30||0 0 0 1 0.5 1 0.5|0 -1 0=stone;0 0 0=leaf_litter[segment_amount=2,facing=east]|
+scene|on 3 leaf litter|180 30||0 0 0 1 0.5 1 0.5|0 -1 0=stone;0 0 0=leaf_litter[segment_amount=3,facing=east]|
+scene|on 4 leaf litter|180 30||0 0 0 1 0.5 1 0.5|0 -1 0=stone;0 0 0=leaf_litter[segment_amount=4,facing=east]|
+scene|on 2 leaf litter, sneaking|180 30|sneaking|0 0 0 1 0.5 1 0.5|0 -1 0=stone;0 0 0=leaf_litter[segment_amount=2,facing=east]|
+scene|box, looking 40 38|40 38||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;0 0 1=stone;0 0 0=short_grass|
+scene|open floor, looking 40 38|40 38||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|box, looking 130 38|130 38||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;0 0 1=stone;0 0 0=short_grass|
+scene|open floor, looking 130 38|130 38||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|box, looking 220 -38|220 -38||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;0 0 1=stone;0 0 0=short_grass|
+scene|open floor, looking 220 -38|220 -38||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|box, looking 310 36|310 36||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;0 0 1=stone;0 0 0=short_grass|
+scene|open floor, looking 310 36|310 36||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|box, looking 50 -36|50 -36||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;0 0 1=stone;0 0 0=short_grass|
+scene|open floor, looking 50 -36|50 -36||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|box, looking 170 44|170 44||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;0 0 1=stone;0 0 0=short_grass|
+scene|open floor, looking 170 44|170 44||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|box, looking 100 46|100 46||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;0 0 1=stone;0 0 0=short_grass|
+scene|open floor, looking 100 46|100 46||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|box, looking 190 -46|190 -46||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;0 0 1=stone;0 0 0=short_grass|
+scene|open floor, looking 190 -46|190 -46||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|box, looking 130 20|130 20||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;0 0 1=stone;0 0 0=short_grass|
+scene|open floor, looking 130 20|130 20||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|box, looking 320 -20|320 -20||0 0 0 1 0.5 1 0.5|0 -1 0=grass_block;0 1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;0 0 1=stone;0 0 0=short_grass|
+scene|open floor, looking 320 -20|320 -20||0 -1 0 1 0.5 1 0.5|0 -1 0=stone|
+scene|on ice|180 30|item|0 -1 0 1 0.5 1 0.5|0 -2 0=stone;1 -1 0=stone;-1 -1 0=stone;0 -1 1=stone;0 -1 -1=stone;0 -1 0=ice|
+scene|in a room, again 1|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a room, again 2|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a room, again 3|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a room, again 4|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a room, again 5|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a room, again 6|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a room, again 7|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a room, again 8|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a room, again 9|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a room, again 10|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a room, again 11|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a room, again 12|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a room, again 13|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a room, again 14|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a room, again 15|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a room, again 16|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;0 0 -1=stone;-1 1 0=stone;0 1 -1=stone|
+scene|in a high room 1|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;-1 1 0=stone;1 1 0=stone;0 1 -1=stone|
+scene|in a high room 2|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;-1 1 0=stone;1 1 0=stone;0 1 -1=stone|
+scene|in a high room 3|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;-1 1 0=stone;1 1 0=stone;0 1 -1=stone|
+scene|in a high room 4|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;-1 1 0=stone;1 1 0=stone;0 1 -1=stone|
+scene|in a high room 5|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;-1 1 0=stone;1 1 0=stone;0 1 -1=stone|
+scene|in a high room 6|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;-1 1 0=stone;1 1 0=stone;0 1 -1=stone|
+scene|in a high room 7|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;-1 1 0=stone;1 1 0=stone;0 1 -1=stone|
+scene|in a high room 8|180 30||0 -1 0 1 0.5 1 0.5|0 -1 0=stone;-1 0 0=stone;1 0 0=stone;0 0 -1=stone;-1 1 0=stone;1 1 0=stone;0 1 -1=stone|
+scene|on the same, 2|180 30||0 0 0 1 0.5 1 0.5|0 -1 0=dirt;0 0 0=$own[$count=2]|
+scene|on the same, 3|180 30||0 0 0 1 0.5 1 0.5|0 -1 0=dirt;0 0 0=$own[$count=3]|
+scene|on the same, 4|180 30||0 0 0 1 0.5 1 0.5|0 -1 0=dirt;0 0 0=$own[$count=4]|
+scene|on the same, 3, sneaking|180 30|sneaking|0 0 0 1 0.5 1 0.5|0 -1 0=dirt;0 0 0=$own[$count=3]|
+scene|on the surface|180 30|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;1 -1 0=stone;-1 -1 0=stone;0 -1 1=stone;0 -1 -1=stone;0 -1 0=water|
+scene|on the surface under stone|180 30|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;1 -1 0=stone;-1 -1 0=stone;0 -1 1=stone;0 -1 -1=stone;0 -1 0=water;0 1 0=stone|
+scene|on the surface in short grass|180 30|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;1 -1 0=stone;-1 -1 0=stone;0 -1 1=stone;0 -1 -1=stone;0 -1 0=water;0 0 0=short_grass|
+scene|on the surface beside itself|180 30|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;1 -1 0=stone;-1 -1 0=water;0 -1 1=stone;0 -1 -1=stone;0 -1 0=water;-2 -1 0=stone;-1 -2 0=stone;-1 -1 1=stone;-1 -1 -1=stone;-1 0 0=$own|
+scene|on a wet slab|180 30|item|0 -1 0 1 0.5 1 0.5|0 -2 0=stone;1 -1 0=stone;-1 -1 0=stone;0 -1 1=stone;0 -1 -1=stone;0 -1 0=oak_slab[waterlogged=true]|
+scene|on lava|180 30|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;1 -1 0=stone;-1 -1 0=stone;0 -1 1=stone;0 -1 -1=stone;0 -1 0=lava|
+scene|on seagrass|180 30|item|0 -1 0 1 0.5 1 0.5|0 -2 0=dirt;1 -1 0=stone;-1 -1 0=stone;0 -1 1=stone;0 -1 -1=stone;0 -1 0=seagrass|
+scene|on stone|180 30|item|0 -1 0 1 0.5 1 0.5|0 -2 0=stone;1 -1 0=stone;-1 -1 0=stone;0 -1 1=stone;0 -1 -1=stone;0 -1 0=stone|
+scene|on flowing water|180 30|item|0 -2 0 1 0.5 1 0.5|0 -2 0=stone;1 -1 0=stone;-1 -1 0=water;0 -1 1=stone;0 -1 -1=stone;0 -1 0=water[level=1];-2 -1 0=stone;-1 -2 0=stone;-1 -1 1=stone;-1 -1 -1=stone|
+item|oak_leaves|oak_leaves|
+put|creative|5|0 0 0=oak_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4
+put|creative|5|0 0 0=oak_leaves[distance=7,persistent=true,waterlogged=true]|3
+put|creative|5|0 1 0=oak_leaves[distance=7,persistent=true,waterlogged=false]|5
+put|survival|4|0 0 0=oak_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4 6-17 20-27 30-31 33-42 44 46 48-50
+put|survival|4|0 0 0=oak_leaves[distance=7,persistent=true,waterlogged=true]|3 18-19 51
+put|survival|4|0 1 0=oak_leaves[distance=7,persistent=true,waterlogged=false]|5 45
+put|survival|4|0 0 1=oak_leaves[distance=7,persistent=true,waterlogged=false]|28
+put|survival|5||29 43 47
+put|survival|4|0 0 0=oak_leaves[distance=1,persistent=true,waterlogged=false]|32
+item|copper_grate|copper_grate|
+put|creative|5|0 0 0=copper_grate[waterlogged=false]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 1 0=copper_grate[waterlogged=false]|5
+put|survival|4|0 0 0=copper_grate[waterlogged=false]|0-2 4 6-17 22 24-27 30-40 42 44 46 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=copper_grate[waterlogged=false];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|20 23
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=copper_grate[waterlogged=false];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 1 0=copper_grate[waterlogged=false]|5 45
+put|survival|4|0 0 1=copper_grate[waterlogged=false]|28
+put|survival|5||29 43 47
+put|survival|4|0 0 0=copper_grate[waterlogged=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+item|brown_mushroom_block|brown_mushroom_block|
+put|creative|5|0 0 0=brown_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=brown_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 0 0=brown_mushroom_block[down=true,east=true,north=true,south=true,up=false,west=true];0 1 0=brown_mushroom_block[down=false,east=true,north=true,south=true,up=true,west=true]|5
+put|survival|4|0 0 0=brown_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true]|0-2 4 6-17 22 24-27 31-32 34-40 42 44 46 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=brown_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19-20 23 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=brown_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=brown_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 0 0=brown_mushroom_block[down=true,east=true,north=true,south=true,up=false,west=true];0 1 0=brown_mushroom_block[down=false,east=true,north=true,south=true,up=true,west=true]|5 30
+put|survival|4|0 0 0=brown_mushroom_block[down=true,east=true,north=true,south=false,up=true,west=true];0 0 1=brown_mushroom_block[down=true,east=true,north=false,south=true,up=true,west=true]|28
+put|survival|5||29 43 47
+put|survival|4|0 0 0=brown_mushroom_block[down=true,east=false,north=true,south=true,up=false,west=true];0 1 0=brown_mushroom_block[down=false,east=true,north=true,south=true,up=true,west=true];1 0 0=brown_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=false]|33
+put|survival|4|0 0 0=brown_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+put|survival|4|0 1 0=brown_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true]|45
+item|mushroom_stem|mushroom_stem|
+put|creative|5|0 0 0=mushroom_stem[down=true,east=true,north=true,south=true,up=true,west=true]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=mushroom_stem[down=true,east=true,north=true,south=true,up=true,west=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 0 0=mushroom_stem[down=true,east=true,north=true,south=true,up=false,west=true];0 1 0=mushroom_stem[down=false,east=true,north=true,south=true,up=true,west=true]|5
+put|survival|4|0 0 0=mushroom_stem[down=true,east=true,north=true,south=true,up=true,west=true]|0-2 4 6-17 22 24-27 31-32 34-40 42 44 46 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=mushroom_stem[down=true,east=true,north=true,south=true,up=true,west=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19-20 23 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=mushroom_stem[down=true,east=true,north=true,south=true,up=true,west=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=mushroom_stem[down=true,east=true,north=true,south=true,up=true,west=true];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 0 0=mushroom_stem[down=true,east=true,north=true,south=true,up=false,west=true];0 1 0=mushroom_stem[down=false,east=true,north=true,south=true,up=true,west=true]|5 30
+put|survival|4|0 0 0=mushroom_stem[down=true,east=true,north=true,south=false,up=true,west=true];0 0 1=mushroom_stem[down=true,east=true,north=false,south=true,up=true,west=true]|28
+put|survival|5||29 43 47
+put|survival|4|0 0 0=mushroom_stem[down=true,east=false,north=true,south=true,up=false,west=true];0 1 0=mushroom_stem[down=false,east=true,north=true,south=true,up=true,west=true];1 0 0=mushroom_stem[down=true,east=true,north=true,south=true,up=true,west=false]|33
+put|survival|4|0 0 0=mushroom_stem[down=true,east=true,north=true,south=true,up=true,west=true];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+put|survival|4|0 1 0=mushroom_stem[down=true,east=true,north=true,south=true,up=true,west=true]|45
+item|redstone_ore|redstone_ore|
+put|creative|5|0 0 0=redstone_ore[lit=false]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=redstone_ore[lit=false];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 0 0=redstone_ore[lit=true];0 1 0=redstone_ore[lit=false]|5
+put|survival|4|0 0 0=redstone_ore[lit=false]|0-2 4 6-17 22 24-27 31-40 42 44 46 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=redstone_ore[lit=false];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19-20 23 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=redstone_ore[lit=false];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=redstone_ore[lit=false];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 0 0=redstone_ore[lit=true];0 1 0=redstone_ore[lit=false]|5
+put|survival|4|0 0 0=redstone_ore[lit=true];0 0 1=redstone_ore[lit=false]|28
+put|survival|5||29 43 47
+put|survival|4|0 0 0=redstone_ore[lit=false];0 1 0=redstone_ore[lit=true]|30
+put|survival|4|0 0 0=redstone_ore[lit=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+put|survival|4|0 1 0=redstone_ore[lit=false]|45
+item|light|light|
+put|creative|5|0 0 0=light[level=15,waterlogged=false]|0-4
+put|creative|5||5
+put|survival|4|0 0 0=light[level=15,waterlogged=false]|0-4 6-27 31-42 44 48-51
+put|survival|5||5 28-30 43 46-47
+put|survival|4|0 1 0=light[level=15,waterlogged=false]|45
+item|barrier|barrier|
+put|creative|5|0 0 0=barrier[waterlogged=false]|0-2 4
+put|creative|5|0 0 0=barrier[waterlogged=true]|3
+put|creative|5|0 1 0=barrier[waterlogged=false]|5
+put|survival|4|0 0 0=barrier[waterlogged=false]|0-2 4 6-17 20-27 30-42 44 46 48-50
+put|survival|4|0 0 0=barrier[waterlogged=true]|3 18-19 51
+put|survival|4|0 1 0=barrier[waterlogged=false]|5 45
+put|survival|4|0 0 1=barrier[waterlogged=false]|28
+put|survival|5||29 43 47
+item|structure_void|structure_void|
+put|creative|5|0 0 0=structure_void|0-4
+put|creative|5|0 1 0=structure_void|5
+put|survival|4|0 0 0=structure_void|0-4 6-27 30-42 44 46 48-51
+put|survival|4|0 1 0=structure_void|5 45
+put|survival|4|0 0 1=structure_void|28
+put|survival|5||29 43 47
+item|spawner|spawner|
+put|creative|5|0 0 0=spawner|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=spawner;0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 1 0=spawner|5
+put|survival|4|0 0 0=spawner|0-2 4 6-17 22 24-27 30-40 42 44 46 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=spawner;0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19-20 23 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=spawner;0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=spawner;0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 1 0=spawner|5 45
+put|survival|4|0 0 1=spawner|28
+put|survival|5||29 43 47
+put|survival|4|0 0 0=spawner;1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+item|trial_spawner|trial_spawner|
+put|creative|5|0 0 0=trial_spawner[ominous=false,trial_spawner_state=inactive]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=trial_spawner[ominous=false,trial_spawner_state=inactive];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 1 0=trial_spawner[ominous=false,trial_spawner_state=inactive]|5
+put|survival|4|0 0 0=trial_spawner[ominous=false,trial_spawner_state=inactive]|0-2 4 6-17 22 24-27 30-40 42 44 46 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=trial_spawner[ominous=false,trial_spawner_state=inactive];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19-20 23 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=trial_spawner[ominous=false,trial_spawner_state=inactive];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=trial_spawner[ominous=false,trial_spawner_state=inactive];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 1 0=trial_spawner[ominous=false,trial_spawner_state=inactive]|5 45
+put|survival|4|0 0 1=trial_spawner[ominous=false,trial_spawner_state=inactive]|28
+put|survival|5||29 43 47
+put|survival|4|0 0 0=trial_spawner[ominous=false,trial_spawner_state=inactive];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+item|vault|vault|
+put|creative|5|0 0 0=vault[facing=south,ominous=false,vault_state=inactive]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=vault[facing=south,ominous=false,vault_state=inactive];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5||5
+put|survival|4|0 0 0=vault[facing=north,ominous=false,vault_state=inactive]|6 11 15 36
+put|survival|4|0 0 0=vault[facing=east,ominous=false,vault_state=inactive]|7 12 16 27 35
+put|survival|4|0 0 0=vault[facing=south,ominous=false,vault_state=inactive]|0-2 4 9-10 22 24-26 31-34 38-40 42 44 46 49-50
+put|survival|4|0 0 0=vault[facing=west,ominous=false,vault_state=inactive]|8 13-14 17 37 48
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=vault[facing=south,ominous=false,vault_state=inactive];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19-20 23 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=vault[facing=south,ominous=false,vault_state=inactive];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=vault[facing=south,ominous=false,vault_state=inactive];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|5||5 28-30 43 47
+put|survival|4|0 0 0=vault[facing=south,ominous=false,vault_state=inactive];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+put|survival|4|0 1 0=vault[facing=south,ominous=false,vault_state=inactive]|45
+item|heavy_core|heavy_core|
+put|creative|5|0 0 0=heavy_core[waterlogged=false]|0-2 4
+put|creative|5|0 0 0=heavy_core[waterlogged=true]|3
+put|creative|5|0 1 0=heavy_core[waterlogged=false]|5
+put|survival|4|0 0 0=heavy_core[waterlogged=false]|0-2 4 6-17 20-27 30-42 44 46 48-50
+put|survival|4|0 0 0=heavy_core[waterlogged=true]|3 18-19 51
+put|survival|4|0 1 0=heavy_core[waterlogged=false]|5 45
+put|survival|4|0 0 1=heavy_core[waterlogged=false]|28
+put|survival|5||29 43 47
+item|dragon_egg|dragon_egg|
+put|creative|5|0 0 0=dragon_egg|0-4
+put|survival|4|0 0 0=dragon_egg|0-4 6-27 31-32 34-42 44 46 48-51
+put|survival|4|0 1 0=dragon_egg|45
+put|survival|5||43 47
+item|respawn_anchor|respawn_anchor|
+put|creative|5|0 0 0=respawn_anchor[charges=0]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=respawn_anchor[charges=0];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 1 0=respawn_anchor[charges=0]|5
+put|survival|4|0 0 0=respawn_anchor[charges=0]|0-2 4 6-17 22 24-27 30-40 42 44 46 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=respawn_anchor[charges=0];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19-20 23 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=respawn_anchor[charges=0];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=respawn_anchor[charges=0];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 1 0=respawn_anchor[charges=0]|5 45
+put|survival|4|0 0 1=respawn_anchor[charges=0]|28
+put|survival|5||29 43 47
+put|survival|4|0 0 0=respawn_anchor[charges=0];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+item|cauldron|cauldron|
+put|creative|5|0 0 0=cauldron|0-4
+put|creative|5|0 1 0=cauldron|5
+put|survival|4|0 0 0=cauldron|0-4 6-27 30-42 44 46 48-51
+put|survival|4|0 1 0=cauldron|5 45
+put|survival|4|0 0 1=cauldron|28
+put|survival|5||29 43 47
+item|farmland|farmland|
+put|creative|5|0 0 0=farmland[moisture=0]|0 2-4
+put|creative|5|0 0 0=dirt|1
+put|creative|5|0 1 0=farmland[moisture=0]|5
+put|survival|4|0 0 0=farmland[moisture=0]|0 2-4 6-10 14-18 20-27 32 34-39 41-42 44 46 48 50-51
+put|survival|4|0 0 0=dirt|1 11-13 30-31 33 40 49
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=dirt;0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|19
+put|survival|4|0 1 0=farmland[moisture=0]|5 45
+put|survival|4|0 0 1=farmland[moisture=0]|28
+put|survival|5||29 43 47
+item|dirt_path|dirt_path|
+put|creative|5|0 0 0=dirt_path|0 2-4
+put|creative|5|0 0 0=dirt|1
+put|creative|5|0 1 0=dirt_path|5
+put|survival|4|0 0 0=dirt_path|0 2-4 6-10 14-18 20-27 32 34-39 41-42 44 46 48 50-51
+put|survival|4|0 0 0=dirt|1 11-13 30-31 33 40 49
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=dirt;0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|19
+put|survival|4|0 1 0=dirt_path|5 45
+put|survival|4|0 0 1=dirt_path|28
+put|survival|5||29 43 47
+item|cobweb|cobweb|
+put|creative|5|0 0 0=cobweb|0-4
+put|creative|5|0 1 0=cobweb|5
+put|survival|4|0 0 0=cobweb|0-4 6-27 30-42 44 46 48-51
+put|survival|4|0 1 0=cobweb|5 45
+put|survival|4|0 0 1=cobweb|28
+put|survival|5||29 43 47
+item|mangrove_roots|mangrove_roots|
+put|creative|5|0 0 0=mangrove_roots[waterlogged=false]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=mangrove_roots[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 1 0=mangrove_roots[waterlogged=false]|5
+put|survival|4|0 0 0=mangrove_roots[waterlogged=false]|0-2 4 6-17 22 24-27 30-40 42 44 46 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=mangrove_roots[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=mangrove_roots[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=mangrove_roots[waterlogged=false];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|20 23
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=mangrove_roots[waterlogged=false];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 1 0=mangrove_roots[waterlogged=false]|5 45
+put|survival|4|0 0 1=mangrove_roots[waterlogged=false]|28
+put|survival|5||29 43 47
+put|survival|4|0 0 0=mangrove_roots[waterlogged=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+item|suspicious_sand|suspicious_sand|
+put|creative|5|0 0 0=suspicious_sand[dusted=0]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=suspicious_sand[dusted=0];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|survival|4|0 0 0=suspicious_sand[dusted=0]|0-2 4 6-17 22 24-27 31-32 34-40 42 44 46 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=suspicious_sand[dusted=0];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19-20 23 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=suspicious_sand[dusted=0];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=suspicious_sand[dusted=0];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 0 0=suspicious_sand[dusted=0];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+put|survival|4|0 1 0=suspicious_sand[dusted=0]|45
+put|survival|5||43 47
+item|spruce_leaves|spruce_leaves|
+put|creative|5|0 0 0=spruce_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4
+put|creative|5|0 0 0=spruce_leaves[distance=7,persistent=true,waterlogged=true]|3
+put|creative|5|0 1 0=spruce_leaves[distance=7,persistent=true,waterlogged=false]|5
+put|survival|4|0 0 0=spruce_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4 14-17 20-27 30-31 33 40-42 44 48-50
+put|survival|4|0 0 0=spruce_leaves[distance=7,persistent=true,waterlogged=true]|3 18-19 51
+put|survival|4|0 1 0=spruce_leaves[distance=7,persistent=true,waterlogged=false]|5 45
+put|survival|4|0 0 1=spruce_leaves[distance=7,persistent=true,waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=spruce_leaves[distance=1,persistent=true,waterlogged=false]|32
+item|birch_leaves|birch_leaves|
+put|creative|5|0 0 0=birch_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4
+put|creative|5|0 0 0=birch_leaves[distance=7,persistent=true,waterlogged=true]|3
+put|creative|5|0 1 0=birch_leaves[distance=7,persistent=true,waterlogged=false]|5
+put|survival|4|0 0 0=birch_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4 14-17 20-27 30-31 33 40-42 44 48-50
+put|survival|4|0 0 0=birch_leaves[distance=7,persistent=true,waterlogged=true]|3 18-19 51
+put|survival|4|0 1 0=birch_leaves[distance=7,persistent=true,waterlogged=false]|5 45
+put|survival|4|0 0 1=birch_leaves[distance=7,persistent=true,waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=birch_leaves[distance=1,persistent=true,waterlogged=false]|32
+item|jungle_leaves|jungle_leaves|
+put|creative|5|0 0 0=jungle_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4
+put|creative|5|0 0 0=jungle_leaves[distance=7,persistent=true,waterlogged=true]|3
+put|creative|5|0 1 0=jungle_leaves[distance=7,persistent=true,waterlogged=false]|5
+put|survival|4|0 0 0=jungle_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4 14-17 20-27 30-31 33 40-42 44 48-50
+put|survival|4|0 0 0=jungle_leaves[distance=7,persistent=true,waterlogged=true]|3 18-19 51
+put|survival|4|0 1 0=jungle_leaves[distance=7,persistent=true,waterlogged=false]|5 45
+put|survival|4|0 0 1=jungle_leaves[distance=7,persistent=true,waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=jungle_leaves[distance=1,persistent=true,waterlogged=false]|32
+item|acacia_leaves|acacia_leaves|
+put|creative|5|0 0 0=acacia_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4
+put|creative|5|0 0 0=acacia_leaves[distance=7,persistent=true,waterlogged=true]|3
+put|creative|5|0 1 0=acacia_leaves[distance=7,persistent=true,waterlogged=false]|5
+put|survival|4|0 0 0=acacia_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4 14-17 20-27 30-31 33 40-42 44 48-50
+put|survival|4|0 0 0=acacia_leaves[distance=7,persistent=true,waterlogged=true]|3 18-19 51
+put|survival|4|0 1 0=acacia_leaves[distance=7,persistent=true,waterlogged=false]|5 45
+put|survival|4|0 0 1=acacia_leaves[distance=7,persistent=true,waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=acacia_leaves[distance=1,persistent=true,waterlogged=false]|32
+item|cherry_leaves|cherry_leaves|
+put|creative|5|0 0 0=cherry_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4
+put|creative|5|0 0 0=cherry_leaves[distance=7,persistent=true,waterlogged=true]|3
+put|creative|5|0 1 0=cherry_leaves[distance=7,persistent=true,waterlogged=false]|5
+put|survival|4|0 0 0=cherry_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4 14-17 20-27 30-31 33 40-42 44 48-50
+put|survival|4|0 0 0=cherry_leaves[distance=7,persistent=true,waterlogged=true]|3 18-19 51
+put|survival|4|0 1 0=cherry_leaves[distance=7,persistent=true,waterlogged=false]|5 45
+put|survival|4|0 0 1=cherry_leaves[distance=7,persistent=true,waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=cherry_leaves[distance=1,persistent=true,waterlogged=false]|32
+item|dark_oak_leaves|dark_oak_leaves|
+put|creative|5|0 0 0=dark_oak_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4
+put|creative|5|0 0 0=dark_oak_leaves[distance=7,persistent=true,waterlogged=true]|3
+put|creative|5|0 1 0=dark_oak_leaves[distance=7,persistent=true,waterlogged=false]|5
+put|survival|4|0 0 0=dark_oak_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4 14-17 20-27 30-31 33 40-42 44 48-50
+put|survival|4|0 0 0=dark_oak_leaves[distance=7,persistent=true,waterlogged=true]|3 18-19 51
+put|survival|4|0 1 0=dark_oak_leaves[distance=7,persistent=true,waterlogged=false]|5 45
+put|survival|4|0 0 1=dark_oak_leaves[distance=7,persistent=true,waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=dark_oak_leaves[distance=1,persistent=true,waterlogged=false]|32
+item|pale_oak_leaves|pale_oak_leaves|
+put|creative|5|0 0 0=pale_oak_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4
+put|creative|5|0 0 0=pale_oak_leaves[distance=7,persistent=true,waterlogged=true]|3
+put|creative|5|0 1 0=pale_oak_leaves[distance=7,persistent=true,waterlogged=false]|5
+put|survival|4|0 0 0=pale_oak_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4 14-17 20-27 30-31 33 40-42 44 48-50
+put|survival|4|0 0 0=pale_oak_leaves[distance=7,persistent=true,waterlogged=true]|3 18-19 51
+put|survival|4|0 1 0=pale_oak_leaves[distance=7,persistent=true,waterlogged=false]|5 45
+put|survival|4|0 0 1=pale_oak_leaves[distance=7,persistent=true,waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=pale_oak_leaves[distance=1,persistent=true,waterlogged=false]|32
+item|mangrove_leaves|mangrove_leaves|
+put|creative|5|0 0 0=mangrove_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4
+put|creative|5|0 0 0=mangrove_leaves[distance=7,persistent=true,waterlogged=true]|3
+put|creative|5|0 1 0=mangrove_leaves[distance=7,persistent=true,waterlogged=false]|5
+put|survival|4|0 0 0=mangrove_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4 14-17 20-27 30-31 33 40-42 44 48-50
+put|survival|4|0 0 0=mangrove_leaves[distance=7,persistent=true,waterlogged=true]|3 18-19 51
+put|survival|4|0 1 0=mangrove_leaves[distance=7,persistent=true,waterlogged=false]|5 45
+put|survival|4|0 0 1=mangrove_leaves[distance=7,persistent=true,waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=mangrove_leaves[distance=1,persistent=true,waterlogged=false]|32
+item|azalea_leaves|azalea_leaves|
+put|creative|5|0 0 0=azalea_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4
+put|creative|5|0 0 0=azalea_leaves[distance=7,persistent=true,waterlogged=true]|3
+put|creative|5|0 1 0=azalea_leaves[distance=7,persistent=true,waterlogged=false]|5
+put|survival|4|0 0 0=azalea_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4 14-17 20-27 30-31 33 40-42 44 48-50
+put|survival|4|0 0 0=azalea_leaves[distance=7,persistent=true,waterlogged=true]|3 18-19 51
+put|survival|4|0 1 0=azalea_leaves[distance=7,persistent=true,waterlogged=false]|5 45
+put|survival|4|0 0 1=azalea_leaves[distance=7,persistent=true,waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=azalea_leaves[distance=1,persistent=true,waterlogged=false]|32
+item|flowering_azalea_leaves|flowering_azalea_leaves|
+put|creative|5|0 0 0=flowering_azalea_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4
+put|creative|5|0 0 0=flowering_azalea_leaves[distance=7,persistent=true,waterlogged=true]|3
+put|creative|5|0 1 0=flowering_azalea_leaves[distance=7,persistent=true,waterlogged=false]|5
+put|survival|4|0 0 0=flowering_azalea_leaves[distance=7,persistent=true,waterlogged=false]|0-2 4 14-17 20-27 30-31 33 40-42 44 48-50
+put|survival|4|0 0 0=flowering_azalea_leaves[distance=7,persistent=true,waterlogged=true]|3 18-19 51
+put|survival|4|0 1 0=flowering_azalea_leaves[distance=7,persistent=true,waterlogged=false]|5 45
+put|survival|4|0 0 1=flowering_azalea_leaves[distance=7,persistent=true,waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=flowering_azalea_leaves[distance=1,persistent=true,waterlogged=false]|32
+item|brain_coral|brain_coral[waterlogged=false]|
+put|creative|5|0 0 0=brain_coral[waterlogged=false]|0 4
+put|creative|5|0 0 0=brain_coral[waterlogged=true]|3
+put|creative|5||1-2 5
+put|survival|4|0 0 0=brain_coral[waterlogged=false]|0 4 17 21-27 31-32 40 42 44 49-50
+put|survival|5||1-2 5 14-16 28-30 41 43 45 48
+put|survival|4|0 0 0=brain_coral[waterlogged=true]|3 18-20 51
+put|survival|4|0 0 0=brain_coral[waterlogged=false];0 1 0=air|33
+item|bubble_coral|bubble_coral[waterlogged=false]|
+put|creative|5|0 0 0=bubble_coral[waterlogged=false]|0 4
+put|creative|5|0 0 0=bubble_coral[waterlogged=true]|3
+put|creative|5||1-2 5
+put|survival|4|0 0 0=bubble_coral[waterlogged=false]|0 4 17 21-27 31-32 40 42 44 49-50
+put|survival|5||1-2 5 14-16 28-30 41 43 45 48
+put|survival|4|0 0 0=bubble_coral[waterlogged=true]|3 18-20 51
+put|survival|4|0 0 0=bubble_coral[waterlogged=false];0 1 0=air|33
+item|fire_coral|fire_coral[waterlogged=false]|
+put|creative|5|0 0 0=fire_coral[waterlogged=false]|0 4
+put|creative|5|0 0 0=fire_coral[waterlogged=true]|3
+put|creative|5||1-2 5
+put|survival|4|0 0 0=fire_coral[waterlogged=false]|0 4 17 21-27 31-32 40 42 44 49-50
+put|survival|5||1-2 5 14-16 28-30 41 43 45 48
+put|survival|4|0 0 0=fire_coral[waterlogged=true]|3 18-20 51
+put|survival|4|0 0 0=fire_coral[waterlogged=false];0 1 0=air|33
+item|horn_coral|horn_coral[waterlogged=false]|
+put|creative|5|0 0 0=horn_coral[waterlogged=false]|0 4
+put|creative|5|0 0 0=horn_coral[waterlogged=true]|3
+put|creative|5||1-2 5
+put|survival|4|0 0 0=horn_coral[waterlogged=false]|0 4 17 21-27 31-32 40 42 44 49-50
+put|survival|5||1-2 5 14-16 28-30 41 43 45 48
+put|survival|4|0 0 0=horn_coral[waterlogged=true]|3 18-20 51
+put|survival|4|0 0 0=horn_coral[waterlogged=false];0 1 0=air|33
+item|dead_tube_coral|dead_tube_coral[waterlogged=false]|
+put|creative|5|0 0 0=dead_tube_coral[waterlogged=false]|0 4
+put|creative|5|0 0 0=dead_tube_coral[waterlogged=true]|3
+put|creative|5||1-2 5
+put|survival|4|0 0 0=dead_tube_coral[waterlogged=false]|0 4 17 21-27 31-32 40 42 44 49-50
+put|survival|5||1-2 5 14-16 28-30 41 43 45 48
+put|survival|4|0 0 0=dead_tube_coral[waterlogged=true]|3 18-20 51
+put|survival|4|0 0 0=dead_tube_coral[waterlogged=false];0 1 0=air|33
+item|dead_brain_coral|dead_brain_coral[waterlogged=false]|
+put|creative|5|0 0 0=dead_brain_coral[waterlogged=false]|0 4
+put|creative|5|0 0 0=dead_brain_coral[waterlogged=true]|3
+put|creative|5||1-2 5
+put|survival|4|0 0 0=dead_brain_coral[waterlogged=false]|0 4 17 21-27 31-32 40 42 44 49-50
+put|survival|5||1-2 5 14-16 28-30 41 43 45 48
+put|survival|4|0 0 0=dead_brain_coral[waterlogged=true]|3 18-20 51
+put|survival|4|0 0 0=dead_brain_coral[waterlogged=false];0 1 0=air|33
+item|dead_bubble_coral|dead_bubble_coral[waterlogged=false]|
+put|creative|5|0 0 0=dead_bubble_coral[waterlogged=false]|0 4
+put|creative|5|0 0 0=dead_bubble_coral[waterlogged=true]|3
+put|creative|5||1-2 5
+put|survival|4|0 0 0=dead_bubble_coral[waterlogged=false]|0 4 17 21-27 31-32 40 42 44 49-50
+put|survival|5||1-2 5 14-16 28-30 41 43 45 48
+put|survival|4|0 0 0=dead_bubble_coral[waterlogged=true]|3 18-20 51
+put|survival|4|0 0 0=dead_bubble_coral[waterlogged=false];0 1 0=air|33
+item|dead_fire_coral|dead_fire_coral[waterlogged=false]|
+put|creative|5|0 0 0=dead_fire_coral[waterlogged=false]|0 4
+put|creative|5|0 0 0=dead_fire_coral[waterlogged=true]|3
+put|creative|5||1-2 5
+put|survival|4|0 0 0=dead_fire_coral[waterlogged=false]|0 4 17 21-27 31-32 40 42 44 49-50
+put|survival|5||1-2 5 14-16 28-30 41 43 45 48
+put|survival|4|0 0 0=dead_fire_coral[waterlogged=true]|3 18-20 51
+put|survival|4|0 0 0=dead_fire_coral[waterlogged=false];0 1 0=air|33
+item|dead_horn_coral|dead_horn_coral[waterlogged=false]|
+put|creative|5|0 0 0=dead_horn_coral[waterlogged=false]|0 4
+put|creative|5|0 0 0=dead_horn_coral[waterlogged=true]|3
+put|creative|5||1-2 5
+put|survival|4|0 0 0=dead_horn_coral[waterlogged=false]|0 4 17 21-27 31-32 40 42 44 49-50
+put|survival|5||1-2 5 14-16 28-30 41 43 45 48
+put|survival|4|0 0 0=dead_horn_coral[waterlogged=true]|3 18-20 51
+put|survival|4|0 0 0=dead_horn_coral[waterlogged=false];0 1 0=air|33
+item|brain_coral_fan|brain_coral_fan[waterlogged=false]|
+put|creative|5|0 0 0=brain_coral_fan[waterlogged=false]|0 4
+put|creative|5|0 0 0=brain_coral_fan[waterlogged=true]|3
+put|creative|5|0 0 0=brain_coral_wall_fan[facing=south,waterlogged=false]|2
+put|creative|5||1 5
+put|survival|4|0 0 0=brain_coral_fan[waterlogged=false]|0 4 21-24 26 31-32 42 44
+put|survival|5||1 5 28-30 43 45 48
+put|survival|4|0 0 0=brain_coral_wall_fan[facing=south,waterlogged=false]|2 25 41 49-50
+put|survival|4|0 0 0=brain_coral_wall_fan[facing=west,waterlogged=false]|14 17 40
+put|survival|4|0 0 0=brain_coral_wall_fan[facing=north,waterlogged=false]|15
+put|survival|4|0 0 0=brain_coral_wall_fan[facing=east,waterlogged=false]|16 27
+put|survival|4|0 0 0=brain_coral_fan[waterlogged=true]|3 19-20 51
+put|survival|4|0 0 0=brain_coral_wall_fan[facing=south,waterlogged=true]|18
+put|survival|4|0 0 0=brain_coral_fan[waterlogged=false];0 1 0=air|33
+item|bubble_coral_fan|bubble_coral_fan[waterlogged=false]|
+put|creative|5|0 0 0=bubble_coral_fan[waterlogged=false]|0 4
+put|creative|5|0 0 0=bubble_coral_fan[waterlogged=true]|3
+put|creative|5|0 0 0=bubble_coral_wall_fan[facing=south,waterlogged=false]|2
+put|creative|5||1 5
+put|survival|4|0 0 0=bubble_coral_fan[waterlogged=false]|0 4 21-24 26 31-32 42 44
+put|survival|5||1 5 28-30 43 45 48
+put|survival|4|0 0 0=bubble_coral_wall_fan[facing=south,waterlogged=false]|2 25 41 49-50
+put|survival|4|0 0 0=bubble_coral_wall_fan[facing=west,waterlogged=false]|14 17 40
+put|survival|4|0 0 0=bubble_coral_wall_fan[facing=north,waterlogged=false]|15
+put|survival|4|0 0 0=bubble_coral_wall_fan[facing=east,waterlogged=false]|16 27
+put|survival|4|0 0 0=bubble_coral_fan[waterlogged=true]|3 19-20 51
+put|survival|4|0 0 0=bubble_coral_wall_fan[facing=south,waterlogged=true]|18
+put|survival|4|0 0 0=bubble_coral_fan[waterlogged=false];0 1 0=air|33
+item|fire_coral_fan|fire_coral_fan[waterlogged=false]|
+put|creative|5|0 0 0=fire_coral_fan[waterlogged=false]|0 4
+put|creative|5|0 0 0=fire_coral_fan[waterlogged=true]|3
+put|creative|5|0 0 0=fire_coral_wall_fan[facing=south,waterlogged=false]|2
+put|creative|5||1 5
+put|survival|4|0 0 0=fire_coral_fan[waterlogged=false]|0 4 21-24 26 31-32 42 44
+put|survival|5||1 5 28-30 43 45 48
+put|survival|4|0 0 0=fire_coral_wall_fan[facing=south,waterlogged=false]|2 25 41 49-50
+put|survival|4|0 0 0=fire_coral_wall_fan[facing=west,waterlogged=false]|14 17 40
+put|survival|4|0 0 0=fire_coral_wall_fan[facing=north,waterlogged=false]|15
+put|survival|4|0 0 0=fire_coral_wall_fan[facing=east,waterlogged=false]|16 27
+put|survival|4|0 0 0=fire_coral_fan[waterlogged=true]|3 19-20 51
+put|survival|4|0 0 0=fire_coral_wall_fan[facing=south,waterlogged=true]|18
+put|survival|4|0 0 0=fire_coral_fan[waterlogged=false];0 1 0=air|33
+item|horn_coral_fan|horn_coral_fan[waterlogged=false]|
+put|creative|5|0 0 0=horn_coral_fan[waterlogged=false]|0 4
+put|creative|5|0 0 0=horn_coral_fan[waterlogged=true]|3
+put|creative|5|0 0 0=horn_coral_wall_fan[facing=south,waterlogged=false]|2
+put|creative|5||1 5
+put|survival|4|0 0 0=horn_coral_fan[waterlogged=false]|0 4 21-24 26 31-32 42 44
+put|survival|5||1 5 28-30 43 45 48
+put|survival|4|0 0 0=horn_coral_wall_fan[facing=south,waterlogged=false]|2 25 41 49-50
+put|survival|4|0 0 0=horn_coral_wall_fan[facing=west,waterlogged=false]|14 17 40
+put|survival|4|0 0 0=horn_coral_wall_fan[facing=north,waterlogged=false]|15
+put|survival|4|0 0 0=horn_coral_wall_fan[facing=east,waterlogged=false]|16 27
+put|survival|4|0 0 0=horn_coral_fan[waterlogged=true]|3 19-20 51
+put|survival|4|0 0 0=horn_coral_wall_fan[facing=south,waterlogged=true]|18
+put|survival|4|0 0 0=horn_coral_fan[waterlogged=false];0 1 0=air|33
+item|dead_brain_coral_fan|dead_brain_coral_fan[waterlogged=false]|
+put|creative|5|0 0 0=dead_brain_coral_fan[waterlogged=false]|0 4
+put|creative|5|0 0 0=dead_brain_coral_fan[waterlogged=true]|3
+put|creative|5|0 0 0=dead_brain_coral_wall_fan[facing=south,waterlogged=false]|2
+put|creative|5||1 5
+put|survival|4|0 0 0=dead_brain_coral_fan[waterlogged=false]|0 4 21-24 26 31-32 42 44
+put|survival|5||1 5 28-30 43 45 48
+put|survival|4|0 0 0=dead_brain_coral_wall_fan[facing=south,waterlogged=false]|2 25 41 49-50
+put|survival|4|0 0 0=dead_brain_coral_wall_fan[facing=west,waterlogged=false]|14 17 40
+put|survival|4|0 0 0=dead_brain_coral_wall_fan[facing=north,waterlogged=false]|15
+put|survival|4|0 0 0=dead_brain_coral_wall_fan[facing=east,waterlogged=false]|16 27
+put|survival|4|0 0 0=dead_brain_coral_fan[waterlogged=true]|3 19-20 51
+put|survival|4|0 0 0=dead_brain_coral_wall_fan[facing=south,waterlogged=true]|18
+put|survival|4|0 0 0=dead_brain_coral_fan[waterlogged=false];0 1 0=air|33
+item|dead_bubble_coral_fan|dead_bubble_coral_fan[waterlogged=false]|
+put|creative|5|0 0 0=dead_bubble_coral_fan[waterlogged=false]|0 4
+put|creative|5|0 0 0=dead_bubble_coral_fan[waterlogged=true]|3
+put|creative|5|0 0 0=dead_bubble_coral_wall_fan[facing=south,waterlogged=false]|2
+put|creative|5||1 5
+put|survival|4|0 0 0=dead_bubble_coral_fan[waterlogged=false]|0 4 21-24 26 31-32 42 44
+put|survival|5||1 5 28-30 43 45 48
+put|survival|4|0 0 0=dead_bubble_coral_wall_fan[facing=south,waterlogged=false]|2 25 41 49-50
+put|survival|4|0 0 0=dead_bubble_coral_wall_fan[facing=west,waterlogged=false]|14 17 40
+put|survival|4|0 0 0=dead_bubble_coral_wall_fan[facing=north,waterlogged=false]|15
+put|survival|4|0 0 0=dead_bubble_coral_wall_fan[facing=east,waterlogged=false]|16 27
+put|survival|4|0 0 0=dead_bubble_coral_fan[waterlogged=true]|3 19-20 51
+put|survival|4|0 0 0=dead_bubble_coral_wall_fan[facing=south,waterlogged=true]|18
+put|survival|4|0 0 0=dead_bubble_coral_fan[waterlogged=false];0 1 0=air|33
+item|dead_fire_coral_fan|dead_fire_coral_fan[waterlogged=false]|
+put|creative|5|0 0 0=dead_fire_coral_fan[waterlogged=false]|0 4
+put|creative|5|0 0 0=dead_fire_coral_fan[waterlogged=true]|3
+put|creative|5|0 0 0=dead_fire_coral_wall_fan[facing=south,waterlogged=false]|2
+put|creative|5||1 5
+put|survival|4|0 0 0=dead_fire_coral_fan[waterlogged=false]|0 4 21-24 26 31-32 42 44
+put|survival|5||1 5 28-30 43 45 48
+put|survival|4|0 0 0=dead_fire_coral_wall_fan[facing=south,waterlogged=false]|2 25 41 49-50
+put|survival|4|0 0 0=dead_fire_coral_wall_fan[facing=west,waterlogged=false]|14 17 40
+put|survival|4|0 0 0=dead_fire_coral_wall_fan[facing=north,waterlogged=false]|15
+put|survival|4|0 0 0=dead_fire_coral_wall_fan[facing=east,waterlogged=false]|16 27
+put|survival|4|0 0 0=dead_fire_coral_fan[waterlogged=true]|3 19-20 51
+put|survival|4|0 0 0=dead_fire_coral_wall_fan[facing=south,waterlogged=true]|18
+put|survival|4|0 0 0=dead_fire_coral_fan[waterlogged=false];0 1 0=air|33
+item|dead_horn_coral_fan|dead_horn_coral_fan[waterlogged=false]|
+put|creative|5|0 0 0=dead_horn_coral_fan[waterlogged=false]|0 4
+put|creative|5|0 0 0=dead_horn_coral_fan[waterlogged=true]|3
+put|creative|5|0 0 0=dead_horn_coral_wall_fan[facing=south,waterlogged=false]|2
+put|creative|5||1 5
+put|survival|4|0 0 0=dead_horn_coral_fan[waterlogged=false]|0 4 21-24 26 31-32 42 44
+put|survival|5||1 5 28-30 43 45 48
+put|survival|4|0 0 0=dead_horn_coral_wall_fan[facing=south,waterlogged=false]|2 25 41 49-50
+put|survival|4|0 0 0=dead_horn_coral_wall_fan[facing=west,waterlogged=false]|14 17 40
+put|survival|4|0 0 0=dead_horn_coral_wall_fan[facing=north,waterlogged=false]|15
+put|survival|4|0 0 0=dead_horn_coral_wall_fan[facing=east,waterlogged=false]|16 27
+put|survival|4|0 0 0=dead_horn_coral_fan[waterlogged=true]|3 19-20 51
+put|survival|4|0 0 0=dead_horn_coral_wall_fan[facing=south,waterlogged=true]|18
+put|survival|4|0 0 0=dead_horn_coral_fan[waterlogged=false];0 1 0=air|33
+item|exposed_copper_grate|exposed_copper_grate|
+put|creative|5|0 0 0=exposed_copper_grate[waterlogged=false]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=exposed_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 1 0=exposed_copper_grate[waterlogged=false]|5
+put|survival|4|0 0 0=exposed_copper_grate[waterlogged=false]|0-2 4 14-17 22 24-27 30-33 40 42 44 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=exposed_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=exposed_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=exposed_copper_grate[waterlogged=false];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|20 23
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=exposed_copper_grate[waterlogged=false];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 1 0=exposed_copper_grate[waterlogged=false]|5 45
+put|survival|4|0 0 1=exposed_copper_grate[waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=exposed_copper_grate[waterlogged=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+item|weathered_copper_grate|weathered_copper_grate|
+put|creative|5|0 0 0=weathered_copper_grate[waterlogged=false]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=weathered_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 1 0=weathered_copper_grate[waterlogged=false]|5
+put|survival|4|0 0 0=weathered_copper_grate[waterlogged=false]|0-2 4 14-17 22 24-27 30-33 40 42 44 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=weathered_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=weathered_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=weathered_copper_grate[waterlogged=false];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|20 23
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=weathered_copper_grate[waterlogged=false];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 1 0=weathered_copper_grate[waterlogged=false]|5 45
+put|survival|4|0 0 1=weathered_copper_grate[waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=weathered_copper_grate[waterlogged=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+item|oxidized_copper_grate|oxidized_copper_grate|
+put|creative|5|0 0 0=oxidized_copper_grate[waterlogged=false]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=oxidized_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 1 0=oxidized_copper_grate[waterlogged=false]|5
+put|survival|4|0 0 0=oxidized_copper_grate[waterlogged=false]|0-2 4 14-17 22 24-27 30-33 40 42 44 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=oxidized_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=oxidized_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=oxidized_copper_grate[waterlogged=false];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|20 23
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=oxidized_copper_grate[waterlogged=false];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 1 0=oxidized_copper_grate[waterlogged=false]|5 45
+put|survival|4|0 0 1=oxidized_copper_grate[waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=oxidized_copper_grate[waterlogged=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+item|waxed_copper_grate|waxed_copper_grate|
+put|creative|5|0 0 0=waxed_copper_grate[waterlogged=false]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 1 0=waxed_copper_grate[waterlogged=false]|5
+put|survival|4|0 0 0=waxed_copper_grate[waterlogged=false]|0-2 4 14-17 22 24-27 30-33 40 42 44 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=waxed_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_copper_grate[waterlogged=false];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|20 23
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_copper_grate[waterlogged=false];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 1 0=waxed_copper_grate[waterlogged=false]|5 45
+put|survival|4|0 0 1=waxed_copper_grate[waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=waxed_copper_grate[waterlogged=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+item|waxed_exposed_copper_grate|waxed_exposed_copper_grate|
+put|creative|5|0 0 0=waxed_exposed_copper_grate[waterlogged=false]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_exposed_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 1 0=waxed_exposed_copper_grate[waterlogged=false]|5
+put|survival|4|0 0 0=waxed_exposed_copper_grate[waterlogged=false]|0-2 4 14-17 22 24-27 30-33 40 42 44 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_exposed_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=waxed_exposed_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_exposed_copper_grate[waterlogged=false];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|20 23
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_exposed_copper_grate[waterlogged=false];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 1 0=waxed_exposed_copper_grate[waterlogged=false]|5 45
+put|survival|4|0 0 1=waxed_exposed_copper_grate[waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=waxed_exposed_copper_grate[waterlogged=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+item|waxed_weathered_copper_grate|waxed_weathered_copper_grate|
+put|creative|5|0 0 0=waxed_weathered_copper_grate[waterlogged=false]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_weathered_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 1 0=waxed_weathered_copper_grate[waterlogged=false]|5
+put|survival|4|0 0 0=waxed_weathered_copper_grate[waterlogged=false]|0-2 4 14-17 22 24-27 30-33 40 42 44 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_weathered_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=waxed_weathered_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_weathered_copper_grate[waterlogged=false];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|20 23
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_weathered_copper_grate[waterlogged=false];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 1 0=waxed_weathered_copper_grate[waterlogged=false]|5 45
+put|survival|4|0 0 1=waxed_weathered_copper_grate[waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=waxed_weathered_copper_grate[waterlogged=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+item|waxed_oxidized_copper_grate|waxed_oxidized_copper_grate|
+put|creative|5|0 0 0=waxed_oxidized_copper_grate[waterlogged=false]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_oxidized_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 1 0=waxed_oxidized_copper_grate[waterlogged=false]|5
+put|survival|4|0 0 0=waxed_oxidized_copper_grate[waterlogged=false]|0-2 4 14-17 22 24-27 30-33 40 42 44 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_oxidized_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=waxed_oxidized_copper_grate[waterlogged=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_oxidized_copper_grate[waterlogged=false];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|20 23
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=waxed_oxidized_copper_grate[waterlogged=false];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 1 0=waxed_oxidized_copper_grate[waterlogged=false]|5 45
+put|survival|4|0 0 1=waxed_oxidized_copper_grate[waterlogged=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=waxed_oxidized_copper_grate[waterlogged=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+item|small_amethyst_bud|small_amethyst_bud|
+put|creative|5|0 0 0=small_amethyst_bud[facing=up,waterlogged=false]|0 4
+put|creative|5|0 0 0=small_amethyst_bud[facing=up,waterlogged=true]|3
+put|creative|5|0 0 0=small_amethyst_bud[facing=south,waterlogged=false]|2
+put|creative|5|0 0 0=small_amethyst_bud[facing=down,waterlogged=false]|1
+put|creative|5||5
+put|survival|4|0 0 0=small_amethyst_bud[facing=up,waterlogged=false]|0 4 20-26 31-32 42 44 50
+put|survival|4|0 0 0=small_amethyst_bud[facing=down,waterlogged=false]|1 49
+put|survival|4|0 0 0=small_amethyst_bud[facing=south,waterlogged=false]|2
+put|survival|4|0 0 0=small_amethyst_bud[facing=west,waterlogged=false]|14 17 40
+put|survival|4|0 0 0=small_amethyst_bud[facing=north,waterlogged=false]|15
+put|survival|4|0 0 0=small_amethyst_bud[facing=east,waterlogged=false]|16
+put|survival|4|0 0 0=small_amethyst_bud[facing=up,waterlogged=true]|3 51
+put|survival|4|0 0 0=small_amethyst_bud[facing=south,waterlogged=true]|18
+put|survival|4|0 0 0=small_amethyst_bud[facing=down,waterlogged=true]|19
+put|survival|5||5 27-30 41 43 45 48
+put|survival|4|0 0 0=small_amethyst_bud[facing=up,waterlogged=false];0 1 0=air|33
+item|medium_amethyst_bud|medium_amethyst_bud|
+put|creative|5|0 0 0=medium_amethyst_bud[facing=up,waterlogged=false]|0 4
+put|creative|5|0 0 0=medium_amethyst_bud[facing=up,waterlogged=true]|3
+put|creative|5|0 0 0=medium_amethyst_bud[facing=south,waterlogged=false]|2
+put|creative|5|0 0 0=medium_amethyst_bud[facing=down,waterlogged=false]|1
+put|creative|5||5
+put|survival|4|0 0 0=medium_amethyst_bud[facing=up,waterlogged=false]|0 4 20-26 31-32 42 44 50
+put|survival|4|0 0 0=medium_amethyst_bud[facing=down,waterlogged=false]|1 49
+put|survival|4|0 0 0=medium_amethyst_bud[facing=south,waterlogged=false]|2
+put|survival|4|0 0 0=medium_amethyst_bud[facing=west,waterlogged=false]|14 17 40
+put|survival|4|0 0 0=medium_amethyst_bud[facing=north,waterlogged=false]|15
+put|survival|4|0 0 0=medium_amethyst_bud[facing=east,waterlogged=false]|16
+put|survival|4|0 0 0=medium_amethyst_bud[facing=up,waterlogged=true]|3 51
+put|survival|4|0 0 0=medium_amethyst_bud[facing=south,waterlogged=true]|18
+put|survival|4|0 0 0=medium_amethyst_bud[facing=down,waterlogged=true]|19
+put|survival|5||5 27-30 41 43 45 48
+put|survival|4|0 0 0=medium_amethyst_bud[facing=up,waterlogged=false];0 1 0=air|33
+item|large_amethyst_bud|large_amethyst_bud|
+put|creative|5|0 0 0=large_amethyst_bud[facing=up,waterlogged=false]|0 4
+put|creative|5|0 0 0=large_amethyst_bud[facing=up,waterlogged=true]|3
+put|creative|5|0 0 0=large_amethyst_bud[facing=south,waterlogged=false]|2
+put|creative|5|0 0 0=large_amethyst_bud[facing=down,waterlogged=false]|1
+put|creative|5||5
+put|survival|4|0 0 0=large_amethyst_bud[facing=up,waterlogged=false]|0 4 20-26 31-32 42 44 50
+put|survival|4|0 0 0=large_amethyst_bud[facing=down,waterlogged=false]|1 49
+put|survival|4|0 0 0=large_amethyst_bud[facing=south,waterlogged=false]|2
+put|survival|4|0 0 0=large_amethyst_bud[facing=west,waterlogged=false]|14 17 40
+put|survival|4|0 0 0=large_amethyst_bud[facing=north,waterlogged=false]|15
+put|survival|4|0 0 0=large_amethyst_bud[facing=east,waterlogged=false]|16
+put|survival|4|0 0 0=large_amethyst_bud[facing=up,waterlogged=true]|3 51
+put|survival|4|0 0 0=large_amethyst_bud[facing=south,waterlogged=true]|18
+put|survival|4|0 0 0=large_amethyst_bud[facing=down,waterlogged=true]|19
+put|survival|5||5 27-30 41 43 45 48
+put|survival|4|0 0 0=large_amethyst_bud[facing=up,waterlogged=false];0 1 0=air|33
+item|red_mushroom_block|red_mushroom_block|
+put|creative|5|0 0 0=red_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=red_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 0 0=red_mushroom_block[down=true,east=true,north=true,south=true,up=false,west=true];0 1 0=red_mushroom_block[down=false,east=true,north=true,south=true,up=true,west=true]|5
+put|survival|4|0 0 0=red_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true]|0-2 4 14-17 22 24-27 31-32 40 42 44 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=red_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19-20 23 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=red_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=red_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 0 0=red_mushroom_block[down=true,east=true,north=true,south=true,up=false,west=true];0 1 0=red_mushroom_block[down=false,east=true,north=true,south=true,up=true,west=true]|5 30
+put|survival|4|0 0 0=red_mushroom_block[down=true,east=true,north=true,south=false,up=true,west=true];0 0 1=red_mushroom_block[down=true,east=true,north=false,south=true,up=true,west=true]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=red_mushroom_block[down=true,east=false,north=true,south=true,up=false,west=true];0 1 0=red_mushroom_block[down=false,east=true,north=true,south=true,up=true,west=true];1 0 0=red_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=false]|33
+put|survival|4|0 0 0=red_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+put|survival|4|0 1 0=red_mushroom_block[down=true,east=true,north=true,south=true,up=true,west=true]|45
+item|deepslate_redstone_ore|deepslate_redstone_ore|
+put|creative|5|0 0 0=deepslate_redstone_ore[lit=false]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=deepslate_redstone_ore[lit=false];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|creative|5|0 0 0=deepslate_redstone_ore[lit=true];0 1 0=deepslate_redstone_ore[lit=false]|5
+put|survival|4|0 0 0=deepslate_redstone_ore[lit=false]|0-2 4 14-17 22 24-27 31-33 40 42 44 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=deepslate_redstone_ore[lit=false];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19-20 23 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=deepslate_redstone_ore[lit=false];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=deepslate_redstone_ore[lit=false];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 0 0=deepslate_redstone_ore[lit=true];0 1 0=deepslate_redstone_ore[lit=false]|5
+put|survival|4|0 0 0=deepslate_redstone_ore[lit=true];0 0 1=deepslate_redstone_ore[lit=false]|28
+put|survival|5||29 43
+put|survival|4|0 0 0=deepslate_redstone_ore[lit=false];0 1 0=deepslate_redstone_ore[lit=true]|30
+put|survival|4|0 0 0=deepslate_redstone_ore[lit=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+put|survival|4|0 1 0=deepslate_redstone_ore[lit=false]|45
+item|suspicious_gravel|suspicious_gravel|
+put|creative|5|0 0 0=suspicious_gravel[dusted=0]|0-2 4
+put|creative|5|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=suspicious_gravel[dusted=0];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3
+put|survival|4|0 0 0=suspicious_gravel[dusted=0]|0-2 4 14-17 22 24-27 31-32 40 42 44 48-50
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=false,north=false,south=true,waterlogged=false,west=false];0 0 0=suspicious_gravel[dusted=0];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|3 19-20 23 51
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 0=suspicious_gravel[dusted=0];0 0 1=oak_fence[east=false,north=true,south=false,waterlogged=false,west=false];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|18
+put|survival|4|-1 0 0=oak_fence[east=true,north=false,south=false,waterlogged=false,west=false];0 0 -1=oak_fence[east=true,north=false,south=true,waterlogged=false,west=false];0 0 0=suspicious_gravel[dusted=0];0 0 1=oak_fence[east=true,north=true,south=false,waterlogged=false,west=false]|21
+put|survival|4|0 0 0=suspicious_gravel[dusted=0];1 0 0=oak_fence[east=false,north=false,south=false,waterlogged=false,west=true]|41
+put|survival|4|0 1 0=suspicious_gravel[dusted=0]|45
+put|survival|5||43
+item|red_mushroom|red_mushroom|
+put|creative|5||0-5
+put|survival|5||0-5 14-33 40-45 48-51
+item|beetroot_seeds|beetroots|
+put|creative|5||0-5
+put|survival|5||0-5 14-33 40-45 48-51
+item|potato|potatoes|
+put|creative|5||0-5
+put|survival|5||0-5 14-33 40-45 48-51
+item|melon_seeds|melon_stem|
+put|creative|5||0-5
+put|survival|5||0-5 14-33 40-45 48-51
+item|leaf_litter|leaf_litter|segment_amount
+put|creative|5|0 0 0=leaf_litter[facing=south,segment_amount=1]|0 3-4
+put|creative|5||1-2
+put|creative|5|0 0 0=leaf_litter[facing=north,segment_amount=2]|5
+put|survival|4|0 0 0=leaf_litter[facing=north,segment_amount=1]|6 36
+put|survival|4|0 0 0=leaf_litter[facing=east,segment_amount=1]|7 27 35
+put|survival|4|0 0 0=leaf_litter[facing=south,segment_amount=1]|0 3-4 9-10 18-26 31-32 34 38-40 42 44 46 49-52 54-59 62 65-68 70 72 74-79
+put|survival|4|0 0 0=leaf_litter[facing=west,segment_amount=1]|8 17 37
+put|survival|5||1-2 11-16 30 41 43 45 47-48 53 60-61 63-64 69 71 73 115-116 164-165
+put|survival|4|0 0 0=leaf_litter[facing=north,segment_amount=2]|5 28-29
+put|survival|4|0 0 0=leaf_litter[facing=south,segment_amount=1];0 1 0=air|33 80
+put|survival|4|0 0 0=leaf_litter[facing=east,segment_amount=2]|112
+put|survival|4|0 0 0=leaf_litter[facing=east,segment_amount=3]|113
+put|survival|4|0 0 0=leaf_litter[facing=east,segment_amount=4]|114
+put|survival|4|0 0 0=leaf_litter[facing=north,segment_amount=3]|162
+put|survival|4|0 0 0=leaf_litter[facing=north,segment_amount=4]|163
+item|cactus_flower|cactus_flower|
+put|creative|5|0 0 0=cactus_flower|0 3-4
+put|creative|5||1-2 5
+put|survival|4|0 0 0=cactus_flower|0 3-4 6-10 17-27 31-32 34-40 42 44 46 49-59 62-63 65-68 70-79 112-116
+put|survival|5||1-2 5 11-16 28-30 41 43 45 47-48 60-61 64 69
+put|survival|4|0 0 0=cactus_flower;0 1 0=air|33 80
+item|pale_moss_carpet|pale_moss_carpet|
+put|creative|5|0 0 0=pale_moss_carpet[bottom=true,east=none,north=none,south=none,west=none]|0 3-4
+put|creative|5||1-2
+put|creative|5|0 1 0=pale_moss_carpet[bottom=true,east=none,north=none,south=none,west=none]|5
+put|survival|4|0 0 0=pale_moss_carpet[bottom=true,east=none,north=none,south=none,west=none]|0 3-4 6-10 19-24 31 33 42 46 51-79 112-116
+put|survival|5||1-2 11-16 28-30 41 43 47-48
+put|survival|4|0 0 0=pale_moss_carpet[bottom=true,east=low,north=none,south=none,west=none]|17 32
+put|survival|4|0 0 0=pale_moss_carpet[bottom=true,east=none,north=low,south=none,west=none]|18 49-50
+put|survival|4|0 0 0=pale_moss_carpet[bottom=true,east=none,north=low,south=none,west=low]|25-27 34-39 44 138-153
+put|survival|4|0 1 0=pale_moss_carpet[bottom=true,east=none,north=none,south=none,west=none]|5 45
+put|survival|4|0 0 0=pale_moss_carpet[bottom=true,east=low,north=low,south=none,west=low]|40 154-161
+put|survival|4|0 0 0=pale_moss_carpet[bottom=true,east=none,north=none,south=none,west=none];0 1 0=air|80
+item|pitcher_plant|pitcher_plant|
+put|creative|5||0-3 5
+put|creative|5|0 0 0=pitcher_plant[half=lower];0 1 0=pitcher_plant[half=upper]|4
+put|survival|5||0-3 5-24 28-49 51-52 54 57-69 71-72 74-79 112-116
+put|survival|4|0 0 0=pitcher_plant[half=lower];0 1 0=pitcher_plant[half=upper]|4 25-27 50 53 55-56 70 73
+put|survival|4|0 0 0=air;0 1 0=air|80
+item|seagrass|seagrass|
+put|creative|5||0-2 4-5
+put|creative|5|0 0 0=seagrass|3
+put|survival|5||0-2 4-17 21-32 34-50 52-73 76 78-80 112-116
+put|survival|4|0 0 0=seagrass|3 18-20 51 74-75 77
+item|kelp|kelp|
+put|creative|5||0-2 4-5
+put|creative|5|0 0 0=kelp[]|3
+put|survival|5||0-2 4-17 21-32 34-50 52-73 76 78-80 112-116
+put|survival|4|0 0 0=kelp[]|3 18-20 51 74-75 77
+item|lily_pad|lily_pad|
+put|creative|5||0-5 168 171 173-174
+put|survival|5||0-80 112-116 168 171 173-174
+put|survival|4|0 0 0=lily_pad|137 166-167 169-170 172
+put|creative|5|0 0 0=lily_pad|137 166-167 169-170 172
+item|frogspawn|frogspawn|
+put|creative|5||0-5 137 168 171 173-174
+put|survival|5||0-80 112-116 137 168 171 173-174
+put|survival|4|0 0 0=frogspawn|166-167 169-170 172
+put|creative|5|0 0 0=frogspawn|166-167 169-170 172
+item|brown_mushroom|brown_mushroom|
+put|creative|5||0-5
+put|survival|5||0-55 57-67 69-80 112-116
+put|survival|4|0 0 0=brown_mushroom|56 68
+item|sugar_cane|sugar_cane|
+put|creative|5||0-5
+put|survival|5||0-71 73-80 112-116
+put|survival|4|0 0 0=sugar_cane[age=0]|72
+item|small_dripleaf|small_dripleaf|
+put|creative|5||0-5
+put|survival|5||0-41 43-54 56-74 76 78-80 112-116
+put|survival|4|0 0 0=small_dripleaf[facing=south,half=lower,waterlogged=false];0 1 0=small_dripleaf[facing=south,half=upper,waterlogged=false]|42 55
+put|survival|4|0 0 0=small_dripleaf[facing=south,half=lower,waterlogged=true];0 1 0=small_dripleaf[facing=south,half=upper,waterlogged=false]|75
+put|survival|4|0 0 0=small_dripleaf[facing=south,half=lower,waterlogged=true];0 1 0=small_dripleaf[facing=south,half=upper,waterlogged=true]|77
+item|chorus_plant|chorus_plant|
+put|creative|5||0-5
+put|survival|5||0-47 49-56 58-63 65-80 112-116
+put|survival|4|0 0 0=chorus_plant[down=false,east=true,north=false,south=false,up=false,west=false];1 0 0=chorus_plant[down=true,east=false,north=false,south=false,up=false,west=true]|48
+put|survival|4|0 0 0=chorus_plant[down=true,east=false,north=false,south=false,up=false,west=false]|57
+put|survival|4|0 -1 0=chorus_plant[down=true,east=false,north=false,south=false,up=true,west=false];0 0 0=chorus_plant[down=true,east=false,north=false,south=false,up=false,west=false]|64
+item|chorus_flower|chorus_flower|
+put|creative|5||0-5
+put|survival|5||0-47 49-56 58-63 65-80 112-116
+put|survival|4|0 0 0=chorus_flower[age=0];1 0 0=chorus_plant[down=true,east=false,north=false,south=false,up=false,west=true]|48
+put|survival|4|0 0 0=chorus_flower[age=0]|57
+put|survival|4|0 -1 0=chorus_plant[down=true,east=false,north=false,south=false,up=true,west=false];0 0 0=chorus_flower[age=0]|64
+item|cactus|cactus|
+put|creative|5||0-5
+put|survival|5||0-51 53-70 73-80 112-116
+put|survival|4|0 0 0=cactus[age=0]|52 71-72
+item|nether_wart|nether_wart|
+put|creative|5||0-5
+put|survival|5||0-50 52-53 55-80 112-116
+put|survival|4|0 0 0=nether_wart[age=0]|51 54
+item|sweet_berries|sweet_berry_bush|
+put|creative|5||0-3 5
+put|creative|5|0 0 0=sweet_berry_bush[age=0]|4
+put|survival|5||0-3 5-24 28-49 51-52 54 57-69 71-72 74-78 112-116
+put|survival|4|0 0 0=sweet_berry_bush[age=0]|4 25-27 50 53 55-56 70 73 79
+put|survival|4|0 0 0=sweet_berry_bush[age=0];0 1 0=air|80
+item|wheat_seeds|wheat|
+put|creative|5||0-5
+put|survival|5||0-52 54-72 74-80 112-116
+put|survival|4|0 0 0=wheat[age=0]|53 73
+item|pumpkin_seeds|pumpkin_stem|
+put|creative|5||0-5
+put|survival|5||0-52 54-72 74-80 112-116
+put|survival|4|0 0 0=pumpkin_stem[age=0]|53 73
+item|carrot|carrots|
+put|creative|5||0-5
+put|survival|5||0-52 54-72 74-80 112-116
+put|survival|4|0 0 0=carrots[age=0]|53 73
+item|torchflower_seeds|torchflower_crop|
+put|creative|5||0-5
+put|survival|5||0-52 54-72 74-80 112-116
+put|survival|4|0 0 0=torchflower_crop[age=0]|53 73
+item|pitcher_pod|pitcher_crop|
+put|creative|5||0-5
+put|survival|5||0-52 54-72 74-80 112-116
+put|survival|4|0 0 0=pitcher_crop[age=0,half=lower]|53 73
+item|tube_coral_fan|tube_coral_fan[waterlogged=false]|
+put|creative|5|0 0 0=tube_coral_fan[waterlogged=false]|0 4
+put|creative|5|0 0 0=tube_coral_fan[waterlogged=true]|3
+put|creative|5|0 0 0=tube_coral_wall_fan[facing=south,waterlogged=false]|2
+put|creative|5||1 5
+put|survival|4|0 0 0=tube_coral_fan[waterlogged=false]|0 4 6-10 21-24 26 31-32 34-39 42 44 46 52 54-59 62 65-68 70 72 78-79 97-98 103-106 112-120 122 124 126 128-130 132 134 136
+put|survival|5||1 5 11-13 28-30 43 45 47-48 53 60-61 63-64 69 71 73 82-84 90-96 99-102
+put|survival|4|0 0 0=tube_coral_wall_fan[facing=south,waterlogged=false]|2 25 41 49-50 110 121 127 131
+put|survival|4|0 0 0=tube_coral_wall_fan[facing=west,waterlogged=false]|14 17 40 81 85-89 108 123
+put|survival|4|0 0 0=tube_coral_wall_fan[facing=north,waterlogged=false]|15 135
+put|survival|4|0 0 0=tube_coral_wall_fan[facing=east,waterlogged=false]|16 27 107 109 125 133
+put|survival|4|0 0 0=tube_coral_fan[waterlogged=true]|3 19-20 51 74-77 111
+put|survival|4|0 0 0=tube_coral_wall_fan[facing=south,waterlogged=true]|18
+put|survival|4|0 0 0=tube_coral_fan[waterlogged=false];0 1 0=air|33 80
+item|dead_tube_coral_fan|dead_tube_coral_fan[waterlogged=false]|
+put|creative|5|0 0 0=dead_tube_coral_fan[waterlogged=false]|0 4
+put|creative|5|0 0 0=dead_tube_coral_fan[waterlogged=true]|3
+put|creative|5|0 0 0=dead_tube_coral_wall_fan[facing=south,waterlogged=false]|2
+put|creative|5||1 5
+put|survival|4|0 0 0=dead_tube_coral_fan[waterlogged=false]|0 4 6-10 21-24 26 31-32 34-39 42 44 46 52 54-59 62 65-68 70 72 78-79 97-98 103-106 112-120 122 124 126 128-130 132 134 136
+put|survival|5||1 5 11-13 28-30 43 45 47-48 53 60-61 63-64 69 71 73 82-84 90-96 99-102
+put|survival|4|0 0 0=dead_tube_coral_wall_fan[facing=south,waterlogged=false]|2 25 41 49-50 110 121 127 131
+put|survival|4|0 0 0=dead_tube_coral_wall_fan[facing=west,waterlogged=false]|14 17 40 81 85-89 108 123
+put|survival|4|0 0 0=dead_tube_coral_wall_fan[facing=north,waterlogged=false]|15 135
+put|survival|4|0 0 0=dead_tube_coral_wall_fan[facing=east,waterlogged=false]|16 27 107 109 125 133
+put|survival|4|0 0 0=dead_tube_coral_fan[waterlogged=true]|3 19-20 51 74-77 111
+put|survival|4|0 0 0=dead_tube_coral_wall_fan[facing=south,waterlogged=true]|18
+put|survival|4|0 0 0=dead_tube_coral_fan[waterlogged=false];0 1 0=air|33 80
+item|amethyst_cluster|amethyst_cluster|
+put|creative|5|0 0 0=amethyst_cluster[facing=up,waterlogged=false]|0 4
+put|creative|5|0 0 0=amethyst_cluster[facing=up,waterlogged=true]|3
+put|creative|5|0 0 0=amethyst_cluster[facing=south,waterlogged=false]|2
+put|creative|5|0 0 0=amethyst_cluster[facing=down,waterlogged=false]|1
+put|creative|5||5
+put|survival|4|0 0 0=amethyst_cluster[facing=up,waterlogged=false]|0 4 6-10 20-26 31-32 34-39 42 44 46 50 52 54-59 62 65-68 70 72 78-79 97-98 104-105 112-136
+put|survival|4|0 0 0=amethyst_cluster[facing=down,waterlogged=false]|1 11-13 49 91 93 99 106
+put|survival|4|0 0 0=amethyst_cluster[facing=south,waterlogged=false]|2 107 109-110
+put|survival|4|0 0 0=amethyst_cluster[facing=west,waterlogged=false]|14 17 40 81 85-89 108
+put|survival|4|0 0 0=amethyst_cluster[facing=north,waterlogged=false]|15
+put|survival|4|0 0 0=amethyst_cluster[facing=east,waterlogged=false]|16
+put|survival|4|0 0 0=amethyst_cluster[facing=up,waterlogged=true]|3 51 74-77 111
+put|survival|4|0 0 0=amethyst_cluster[facing=south,waterlogged=true]|18
+put|survival|4|0 0 0=amethyst_cluster[facing=down,waterlogged=true]|19
+put|survival|5||5 27-30 41 43 45 47-48 53 60-61 63-64 69 71 73 82-84 90 92 94-96 100-103
+put|survival|4|0 0 0=amethyst_cluster[facing=up,waterlogged=false];0 1 0=air|33 80
+item|glow_lichen|glow_lichen|
+put|creative|5|0 0 0=glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]|0 4-5
+put|creative|5|0 0 0=glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]|3
+put|creative|5|0 0 0=glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]|2
+put|creative|5|0 0 0=glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]|1
+put|survival|4|0 0 0=glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false]|0 4-10 20-24 26 28-29 31-32 34-39 42 44 46 52 54-60 62 65-68 70 72 78-79 97-98 103-105 112-120 122 124 126 128-130 132 134 136
+put|survival|4|0 0 0=glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]|1 11-13 49 91-93 99 106 121 131
+put|survival|4|0 0 0=glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=false]|2 25 41 50 127
+put|survival|4|0 0 0=glow_lichen[down=false,east=true,north=false,south=false,up=false,waterlogged=false,west=false]|14 17 40 81-82 85-89 108 123
+put|survival|4|0 0 0=glow_lichen[down=false,east=false,north=false,south=true,up=false,waterlogged=false,west=false]|15 135
+put|survival|4|0 0 0=glow_lichen[down=false,east=false,north=false,south=false,up=false,waterlogged=false,west=true]|16 27 107 125 133
+put|survival|4|0 0 0=glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=true,west=false]|3 51 74-77
+put|survival|4|0 0 0=glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=true,west=false]|18
+put|survival|4|0 0 0=glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=true,west=false]|19
+put|survival|4|0 1 0=glow_lichen[down=false,east=false,north=false,south=false,up=true,waterlogged=false,west=false]|30
+put|survival|4|0 0 0=glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false];0 1 0=air;1 0 0=air|33
+put|survival|5||43 45 47-48 53 61 63-64 69 71 73 83-84 90 94-96 100-102 110
+put|survival|4|0 0 0=glow_lichen[down=true,east=false,north=false,south=false,up=false,waterlogged=false,west=false];0 1 0=air|80
+put|survival|4|0 0 0=glow_lichen[down=false,east=false,north=true,south=false,up=false,waterlogged=false,west=true]|109
+put|survival|4|0 0 0=glow_lichen[down=true,east=false,north=true,south=false,up=false,waterlogged=true,west=false]|111
+item|vine|vine|
+put|creative|5||0 3-5
+put|creative|5|0 0 0=vine[east=false,north=true,south=false,up=false,west=false]|2
+put|creative|5|0 0 0=vine[east=false,north=false,south=false,up=true,west=false]|1
+put|survival|5||0 3-10 20-24 28-29 33 42-43 45-48 51-77 80 83-84 90 93-98 100-103 112-116 118 120 122 124 126 128 130 132 134 136
+put|survival|4|0 0 0=vine[east=false,north=false,south=false,up=true,west=false]|1 11-13 19 31 49 78-79 91-92 99 104-106 121 131
+put|survival|4|0 0 0=vine[east=false,north=true,south=false,up=false,west=false]|2 18 25-26 34 37-39 41 44 50 110-111 127
+put|survival|4|0 0 0=vine[east=true,north=false,south=false,up=false,west=false]|14 17 32 40 81-82 85-89 108 123
+put|survival|4|0 0 0=vine[east=false,north=false,south=true,up=false,west=false]|15 117 135
+put|survival|4|0 0 0=vine[east=false,north=false,south=false,up=false,west=true]|16 27 35-36 109 119 125 129 133
+put|survival|4|0 1 0=vine[east=false,north=false,south=false,up=true,west=false]|30
+put|survival|4|0 0 0=vine[east=false,north=true,south=false,up=false,west=true]|107
+item|pointed_dripstone|pointed_dripstone|
+put|creative|5|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]|0 4
+put|creative|5|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=true]|3
+put|creative|5||2
+put|creative|5|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]|1
+put|creative|5|0 0 0=pointed_dripstone[thickness=frustum,vertical_direction=up,waterlogged=false];0 1 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]|5
+put|survival|4|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]|0 4 6-10 17 20-27 31-40 42 44 46 50 52 54-59 62 65-68 70 72 78-79 98 103 105-106 109 112-120 122-124 126-130 132-134 136
+put|survival|4|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]|1 11-13 49 91 93 104 121 125 131 135
+put|survival|5||2 14-16 28-29 41 43 45 47-48 53 60-61 63-64 69 71 73 81-90 92 94-96 107-108 110
+put|survival|4|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=true]|3 18 51 74-77 111
+put|survival|4|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=true]|19
+put|survival|4|0 0 0=pointed_dripstone[thickness=frustum,vertical_direction=up,waterlogged=false];0 1 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]|5
+put|survival|4|0 1 0=pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false]|30
+put|survival|4|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false];0 1 0=air|80
+put|survival|4|0 0 0=pointed_dripstone[thickness=tip_merge,vertical_direction=up,waterlogged=false];0 1 0=pointed_dripstone[thickness=tip_merge,vertical_direction=down,waterlogged=false]|97
+put|survival|4|0 -1 0=pointed_dripstone[thickness=tip_merge,vertical_direction=up,waterlogged=false];0 0 0=pointed_dripstone[thickness=tip_merge,vertical_direction=down,waterlogged=false]|99
+put|survival|4|0 -1 0=pointed_dripstone[thickness=frustum,vertical_direction=up,waterlogged=false];0 0 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]|100
+put|survival|4|0 -2 0=pointed_dripstone[thickness=base,vertical_direction=up,waterlogged=false];0 -1 0=pointed_dripstone[thickness=frustum,vertical_direction=up,waterlogged=false];0 0 0=pointed_dripstone[thickness=tip,vertical_direction=up,waterlogged=false]|101
+put|survival|4|0 0 0=pointed_dripstone[thickness=tip,vertical_direction=down,waterlogged=false];0 1 0=pointed_dripstone[thickness=frustum,vertical_direction=down,waterlogged=false]|102
+item|cocoa_beans|cocoa|
+put|creative|5||0-5
+put|survival|5||0-84 87-136
+put|survival|4|0 0 0=cocoa[age=0,facing=east]|85-86
+item|tube_coral|tube_coral[waterlogged=false]|
+put|creative|5|0 0 0=tube_coral[waterlogged=false]|0 4
+put|creative|5|0 0 0=tube_coral[waterlogged=true]|3
+put|creative|5||1-2 5
+put|survival|4|0 0 0=tube_coral[waterlogged=false]|0 4 6-10 17 21-27 31-32 34-40 42 44 46 49-50 52 54-59 62 65-68 70 72 78-79 97-98 103-106 109 112-136
+put|survival|5||1-2 5 11-16 28-30 41 43 45 47-48 53 60-61 63-64 69 71 73 81-96 99-102 107-108 110
+put|survival|4|0 0 0=tube_coral[waterlogged=true]|3 18-20 51 74-77 111
+put|survival|4|0 0 0=tube_coral[waterlogged=false];0 1 0=air|33 80
+item|torch|torch|
+put|survival|4|0 0 0=torch|0 9-10 26 34-39 117-120 122 124 126 128-130 132 134 136
+put|survival|5||1 82-84 90-96
+put|survival|4|0 0 0=wall_torch[facing=south]|2 18 25 41 49-50 121 127 131
+put|survival|4|0 0 0=wall_torch[facing=west]|14 17 40 81 85-89 123
+put|survival|4|0 0 0=wall_torch[facing=north]|15 135
+put|survival|4|0 0 0=wall_torch[facing=east]|16 27 107 125 133
+item|soul_torch|soul_torch|
+put|survival|4|0 0 0=soul_torch|0 9-10 26 34-39 117-120 122 124 126 128-130 132 134 136
+put|survival|5||1 82-84 90-96
+put|survival|4|0 0 0=soul_wall_torch[facing=south]|2 18 25 41 49-50 121 127 131
+put|survival|4|0 0 0=soul_wall_torch[facing=west]|14 17 40 81 85-89 123
+put|survival|4|0 0 0=soul_wall_torch[facing=north]|15 135
+put|survival|4|0 0 0=soul_wall_torch[facing=east]|16 27 107 125 133
+item|redstone_torch|redstone_torch|
+put|survival|4|0 0 0=redstone_torch[lit=true]|0 9-10 26 34-39 117-120 122 124 126 128-130 132 134 136
+put|survival|5||1 82-84 90-96
+put|survival|4|0 0 0=redstone_wall_torch[facing=south,lit=true]|2 18 25 41 49-50 121 127 131
+put|survival|4|0 0 0=redstone_wall_torch[facing=west,lit=true]|14 17 40 81 85-89 123
+put|survival|4|0 0 0=redstone_wall_torch[facing=north,lit=true]|15 135
+put|survival|4|0 0 0=redstone_wall_torch[facing=east,lit=true]|16 27 107 125 133
+item|oak_sign|oak_sign|
+put|survival|4|0 0 0=oak_sign[rotation=0,waterlogged=false]|0 9-10 26 34 38 128 132
+put|survival|5||1 89-96
+put|survival|4|0 0 0=oak_wall_sign[facing=south,waterlogged=false]|2 25 49-50 121 127 131
+put|survival|4|0 0 0=oak_wall_sign[facing=west,waterlogged=false]|14 17 40-41 81-88 123
+put|survival|4|0 0 0=oak_wall_sign[facing=north,waterlogged=false]|15 135
+put|survival|4|0 0 0=oak_wall_sign[facing=east,waterlogged=false]|16 27 107 125 133
+put|survival|4|0 0 0=oak_wall_sign[facing=south,waterlogged=true]|18
+put|survival|4|0 0 0=oak_sign[rotation=12,waterlogged=false]|35 129-130
+put|survival|4|0 0 0=oak_sign[rotation=8,waterlogged=false]|36
+put|survival|4|0 0 0=oak_sign[rotation=4,waterlogged=false]|37
+put|survival|4|0 0 0=oak_sign[rotation=14,waterlogged=false]|39 119-120 134
+put|survival|4|0 0 0=oak_sign[rotation=10,waterlogged=false]|117-118 126
+put|survival|4|0 0 0=oak_sign[rotation=2,waterlogged=false]|122
+put|survival|4|0 0 0=oak_sign[rotation=6,waterlogged=false]|124 136
+item|white_banner|white_banner|
+put|survival|4|0 0 0=white_banner[rotation=0]|0 9-10 26 34 38 128 132
+put|survival|5||1 89-96
+put|survival|4|0 0 0=white_wall_banner[facing=south]|2 18 25 49-50 121 127 131
+put|survival|4|0 0 0=white_wall_banner[facing=west]|14 17 40-41 81-88 123
+put|survival|4|0 0 0=white_wall_banner[facing=north]|15 135
+put|survival|4|0 0 0=white_wall_banner[facing=east]|16 27 107 125 133
+put|survival|4|0 0 0=white_banner[rotation=12]|35 129-130
+put|survival|4|0 0 0=white_banner[rotation=8]|36
+put|survival|4|0 0 0=white_banner[rotation=4]|37
+put|survival|4|0 0 0=white_banner[rotation=14]|39 119-120 134
+put|survival|4|0 0 0=white_banner[rotation=10]|117-118 126
+put|survival|4|0 0 0=white_banner[rotation=2]|122
+put|survival|4|0 0 0=white_banner[rotation=6]|124 136
+item|skeleton_skull|skeleton_skull|
+put|survival|4|0 0 0=skeleton_skull[powered=false,rotation=8]|0-1 9-10 26 34 38 91-95 128 132
+put|survival|4|0 0 0=skeleton_wall_skull[facing=south,powered=false]|2 18 25 49-50 121 127 131
+put|survival|4|0 0 0=skeleton_wall_skull[facing=west,powered=false]|14 17 40-41 81-90 123
+put|survival|4|0 0 0=skeleton_wall_skull[facing=north,powered=false]|15 135
+put|survival|4|0 0 0=skeleton_wall_skull[facing=east,powered=false]|16 27 107 125 133
+put|survival|4|0 0 0=skeleton_skull[powered=false,rotation=4]|35 129-130
+put|survival|4|0 0 0=skeleton_skull[powered=false,rotation=0]|36
+put|survival|4|0 0 0=skeleton_skull[powered=false,rotation=12]|37
+put|survival|4|0 0 0=skeleton_skull[powered=false,rotation=6]|39 119-120 134
+put|survival|5||96
+put|survival|4|0 0 0=skeleton_skull[powered=false,rotation=2]|117-118 126
+put|survival|4|0 0 0=skeleton_skull[powered=false,rotation=10]|122
+put|survival|4|0 0 0=skeleton_skull[powered=false,rotation=14]|124 136
+item|ladder|ladder|
+put|survival|5||0-1 9-10 82-84 90-96 118 120 122 124 126 128 130 132 134 136
+put|survival|4|0 0 0=ladder[facing=south,waterlogged=false]|2 25-26 34 37-39 41 49-50 121 127 131
+put|survival|4|0 0 0=ladder[facing=west,waterlogged=false]|14 17 40 81 85-89 123
+put|survival|4|0 0 0=ladder[facing=north,waterlogged=false]|15 117 135
+put|survival|4|0 0 0=ladder[facing=east,waterlogged=false]|16 27 35-36 107 119 125 129 133
+put|survival|4|0 0 0=ladder[facing=south,waterlogged=true]|18
+item|lantern|lantern|
+put|survival|4|0 0 0=lantern[hanging=false,waterlogged=false]|0 9-10 17 25-27 34-40 50 117-120 122-124 126-130 132-134 136
+put|survival|4|0 0 0=lantern[hanging=true,waterlogged=false]|1 49 91 93 95 121 125 131 135
+put|survival|5||2 14-16 41 81-90 92 94 96 107
+put|survival|4|0 0 0=lantern[hanging=false,waterlogged=true]|18
+item|oak_button|oak_button|
+put|survival|4|0 0 0=oak_button[face=floor,facing=north,powered=false]|0 9-10 26 34 38-39 122 128 132
+put|survival|4|0 0 0=oak_button[face=ceiling,facing=north,powered=false]|1 49 91 93 121 131
+put|survival|4|0 0 0=oak_button[face=wall,facing=south,powered=false]|2 18 25 41 50 127
+put|survival|4|0 0 0=oak_button[face=wall,facing=west,powered=false]|14 17 40 81 85-89 123
+put|survival|4|0 0 0=oak_button[face=wall,facing=north,powered=false]|15 135
+put|survival|4|0 0 0=oak_button[face=wall,facing=east,powered=false]|16 27 107 125 133
+put|survival|4|0 0 0=oak_button[face=floor,facing=west,powered=false]|35 119-120 126 129-130 134
+put|survival|4|0 0 0=oak_button[face=floor,facing=south,powered=false]|36 117-118 136
+put|survival|4|0 0 0=oak_button[face=floor,facing=east,powered=false]|37 124
+put|survival|5||82-84 90 92 94-96
+item|lever|lever|
+put|survival|4|0 0 0=lever[face=floor,facing=north,powered=false]|0 9-10 26 34 38-39 122 128 132
+put|survival|4|0 0 0=lever[face=ceiling,facing=north,powered=false]|1 49 91 93 121 131
+put|survival|4|0 0 0=lever[face=wall,facing=south,powered=false]|2 18 25 41 50 127
+put|survival|4|0 0 0=lever[face=wall,facing=west,powered=false]|14 17 40 81 85-89 123
+put|survival|4|0 0 0=lever[face=wall,facing=north,powered=false]|15 135
+put|survival|4|0 0 0=lever[face=wall,facing=east,powered=false]|16 27 107 125 133
+put|survival|4|0 0 0=lever[face=floor,facing=west,powered=false]|35 119-120 126 129-130 134
+put|survival|4|0 0 0=lever[face=floor,facing=south,powered=false]|36 117-118 136
+put|survival|4|0 0 0=lever[face=floor,facing=east,powered=false]|37 124
+put|survival|5||82-84 90 92 94-96
+item|observer|observer|
+put|survival|4|0 0 0=observer[facing=down,powered=false]|117-120 129-130
+put|survival|4|0 0 0=observer[facing=up,powered=false]|121-122 131-132
+put|survival|4|0 0 0=observer[facing=east,powered=false]|123-124
+put|survival|4|0 0 0=observer[facing=west,powered=false]|125-126 133-134
+put|survival|4|0 0 0=observer[facing=north,powered=false]|127-128
+put|survival|4|0 0 0=observer[facing=south,powered=false]|135-136
+item|piston|piston|
+put|survival|4|0 0 0=piston[extended=false,facing=up]|117-120 129-130
+put|survival|4|0 0 0=piston[extended=false,facing=down]|121-122 131-132
+put|survival|4|0 0 0=piston[extended=false,facing=west]|123-124
+put|survival|4|0 0 0=piston[extended=false,facing=east]|125-126 133-134
+put|survival|4|0 0 0=piston[extended=false,facing=south]|127-128
+put|survival|4|0 0 0=piston[extended=false,facing=north]|135-136
+item|barrel|barrel|
+put|survival|4|0 0 0=barrel[facing=up,open=false]|117-120 129-130
+put|survival|4|0 0 0=barrel[facing=down,open=false]|121-122 131-132
+put|survival|4|0 0 0=barrel[facing=west,open=false]|123-124
+put|survival|4|0 0 0=barrel[facing=east,open=false]|125-126 133-134
+put|survival|4|0 0 0=barrel[facing=south,open=false]|127-128
+put|survival|4|0 0 0=barrel[facing=north,open=false]|135-136
+item|dispenser|dispenser|
+put|survival|4|0 0 0=dispenser[facing=up,triggered=false]|117-120 129-130
+put|survival|4|0 0 0=dispenser[facing=down,triggered=false]|121-122 131-132
+put|survival|4|0 0 0=dispenser[facing=west,triggered=false]|123-124
+put|survival|4|0 0 0=dispenser[facing=east,triggered=false]|125-126 133-134
+put|survival|4|0 0 0=dispenser[facing=south,triggered=false]|127-128
+put|survival|4|0 0 0=dispenser[facing=north,triggered=false]|135-136
+item|crafter|crafter|
+put|survival|4|0 0 0=crafter[crafting=false,orientation=up_south,triggered=false]|117-118
+put|survival|4|0 0 0=crafter[crafting=false,orientation=up_west,triggered=false]|119-120 129-130
+put|survival|4|0 0 0=crafter[crafting=false,orientation=down_south,triggered=false]|121-122 131-132
+put|survival|4|0 0 0=crafter[crafting=false,orientation=west_up,triggered=false]|123-124
+put|survival|4|0 0 0=crafter[crafting=false,orientation=east_up,triggered=false]|125-126 133-134
+put|survival|4|0 0 0=crafter[crafting=false,orientation=south_up,triggered=false]|127-128
+put|survival|4|0 0 0=crafter[crafting=false,orientation=north_up,triggered=false]|135-136
+item|pink_petals|pink_petals|flower_amount
+put|survival|5||0-3 5-24 28-49 51 164-165
+put|survival|4|0 0 0=pink_petals[facing=south,flower_amount=1]|4 25-26 50
+put|survival|4|0 0 0=pink_petals[facing=east,flower_amount=1]|27
+put|survival|4|0 0 0=pink_petals[facing=north,flower_amount=3]|162
+put|survival|4|0 0 0=pink_petals[facing=north,flower_amount=4]|163
+item|wildflowers|wildflowers|flower_amount
+put|survival|5||0-3 5-24 28-49 51 164-165
+put|survival|4|0 0 0=wildflowers[facing=south,flower_amount=1]|4 25-26 50
+put|survival|4|0 0 0=wildflowers[facing=east,flower_amount=1]|27
+put|survival|4|0 0 0=wildflowers[facing=north,flower_amount=3]|162
+put|survival|4|0 0 0=wildflowers[facing=north,flower_amount=4]|163
+item|sea_pickle|sea_pickle|pickles
+put|survival|4|0 0 0=sea_pickle[pickles=1,waterlogged=false]|0 4 6-10 17 20-27 31-32 34-40 42 44 46 49-50
+put|survival|5||1-2 11-16 30 41 43 45 47-48 164-165
+put|survival|4|0 0 0=sea_pickle[pickles=1,waterlogged=true]|3 18-19 51
+put|survival|4|0 0 0=sea_pickle[pickles=2,waterlogged=true]|5 28-29
+put|survival|4|0 0 0=sea_pickle[pickles=1,waterlogged=false];0 1 0=water[level=0]|33
+put|survival|4|0 0 0=sea_pickle[pickles=3,waterlogged=true]|162
+put|survival|4|0 0 0=sea_pickle[pickles=4,waterlogged=true]|163

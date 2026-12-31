@@ -257,7 +257,8 @@ void plant_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
         if (near >= 5) return;
         const auto step = [&](BlockPos from) {
             const int dx = ctx.random_int(3) - 1;
-            const int dy = ctx.random_int(2) - ctx.random_int(2);
+            const int up = ctx.random_int(2);
+            const int dy = up - ctx.random_int(2);
             const int dz = ctx.random_int(3) - 1;
             return BlockPos{from.x + dx, from.y + dy, from.z + dz};
         };

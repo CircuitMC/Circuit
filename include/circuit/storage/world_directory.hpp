@@ -4,6 +4,9 @@
 #include <circuit/gameplay/flat.hpp>
 #include <circuit/gameplay/terrain.hpp>
 #include <circuit/gameplay/structure_program.hpp>
+#include <atomic>
+#include <chrono>
+#include <deque>
 #include <functional>
 #include <circuit/storage/checkpoint.hpp>
 #include <circuit/storage/filesystem.hpp>
@@ -36,6 +39,15 @@
 // damaged-<name> instead of being removed once no manifest needs them.
 //
 //   session.lock              exclusive ownership (see `acquire`)
+//   unreadable-<name>.txt     why the program that wrote the generation <name>
+//                             could not read it back (see check_generations)
+//
+// A writer that sets a check trusts a generation only once the check has read
+// it back. A trusted generation becomes the fallback, with every log segment
+// since, when a later one is read back as well. No save alone retires a
+// fallback: the new generation shares column files with the current one, and
+// a shared file may be damaged by then. A recovered checkpoint is trusted:
+// its caller has accepted the state or recovers again with `refused`.
 //
 // One WorldDirectory object at a time, in one process, owns a directory: it
 // takes the lock before it reads or writes any world file and keeps it until
@@ -75,13 +87,42 @@ using TerrainLoader = std::function<std::expected<gameplay::Terrain::Handle, std
 using StructureLoader =
     std::function<std::expected<gameplay::StructureProgram::Handle, std::string>(const Checkpoint&)>;
 
+// Reads one finished generation back like a start does. It is made, used and
+// destroyed on a helper thread and shares nothing with a live world that is
+// not immutable or synchronized. `accept` says why the state is refused; an
+// exception does the same, except for exhausted memory and operating system
+// errors, which say nothing about the file.
+struct GenerationCheck {
+    TerrainLoader terrain{};
+    StructureLoader structures{};
+    std::function<Status(Checkpoint)> accept;
+    // Receives, before the first read, the flag that ends the check early.
+    // `accept` should then throw or return soon; the result is not used.
+    std::function<void(const std::atomic<bool>&)> watch{};
+};
+using MakeGenerationCheck = std::function<GenerationCheck()>;
+
+// The result of one check. `refused` holds only for a generation that was
+// read completely or is damaged, not for a check that could not finish.
+struct GenerationReport {
+    std::string name;
+    std::uint64_t tick{};
+    bool trusted{}, refused{};
+    std::string reason;   // empty when trusted
+    std::string fallback; // what a start would fall back to when the check ended; a success may replace it
+    std::chrono::nanoseconds elapsed{};
+};
+
 struct Recovery {
     Checkpoint checkpoint;
     std::vector<contracts::TickInput> inputs; // ticks after the checkpoint, in order
-    // The last input's leading commands that earlier records of the same tick
-    // hold (acknowledged prefixes); 0 when one record holds the whole tick.
-    std::size_t last_joined{};
+    // Where the acknowledged prefixes of the last input end: how many of its
+    // commands each record of that tick but the last one completes, in
+    // order. Empty when one record holds the whole tick.
+    std::vector<std::size_t> prefixes;
     std::vector<std::string> notes;           // fallbacks used and data discarded
+    // Its writer could not read the chosen checkpoint back.
+    bool unreadable{};
 };
 
 // A checkpoint whose log segment has started but whose data is not written yet.
@@ -97,6 +138,9 @@ public:
     // this directory. Legacy rules may only open pre-identity histories.
     WorldDirectory(Filesystem& fs, Path root, std::string bundle_id, std::string rules_id,
                    std::optional<entity::Uuid> expected_namespace = {}, WalMode mode = WalMode::ordinary);
+    // Interrupts a running check and waits for it. Old files get a few more
+    // seconds; the next save removes what remains.
+    ~WorldDirectory();
 
     // Takes ownership of the directory, creating it if needed. The other
     // operations take it first themselves; calling this first only reports a
@@ -126,7 +170,7 @@ public:
     // After recover() and before saving: withdraw the last recovered input
     // because the simulation cannot execute it. `base` is the state before
     // it. The history then ends at tick `end`: base.state.time, or one more
-    // if the caller applied Recovery::last_joined commands of the input.
+    // if the caller applied one of its Recovery::prefixes.
     // Durably keeps rejected-<tick>-<gen>.bin (a single-file checkpoint of
     // `base`), .log (a segment with the whole input) and .txt (`reason`)
     // before it changes this object, and never touches the live files.
@@ -170,6 +214,32 @@ public:
     // acknowledge the input after both publication and execution succeed.
     Status checkpoint_with_prefix(Checkpoint checkpoint, const contracts::TickInput& first,
                                   std::string* preparation_error = nullptr, std::optional<FlatColumns> flat = {});
+
+    // From now on, trust a column generation only after `make` has read it
+    // back. At most one check runs at a time, on a thread of its own with the
+    // POSIX backend and at once with any other. Of the generations that are
+    // written meanwhile only the last is checked, afterwards. An interrupted
+    // check has no report. Without a check every written generation counts as good.
+    void check_generations(MakeGenerationCheck make);
+
+    // The next finished check, in order. Never waits for a running one.
+    std::optional<GenerationReport> next_report();
+
+    // Waits until the current generation was checked and the files of older
+    // ones are gone. The report is still delivered.
+    void finish_check();
+
+    // After a change that no start may go behind: once the current generation
+    // is trusted, the next save names it as the fallback. Waits for the check,
+    // at most for `limit`, and returns whether the current generation is
+    // trusted. After the limit the check is interrupted.
+    bool settle_fallback(std::optional<std::chrono::nanoseconds> limit = {});
+
+    // The last generation that was read back.
+    [[nodiscard]] std::string trusted_generation() {
+        std::lock_guard lock(mutex_);
+        return trusted_ ? trusted_->name : std::string{};
+    }
 
     // Format of the selected history, including after recover(). As with
     // last_tick(), call recover() after an ambiguous publication error.
@@ -256,12 +326,41 @@ private:
                                                                    std::string_view refused = {});
     Status sync_segment();
     std::string finish_preparation();
-    Status write_manifest(const Manifest& m);
+    Status write_manifest(const Manifest& m) const;
     std::expected<std::optional<Manifest>, std::string> read_manifest() const;
+    using Columns = std::shared_ptr<const std::map<contracts::ChunkKey, std::string>>;
+    struct Generation {
+        std::string name, sha;
+        Columns columns;
+    };
+    struct CheckResult {
+        Status status;
+        bool refused{};
+        std::set<std::string> damaged;
+        std::chrono::nanoseconds elapsed{};
+    };
+    // A manifest that only names another fallback, on its way to the disk.
+    struct RunningSwitch {
+        Manifest manifest;
+        Generation fallback;
+        std::future<Status> result;
+    };
+    struct RunningCheck {
+        Generation generation;
+        std::shared_ptr<std::atomic<bool>> stop;
+        std::future<CheckResult> result;
+    };
+    // Returns the damaged files that were kept under another name.
+    struct RunningCleanup {
+        std::shared_ptr<std::atomic<bool>> stop;
+        std::future<std::set<std::string>> result;
+    };
+    // Only reads members that never change, so that a check can call it.
     std::expected<Checkpoint, std::string> load(const std::string& name, const std::string& sha, bool& unsupported,
                                                 std::map<contracts::ChunkKey, std::string>& columns,
                                                 std::set<std::string>& damaged, const TerrainLoader& terrain,
-                                                const StructureLoader& structures) const;
+                                                const StructureLoader& structures,
+                                                const std::atomic<bool>* stop = nullptr) const;
     struct Progress {
         // Generation zero means no version 19 segment has been entered.
         std::uint64_t admission{}, ordinal{}, base{}, generation{};
@@ -280,7 +379,18 @@ private:
     // later one has to continue from the tick reached.
     Status read_segment(const std::string& name, std::uint64_t& tick, Recovery& out, std::set<std::string>& damaged,
                         SegmentKind kind, Progress& progress, bool last, std::uint64_t sync_interval) const;
-    void remove_unreferenced(const Manifest& m, std::set<std::string> keep = {});
+    void remove_unreferenced(const Manifest& m);
+    // Without waiting, only a finished one. An interrupted one ends after the
+    // file it is at.
+    void collect_cleanup(bool wait);
+    void stop_cleanup();
+    CheckResult read_back(const Generation& generation, const MakeGenerationCheck& make, const std::atomic<bool>& stop) const;
+    void begin_check(const Generation& generation);
+    void collect_check(bool wait);
+    void begin_switch(Generation fallback);
+    void collect_switch(bool wait);
+    template<class Work> auto launch(Work work) -> std::future<decltype(work())>;
+    void cancel_check() noexcept;
 
     Filesystem& fs_;
     Path root_;
@@ -290,7 +400,18 @@ private:
     Progress progress_;
     std::optional<Manifest> manifest_;
     bool column_layout_{}; // even after a fallback to the imported v1 snapshot
-    std::map<contracts::ChunkKey, std::string> columns_; // external files in the last recovered or written index
+    Columns columns_ = std::make_shared<Columns::element_type>(); // external files in the last recovered or written index
+    // The last generation that was read back. Before any was, the oldest.
+    std::optional<Generation> trusted_;
+    // What the manifest names, and the next one will, as the previous
+    // checkpoint. It follows trusted_ only when a later generation was read
+    // back.
+    std::optional<Generation> fallback_;
+    MakeGenerationCheck make_check_;
+    std::optional<RunningCheck> check_;
+    std::optional<RunningSwitch> switch_;
+    std::optional<RunningCleanup> cleanup_;
+    std::deque<GenerationReport> reports_;
     std::optional<FlatColumns> last_flat_;
     std::set<contracts::ChunkKey> dirty_;
     std::optional<std::uint64_t> tracked_through_;
@@ -302,6 +423,7 @@ private:
     std::mutex mutex_;             // the state above; file writes of finish_checkpoint run outside it
     std::set<std::string> damaged_; // files recovery found damaged, kept as damaged-<name> once unreferenced
     std::unique_ptr<FileLock> lock_; // ownership, from the first operation until destruction
+    // The helper threads never take mutex_.
     // Destroyed before lock_. The last future from launch::async joins
     // the worker, which owns all inputs except the external filesystem.
     std::future<Status> preparation_;
@@ -310,5 +432,6 @@ private:
 inline constexpr std::string_view lock_file_name = "session.lock";
 std::string checkpoint_name(std::uint64_t tick, std::uint64_t generation);
 std::string segment_name(std::uint64_t tick, std::uint64_t generation);
+std::string unreadable_name(std::string_view generation);
 
 } // namespace circuit::storage

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/biome_source.hpp"
+#include "../../src/server/carvers.hpp"
 #include "../../src/server/climate_order.hpp"
 #include "../../src/server/density_preset.hpp"
 #include "../../src/server/spatial_density.hpp"
@@ -273,6 +274,32 @@ CIRCUIT_TEST("climate ties follow the preceding region in a column and its own w
     }
 }
 
+CIRCUIT_TEST("carver sources sample one biome and cache the column tie fallback") {
+    for (auto id : releases) {
+        const auto& b = **contracts::BundleRegistry::select_for_simulation(id);
+        const std::array names{std::string("minecraft:plains")};
+        int columns = 0, points = 0;
+        server::carving::Program program;
+        program.shape = b.world;
+        program.definitions.resize(1);
+        program.sequences.resize(1);
+        program.biomes = gameplay::BiomeField::create(b, 41, names, [&](ChunkPos) {
+            ++columns;
+            return gameplay::BiomeField::Cells(1536);
+        }, gameplay::ClimateTies::column, [&](contracts::BlockPos p) -> std::optional<std::uint8_t> {
+            ++points;
+            require(p.y == 0 && p.x % 16 == 0 && p.z % 16 == 0, "first quart at sea coordinate zero");
+            if (p.x == 0 && p.z == 0) return {};
+            return 0;
+        }).value();
+        gameplay::Terrain::Cells cells(384 * 256);
+        program.apply({}, cells);
+        require(points == 289 && columns == 1, "a full column only for the tie");
+        program.apply({1, 0}, cells);
+        require(points == 306 && columns == 1, "only the entering strip is new");
+    }
+}
+
 CIRCUIT_TEST("End biome sources include the central rim and compare unrounded erosion outside it") {
     constexpr auto definition = R"({"type":"minecraft:the_end"})";
     constexpr std::array<std::string_view, 12> samples{
@@ -305,6 +332,27 @@ CIRCUIT_TEST("End biome sources include the central rim and compare unrounded er
             require(window.size() == 96 * 36 && window[0] == 0 && window[1] == slots[i] && window[7] == 0 &&
                     window[10] == 0 && window[11] == slots[i] && window.back() == slots[i],
                     "every halo cell uses its owning column, including diagonal neighbours");
+        }
+    }
+}
+
+CIRCUIT_TEST("End biome windows repeat each island centre at all heights across eviction") {
+    for (auto id : releases) {
+        auto b = **contracts::BundleRegistry::select_for_simulation(id);
+        b.world = b.shape(contracts::DimensionId::the_end);
+        const auto packs = data::DataPacks::load(b, {}, {}).value();
+        const auto router = substitute(channels, R"("erosion":0)", R"("erosion":{"type":"minecraft:end_islands"})");
+        const auto source = server::compile_biomes(b, packs, Json::parse(R"({"type":"minecraft:the_end"})").value(),
+                                                   Json::parse(router).value(), 41, 4, 8).value();
+        for (const ChunkPos p : {ChunkPos{190, -7}, ChunkPos{254, -7}, ChunkPos{190, -7}}) {
+            const auto window = source.window(p);
+            for (int z = 0; z < 6; ++z) for (int x = 0; x < 6; ++x) {
+                const ChunkPos owner{p.x + (x == 5) - (x == 0), p.z + (z == 5) - (z == 0)};
+                const auto slot = source.field->cell(owner, 0);
+                require(source.field->column(owner) == gameplay::BiomeField::Cells(1024, slot), "owner column");
+                for (int y = 0; y < 64; ++y)
+                    require(window[(y * 6 + z) * 6 + x] == slot, "each quart uses its own centre");
+            }
         }
     }
 }

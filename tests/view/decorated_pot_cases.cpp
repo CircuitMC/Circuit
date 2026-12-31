@@ -116,6 +116,34 @@ CIRCUIT_TEST("brush input reveals seeded treasure on its fifth turn and keeps th
     }
 }
 
+CIRCUIT_TEST("a brush starts at a block and not by a use in the air") {
+    for (auto version : versions) {
+        const auto data = ceramic_data(version);
+        if (!data) continue;
+        Cabinet h(version, data);
+        const auto type = registry::find_block(h.bundle.schema.content_release, "suspicious_sand").value();
+        SetBlock set{deck, BlockState::registered(registry::block(type).default_state).raw(), {}, true};
+        set.treasure = Brushable{Excavation{{items::diamond, 1}}};
+        h.input(h.play("move_player_rot").f32(0).f32(34).u8(1).take());
+        h.tick({set, SetPlayerSlot{player, hotbar_first, {items::brush, 1}}});
+        h.tick();
+        (void)h.selected({});
+        const auto strokes = [&] {
+            std::size_t n = 0;
+            for (int turn = 0; turn < 8; ++turn) {
+                h.tick();
+                n += of_kind(h.engine->events(), TraceKind::brush_stroke).size();
+            }
+            return n;
+        };
+        h.input(h.play("use_item").varint(0).varint(++h.sequence).f32(0).f32(34).take());
+        require(strokes() == 0, "nothing is brushed");
+        require(h.selected({h.packet("block_changed_ack")}).size() == 1, "the use is acknowledged");
+        h.click();
+        require(strokes() == 1, "the first stroke on the block");
+    }
+}
+
 CIRCUIT_TEST("paused brushing uses the live player clock but only the first stroke beats world cooldown") {
     for (auto version : versions) {
         const auto data = ceramic_data(version);

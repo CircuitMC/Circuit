@@ -27,7 +27,7 @@ bool valid_inventory(const PlayerInventory& p) {
     using namespace gameplay;
     const auto stack = [](const contracts::ItemStack& item) {
         if (!item.item) return !item.count && !item.damage && item.components.empty();
-        return items::valid(item.item) && item.count && item.count <= items::max_stack(item) && items::valid_damage(item);
+        return items::valid(item.item) && item.count && item.count <= items::most_held(item) && items::valid_damage(item);
     };
     const auto slots = [&](const auto& list) { return std::ranges::all_of(list, stack); };
     return stack(p.cursor) && slots(p.slots) && slots(p.table) && slots(p.cutter) && slots(p.smith) &&
@@ -61,8 +61,8 @@ void canonicalize_snapshot(WorldDump& state) {
 
 } // namespace
 
-StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state)
-    : store(bundle.shape(state.dimension), state), events(state.block_events.begin(), state.block_events.end()), queued(events.begin(), events.end()),
+StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump& state, const std::atomic<bool>* interrupt)
+    : store(bundle.shape(state.dimension), state, ColumnStore::Import::all, interrupt), events(state.block_events.begin(), state.block_events.end()), queued(events.begin(), events.end()),
       next_tick(state.next_suborder), next_block_entity(state.next_block_entity_order), last_active(state.last_active) {
     const auto& shape = bundle.shape(state.dimension);
     std::set<std::uint64_t> suborders;
@@ -75,6 +75,7 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
         room -= entry.bytes().size();
     }
     for (const auto& c : state.chunks) {
+        poll(interrupt);
         if (c.structures && (bundle.rules->id != contracts::portal_rules ||
                              !c.structures.accepts(bundle.protocol, state.dimension, c.pos)))
             invalid("invalid or inactive structures");
@@ -95,17 +96,12 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
                     for (const auto& seat : e->vehicle_ride().read().seats)
                         if (seat.creature.value && !riders.emplace(seat.creature, e->id).second)
                             invalid("duplicate boat passenger");
-                if (auto* list = listed(e->kind)) list->insert(e->id);
-                if (e->kind == gameplay::EntityKind::boat) boats[c.pos].insert(e->id);
-                if (e->kind == gameplay::EntityKind::fishing_bobber &&
-                    !lines.emplace(e->fishing().owner, e->id).second) invalid("duplicate fishing line");
-                if (gameplay::indexed_actor(*e) && e->uuid != entity::Uuid{} &&
-                    !shooters.emplace(e->uuid, e->id).second) invalid("duplicate shooter identity");
-                if (e->kind == gameplay::EntityKind::ender_pearl) pearls.insert(e->id);
+                if (const auto* taken = enlist(*e)) invalid(taken);
             }
         }
     }
     for (const auto& pending : state.ticks) {
+        poll(interrupt);
         const auto& t = pending.tick;
         if (t.suborder >= next_tick || !suborders.insert(t.suborder).second) invalid("scheduled tick order");
         if (!gameplay::valid_tick_target(bundle, pending.list, t)) invalid("scheduled tick target");
@@ -127,8 +123,8 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
             if (e->item_thrower()) invalid("item thrower without terrain");
             if (e->has_item_portal_state()) invalid("portal item without terrain");
             by_id.emplace(e->id, e.get());
+            if (const auto* taken = enlist(*e)) invalid(taken);
             index_body(*e, true);
-            if (e->kind == gameplay::EntityKind::ender_pearl) pearls.insert(e->id);
         }
     for (const auto& event : events)
         if (!gameplay::in_world(shape, event.pos) || !store.record(chunk_of(event.pos))) invalid("event position");
@@ -162,6 +158,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
     for (const auto level : contracts::level_order) {
         const auto& pass = structure_programs[static_cast<std::size_t>(level)];
         const auto* field = spatial ? spatial->select(level) : nullptr;
+        if (field) field->check_loot(packs.get());
         if (field && field->structures() && field->structures() != pass)
             invalid("missing or replaced structure stage");
         if (pass && (bundle.rules->id != contracts::portal_rules || void_start_platform || options.flat_tree ||
@@ -187,7 +184,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
         }
     }
     header.next_entity_id = 1;
-    if (initial) restore(*initial);
+    if (initial) restore(*initial, options.interrupt);
     else if (contracts::persistent_rules(bundle.rules->id)) invalid("missing persistent world namespace");
     for (auto id : contracts::level_order) {
         auto& slot = levels[static_cast<std::size_t>(id)];
@@ -214,14 +211,18 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
 #else
     constexpr bool audit = true;
 #endif
-    for (auto id : contracts::level_order) level(id).store.track(header.time, audit);
+    for (auto id : contracts::level_order) {
+        poll(options.interrupt);
+        level(id).store.track(header.time, audit);
+    }
     current = headers();
     previous = current;
 }
 
-void StrictWorld::restore(const WorldDump& state) {
+void StrictWorld::restore(const WorldDump& state, const std::atomic<bool>* interrupt) {
     for (const auto& level : state.levels)
         for (const auto& e : level.entities) {
+            poll(interrupt);
             if (!gameplay::detail::active_in_level(e, bundle().rules->id, level.dimension, native_plains_habitat)) invalid("invalid or inactive entity kind");
             if (e.has_breeding_activity() && state.started > state.time) invalid("future breeding startup");
             if (e.item_owner() && e.last_tick > state.time) invalid("future item recipient tick");
@@ -309,7 +310,8 @@ void StrictWorld::restore(const WorldDump& state) {
     header.weather = state.weather;
     header.sequence_settings = state.sequence_settings;
     header.last_map_id = state.last_map_id;
-    darken = gameplay::sky_darken(header.weather, header.day_time - (game_rule("doDaylightCycle") != 0));
+    if (state.darkness && (!extended_players || *state.darkness > 11)) invalid("darkness");
+    darken = state.darkness.value_or(settled_darkness());
 
     std::set<EntityId> ids;
     std::set<PlayerKey> present;
@@ -324,6 +326,7 @@ void StrictWorld::restore(const WorldDump& state) {
             if (!present.insert(p.player).second) invalid("duplicate presence");
         }
         for (const auto& e : l.entities) {
+            poll(interrupt);
             if (const auto fault = gameplay::opened_fault(e, {bundle(), id, state.time, state.next_entity_id})) invalid(*fault);
             if ((e.kind == gameplay::EntityKind::minecart || e.kind == gameplay::EntityKind::boat) &&
                 e.vehicle_load() && e.vehicle_load()->loot &&
@@ -336,6 +339,7 @@ void StrictWorld::restore(const WorldDump& state) {
         if (!l.valid_bound_inventories(false, false)) invalid("invalid bound block inventory");
         if (!l.valid_spawners(false, false)) invalid("invalid configured spawner");
         for (const auto& [pos, be] : l.block_entities) {
+            poll(interrupt);
             if (!positions.insert(pos).second) invalid("duplicate block entity");
             if (be.loot && (bundle().rules->id != contracts::portal_rules ||
                 (!be.components.empty() && be.components.protocol() != bundle().protocol)))
@@ -350,7 +354,7 @@ void StrictWorld::restore(const WorldDump& state) {
         for (const auto& entry : l.turn_offs)
             if (entry.second > state.time) invalid("torch turn-off");
         try {
-            auto entry = std::make_unique<StrictLevel>(bundle(), l);
+            auto entry = std::make_unique<StrictLevel>(bundle(), l, interrupt);
             entry->random = gameplay::LevelRandom::from_state(l.random);
             entry->random_tick = l.random_tick;
             levels[static_cast<std::size_t>(id)] = std::move(entry);
@@ -363,6 +367,7 @@ void StrictWorld::restore(const WorldDump& state) {
             invalid("ticket");
     std::set<contracts::EntityId> customers;
     for (const auto& p : state.players) {
+        poll(interrupt);
         if (!p.valid_merchant(bundle()) || (p.merchant.read().open() &&
             !customers.insert(p.merchant.read().target).second)) invalid("invalid merchant session");
         if (!p.statistics.empty() && (bundle().rules->id != contracts::portal_rules || p.player == contracts::PlayerKey{} ||
@@ -381,10 +386,14 @@ void StrictWorld::restore(const WorldDump& state) {
             !maps.restore(m.id, m)) invalid("map");
 }
 
+// What a tick computes that ended with this time, weather and rules.
+std::uint8_t StrictWorld::settled_darkness() const {
+    return gameplay::sky_darken(header.weather, header.day_time - (gameplay::game_rule_value(bundle(), header.game_rules, "doDaylightCycle") != 0));
+}
+
 WorldDump StrictWorld::headers() const {
     auto out = header;
-    out.tickets = tickets.list();
-    std::ranges::sort(out.tickets, {}, &gameplay::Ticket::id);
+    out.tickets = tickets.list(); // by id
     for (auto id : contracts::level_order) {
         const auto& src = level(id);
         if (src.store.empty() && src.players.empty() && !src.last_active && src.sequences.empty()) continue;
@@ -398,6 +407,7 @@ WorldDump StrictWorld::headers() const {
         dst.sequences.assign(src.sequences.begin(), src.sequences.end());
         for (const auto& [key, p] : src.players) dst.presences.push_back(p);
     }
+    if (darken != settled_darkness()) out.darkness = darken;
     return out;
 }
 

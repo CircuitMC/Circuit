@@ -15,9 +15,11 @@
     "growth/sea_pickles",
     "growth/ground_meal",
     "growth/trees",
+    "growth/tree_acacia",
     "growth/placed_features"
   ],
   "deviations": [
-    "a click on a block's side under a warm ocean and short grass without room above it were not recorded"
+    "a click on a block's side under a warm ocean and short grass without room above it were not recorded",
+    "bone meal leaves 27 extra acacia leaves in growth/tree_acacia on both releases"
   ]
 }

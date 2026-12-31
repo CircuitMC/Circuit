@@ -72,8 +72,9 @@ Modifier Compiler::component(const Json& node, std::string_view kind, int depth)
             is("zoom", node.find("zoom"), [](const Json& v) { return v.as_number() == 1; }) &&
             is("search_radius", node.find("search_radius"), [](const Json& v) { return v.as_number() == 50; });
         return [treasure](Draw& d, Draft& s) {
-            if (s.item.item != gameplay::items::map || !d.context.treasure_map) return;
-            require(treasure);
+            // Maps to other structures cannot be made yet. They stay plain
+            // maps, as on the official servers when no structure is found.
+            if (!treasure || s.item.item != gameplay::items::map || !d.context.treasure_map) return;
             if (auto components = d.context.treasure_map())
                 s.item = {gameplay::items::filled_map, 1, 0, std::move(*components)};
         };

@@ -3,6 +3,7 @@
 #include <set>
 #include <circuit/gameplay/editor_cell.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
+#include <circuit/gameplay/hive_resident.hpp>
 #include <circuit/gameplay/spawner.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/contracts/command_storage.hpp>
@@ -137,7 +138,7 @@ bool hive_block(BlockState state) noexcept {
 
 bool BlockEntity::valid_hive() const {
     if (!hive) return true;
-    if (!hive->valid()) return false;
+    if (!hive_resident::valid(*hive)) return false;
     BlockEntity canonical{};
     canonical.kind = BlockType::other;
     canonical.order = order;
@@ -157,7 +158,7 @@ bool BlockEntity::valid_treasure() const {
     if (!treasure) return true;
     if (!treasure->valid()) return false;
     const auto& stack = treasure->item;
-    if (!stack.empty() && (!items::valid(stack.item) || stack.count > items::max_stack(stack) ||
+    if (!stack.empty() && (!items::valid(stack.item) || stack.count > items::most_held(stack) ||
                            !items::valid_damage(stack))) return false;
     BlockEntity canonical{};
     canonical.kind = BlockType::other;
@@ -173,7 +174,7 @@ bool BlockEntity::valid_pot() const {
     const auto& stack = slots.front();
     if (stack.empty()) {
         if (stack != ItemStack{}) return false;
-    } else if (!items::valid(stack.item) || stack.count > items::max_stack(stack) ||
+    } else if (!items::valid(stack.item) || stack.count > items::most_held(stack) ||
                !items::valid_damage(stack)) return false;
     BlockEntity canonical{};
     canonical.kind = BlockType::other;
@@ -210,7 +211,7 @@ bool BlockEntity::valid_trial() const {
     if (!trial) return true;
     if (!trial.valid()) return false;
     const auto valid = [](const contracts::ItemStack& s) {
-        return items::valid(s.item) && s.count <= items::max_stack(s) && items::valid_damage(s);
+        return items::valid(s.item) && s.count <= items::most_held(s) && items::valid_damage(s);
     };
     if (const auto* vault = trial.vault()) {
         if ((!vault->key.empty() && !valid(vault->key)) || (!vault->display.empty() && !valid(vault->display)) ||
@@ -287,7 +288,7 @@ bool BlockEntity::valid_campfire() const {
     for (const auto& stack : slots) {
         if (stack.empty()) {
             if (stack != ItemStack{}) return false;
-        } else if (!items::valid(stack.item) || stack.count > items::max_stack(stack) ||
+        } else if (!items::valid(stack.item) || stack.count > items::most_held(stack) ||
                    !items::valid_damage(stack)) return false;
     }
     BlockEntity canonical{};
@@ -324,6 +325,27 @@ bool BlockEntity::valid_loot() const {
     return *this == canonical;
 }
 
+bool BlockEntity::bound_to(BlockState state) const {
+    if (loot)
+        return state.is(kind) && (!pot_sherds || is_decorated_pot(state)) &&
+               (loot.table != DeferredLoot::Table::spawn_bonus_chest || state.variant() == 0);
+    if (heart) return heart_block(state);
+    if (hive) return hive_block(state);
+    if (treasure) return brushable(state);
+    if (trial) return trial_cell::matches(state, trial);
+    if (conduit) return conduit::block(state);
+    if (program) return command_cell::mode(state).has_value();
+    if (editor) return editor_cell::matches(state, editor);
+    if (gateway) return gateway::block(state);
+    if (catalyst) return catalyst::block(state);
+    if (shrieker) return vibration::shrieker(state);
+    if (sensor) return vibration::sensor(state) && vibration::calibrated(state) == sensor->calibrated;
+    if (sign) return is_sign(state) && hanging_sign(state) == sign->hanging;
+    if (campfire) return is_campfire(state);
+    if (pot_sherds) return is_decorated_pot(state);
+    return jukebox_matches(state, *this);
+}
+
 bool LevelDump::valid_bound_inventories(bool detached, bool borrowed) const {
     std::map<BlockPos, const BlockEntity*> boxes;
     std::set<std::uint64_t> orders;
@@ -342,40 +364,7 @@ bool LevelDump::valid_bound_inventories(bool detached, bool borrowed) const {
         auto it = boxes.find(pos);
         if (it == boxes.end()) continue;
         const auto state = BlockState::decode(raw);
-        if (!it->second || !state) return false;
-        if (it->second->loot) {
-            if (!state->is(it->second->kind)) return false;
-            if (it->second->pot_sherds && !is_decorated_pot(*state)) return false;
-            if (it->second->loot.table == DeferredLoot::Table::spawn_bonus_chest && state->variant() != 0) return false;
-        } else if (it->second->heart) {
-            if (!heart_block(*state)) return false;
-        } else if (it->second->hive) {
-            if (!hive_block(*state)) return false;
-        } else if (it->second->treasure) {
-            if (!brushable(*state)) return false;
-        } else if (it->second->trial) {
-            if (!trial_cell::matches(*state, it->second->trial)) return false;
-        } else if (it->second->conduit) {
-            if (!conduit::block(*state)) return false;
-        } else if (it->second->program) {
-            if (!command_cell::mode(*state)) return false;
-        } else if (it->second->editor) {
-            if (!editor_cell::matches(*state, it->second->editor)) return false;
-        } else if (it->second->gateway) {
-            if (!gateway::block(*state)) return false;
-        } else if (it->second->catalyst) {
-            if (!catalyst::block(*state)) return false;
-        } else if (it->second->shrieker) {
-            if (!vibration::shrieker(*state)) return false;
-        } else if (it->second->sensor) {
-            if (!vibration::sensor(*state) || vibration::calibrated(*state) != it->second->sensor->calibrated) return false;
-        } else if (it->second->sign) {
-            if (!is_sign(*state) || hanging_sign(*state) != it->second->sign->hanging) return false;
-        } else if (it->second->campfire) {
-            if (!is_campfire(*state)) return false;
-        } else if (it->second->pot_sherds) {
-            if (!is_decorated_pot(*state)) return false;
-        } else if (!jukebox_matches(*state, *it->second)) return false;
+        if (!it->second || !state || !it->second->bound_to(*state)) return false;
         it->second = nullptr;
     }
     return std::ranges::none_of(boxes, [](const auto& entry) { return entry.second; });
@@ -1213,7 +1202,7 @@ bool PlayerInventory::valid_merchant(const contracts::VersionBundle& bundle) con
         session.offer >= contracts::max_merchant_offers || session.hero > 256 || bundle.rules->id != contracts::portal_rules) return false;
     for (const auto& stack : session.payment) {
         if (stack == ItemStack{}) continue;
-        if (!items::valid(stack.item) || !stack.count || stack.count > items::max_stack(stack) ||
+        if (!items::valid(stack.item) || !stack.count || stack.count > items::most_held(stack) ||
             !items::valid_damage(stack) || (!stack.components.empty() && stack.components.protocol() != bundle.protocol))
             return false;
     }
@@ -1224,7 +1213,7 @@ bool PlayerInventory::valid_extra_equipment(const contracts::VersionBundle& bund
     for (const auto& stack : extra_equipment) {
         if (stack == ItemStack{}) continue;
         if (!avatar || bundle.protocol != 772 || bundle.rules->id != contracts::portal_rules ||
-            !items::valid(stack.item) || !stack.count || stack.count > items::max_stack(stack) ||
+            !items::valid(stack.item) || !stack.count || stack.count > items::most_held(stack) ||
             !items::valid_damage(stack) || (!stack.components.empty() && stack.components.protocol() != 772)) return false;
     }
     return true;
@@ -1342,6 +1331,7 @@ std::string first_difference(const WorldDump& a, const WorldDump& b) {
         return "game rules: set only in the second";
     }
     if (a.day_time != b.day_time) return std::format("day time {} != {}", a.day_time, b.day_time);
+    if (a.darkness != b.darkness) return "darkness of the last tick";
     if (a.spawn_monsters != b.spawn_monsters) return "monster spawning";
     if (a.traders != b.traders) return "wandering trader schedule";
     if (a.schedule != b.schedule) return "scheduled functions";
@@ -1665,6 +1655,7 @@ std::uint64_t digest(const WorldDump& d) {
         h.add(0x7472616465727301ULL);
         h.add(t.delay); h.add(t.chance); h.add(t.interval); h.add(t.last.high); h.add(t.last.low);
     }
+    if (d.darkness) { h.add(0x6461726b6e657373ULL); h.add(*d.darkness); }
     if (d.insomnia_delay) { h.add(0x696e736f6d6e6961ULL); h.add(d.insomnia_delay); }
     if (const auto& s = d.siege; s != SiegeState{}) {
         h.add(0x7369656765ULL); h.add(s.spot); h.add(s.left); h.add(s.delay); h.add(std::to_underlying(s.stage));
@@ -5074,7 +5065,7 @@ bool UndeadProfile::valid() const noexcept {
         if (!(chance >= 0 && chance <= 2) || std::signbit(chance)) return false;
         const auto& item = equipment[i];
         if (item == ItemStack{}) continue;
-        if (!items::valid(item.item) || item.empty() || item.count > items::max_stack(item) ||
+        if (!items::valid(item.item) || item.empty() || item.count > items::most_held(item) ||
             !items::valid_damage(item)) return false;
         if (!item.components.empty()) {
             const auto release = item.components.protocol();
@@ -5201,7 +5192,7 @@ bool CartData::valid() const {
     int protocol = name.empty() ? 0 : name.protocol();
     for (const auto& item : slots) {
         if (item == ItemStack{}) continue;
-        if (!items::valid(item.item) || item.empty() || item.count > items::max_stack(item) ||
+        if (!items::valid(item.item) || item.empty() || item.count > items::most_held(item) ||
             !items::valid_damage(item)) return false;
         if (item.components.empty()) continue;
         const int release = item.components.protocol();
@@ -5209,6 +5200,15 @@ bool CartData::valid() const {
         protocol = release;
     }
     return true;
+}
+
+void BoatRide::vacate(std::size_t seat) noexcept {
+    if (!seat) {
+        paddles = 0;
+        strokes = {};
+        seats[0] = seats[1];
+    }
+    seats[1] = {};
 }
 
 bool BoatRide::valid(bool chest) const noexcept {
@@ -5259,7 +5259,7 @@ bool Entity::supports_equipped(const contracts::VersionBundle& bundle) const noe
     if (kind == EntityKind::wandering_trader && !resident().compatible(bundle.protocol)) return false;
     const auto accepts = [&](const contracts::ItemStack& stack) {
         if (stack.empty()) return stack == contracts::ItemStack{};
-        return items::valid(stack.item) && stack.count <= items::max_stack(stack) &&
+        return items::valid(stack.item) && stack.count <= items::most_held(stack) &&
                items::valid_damage(stack) &&
                (stack.components.empty() || stack.components.protocol() == bundle.protocol);
     };
@@ -5300,7 +5300,7 @@ bool Entity::supports_exhibit(const contracts::VersionBundle& bundle) const noex
         if (!s || s->is_unloaded()) return false;
     }
     const auto& item = d.item;
-    return item.empty() || (items::valid(item.item) && items::valid_damage(item) && item.count <= items::max_stack(item) &&
+    return item.empty() || (items::valid(item.item) && items::valid_damage(item) && item.count <= items::most_held(item) &&
                             (item.components.empty() || item.components.protocol() == bundle.protocol));
 }
 
@@ -5317,7 +5317,7 @@ bool Entity::supports_hanging(const contracts::VersionBundle& bundle) const noex
         !pushed(velocity.x) || !pushed(velocity.y) || !pushed(velocity.z) || position != d.center(art) || !contracts::within_border(position)) return false;
     const auto& item = d.item;
     return item.empty() || (items::valid(item.item) && items::valid_damage(item) &&
-           item.count <= items::max_stack(item) && (item.components.empty() || item.components.protocol() == bundle.protocol));
+           item.count <= items::most_held(item) && (item.components.empty() || item.components.protocol() == bundle.protocol));
 }
 
 bool Entity::supports_eye(const contracts::VersionBundle& bundle) const noexcept {
@@ -5327,7 +5327,7 @@ bool Entity::supports_eye(const contracts::VersionBundle& bundle) const noexcept
     const auto& o = eye();
     const auto& item = o.item;
     return o.valid() && (item.empty() || (items::valid(item.item) && items::valid_damage(item) &&
-        item.count <= items::max_stack(item) && (item.components.empty() || item.components.protocol() == bundle.protocol)));
+        item.count <= items::most_held(item) && (item.components.empty() || item.components.protocol() == bundle.protocol)));
 }
 bool Entity::supports_ominous_item(const contracts::VersionBundle& bundle) const noexcept {
     if (kind != EntityKind::ominous_item_spawner) return true;
@@ -5336,7 +5336,7 @@ bool Entity::supports_ominous_item(const contracts::VersionBundle& bundle) const
     const auto& o = ominous_item();
     const auto& item = o.item;
     return o.valid() && (item.empty() || (items::valid(item.item) && items::valid_damage(item) &&
-        item.count <= items::max_stack(item) && (item.components.empty() || item.components.protocol() == bundle.protocol)));
+        item.count <= items::most_held(item) && (item.components.empty() || item.components.protocol() == bundle.protocol)));
 }
 
 bool Entity::supports_fireball(const contracts::VersionBundle& bundle) const noexcept {
@@ -5513,7 +5513,7 @@ std::optional<std::string_view> entity_payload_fault(const Entity& e) {
     switch (e.kind) {
     case EntityKind::item: {
         const auto& it = e.item();
-        if (!items::valid(it.stack.item) || it.stack.count < 1 || it.stack.count > items::max_stack(it.stack)
+        if (!items::valid(it.stack.item) || it.stack.count < 1 || it.stack.count > items::most_held(it.stack)
             || !items::valid_damage(it.stack) || it.pickup_delay > item_pickup_never)
             return "entity stack";
         if (!it.rotation.finite()) return "item rotation";

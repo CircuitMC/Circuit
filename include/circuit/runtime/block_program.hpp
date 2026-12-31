@@ -4,10 +4,13 @@
 #include <circuit/gameplay/command_cell.hpp>
 #include <functional>
 #include <map>
+#include <circuit/runtime/forced_chunks.hpp>
 
 namespace circuit::gameplay {
 class RuleContext;
 class Scoreboard;
+class BossBars;
+class TicketSet;
 class CommandStore;
 struct PlacementResult;
 }
@@ -32,12 +35,22 @@ struct TransportEffect {
     bool operator==(const TransportEffect&) const = default;
 };
 
+// A structure as a player's button saved it. Unlike what redstone saves
+// under the same name, it also belongs in a file.
+struct SavedStructure {
+    std::string name;
+    contracts::editor::TemplateHandle value;
+    bool operator==(const SavedStructure& o) const { return name == o.name && *value == *o.value; }
+};
+
 struct BlockEffects {
     std::vector<BlockMessage> messages;
     std::vector<contracts::SetGameRule> rules;
     std::optional<std::uint8_t> difficulty;
     std::vector<contracts::PlayerMode> modes{};
     std::vector<TransportEffect> transports{};
+    std::vector<SavedStructure> structures{};
+    std::optional<ForcedChunks> forced{};
     std::size_t bytes{};
     bool operator==(const BlockEffects&) const = default;
     bool append_messages(BlockEffects staged) {
@@ -93,6 +106,8 @@ struct BlockSource {
     contracts::BlockPos pos;
     const std::map<std::string, std::int32_t>& rules;
     const gameplay::Scoreboard& scores;
+    const gameplay::BossBars& bars;
+    const gameplay::TicketSet& tickets;
     const gameplay::CommandStore& storage;
     const std::int64_t& day_time;
     BlockEffects& effects;

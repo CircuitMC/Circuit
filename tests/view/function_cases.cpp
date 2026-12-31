@@ -1581,6 +1581,33 @@ CIRCUIT_TEST("changed packs cannot renumber the recipe or pattern of a window th
     }
 }
 
+CIRCUIT_TEST("a scheduled function changes the start ticket, with and without command blocks") {
+    FunctionPack pack;
+    pack.add("rest", "gamerule spawnChunkRadius 0");
+    for (const bool blocks : {false, true}) for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto config = app::parse_config("floor-y=0\nseed=41\ngame-rule.spawnChunkRadius=1\nplayer-rules=v15\n"
+                                        "entity-namespace=6514614b-38ea-4024-b27d-e4754881f540\n");
+        config.version = version;
+        config.world = pack.root / std::format("world-{}-{}", version, blocks);
+        config.command_blocks = blocks;
+        config.packs.packs.push_back(pack.pack);
+        app::World world(config, app::World::Open::play);
+        world.advance();
+        const auto starts = [&] {
+            const auto state = world.engine().dump();
+            return std::ranges::count(state.tickets, TicketType::start, &gameplay::Ticket::type);
+        };
+        require(starts() == 1, "the start ticket");
+        StoredPlacement order;
+        order.return_only = true;
+        order.operation = ScheduleFunction{"probe:rest", false, 1, false};
+        world.commands().admit(std::move(order)).value();
+        for (int i = 0; i < 4; ++i) world.advance();
+        require(gameplay::game_rule_value(config.bundle(), world.engine().dump().game_rules, "spawnChunkRadius") == 0, "the function ran");
+        require(starts() == 0, "a radius of zero releases the columns");
+    }
+}
+
 CIRCUIT_TEST("JSON-only packs preserve saved identity and function changes cannot replace a pending log") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         FunctionPack pack;

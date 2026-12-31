@@ -188,9 +188,14 @@ CartRecord cargo(RuleContext& ctx, const Entity& e, bool commit) {
     LootCharts charts;
     RewardContext env;
     charts.bind(env, ctx, contracts::block_of(e.position));
+    const auto known = [&]() -> const RewardTable* {
+        if (!ctx.data()) return nullptr;
+        const auto it = ctx.data()->reward_tables.find(data.loot.key);
+        return it == ctx.data()->reward_tables.end() ? nullptr : it->second.get();
+    }();
     if (data.loot.seed) data.slots = bonus_contents(ctx.data(), data.loot, data.slots.size(), &env);
-    else {
-        const auto& table = *ctx.data()->reward_tables.at(data.loot.key);
+    else if (known) {
+        const auto& table = *known;
         const auto& key = table.sequence();
         RewardRandom draws{ctx.preview_level_random()};
         if (!key.empty()) draws.named = ctx.preview_random_sequence(key, table.sequence_hash()).value();
@@ -222,12 +227,15 @@ CartRecord unseal(RuleContext& ctx, const Entity& e) {
 Plan open(RuleContext& ctx, contracts::PlayerKey player, EntityId id) {
     const auto* e = ctx.peek_entity(id);
     if (!e || !inventory(*e)) return std::unexpected(ErrorCode::not_usable);
-    if (!e->vehicle_load()->loot) return [] {};
+    if (!e->vehicle_load()->loot) return [&ctx, player] { end_drag(ctx, player); };
     const auto here = ctx.presence_of(player);
     const auto* inv = ctx.peek_player(player);
     if (!here || here->spectator || !inv || !inv->avatar || inv->avatar->game_mode == 3 ||
         !can_open_vehicle(ctx.data(), e->vehicle_load()->loot)) return std::unexpected(ErrorCode::not_usable);
-    return [&ctx, id] { (void)unseal(ctx, *ctx.peek_entity(id)); };
+    return [&ctx, player, id] {
+        end_drag(ctx, player);
+        (void)unseal(ctx, *ctx.peek_entity(id));
+    };
 }
 
 unsigned break_capacity(RuleContext& ctx, const Entity& body, bool keep_cart) {

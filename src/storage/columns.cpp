@@ -118,7 +118,7 @@ bool visit_lists(auto& level, auto visit) {
 }
 
 Status store_column(Filesystem& fs, ColumnWrites& writes, const Path& root, const std::string& hash,
-                    const protocol::Bytes& bytes, std::set<std::string>* damaged) {
+                    const protocol::Bytes& bytes, std::set<std::string>* damaged, bool repair) {
     const auto name = column_name(hash);
     const auto path = root / name;
     if (fs.exists(path)) {
@@ -127,11 +127,19 @@ Status store_column(Filesystem& fs, ColumnWrites& writes, const Path& root, cons
         if (auto ok = writes.flush(); !ok) return ok;
         auto existing = fs.read_file(path);
         if (!existing) return std::unexpected(existing.error());
-        if (*existing == bytes) return {};
+        if (*existing == bytes) {
+            if (damaged) damaged->erase(name); // repaired since that was found
+            return {};
+        }
         // Replaying the fallback can produce the exact original bytes.
         // Keep the damaged copy for diagnosis before repairing its slot.
         const auto archive = root / ("damaged-" + name);
-        if (!damaged || !damaged->contains(name) || fs.exists(archive)) return std::unexpected("conflicting column " + name);
+        const bool known = damaged && damaged->contains(name);
+        // The name is the hash of the content, so a mismatch proves damage
+        // that nothing has reported yet. The world matters more than an
+        // earlier damaged copy.
+        const bool proven = damaged && repair && sha256_hex(*existing) != hash;
+        if (!proven && (!known || fs.exists(archive))) return std::unexpected("conflicting column " + name);
         if (auto ok = fs.rename(path, archive); !ok) return ok;
         damaged->erase(name);
     }
@@ -227,7 +235,8 @@ struct Payloads {
 
 std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& root, Checkpoint& c,
                                                    const ColumnIndex& previous, const std::set<ChunkKey>* dirty,
-                                                   std::set<std::string>* damaged, const std::optional<FlatColumns>& flat) {
+                                                   std::set<std::string>* damaged, const std::optional<FlatColumns>& flat,
+                                                   bool repair = false) {
     if (auto ok = check_ids(c.state); !ok) return std::unexpected(ok.error());
     Payloads result;
     ColumnWrites writes(fs);
@@ -338,7 +347,7 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
             if (const auto ok = decode_column(bytes, {level.dimension, pos}, format->base); !ok) return std::unexpected(ok.error());
             auto& hash = result.columns.at({level.dimension, pos});
             hash = sha256_hex(bytes);
-            if (auto ok = store_column(fs, writes, root, hash, bytes, damaged); !ok) return std::unexpected(ok.error());
+            if (auto ok = store_column(fs, writes, root, hash, bytes, damaged, repair); !ok) return std::unexpected(ok.error());
         }
         if ((result.residents && level.dimension == contracts::DimensionId::overworld) ||
             residents_before != result.secondary_state.entities)
@@ -373,8 +382,9 @@ Status prepare_column_files(Filesystem& fs, const Path& root, Checkpoint c, Colu
 
 std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path& root, std::uint64_t generation, Checkpoint c,
                                                     const ColumnIndex& previous, const std::set<ChunkKey>* dirty,
-                                                    std::set<std::string>& damaged, const std::optional<FlatColumns>& flat) {
-    auto files = write_payloads(fs, root, c, previous, dirty, &damaged, flat);
+                                                    std::set<std::string>& damaged, const std::optional<FlatColumns>& flat,
+                                                    bool repair) {
+    auto files = write_payloads(fs, root, c, previous, dirty, &damaged, flat, repair);
     if (!files) return std::unexpected(files.error());
     const auto header = encode_header(c, files->format);
     if (const auto ok = decode_header(header, {}); !ok) return std::unexpected(ok.error());
@@ -437,7 +447,8 @@ std::expected<Generation, std::string> stage_columns(Filesystem& fs, const Path&
 std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const Path& root, std::uint64_t generation,
                                                    std::span<const std::byte> bytes, std::int32_t format, ColumnIndex& columns,
                                                    bool& unsupported, std::set<std::string>& damaged,
-                                                   const TerrainLoader& terrain, const StructureLoader& structures) {
+                                                   const TerrainLoader& terrain, const StructureLoader& structures,
+                                                   const std::atomic<bool>* stop) {
     protocol::Reader r(bytes);
     const auto magic = r.raw(generation_magic.size());
     auto version = r.u8();
@@ -554,7 +565,7 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     unsupported = initial || empty_dimensions || shared || layout.item_portals || layout.cow_activity || layout.item_no_gravity || layout.tick_targets ||
                   layout.scoreboard || layout.bossbars || layout.mobile_cows || layout.boss_order || layout.command_storage ||
                   layout.sheep_activity || layout.chicken_activity || layout.nether_items || layout.animal_injuries || layout.column_biomes || layout.inhabited_time || layout.player_credit || layout.creature_fire || layout.restored_hurt || layout.animal_attacker || layout.animal_profile || layout.animal_traits || layout.animal_names || layout.endermite_traits || layout.creature_air || layout.fluid_targets || layout.creature_frost || layout.creature_contact || layout.zombies || layout.crossbows || layout.rockets || layout.drowned || layout.arrow_origins || layout.tridents || layout.projectile_tags || layout.ownerless_throws || layout.mob_arrows || layout.skeletons || layout.launch_data || layout.lightning || layout.piglins || layout.fish || layout.creepers || layout.clouds || layout.fishing || layout.undead_effects || layout.undead_traits || layout.mob_spawners ||
-                  layout.structures || layout.root_boats || layout.host_rules || layout.editors || layout.section_places || layout.tnt_lighters || layout.creature_targets || layout.voices || layout.raider_pauses || layout.sieges || layout.portal_kinds || layout.spawner_plans || layout.world_border || layout.command_tags || layout.locator || layout.walk_effects || layout.map_pins || layout.rail_seats || layout.cart_pitch || layout.cart_loot || layout.seeker_eyes || layout.pale_hearts || layout.exhibitions || layout.wall_objects || layout.trader_timer || layout.bee_hives || layout.shoulder_birds || layout.insomnia_timer || layout.golem_throws || layout.guided || layout.hero_prices || layout.invasions || layout.patrol_timer || layout.fangs || layout.pig_rides || layout.tagged_piglins || layout.equipment || layout.merchants || layout.statistics || layout.player_profile || layout.knowledge || layout.decorated_pots || layout.vaults || layout.trials || layout.conduits || layout.programs || layout.gateways || layout.catalysts || layout.minecarts || layout.shriekers || layout.sensors || layout.signs || layout.campfires || layout.husks_and_wither_skeletons || layout.cart_devices || layout.lingering_bottles || layout.boat_hulls || layout.boat_rides || layout.world_spawn || layout.lingering_clouds || layout.forced_modes || layout.small_loot || layout.wide_outputs || layout.command_carts || layout.wind_charges || layout.llama_spit || layout.visual_bolt || layout.undead_archive || layout.leashes || layout.excavations || layout.breezes || layout.ominous_items || layout.infected || layout.villagers || layout.mob_splashes || layout.cats || layout.witches || layout.ghasts || layout.blazes || layout.fireballs || layout.transit || layout.dragons || layout.end_crystals || layout.wardens || layout.endermen || layout.slimes || layout.iron_golems || layout.silverfish || layout.deferred_loot || layout.ground_roams || layout.jukeboxes || layout.item_throwers || layout.spiders || layout.section_order || layout.extra_equipment || layout.spawn_water_ambient || layout.spawn_monsters || layout.walking_injuries || layout.avatar_travel || layout.player_motion || layout.walking_flock || layout.pigs || layout.food_follow || layout.player_spawn || layout.sheared || layout.grazing || layout.player_sleep || layout.landing || layout.wild || layout.spawners || layout.adventure || layout.end_fight || layout.default_mode || layout.player_arrows || layout.arrow_injuries || layout.arrow_fire || layout.arrow_ammo || layout.fixed_wounds || layout.animal_effects || layout.item_owners || layout.animal_fractions || layout.wool_colors || layout.snowballs || layout.snow_contact || layout.eggs || layout.chicken_data || layout.animal_levels || layout.bottles || layout.pearls || layout.saved_pearls || layout.endermites || layout.farm_variants || layout.splashes || layout.splash_effects;
+                  layout.structures || layout.root_boats || layout.host_rules || layout.editors || layout.section_places || layout.tnt_lighters || layout.creature_targets || layout.hive_residents || layout.voices || layout.raider_pauses || layout.darkness || layout.sieges || layout.portal_kinds || layout.spawner_plans || layout.world_border || layout.command_tags || layout.locator || layout.walk_effects || layout.map_pins || layout.rail_seats || layout.cart_pitch || layout.cart_loot || layout.seeker_eyes || layout.pale_hearts || layout.exhibitions || layout.wall_objects || layout.trader_timer || layout.bee_hives || layout.shoulder_birds || layout.insomnia_timer || layout.golem_throws || layout.guided || layout.hero_prices || layout.invasions || layout.patrol_timer || layout.fangs || layout.pig_rides || layout.tagged_piglins || layout.equipment || layout.merchants || layout.statistics || layout.player_profile || layout.knowledge || layout.decorated_pots || layout.vaults || layout.trials || layout.conduits || layout.programs || layout.gateways || layout.catalysts || layout.minecarts || layout.shriekers || layout.sensors || layout.signs || layout.campfires || layout.husks_and_wither_skeletons || layout.cart_devices || layout.lingering_bottles || layout.boat_hulls || layout.boat_rides || layout.world_spawn || layout.lingering_clouds || layout.forced_modes || layout.small_loot || layout.wide_outputs || layout.command_carts || layout.wind_charges || layout.llama_spit || layout.visual_bolt || layout.undead_archive || layout.leashes || layout.excavations || layout.breezes || layout.ominous_items || layout.infected || layout.villagers || layout.mob_splashes || layout.cats || layout.witches || layout.ghasts || layout.blazes || layout.fireballs || layout.transit || layout.dragons || layout.end_crystals || layout.wardens || layout.endermen || layout.slimes || layout.iron_golems || layout.silverfish || layout.deferred_loot || layout.ground_roams || layout.jukeboxes || layout.item_throwers || layout.spiders || layout.section_order || layout.extra_equipment || layout.spawn_water_ambient || layout.spawn_monsters || layout.walking_injuries || layout.avatar_travel || layout.player_motion || layout.walking_flock || layout.pigs || layout.food_follow || layout.player_spawn || layout.sheared || layout.grazing || layout.player_sleep || layout.landing || layout.wild || layout.spawners || layout.adventure || layout.end_fight || layout.default_mode || layout.player_arrows || layout.arrow_injuries || layout.arrow_fire || layout.arrow_ammo || layout.fixed_wounds || layout.animal_effects || layout.item_owners || layout.animal_fractions || layout.wool_colors || layout.snowballs || layout.snow_contact || layout.eggs || layout.chicken_data || layout.animal_levels || layout.bottles || layout.pearls || layout.saved_pearls || layout.endermites || layout.farm_variants || layout.splashes || layout.splash_effects;
     auto& state = result->state;
     if (initial && ((!shared && !generated_dimensions) || layout.base != player_format ||
                     result->rules_id != contracts::portal_rules || !state.entity_namespace))
@@ -708,9 +719,11 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         const auto level = std::ranges::find(state.levels, key.dimension, &LevelDump::dimension);
         if (level == state.levels.end()) return std::unexpected("column without a level");
         const auto file = column_name(*hash);
+        if (stop && *stop) return std::unexpected("interrupted");
         auto data = fs.read_file(root / file);
         if (!data) {
             unsupported = false;
+            if (!fs.exists(root / file)) damaged.insert(file); // the next save writes it again
             return std::unexpected(data.error());
         }
         if (sha256_hex(*data) != *hash) {
@@ -738,7 +751,7 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
     if (rows)
         if (auto ok = rows->restore(state.level(contracts::DimensionId::overworld), compact, columns,
                                     canopy ? &*canopy : nullptr, &orders,
-                                    assembled_cells ? &*assembled_cells : nullptr); !ok)
+                                    assembled_cells ? &*assembled_cells : nullptr, stop); !ok)
             return std::unexpected(ok.error());
     // Wait until the external index has passed its ordering checks.
     // Every saved coordinate must have exactly one owner, including
@@ -748,7 +761,7 @@ std::expected<Checkpoint, std::string> load_columns(const Filesystem& fs, const 
         auto profile = root_profile.secondary(dimension, std::move(entry.digests));
         if (!profile) return std::unexpected("missing secondary terrain");
         const auto* updates = entry.updates.ticks.empty() ? nullptr : &entry.updates;
-        if (auto ok = profile->restore(state.level(dimension), entry.chunks, columns, updates, &orders); !ok)
+        if (auto ok = profile->restore(state.level(dimension), entry.chunks, columns, updates, &orders, nullptr, stop); !ok)
             return std::unexpected(ok.error());
     }
     for (const auto& [dimension, records] : empty) {

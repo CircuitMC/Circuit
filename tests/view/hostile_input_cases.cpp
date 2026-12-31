@@ -4,6 +4,7 @@
 #include <circuit/gameplay/rng.hpp>
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <map>
 #include <string>
 #include <vector>
@@ -241,7 +242,8 @@ CIRCUIT_TEST("an inventory larger than one frame is delivered in parts") {
                 });
             };
             int ticks = 0;
-            for (; ticks < 20 && !(ticks && complete()); ++ticks) {
+            // 5.4 MB at 64 KiB a turn, after the first MiB.
+            for (; ticks < 100 && !(ticks && complete()); ++ticks) {
                 h.tick();
                 const auto packets = h.selected(kinds);
                 std::size_t bytes{};
@@ -253,6 +255,158 @@ CIRCUIT_TEST("an inventory larger than one frame is delivered in parts") {
             h.tick();
             require(h.selected(kinds).empty(), "and is not repeated");
         }
+    }
+}
+
+CIRCUIT_TEST("large stacks that are asked for again and again are sent at a steady rate") {
+    for (auto version : releases) {
+        Host h(version, portal_rules);
+        h.join();
+        h.tick();
+        const auto large = bulky(h.bundle.protocol, 900'000);
+        h.tick({SetPlayerSlot{player, 20, {items::stone, 1, 0, large}}});
+        const std::vector<int> kinds{h.packet("container_set_content"), h.packet("container_set_slot")};
+        Shown shown;
+        std::size_t bytes{};
+        const auto turn = [&] {
+            h.tick();
+            const auto packets = h.selected(kinds);
+            for (const auto& p : packets) bytes += p.size();
+            shown.read(h, packets, 0);
+        };
+        for (int i = 0; i < 60; ++i) {
+            // An impossible slot: everything is sent again.
+            h.input(h.play("container_click").varint(0).varint(0).i16(500).i8(0).varint(0).varint(0).varint(0).take());
+            turn();
+        }
+        require(bytes < (1u << 20) + 60 * (64u << 10) + 900'000, std::format("{} bytes in 60 turns", bytes));
+        for (int i = 0; i < 20; ++i) turn();
+        require(shown.slots.at(20).components == large, "the stack still arrives");
+        bytes = 0;
+        for (int i = 0; i < 20; ++i) turn();
+        require(!bytes && h.sessions.find(h.id), "and is not repeated");
+    }
+}
+
+CIRCUIT_TEST("entities with large items appear at a steady rate and others at once") {
+    for (auto version : releases) {
+        Host h(version, portal_rules, nullptr, 1);
+        h.join();
+        h.tick();
+        const auto drop = [&](int i, ComponentPatch patch) -> CommandBody {
+            return SpawnItem{{2. + i % 14, 1., 2. + i / 14}, {}, {items::stone, 1, 0, std::move(patch)}, 32767, 0};
+        };
+        const auto data = h.packet("set_entity_data"), birth = h.packet("add_entity");
+        struct Seen { std::size_t bytes{}, births{}; };
+        const auto seen = [&](net::ConnId id, std::size_t& read) {
+            Seen sum;
+            for (const auto& p : h.selected(id, read, {data, birth})) {
+                if (protocol::open_packet(p)->id == birth) ++sum.births;
+                else sum.bytes += p.size();
+            }
+            return sum;
+        };
+        constexpr std::size_t large = 60'000, room = 4u << 20, refill = 64u << 10;
+        std::vector<CommandBody> heap;
+        for (int i = 0; i < 120; ++i) heap.push_back(drop(i, bulky(h.bundle.protocol, large, static_cast<std::uint64_t>(i) + 1)));
+        h.tick(std::move(heap));
+        auto sum = seen(h.id, h.read);
+        require(sum.births > 60 && sum.births < 120 && sum.bytes < 2 * room + refill,
+                std::format("{} births, {} bytes at once", sum.births, sum.bytes));
+        auto births = sum.births;
+        h.tick({drop(125, {})});
+        sum = seen(h.id, h.read);
+        require(sum.births >= 1 && sum.births <= 3 && sum.bytes < 4 * refill, "a plain item does not wait");
+        births += sum.births;
+        // A player who comes near has room of their own.
+        const auto peer = h.network.connect(h.bundle.protocol);
+        h.network.admit({peer, {protocol::Uuid{2, 6}.text(), "Bob", false, {}}, "en_us", 2, 127, 1});
+        h.network.receive(peer->id(), h.play("accept_teleportation").varint(1).take());
+        std::size_t read{}, bytes{}, others{};
+        int turns = 0;
+        constexpr std::size_t all = 121 + 1; // and the other player
+        for (; turns < 80 && (births < all || others < all); ++turns) {
+            h.tick();
+            births += seen(h.id, h.read).births;
+            const auto now = seen(peer->id(), read);
+            others += now.births;
+            bytes += now.bytes;
+            require(bytes < room + (static_cast<std::size_t>(turns) + 1) * refill + large + (64u << 10),
+                    std::format("{} bytes in {} turns", bytes, turns + 1));
+        }
+        require(births == all && others == all, std::format("each one appears: {} and {}", births, others));
+        require(h.sessions.find(h.id) && h.sessions.find(peer->id()), "both stay");
+    }
+}
+
+CIRCUIT_TEST("a frame or a display shows a stack with very large data as the plain item") {
+    for (auto version : releases) {
+        const Host h(version, portal_rules);
+        const auto patch = bulky(h.bundle.protocol, 900'000);
+        const server::WireStack stack{h.item(items::stone), 1, 0, patch};
+        require(h.wire.wall_metadata(5, {}, false, false, {}, {}, stack, {}).size() < 100, "a frame");
+        Exhibit shown;
+        shown.item = {items::stone, 1, 0, patch};
+        require(h.wire.exhibit_metadata(5, ExhibitType::item, shown, stack, 0).size() < 100, "a display");
+    }
+}
+
+CIRCUIT_TEST("reading the components of a used item again counts towards the limit of a turn") {
+    for (auto version : releases) {
+        Host h(version, portal_rules, nullptr, 0);
+        h.join();
+        h.tick();
+        const auto protocol = h.bundle.protocol;
+        const auto thrown = [&] { return 16 - h.engine->player(player)->slots[36].count; };
+        const auto hold = [&](std::size_t bytes) {
+            h.tick({SetPlayerSlot{player, 36, {items::snowball, 16, 0, bytes ? bulky(protocol, bytes) : ComponentPatch{}}}});
+            h.tick();
+        };
+        const auto use = [&](int times) {
+            for (int i = 0; i < times; ++i) h.input(h.play("use_item").varint(0).varint(i).f32(90).f32(0).take());
+            h.tick();
+        };
+        for (const std::size_t bytes : {std::size_t{0}, std::size_t{1000}, std::size_t{16'000}}) {
+            hold(bytes);
+            use(12);
+            require(thrown() == 12, std::format("{} bytes, {} uses", bytes, thrown()));
+        }
+        hold(900'000);
+        const auto acknowledgements = h.packet("block_changed_ack");
+        (void)h.selected({acknowledgements});
+        use(12);
+        require(thrown() == 1, std::format("the largest stacks once per turn, not {}", thrown()));
+        require(!h.selected({acknowledgements}).empty(), "the others are answered");
+        use(12);
+        require(thrown() == 2 && h.sessions.find(h.id), "and once more in the next turn");
+    }
+}
+
+CIRCUIT_TEST("names typed for an item with large components count towards the limit of a turn") {
+    for (auto version : releases) {
+        Host h(version, portal_rules, nullptr, 0);
+        h.join();
+        h.tick();
+        constexpr BlockPos at{1, 0, 0};
+        h.tick({place(at, BlockState::registered(registry::block(
+            registry::find_block(h.bundle.schema.content_release, "anvil").value()).default_state))});
+        h.input(use_on(h, at, 1));
+        h.tick();
+        const auto type = [&](char letter) {
+            std::string name;
+            for (int i = 0; i < 20; ++i) h.input(h.play("rename_item").string(name += letter).take());
+            h.tick();
+            return h.engine->player(player)->anvil_name;
+        };
+        require(type('a') == std::string(20, 'a'), "a plain item takes every letter");
+        const auto large = bulky(h.bundle.protocol, 900'000);
+        h.tick({SetPlayerSlot{player, 36, {items::stone, 1, 0, large}}});
+        // A quick move puts it into the anvil.
+        h.input(h.play("container_click").varint(1).varint(0).i16(30).i8(0).varint(1).varint(0).varint(0).take());
+        h.tick();
+        require(h.engine->player(player)->anvil[0].components == large, "in the anvil");
+        require(type('b') == "b" && type('c') == "c", "one letter per turn");
+        require(h.sessions.find(h.id) && !h.network.delivered(h.id).kicked, "the player stays connected");
     }
 }
 
@@ -421,6 +575,69 @@ CIRCUIT_TEST("command text of any script is echoed or ignored up to the packet's
             h.tick();
             require(h.engine->player(player)->slots[36].item == items::stone, "later input is accepted");
         }
+    }
+}
+
+CIRCUIT_TEST("a turn answers a limited number of suggestion requests and the next one starts anew") {
+    for (auto version : releases) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        const auto offers = h.packet("command_suggestions");
+        (void)h.selected({offers});
+        const auto ask = [&](std::size_t count, const std::string& text) {
+            for (std::size_t i = 0; i < count; ++i)
+                h.input(h.play("command_suggestion").varint(static_cast<std::int32_t>(i)).string(text, 32500).take());
+        };
+        const auto answered = [&] {
+            std::size_t full = 0;
+            for (const auto& bytes : h.selected({offers})) {
+                auto packet = protocol::open_packet(bytes).value();
+                for (int i = 0; i < 3; ++i) (void)packet.fields.varint().value();
+                full += packet.fields.varint().value() != 0;
+            }
+            return full;
+        };
+        // A fast typist or a held key makes one or two in a tick.
+        ask(8, "/gamemode ");
+        h.tick();
+        require(answered() == 8, "ordinary typing is answered");
+        ask(200, "/gamemode ");
+        h.give(36, items::stone);
+        h.tick();
+        const auto answers = answered();
+        require(answers >= 16 && answers <= 32, std::format("{} answers in one turn", answers));
+        h.tick();
+        require(!answered(), "the others got an empty answer and nothing later");
+        ask(1, "/gamemode ");
+        h.tick();
+        require(answered() == 1 && h.sessions.find(h.id), "the next turn answers again");
+        h.give(36, items::stone);
+        h.tick();
+        require(h.engine->player(player)->slots[36].item == items::stone, "later input is accepted");
+    }
+}
+
+CIRCUIT_TEST("suggestions follow nested parts of a command up to a fixed depth") {
+    for (auto version : releases) {
+        Host h(version, portal_rules, nullptr, 1, true);
+        h.join();
+        h.tick();
+        const auto offers = h.packet("command_suggestions");
+        const auto matches = [&](int parts) {
+            std::string text = "/execute ";
+            for (int i = 0; i < parts; ++i) text += "as @s ";
+            (void)h.selected({offers});
+            h.input(h.play("command_suggestion").varint(1).string(text + "ru", 32500).take());
+            h.tick();
+            const auto replies = h.selected({offers});
+            require(replies.size() == 1, "one answer");
+            auto packet = protocol::open_packet(replies[0]).value();
+            for (int i = 0; i < 3; ++i) (void)packet.fields.varint().value();
+            return packet.fields.varint().value();
+        };
+        require(matches(0) == 1 && matches(100) == 1, "run");
+        require(matches(5000) == 0, "too deep to follow");
     }
 }
 
