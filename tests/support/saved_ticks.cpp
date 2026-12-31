@@ -21,7 +21,6 @@
 #include <circuit/runtime/strict.hpp>
 #include <fstream>
 #include <iterator>
-#include <set>
 
 namespace circuit::test {
 storage::Checkpoint round_trip(const storage::Checkpoint& saved) {
@@ -172,28 +171,12 @@ private:
         test::note_fault(std::format("{} of a saved world{}{}: {}", stage, event_.empty() ? "" : " after ", event_, reason),
                          std::format("after tick {} of {}", engine_->time(), bundle_.id));
     }
-    // Cases open the same few actors again and again. One world of each make is enough.
-    bool unseen(const WorldDump& w) const {
-        std::set<std::string> parts;
-        for (const auto& level : w.levels) {
-            for (const auto& e : level.entities)
-                parts.insert(std::format("{}/{}/{}{}{}{}{}{}", static_cast<int>(level.dimension), static_cast<int>(e.kind),
-                                         e.leash() != nullptr, !e.animal_effects().empty(), e.jockey().value != 0, e.on_ground,
-                                         e.returns != 0, !e.animal_name().empty()));
-            for (const auto& [_, cell] : level.block_entities) parts.insert(std::format("b{}", static_cast<int>(cell.kind)));
-        }
-        for (const auto& p : w.players)
-            if (p.avatar) parts.insert(std::format("p{}/{}", static_cast<int>(p.avatar->dimension), p.avatar->vehicle.value != 0));
-        std::string all(bundle_.id);
-        for (const auto& part : parts) all += ' ' + part;
-        static std::set<std::string> seen;
-        return seen.insert(std::move(all)).second;
-    }
-    void disturb() const {
-        const char* only = std::getenv("CIRCUIT_DISTURBANCE");
+public:
+    void disturb(const std::vector<test::Disturbance>& events = test::disturbances(),
+                 const char* only = std::getenv("CIRCUIT_DISTURBANCE")) const {
         const auto opening = engine_->dump();
-        if (bundle_.rules->id != portal_rules || !opening.entity_namespace || !unseen(opening)) return;
-        for (const auto& event : test::disturbances()) {
+        if (bundle_.rules->id != portal_rules || !opening.entity_namespace) return;
+        for (const auto& event : events) {
             if (only && event.name.find(only) == std::string_view::npos) continue;
             auto start = opening;
             if (event.prepare) event.prepare(start);
@@ -221,6 +204,7 @@ private:
         }
     }
 
+private:
     std::unique_ptr<Engine> engine_;
     EngineFactory make_;
     const VersionBundle bundle_;
@@ -231,6 +215,22 @@ private:
     std::string event_{}; // what a disturbed copy met
     std::string subject_{test::fault_subject()};
 };
+
+CIRCUIT_TEST("disturbances check both weather states of the same world") {
+    const auto& b = **BundleRegistry::select_for_replay("java-1.21.8", portal_rules);
+    int trials = 0;
+    const std::vector<test::Disturbance> events{{"weather", [&](const WorldDump&, std::vector<Command>&) { ++trials; }, {}, 1}};
+    const auto make = real_strict();
+    for (bool raining : {false, true}) {
+        WorldDump state;
+        state.next_entity_id = 1;
+        state.entity_namespace = entity::Uuid{7, 9};
+        state.weather.raining = raining;
+        SavedTicks world(make(b, 7, {}, &state), make, true, b, 7, {});
+        world.disturb(events, nullptr);
+    }
+    test::require(trials == 2, "neither weather state suppresses the other");
+}
 
 CIRCUIT_TEST("sampled v12 ticks pass the checkpoint codec on both releases") {
     if (!interval()) return;
