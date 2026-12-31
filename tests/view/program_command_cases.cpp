@@ -373,4 +373,37 @@ CIRCUIT_TEST("program commands remove filtered storage members and reset command
         m.kept("filtered removals");
     }
 }
+
+CIRCUIT_TEST("program commands preserve setblock hive occupants and never capture a stripped placement") {
+    Pack pack;
+    const std::string data = R"({bees:[{ticks_in_hive:5,min_ticks_in_hive:600,entity_data:{id:'minecraft:bee',Age:-20}}]})";
+    pack.add("nest", "setblock 9 65 8 bee_nest" + data);
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        players(m);
+        m.step({m.run("function p:nest")});
+        const auto check = [&](BlockPos pos) {
+            const auto box = m.strict->block_entity(DimensionId::overworld, pos);
+            require(box && *box && (**box).hive && (**box).hive->bees.size() == 1, "the bee stays in the block");
+            const auto& bee = (**box).hive->bees.front();
+            require(bee.age == -20 && bee.ticks >= 5 && bee.minimum == 600, "age and both hive timers survive");
+        };
+        check({9, 65, 8});
+        require(impulse(m, "setblock 10 65 8 beehive" + data).success, "a block places a filled hive");
+        check({10, 65, 8});
+        m.step({m.run("setblock 11 65 8 beehive" + data)});
+        check({11, 65, 8});
+        const auto state = m.step({m.run("execute store result score value out run setblock 12 65 8 beehive" + data)});
+        const auto target = m.strict->block_entity(DimensionId::overworld, {12, 65, 8});
+        require(target && !*target && result(state) != 1, "no empty hive or success for an unsupported receipt");
+        m.step({m.run("setblock 13 65 8 beehive{bees:[{ticks_in_hive:1,min_ticks_in_hive:20},"
+                      "{ticks_in_hive:2,min_ticks_in_hive:30,entity_data:{Age:-15}},"
+                      "{ticks_in_hive:3,min_ticks_in_hive:40,entity_data:{id:bee}}]}")});
+        const auto sparse = m.strict->block_entity(DimensionId::overworld, {13, 65, 8});
+        require(sparse && *sparse && (**sparse).hive && (**sparse).hive->bees.size() == 3 &&
+                (**sparse).hive->bees[1].age == -15 && (**sparse).hive->bees[2].minimum == 40,
+                "optional entity records stay in timer order");
+        m.kept("placed hive occupants");
+    }
+}
 } // namespace

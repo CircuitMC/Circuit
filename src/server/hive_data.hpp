@@ -47,21 +47,27 @@ inline protocol::nbt::Tag hive_tag(const contracts::apiary::Hive& hive, int prot
 
 // A nest can carry sparse entity data. Refuse extensions as a unit so
 // disk import can preserve them without creating a second, live occupant.
-inline std::optional<contracts::apiary::Bee> read_occupant(const protocol::nbt::Tag& entry) {
+inline std::optional<contracts::apiary::Bee> read_occupant(const protocol::nbt::Tag& entry, bool placing) {
     using protocol::nbt::TagType;
     using contracts::apiary::Bee;
-    if (entry.type() != TagType::compound || entry.keys().size() != 3) return {};
+    if (entry.type() != TagType::compound) return {};
     const auto* ticks = entry.find("ticks_in_hive");
     const auto* minimum = entry.find("min_ticks_in_hive");
     const auto* data = entry.find("entity_data");
     if (!ticks || ticks->type() != TagType::int_ || !minimum || minimum->type() != TagType::int_ ||
-        !data || data->type() != TagType::compound || !data->find("id")) return {};
+        entry.keys().size() != (data ? 3u : 2u)) return {};
+    // A command may supply only the timers. Imported records still
+    // require an explicit, qualified identity.
+    if (!placing && (!data || !data->find("id"))) return {};
+    if (data && data->type() != TagType::compound) return {};
     Bee bee;
     bee.ticks = ticks->integer();
     bee.minimum = minimum->integer();
+    if (!data) return bee.valid() ? std::optional{bee} : std::nullopt;
     for (const auto& k : data->keys()) {
         const auto& v = *data->find(k);
-        if (k == "id" && v.type() == TagType::string && v.text() == "minecraft:bee") continue;
+        if (k == "id" && v.type() == TagType::string &&
+            (v.text() == "minecraft:bee" || (placing && v.text() == "bee"))) continue;
         if (v.type() == TagType::byte_ && v.integer() != 0 && v.integer() != 1) return {};
         if (k == "Age" && v.type() == TagType::int_) {
             bee.age = v.integer();
@@ -145,7 +151,7 @@ inline std::optional<contracts::apiary::Bee> read_occupant(const protocol::nbt::
     return bee;
 }
 
-inline std::optional<gameplay::BlockEntity> read_hive(const protocol::nbt::Tag& tag, int protocol) {
+inline std::optional<gameplay::BlockEntity> read_hive(const protocol::nbt::Tag& tag, int protocol, bool placing = false) {
     using protocol::nbt::TagType;
     if (tag.type() != TagType::compound || (protocol != 769 && protocol != 772)) return {};
     gameplay::BlockEntity box;
@@ -164,7 +170,7 @@ inline std::optional<gameplay::BlockEntity> read_hive(const protocol::nbt::Tag& 
         }
         if (k == "bees" && v.type() == TagType::list && v.items().size() <= 3) {
             for (const auto& data : v.items()) {
-                auto occupant = read_occupant(data);
+                auto occupant = read_occupant(data, placing);
                 if (!occupant) return {};
                 hive.bees.push_back(std::move(*occupant));
             }

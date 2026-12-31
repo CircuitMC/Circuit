@@ -414,7 +414,7 @@ std::optional<Placement> parse_placement(std::span<const std::string_view> args,
             if (!cell) return {};
             result.heart = cell->heart;
         } else if (gameplay::hive_block(*block)) {
-            const auto cell = read_hive(*cell_data, bundle.protocol);
+            const auto cell = read_hive(*cell_data, bundle.protocol, true);
             if (!cell) return {};
             result.hive = cell->hive;
         } else if (gameplay::brushable(*block)) {
@@ -5732,14 +5732,13 @@ struct Plan {
         } else if (const auto* placement = std::get_if<Placement>(&step.action)) {
             if (frame.uncertain & (placement->from.relative_axes() | placement->to.relative_axes()))
                 return std::unexpected("Wait for the player's accepted position.");
-            if (frame.capturing() && placement->spawner && placement->spawner->extended())
-                return std::unexpected("Stored placements support only passive spawners.");
-            if (frame.capturing() && placement->treasure)
-                return std::unexpected("Stored placement cannot include excavation data.");
-            if (frame.capturing() && placement->device)
-                return std::unexpected("Stored placement cannot include trial device data.");
-            // A spoken action needs the receipt for its answer.
-            const bool plain = !placement->editor && !placement->treasure && !placement->device && (!placement->spawner || !placement->spawner->extended());
+            // The deferred receipt carries a command memory or a passive
+            // spawner only. Preserve other records on the SetBlock path.
+            const bool plain = !placement->editor && !placement->treasure && !placement->device &&
+                               !placement->hive && !placement->heart && !placement->plan &&
+                               (!placement->spawner || !placement->spawner->extended());
+            if (frame.capturing() && !plain)
+                return std::unexpected("Stored placement cannot carry this block data.");
             if (frame.capturing() || ((source.spoken || source.block_source) && (top || fork) && plain)) return defer(*placement, frame, top, fork);
             auto a = frame.origin, b = frame.origin;
             if (!resolve(placement->from, frame, a) || !resolve(placement->to, frame, b))
