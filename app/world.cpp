@@ -1123,7 +1123,8 @@ void World::restore(storage::Recovery& recovery, bool play) {
         for (const auto& level : recovery.checkpoint.state.levels) {
             if (level.pending_structures.empty()) continue;
             const auto& program = programs_[static_cast<std::size_t>(level.dimension)];
-            if (!program) continue;
+            if (!program)
+                throw std::runtime_error("unfinished columns require a matching generation program");
             // Ordinary tickets have no command preflight. Verify retained
             // work before accepting any input that could load its column.
             const auto complete = [&](ChunkPos pos) -> std::optional<gameplay::ColumnStructures> {

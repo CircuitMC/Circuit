@@ -2106,6 +2106,10 @@ CIRCUIT_TEST("live structure activation refuses retained queues before the first
     retained_work(true);
 }
 
+CIRCUIT_TEST("live activation without a structure program refuses pending columns") {
+    retained_work(false);
+}
+
 CIRCUIT_TEST("spatial structure origins cross saves and Anvil before their first live activation") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool staged : {false, true}) {
         Temp tmp;
