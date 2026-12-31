@@ -1377,4 +1377,21 @@ CIRCUIT_TEST("what flies faster than the loaded columns reach waits for the next
             require(!gone || height < 0, std::format("{} at {} is not lost", entity_kind_name(kind), height));
         }
 }
+
+CIRCUIT_TEST("standing animals in love find each other after a blow lifted one of them") {
+    for (auto game : games) for (const auto species : {AnimalSpecies::cow, AnimalSpecies::pig}) {
+        Yard yard(game);
+        const bool cattle = species == AnimalSpecies::cow;
+        for (const double x : {60.5, 62.5})
+            yard.f.step({SpawnAnimal{.species = species, .position = {x, 64., 8.5}, .in_love = 600,
+                                     .controlled_cow = cattle, .controlled_livestock = !cattle}});
+        auto state = yard.f.step();
+        auto& bodies = state.level(level).entities;
+        require(bodies.size() == 2, "two that stand still");
+        bodies.front().velocity = {0., .4, 0.}; // as an arrow or an explosion gives it
+        yard.f.save(state);
+        for (int n = 0; n < 5; ++n) state = yard.f.saved_step();
+        require(state.level(level).entities.front().position.y > 64., "it rises");
+    }
+}
 } // namespace

@@ -1658,7 +1658,8 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
     std::vector<const Entity*> herd;
     std::size_t count{};
     if (self.animal().timers.in_love > 0 || brain.target != entity::Uuid{}) {
-        // The controlled fixtures include separations up to eight blocks.
+        // The controlled fixtures include separations up to eight blocks. A
+        // blow may already have lifted this body from the height of the others.
         // Query only loaded columns. Retain exact encounter order when a
         // larger group outgrows the allocation-free two-peer buffer.
         const auto p = contracts::block_of(start);
@@ -1666,7 +1667,7 @@ advance_breeding(RuleContext& ctx, contracts::EntityId id, std::uint64_t slot, c
             if (candidate == id) continue;
             const auto* other = ctx.peek_entity(candidate);
             if (!other || other->kind != self.kind || other->returns ||
-                other->animal().activity.walking() || other->position.y != start.y) continue;
+                other->animal().activity.walking() || other->position.y != self.position.y) continue;
             // A stationary summon may have a positive love counter while
             // growing or cooling down. Its own turn resolves that state.
             if (other->animal().injury.dead(other->kind) || other->animal().timers.age ||
