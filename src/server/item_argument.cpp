@@ -252,6 +252,11 @@ bool decorative(std::string_view key) {
     return key == "dyed_color" || key == "trim" || key == "banner_patterns" || key == "base_color";
 }
 
+// The farm animal components of the stone stack in components/java-1.21.8.tsv.
+bool farm_variant(std::string_view key) {
+    return key == "pig/variant" || key == "cow/variant" || key == "chicken/variant";
+}
+
 // Commands may use shorthand where the save format has a single spelling.
 std::optional<Tag> decoration(std::string_view key, const Tag& value, bool legacy) {
     if (key == "dyed_color") {
@@ -290,6 +295,10 @@ std::optional<Bytes> encode(const ComponentCodec& codec, const ComponentContext&
                             std::uint16_t type, const Tag& value, ItemFilter* filter = nullptr, std::uint16_t item = 0) {
     const auto key = codec.type_name(type);
     if (item_metadata::accepts(key)) return item_metadata::encode(codec, type, value, context);
+    if (farm_variant(key)) {
+        if (auto bytes = codec.from_save(type, value, context)) return std::move(*bytes);
+        return {};
+    }
     if (block_predicate_key(key))
         return block_predicate_from_tag(codec, type, value, context, PredicateForm::command, filter);
     if (instrument_argument::accepts(key)) {
@@ -614,7 +623,7 @@ std::optional<Tag> item_components(const contracts::ItemStack& stack, const Cont
             const auto saved = block_predicate_to_tag(codec, part.type, part.value, context);
             if (!saved) return {};
             result.set(qualified(key), storage_order(*saved, codec.protocol() == 769));
-        } else if (decorative(key) || instrument_argument::accepts(key) || item_metadata::accepts(key)) {
+        } else if (decorative(key) || instrument_argument::accepts(key) || item_metadata::accepts(key) || farm_variant(key)) {
             if (key == "potion_duration_scale") {
                 if (stack.item == items::splash_potion || stack.item == items::lingering_potion) {
                     if (!thrown_effects(codec, stack, stack.item == items::lingering_potion)) return {};
