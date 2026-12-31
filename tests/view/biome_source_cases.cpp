@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/biome_source.hpp"
+#include "../../src/server/carvers.hpp"
 #include "../../src/server/climate_order.hpp"
 #include "../../src/server/density_preset.hpp"
 #include "../../src/server/spatial_density.hpp"
@@ -270,6 +271,32 @@ CIRCUIT_TEST("climate ties follow the preceding region in a column and its own w
             require(descending[i] == (i / 16 <= 18), "tie within a section keeps the preceding positive sample");
         const auto all = compile(R"("temperature":0)").field->column({-1, 0});
         require(std::ranges::all_of(all, [](int n) { return n == 0; }), "a leading tie has no shared history");
+    }
+}
+
+CIRCUIT_TEST("carver sources sample one biome and cache the column tie fallback") {
+    for (auto id : releases) {
+        const auto& b = **contracts::BundleRegistry::select_for_simulation(id);
+        const std::array names{std::string("minecraft:plains")};
+        int columns = 0, points = 0;
+        server::carving::Program program;
+        program.shape = b.world;
+        program.definitions.resize(1);
+        program.sequences.resize(1);
+        program.biomes = gameplay::BiomeField::create(b, 41, names, [&](ChunkPos) {
+            ++columns;
+            return gameplay::BiomeField::Cells(1536);
+        }, gameplay::ClimateTies::column, [&](contracts::BlockPos p) -> std::optional<std::uint8_t> {
+            ++points;
+            require(p.y == 0 && p.x % 16 == 0 && p.z % 16 == 0, "first quart at sea coordinate zero");
+            if (p.x == 0 && p.z == 0) return {};
+            return 0;
+        }).value();
+        gameplay::Terrain::Cells cells(384 * 256);
+        program.apply({}, cells);
+        require(points == 289 && columns == 1, "a full column only for the tie");
+        program.apply({1, 0}, cells);
+        require(points == 306 && columns == 1, "only the entering strip is new");
     }
 }
 
