@@ -72,6 +72,17 @@ CIRCUIT_TEST("a way climbs shapes of up to a block and a half and passes under n
     require(walk(lintel, walker()).end == WayEnd::blocked, "no jump under a ceiling");
 }
 
+CIRCUIT_TEST("a carpet adds to a floor but does not bridge a gap") {
+    Course c;
+    c.across(4, 0, shape(1));
+    require(walk(c, walker()).end == WayEnd::reached, "on a solid floor");
+    for (int y = -1; y >= -7; --y) c.across(4, y, {});
+    require(walk(c, walker()).end == WayEnd::blocked, "nav_shapes gap_1_carpet");
+    auto bee = walker();
+    bee.flies = true;
+    require(walk(c, bee).end == WayEnd::reached, "a flier still crosses");
+}
+
 CIRCUIT_TEST("a way goes down as deep as its body allows") {
     for (const int depth : {1, 3, 4}) {
         Course c;

@@ -191,7 +191,10 @@ private:
                     }
                     if (!y && c.top && c.inside != PathMatter::solid && c.inside != PathMatter::honey &&
                         c.inside != PathMatter::powder && c.above != PathMatter::solid) {
-                        floor = true;
+                        // Only carpets have a one-sixteenth top in the two
+                        // collision tables. They raise a floor but cannot
+                        // bridge a gap (nav_shapes gap_1_carpet).
+                        if (c.top != 1) floor = true;
                         height = std::max(height, c.top / 16.f);
                     }
                     if (stop) {
