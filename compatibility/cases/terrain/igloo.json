@@ -1,0 +1,13 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/structure_igloo_cases.cpp",
+  "checks": [
+    "the basement sign of a built-in igloo has the lines that official servers save"
+  ],
+  "status": "passing",
+  "description": "The text and colors saved on a basement sign in the built-in igloo template."
+}

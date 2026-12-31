@@ -5,6 +5,16 @@
     "WG9",
     "CD5"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "compared",
+  "note": "Pools and rotated templates supply blocks and pieces for supported structures.",
+  "sources": [
+    "src/server/structure_pool.cpp",
+    "src/server/structure_template.cpp",
+    "tests/view/template_cases.cpp"
+  ],
+  "cases": [
+    "terrain/jigsaw",
+    "terrain/igloo"
+  ]
 }

@@ -1,0 +1,10 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/fixtures/behavior/column_order.txt, checked by tests/sim/entity_order_cases.cpp",
+  "status": "passing",
+  "description": "Order of the chickens in a saved column and on their first turns after reload."
+}

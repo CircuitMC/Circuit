@@ -4,6 +4,15 @@
   "packages": [
     "WG9"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "compared",
+  "note": "The generator selects starts and assembles pieces across columns, including villages, strongholds and trial chambers.",
+  "sources": [
+    "src/server/structure_assembly.cpp",
+    "src/server/structure_registry.cpp",
+    "tests/view/structure_layout_cases.cpp"
+  ],
+  "cases": [
+    "terrain/jigsaw"
+  ]
 }

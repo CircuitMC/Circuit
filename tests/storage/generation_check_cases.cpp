@@ -367,10 +367,12 @@ CIRCUIT_TEST("a stop interrupts a check that would take long") {
     h.save();
     const auto proven = h.dir.trusted_generation();
     std::atomic<int> checks{}, interrupted{};
+    std::atomic<bool> begun{};
     h.dir.check_generations([&] {
         if (checks++) return accepting();
         auto stop = std::make_shared<const std::atomic<bool>*>();
         return GenerationCheck{{}, {}, [&, stop](Checkpoint) -> storage::Status {
+            begun = true;
             while (!**stop) std::this_thread::sleep_for(1ms); // an endless one
             ++interrupted;
             throw std::runtime_error("interrupted");
@@ -378,6 +380,8 @@ CIRCUIT_TEST("a stop interrupts a check that would take long") {
     });
     h.ticks(2);
     h.save();
+    // On a busy host the helper may start long after the save.
+    while (!begun) std::this_thread::sleep_for(1ms);
     require(!h.dir.settle_fallback(20ms), "not proven in time");
     require(h.dir.trusted_generation() == proven && fs.exists(h.root / proven), "the older one stays");
     require(h.reopen({}) == h.engine->dump() && h.reopen("no") == h.engine->dump(), "both open");

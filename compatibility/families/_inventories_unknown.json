@@ -2,12 +2,6 @@
   "comment": "Hand-written. Inventories not yet collected: their counts are unknown, not zero.",
   "inventories": [
     {
-      "id": "gamerules",
-      "family": "V31",
-      "milestone": "C9",
-      "note": "Game rule names and defaults per release; to be collected from cited documentation"
-    },
-    {
       "id": "server_properties",
       "family": "V31",
       "milestone": "C9",
@@ -18,12 +12,6 @@
       "family": "V30",
       "milestone": "C1",
       "note": "Data-pack directories and dynamic registries per pack format"
-    },
-    {
-      "id": "data_components",
-      "family": "V03",
-      "milestone": "C1",
-      "note": "Item data component types per release"
     },
     {
       "id": "menu_types",

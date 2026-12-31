@@ -1,14 +1,19 @@
 {
   "name": "Interaction reach and dig timing",
   "milestone": "C6",
-  "impl": "missing",
+  "impl": "partial",
   "evidence": "none",
   "cases": [
     "client/windows",
     "client/dig_effects"
   ],
-  "note": "Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with PORT1. First generation: Reach for blocks and containers; dig time from documented values, with haste, conduit power and mining fatigue (the documented factors, as both official servers count haste 0 and 1, conduit power 1 and mining fatigue 0)",
+  "note": "Target selection and digging track reach, tool use and break progress.",
   "packages": [
     "PORT1"
+  ],
+  "sources": [
+    "src/gameplay/block_ray.cpp",
+    "src/view/dig_stages.cpp",
+    "tests/view/dig_stage_cases.cpp"
   ]
 }

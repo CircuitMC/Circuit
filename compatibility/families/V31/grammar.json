@@ -13,9 +13,11 @@
     "observation/time_command",
     "observation/weather_command"
   ],
-  "note": "With local commands enabled, the server advertises /difficulty, /forceload, /gamerule, /time and /weather on join and respawn. Versioned declarations retain shared arguments, time minima and game-rule bounds. With local commands disabled the declaration has only a root.",
-  "deviations": [
-    "Other commands are not advertised. General command parsing, server-side suggestions and operator permissions remain incomplete.",
-    "A declaration describes the syntax available to the client. Some game rules have no gameplay effect yet and /forceload applies only to the overworld."
+  "note": "Declarations, completions and executed commands have separate checks. A client can receive a command tree even when some branches differ.",
+  "sources": [
+    "src/view/command_table.cpp",
+    "src/view/suggestions.cpp",
+    "tests/view/command_level_cases.cpp",
+    "tests/view/world_operation_cases.cpp"
   ]
 }

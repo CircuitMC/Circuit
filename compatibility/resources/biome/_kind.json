@@ -2,7 +2,7 @@
   "defaults": {
     "impl": "data_only",
     "evidence": "none",
-    "note": "Sent in the biome registry; no world uses it"
+    "note": "Includes precipitation, creature habitats, temperature effects and End biome selection. Terrain fidelity needs separate checks."
   },
   "classification": [
     [

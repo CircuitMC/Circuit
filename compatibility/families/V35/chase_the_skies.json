@@ -6,10 +6,15 @@
   ],
   "impl": {
     "java-1.21.4": "not_applicable",
-    "java-1.21.8": "data_only"
+    "java-1.21.8": "partial"
   },
   "evidence": "none",
   "absent_reason": {
     "java-1.21.4": "introduced in 1.21.6"
-  }
+  },
+  "note": "Dried ghasts and rideable happy ghasts have rules in the newer release.",
+  "sources": [
+    "src/gameplay/dried_ghast.cpp",
+    "src/gameplay/happy_ghast.cpp"
+  ]
 }

@@ -4,6 +4,13 @@
   "packages": [
     "PL4"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Players can fire bows and crossbows and throw tridents.",
+  "sources": [
+    "src/gameplay/bow.cpp",
+    "src/gameplay/crossbow.cpp",
+    "src/gameplay/trident_use.cpp",
+    "tests/view/bow_input_cases.cpp"
+  ]
 }

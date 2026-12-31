@@ -9,8 +9,10 @@
   "cases": [
     "observation/time_command"
   ],
-  "note": "Day time advances after tick commands when doDaylightCycle is on. Checkpoints and Anvil preserve it. The local /time command accepts named times and durations, adds to pending changes and answers queries. Clients receive clock packets on join, on changes and every 20 ticks.",
-  "deviations": [
-    "sleeping and the other behavior that depends on the time of day, except daylight detectors, is not modeled"
+  "note": "The day clock feeds skylight, daylight detectors and time queries. Creature schedules have separate checks.",
+  "sources": [
+    "src/gameplay/sky.cpp",
+    "src/gameplay/daylight.cpp",
+    "tests/view/sky_command_cases.cpp"
   ]
 }

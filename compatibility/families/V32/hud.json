@@ -6,7 +6,13 @@
     "PORT1",
     "CD4"
   ],
-  "impl": "missing",
+  "impl": "partial",
   "evidence": "none",
-  "note": "Removed with the first generation's server (tag pre-refactor) in the restructuring of 2026-11; returns with VIEW1, PORT1. First generation: Tab list"
+  "note": "Titles, boss bars and score displays are sent to the relevant players.",
+  "sources": [
+    "src/view/title.cpp",
+    "src/view/bossbar.cpp",
+    "src/view/score_projection.cpp",
+    "tests/view/title_cases.cpp"
+  ]
 }

@@ -1,0 +1,13 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/vessel_cases.cpp",
+  "checks": [
+    "cauldron sounds and mud splashes match both recorded wire formats"
+  ],
+  "status": "passing",
+  "description": "Cauldron sounds and mud splashes on both protocols."
+}

@@ -22,6 +22,12 @@
   "cases_planned": [
     "data/weighted_block"
   ],
+  "sources": [
+    "src/server/loot_compiler.cpp",
+    "src/gameplay/drops.cpp",
+    "src/gameplay/mob_loot.cpp",
+    "tests/view/reward_context_cases.cpp"
+  ],
   "deviations": [
     "the combined draw order of a weighted block pool with conditional functions and explosion decay needs an official recording",
     "each level keeps its own random sequences; the official servers keep one set for the world",

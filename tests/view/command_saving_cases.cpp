@@ -148,11 +148,15 @@ CIRCUIT_TEST("every kind that a summon creates can be saved in every dimension t
     on_both([](World& w, bool) {
         std::string failures;
         const auto clean = w.strict->dump();
+        std::size_t summoned = 0;
         for (std::uint8_t i = 1; i < circuit::gameplay::entity_kind_count; ++i) {
-            const auto name = circuit::gameplay::entity_kind_name(static_cast<EntityKind>(i));
+            const auto kind = static_cast<EntityKind>(i);
+            const auto name = circuit::gameplay::entity_kind_name(kind);
             for (const std::string_view level : {"the_nether", "the_end", "overworld"}) {
+                const auto before = w.count(DimensionId::overworld, kind);
                 w.step({w.run(std::format("summon {} 8.5 100 8.5 {{Tags:[p]}}", name))});
-                if (std::ranges::none_of(w.strict->dump().overworld().entities, [](const Entity&) { return true; })) break;
+                if (w.count(DimensionId::overworld, kind) > before) ++summoned;
+                if (w.strict->dump().overworld().entities.empty()) break;
                 try {
                     w.kept(name, 1);
                     w(std::format("execute in minecraft:{} run tp @e[tag=p] 3 100 3", level), 2);
@@ -165,6 +169,7 @@ CIRCUIT_TEST("every kind that a summon creates can be saved in every dimension t
             }
         }
         require(failures.empty(), failures);
+        require(summoned > 0, std::format("{}: no successful summons before dimension transfers", w.bundle.id));
     });
 }
 

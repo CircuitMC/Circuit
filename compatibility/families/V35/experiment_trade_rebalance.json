@@ -4,7 +4,12 @@
   "packages": [
     "XP1"
   ],
-  "impl": "missing",
+  "impl": "partial",
   "evidence": "none",
-  "note": "Profile selection and synchronization are tracked under V04 and V33. V34 covers saved selection. Gameplay changes require separate observations."
+  "note": "The selected pack affects trade generation. A local check of offers does not establish parity with the official experiment.",
+  "sources": [
+    "src/gameplay/village_trade.cpp",
+    "src/gameplay/trader_stock.cpp",
+    "tests/sim/village_cases.cpp"
+  ]
 }

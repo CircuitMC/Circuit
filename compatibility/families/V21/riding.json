@@ -5,6 +5,12 @@
     "PL5",
     "MB2"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Players and creatures can mount and dismount supported vehicles. Each mount has its own movement and seat rules.",
+  "sources": [
+    "src/gameplay/mount_ride.cpp",
+    "src/gameplay/ride_command.cpp",
+    "tests/view/boat_cases.cpp"
+  ]
 }

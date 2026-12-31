@@ -5,7 +5,12 @@
     "BL4",
     "WG2"
   ],
-  "impl": "data_only",
+  "impl": "partial",
   "evidence": "none",
-  "note": "Names in the registries; present in both releases"
+  "note": "Includes pale moss carpet, hearts and creakings.",
+  "sources": [
+    "src/gameplay/pale_carpet.cpp",
+    "src/gameplay/pale_heart.cpp",
+    "src/gameplay/creaking.cpp"
+  ]
 }

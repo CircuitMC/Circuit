@@ -3,8 +3,12 @@
   "milestone": "C12",
   "impl": "partial",
   "evidence": "none",
-  "note": "The kept suites (rules, evidence, simulation against the oracle, storage, Anvil, content, protocol, data, contracts, net) run in the gates; server_tests and the client sweeps went with the first generation's server (tag pre-refactor) and return with VIEW1. First generation: ",
+  "note": "The gate covers the simulation and oracle, server behavior, content, protocol and persistence. Check the selected build and test options before comparing results.",
   "packages": [
     "VIEW1"
+  ],
+  "sources": [
+    "tools/gate/t1.sh",
+    "tests/view/command_matrix_cases.cpp"
   ]
 }

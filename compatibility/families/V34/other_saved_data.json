@@ -9,8 +9,10 @@
   "cases": [
     "anvil/forced_chunks"
   ],
-  "note": "The overworld forced chunk list survives matching-version conversion and journal replay. Absent and explicitly empty selections produce no marks.",
-  "deviations": [
-    "Other dimensions and nonstandard ticket records are unsupported. Full map, POI, raid and scoreboard persistence is incomplete."
+  "note": "Saved data includes forced chunks, scoreboards, raids and scheduled work. Each has different conversion limits.",
+  "sources": [
+    "src/server/anvil_scores.cpp",
+    "src/server/anvil_raids.cpp",
+    "src/server/anvil_schedule.cpp"
   ]
 }

@@ -6,8 +6,14 @@
   ],
   "impl": "partial",
   "evidence": "compared",
+  "note": "Villagers claim and release beds, meeting places and job sites.",
   "cases": [
     "observation/village_sites"
+  ],
+  "sources": [
+    "src/gameplay/village.cpp",
+    "src/gameplay/village_life.cpp",
+    "tests/view/settlement_cases.cpp"
   ],
   "deviations": [
     "Claim ordering after sites change between searches and ownership across column unloads are unverified."

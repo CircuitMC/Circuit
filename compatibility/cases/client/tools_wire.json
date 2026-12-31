@@ -1,0 +1,13 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/tool_use_cases.cpp",
+  "checks": [
+    "hand tool sounds preserve both recorded holder sets and fixed block centers"
+  ],
+  "status": "passing",
+  "description": "Sound holders and positions following hand tool actions on both protocols."
+}

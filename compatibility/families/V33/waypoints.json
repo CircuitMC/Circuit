@@ -7,10 +7,16 @@
   ],
   "impl": {
     "java-1.21.4": "not_applicable",
-    "java-1.21.8": "missing"
+    "java-1.21.8": "partial"
   },
   "evidence": "none",
   "absent_reason": {
     "java-1.21.4": "introduced in 1.21.6"
-  }
+  },
+  "note": "The newer protocol sends nearby waypoint updates to eligible viewers.",
+  "sources": [
+    "src/view/waypoints.cpp",
+    "src/view/waypoint_targets.cpp",
+    "tests/view/waypoint_cases.cpp"
+  ]
 }

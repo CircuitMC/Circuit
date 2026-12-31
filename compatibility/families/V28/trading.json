@@ -6,8 +6,14 @@
   ],
   "impl": "partial",
   "evidence": "compared",
+  "note": "Offers, prices and restocking depend on villager state. The restock group checks a subset.",
   "cases": [
     "observation/village_stock"
+  ],
+  "sources": [
+    "src/gameplay/village_trade.cpp",
+    "src/gameplay/merchant.cpp",
+    "tests/view/settlement_cases.cpp"
   ],
   "deviations": [
     "The comparison covers one farmer offer. Generated trades, promotion, customer discounts and demand across skipped work periods need separate recordings."

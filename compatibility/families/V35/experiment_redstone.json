@@ -4,7 +4,11 @@
   "packages": [
     "XP1"
   ],
-  "impl": "missing",
+  "impl": "partial",
   "evidence": "none",
-  "note": "Profile selection and synchronization are tracked under V04 and V33. V34 covers saved selection. Gameplay changes require separate observations."
+  "note": "The optional dust rules have their own machine traces.",
+  "sources": [
+    "src/gameplay/dust.hpp",
+    "tests/sim/dust_cases.cpp"
+  ]
 }

@@ -2,7 +2,7 @@
   "defaults": {
     "impl": "data_only",
     "evidence": "none",
-    "note": "In the item registry with its stack size and durability: stored, moved, thrown and picked up, with no other use"
+    "note": "Includes typed item uses, food, gear, placement, brewing ingredients and positive burn times. Storage alone counts as data."
   },
   "classification": [
     [

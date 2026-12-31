@@ -12,6 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "tools"))
 import compat_ledger  # noqa: E402
+import compat_sources  # noqa: E402
 import official_inventory  # noqa: E402
 import vanilla_coverage as coverage  # noqa: E402
 
@@ -65,7 +66,10 @@ class Coverage(unittest.TestCase):
             self.assertNotIn(compat_ledger.HOLDING, row["packages"])
             if row["kind"] == "case":
                 if row["profile"] != "default":
-                    self.assertTrue(row["id"].startswith(f"case/observation/profiles/{row['profile']}/"))
+                    if row["category"] == "official_trace":
+                        self.assertTrue(row["id"].endswith("@" + row["profile"]))
+                    else:
+                        self.assertTrue(row["id"].startswith(f"case/observation/profiles/{row['profile']}/"))
                     self.assertTrue(row["features"])
                 continue
             if row["profile"] != "default":
@@ -111,11 +115,73 @@ class Coverage(unittest.TestCase):
                     self.assertEqual(case["features"], sorted(ids))
                 if name != "default":
                     rows = {r["id"]: r for r in coverage.features(self.ledger, bundle, name)
-                            if r["impl"] != "unknown"}
+                            if any(c.startswith("observation/profiles/") for c in r["cases"])}
                     self.assertEqual(set(rows), set().union(*expected.values()))
                     for scope, ids in expected.items():
                         for fid in ids:
                             self.assertEqual(rows[fid]["cases"], [prefix + scope])
+
+    def test_machine_cases_only_support_the_selected_experiment(self):
+        for bundle, manifest in self.manifests.items():
+            for profile, target in compat_ledger.EXPERIMENT_TARGETS.items():
+                machines = [r for r in coverage.observations(self.ledger, bundle, manifest, profile)
+                            if r["category"] == "official_trace"]
+                self.assertTrue(machines)
+                for row in machines:
+                    self.assertEqual(row["features"], [target])
+                    self.assertIn("-" + profile + "/", row["location"])
+            for row in coverage.features(self.ledger, bundle, "default"):
+                self.assertFalse(any("@" in c for c in row["cases"]))
+
+    def test_cases_follow_the_resources_the_test_uses(self):
+        for b in self.manifests:
+            rows = {r["id"]: r for r in coverage.features(self.ledger, b, "default")}
+            self.assertIn("collision/fuel", rows["item/minecraft:oak_boat"]["cases"])
+            self.assertNotIn("collision/fuel", rows["item/minecraft:stone"]["cases"])
+            self.assertIn("data/item_attributes", rows["item/minecraft:chainmail_boots"]["cases"])
+            self.assertIn("data/block_drops", rows["block/minecraft:dirt"]["cases"])
+            self.assertNotIn("data/block_drops", rows["block/minecraft:glowstone"]["cases"])
+            for fid in ("biome/minecraft:the_void", "biome/minecraft:plains", "block/minecraft:potted_cactus",
+                        "block/minecraft:command_block", "item/minecraft:bow", "packet/login/clientbound/cookie_request"):
+                self.assertEqual(rows[fid]["impl"], "partial", fid)
+            self.assertEqual(rows["entity/minecraft:villager"]["evidence"], "mismatch")
+            walkers = [c["results"] for c in self.ledger["cases"]
+                       if c["id"].startswith("recording/navigation/") and c["id"].count("/") == 3 and b in c["versions"]]
+            for key in ("matched", "different"):
+                self.assertEqual(sum(row.get(key, 0) for row in walkers),
+                                 self.ledger["observations"][b]["navigation"][key])
+            components = self.ledger["inventories"][b]["data_component"]["names"]
+            self.assertIn("custom_name", components)
+            self.assertEqual("sheep/color" in components, self.manifests[b]["protocol"] == 772)
+
+    def test_comparison_totals_reconcile_with_the_feature_rows(self):
+        summaries = list(coverage.rows(self.ledger, self.manifests, summary=True))
+        self.assertEqual(len(summaries), len(self.manifests))
+        for summary in summaries:
+            b = summary["bundle"]
+            rows = {r["id"]: r for r in coverage.features(self.ledger, b, "default")
+                    if r["kind"] not in ("interaction", "inventory") and r["impl"] != "not_applicable"}
+            counts = summary["totals"]["all"]
+            self.assertEqual(len(rows), counts["applicable"])
+            self.assertEqual(counts["with_code"], counts["implemented"] + counts["partial"])
+            self.assertEqual(len(rows), counts["with_code"] + counts["missing"] + counts["data_only"])
+            for evidence, key in (("compared", "compared"), ("external", "external"), ("mismatch", "known_difference")):
+                self.assertGreater(counts[key], 0)
+                self.assertEqual(sum(r["evidence"] == evidence for r in rows.values()), counts[key])
+            for name in ("V26.navigation", "V28.poi", "V28.villagers", "V25.loot", "V13.trees",
+                         "V31.grammar", "command/minecraft:loot", "command/minecraft:summon"):
+                self.assertEqual(rows[name]["evidence"], "mismatch", name)
+            self.assertEqual(rows["V28.trading"]["evidence"], "compared")
+            self.assertEqual(rows["V23.melee_combat"]["evidence"], "external")
+            self.assertEqual(rows["V29.ender_dragon"]["evidence"], "none")
+            self.assertEqual(rows["V33.handshake_status_login"]["impl"], "partial")
+            self.assertEqual(rows["V08.noise_terrain"]["impl"], "partial")
+            observed = summary["observations"]
+            self.assertEqual(observed["entity_names"], summary["totals"]["entity"]["with_code"])
+            for group in ("navigation", "commands"):
+                self.assertEqual(observed[group]["different"], INPUTS["differences"][b][group]["count"])
+            self.assertEqual(observed["village_differences"], INPUTS["differences"][b]["villages"]["count"])
+            self.assertEqual(observed["block_drops"]["reachable"], INPUTS["differences"][b]["random_drops"]["count"])
 
     def test_profile_order_and_status_per_version(self):
         for bundle in self.manifests:
@@ -215,6 +281,31 @@ class LedgerValidation(Mutations):
     def test_committed_inputs_are_valid(self):
         self.assertEqual(self.errors_for(lambda i: None), [])
 
+    def test_review_is_independent_of_the_recordings(self):
+        for bundle, rows in INPUTS["recordings"].items():
+            for group in ("navigation", "villages", "commands", "stores", "random_drops", "traces", "acacia",
+                          "declarations", "suggestions", "admission"):
+                with self.subTest(bundle=bundle, group=group):
+                    def close(i):
+                        i["recordings"][bundle]["gaps"][group].pop()
+                    self.assert_rejected(close, f"{bundle}/{group}: known differences changed")
+
+    def test_swapping_two_gaps_is_not_invisible(self):
+        def replace(i):
+            i["recordings"]["java-1.21.8"]["gaps"]["villages"][0] = "a different observation"
+        self.assert_rejected(replace, "java-1.21.8/villages: known differences changed")
+
+    def test_command_markers_have_distinct_meanings(self):
+        for rows in INPUTS["recordings"].values():
+            self.assertTrue(all("echo-" not in line for line in rows["gaps"]["commands"]))
+            self.assertTrue(any("%-op" in line for line in rows["gaps"]["commands"]))
+            self.assertEqual(sum(row.get("different", 0) for row in rows["roots"].values()),
+                             rows["commands"]["different"])
+            self.assertNotIn("op2", rows["roots"])
+            self.assertTrue(rows["commands"]["uncompared"])
+            self.assertTrue(rows["commands"]["masked"])
+            self.assertTrue(rows["navigation"]["unstable"])
+
     def test_every_enumerated_name_has_a_feature(self):
         ledger, _, _ = compat_ledger.produce(copy.deepcopy(INPUTS))
         ids = {f["id"] for f in ledger["features"]}
@@ -224,9 +315,37 @@ class LedgerValidation(Mutations):
 
     def test_version_only_names_are_not_applicable_elsewhere(self):
         ledger, _, _ = compat_ledger.produce(copy.deepcopy(INPUTS))
-        ghast = next(f for f in ledger["features"] if f["id"] == "entity/minecraft:happy_ghast")
-        self.assertEqual(ghast["versions"]["java-1.21.4"]["impl"], "not_applicable")
-        self.assertEqual(ghast["versions"]["java-1.21.8"]["impl"], "missing")
+        # Use a root excluded by the command table as the negative control.
+        command = next(f for f in ledger["features"] if f["id"] == "command/minecraft:test")
+        self.assertEqual(command["versions"]["java-1.21.4"]["impl"], "not_applicable")
+        self.assertEqual(command["versions"]["java-1.21.8"]["impl"], "missing")
+
+    def test_client_appearances_follow_the_protocol(self):
+        ledger, _, errors = compat_ledger.produce(INPUTS)
+        self.assertEqual(errors, [])
+        entities = {f["name"]: f["versions"] for f in ledger["features"] if f["kind"] == "entity"}
+        old, new = ledger["versions"]
+        self.assertEqual(entities["happy_ghast"][old]["impl"], "not_applicable")
+        self.assertEqual(entities["happy_ghast"][new]["impl"], "partial")
+        self.assertEqual(entities["potion"][old]["entity_kind"], "splash")
+        self.assertEqual(entities["lingering_potion"][new]["entity_kind"], "splash")
+        self.assertEqual(entities["potion"][new]["impl"], "not_applicable")
+        for bundle in (old, new):
+            self.assertEqual(entities["tnt"][bundle]["entity_kind"], "primed_tnt")
+            self.assertEqual(entities["bamboo_chest_raft"][bundle]["entity_kind"], "boat")
+            self.assertEqual(entities["hopper_minecart"][bundle]["entity_kind"], "minecart")
+            self.assertEqual(entities["spectral_arrow"][bundle]["entity_kind"], "arrow")
+            self.assertIsNone(entities["player"][bundle]["entity_kind"])
+            self.assertIsNone(entities["leash_knot"][bundle]["entity_kind"])
+
+    def test_missing_client_appearance(self):
+        root = compat_sources.Path(compat_ledger.ROOT)
+        descriptors = compat_sources.entity_descriptors(root)
+        descriptors["cow"] = ["no_such_type"]
+        for bundle, manifest in INPUTS["manifests"].items():
+            with self.assertRaisesRegex(ValueError, "cow.*client appearance"):
+                compat_sources.appearances(root, manifest["protocol"], descriptors,
+                                           INPUTS["inventories"][bundle]["kinds"]["entity"]["names"])
 
     def test_profile_observation_isolation(self):
         case = "observation/profiles/redstone_experiments/selection"
@@ -275,8 +394,18 @@ class LedgerValidation(Mutations):
     def test_compared_evidence_needs_an_implementation(self):
         def mutate(i):
             m = self.mechanic(i, "V17", "other_explosions")
-            m.update(evidence="compared", cases=["trace/vertical_slice"])
+            m.update(impl="missing", evidence="compared", cases=["trace/vertical_slice"])
         self.assert_rejected(mutate, "compared evidence needs an implementation")
+
+    def test_mechanic_source_removed(self):
+        self.assert_rejected(lambda i: self.mechanic(i, "V08", "noise_terrain")["sources"].append(
+            "src/removed.cpp"), "V08.noise_terrain: missing source")
+
+    def test_missing_comparison_in_an_existing_file(self):
+        def remove(i):
+            case = next(c for c in i["cases"]["cases"] if c["id"] == "terrain/frozen_columns")
+            case["checks"][0] = "a check that no longer runs"
+        self.assert_rejected(remove, "terrain/frozen_columns: missing named comparison")
 
     def test_unknown_states(self):
         self.assert_rejected(lambda i: self.mechanic(i, "V17", "tnt_block").update(impl="done"), "implementation state")

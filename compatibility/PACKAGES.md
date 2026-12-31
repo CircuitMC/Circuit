@@ -108,7 +108,7 @@ Per-kind payloads with a descriptor table; UUIDs and owner references as world s
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V03.entity_data_components` Entity data and components (variants, custom names, equipment) | C3 | missing | missing | EF3 |
+| `V03.entity_data_components` Entity data and components (variants, custom names, equipment) | C3 | partial | partial | EF3 |
 | `V07.entity_order` Entity tick order | C3 | partial | partial | EF1 |
 | `V19.entity_model` Typed entities with UUIDs, attributes and components | C3 | partial | partial | — |
 | `V19.entity_persistence` Entity persistence across save and reload | C3 | partial | partial | — |
@@ -124,13 +124,13 @@ Evidence prerequisites: CD1 for tick-stepped scenarios.
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V03.component_schema_1_21_5` Component and entity-data schema changes of 1.21.5 | C1 | not_applicable | partial | — |
-| `V03.entity_data_components` Entity data and components (variants, custom names, equipment) | C3 | missing | missing | EF2 |
-| `V19.tracking` Entity tracking ranges, metadata and visibility for clients | C10 | missing | missing | VIEW1 |
-| `V22.game_modes` Survival, creative and spectator modes | C6 | missing | missing | PORT1, BL7 |
-| `V23.effects` Status effects | C6 | missing | missing | PORT1, PL7, MB5 |
-| `V24.equipment` Equipment slots and wearing armor | C6 | missing | missing | PORT1, PL2 |
-| `V32.entity_presentation` Entity metadata, equipment, animations and events | C10 | missing | missing | VIEW1 |
-| `V33.waypoints` Locator bar waypoints | C10 | not_applicable | missing | PL3 |
+| `V03.entity_data_components` Entity data and components (variants, custom names, equipment) | C3 | partial | partial | EF2 |
+| `V19.tracking` Entity tracking ranges, metadata and visibility for clients | C10 | partial | partial | VIEW1 |
+| `V22.game_modes` Survival, creative and spectator modes | C6 | partial | partial | PORT1, BL7 |
+| `V23.effects` Status effects | C6 | partial | partial | PORT1, PL7, MB5 |
+| `V24.equipment` Equipment slots and wearing armor | C6 | partial | partial | PORT1, PL2 |
+| `V32.entity_presentation` Entity metadata, equipment, animations and events | C10 | partial | partial | VIEW1 |
+| `V33.waypoints` Locator bar waypoints | C10 | not_applicable | partial | PL3 |
 
 ### EF4 Hit and contact queries
 
@@ -142,7 +142,7 @@ Projectiles hitting entities; melee on items, boats, minecarts, arrows; entity p
 | `V20.item_physics` Item entity motion and collision | C3 | partial | partial | EF2 |
 | `V20.pickup` Pickup by players and hoppers, pickup delays | C3 | partial | partial | — |
 | `V21.projectiles` Arrows, tridents, thrown items, potions, fireworks, wind charges and fishing bobbers | C3 | partial | partial | EF7, PL4 |
-| `V23.melee_combat` Melee attacks between players: the attack's charge, critical hits, sweeping and knockback | C6 | missing | missing | PORT1, PL7, MB3 |
+| `V23.melee_combat` Melee attacks between players: the attack's charge, critical hits, sweeping and knockback | C6 | partial | partial | PORT1, PL7, MB3 |
 
 ### EF5 Players visible to the rules
 
@@ -173,7 +173,7 @@ Eggs, pearls, experience bottles, splash and lingering potions with area effect 
 | --- | --- | --- | --- | --- |
 | `V05.ticket_types` Vanilla ticket types (player, forced, portal, spawn, post-teleport and others) | C2 | partial | partial | WG3, WG4, MB5 |
 | `V17.ignition` Ignition by redstone, fire, flint and steel, fire charges, burning projectiles and explosions | C3 | partial | partial | BL5 |
-| `V17.other_explosions` Creeper, bed, respawn anchor, end crystal, wither and wind charge explosions | C8 | missing | missing | EF8, PL3, MB3, MB5 |
+| `V17.other_explosions` Creeper, bed, respawn anchor, end crystal, wither and wind charge explosions | C8 | partial | partial | EF8, PL3, MB3, MB5 |
 | `V21.projectiles` Arrows, tridents, thrown items, potions, fireworks, wind charges and fishing bobbers | C3 | partial | partial | EF4, PL4 |
 
 ### EF8 Utility entity kinds
@@ -182,12 +182,12 @@ Armor stands, item frames, paintings, displays, markers, loaded and TNT minecart
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V06.lightning` Lightning strikes and lightning rods | C3 | missing | missing | BL1 |
+| `V06.lightning` Lightning strikes and lightning rods | C3 | partial | partial | BL1 |
 | `V12.fire` Fire spread, burning and extinguishing | C5 | partial | partial | EF9, BL3, WG4 |
 | `V14.rails` Rails, powered, detector and activator rails | C4 | partial | partial | BL3 |
-| `V17.other_explosions` Creeper, bed, respawn anchor, end crystal, wither and wind charge explosions | C8 | missing | missing | EF7, PL3, MB3, MB5 |
+| `V17.other_explosions` Creeper, bed, respawn anchor, end crystal, wither and wind charge explosions | C8 | partial | partial | EF7, PL3, MB3, MB5 |
 | `V21.minecarts` Minecarts of every kind | C3 | partial | partial | EF6, PL5 |
-| `V32.maps_books_signs` Maps, books, signs and displays | C10 | missing | missing | VIEW1, BL6 |
+| `V32.maps_books_signs` Maps, books, signs and displays | C10 | partial | partial | VIEW1, BL6 |
 
 ### EF9 Living-entity base
 
@@ -211,10 +211,10 @@ Evidence prerequisites: CD1 (/give, /item).
 | --- | --- | --- | --- | --- |
 | `V03.stack_core` Item stacks with count, stack size and damage | C1 | partial | partial | — |
 | `V03.item_components` Other item components: names, lore, enchantments, attributes, potions, food, containers, books, maps, dyes, fireworks, trims and the rest | C1 | partial | partial | PL7 |
-| `V23.armor_and_shields` Armor protection, toughness and shields | C6 | missing | missing | PORT1, PL4, PL7 |
-| `V23.enchantment_effects` Enchantment effects | C6 | missing | missing | PORT1, PL7, MB3 |
-| `V24.eating_and_drinking` Eating and drinking | C6 | missing | missing | PORT1, PL7 |
-| `V24.item_cooldowns` Item cooldowns | C6 | missing | missing | — |
+| `V23.armor_and_shields` Armor protection, toughness and shields | C6 | partial | partial | PORT1, PL4, PL7 |
+| `V23.enchantment_effects` Enchantment effects | C6 | partial | partial | PORT1, PL7, MB3 |
+| `V24.eating_and_drinking` Eating and drinking | C6 | partial | partial | PORT1, PL7 |
+| `V24.item_cooldowns` Item cooldowns | C6 | partial | partial | — |
 
 ### PL2 Movement states
 
@@ -225,10 +225,10 @@ Evidence prerequisites: CI4, BL3 (blocks), EF7 (boost).
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V15.honey` Honey blocks and slime-honey separation | C4 | partial | partial | EF9 |
-| `V22.poses` Swimming, crawling, climbing, elytra flight and sleeping | C6 | missing | missing | — |
+| `V22.poses` Swimming, crawling, climbing, elytra flight and sleeping | C6 | partial | partial | — |
 | `V23.damage_sources` Damage sources and the hurt cooldown | C6 | partial | partial | PORT1, PL7, CI1 |
-| `V23.attributes` Attributes and modifiers | C6 | missing | missing | PORT1, PL7 |
-| `V24.equipment` Equipment slots and wearing armor | C6 | missing | missing | PORT1, EF3 |
+| `V23.attributes` Attributes and modifiers | C6 | partial | partial | PORT1, PL7 |
+| `V24.equipment` Equipment slots and wearing armor | C6 | partial | partial | PORT1, EF3 |
 
 ### PL3 Beds, respawn, modes
 
@@ -241,11 +241,11 @@ Evidence prerequisites: CD1 (/difficulty, /tick), WG3 (other dimensions).
 | `V06.time_of_day` Day-night cycle and time advancement | C2 | partial | partial | — |
 | `V06.weather` Rain, thunder, snow and their effects | C2 | partial | partial | PL7, BL3 |
 | `V10.respawn_points` Beds, respawn anchors and spawn points | C6 | partial | partial | PORT1 |
-| `V17.other_explosions` Creeper, bed, respawn anchor, end crystal, wither and wind charge explosions | C8 | missing | missing | EF7, EF8, MB3, MB5 |
+| `V17.other_explosions` Creeper, bed, respawn anchor, end crystal, wither and wind charge explosions | C8 | partial | partial | EF7, EF8, MB3, MB5 |
 | `V22.adventure_and_hardcore` Adventure mode and hardcore worlds | C6 | partial | partial | — |
 | `V22.pick_item` Picking blocks and entities | C6 | partial | partial | — |
 | `V22.world_border` World border | C6 | partial | partial | — |
-| `V33.waypoints` Locator bar waypoints | C10 | not_applicable | missing | EF3 |
+| `V33.waypoints` Locator bar waypoints | C10 | not_applicable | partial | EF3 |
 
 ### PL4 Ranged weapons and thrown items
 
@@ -254,8 +254,8 @@ Bows, crossbows, tridents, thrown items; projectile damage to players; shields, 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V21.projectiles` Arrows, tridents, thrown items, potions, fireworks, wind charges and fishing bobbers | C3 | partial | partial | EF4, EF7 |
-| `V23.armor_and_shields` Armor protection, toughness and shields | C6 | missing | missing | PORT1, PL1, PL7 |
-| `V24.ranged_weapons` Bows, crossbows and tridents | C6 | missing | missing | — |
+| `V23.armor_and_shields` Armor protection, toughness and shields | C6 | partial | partial | PORT1, PL1, PL7 |
+| `V24.ranged_weapons` Bows, crossbows and tridents | C6 | partial | partial | — |
 
 ### PL5 Riding boats and minecarts
 
@@ -264,7 +264,7 @@ Paddling, steering, carts with riders on rails, activator rails ejecting, vehicl
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V21.minecarts` Minecarts of every kind | C3 | partial | partial | EF6, EF8 |
-| `V21.riding` Riding and mount controls | C6 | missing | missing | MB2 |
+| `V21.riding` Riding and mount controls | C6 | partial | partial | MB2 |
 
 ### PL6 Fishing
 
@@ -272,7 +272,7 @@ Casting, bite timing, loot, lure and luck, experience, hooked entities.
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | missing | missing | PORT1, BL5, MB2, MB4, CI1 |
+| `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | partial | partial | PORT1, BL5, MB2, MB4, CI1 |
 
 ### PL7 C6 evidence and decisions
 
@@ -287,12 +287,12 @@ Official recordings for the roughly 40 player and survival clauses of C6 that ha
 | `V20.experience_orbs` Experience orbs | C6 | partial | partial | MB2 |
 | `V23.damage_sources` Damage sources and the hurt cooldown | C6 | partial | partial | PORT1, PL2, CI1 |
 | `V23.death_and_respawn` Death, drops and respawning | C6 | partial | partial | PORT1 |
-| `V23.melee_combat` Melee attacks between players: the attack's charge, critical hits, sweeping and knockback | C6 | missing | missing | PORT1, EF4, MB3 |
-| `V23.armor_and_shields` Armor protection, toughness and shields | C6 | missing | missing | PORT1, PL1, PL4 |
-| `V23.effects` Status effects | C6 | missing | missing | PORT1, EF3, MB5 |
-| `V23.enchantment_effects` Enchantment effects | C6 | missing | missing | PORT1, PL1, MB3 |
-| `V23.attributes` Attributes and modifiers | C6 | missing | missing | PORT1, PL2 |
-| `V24.eating_and_drinking` Eating and drinking | C6 | missing | missing | PORT1, PL1 |
+| `V23.melee_combat` Melee attacks between players: the attack's charge, critical hits, sweeping and knockback | C6 | partial | partial | PORT1, EF4, MB3 |
+| `V23.armor_and_shields` Armor protection, toughness and shields | C6 | partial | partial | PORT1, PL1, PL4 |
+| `V23.effects` Status effects | C6 | partial | partial | PORT1, EF3, MB5 |
+| `V23.enchantment_effects` Enchantment effects | C6 | partial | partial | PORT1, PL1, MB3 |
+| `V23.attributes` Attributes and modifiers | C6 | partial | partial | PORT1, PL2 |
+| `V24.eating_and_drinking` Eating and drinking | C6 | partial | partial | PORT1, PL1 |
 | `V25.crafting` Crafting (2x2 and table) and the recipe book | C5 | partial | partial | BL4 |
 | `V25.smelting` Furnaces, smokers, blast furnaces and campfires | C5 | partial | partial | BL3 |
 | `V25.grindstone` Grindstones | C5 | partial | partial | — |
@@ -315,7 +315,7 @@ Evidence prerequisites: EF8 for rods and carts.
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V06.lightning` Lightning strikes and lightning rods | C3 | missing | missing | EF8 |
+| `V06.lightning` Lightning strikes and lightning rods | C3 | partial | partial | EF8 |
 | `V14.buttons_and_plates` Buttons, pressure plates, tripwire and targets | C4 | partial | partial | EF5, EF9 |
 | `V14.sensors` Daylight detectors, sculk sensors, lightning rods and other sources | C4 | partial | partial | BL2 |
 | `V14.consumers` Doors, trapdoors, fence gates, note blocks, bells, copper bulbs and other consumers | C4 | partial | partial | — |
@@ -371,7 +371,7 @@ Evidence prerequisites: CD2 for archaeology loot.
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V02.collision_shapes` Collision shapes of block states | C1 | partial | partial | — |
-| `V09.structure_loot` Structure loot and archaeology | C5 | missing | missing | WG9 |
+| `V09.structure_loot` Structure loot and archaeology | C5 | partial | partial | WG9 |
 | `V11.orientation_and_shapes` Placement orientation and shapes: stairs, slabs, walls, fences, panes, doors, beds | C5 | partial | partial | — |
 | `V11.supported_blocks` Torches, lanterns, ladders, carpets, flowers, saplings, signs and banners on their supports | C5 | partial | partial | — |
 | `V11.multi_block` Two-part blocks: doors, beds, tall plants | C5 | partial | partial | — |
@@ -381,14 +381,14 @@ Evidence prerequisites: CD2 for archaeology loot.
 | `V13.spreading` Grass, mycelium, nylium, moss and sculk spread | C5 | partial | partial | BL7 |
 | `V13.coral` Coral dying without water | C4 | partial | partial | BL3 |
 | `V14.torches` Redstone torches and burnout | C4 | partial | partial | CI1 |
-| `V24.tools` Tools, durability and harvest rules | C5 | missing | missing | PORT1, BL7 |
+| `V24.tools` Tools, durability and harvest rules | C5 | partial | partial | PORT1, BL7 |
 | `V25.crafting` Crafting (2x2 and table) and the recipe book | C5 | partial | partial | PL7 |
 | `V25.smithing` Smithing tables | C5 | partial | partial | — |
 | `V25.anvil` Anvils | C5 | partial | partial | PL7 |
 | `V25.loot` Loot tables for blocks, entities and containers | C5 | partial | partial | EF9, PL7, CD2 |
 | `V31.gamerules` Game rules | C9 | partial | partial | PL7 |
-| `V35.pale_garden` Pale Garden, pale oak and resin families, eyeblossoms | C7 | data_only | data_only | WG2 |
-| `V35.spring_to_life` 1.21.5 additions: animal variants, new plants and blocks | C8 | not_applicable | data_only | MB2 |
+| `V35.pale_garden` Pale Garden, pale oak and resin families, eyeblossoms | C7 | partial | partial | WG2 |
+| `V35.spring_to_life` 1.21.5 additions: animal variants, new plants and blocks | C8 | not_applicable | partial | MB2 |
 
 ### BL5 Dispenser behaviors
 
@@ -400,7 +400,7 @@ Evidence prerequisites: EF7, EF8 (stage 2); EF9, MB2 (stage 3).
 | --- | --- | --- | --- | --- |
 | `V16.dispensers_droppers` Dispensers and droppers with dispense behaviors | C4 | partial | partial | — |
 | `V17.ignition` Ignition by redstone, fire, flint and steel, fire charges, burning projectiles and explosions | C3 | partial | partial | EF7 |
-| `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | missing | missing | PORT1, PL6, MB2, MB4, CI1 |
+| `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | partial | partial | PORT1, PL6, MB2, MB4, CI1 |
 
 ### BL6 Block-entity data to clients
 
@@ -410,8 +410,8 @@ The data packet and its timing for every block entity; sign editing, dyes and wa
 | --- | --- | --- | --- | --- |
 | `V11.block_entity_data` Signs, banners, heads, pots and other block-entity data | C5 | partial | partial | — |
 | `V14.lectern` Lecterns | C5 | partial | partial | — |
-| `V32.block_entity_data` Block-entity data and block events (piston animation, chests opening) | C10 | missing | missing | — |
-| `V32.maps_books_signs` Maps, books, signs and displays | C10 | missing | missing | VIEW1, EF8 |
+| `V32.block_entity_data` Block-entity data and block events (piston animation, chests opening) | C10 | partial | partial | — |
+| `V32.maps_books_signs` Maps, books, signs and displays | C10 | partial | partial | VIEW1, EF8 |
 
 ### BL7 C5 evidence, ledger derivation, C5 checkpoint
 
@@ -432,9 +432,9 @@ Evidence prerequisites: EF1 for 1.21.4.
 | `V13.spreading` Grass, mycelium, nylium, moss and sculk spread | C5 | partial | partial | BL4 |
 | `V13.bone_meal` Bone meal | C5 | partial | partial | WG2 |
 | `V16.crafter` The Crafter | C5 | partial | partial | — |
-| `V22.game_modes` Survival, creative and spectator modes | C6 | missing | missing | PORT1, EF3 |
+| `V22.game_modes` Survival, creative and spectator modes | C6 | partial | partial | PORT1, EF3 |
 | `V24.placement` Placing blocks from items | C5 | partial | partial | — |
-| `V24.tools` Tools, durability and harvest rules | C5 | missing | missing | PORT1, BL4 |
+| `V24.tools` Tools, durability and harvest rules | C5 | partial | partial | PORT1, BL4 |
 | `V25.brewing` Brewing stands | C5 | partial | partial | — |
 | `V25.beacons` Beacons | C5 | partial | partial | — |
 
@@ -445,8 +445,8 @@ Grammar, command tree to clients, parse errors, argument types with defaults, ba
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V31.grammar` Command grammar, suggestions and the command tree | C9 | partial | partial | VIEW1 |
-| `V31.selectors_and_permissions` Selectors and permission levels | C9 | missing | missing | — |
-| `V31.server_operation` Operators, whitelist, bans, server properties, console, RCON and query | C9 | missing | missing | VIEW1, CD5 |
+| `V31.selectors_and_permissions` Selectors and permission levels | C9 | partial | partial | — |
+| `V31.server_operation` Operators, whitelist, bans, server properties, console, RCON and query | C9 | partial | partial | VIEW1, CD5 |
 
 ### CD2 Predicates, item modifiers, full loot
 
@@ -455,7 +455,7 @@ Weighted pools, every loot function and condition, entity, chest, fishing, archa
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V25.loot` Loot tables for blocks, entities and containers | C5 | partial | partial | EF9, PL7, BL4 |
-| `V30.predicates_and_modifiers` Predicates and item modifiers | C9 | missing | missing | — |
+| `V30.predicates_and_modifiers` Predicates and item modifiers | C9 | partial | partial | — |
 
 ### CD3 Function execution
 
@@ -465,7 +465,7 @@ Weighted pools, every loot function and condition, entity, chest, fishing, archa
 | --- | --- | --- | --- | --- |
 | `V04.tags` Tag synchronization and evaluation | C1 | partial | partial | VIEW1, NET1, BL2, WG4 |
 | `V04.pack_stack` Data-pack stack, selection, ordering and reload | C9 | partial | partial | — |
-| `V30.functions` Functions and macros | C9 | missing | missing | — |
+| `V30.functions` Functions and macros | C9 | partial | partial | — |
 
 ### CD4 Scoreboards, teams, statistics, advancements, HUD
 
@@ -473,9 +473,9 @@ Objectives, teams, statistics, advancement criteria and rewards with their packe
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V30.advancements` Advancements and criteria | C9 | missing | missing | — |
-| `V31.scoreboard_and_teams` Scoreboards, teams and statistics | C9 | missing | missing | — |
-| `V32.hud` Boss bars, titles, scoreboards, world border and tab list | C10 | missing | missing | VIEW1, PORT1 |
+| `V30.advancements` Advancements and criteria | C9 | partial | partial | — |
+| `V31.scoreboard_and_teams` Scoreboards, teams and statistics | C9 | partial | partial | — |
+| `V32.hud` Boss bars, titles, scoreboards, world border and tab list | C10 | partial | partial | VIEW1, PORT1 |
 
 ### WG1 Worldgen data, biome storage, presets
 
@@ -485,7 +485,7 @@ Read worldgen registries; quart biomes in chunks, wire, checkpoint and Anvil; ge
 | --- | --- | --- | --- | --- |
 | `V05.overworld` The overworld dimension | C2 | partial | partial | WG5, WG6, WG7 |
 | `V05.other_dimensions` The Nether, the End and custom dimensions with dimension-scoped state | C2 | partial | partial | WG3 |
-| `V05.chunk_generation_status` Chunk generation stages and publication | C7 | missing | missing | — |
+| `V05.chunk_generation_status` Chunk generation stages and publication | C7 | partial | partial | — |
 | `V06.heightmaps` Heightmaps | C2 | partial | partial | — |
 | `V08.world_presets` World presets (default, flat, large biomes, amplified, single biome, debug) | C7 | partial | partial | WG6 |
 | `V30.data_driven_registries` Data-driven recipes, loot tables, enchantments, damage types and worldgen | C1 | partial | partial | — |
@@ -496,10 +496,10 @@ Placed and configured feature framework with its random; tree, huge fungus and m
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V09.features` Placed features: ores, trees, vegetation, lakes, geodes and others | C7 | missing | missing | WG8 |
+| `V09.features` Placed features: ores, trees, vegetation, lakes, geodes and others | C7 | partial | partial | WG8 |
 | `V13.trees` Saplings, trees and leaf decay | C5 | partial | partial | BL3, BL7 |
 | `V13.bone_meal` Bone meal | C5 | partial | partial | BL7 |
-| `V35.pale_garden` Pale Garden, pale oak and resin families, eyeblossoms | C7 | data_only | data_only | BL4 |
+| `V35.pale_garden` Pale Garden, pale oak and resin families, eyeblossoms | C7 | partial | partial | BL4 |
 
 ### WG3 Dimension change and dimension rules
 
@@ -528,9 +528,9 @@ Evidence prerequisites: EF2 (entities), EF6 (riders), WG1.
 | `V10.nether_portals` Nether portal creation, search, scaling and arrival | C7 | partial | partial | — |
 | `V10.end_portals` End portals, strongholds and End gateways | C7 | partial | partial | WG9 |
 | `V12.fire` Fire spread, burning and extinguishing | C5 | partial | partial | EF8, EF9, BL3 |
-| `V18.chunk_loaders` Chunk loaders | C7 | missing | missing | — |
+| `V18.chunk_loaders` Chunk loaders | C7 | partial | partial | — |
 | `V18.gravity_block_machines` Gravity-block machines and duplication | C4 | partial | partial | — |
-| `V28.poi` Points of interest | C8 | missing | missing | — |
+| `V28.poi` Points of interest | C8 | partial | partial | — |
 
 ### WG5 Biome source
 
@@ -548,8 +548,8 @@ Density functions, noise router, aquifers, ore veins.
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V05.overworld` The overworld dimension | C2 | partial | partial | WG1, WG5, WG7 |
-| `V08.noise_terrain` Same-seed noise terrain | C7 | missing | missing | — |
-| `V08.carvers_aquifers` Caves, carvers and aquifers | C7 | missing | missing | WG7 |
+| `V08.noise_terrain` Same-seed noise terrain | C7 | partial | partial | — |
+| `V08.carvers_aquifers` Caves, carvers and aquifers | C7 | partial | partial | WG7 |
 | `V08.world_presets` World presets (default, flat, large biomes, amplified, single biome, debug) | C7 | partial | partial | WG1 |
 
 ### WG7 Surface rules and carvers
@@ -559,8 +559,8 @@ Surface rules of the noise settings; cave and canyon carvers.
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V05.overworld` The overworld dimension | C2 | partial | partial | WG1, WG5, WG6 |
-| `V08.carvers_aquifers` Caves, carvers and aquifers | C7 | missing | missing | WG6 |
-| `V08.surface_rules` Surface rules | C7 | missing | missing | — |
+| `V08.carvers_aquifers` Caves, carvers and aquifers | C7 | partial | partial | WG6 |
+| `V08.surface_rules` Surface rules | C7 | partial | partial | — |
 
 ### WG8 Remaining features and ores
 
@@ -568,7 +568,7 @@ The other feature types of both versions.
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V09.features` Placed features: ores, trees, vegetation, lakes, geodes and others | C7 | missing | missing | WG2 |
+| `V09.features` Placed features: ores, trees, vegetation, lakes, geodes and others | C7 | partial | partial | WG2 |
 
 ### WG9 Templates, jigsaw, structures
 
@@ -576,9 +576,9 @@ Structure templates, jigsaw assembly, structure sets, procedural structures, str
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V09.structures` Structures and jigsaw placement | C7 | missing | missing | — |
-| `V09.structure_loot` Structure loot and archaeology | C5 | missing | missing | BL4 |
-| `V09.structure_templates` Structure templates and structure blocks | C9 | missing | missing | CD5 |
+| `V09.structures` Structures and jigsaw placement | C7 | partial | partial | — |
+| `V09.structure_loot` Structure loot and archaeology | C5 | partial | partial | BL4 |
+| `V09.structure_templates` Structure templates and structure blocks | C9 | partial | partial | CD5 |
 | `V10.end_portals` End portals, strongholds and End gateways | C7 | partial | partial | WG4 |
 
 ### MB1 Behavior framework and navigation
@@ -587,8 +587,8 @@ Goals, brains, sensors, memories, controls; path finding.
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V26.behavior_framework` Goals, brains and sensors | C8 | missing | missing | — |
-| `V26.navigation` Pathfinding and navigation | C8 | missing | missing | — |
+| `V26.behavior_framework` Goals, brains and sensors | C8 | partial | partial | — |
+| `V26.navigation` Pathfinding and navigation | C8 | partial | partial | — |
 
 ### MB2 Animals
 
@@ -599,14 +599,14 @@ Passive animals, breeding, taming, tempting, shearing, milking, leads, mounts an
 | `V12.buckets` Filling and emptying buckets | C5 | partial | partial | BL3 |
 | `V19.passengers_and_leashes` Passengers and leashes | C6 | partial | partial | EF6 |
 | `V20.experience_orbs` Experience orbs | C6 | partial | partial | PL7 |
-| `V21.riding` Riding and mount controls | C6 | missing | missing | PL5 |
-| `V21.happy_ghast_harness` Happy Ghast harnesses and leash changes | C8 | not_applicable | missing | — |
-| `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | missing | missing | PORT1, PL6, BL5, MB4, CI1 |
-| `V25.other_menus` Merchants and mount inventories | C5 | missing | missing | MB5 |
-| `V26.breeding_and_taming` Breeding, taming and conversions | C8 | missing | missing | — |
+| `V21.riding` Riding and mount controls | C6 | partial | partial | PL5 |
+| `V21.happy_ghast_harness` Happy Ghast harnesses and leash changes | C8 | not_applicable | partial | — |
+| `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | partial | partial | PORT1, PL6, BL5, MB4, CI1 |
+| `V25.other_menus` Merchants and mount inventories | C5 | partial | partial | MB5 |
+| `V26.breeding_and_taming` Breeding, taming and conversions | C8 | partial | partial | — |
 | `V26.species` Species-specific behavior | C8 | partial | partial | MB3, MB5 |
-| `V35.spring_to_life` 1.21.5 additions: animal variants, new plants and blocks | C8 | not_applicable | data_only | BL4 |
-| `V35.chase_the_skies` 1.21.6 additions: Happy Ghast, dried ghasts, harnesses | C8 | not_applicable | data_only | — |
+| `V35.spring_to_life` 1.21.5 additions: animal variants, new plants and blocks | C8 | not_applicable | partial | BL4 |
+| `V35.chase_the_skies` 1.21.6 additions: Happy Ghast, dried ghasts, harnesses | C8 | not_applicable | partial | — |
 
 ### MB3 Common monsters
 
@@ -614,11 +614,11 @@ Zombie and skeleton families, creepers, spiders, slimes, endermen, witches; sunl
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V17.other_explosions` Creeper, bed, respawn anchor, end crystal, wither and wind charge explosions | C8 | missing | missing | EF7, EF8, PL3, MB5 |
-| `V23.melee_combat` Melee attacks between players: the attack's charge, critical hits, sweeping and knockback | C6 | missing | missing | PORT1, EF4, PL7 |
-| `V23.enchantment_effects` Enchantment effects | C6 | missing | missing | PORT1, PL1, PL7 |
+| `V17.other_explosions` Creeper, bed, respawn anchor, end crystal, wither and wind charge explosions | C8 | partial | partial | EF7, EF8, PL3, MB5 |
+| `V23.melee_combat` Melee attacks between players: the attack's charge, critical hits, sweeping and knockback | C6 | partial | partial | PORT1, EF4, PL7 |
+| `V23.enchantment_effects` Enchantment effects | C6 | partial | partial | PORT1, PL1, PL7 |
 | `V26.species` Species-specific behavior | C8 | partial | partial | MB2, MB5 |
-| `V26.creaking` The Creaking and creaking hearts | C8 | missing | missing | — |
+| `V26.creaking` The Creaking and creaking hearts | C8 | partial | partial | — |
 
 ### MB4 Spawning
 
@@ -627,7 +627,7 @@ Natural spawning, caps, despawning, local difficulty, spawners, spawn eggs; spaw
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V07.level_random` The level random source and its draw order | C3 | partial | partial | PL7 |
-| `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | missing | missing | PORT1, PL6, BL5, MB2, CI1 |
+| `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | partial | partial | PORT1, PL6, BL5, MB2, CI1 |
 | `V27.natural_spawning` Natural spawning, caps and distances | C8 | partial | partial | — |
 | `V27.despawning` Mob despawning | C8 | partial | partial | — |
 | `V27.spawners` Spawners and trial spawners | C8 | partial | partial | MB5 |
@@ -647,9 +647,9 @@ Block sound types, use sounds, particles and level events from the rules; pitche
 | `V16.ender_chests` Ender chests | C5 | partial | partial | BL2, CI3 |
 | `V16.chiseled_bookshelves` Chiseled bookshelves | C5 | partial | partial | BL2 |
 | `V23.damage_sources` Damage sources and the hurt cooldown | C6 | partial | partial | PORT1, PL2, PL7 |
-| `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | missing | missing | PORT1, PL6, BL5, MB2, MB4 |
+| `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | partial | partial | PORT1, PL6, BL5, MB2, MB4 |
 | `V32.chunks_and_blocks` Chunks, block updates and acknowledgements | C10 | partial | partial | VIEW1 |
-| `V32.sounds_and_particles` Sounds and particles | C10 | missing | missing | VIEW1 |
+| `V32.sounds_and_particles` Sounds and particles | C10 | partial | partial | VIEW1 |
 
 ### CI2 Chat, configuration, packs
 
@@ -661,9 +661,9 @@ Signed chat and chat sessions, reconfiguration, resource-pack offers, cookies an
 | `V04.registry_sync` Synchronized registries with data for clients without the vanilla pack | C1 | partial | partial | VIEW1, NET1 |
 | `V04.resource_packs` Server resource-pack offers and responses | C10 | partial | partial | — |
 | `V33.configuration` Configuration phase and reconfiguration | C10 | partial | partial | NET1, VIEW1 |
-| `V33.signed_chat` Signed chat and chat sessions | C10 | missing | missing | — |
-| `V33.cookies_transfer_links` Cookies, transfers, server links and custom payloads | C10 | missing | missing | — |
-| `V33.dialogs` Server dialogs | C10 | not_applicable | missing | — |
+| `V33.signed_chat` Signed chat and chat sessions | C10 | partial | partial | — |
+| `V33.cookies_transfer_links` Cookies, transfers, server links and custom payloads | C10 | partial | partial | — |
+| `V33.dialogs` Server dialogs | C10 | not_applicable | partial | — |
 
 ### CI3 Anvil for 1.21.4 and missing fields
 
@@ -675,7 +675,7 @@ DataVersion 4189; entities with UUIDs, biomes, POI, player data and ender invent
 | `V16.shulker_boxes` Shulker boxes | C5 | partial | partial | BL3 |
 | `V34.anvil_1_21_8` Anvil import and export of DataVersion 4440 | C11 | not_applicable | partial | — |
 | `V34.anvil_1_21_4` Anvil import and export of DataVersion 4189 | C11 | partial | not_applicable | — |
-| `V34.player_data` Vanilla player data, statistics and advancements | C11 | missing | missing | — |
+| `V34.player_data` Vanilla player data, statistics and advancements | C11 | partial | partial | — |
 | `V34.other_saved_data` POIs, maps, raids, scoreboards and other saved data | C11 | partial | partial | — |
 | `V34.upgrades` Upgrades from older DataVersions | C11 | missing | missing | — |
 
@@ -701,18 +701,18 @@ Named, not sized: later work. It follows the packages listed as hard prerequisit
 | --- | --- | --- | --- | --- |
 | `V05.ticket_types` Vanilla ticket types (player, forced, portal, spawn, post-teleport and others) | C2 | partial | partial | EF7, WG3, WG4 |
 | `V16.composters` Composters | C5 | partial | partial | BL2, CI1 |
-| `V17.other_explosions` Creeper, bed, respawn anchor, end crystal, wither and wind charge explosions | C8 | missing | missing | EF7, EF8, PL3, MB3 |
-| `V23.effects` Status effects | C6 | missing | missing | PORT1, EF3, PL7 |
-| `V25.other_menus` Merchants and mount inventories | C5 | missing | missing | MB2 |
+| `V17.other_explosions` Creeper, bed, respawn anchor, end crystal, wither and wind charge explosions | C8 | partial | partial | EF7, EF8, PL3, MB3 |
+| `V23.effects` Status effects | C6 | partial | partial | PORT1, EF3, PL7 |
+| `V25.other_menus` Merchants and mount inventories | C5 | partial | partial | MB2 |
 | `V26.species` Species-specific behavior | C8 | partial | partial | MB2, MB3 |
 | `V27.spawners` Spawners and trial spawners | C8 | partial | partial | MB4 |
-| `V28.villagers` Professions, schedules, gossip and reputation | C8 | missing | missing | — |
-| `V28.trading` Trading and restocking | C8 | missing | missing | — |
-| `V28.raids` Raids and patrols | C8 | missing | missing | — |
-| `V28.wandering_trader` Wandering traders | C8 | missing | missing | — |
-| `V29.ender_dragon` The Ender Dragon fight and End progression | C8 | missing | missing | — |
-| `V29.wither` The Wither | C8 | missing | missing | — |
-| `V29.trials` Trial chambers, vaults and ominous systems | C8 | missing | missing | — |
+| `V28.villagers` Professions, schedules, gossip and reputation | C8 | partial | partial | — |
+| `V28.trading` Trading and restocking | C8 | partial | partial | — |
+| `V28.raids` Raids and patrols | C8 | partial | partial | — |
+| `V28.wandering_trader` Wandering traders | C8 | partial | partial | — |
+| `V29.ender_dragon` The Ender Dragon fight and End progression | C8 | partial | partial | — |
+| `V29.wither` The Wither | C8 | partial | partial | — |
+| `V29.trials` Trial chambers, vaults and ominous systems | C8 | partial | partial | — |
 
 ### CD5 Command blocks, structure blocks, server operation
 
@@ -722,10 +722,10 @@ Named, not sized: later work. It follows the packages listed as hard prerequisit
 
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
-| `V09.structure_templates` Structure templates and structure blocks | C9 | missing | missing | WG9 |
+| `V09.structure_templates` Structure templates and structure blocks | C9 | partial | partial | WG9 |
 | `V30.game_tests` Data-driven game tests | C9 | not_applicable | missing | — |
-| `V31.command_blocks` Command blocks | C9 | missing | missing | — |
-| `V31.server_operation` Operators, whitelist, bans, server properties, console, RCON and query | C9 | missing | missing | VIEW1, CD1 |
+| `V31.command_blocks` Command blocks | C9 | partial | partial | — |
+| `V31.server_operation` Operators, whitelist, bans, server properties, console, RCON and query | C9 | partial | partial | VIEW1, CD1 |
 
 ### RT1 Strict single-threaded runtime
 
@@ -757,14 +757,14 @@ A deterministic packet-stream corpus of the first generation's server; the chunk
 | `V04.registry_sync` Synchronized registries with data for clients without the vanilla pack | C1 | partial | partial | NET1, CI2 |
 | `V04.tags` Tag synchronization and evaluation | C1 | partial | partial | NET1, BL2, CD3, WG4 |
 | `V05.view_and_simulation_distance` View distance and simulation distance | C2 | partial | partial | CH1 |
-| `V19.tracking` Entity tracking ranges, metadata and visibility for clients | C10 | missing | missing | EF3 |
+| `V19.tracking` Entity tracking ranges, metadata and visibility for clients | C10 | partial | partial | EF3 |
 | `V31.grammar` Command grammar, suggestions and the command tree | C9 | partial | partial | CD1 |
-| `V31.server_operation` Operators, whitelist, bans, server properties, console, RCON and query | C9 | missing | missing | CD1, CD5 |
+| `V31.server_operation` Operators, whitelist, bans, server properties, console, RCON and query | C9 | partial | partial | CD1, CD5 |
 | `V32.chunks_and_blocks` Chunks, block updates and acknowledgements | C10 | partial | partial | CI1 |
-| `V32.entity_presentation` Entity metadata, equipment, animations and events | C10 | missing | missing | EF3 |
-| `V32.sounds_and_particles` Sounds and particles | C10 | missing | missing | CI1 |
-| `V32.hud` Boss bars, titles, scoreboards, world border and tab list | C10 | missing | missing | PORT1, CD4 |
-| `V32.maps_books_signs` Maps, books, signs and displays | C10 | missing | missing | EF8, BL6 |
+| `V32.entity_presentation` Entity metadata, equipment, animations and events | C10 | partial | partial | EF3 |
+| `V32.sounds_and_particles` Sounds and particles | C10 | partial | partial | CI1 |
+| `V32.hud` Boss bars, titles, scoreboards, world border and tab list | C10 | partial | partial | PORT1, CD4 |
+| `V32.maps_books_signs` Maps, books, signs and displays | C10 | partial | partial | EF8, BL6 |
 | `V32.inventories` Inventory and window synchronization | C10 | partial | partial | — |
 | `V32.block_breaking_stages` Broadcast of block breaking stages | C10 | partial | partial | — |
 | `V33.handshake_status_login` Handshake, status, login, compression, encryption and session verification | C10 | partial | partial | NET1 |
@@ -778,23 +778,23 @@ The survival behavior the first generation's server ran for players (movement ch
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V10.respawn_points` Beds, respawn anchors and spawn points | C6 | partial | partial | PL3 |
-| `V22.game_modes` Survival, creative and spectator modes | C6 | missing | missing | EF3, BL7 |
+| `V22.game_modes` Survival, creative and spectator modes | C6 | partial | partial | EF3, BL7 |
 | `V22.collision_movement` Movement checks against block shapes, step-up and corrections | C6 | partial | partial | — |
 | `V22.floating_kick` Floating detection and allow-flight | C6 | partial | partial | — |
-| `V22.reach_and_digging` Interaction reach and dig timing | C6 | missing | missing | — |
+| `V22.reach_and_digging` Interaction reach and dig timing | C6 | partial | partial | — |
 | `V23.health_and_hunger` Health, hunger, saturation, exhaustion and regeneration | C6 | partial | partial | — |
 | `V23.damage_sources` Damage sources and the hurt cooldown | C6 | partial | partial | PL2, PL7, CI1 |
 | `V23.death_and_respawn` Death, drops and respawning | C6 | partial | partial | PL7 |
-| `V23.melee_combat` Melee attacks between players: the attack's charge, critical hits, sweeping and knockback | C6 | missing | missing | EF4, PL7, MB3 |
-| `V23.armor_and_shields` Armor protection, toughness and shields | C6 | missing | missing | PL1, PL4, PL7 |
-| `V23.effects` Status effects | C6 | missing | missing | EF3, PL7, MB5 |
-| `V23.enchantment_effects` Enchantment effects | C6 | missing | missing | PL1, PL7, MB3 |
-| `V23.attributes` Attributes and modifiers | C6 | missing | missing | PL2, PL7 |
-| `V24.tools` Tools, durability and harvest rules | C5 | missing | missing | BL4, BL7 |
-| `V24.eating_and_drinking` Eating and drinking | C6 | missing | missing | PL1, PL7 |
-| `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | missing | missing | PL6, BL5, MB2, MB4, CI1 |
-| `V24.equipment` Equipment slots and wearing armor | C6 | missing | missing | EF3, PL2 |
-| `V32.hud` Boss bars, titles, scoreboards, world border and tab list | C10 | missing | missing | VIEW1, CD4 |
+| `V23.melee_combat` Melee attacks between players: the attack's charge, critical hits, sweeping and knockback | C6 | partial | partial | EF4, PL7, MB3 |
+| `V23.armor_and_shields` Armor protection, toughness and shields | C6 | partial | partial | PL1, PL4, PL7 |
+| `V23.effects` Status effects | C6 | partial | partial | EF3, PL7, MB5 |
+| `V23.enchantment_effects` Enchantment effects | C6 | partial | partial | PL1, PL7, MB3 |
+| `V23.attributes` Attributes and modifiers | C6 | partial | partial | PL2, PL7 |
+| `V24.tools` Tools, durability and harvest rules | C5 | partial | partial | BL4, BL7 |
+| `V24.eating_and_drinking` Eating and drinking | C6 | partial | partial | PL1, PL7 |
+| `V24.use_actions` Other item uses: buckets, shears, flint and steel, bone meal, spawn eggs, fishing, maps, books | C5 | partial | partial | PL6, BL5, MB2, MB4, CI1 |
+| `V24.equipment` Equipment slots and wearing armor | C6 | partial | partial | EF3, PL2 |
+| `V32.hud` Boss bars, titles, scoreboards, world border and tab list | C10 | partial | partial | VIEW1, CD4 |
 
 ### STORE1 Chunk-granular storage
 
@@ -858,9 +858,9 @@ Isolate each built-in experiment, including data selection, advertised flags, wo
 | Mechanic | Milestone | 1.21.4 | 1.21.8 | Other packages |
 | --- | --- | --- | --- | --- |
 | `V04.experimental_profiles` Experimental feature flags and built-in experimental packs | C12 | partial | partial | — |
-| `V35.experiment_minecart_improvements` Experimental profile: minecart improvements | C12 | missing | missing | — |
-| `V35.experiment_redstone` Experimental profile: redstone experiments | C12 | missing | missing | — |
-| `V35.experiment_trade_rebalance` Experimental profile: villager trade rebalance | C12 | missing | missing | — |
+| `V35.experiment_minecart_improvements` Experimental profile: minecart improvements | C12 | partial | partial | — |
+| `V35.experiment_redstone` Experimental profile: redstone experiments | C12 | partial | partial | — |
+| `V35.experiment_trade_rebalance` Experimental profile: villager trade rebalance | C12 | partial | partial | — |
 
 ### QA1 Single-threaded integration and endurance
 

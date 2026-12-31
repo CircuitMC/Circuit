@@ -4,11 +4,16 @@
   "packages": [
     "WG1"
   ],
-  "impl": "missing",
+  "impl": "partial",
   "evidence": "mismatch",
   "cases": [
     "trace/spawn_chunk_radius",
     "trace/chunk_level_rings"
   ],
-  "note": "The stages of generation are not implemented and no recording shows them. The two traces compare when a new column becomes available: Circuit publishes it in the tick of its ticket, the official servers 1 to 8 ticks later, varying between runs."
+  "note": "Generation and publication are separate questions. The open traces measure when a ticket makes a new column available. The official delay varies between runs.",
+  "sources": [
+    "src/server/world_generator.cpp",
+    "src/server/structure_stages.cpp",
+    "tests/view/structure_stage_cases.cpp"
+  ]
 }

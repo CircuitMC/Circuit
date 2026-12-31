@@ -4,6 +4,12 @@
   "packages": [
     "CD4"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Objectives, scores and teams affect command results and the client display.",
+  "sources": [
+    "src/gameplay/scoreboard.cpp",
+    "src/gameplay/team.cpp",
+    "tests/view/score_team_cases.cpp"
+  ]
 }

@@ -27,8 +27,8 @@ FAMILIES = {
     "V05": ("A1", "CH1", "src/runtime", "tests/sim"),
     "V06": ("A1", "LI1", "src/gameplay", "tests/sim"),
     "V07": ("A1", "RT1", "src/runtime", "tests/sim"),
-    "V08": ("A3", "WG1", "src/gameplay", "tests/sim"),
-    "V09": ("A3", "WG9", "src/gameplay", "tests/sim"),
+    "V08": ("A3", "WG1", "src/server", "tests/view"),
+    "V09": ("A3", "WG9", "src/server", "tests/view"),
     "V10": ("A3", "WG3", "src/gameplay", "tests/sim"),
     "V11": ("A1", "BL4", "src/gameplay", "tests/rules"),
     "V12": ("A1", "BL3", "src/gameplay", "tests/rules"),
@@ -38,7 +38,7 @@ FAMILIES = {
     "V16": ("A1", "BL5", "src/gameplay", "tests/rules"),
     "V17": ("A1", "TM1", "src/gameplay", "tests/sim"),
     "V18": ("A1", "TM1", "src/gameplay", "tests/sim"),
-    "V19": ("A2", "EF2", "src/entity", "tests/sim"),
+    "V19": ("A2", "EF2", "src/gameplay", "tests/sim"),
     "V20": ("A2", "EF4", "src/gameplay", "tests/rules"),
     "V21": ("A2", "EF6", "src/gameplay", "tests/rules"),
     "V22": ("A2", "PL2", "src/gameplay", "tests/view"),
@@ -119,6 +119,8 @@ def linked_cases(feature, bundle, profile):
     record = feature["versions"][bundle]
     if profile == "default":
         return record["cases"]
+    if "experiment_cases" in record:
+        return [c for c in record["experiment_cases"] if c.endswith("@" + profile)]
     case = feature.get("profile_cases", {}).get(profile)
     return [case] if case and record["impl"] != "not_applicable" else []
 
@@ -128,14 +130,26 @@ def features(ledger, bundle, profile):
         record = f["versions"][bundle]
         scope = dict(id=f["id"], milestone=f["milestone"], kind=f["kind"], tier=f["tier"],
                      **route(f["family"], f))
+        if "sources" in f:
+            scope["sources"] = f["sources"]
         if profile == "default":
             row = {**scope, **record, "planned": f.get("cases_planned", [])}
-            if record["impl"] != "not_applicable" and (record["impl"] != "implemented" or
-                                                       record["evidence"] != "compared"):
-                row["gap"] = f.get("note") or "Verify implementation and compare with an official observation"
+            row.pop("experiment_cases", None)
+            if f.get("note"):
+                row["note"] = f["note"]
+            if record["impl"] != "not_applicable":
+                if record["evidence"] == "mismatch":
+                    row["gap"] = "A linked comparison still differs from its recording"
+                elif record["evidence"] == "external":
+                    row["gap"] = "The prior comparison requires evidence kept outside this repository"
+                elif record["evidence"] != "compared":
+                    row["gap"] = "No current comparison with a recording for this feature"
+                elif record["impl"] != "implemented":
+                    row["gap"] = "The linked examples cover part of this feature"
             yield row
         elif cases := linked_cases(f, bundle, profile):
-            gap = ("Only pack identity and flags were checked across restart and conversion"
+            gap = ("Only the recorded machine layouts were compared" if cases[0].startswith("machine/") else
+                   "Only pack identity and flags were checked across restart and conversion"
                    if cases[0].endswith("/metadata") else
                    "Only initial configuration with this built-in experiment was compared")
             yield {**scope, "impl": "partial", "evidence": "compared", "cases": cases, "gap": gap}
@@ -158,7 +172,11 @@ def observations(ledger, bundle, manifest, profile="default"):
             continue
         name = case["id"]
         row = dict(id="case/" + name, kind="case", category=case["kind"], status=case["status"],
-                   location=case["location"], features=sorted(links.get(name, [])), **route("V01"))
+                   location=case["location"], features=sorted(links.get(name, [])), basis=case["basis"],
+                   description=case["description"], **route("V01"))
+        for key in ("results", "checks"):
+            if key in case:
+                row[key] = case[key]
         if case["kind"] == "official_trace":
             location = Path(compat_ledger.trace_location(schemas, case))
             row.update(location=str(location), sha256=sha256((Path(compat_ledger.ROOT) / location).read_bytes()).hexdigest())
@@ -230,16 +248,21 @@ def resources(observed, profile):
                    impl="unknown", evidence="none", gap="Compare the loaded value and its effects")
 
 
-def rows(ledger, manifests, official=False):
+def rows(ledger, manifests, official=False, summary=False):
     for bundle in ledger["versions"]:
         manifest = manifests[bundle]
         observed = official_inventory.collect(manifest) if official else None
         if observed:
             reconcile(ledger, bundle, observed[0])
+        stats = dict(totals=ledger["totals"][bundle], observations=ledger["observations"][bundle])
+        if summary:
+            yield dict(bundle=bundle, profile="default", protocol=manifest["protocol"], **stats)
+            continue
         for profile in manifest["profiles"]:
             key = dict(bundle=bundle, profile=profile["id"])
             yield dict(**key, kind="profile", id="profile", flags=profile["feature_flags"], packs=profile["packs"],
-                       status=profile["status"], official_inventory=official)
+                       status=profile["status"], official_inventory=official,
+                       **(stats if profile["id"] == "default" else {}))
             for row in features(ledger, **key):
                 yield {**key, **row}
             for row in observations(ledger, bundle, manifest, profile["id"]):
@@ -252,13 +275,14 @@ def rows(ledger, manifests, official=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--official", action="store_true", help="run Java on both pinned official server jars")
+    parser.add_argument("--summary", action="store_true", help="only the default-profile totals for each version")
     args = parser.parse_args()
     ledger, manifests, errors = compat_ledger.produce()
     if not errors:
         errors = validate(ledger, manifests)
     if errors:
         sys.exit("\n".join(errors))
-    for row in rows(ledger, manifests, args.official):
+    for row in rows(ledger, manifests, args.official, args.summary):
         print(json.dumps(row, sort_keys=True, ensure_ascii=False))
 
 

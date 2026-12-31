@@ -4,6 +4,12 @@
   "packages": [
     "MB5"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Trader stock and accompanying llamas have dedicated rules.",
+  "sources": [
+    "src/gameplay/trader.cpp",
+    "src/gameplay/trader_stock.cpp",
+    "src/gameplay/trade_caravan.cpp"
+  ]
 }

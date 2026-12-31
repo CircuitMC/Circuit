@@ -4,6 +4,12 @@
   "packages": [
     "BL6"
   ],
-  "impl": "missing",
-  "evidence": "none"
+  "impl": "partial",
+  "evidence": "none",
+  "note": "Clients receive updates for supported block entities including signs and campfires.",
+  "sources": [
+    "src/view/sign_codec.cpp",
+    "src/view/campfire_data.cpp",
+    "tests/view/container_data_cases.cpp"
+  ]
 }

@@ -1,0 +1,13 @@
+{
+  "kind": "black_box",
+  "versions": [
+    "java-1.21.4",
+    "java-1.21.8"
+  ],
+  "location": "tests/view/world_generator_cases.cpp",
+  "checks": [
+    "a placed jigsaw picks the piece and the turn that official servers pick in nine columns"
+  ],
+  "status": "passing",
+  "description": "Piece selection, orientation and wool blocks in a custom template pool at seed zero. This checks the placement service independently of command availability."
+}
