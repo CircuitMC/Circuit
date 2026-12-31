@@ -78,8 +78,8 @@ private:
 // tables only) for `bundle`.
 std::expected<ServerData, std::string> load_server_data(const contracts::VersionBundle& bundle, const data::PackOptions& options);
 
-// Embedded configuration only. Requires the matching operator jar and one
-// built-in experiment with no external packs. It does not select world rules.
+// Prepare matching gameplay data and client configuration from the
+// operator jar and one built-in experiment with no external packs.
 std::expected<ServerData, std::string> load_experimental_server_data(
     const contracts::VersionBundle& bundle, const data::PackOptions& options, std::string_view experiment);
 

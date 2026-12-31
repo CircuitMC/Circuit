@@ -68,6 +68,7 @@ struct MappedChange {
 struct Prepared {
     contracts::VersionBundle bundle;
     const ContentMapping* mapping{};
+    bool needs_minecarts{};
     std::map<Tick, std::vector<Command>> inputs;            // by Circuit tick
     std::map<std::uint64_t, std::size_t> action_lines;      // admission -> fixture line
     std::map<Tick, std::vector<MappedChange>> changes;      // by fixture tick; no-ops after mapping dropped
@@ -194,6 +195,10 @@ std::expected<contracts::SummonEntity, std::string> summon_command(const std::st
     return c;
 }
 
+bool integer_rule_read(std::string_view name) {
+    return name == "randomTickSpeed" || name == "spawnChunkRadius" || name == "minecartMaxSpeed";
+}
+
 // The commands of a `forceload add|remove <x> <z> [<x2> <z2>]` or
 // `forceload remove all` action: one forced ticket (level 31, radius 0) per
 // chunk of the block coordinates' rectangle, as the target versions'
@@ -208,7 +213,8 @@ std::expected<std::vector<contracts::CommandBody>, std::string> forceload(const 
         i = end + 1;
     }
     const auto unsupported = std::format(
-        "command `{}`: only forceload add and remove, gamerule randomTickSpeed or spawnChunkRadius, summon, time set and weather with a duration are modeled",
+        "command `{}`: only forceload add and remove, gamerule randomTickSpeed, spawnChunkRadius or minecartMaxSpeed, "
+        "summon, time set and weather with a duration are modeled",
         command);
     if (!w.empty() && w[0] == "summon") {
         auto c = summon_command(command);
@@ -234,7 +240,7 @@ std::expected<std::vector<contracts::CommandBody>, std::string> forceload(const 
         const auto kind = w[1] == "clear" ? contracts::WeatherKind::clear : w[1] == "rain" ? contracts::WeatherKind::rain : contracts::WeatherKind::thunder;
         return std::vector<contracts::CommandBody>{contracts::SetWeather{kind, static_cast<std::int32_t>(*duration)}};
     }
-    if (w.size() == 3 && w[0] == "gamerule" && (w[1] == "randomTickSpeed" || w[1] == "spawnChunkRadius")) {
+    if (w.size() == 3 && w[0] == "gamerule" && integer_rule_read(w[1])) {
         std::int32_t v{};
         const auto [end, ec] = std::from_chars(w[2].data(), w[2].data() + w[2].size(), v);
         if (ec != std::errc{} || end != w[2].data() + w[2].size()) return std::unexpected(unsupported);
@@ -283,9 +289,12 @@ bool boolean_rule_read(std::string_view name) {
 constexpr std::string_view no_data = "the scenario's loot tables need the official data packs (--vanilla-jar)";
 bool needs_data(const Fixture& f) { return std::ranges::find(f.mechanisms, "loot") != f.mechanisms.end(); }
 
-// Gives the tools of break actions their enchantments, from the data packs'
-// enchantment registry; a report when the executor has none.
-std::optional<FixtureReport> enchant(Prepared& p, const FixtureExecutor& exec) {
+// The executor supplies the selected experiment only after preparation
+// has identified the bundle. A rule in a fixture cannot enable it.
+constexpr std::string_view no_minecarts = "minecartMaxSpeed requires --experiment minecart_improvements";
+std::optional<FixtureReport> bind_data(Prepared& p, const FixtureExecutor& exec) {
+    if (p.needs_minecarts && (!exec.data() || !exec.data()->minecart_improvements))
+        return report(Outcome::invalid, std::string(no_minecarts));
     for (const auto& t : p.tools) {
         const auto* data = exec.data();
         if (!data || !data->enchanted)
@@ -331,14 +340,14 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
     // Reject unknown game rules and non-default values without a model.
     for (const auto& [name, value] : f.gamerules) {
         const auto* rule = found->schema.game_rule(name);
-        if (!rule || rule->experimental)
+        if (!rule || !gameplay::game_rule_enabled(*rule, true))
             return std::unexpected(report(Outcome::invalid, std::format("game rule {} does not exist in {}", name, f.game_version)));
         const auto expected = rule->type == contracts::GameRuleType::boolean ? std::string(rule->default_value ? "true" : "false")
                                                                              : std::to_string(rule->default_value);
         // randomTickSpeed, tntExplodes, the day and weather cycles, the
         // source conversions, vines' and fire's rules affect the simulation.
         // An explicit spawnChunkRadius also enables the origin ticket.
-        if (name == "randomTickSpeed" || name == "spawnChunkRadius" || boolean_rule_read(name)) continue;
+        if (integer_rule_read(name) || boolean_rule_read(name)) continue;
         if (value != expected)
             return std::unexpected(report(Outcome::unsupported, std::format("game rule {}: the rules model only its default, {}", name, expected)));
     }
@@ -374,8 +383,14 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
     p.inputs[1].push_back({admission++, contracts::SetGameRule{"doDaylightCycle", 0}});
     p.inputs[1].push_back({admission++, contracts::SetGameRule{"doWeatherCycle", 0}});
     bool has_spawn = false;
+    const auto check_range = [&](const contracts::SetGameRule& rule, std::string prefix) -> std::optional<FixtureReport> {
+        if (rule.name == "minecartMaxSpeed") p.needs_minecarts = true;
+        if (gameplay::check_game_rule(p.bundle, rule, p.needs_minecarts)) return {};
+        const auto range = gameplay::game_rule_range(rule.name);
+        return report(Outcome::invalid, std::format("{}{} must be in {}-{}", prefix, rule.name, range.min, range.max));
+    };
     for (const auto& [name, value] : f.gamerules)
-        if (name == "randomTickSpeed" || name == "spawnChunkRadius") {
+        if (integer_rule_read(name)) {
             std::int32_t v{};
             const auto [end, ec] = std::from_chars(value.data(), value.data() + value.size(), v);
             if (ec != std::errc{} || end != value.data() + value.size())
@@ -384,9 +399,8 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
                 speed = v;
             } else {
                 const contracts::SetGameRule rule{name, v};
-                if (!gameplay::check_game_rule(p.bundle, rule))
-                    return std::unexpected(report(Outcome::invalid, "spawnChunkRadius must be in 0-32"));
-                has_spawn = true;
+                if (auto error = check_range(rule, {})) return std::unexpected(*error);
+                if (name == "spawnChunkRadius") has_spawn = true;
                 p.inputs[1].push_back({admission++, rule});
             }
         } else if (boolean_rule_read(name)) {
@@ -414,10 +428,10 @@ std::expected<Prepared, FixtureReport> prepare(const Fixture& f, bool require_ob
                 if (rule && rule->value > gameplay::rule_work_limit(rule->name))
                     return std::unexpected(report(Outcome::invalid, std::format("line {}: Circuit limits {} to {}", a.line,
                                                                                 rule->name, gameplay::rule_work_limit(rule->name))));
-                if (rule && rule->name == "spawnChunkRadius") {
-                    if (!has_spawn) return fail_line(a.line, "declare the initial spawnChunkRadius in the header");
-                    if (!gameplay::check_game_rule(p.bundle, *rule))
-                        return std::unexpected(report(Outcome::invalid, std::format("line {}: spawnChunkRadius must be in 0-32", a.line)));
+                if (rule && (rule->name == "spawnChunkRadius" || rule->name == "minecartMaxSpeed")) {
+                    if (rule->name == "spawnChunkRadius" && !has_spawn)
+                        return fail_line(a.line, "declare the initial spawnChunkRadius in the header");
+                    if (auto error = check_range(*rule, std::format("line {}: ", a.line))) return std::unexpected(*error);
                 }
                 p.action_lines[admission] = a.line;
                 p.inputs[a.tick + 2].push_back({admission++, std::move(body)});
@@ -936,6 +950,7 @@ std::expected<contracts::SummonEntity, std::string> parse_summon(const std::stri
 std::expected<FixtureInputs, std::string> fixture_inputs(const Fixture& f) {
     auto prepared = prepare(f, false);
     if (!prepared) return std::unexpected(prepared.error().detail);
+    if (prepared->needs_minecarts) return std::unexpected(std::string(no_minecarts));
     return FixtureInputs{prepared->bundle, prepared->inputs};
 }
 
@@ -945,7 +960,7 @@ FixtureReport evaluate_fixture(const Fixture& f, const ExecutorFactory& factory,
     const auto& p = *prepared;
     auto exec = factory(p.bundle, 0);
     if (needs_data(f) && !exec->data()) return report(Outcome::unsupported, std::string(no_data));
-    if (auto failed = enchant(*prepared, *exec)) return *failed;
+    if (auto failed = bind_data(*prepared, *exec)) return *failed;
     std::size_t changes = 0, probes = 0, events = 0;
     EntityTracker tracker(*p.mapping);
     const bool v2 = f.format >= 2;
@@ -1181,7 +1196,7 @@ std::expected<Fixture, std::string> record_fixture(const Fixture& skeleton, cons
     out.rng.clear();
     auto exec = factory(p.bundle, 0);
     if (needs_data(skeleton) && !exec->data()) return std::unexpected(std::string(no_data));
-    if (auto failed = enchant(*prepared, *exec)) return std::unexpected(failed->detail);
+    if (auto failed = bind_data(*prepared, *exec)) return std::unexpected(failed->detail);
     EntityTracker tracker(*p.mapping);
     std::size_t seq = 0;
     const auto observe = [&](Tick t) -> std::optional<FixtureReport> {

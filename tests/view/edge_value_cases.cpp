@@ -161,19 +161,27 @@ std::shared_ptr<const server::ServerData> improvements(const char* version) {
 
 CIRCUIT_TEST("a minecart can be placed in a frozen world with the minecart improvements") {
     constexpr BlockPos track{0, 0, 2};
-    for (auto version : releases) for (bool slope : {false, true}) {
-        const auto data = improvements(version);
+    using enum blocks::RailShape;
+    struct Placement { blocks::RailShape shape; Vec3 position; bool improved{true}; };
+    constexpr Placement placements[]{
+        {north_south, {.5, .1, 2.5}}, {ascending_south, {.5, .6, 2.5}},
+        {south_east, {.75, .1, 2.75}}, {south_west, {.25, .1, 2.75}},
+        {north_east, {.75, .1, 2.25}}, {north_west, {.25, .1, 2.25}},
+        {south_east, {.5, .0625, 2.5}, false},
+    };
+    for (auto version : releases) for (const auto& [shape, position, improved] : placements) {
+        const auto data = improved ? improvements(version) : nullptr;
         Host h(version, portal_rules, nullptr, 0, false, data);
         h.join();
         h.tick();
         h.tick({place({0, 0, 3}, blocks::stone()),
-                place(track, slope ? blocks::rail(blocks::RailKind::rail, blocks::RailShape::ascending_south) : blocks::rail()),
+                place(track, blocks::rail(blocks::RailKind::rail, shape)),
                 SetPlayerSlot{player, hotbar_first, {items::minecart, 1}}});
         h.tick();
         h.selected({});
         runtime::EngineOptions options;
         options.overworld_floor_y = -1;
-        options.data = data->game;
+        if (data) options.data = data->game;
         const auto initial = h.engine->dump();
         const auto still = runtime::server_engine_factory()(h.bundle, 7, options, &initial);
         h.sessions.ticking({20, true, 0}, view::Sessions::TickNotice::none, h.out);
@@ -183,6 +191,7 @@ CIRCUIT_TEST("a minecart can be placed in a frozen world with the minecart impro
         const auto commands = h.queue.drain();
         const auto receipt = h.engine->apply_command_prefix(commands);
         require(receipt.cart_births.size() == 1, "the cart is placed");
+        require(receipt.cart_births.front().position == position, "the engine places the cart on the selected track");
         auto wrong = receipt;
         wrong.cart_births.front().position.y += .25;
         bool refused{};
@@ -191,7 +200,15 @@ CIRCUIT_TEST("a minecart can be placed in a frozen world with the minecart impro
         h.sessions.commit_prefix(commands, receipt);
         h.sessions.publish(*still, h.out);
         h.out.flush();
-        require(h.selected({h.packet("add_entity")}).size() == 1, "and shown once");
+        const auto frames = h.selected({h.packet("add_entity"), h.packet("move_minecart_along_track")});
+        require(frames.size() == (improved ? 2u : 1u) && protocol::open_packet(frames.front())->id == h.packet("add_entity"),
+                "one appearance and a path only with the experiment");
+        if (improved) {
+            auto path = protocol::open_packet(frames.back()).value();
+            require(path.id == h.packet("move_minecart_along_track") && path.fields.varint().value() > 0 &&
+                    path.fields.varint() == 1 && path.fields.f64() == position.x &&
+                    path.fields.f64() == position.y && path.fields.f64() == position.z, "one step at the placement position");
+        }
         h.engine->advance({});
         h.sessions.publish(*h.engine, h.out);
         h.out.flush();

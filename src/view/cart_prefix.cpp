@@ -247,11 +247,15 @@ void Sessions::check_cart(const Command& command, const MenuNotice& notice,
         const auto& body = spawn(Kind::minecart);
         const auto pos = hand->pos;
         const auto& load = body.minecart().load;
-        // Rails hold a cart higher with the minecart improvements.
+        // With the improvements, placement projects the cell center onto
+        // the track. On a bend this is the midpoint between two rail ends.
         const bool improved = config_.data && config_.data->game && config_.data->game->minecart_improvements;
         const auto rest = improved ? pos.y + .1 : pos.y + .0625;
-        if (body.position.x != pos.x + .5 || body.position.z != pos.z + .5 ||
-            (body.position.y != rest && body.position.y != rest + .5) ||
+        const auto dx = std::abs(body.position.x - (pos.x + .5));
+        const auto dz = std::abs(body.position.z - (pos.z + .5));
+        const bool straight = dx == 0 && dz == 0 && (body.position.y == rest || body.position.y == rest + .5);
+        const bool bend = improved && dx == .25 && dz == .25 && body.position.y == rest;
+        if ((!straight && !bend) ||
             body.velocity != Vec3{} || (load && (load->disabled || load->reversed || load->hurt || load->damage ||
             load->type == gameplay::CartType::spawner))) invalid_cart();
         const auto item = load.type() == gameplay::CartType::command ? CartItem::command :

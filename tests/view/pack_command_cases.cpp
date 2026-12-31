@@ -31,6 +31,56 @@ struct Catalogue {
     }
 };
 
+CIRCUIT_TEST("minecart speed completion follows the permission tree and keeps the value numeric") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(version, contracts::portal_rules);
+        for (bool enabled : {false, true}) {
+            const auto full = view::recorded_tree(bundle, {.minecart_improvements = enabled});
+            for (std::uint8_t level = 0; level <= 4; ++level) {
+                const auto own = view::recorded_tree(bundle, {.minecart_improvements = enabled, .permission = level});
+                const view::SuggestionSource source{.bundle = bundle, .permitted = own};
+                const auto names = view::suggest(full, "gamerule minecart", source);
+                const bool visible = enabled && level >= 2;
+                require(std::ranges::contains(names.matches, "minecartMaxSpeed", &view::Suggestion::text) == visible,
+                        "only operators in the selected profile can complete the rule");
+                const auto rule = std::ranges::find(own, "minecartMaxSpeed", &view::menu_detail::Node::name);
+                require((rule != own.end()) == visible, "same visibility in the client tree");
+                if (!visible) continue;
+                const auto& value = own.at(rule->children.at(0));
+                require(value.parser == view::menu_detail::Parser::integer && value.range.min == 1 && value.range.max == 1000,
+                        "the client can supply a speed in range");
+                for (const auto text : {"gamerule minecartMaxSpeed ", "gamerule minecartMaxSpeed v", "gamerule minecartMaxSpeed 5"})
+                    require(view::suggest(full, text, source).matches.empty(), "never suggest a literal value for an integer");
+            }
+        }
+    }
+}
+
+CIRCUIT_TEST("ordinary worlds report the recorded minecart pack errors without starting a reload") {
+    using namespace test::exchange;
+    for (bool modern : {false, true}) {
+        const auto data = content(modern);
+        if (!data) continue;
+        bool requested{};
+        Server host(modern ? "java-1.21.8" : "java-1.21.4", data, {}, false, [&](view::Sessions::Config& config) {
+            config.reload = [&](const server::PackList&) -> std::future<view::Sessions::ApplyPacks> {
+                requested = true;
+                throw std::logic_error("unexpected reload");
+            };
+        });
+        std::ifstream file(std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/commands/talk_packs-" +
+                           (modern ? "1.21.8.txt" : "1.21.4.txt"));
+        // Compare the caller's chat directly, without the recorder's score stores.
+        for (const auto command : {"datapack enable minecart_improvements", "datapack disable minecart_improvements"}) {
+            std::string line;
+            while (std::getline(file, line) && line != std::string("> ") + command) {}
+            require(std::getline(file, line) && line == "= 0 0" && std::getline(file, line) && line.starts_with("< "),
+                    "missing recorded pack failure");
+            require(host.command(command) == std::vector{line.substr(2)} && !requested, command);
+        }
+    }
+}
+
 CIRCUIT_TEST("pack commands change only configured names and prepare client updates between ticks") {
     using namespace test::exchange;
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {

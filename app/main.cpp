@@ -29,6 +29,7 @@ constexpr auto usage =
     "  --data-report\n"
     "  --check-fixture <file> [--check-fixture <file> ...]\n"
     "  --record-fixture <skeleton> --output <file>\n"
+    "    Use --experiment <id> with --vanilla-jar for an experimental fixture.\n"
     "  --diff-fixtures <first> <second> [--tolerance <blocks>]\n"
     "  --compatibility\n"
     "  --list-versions | --version | --help\n"
@@ -67,7 +68,7 @@ int run(int argc, char** argv) {
             return 0;
         }
         if (arg == "--check-fixture" || arg == "--record-fixture" || arg == "--diff-fixtures" ||
-            arg == "--compatibility")
+            arg == "--compatibility" || arg == "--experiment")
             return fixtures(argc, argv, runtime::strict_engine_factory());
         if (arg == "--serve" || arg == "--data-report" || arg == "--import-anvil" || arg == "--export-anvil") {
             if (!command.empty()) throw std::invalid_argument("choose one command");

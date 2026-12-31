@@ -505,9 +505,9 @@ bool bounded_id(std::string_view id) {
     return false;
 }
 
-// A pack's name in messages: the external ones are files of the world.
-std::string pack_label(std::string_view name, std::string_view experiment) {
-    return name == "vanilla" || name == experiment ? std::string(name) : "file/" + std::string(name);
+// An external file may have the same name as a built-in pack.
+std::string pack_label(const std::string& name, bool builtin) {
+    return builtin ? name : "file/" + name;
 }
 
 // A tag file's values, before flattening: entries and "#tag" references,
@@ -725,7 +725,7 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
             if (!parsed) {
                 if (!fixed_registry(at->kind, bundle.protocol)) return std::unexpected(parsed.error());
                 out.notes_.push_back(std::format("Couldn't read tag list {} in data pack {}: {}", at->id,
-                                                 pack_label(pack.info.name, experiment), parsed.error()));
+                                                 pack_label(pack.info.name, out.packs_.size() < builtins), parsed.error()));
                 continue;
             }
             for (auto& value : parsed->second) value.pack = out.packs_.size();
@@ -793,7 +793,7 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
         };
         std::string missing;
         const auto lacks = [&](const TagValue& v, std::string_view id) {
-            const auto from = v.pack < out.packs_.size() ? pack_label(out.packs_[v.pack].name, experiment) : std::string("?");
+            const auto from = v.pack < out.packs_.size() ? pack_label(out.packs_[v.pack].name, v.pack < builtins) : std::string("?");
             missing += std::format("{}{} (from {})", missing.empty() ? "" : ", ", id, from);
         };
         for (const auto& v : raw->second) {
