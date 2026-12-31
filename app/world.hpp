@@ -216,10 +216,10 @@ private:
     // Shared by every engine of this world, made with the first one.
     mutable gameplay::WorldGenerator::Handle generator_{};
     mutable gameplay::TemplateHost::Handle template_host_{};
-    void keep_templates();
-    void note_saves(const std::vector<contracts::Command>&);
-    // The names of the save buttons pressed since the last tick, by admission.
-    std::map<std::uint64_t, std::string> saves_;
+    void keep_templates(const std::vector<runtime::SavedStructure>&);
+    // Of the last replayed tick. Its files may be missing: they are written
+    // after the tick, and every earlier tick was followed by another one.
+    std::vector<runtime::SavedStructure> replayed_saves_;
     std::string density_preset_;
     gameplay::Terrain::Handle terrain_;
     bool stored_biomes_{};

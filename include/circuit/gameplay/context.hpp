@@ -14,6 +14,7 @@
 #include <circuit/gameplay/criterion.hpp>
 #include <circuit/gameplay/score_events.hpp>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <optional>
 #include <span>
@@ -156,6 +157,8 @@ public:
     // (template_host.hpp), and the structures this world knows itself.
     [[nodiscard]] virtual const TemplateHost* template_host() const noexcept { return nullptr; }
     [[nodiscard]] virtual contracts::editor::TemplateLibrary* templates() noexcept { return nullptr; }
+    // A player has saved a structure to a file of this name.
+    virtual void structure_saved(const std::string&, contracts::editor::TemplateHandle) {}
     // Every biome cell of a loaded column, whether stored or generated.
     // Replacing them keeps the column's blocks, light and entities.
     [[nodiscard]] virtual std::optional<ColumnBiomes> column_biomes(ChunkPos) const { return {}; }
@@ -299,6 +302,19 @@ public:
     // Ids of entities whose block position lies in the cells from `low` to
     // `high` (inclusive), ascending; nothing from columns not loaded.
     virtual std::vector<EntityId> entities_in_cells(BlockPos low, BlockPos high) = 0;
+    // Same bounds and visibility, in any order. The predicate may only
+    // read the world. Stop at the limit without collecting the remaining IDs.
+    virtual std::size_t count_in_cells(BlockPos low, BlockPos high, std::size_t limit,
+                                       const std::function<bool(const Entity&)>& matches) {
+        std::size_t count{};
+        for (auto id : entities_in_cells(low, high)) {
+            if (count == limit) break;
+            if (const auto* e = peek_entity(id); e && matches(*e)) ++count;
+        }
+        return count;
+    }
+    // False only if the ordinary feet-cell bounds suffice throughout this level.
+    [[nodiscard]] virtual bool has_wide_bodies(bool /*dragon_parts*/) const { return true; }
     // Same cell bounds, visibility and ID order, restricted to wardens.
     virtual std::vector<EntityId> warden_listeners(BlockPos, BlockPos) = 0;
     // Same cell bounds, visibility and ID order, restricted to boats: every
@@ -425,7 +441,8 @@ public:
     // Entity roots can update their own frame attachment without
     // obtaining mutable access to the pixels, banners or holders.
     virtual void track_frame(std::int32_t, MapFrame, bool) {}
-    virtual std::vector<std::int32_t> map_ids() = 0;
+    // The maps with a holder, by id.
+    virtual std::vector<std::int32_t> held_maps() = 0;
     virtual std::int32_t add_map(MapData data) = 0;
     virtual std::int32_t last_map_id() = 0; // -1 before the first
     // The players in the current level, by key (contracts::PlayerPresence).

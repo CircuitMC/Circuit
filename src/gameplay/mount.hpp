@@ -21,12 +21,15 @@ inline void set_driver(Entity& e, contracts::PlayerKey key) {
     if (e.kind == EntityKind::pig) e.animal().pig.edit().rider = key;
     else e.mob().edit_equipped().riders[0] = key;
 }
+[[nodiscard]] inline bool jockey_kinds(EntityKind carrier, const Entity& passenger) {
+    if (carrier == EntityKind::ravager)
+        return passenger.kind == EntityKind::pillager || passenger.kind == EntityKind::evoker ||
+               passenger.kind == EntityKind::vindicator || passenger.kind == EntityKind::illusioner;
+    return carrier == EntityKind::skeleton_horse && passenger.skeleton_family();
+}
 [[nodiscard]] inline bool valid_jockey(const Entity& carrier, const Entity& passenger) {
-    if (carrier.kind == EntityKind::ravager)
-        return (passenger.kind == EntityKind::pillager || passenger.kind == EntityKind::evoker ||
-                passenger.kind == EntityKind::vindicator || passenger.kind == EntityKind::illusioner) &&
-               passenger.mob().health > 0.f;
-    return carrier.kind == EntityKind::skeleton_horse && passenger.skeleton_family() && passenger.skeleton().health > 0.f;
+    return jockey_kinds(carrier.kind, passenger) &&
+           (carrier.kind == EntityKind::ravager ? passenger.mob().health : passenger.skeleton().health) > 0.f;
 }
 
 // The skeleton's seat offset differs from the player's riding offset.
@@ -63,6 +66,7 @@ void retaliate(Entity&, entity::Uuid culprit);
 [[nodiscard]] bool expires(RuleContext&, Entity&);
 void advance(RuleContext&, Entity&);
 void sync(RuleContext&, Entity&);
+void vacate(Entity&, std::size_t seat);
 void leave(RuleContext&, Entity&, contracts::PlayerKey, bool dismount);
 void release(RuleContext&, Entity&);
 void fall(RuleContext&, Riders riders, double distance, float transferred = 0);

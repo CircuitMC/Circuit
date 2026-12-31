@@ -7,6 +7,7 @@
 #include "../server/access_command.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/protocol/nbt_text.hpp>
+#include <circuit/contracts/replay.hpp>
 #include <circuit/gameplay/campfire.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/gameplay/spawn_eggs.hpp>
@@ -651,6 +652,10 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
             return;
         }
         if (edit.valid()) {
+            if (!reserve_payload(edit.command.size())) {
+                out.send(id, wire_.system_chat(protocol::nbt::colored_text("Command queue is full.", "red")));
+                return;
+            }
             Action action{id};
             if (!edit.command.empty()) action.command_edit = edit.command;
             admit(std::move(edit), std::move(action));
@@ -713,7 +718,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         // can still authorize submission while world ticks are frozen.
         if (client.avatar && bundle_.rules->id == portal_rules && config_.chunk_projection == ChunkProjection::current) {
             PlayerSignUpdate update{p.key(), block(text->pos), text->front, text->lines};
-            if (update.valid()) admit(std::move(update), {id});
+            if (update.valid() && reserve_payload(encoded_size(update, p.dimension))) admit(std::move(update), {id});
         }
         return;
     } else if (const auto* use = std::get_if<input::UseOn>(&intent)) {
@@ -1122,6 +1127,22 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
                 if (stage != request->stage) dug_.push_back({id, at, stage});
                 request.reset();
             }
+        }
+        if (!commands_.can_admit(1)) continue;
+        // The largest pickup reach is just over 1.55 blocks horizontally.
+        // Keep the visible network order when only part of the queue is free.
+        const auto center = block_of({p.position.x, 0, p.position.z});
+        if (const auto nearby = engine.entities_near(level, center, 2)) {
+            using Candidate = std::pair<std::int32_t, const gameplay::Entity*>;
+            std::vector<Candidate> visible;
+            for (const auto* e : *nearby)
+                if (const auto number = view_.network_id(id, {level, e->id})) visible.emplace_back(*number, e);
+            std::ranges::sort(visible, {}, &Candidate::first);
+            for (const auto& [number, e] : visible) {
+                if (!commands_.can_admit(1)) break;
+                if (!taken.contains({level, e->id}) && pickup(id, *e)) taken.emplace(level, e->id);
+            }
+            continue;
         }
         for (auto entity : view_.visible(id)) {
             if (!commands_.can_admit(1)) break;

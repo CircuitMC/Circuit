@@ -50,16 +50,18 @@ void BoundedInbox::admit(JoinRequest request) {
         throw std::length_error("inbox session quota exceeded");
 }
 
-BoundedInbox::Room BoundedInbox::room_for(ConnId id, std::size_t bytes) {
+std::optional<BoundedInbox::Room> BoundedInbox::room_for(ConnId id, std::size_t bytes) {
     std::lock_guard lock(mutex_);
-    const auto& used = sessions_.at(id);
+    const auto it = sessions_.find(id);
+    if (it == sessions_.end() || it->second.left) return {};
+    const auto& used = it->second;
     if (used.packets < limits_.packets && bytes <= limits_.bytes - used.bytes)
-        return {limits_.packets - used.packets, limits_.bytes - used.bytes, {}};
+        return Room{limits_.packets - used.packets, limits_.bytes - used.bytes, {}};
 
     // All blocked producers share the next drain notification. The token
     // remains signalled even if a take wins the race with registration.
     if (!drained_) drained_.emplace();
-    return {limits_.packets, limits_.bytes, drained_->token()};
+    return Room{limits_.packets, limits_.bytes, drained_->token()};
 }
 
 void BoundedInbox::receive(ConnId from, Bytes packet) {

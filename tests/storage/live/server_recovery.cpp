@@ -7,6 +7,7 @@
 #include "../../support/check.hpp"
 #include "../../support/density_pack.hpp"
 #include "../../support/spatial_jigsaw.hpp"
+#include "../../support/structure_fixture.hpp"
 #include "../../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/codec.hpp>
@@ -1008,9 +1009,11 @@ CIRCUIT_TEST("layer metadata is bounded and cannot silently replace a legacy flo
 }
 
 CIRCUIT_TEST("the saved force-load selection is independent in each dimension and never replaces the live journal") {
-    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool clean : {false, true}) {
+    // Without local commands, operators from the access lists do the same.
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool clean : {false, true}) for (bool local : {false, true}) {
         Temp temp;
-        auto c = app::parse_config("allow-local-commands=true\nonline-mode=false\ngame-rule.spawnChunkRadius=0\nlog-sync-ticks=1\n");
+        auto c = app::parse_config("online-mode=false\ngame-rule.spawnChunkRadius=0\nlog-sync-ticks=1\n");
+        c.allow_local_commands = local;
         c.version = game;
         c.set("entity-namespace", ns);
         c.set("player-rules", "v15");
@@ -2076,6 +2079,50 @@ CIRCUIT_TEST("structure prefix replay retains disabled overrides and rejects inv
     }
 }
 
+void retained_work(bool structures) {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Temp tmp;
+        DensityPack pack;
+        const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
+        test::jigsaw::spatial(pack, bundle);
+        auto c = app::parse_config(std::string("entity-namespace=") + ns +
+            "\nplayer-rules=v15\nlevel-type=lab:hollow\nlevel-seed=543209\ngame-rule.spawnChunkRadius=0\n"
+            "omit-pristine-columns=false\nlog-sync-ticks=1\ndata-pack=" + pack.root.string() + "\n");
+        c.generate_structures = structures;
+        c.version = game;
+        c.world = tmp.path;
+        const auto data = app::load_world_data(c);
+        { World w(c, *data, World::Open::play); }
+        storage::PosixFilesystem fs;
+        constexpr ChunkPos pos{2, 1};
+        using namespace structure_fixture;
+        auto root = unfinished(bundle, pos);
+        root.set("structures", index(pos, false));
+        root.set("Status", Tag::string("minecraft:initialize_light"));
+        root.set("fluid_ticks", Tag::list(TagType::compound)).push(Tag::compound());
+        const auto original = PendingStructureColumn::read(bundle, level, pos, bytes(root)).value();
+        {
+            storage::WorldDirectory dir(fs, c.world, game, std::string(portal_rules), c.entity_namespace);
+            auto saved = dir.recover().value().value().checkpoint;
+            saved.state.level(level).pending_structures.emplace(pos, original);
+            dir.checkpoint_columns(std::move(saved)).value();
+        }
+        const auto manifest = fs.read_file(c.world / "manifest").value();
+        require(refuses_start([&] { World w(c, *data, World::Open::prepare); }), "cannot resume the saved tick");
+        World read(c, *data, World::Open::existing);
+        require(read.engine().dump().overworld().pending_structures.at(pos) == original &&
+                fs.read_file(c.world / "manifest").value() == manifest, "conversion still sees the original work");
+    }
+}
+
+CIRCUIT_TEST("live structure activation refuses retained queues before the first ticket") {
+    retained_work(true);
+}
+
+CIRCUIT_TEST("live activation without a structure program refuses pending columns") {
+    retained_work(false);
+}
+
 CIRCUIT_TEST("spatial structure origins cross saves and Anvil before their first live activation") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) for (bool staged : {false, true}) {
         Temp tmp;
@@ -2585,11 +2632,14 @@ void natural_revision(bool recent) {
         require(w.generator_revision() == GeneratorRevision::latest, "a new world takes the newest revision");
         w.commands().admit(ticket(1000, {3, 0}, 0)).value();
         w.advance();
-        w.save(1001);
-        // Generated after the save: only the journal knows it.
+        const auto cut = w.engine().time();
+        w.request_save(1001, {true, true, true});
+        // Generate after capture, before waiting for the publisher. Only the journal knows it.
         w.commands().admit(ticket(1001, {5, 0}, 0)).value();
         w.advance();
         expected = w.engine().dump();
+        w.finish_check();
+        require(w.checked() && w.checked()->trusted && w.checked()->tick == cut, "the captured revision opens at the cut");
     }
     {
         World w(next, World::Open::play);

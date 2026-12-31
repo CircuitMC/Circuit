@@ -19,8 +19,11 @@ class ColumnAccess {
 public:
     void entity(const EntityHeader& e, Tick completed) {
         if (!completed || e.last_tick != completed || e.returns) return;
-        visit(contracts::chunk_of(contracts::block_of(e.position)),
-              e.kind != EntityKind::falling_block && e.kind != EntityKind::primed_tnt);
+        entity(contracts::chunk_of(contracts::block_of(e.position)), e.kind);
+    }
+
+    void entity(ChunkPos pos, EntityKind kind) {
+        visit(pos, kind != EntityKind::falling_block && kind != EntityKind::primed_tnt);
     }
 
     void hopper(BlockPos pos, const BlockEntity& e, Tick completed) {

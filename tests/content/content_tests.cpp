@@ -562,13 +562,13 @@ int main() {
             for (const auto& entry : part_of(all, part, fixture_parts)) {
                 const auto trace = evidence::parse_fixture(text(entry.path()));
                 require(trace.has_value(), entry.path().string());
-                const auto check = [&](const evidence::Fixture& f, const fs::path& path) {
+                const auto check = [&](const evidence::Fixture& f, const fs::path& path, const SelectedEngine& engine) {
                     EngineRun run;
-                    const auto r = evidence::evaluate_fixture(f, evidence::engine_executor(run.factory(), packs));
-                    require(r.outcome == evidence::FixtureReport::Outcome::passed, std::format("{}: {}", path.string(), r.detail));
+                    const auto r = evidence::evaluate_fixture(f, evidence::engine_executor(run.factory(engine), packs));
+                    require(r.outcome == evidence::FixtureReport::Outcome::passed, std::format("{} {}: {}", engine.name, path.string(), r.detail));
                     run.finish((path.parent_path().filename() / path.filename()).generic_string());
                 };
-                check(*trace, entry.path());
+                for (const auto& engine : harness_engines()) check(*trace, entry.path(), engine);
                 if (!of_loot(*trace)) continue;
                 if (std::string_view(bundle_id) != "java-1.21.8") continue;
                 const auto skeleton = evidence::parse_fixture(text(fixtures / "skeletons" / entry.path().filename()));
@@ -577,7 +577,7 @@ int main() {
                 const auto reference = fixtures / "reference" / entry.path().filename();
                 require(recorded && evidence::write_fixture(*recorded) == text(reference),
                         std::format("{}: the reference recording no longer matches", entry.path().filename().string()));
-                check(*recorded, reference);
+                check(*recorded, reference, selected_engine());
             }
             if (part == 0) {
                 const auto loot = std::ranges::count_if(all, [&](const fs::directory_entry& e) {
@@ -654,7 +654,7 @@ int main() {
             const auto& mapping = *evidence::ContentMapping::for_game_version(e.release);
             const auto& codec = *protocol::ComponentCodec::for_protocol(bundle.schema.component_schema);
             std::ifstream drops_in(std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/loot/block-drops.tsv");
-            std::size_t cases = 0;
+            std::size_t exact = 0, random = 0;
             for (std::string line; std::getline(drops_in, line);) {
                 if (line.empty() || line[0] == '#') continue;
                 std::vector<std::string> f;
@@ -678,27 +678,42 @@ int main() {
                     tool.components = contracts::ComponentPatch::make(bundle.schema.component_schema,
                                                                       {{*codec.type_id("enchantments"), w.take()}}, {}, {});
                 }
-                std::string got;
                 // A block with rules of its own (an ender chest) by the registry state it stands for.
                 const auto registered = gameplay::physics::registry_state_of(*state);
                 const auto block = registered ? gameplay::registry::block_of(*registered) : std::nullopt;
                 const auto table = block ? d->game->block_loot.find(*block) : d->game->block_loot.end();
-                if (gameplay::harvests(*state, tool, d->game.get()) && table != d->game->block_loot.end()) {
+                const bool harvest = gameplay::harvests(*state, tool, d->game.get());
+                const auto roll = [&](gameplay::RandomSequence* sequence) {
                     const gameplay::loot::BreakContext context{gameplay::registry::properties(*registered), tool,
-                                                               [&](std::uint32_t en) { return d->game->enchantment_level(tool, en); },
-                                                               nullptr, {}};
-                    if (const auto made = gameplay::loot::drops(table->second, context))
-                        for (const auto& s : *made) got += std::format("{}{}*{}", got.empty() ? "" : " ", gameplay::items::info(s.item)->name, s.count);
+                        [&](std::uint32_t en) { return d->game->enchantment_level(tool, en); }, sequence, {}, true};
+                    const auto made = gameplay::loot::drops(table->second, context);
+                    require(made.has_value(), "unresolved drops for " + f[1]);
+                    std::string got;
+                    for (const auto& stack : *made)
+                        got += std::format("{}{}*{}", got.empty() ? "" : " ", gameplay::items::info(stack.item)->name, stack.count);
+                    return got.empty() ? std::string("-") : got;
+                };
+                if (f[5] == "random") {
+                    // The recording has no initial random state. Check reachability
+                    // of its complete answer, not equality at an invented seed.
+                    require(harvest && table != d->game->block_loot.end() && !table->second.sequence.empty(),
+                            "harvest and resolve the random table for " + f[1]);
+                    bool seen = false;
+                    for (int seed = 0; seed < 128; ++seed) {
+                        auto sequence = gameplay::RandomSequence::create(seed, table->second.sequence_hash, {});
+                        const auto got = roll(&sequence);
+                        if (got == f[4]) seen = true;
+                    }
+                    require(seen, std::format("{} {}: never produced {}", f[0], f[1], f[4]));
+                    ++random;
+                } else {
+                    require(f[5] == "deterministic", f[5]);
+                    const auto got = harvest && table != d->game->block_loot.end() ? roll(nullptr) : "-";
+                    require(got == f[4], std::format("{} {} {} {}: {} (official {})", f[0], f[1], f[2], f[3], got, f[4]));
+                    ++exact;
                 }
-                if (got.empty()) got = "-";
-                // Rolls that draw random numbers have no sequence here (the
-                // calibration world's are not known) and drop nothing.
-                require(got == f[4] || (f[5] == "random" && got == "-"), std::format("{} {} {} {}: {} (official {})", f[0], f[1], f[2], f[3], got, f[4]));
-                ++cases;
             }
-            require(cases == 23, std::format("{} drop cases", cases));
-            // Crafting in the own window (tests/fixtures/crafting) is replayed
-            // by the player work, which owns window clicks.
+            require(exact == 19 && random == 4, std::format("{} exact and {} random drop cases", exact, random));
             ++checked;
         }
         if (checked == 0) std::puts("  (no official server jar given: the official loot and recipe checks did not run)");

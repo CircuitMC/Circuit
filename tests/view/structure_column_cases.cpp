@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../support/mine_loot.hpp"
 #include "../support/ship_pack.hpp"
 #include "../support/jigsaw_socket.hpp"
 #include "../oracle/oracle_engine.hpp"
@@ -171,6 +172,7 @@ CIRCUIT_TEST("flat mineshafts carve first and preserve ownership of cages and ab
                 "straddling spider passage emits one cage and no phantom cart");
 
         circuit::runtime::EngineOptions options;
+        options.data = mine_loot();
         options.flat_layers = layers;
         options.structure_programs[0] = profile;
         WorldDump state;

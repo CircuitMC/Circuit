@@ -73,7 +73,7 @@ bool matches_biomes(const Tag& saved, const BiomeField* source, const BiomeField
 }
 
 bool stage_header(const Tag& root, const WorldShape& shape, std::string_view biome,
-                  bool terrain, const Terrain* profile, ChunkPos pos) {
+                  bool terrain, const Terrain* profile, ChunkPos pos, bool proposal = false) {
     // Required fields are checked individually here and by
     // PendingStructureColumn::read. Extra fields must not disappear.
     constexpr std::string_view names[]{"DataVersion", "Status", "xPos", "yPos", "zPos", "LastUpdate",
@@ -83,9 +83,13 @@ bool stage_header(const Tag& root, const WorldShape& shape, std::string_view bio
     // for a biome without carvers. A nonempty mask is unfinished work.
     const auto* mask = root.find("carving_mask");
     if (mask && (!profile || !terrain || mask->type() != TagType::long_array || !mask->array().empty())) return false;
-    if (root.keys().size() != std::size(names) + (mask ? 1u : 0u)) return false;
-    for (const auto& key : root.keys())
-        if (key != "carving_mask" && !std::ranges::contains(names, key)) return false;
+    if (!proposal && root.keys().size() != std::size(names) + (mask ? 1u : 0u)) return false;
+    for (const auto& key : root.keys()) {
+        if (key == "carving_mask" || std::ranges::contains(names, key)) continue;
+        // A foreign flag on a start prevents exact continuation. It does
+        // not turn an otherwise empty proposal into a populated column.
+        if (!proposal || root.find(key)->type() != TagType::byte_) return false;
+    }
     const auto base = shape.min_y >> 4;
     const auto* y = field(root, "yPos", TagType::int_);
     const auto* update = field(root, "LastUpdate", TagType::long_);
@@ -179,6 +183,16 @@ std::expected<PendingStructureColumn, std::string> initial_column(
     protocol::Writer encoded;
     protocol::nbt::write_network(encoded, root);
     return PendingStructureColumn::read(version, dimension, pos, encoded.bytes());
+}
+
+bool empty_start(const VersionBundle& version, DimensionId dimension,
+                 ChunkPos pos, const PendingStructureColumn& source) {
+    if (!source.accepts(version.protocol, dimension, pos) || source.status() != "minecraft:structure_starts" ||
+        source.structures().starts().empty() || !source.structures().references().empty()) return false;
+    protocol::Reader input(source.bytes());
+    const auto root = protocol::nbt::read_network(input, {64, PendingStructureColumn::max_bytes, true, 262144, 1024});
+    return root && !input.remaining() &&
+           stage_header(*root, version.shape(dimension), "minecraft:plains", false, nullptr, pos, true);
 }
 
 std::expected<StructureBirth, std::string> continue_column(

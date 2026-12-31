@@ -92,6 +92,33 @@ CIRCUIT_TEST("console drains a hangup and treats EOF as detachment") {
     require(!c.next() && !c.next(), "EOF does not synthesize a stop");
 }
 
+CIRCUIT_TEST("a console goes on with what another one read from the same input and did not hand out") {
+    using C = ConsoleCommand;
+    Pipe pipe;
+    Console first(pipe.ends[0]);
+    pipe.send(std::string_view("tick query\nsave-all\nst\0p\nstop\ntick fre", 38));
+    require(first.next() == C::query, "the first command");
+    const auto later = first.next(false);
+    require(later == C::save, "the second");
+    first.defer(*later);
+    Console second(pipe.ends[0], first.unread());
+    require(first.next(false) == C::save, "a deferred command comes again");
+    pipe.send("eze\n");
+    require(second.next() == C::save && second.next() == C::invalid && second.next() == C::stop, "the commands that were read");
+    require(!second.next() && second.next() == C::freeze, "a line that was cut in two");
+    pipe.send(std::string(5000, 'x'));
+    require(!second.next() && !second.next(), "too long");
+    Console third(pipe.ends[0], second.unread());
+    pipe.send("stop\ntick query\n");
+    while (true) {
+        const auto next = third.next();
+        if (!next) continue;
+        require(next == C::too_long, "the end of such a line is no command");
+        break;
+    }
+    require(third.next() == C::query, "the next line");
+}
+
 CIRCUIT_TEST("console clock directives drain a bounded read without fetching another batch") {
     using C = ConsoleCommand;
     Pipe pipe;

@@ -59,9 +59,7 @@ std::uint8_t wire_target(RuleContext& ctx, BlockPos pos) {
 // A power change updates the neighbors of the dust and of each of its six
 // neighbors, in hash-set order (observed in target-version traces).
 void power_set_updates(RuleContext& ctx, BlockPos pos) {
-    std::vector<BlockPos> around{pos};
-    for (auto d : contracts::all_directions) around.push_back(pos.relative(d));
-    for (const auto p : hash_order(around, around.size())) notify_neighbors(ctx, p, std::nullopt, blocks::wire());
+    for (const auto p : dust::power_order(pos)) notify_neighbors(ctx, p, std::nullopt, blocks::wire());
 }
 
 void check_corner(RuleContext& ctx, BlockPos pos) {

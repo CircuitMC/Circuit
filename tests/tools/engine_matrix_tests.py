@@ -46,6 +46,15 @@ open known_difference 1.21.8 1.21.4
             self.assertEqual(Counter(r[3] for r in traces), {"official": count, "none": count})
             self.assertEqual(sum(r[6] == "UNSUPPORTED" for r in traces), 32)
 
+    def test_both_engines_must_replay_each_harness_trace(self):
+        rows = list(engine_runs.expected_rows(self.catalogue, "strict"))
+        for program, packs, result in (("content_tests", "official", "PASS"), ("evidence_tests", "none", "UNSUPPORTED")):
+            for engine in ("strict", "oracle"):
+                entry = (program, engine, "java-1.21.4", packs, "0", "harness-1.21.4/leaves_decay.ctrace", result, "1", "0")
+                self.assertIn(entry, rows)
+                with self.assertRaisesRegex(ValueError, "missing engine run"):
+                    engine_runs.check(self.catalogue, self.logs([r for r in rows if r != entry]), "strict")
+
     def test_recovery_inputs_require_actual_restores(self):
         catalogue = "recovery example 11 6"
         full = list(engine_runs.expected_rows(catalogue, "strict"))

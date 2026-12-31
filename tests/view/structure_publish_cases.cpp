@@ -8,7 +8,7 @@
 #include "../../src/runtime/strict_world.hpp"
 #include "../../src/server/structure_program.hpp"
 #include <circuit/gameplay/game_data.hpp>
-#include <circuit/gameplay/reward_loot.hpp>
+#include "../support/mine_loot.hpp"
 #include <circuit/runtime/strict.hpp>
 #include <algorithm>
 #include <format>
@@ -25,17 +25,6 @@ using circuit::runtime::detail::Published;
 constexpr auto surface = DimensionId::overworld;
 constexpr ChunkPos origin{-20, -12}; // the mine of seed zero
 
-// The mine's chest carts stay sealed. Restoring them only needs their table.
-struct Freight final : RewardTable {
-    std::string key{"minecraft:chests/abandoned_mineshaft"};
-    [[nodiscard]] const std::string& sequence() const noexcept override { return key; }
-    [[nodiscard]] SequenceIdHash sequence_hash() const noexcept override { return {}; }
-    [[nodiscard]] std::optional<std::vector<ItemStack>> roll(const GameData&, RewardRandom&,
-                                                             const RewardContext&) const override {
-        return std::vector<ItemStack>{{1, 1}};
-    }
-};
-
 circuit::runtime::EngineOptions mines(const VersionBundle& bundle) {
     DensityPack pack;
     pack.files["data/minecraft/worldgen/structure/mineshaft.json"] = R"({
@@ -50,9 +39,7 @@ circuit::runtime::EngineOptions mines(const VersionBundle& bundle) {
     const std::vector<std::string> sets{"minecraft:mineshafts"};
     circuit::runtime::EngineOptions options;
     options.flat_layers = {{"minecraft:stone", 128}};
-    auto rules = std::make_shared<GameData>();
-    rules->reward_tables["minecraft:chests/abandoned_mineshaft"] = std::make_shared<Freight>();
-    options.data = std::move(rules);
+    options.data = mine_loot();
     options.structure_programs[0] =
         circuit::server::flat_structure_program(bundle, 0, data, jigsaw::plain, 64, sets, options.flat_layers).value();
     return options;
@@ -70,6 +57,25 @@ bool refused(F operation) {
     try { operation(); }
     catch (const std::logic_error& e) { return std::string_view(e.what()).contains("missed dirty mark"); }
     return false;
+}
+
+CIRCUIT_TEST("a generated chest cart requires the same table as a restored cart") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        auto options = mines(bundle);
+        options.data.reset();
+        const auto state = fresh();
+        Admissions admit;
+        const auto input = admit({AddTicket{1, {-21, -15}, 0, TicketType::unknown, 33}});
+        for (const auto& make : {circuit::runtime::strict_engine_factory(), circuit::oracle::oracle_engine_factory()}) {
+            bool missing = false;
+            try {
+                auto engine = make(bundle, 0, options, &state);
+                engine->advance(input);
+            } catch (const std::exception& e) { missing = std::string_view(e.what()).contains("loot"); }
+            require(missing, "cannot install a cart without its loot table");
+        }
+    }
 }
 
 CIRCUIT_TEST("columns with structures come and go with their origins published") {

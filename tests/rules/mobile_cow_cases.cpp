@@ -421,8 +421,8 @@ CIRCUIT_TEST("a walking cow blocked by a new solid cannot enter a missing landin
     pasture.animals.at({2}).position.y += 1;
     pasture.blocked = true;
     const auto start = cow.position;
-    require(advance_cow(pasture, cow.id, 0, 0).has_value() && cow.position == start &&
-            cow.animal().timers.in_love == 599 && !pasture.records, "the blocked turn keeps the adult");
+    require(advance_cow(pasture, cow.id, 0, 0).has_value() && cow.position.y == start.y && cow.position.x < 0 &&
+            cow.animal().timers.in_love == 599 && !pasture.records, "the adult stays on its floor beside the solid");
     pasture.blocked = false;
     ++pasture.at;
     for (int i = 1; i <= 44 && cow.position.y == start.y; ++i, ++pasture.at)

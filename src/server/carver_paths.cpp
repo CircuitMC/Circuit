@@ -293,7 +293,9 @@ void Program::apply(contracts::ChunkPos pos, gameplay::Terrain::Cells& cells) co
         for (int z = pos.z - reach; z <= pos.z + reach; ++z) {
             const Chunk source{x, z};
             if (!valid(source)) continue;
-            const std::size_t biome = biomes ? biomes->column(source).at(sample_row * 16) : 0;
+            const std::size_t biome = biomes ? sources->get(source, [&] {
+                return biomes->cell(source, sample_row * 16);
+            }) : 0;
             const auto& list = sequences.at(biome);
             for (std::size_t i = 0; i < list.size(); ++i) {
                 auto stream = salts[i].stream(source);

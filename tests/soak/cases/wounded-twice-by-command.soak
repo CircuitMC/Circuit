@@ -1,0 +1,13 @@
+# A mob is hit, and a command wounds it in the name of a player a tick later.
+version java-1.21.8
+seed 17
+every 20
+expect advance: cannot prepare a hostile mob wound
+Alice join
+wait 2
+Alice op summon llama 8.5 -60 9.5 {}
+wait 3
+Alice hit llama 0
+wait 1
+Alice op damage @e[type=llama,limit=1] 5 minecraft:mob_attack by Alice
+wait 5

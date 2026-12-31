@@ -11,6 +11,10 @@ namespace circuit::server {
 // A physical inventory alone cannot distinguish a dropper from
 // a dispenser or a trapped chest from an ordinary chest.
 inline void apply_container_variant(protocol::nbt::Tag& root, gameplay::BlockState state) {
+    using protocol::nbt::Tag;
+    if (state.is(gameplay::BlockType::crafter)) root.set("triggered", Tag::int_(state.flag() ? 1 : 0));
+    if (state.is(gameplay::BlockType::furnace) && state.variant())
+        root.set("id", Tag::string(state.variant() == 1 ? "minecraft:smoker" : "minecraft:blast_furnace"));
     if (state.variant() != 1) return;
     if (state.is(gameplay::BlockType::dispenser)) root.set("id", protocol::nbt::Tag::string("minecraft:dropper"));
     if (state.is(gameplay::BlockType::chest)) root.set("id", protocol::nbt::Tag::string("minecraft:trapped_chest"));

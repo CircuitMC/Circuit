@@ -89,19 +89,14 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
         if (auto* data = store.payload(c.pos)) {
             for (auto& e : data->entities) {
                 by_id.emplace(e->id, e.get());
+                index_body(*e, true);
                 if (const auto rider = e->jockey(); rider.value && !riders.emplace(rider, e->id).second)
                     invalid("duplicate mounted rider");
                 if (e->is_vehicle())
                     for (const auto& seat : e->vehicle_ride().read().seats)
                         if (seat.creature.value && !riders.emplace(seat.creature, e->id).second)
                             invalid("duplicate boat passenger");
-                if (auto* list = listed(e->kind)) list->insert(e->id);
-                if (e->kind == gameplay::EntityKind::boat) boats[c.pos].insert(e->id);
-                if (e->kind == gameplay::EntityKind::fishing_bobber &&
-                    !lines.emplace(e->fishing().owner, e->id).second) invalid("duplicate fishing line");
-                if (gameplay::indexed_actor(*e) && e->uuid != entity::Uuid{} &&
-                    !shooters.emplace(e->uuid, e->id).second) invalid("duplicate shooter identity");
-                if (e->kind == gameplay::EntityKind::ender_pearl) pearls.insert(e->id);
+                if (const auto* taken = enlist(*e)) invalid(taken);
             }
         }
     }
@@ -128,7 +123,8 @@ StrictLevel::StrictLevel(const contracts::VersionBundle& bundle, const LevelDump
             if (e->item_thrower()) invalid("item thrower without terrain");
             if (e->has_item_portal_state()) invalid("portal item without terrain");
             by_id.emplace(e->id, e.get());
-            if (e->kind == gameplay::EntityKind::ender_pearl) pearls.insert(e->id);
+            if (const auto* taken = enlist(*e)) invalid(taken);
+            index_body(*e, true);
         }
     for (const auto& event : events)
         if (!gameplay::in_world(shape, event.pos) || !store.record(chunk_of(event.pos))) invalid("event position");
@@ -162,6 +158,7 @@ StrictWorld::StrictWorld(const contracts::VersionBundle& bundle, std::uint64_t w
     for (const auto level : contracts::level_order) {
         const auto& pass = structure_programs[static_cast<std::size_t>(level)];
         const auto* field = spatial ? spatial->select(level) : nullptr;
+        if (field) field->check_loot(packs.get());
         if (field && field->structures() && field->structures() != pass)
             invalid("missing or replaced structure stage");
         if (pass && (bundle.rules->id != contracts::portal_rules || void_start_platform || options.flat_tree ||
@@ -313,7 +310,8 @@ void StrictWorld::restore(const WorldDump& state, const std::atomic<bool>* inter
     header.weather = state.weather;
     header.sequence_settings = state.sequence_settings;
     header.last_map_id = state.last_map_id;
-    darken = gameplay::sky_darken(header.weather, header.day_time - (game_rule("doDaylightCycle") != 0));
+    if (state.darkness && (!extended_players || *state.darkness > 11)) invalid("darkness");
+    darken = state.darkness.value_or(settled_darkness());
 
     std::set<EntityId> ids;
     std::set<PlayerKey> present;
@@ -388,10 +386,14 @@ void StrictWorld::restore(const WorldDump& state, const std::atomic<bool>* inter
             !maps.restore(m.id, m)) invalid("map");
 }
 
+// What a tick computes that ended with this time, weather and rules.
+std::uint8_t StrictWorld::settled_darkness() const {
+    return gameplay::sky_darken(header.weather, header.day_time - (gameplay::game_rule_value(bundle(), header.game_rules, "doDaylightCycle") != 0));
+}
+
 WorldDump StrictWorld::headers() const {
     auto out = header;
-    out.tickets = tickets.list();
-    std::ranges::sort(out.tickets, {}, &gameplay::Ticket::id);
+    out.tickets = tickets.list(); // by id
     for (auto id : contracts::level_order) {
         const auto& src = level(id);
         if (src.store.empty() && src.players.empty() && !src.last_active && src.sequences.empty()) continue;
@@ -405,27 +407,34 @@ WorldDump StrictWorld::headers() const {
         dst.sequences.assign(src.sequences.begin(), src.sequences.end());
         for (const auto& [key, p] : src.players) dst.presences.push_back(p);
     }
+    if (darken != settled_darkness()) out.darkness = darken;
+    return out;
+}
+
+// Synchronous and live saves have the same cut. Only the expansion of
+// block palettes and the final ordering can be left to the publisher.
+WorldDump StrictWorld::capture(PackedLevels* deferred) const {
+    auto out = current;
+    for (auto& entry : out.levels) {
+        const auto& store = level(entry.dimension).store;
+        if (deferred) (*deferred)[std::to_underlying(entry.dimension)] = store.snapshot(entry, header.time);
+        else store.append_to(entry, header.time);
+    }
+    for (const auto& [key, p] : inventories)
+        if (!p.empty()) out.players.push_back(p);
+    for (const auto& [key, m] : maps) out.maps.push_back(m);
     return out;
 }
 
 WorldDump StrictWorld::dump() const {
-    auto out = current;
-    for (auto& entry : out.levels) level(entry.dimension).store.append_to(entry, header.time);
-    for (const auto& [key, p] : inventories)
-        if (!p.empty()) out.players.push_back(p);
-    for (const auto& [key, m] : maps) out.maps.push_back(m);
+    auto out = capture(nullptr);
     canonicalize_snapshot(out);
     return out;
 }
 
 Snapshot StrictWorld::snapshot() const {
-    auto out = current;
-    std::array<ColumnStore::PackedBlocks, contracts::dimension_count> packed;
-    for (auto& entry : out.levels)
-        packed[std::to_underlying(entry.dimension)] = level(entry.dimension).store.snapshot(entry, header.time);
-    for (const auto& [key, p] : inventories)
-        if (!p.empty()) out.players.push_back(p);
-    for (const auto& [key, m] : maps) out.maps.push_back(m);
+    PackedLevels packed;
+    auto out = capture(&packed);
     return [out = std::move(out), packed = std::move(packed)]() mutable {
         for (auto& entry : out.levels) packed[std::to_underlying(entry.dimension)](entry);
         canonicalize_snapshot(out);

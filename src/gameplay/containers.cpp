@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/decorated_pot.hpp>
 #include "internal.hpp"
+#include "body_candidates.hpp"
 #include "cart.hpp"
 #include <circuit/gameplay/bonus_chest.hpp>
 #include "jukebox_use.hpp"
@@ -61,7 +62,7 @@ struct Inventory {
             ctx.block(pos).is_unloaded()) return {};
         const auto area = physics::Aabb{0, 0, 0, 1, 1, 1}.move(pos.x, pos.y, pos.z);
         std::vector<EntityId> options;
-        for (const auto id : entities_intersecting(ctx, area)) {
+        for (const auto id : fixed_bodies_intersecting(ctx, area)) {
             if (id == exclude) continue;
             const auto* e = ctx.peek_entity(id);
             if (e && cart::inventory(*e)) options.push_back(id);
@@ -93,6 +94,15 @@ struct Inventory {
         inv.brewing = inv.parts.size() == 1 && ctx.block(pos).is(BlockType::brewing_stand);
         inv.shulker = inv.parts.size() == 1 && ctx.block(pos).is(BlockType::shulker_box);
         inv.bookshelf = inv.parts.size() == 1 && ctx.block(pos).is(BlockType::chiseled_bookshelf);
+        inv.context = &ctx;
+        inv.data = ctx.data();
+        return inv;
+    }
+    static Inventory hopper(RuleContext& ctx, BlockPos pos, BlockEntity& self) {
+        if (self.loot) return open(ctx, pos);
+        Inventory inv;
+        inv.parts.push_back(pos);
+        inv.entities.push_back(&self);
         inv.context = &ctx;
         inv.data = ctx.data();
         return inv;
@@ -288,7 +298,7 @@ bool reaches_hopper(BlockPos pos, const physics::Aabb& box) {
 bool pick_up(RuleContext& ctx, const Inventory& self, BlockPos pos) {
     const double x = pos.x, y = pos.y, z = pos.z;
     const physics::Aabb area{x, y + bowl_floor, z, x + 1.0, y + 2.0, z + 1.0};
-    for (const auto id : entities_intersecting(ctx, area)) {
+    for (const auto id : fixed_bodies_intersecting(ctx, area)) {
         const auto* e = ctx.peek_entity(id);
         if (e->kind != EntityKind::item || !reaches_hopper(pos, entity_box(*e))) continue;
         if (take_entity(ctx, self, id)) return true;
@@ -497,7 +507,7 @@ void tick_hopper(RuleContext& ctx, BlockPos pos) {
     if (self_entity->cooldown > 0 && --self_entity->cooldown > 0) return;
     self_entity->cooldown = 0;
     if (!s.flag()) return;
-    const auto self = Inventory::open(ctx, pos);
+    const auto self = Inventory::hopper(ctx, pos, *self_entity);
     bool moved = false;
     const auto front = pos.relative(s.facing());
     if (ctx.block(front).is(BlockType::composter)) moved = compost_one(ctx, self, front, contracts::opposite(s.facing()));
@@ -584,7 +594,7 @@ bool hopper_takes_item(RuleContext& ctx, BlockPos pos, EntityId item) {
     if (!self_entity || self_entity->cooldown > 0) return false;
     const auto* e = ctx.peek_entity(item);
     if (!e || e->kind != EntityKind::item || !reaches_hopper(pos, entity_box(*e))) return false;
-    const auto self = Inventory::open(ctx, pos);
+    const auto self = Inventory::hopper(ctx, pos, *self_entity);
     if (!self.valid() || !take_entity(ctx, self, item)) return false;
     self_entity->cooldown = hopper_cooldown;
     return ctx.peek_entity(item) == nullptr;

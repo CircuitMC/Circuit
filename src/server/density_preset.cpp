@@ -360,6 +360,7 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
         }
         biomes.official = decoration.official;
         biomes.revised = revision >= GeneratorRevision::revised;
+        biomes.vegetation = revision >= GeneratorRevision::vegetation;
         std::vector<gameplay::TreeLayer> trees;
         for (const auto& placement : feature_order(decoration.trees)) {
             auto feature = read_tree_placement(packs, placement.id);

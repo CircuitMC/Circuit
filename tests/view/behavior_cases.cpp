@@ -238,11 +238,12 @@ void compare(const char* version, std::string_view topic) {
     const char* only = std::getenv("CIRCUIT_BEHAVIOR");
     const bool table = std::getenv("CIRCUIT_BEHAVIOR_TABLE") != nullptr;
     std::string wrong;
-    int count = 0, index = 0;
+    int count = 0, index = 0, trials = 0;
     for (const auto& t : script().tries) {
         if (!t.stage.starts_with(topic) || t.answer[newer] == "?" ||
             !(!only ? ++index % 40 == 1 : std::string_view(only) == "all" || t.line.contains(only))) continue;
         const auto trip = walk(version, t);
+        ++trials;
         const bool same = trip.answer == t.answer[newer];
         if (table) std::cout << std::format("{} {} {} {} {} is {}{}\n", same ? "SAME" : "DIFF", version, t.stage,
                                             t.body + (t.flag.empty() ? "" : "@" + t.flag), t.answer[newer], trip.answer, trip.note) << std::flush;
@@ -250,6 +251,7 @@ void compare(const char* version, std::string_view topic) {
             wrong += std::format("\n{} {} {}: recorded {}, here {}{}{}", version, t.stage, t.body, t.answer[newer], trip.answer,
                                  trip.note, same ? "; not open any more" : "");
     }
+    require(trials > 0, std::format("{} {}: no recorded trials selected", version, topic));
     require(!count, std::format("{} answers{}", count, wrong));
 }
 

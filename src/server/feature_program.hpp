@@ -184,6 +184,7 @@ struct Program {
     BiomeMap biomes;
     std::int64_t hash{};
     std::vector<Entry> placements;
+    std::vector<std::string> loot_tables;
     std::vector<std::function<bool(const Materials&, Slot)>> guards; // see Change::guarded
     unsigned expanded{};
     bool turns{}, wooded_ground{}, residents{};

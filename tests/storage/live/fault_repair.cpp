@@ -371,6 +371,91 @@ CIRCUIT_TEST("a repair takes exactly the named unit out of a state") {
     });
 }
 
+CIRCUIT_TEST("a restart that removes the passenger in front moves the one behind up") {
+    on_both([](const app::Config& c, const server::ServerData& data) {
+        constexpr Vec3 berth{12.5, 1., 4.5};
+        const auto boat = [](const WorldDump& state) -> const Entity& {
+            const auto it = std::ranges::find(state.overworld().entities, EntityKind::boat, &Entity::kind);
+            require(it != state.overworld().entities.end(), "the boat is there");
+            return *it;
+        };
+        const auto seats = [&](const WorldDump& state) { return boat(state).vehicle_ride().read().seats; };
+        WorldDump good, last;
+        Inject bug(nullptr);
+        {
+            World w(c, data, World::Open::play);
+            furnish(w);
+            w.commands().admit(SummonEntity{"minecraft:oak_boat", berth, {}}).value();
+            w.commands().admit(SpawnAnimal{.species = AnimalSpecies::pig, .position = berth}).value();
+            w.advance();
+            for (int i = 0; i < 20 && !seats(good = w.engine().dump())[0].occupied(); ++i) w.advance();
+            require(seats(good)[0].creature.value != 0, "a pig in front");
+            w.commands().admit(SpawnAnimal{.species = AnimalSpecies::pig, .position = berth}).value();
+            for (int i = 0; i < 20 && !seats(good = w.engine().dump())[1].occupied(); ++i) w.advance();
+            require(seats(good)[1].occupied(), "somebody behind it");
+            const auto front = std::ranges::find(good.overworld().entities, seats(good)[0].creature, &Entity::id)->uuid;
+            faulty = [front, from = good.time](const FaultUnit& u) {
+                const auto* e = std::get_if<unit::Entity>(&u.work);
+                return e && e->uuid == front && u.tick > from;
+            };
+            w.commands().admit(place(glass_at, blocks::glass())).value();
+            fail(w);
+        }
+        {
+            World w(c, data, World::Open::play);
+            const auto state = w.engine().dump();
+            require(state.time == good.time + 1 && has_block(state, glass_at), "the input ran after the repair");
+            require(state.overworld().entities.size() == good.overworld().entities.size() - 1, "only the pig in front is gone");
+            const auto now = seats(state), then = seats(good);
+            require(now[0] == then[1] && !now[1].occupied(), "the seat in front is taken again");
+            require(rejected(c.world, ".txt").contains("released from its seat"), "the report names the seat");
+            check_history(c, w, good);
+            last = w.engine().dump();
+        }
+        check_replay(c, data, last);
+    });
+}
+
+// Only the second of three committed prefixes leads to the fault.
+CIRCUIT_TEST("a restart keeps every prefix of a frozen tick in front of the one that fails") {
+    on_both([](const app::Config& c, const server::ServerData& data) {
+        WorldDump good, last;
+        bool armed = false;
+        std::uint64_t bad{};
+        Inject bug([&](const FaultUnit& u) {
+            if (const auto* command = std::get_if<unit::Command>(&u.work)) {
+                // Another engine starts with the first command of the tick.
+                if (command->admission < bad) armed = false;
+                if (command->admission == bad) armed = true;
+            }
+            return std::holds_alternative<unit::LevelStage>(u.work) && std::exchange(armed, false);
+        });
+        const auto create = [](std::string name) { return ScoreMutation{ScoreMutation::Create{name, name}}; };
+        {
+            World w(c, data, World::Open::play);
+            furnish(w);
+            good = w.engine().dump();
+            for (const auto* name : {"first", "second", "third"}) {
+                const auto at = w.commands().admit(create(name)).value();
+                if (name == std::string_view("second")) bad = at;
+                require(w.apply_frozen(w.next_ticket()).has_value(), "a prefix of its own");
+            }
+            fail(w);
+        }
+        {
+            World w(c, data, World::Open::play);
+            const auto state = w.engine().dump();
+            require(state.time == good.time + 1, "the tick is closed");
+            require(state.scores.image().objectives.size() == 1 && state.scores.image().objectives[0].name == "first",
+                    "what came before the cause stays");
+            require(rejected(c.world, ".txt").contains("Withdrawn: 2 of its 3 commands"), "the report counts the others");
+            check_history(c, w, good);
+            last = w.engine().dump();
+        }
+        check_replay(c, data, last);
+    });
+}
+
 CIRCUIT_TEST("a checkpoint whose state the engine refuses gives way to the previous one") {
     on_both([](const app::Config& c, const server::ServerData& data) {
         constexpr BlockPos button_at{4, 1, 4};
@@ -529,6 +614,56 @@ CIRCUIT_TEST("a world that ends while its save is checked opens from either save
                 if (name.starts_with("gen-")) newest = std::max(newest, name);
             std::ofstream(c.world / newest, std::ios::binary | std::ios::trunc) << "damaged";
             check_replay(c, data, last);
+        }
+    });
+}
+
+CIRCUIT_TEST("a saved ride that only the player or only the boat knows of ends when the world opens") {
+    on_both([](const app::Config& c, const server::ServerData& data) {
+        constexpr PlayerKey alex{4, 2};
+        for (const bool boat_knows : {false, true}) {
+            auto config = c;
+            config.world /= boat_knows ? "boat" : "player";
+            {
+                World w(config, data, World::Open::play);
+                furnish(w);
+                w.commands().admit(SummonEntity{"minecraft:oak_boat", {12.5, 1., 4.5}, {}}).value();
+                w.commands().admit(PlayerPresence{alex, {12.5, 1., 6.5}}).value();
+                w.advance();
+                const auto state = w.engine().dump();
+                const auto hull = std::ranges::find(state.overworld().entities, EntityKind::boat, &Entity::kind);
+                w.commands().admit(PlayerBoat{alex, hull->id, PlayerBoat::Action::board}).value();
+                w.advance();
+                require(w.engine().player(alex)->avatar->vehicle.value != 0, "aboard");
+                w.save(1100, World::SavePoint::checkpoint);
+            }
+            Tick at{};
+            {
+                storage::PosixFilesystem fs;
+                storage::WorldDirectory dir(fs, config.world, config.version, std::string(config.bundle().rules->id), config.entity_namespace);
+                auto r = dir.recover().value().value();
+                auto& state = r.checkpoint.state;
+                at = state.time;
+                const auto player = std::ranges::find(state.players, alex, &PlayerInventory::player);
+                auto& bodies = std::ranges::find(state.levels, level, &LevelDump::dimension)->entities;
+                const auto hull = std::ranges::find(bodies, EntityKind::boat, &Entity::kind);
+                require(player != state.players.end() && player->avatar->vehicle == hull->id, "the ride is saved");
+                if (boat_knows) player->avatar->vehicle = {};
+                else hull->vehicle_ride().edit().vacate(0);
+                dir.checkpoint_columns(r.checkpoint).value();
+            }
+            WorldDump state;
+            {
+                auto w = World::open(config, World::Open::play, &data);
+                state = w.engine().dump();
+                require(state.time == at && !w.engine().player(alex)->avatar->vehicle.value &&
+                        !std::ranges::find(state.overworld().entities, EntityKind::boat, &Entity::kind)->vehicle_ride().read().seats[0].occupied(),
+                        "the latest state, without the ride");
+                for (int i = 0; i < 5; ++i) w.advance();
+                state = w.engine().dump();
+                w.save(1200, World::SavePoint::shutdown);
+            }
+            check_replay(config, data, state);
         }
     });
 }

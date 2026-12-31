@@ -7,6 +7,7 @@
 #include "tracked_map.hpp"
 #include "world_store.hpp"
 #include "../gameplay/item_travel.hpp"
+#include "../gameplay/root_boat.hpp"
 #include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/structure_program.hpp>
@@ -60,6 +61,10 @@ struct StrictLevel {
     std::set<ChunkPos> entity_columns, block_entity_columns;
     void update_activity(ChunkPos pos);
     std::unordered_map<EntityId, Entity*> by_id;
+    // Count suspended bodies too. Relocation and a return under a new ID
+    // leave both counts unchanged.
+    std::size_t wide_bodies{}, dragons{};
+    void index_body(const Entity& e, bool add);
     std::set<EntityId> pearls; // includes suspended columns, in current ID order
     std::set<EntityId> wardens, villagers; // include suspended columns, filtered by find() on read
     // The list that holds every entity of a kind, if one does.
@@ -69,6 +74,9 @@ struct StrictLevel {
     [[nodiscard]] std::vector<EntityId> in_cells(const std::set<EntityId>& ids, BlockPos low, BlockPos high) const;
     std::map<ChunkPos, std::set<EntityId>> boats; // by column, suspended ones too
     void drop_boat(ChunkPos pos, EntityId id);
+    // Enters an entity that is new to this level into the index of its kind
+    // and into those of owners and identities. Names an entry that is taken.
+    [[nodiscard]] const char* enlist(const Entity& e);
     std::map<PlayerKey, EntityId> lines;
     std::map<EntityId, EntityId> riders;
     std::map<entity::Uuid, EntityId> shooters; // potential projectile owners, including suspended columns
@@ -172,6 +180,8 @@ public:
     Published published;
     [[nodiscard]] WorldDump dump() const;
     [[nodiscard]] Snapshot snapshot() const;
+    using PackedLevels = std::array<ColumnStore::PackedBlocks, contracts::dimension_count>;
+    [[nodiscard]] WorldDump capture(PackedLevels* deferred) const;
     [[nodiscard]] const MapData* saved_map(std::int32_t id) const { return maps.find(id); }
     [[nodiscard]] std::optional<PlayerInventory> saved_player(PlayerKey key) const;
     std::string_view biome_at(DimensionId id, BlockPos pos) const;
@@ -280,6 +290,7 @@ private:
         // Each with the level of its login. A later command of the same
         // batch can take the player elsewhere, but not the saved vehicle.
         std::map<PlayerKey, DimensionId> pearl_returns;
+        std::vector<gameplay::detail::boats::Stray> strays;
         // The hook can outlive the socket until the level resumes.
         std::set<entity::Uuid> cut_lines;
     };
@@ -329,6 +340,9 @@ private:
     }
     const gameplay::TemplateHost* template_host() const noexcept override { return structure_host.get(); }
     contracts::editor::TemplateLibrary* templates() noexcept override { return &structure_library; }
+    void structure_saved(const std::string& name, contracts::editor::TemplateHandle value) override {
+        block_effects.structures.push_back({name, std::move(value)});
+    }
     std::vector<BlockPos> editor_cells(BlockPos low, BlockPos high) override;
     std::optional<gameplay::ColumnBiomes> column_biomes(ChunkPos pos) const override;
     void replace_biomes(ChunkPos pos, gameplay::ColumnBiomes biomes) override;
@@ -387,6 +401,12 @@ private:
     void remove_block_entity(BlockPos pos) override;
     std::vector<EntityId> entities_in_cell(BlockPos cell) override;
     std::vector<EntityId> entities_in_cells(BlockPos low, BlockPos high) override;
+    std::size_t count_in_cells(BlockPos low, BlockPos high, std::size_t limit,
+                               const std::function<bool(const Entity&)>& matches) override;
+    bool has_wide_bodies(bool dragon_parts) const override {
+        const auto& lv = active();
+        return lv.wide_bodies || (dragon_parts && lv.dragons);
+    }
     std::vector<EntityId> villagers_in_cells(BlockPos low, BlockPos high) override;
     std::vector<EntityId> warden_listeners(BlockPos low, BlockPos high) override;
     std::vector<EntityId> boats_in_cells(BlockPos low, BlockPos high) override;
@@ -429,7 +449,7 @@ private:
     const MapData* peek_map(std::int32_t id) override;
     MapData* map(std::int32_t id) override;
     void track_frame(std::int32_t id, gameplay::MapFrame frame, bool remove) override;
-    std::vector<std::int32_t> map_ids() override;
+    std::vector<std::int32_t> held_maps() override;
     std::int32_t add_map(MapData data) override;
     std::int32_t last_map_id() override { return header.last_map_id; }
     std::vector<Presence> presences() override;
@@ -499,6 +519,7 @@ private:
     gameplay::CommandStore command_store;
     contracts::editor::TemplateLibrary structure_library;
     std::uint8_t darken{};
+    [[nodiscard]] std::uint8_t settled_darkness() const;
     std::array<std::unique_ptr<StrictLevel>, contracts::dimension_count> levels;
     mutable std::array<std::unique_ptr<StartLight>, contracts::dimension_count> lights;
     gameplay::TicketSet tickets;

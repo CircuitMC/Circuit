@@ -21,6 +21,7 @@
 
 namespace circuit::gameplay {
 struct BlockEntity;
+struct GameData;
 struct Entity;
 class RuleContext;
 class StructureProgram;
@@ -124,7 +125,10 @@ public:
     // Cell and structure reconstruction never enter this callback.
     using InitialEntities = std::function<void(contracts::ChunkPos, std::vector<Entity>&, std::int64_t day_time)>;
     [[nodiscard]] std::vector<Entity> initial_entities(contracts::ChunkPos pos, std::int64_t day_time = 0) const;
-    void install_entities(RuleContext& ctx, contracts::ChunkPos pos) const;
+    static void install_entities(RuleContext& ctx, std::span<const Entity> residents);
+    // Raw column reconstruction needs no game data. A live generator
+    // must be able to open the inventories its features can create.
+    void check_loot(const GameData*) const;
     ~Terrain();
 
     // Extend one immutable source with a pure pass before fluid contacts.
@@ -132,7 +136,7 @@ public:
     [[nodiscard]] static Handle with_features(const contracts::VersionBundle&, Handle ground,
                                               std::vector<BlockState> palette, Sample sample,
                                               InitialFluids fluids = {}, InitialBlocks blocks = {},
-                                              InitialEntities entities = {});
+                                              InitialEntities entities = {}, std::vector<std::string> loot_tables = {});
 
     // Seal a finished dimension whose pieces were written before the
     // later feature stages. Cache and dimension wrappers retain this exact
@@ -208,6 +212,7 @@ private:
     std::vector<InitialFluids> initial_fluids_;
     std::vector<InitialBlocks> initial_blocks_;
     std::vector<InitialEntities> initial_entities_;
+    std::vector<std::string> loot_tables_;
     std::bitset<material_limit> entity_slots_;
     std::function<Cells(contracts::ChunkPos, FluidUpdates*)> contacts_;
     std::function<bool(contracts::BlockPos, BlockState)> displaced_water_;

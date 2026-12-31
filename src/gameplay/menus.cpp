@@ -1341,7 +1341,12 @@ contracts::Result<std::function<void()>> plan_click(RuleContext& ctx, const cont
             const auto previous = inv.drag_stage;
             const std::uint8_t stage = c.button & 3;
             const auto next_stage = stage;
-            if (!((previous == 1 && next_stage == 2) || previous == next_stage) || menu.cursor().empty()) {
+            // A drag belongs to the menu it began in. On both official servers
+            // it ends without effect in any other. Opening and closing a menu
+            // forget it; a menu can also shrink under it, as a double chest
+            // does when one half goes, or come from an older checkpoint.
+            const bool foreign = !std::ranges::all_of(inv.drag_slots, [&](std::int16_t s) { return menu.valid(s); });
+            if (!((previous == 1 && next_stage == 2) || previous == next_stage) || menu.cursor().empty() || foreign) {
                 reset_drag(inv);
                 return;
             }
@@ -1786,6 +1791,10 @@ contracts::Result<std::function<void()>> plan_place_recipe(RuleContext& ctx, con
         Menu menu(ctx, ctx.player(c.player), parts, false);
         place_recipe(ctx, menu, c, *layout);
     };
+}
+
+void end_drag(RuleContext& ctx, contracts::PlayerKey player) {
+    if (const auto* inv = ctx.peek_player(player); inv && inv->drag_stage) reset_drag(ctx.player(player));
 }
 
 contracts::Result<std::function<void()>> plan_close(RuleContext& ctx, const contracts::CloseContainer& c) {

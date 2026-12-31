@@ -24,18 +24,14 @@ bool crammed(RuleContext& ctx, const physics::Aabb& box, EntityId self, PlayerKe
     constexpr double reach = 3;
     const auto low = block_of({box.min_x - reach, box.min_y - 2 * reach, box.min_z - reach});
     const auto high = block_of({box.max_x + reach, box.max_y, box.max_z + reach});
-    const auto bodies = ctx.entities_in_cells(low, high);
     const auto needed = static_cast<std::size_t>(limit);
     const auto collides = [&](auto other) {
         return player != PlayerKey{} ? team_rules::collides(ctx, player, other) : team_rules::collides(ctx, id, other);
     };
-    std::size_t met{};
-    for (const auto other : bodies) {
-        if (met >= needed) break; // a crowd costs each member only so much
-        if (other == self) continue;
-        const auto* e = ctx.peek_entity(other);
-        if (e && entity_box(*e).intersects(box) && takes_room(ctx, *e) && collides(e->uuid)) ++met;
-    }
+    const auto shares_space = [&](const Entity& e) {
+        return e.id != self && entity_box(e).intersects(box) && takes_room(ctx, e) && collides(e.uuid);
+    };
+    auto met = ctx.count_in_cells(low, high, needed, std::cref(shares_space));
     if (met >= needed) return ctx.random_int(4) == 0;
     // Only players whose own box can reach this one.
     const auto people = ctx.presences_between({box.min_x - .5, box.min_y - 2, box.min_z - .5}, {box.max_x + .5, box.max_y, box.max_z + .5});

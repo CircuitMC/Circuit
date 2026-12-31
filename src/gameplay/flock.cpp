@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "flock.hpp"
 #include "entity_bearing.hpp"
+#include "ground_walk.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/ground_mob.hpp>
 #include <algorithm>
@@ -152,6 +153,22 @@ void steer(RuleContext& ctx, Entity& actor, Vec3& v, bool water, std::optional<V
         }
         state = &bird.flight;
     } else state = &as<Bee>(p).flight;
+    std::optional<Vec3> stop;
+    if (species == EntityKind::bee && !water && ctx.bundle().rules->id == portal_rules) {
+        const auto body = ground_body(actor);
+        const GroundWalker self{static_cast<float>(body.width), static_cast<float>(body.height), .3f, 32.};
+        stop = prey ? next_stop(ctx, actor, self, *prey, Medium::air) : last_leg(ctx, actor, self, Medium::air);
+        const bool sent = prey || stop;
+        if (sent) {
+            as<Bee>(p).flight = {};
+            keep_random(actor, random);
+            if (stop) {
+                glide(actor.position, *stop, .012, .012, m.yaw, v);
+                m.head_yaw = m.yaw;
+            }
+            return;
+        }
+    } else cancel_roam(actor);
     wander(ctx, actor, *state, random, water, prey);
     keep_random(actor, random);
     if (!prey) {

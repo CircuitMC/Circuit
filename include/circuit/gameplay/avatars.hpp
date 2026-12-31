@@ -4,12 +4,21 @@
 #include <circuit/gameplay/player.hpp>
 #include <map>
 #include <set>
+#include <string>
+#include <vector>
 
 namespace circuit::gameplay {
 // Presence is the active, per-level projection of the durable player.
 [[nodiscard]] bool valid_avatars(const WorldDump&, bool players, bool travel = false, bool adventure = false,
                                 bool locator = false);
 [[nodiscard]] bool avatar_input(const contracts::CommandBody&);
+namespace detail::boats {
+// Whether every vehicle and its riders know of each other.
+[[nodiscard]] bool valid_links(const WorldDump&);
+// Ends every ride that only the player or only the vehicle knows of, as an
+// earlier version could save it. Returns what was done, a line for each.
+std::vector<std::string> mend_links(WorldDump&);
+} // namespace detail::boats
 // Sample pose and equipment at a tick boundary from the same state
 // a restore would see. Commands may move a ceiling or swap a helmet.
 class AvatarPoses {
@@ -42,6 +51,10 @@ using AttackHands = std::map<contracts::PlayerKey, contracts::ItemStack>;
 // only after the proposed avatar has passed all validation.
 [[nodiscard]] bool apply_transport(RuleContext&, const contracts::PlayerTransport&,
                                    contracts::DimensionId destination, AvatarPoses&, AttackHands&);
+// The level that a presence elsewhere takes a rider or a sleeper out of.
+// depart() runs there, with that level selected, before apply_avatar.
+[[nodiscard]] std::optional<contracts::DimensionId> departure(RuleContext&, const contracts::CommandBody&);
+void depart(RuleContext&, contracts::PlayerKey);
 [[nodiscard]] contracts::Result<contracts::PlayerPresence> apply_avatar(
     RuleContext&, const contracts::CommandBody&, AvatarPoses&, AttackHands&);
 // Apply the same inventory and experience plans on a lethal command

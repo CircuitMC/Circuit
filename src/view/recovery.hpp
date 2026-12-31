@@ -94,6 +94,9 @@ public:
     std::optional<runtime::ColumnSnapshot> column(contracts::ChunkKey key) const override {
         return read([&] { return e_.column(key); });
     }
+    std::optional<runtime::ColumnSnapshot> column_light(contracts::ChunkKey key) const override {
+        return read([&] { return e_.column_light(key); });
+    }
     std::optional<std::uint32_t> generation(contracts::ChunkKey key) const override {
         return read([&] { return e_.generation(key); });
     }
@@ -138,6 +141,10 @@ public:
     }
     std::pair<std::uint8_t, std::uint8_t> light(contracts::DimensionId d, contracts::BlockPos p) const override {
         return read([&] { return e_.light(d, p); });
+    }
+    std::optional<std::vector<const gameplay::Entity*>> entities_near(
+        contracts::DimensionId d, contracts::BlockPos center, std::uint8_t radius) const override {
+        return read([&] { return e_.entities_near(d, center, radius); });
     }
     bool visit_loaded_entities(contracts::DimensionId d,
                                const std::function<void(const gameplay::Entity&)>& visit) const override {

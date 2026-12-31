@@ -140,22 +140,27 @@ CIRCUIT_TEST("a live save and fallback replay to the same oracle bytes after lat
     for (auto id : versions) {
         const auto& bundle = **BundleRegistry::select_for_simulation(id);
         const std::string rule(bundle.rules->id);
-        MemoryFilesystem disk;
+        MemoryFilesystem disk, synchronous;
         WorldDirectory dir(disk, root, id, rule);
+        WorldDirectory reference(synchronous, root, id, rule);
         auto engine = circuit::runtime::strict_engine_factory()(bundle, 7, {}, nullptr);
         auto oracle = circuit::oracle::oracle_engine_factory()(bundle, 7, {}, nullptr);
         dir.checkpoint_columns({id, rule, 7, engine->dump(), {}}).value();
+        reference.checkpoint_columns({id, rule, 7, engine->dump(), {}}).value();
         LiveWriter writer(dir);
         Admissions admit;
         const auto advance = [&](CommandBody command) {
             TickInput in{engine->time() + 1, admit({std::move(command)})};
             writer.append(in, true).value();
+            reference.append(in, true).value();
             engine->advance(in.commands);
             oracle->advance(in.commands);
             writer.mark_dirty(in.tick, engine->persistence().columns);
+            reference.mark_dirty(in.tick, engine->persistence().columns);
         };
         advance(ticket(1, {}, 0));
         advance(place({1, 1, 1}, blocks::stone()));
+        reference.checkpoint_columns({id, rule, 7, engine->dump(), {}}).value();
         Gate gate;
         writer.start([&, snapshot = circuit::runtime::snapshot(*engine)]() mutable {
             gate.stop();
@@ -167,6 +172,15 @@ CIRCUIT_TEST("a live save and fallback replay to the same oracle bytes after lat
         gate.release.release();
         writer.poll(15s).value().status.value();
         advance(place({3, 1, 1}, blocks::redstone_block()));
+        // Only the predecessor is longer during a live rotation. The new
+        // generation, manifest, columns and rebased WAL must match exactly.
+        const auto names = synchronous.list(root).value();
+        require(disk.list(root).value() == names, "same files as a synchronous checkpoint");
+        for (const auto& name : names) {
+            if (name == storage::segment_name(0, 1)) continue;
+            require(disk.read_file(root / name).value() == synchronous.read_file(root / name).value(),
+                    "synchronous bytes for " + name);
+        }
         const auto encode = [&](WorldDump dump) { return storage::encode_checkpoint({id, rule, 7, std::move(dump), {}}); };
         const auto expected = encode(oracle->dump());
         require(encode(engine->dump()) == expected, "live bytes");
@@ -213,14 +227,17 @@ CIRCUIT_TEST("a live save keeps a change to the same column after the cut") {
 }
 
 CIRCUIT_TEST("a crash or full disk at each live publication operation preserves every confirmed tick") {
-    for (const auto id : versions) for (bool crash : {false, true}) {
+    for (const auto id : versions) for (bool framed : {false, true}) for (bool crash : {false, true}) {
         for (std::size_t step = 0;; ++step) {
             require(step < 32, "bounded publication");
             MemoryFilesystem disk;
             auto dir = open_world(disk, id);
             dir.checkpoint_columns(state(id, 0)).value();
             LiveWriter writer(dir);
-            writer.append(input(1), true).value();
+            if (framed) {
+                writer.activate([id] { return state(id, 0); }, input(1), {}).status.value();
+                writer.append({1, {}}, true).value();
+            } else writer.append(input(1), true).value();
             Gate gate;
             writer.start([&] {
                 gate.stop();
