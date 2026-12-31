@@ -207,15 +207,15 @@ load(const fs::path& world, const contracts::VersionBundle& bundle, const Player
     if (options.local_player) {
         if (*options.local_player == contracts::PlayerKey{}) return std::unexpected("empty local player UUID");
         if (!embedded) return std::unexpected("no Data.Player for the local player UUID");
-        if (data->size() >= options.max_players) return std::unexpected("player file count limit exceeded");
         // Only this entry has an empty path. Reuse all named-progress,
         // budget, item and UUID checks without allowing shadowing.
         const auto [local, alone] = data->emplace(name(*options.local_player), fs::path{});
+        if (data->size() > options.max_players) return std::unexpected("player file count limit exceeded");
         if (!alone) {
             // A single-player world keeps its host in both places and reads
             // level.dat.
             if (!lost) return std::unexpected("Data.Player conflicts with an independent playerdata file");
-            lost("playerdata/" + local->first + ".dat", {}, "level.dat holds the copy in use of the local player");
+            lost("playerdata/" + local->second.filename().string(), {}, "level.dat holds the copy in use of the local player");
             local->second.clear();
         }
     }

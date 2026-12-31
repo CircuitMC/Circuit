@@ -465,6 +465,35 @@ CIRCUIT_TEST("Anvil Data.Player has a single explicit local identity and indepen
     }
 }
 
+CIRCUIT_TEST("the embedded host counts once and a wrong local UUID stops substitution") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(game);
+        const auto state = home(items);
+        fixture::Directory temp;
+        const auto world = temp.root / "solo";
+        auto out = output();
+        out.players->local_player = key;
+        anvil::export_world(state, items.bundle, world, out).value();
+        auto in = input();
+        in.unsupported = anvil::Unsupported::substitute;
+        in.players->local_player = PlayerKey{2, 2};
+        const auto wrong = anvil::import_world(world, items.bundle, in);
+        require(!wrong && wrong.error().contains("Data.Player UUID"), "a mapping error cannot discard the host");
+
+        const auto copy = world / "playerdata" / (uuid_text(key.hi, key.lo) + ".dat_old");
+        auto older = *read(world / "level.dat").find("Data")->find("Player");
+        older.set("DataVersion", Tag::int_(items.bundle.data_version));
+        older.set("Score", Tag::int_(0));
+        replace(copy, older);
+        in.players->local_player = key;
+        in.players->max_players = 1;
+        const auto result = anvil::import_world(world, items.bundle, in).value();
+        require(result.state.players == state.players && result.report.losses.empty() &&
+                std::ranges::any_of(result.report.notes, [](const auto& n) { return n.contains(".dat_old"); }),
+                "the embedded player owns the only slot and the report names the actual backup");
+    }
+}
+
 CIRCUIT_TEST("Anvil player files name malformed input under substitution and never publish partial output") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         const Items items(game);

@@ -2663,7 +2663,14 @@ private:
                 if (local->type() != TagType::compound) unsupported("local player", 1, "Data.Player is not a compound");
                 else if (!options_.players->local_player)
                     unsupported("local player", 1, "Data.Player requires an explicit local player UUID");
-                else embedded_ = *local;
+                else {
+                    // A wrong --local-player is a mapping error even when
+                    // unsupported records may be left out of the import.
+                    const auto key = *options_.players->local_player;
+                    if (local->find("UUID") && source_uuid(*local) != entity::Uuid{key.hi, key.lo})
+                        return std::unexpected("Data.Player UUID differs from the local player");
+                    embedded_ = *local;
+                }
             }
         }
         const auto version = integer(*level, "DataVersion");
