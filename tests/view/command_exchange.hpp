@@ -410,6 +410,7 @@ inline void replay(Server& server, const std::string& name) {
             actual = server.messages();
         } else {
             const bool store = i < lines.size() && lines[i][0] == '=';
+            const auto sentinels = [&] { return server.score("s", "zS") == -99 && server.score("r", "zR") == -99; };
             if (store) {
                 stored = lines[i++].substr(2);
                 // In the same tick: the recorder is as quick.
@@ -417,10 +418,16 @@ inline void replay(Server& server, const std::string& name) {
                     server.network.receive(server.id, server.play("chat_command").string(reset, 32767).take());
                 server.tick();
                 (void)server.messages();
+                require(sentinels(), std::format("{} #{}: cannot initialize both store scores", name, ordinal));
             }
             actual = server.command(store ? "execute store result score r zR store success score s zS run " + text : text);
-            if (stored == "-") stored.clear();
-            else if (store) found = std::format("{} {}", server.score("s", "zS").value_or(-99), server.score("r", "zR").value_or(-99));
+            if (stored == "-") {
+                // A syntax error leaves both destinations untouched.
+                if (sentinels()) found = "-";
+            } else if (store) {
+                const auto success = server.score("s", "zS"), result = server.score("r", "zR");
+                if (success && result) found = std::format("{} {}", *success, *result);
+            }
         }
         const auto collect = [&] { while (i < lines.size() && lines[i][0] == '<') expected.push_back(lines[i++].substr(2)); };
         collect();
