@@ -520,6 +520,12 @@ public:
     // 0 and 0 where no column was loaded at that point.
     [[nodiscard]] virtual std::pair<std::uint8_t, std::uint8_t> light(contracts::DimensionId level, contracts::BlockPos pos) const = 0;
 
+    // Loaded entities whose feet are within radius cells of center in X
+    // and Z, in unspecified order. Borrow until the next engine mutation.
+    // An executor without the query returns nullopt.
+    [[nodiscard]] virtual std::optional<std::vector<const gameplay::Entity*>> entities_near(
+        contracts::DimensionId, contracts::BlockPos, std::uint8_t) const { return std::nullopt; }
+
     // Visit each entity available through entity(level, id) exactly once,
     // in unspecified order. A reference lasts only for that callback.
     // Read between ticks and do not advance the engine from the callback.

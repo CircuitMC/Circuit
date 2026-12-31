@@ -351,6 +351,28 @@ public:
         if (auto* e = world_.level(id).find(key)) return *e;
         return std::nullopt;
     }
+    std::optional<std::vector<const Entity*>> entities_near(DimensionId id, BlockPos center,
+                                                            std::uint8_t radius) const override {
+        require_complete();
+        if (!contracts::within_border(center) || !contracts::valid_dimension(static_cast<std::uint8_t>(id)))
+            return std::nullopt;
+        auto& store = world_.level(id).store;
+        const BlockPos low{center.x - radius, 0, center.z - radius}, high{center.x + radius, 0, center.z + radius};
+        const auto first = chunk_of(low), last = chunk_of(high);
+        std::vector<const Entity*> found;
+        for (int x = first.x; x <= last.x; ++x)
+            for (int z = first.z; z <= last.z; ++z) {
+                if (!store.generation({x, z})) continue;
+                const auto* column = store.payload({x, z});
+                if (!column) continue;
+                for (const auto& e : column->entities) {
+                    if (e->returns) continue;
+                    const auto p = block_of(e->position);
+                    if (p.x >= low.x && p.x <= high.x && p.z >= low.z && p.z <= high.z) found.push_back(e.get());
+                }
+            }
+        return found;
+    }
     bool visit_loaded_entities(DimensionId id, const std::function<void(const Entity&)>& visit) const override {
         require_complete();
         if (!visit || !contracts::valid_dimension(static_cast<std::uint8_t>(id))) return false;

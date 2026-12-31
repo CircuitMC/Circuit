@@ -142,6 +142,10 @@ public:
     std::pair<std::uint8_t, std::uint8_t> light(contracts::DimensionId d, contracts::BlockPos p) const override {
         return read([&] { return e_.light(d, p); });
     }
+    std::optional<std::vector<const gameplay::Entity*>> entities_near(
+        contracts::DimensionId d, contracts::BlockPos center, std::uint8_t radius) const override {
+        return read([&] { return e_.entities_near(d, center, radius); });
+    }
     bool visit_loaded_entities(contracts::DimensionId d,
                                const std::function<void(const gameplay::Entity&)>& visit) const override {
         return read([&] { return e_.visit_loaded_entities(d, visit); });
