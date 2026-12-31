@@ -8,6 +8,7 @@
 #include "../../src/gameplay/equipped_life.hpp"
 #include "../../src/gameplay/mount.hpp"
 #include "../../src/gameplay/leash.hpp"
+#include "../../src/gameplay/firework.hpp"
 #include "../../src/gameplay/root_boat.hpp"
 #include "../../src/gameplay/stand.hpp"
 #include "../../src/gameplay/gifts.hpp"
@@ -3658,6 +3659,63 @@ CIRCUIT_TEST("links retain a single holder and a frozen copy through transfer, c
         hand = {};
         use(false).value().value()();
         require(!e.leash() && s.added.size() == (now ? 2u : 1u) && frozen.leash(), "release to an item");
+    }
+}
+
+CIRCUIT_TEST("taking a lead cannot create a self link when player and mob UUIDs coincide") {
+    using namespace circuit::contracts;
+    namespace leads = circuit::gameplay::detail::leads;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        SaddleScene s(**BundleRegistry::select_for_replay(game, portal_rules));
+        s.start(EntityKind::cow);
+        auto& e = s.actor;
+        e.uuid = {s.inv.player.hi, s.inv.player.lo};
+        auto& hand = s.inv.slots[hotbar_first];
+        hand = {items::lead, 1};
+        const auto click = [&] {
+            return leads::use(s, {s.inv.player, e.id, 0, true}, e, hotbar_first, hand, false);
+        };
+        require(!click().value() && !e.leash(), "cannot install a self link");
+        const BlockPos post{2, -60, 1};
+        require(e.set_leash(Leash{.fence = post}), "tied to a fence");
+        require(!click().value(), "cannot replace the fence with a self link");
+        if (s.bundle().protocol == 772)
+            require(!leads::knot(s, {s.inv.player, {}, 0, true, false, {}, post}), "cannot take it from the knot");
+        require(e.leash() && e.leash()->fence == post && hand == ItemStack{items::lead, 1} &&
+                s.added.empty() && s.log.empty(), "no partial detach, drop or hand change");
+    }
+}
+
+CIRCUIT_TEST("a boost needs room for the rocket and every lead it releases") {
+    using namespace circuit::contracts;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        SaddleScene s(**BundleRegistry::select_for_replay(game, portal_rules));
+        s.start(EntityKind::cow);
+        auto& other = s.mate.emplace(of(EntityKind::pig));
+        other.id = {2};
+        other.uuid = {1, 16};
+        other.position = {1.5, -60., 2.5};
+        const Leash held{.holder = {s.inv.player.hi, s.inv.player.lo}};
+        require(s.actor.set_leash(held) && other.set_leash(held), "two leads");
+        s.inv.avatar->glide.emplace();
+        auto& hand = s.inv.slots[hotbar_first];
+        hand = {items::firework_rocket, 1};
+        const auto boost = [&] {
+            return circuit::gameplay::detail::plan_boost(s, {s.inv.player, hotbar_first, 41});
+        };
+        const bool modern = s.bundle().protocol == 772;
+        if (modern) {
+            s.capacity = 2;
+            require(!boost() && s.actor.leash() && other.leash() && hand.count == 1 &&
+                    s.added.empty() && s.log.empty(), "one id short leaves the boost untouched");
+        }
+        s.capacity = modern ? 3 : 1;
+        boost().value()();
+        require(hand.empty() && s.added.size() == s.capacity && s.added.front().kind == EntityKind::firework_rocket,
+                "rocket first and one debit");
+        require(bool(s.actor.leash()) == !modern && bool(other.leash()) == !modern, "only the newer boost cuts leads");
+        if (modern) for (unsigned i : {1, 2})
+            require(s.added[i].item().stack == ItemStack{items::lead, 1}, "one lead per link");
     }
 }
 

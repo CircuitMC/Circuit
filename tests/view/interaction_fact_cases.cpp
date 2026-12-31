@@ -14,9 +14,9 @@ struct Progress {
     std::string game;
     std::map<std::string, auth::Json> cases;
 
-    Progress(std::string_view version, std::string_view probe) : game(version) {
-        const auto file = std::format("{}/tests/fixtures/probes/progress/{}-{}.jsonl",
-                                      CIRCUIT_SOURCE_DIR, probe, version.substr(5));
+    Progress(std::string_view version, std::string_view probe, std::string_view topic = "progress") : game(version) {
+        const auto file = std::format("{}/tests/fixtures/probes/{}/{}-{}.jsonl",
+                                      CIRCUIT_SOURCE_DIR, topic, probe, version.substr(5));
         std::ifstream input(file);
         std::string line;
         require(bool(std::getline(input, line)), file);
@@ -117,6 +117,60 @@ CIRCUIT_TEST("recorded interactions include igniting a creeper and using boats a
         const PlayerCart stoke{visitor, {1}, 0, false, 0, true};
         clicks.check("coal on furnace_minecart", cart.type, cart, {items::coal, 4}, stoke);
         clicks.check("stick on furnace_minecart", cart.type, cart, {items::stick, 4}, stoke);
+    }
+}
+
+CIRCUIT_TEST("an adult happy ghast takes a harness and ignores a snowball as recorded") {
+    const Clicks clicks(games[1]);
+    const SpawnGroundMob ghast{.species = GroundSpecies::happy_ghast, .position = target, .health = 20.f,
+                               .no_ai = true, .no_gravity = true,
+                               .equipment = EquipmentProfile::initial(GroundSpecies::happy_ghast)};
+    const PlayerUseAnimal use{visitor, {1}, 0, true};
+    clicks.check("white_harness on happy_ghast", "minecraft:happy_ghast", ghast, {items::white_harness, 1}, use);
+    clicks.check("snowball on happy_ghast", "minecraft:happy_ghast", ghast, {items::snowball, 4}, use);
+}
+
+CIRCUIT_TEST("the recorded lead, hand and drop counts survive a checkpoint between clicks") {
+    for (auto game : games) {
+        const Progress probe(game, "leads", "creatures");
+        const auto check = [&](std::string name, EntityKind kind) {
+            Scene scene(game);
+            auto state = scene.with_player(name == "wolf in creative mode" ? 1 : 0);
+            state.players.front().slots[hotbar_first] = {items::lead, 2};
+            auto& e = put(state, kind, target, 4411, true);
+            e.mob().silent = true;
+            if (name == "young horse") e.mob().edit_equipped().profile.age = -24000;
+            if (name == "horse of somebody else") {
+                auto& horse = std::get<MountData>(e.mob().edit_equipped().profile.data);
+                horse.tame = true;
+                horse.owner = {1, 2};
+            }
+            const PlayerUseAnimal use{visitor, e.id, 0, true, name == "wolf, sneaking"};
+            scene.open(state);
+            const auto& clicks = probe.cases.at(name).items();
+            require(clicks.size() == 2, name);
+            for (const auto& click : clicks) {
+                state = scene.step({use});
+                const auto* body = entity_in(state, use.target);
+                const auto& held = state.players.front().slots[hotbar_first];
+                require(click.find("tied") && click.string("held") && click.find("lying"), name);
+                require(body && bool(body->leash()) == click.find("tied")->as_bool() &&
+                        held.item == items::lead && std::format("lead {}", held.count) == *click.string("held"), name);
+                const auto* lying = click.find("lying")->find("lying");
+                unsigned drops{};
+                for (const auto& item : state.overworld().entities) if (item.kind == EntityKind::item) {
+                    require(item.item().stack == ItemStack{items::lead, 1}, name);
+                    ++drops;
+                }
+                require(drops == (lying ? lying->as_number() : 0), name);
+                scene.save(state);
+            }
+        };
+        check("young horse", EntityKind::horse);
+        check("horse of somebody else", EntityKind::horse);
+        check("wolf in creative mode", EntityKind::wolf);
+        check("wolf, sneaking", EntityKind::wolf);
+        if (probe.game == games[1]) check("happy_ghast", EntityKind::happy_ghast);
     }
 }
 

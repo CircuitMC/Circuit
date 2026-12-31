@@ -1168,6 +1168,7 @@ Sessions::PrefixImages Sessions::check_prefix(std::span<const Command> admitted,
                 throw std::logic_error("foreign frozen fishing action");
             if (!mobile && ((event.kind >= TraceKind::mount_board && event.kind <= TraceKind::pig_boost) ||
                             (event.kind >= TraceKind::donkey_chest && event.kind <= TraceKind::pack_chest) ||
+                            event.kind == TraceKind::armor_shear ||
                             event.kind == TraceKind::strider_saddle || event.kind == TraceKind::strider_eat ||
                             (event.kind >= TraceKind::ghast_harness && event.kind <= TraceKind::goggles_up) ||
                             (event.kind >= TraceKind::wild_eat && event.kind <= TraceKind::wolf_repair) ||

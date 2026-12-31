@@ -260,7 +260,9 @@ std::optional<Plan> use(RuleContext& ctx, const PlayerUseAnimal& c, const Entity
         }};
     }
     if (held.item != items::lead || held.empty()) return {};
-    if (ctx.vehicle_of(id).value) return reject();
+    // Players and entities have separate identities, but the saved leash
+    // names only a UUID. Check for a self link before dropping an old lead.
+    if (target.uuid == holder || ctx.vehicle_of(id).value) return reject();
     if (link) {
         if (!now || (!link->fence && (ctx.presence_of({link->holder.high, link->holder.low}) ||
                                      !ctx.find_leash_holder(link->holder))) ||
@@ -324,7 +326,7 @@ Plan knot(RuleContext& ctx, const PlayerUseAnimal& c) {
             const Holder to{a.position, center(player::body(a.position, ctx.player_pose(c.player)))};
             std::erase_if(group, [&](EntityId id) {
                 const auto* e = ctx.peek_entity(id);
-                return !e || !in_range(*e, to, true);
+                return !e || e->uuid == uuid(c.player) || !in_range(*e, to, true);
             });
             if (group.empty()) return reject();
             return [&ctx, group = std::move(group), p, key = c.player] {
@@ -355,10 +357,16 @@ bool dispense(RuleContext& ctx, BlockPos cell, EntityId id) {
     return true;
 }
 
-void release(RuleContext& ctx, PlayerKey key, Vec3 pos) {
-    const auto group = attached(ctx, pos, uuid(key));
-    cut(ctx, group);
-    if (!group.empty()) sound(ctx, TraceKind::lead_snap, pos);
+Plan release_for_boost(RuleContext& ctx, PlayerKey key, Vec3 pos) {
+    if (!modern(ctx)) return [] {};
+    auto group = attached(ctx, pos, uuid(key));
+    if (group.empty()) return [] {};
+    // The rocket takes the first id before the leads drop.
+    if (!drops_fit(ctx, group.size() + 1)) return reject();
+    return [&ctx, group = std::move(group), pos] {
+        cut(ctx, group);
+        sound(ctx, TraceKind::lead_snap, pos);
+    };
 }
 
 void lose(RuleContext& ctx, EntityId id, bool drop) {

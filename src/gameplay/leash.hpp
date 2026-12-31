@@ -13,7 +13,7 @@ using Plan = contracts::Result<std::function<void()>>;
 [[nodiscard]] Plan knot(RuleContext&, const contracts::PlayerUseAnimal&);
 [[nodiscard]] std::optional<Plan> fence(RuleContext&, const contracts::PlayerUse&, BlockState);
 [[nodiscard]] bool dispense(RuleContext&, BlockPos, EntityId);
-void release(RuleContext&, contracts::PlayerKey, contracts::Vec3);
+[[nodiscard]] Plan release_for_boost(RuleContext&, contracts::PlayerKey, contracts::Vec3);
 void advance(RuleContext&, EntityId);
 // Before the holder or the held one leaves the level.
 void depart(RuleContext&, EntityId);

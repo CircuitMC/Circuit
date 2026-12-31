@@ -1407,8 +1407,8 @@ Bytes Wire::spawn_egg_sound(std::optional<contracts::AnimalSpecies> animal, std:
         case HostileVoice::llama: holder = modern ? 846 : 809; break;
         case HostileVoice::trader_llama: holder = modern ? 846 : 809; break;
         case HostileVoice::strider: holder = modern ? 1384 : 1343; break;
-        case HostileVoice::happy_ghast: holder = modern ? 699 : 0; break;
-        case HostileVoice::ghastling: holder = modern ? 627 : 0; break;
+        case HostileVoice::happy_ghast: holder = modern ? 700 : 0; break;
+        case HostileVoice::ghastling: holder = modern ? 628 : 0; break;
         case HostileVoice::pillager: holder = modern ? 1160 : 1120; break;
         case HostileVoice::vindicator: holder = modern ? 1556 : 1515; break;
         case HostileVoice::evoker: holder = modern ? 525 : 513; break;
@@ -1553,8 +1553,8 @@ Bytes Wire::hostile_hurt_sound(HostileVoice voice, bool death, std::int32_t x8, 
     case HostileVoice::sniffer: holder = death ? (early ? 1362 : 1403) : (early ? 1361 : 1402); break;
     case HostileVoice::wandering_trader: holder = death ? (early ? 1526 : 1567) : (early ? 1530 : 1571); break;
     case HostileVoice::strider: holder = death ? (early ? 1346 : 1387) : (early ? 1347 : 1388); break;
-    case HostileVoice::happy_ghast: holder = early ? 0 : death ? 700 : 701; break;
-    case HostileVoice::ghastling: holder = early ? 0 : death ? 628 : 629; break;
+    case HostileVoice::happy_ghast: holder = early ? 0 : death ? 701 : 702; break;
+    case HostileVoice::ghastling: holder = early ? 0 : death ? 629 : 630; break;
     case HostileVoice::zoglin: holder = death ? (early ? 1623 : 1699) : (early ? 1624 : 1700); break;
     case HostileVoice::villager: holder = (early ? 1498 : 1539) - int(death); break;
     case HostileVoice::zombie_villager: holder = (early ? 1647 : 1723) - int(death); break;
@@ -1819,7 +1819,7 @@ Bytes Wire::shear_sound(std::int32_t entity_id, bool dispenser, std::int64_t see
 Bytes Wire::ghastling_sound(std::int32_t entity_id, std::int64_t seed) const {
     if (protocol_ != 772) throw std::invalid_argument("unsupported ghastling");
     return packet(ids_.id(State::play, Bound::clientbound, "sound_entity"),
-                  Writer().varint(630).varint(4).varint(entity_id).f32(1).f32(1).i64(seed));
+                  Writer().varint(631).varint(4).varint(entity_id).f32(1).f32(1).i64(seed));
 }
 Bytes Wire::sheep_dye_sound(std::int32_t entity_id, std::int64_t seed) const {
     // The dye sound follows the sheep, in the players category.
