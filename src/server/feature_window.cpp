@@ -548,6 +548,7 @@ Terrain::Handle apply_features(const contracts::VersionBundle& bundle, Terrain::
     if (!plan.ground) plan.ground = Terrain::cache_columns(ground, column_budget);
     auto states = std::move(plan.materials.states);
     const bool turns = plan.turns, objects = plan.materials.objects, residents = plan.residents;
+    auto loot = std::move(plan.loot_tables);
     auto pass = std::make_shared<Pass>(std::move(plan));
     Terrain::InitialEntities actors;
     if (residents) actors = [pass](Chunk p, std::vector<gameplay::Entity>& out, std::int64_t day_time) {
@@ -558,7 +559,8 @@ Terrain::Handle apply_features(const contracts::VersionBundle& bundle, Terrain::
     Terrain::InitialFluids updates;
     if (turns) updates = [pass](Chunk p, Terrain::FluidUpdates& out) { pass->turns(p, out); };
     return guarded_features(bundle, std::move(ground), std::move(states),
-                                  [pass](Chunk p) { return pass->column(p); }, std::move(updates), std::move(boxes), std::move(actors));
+                                  [pass](Chunk p) { return pass->column(p); }, std::move(updates), std::move(boxes),
+                                  std::move(actors), std::move(loot));
 }
 Terrain::Handle decorate(const contracts::VersionBundle& bundle, const data::DataPacks& packs, Terrain::Handle ground,
                          const Undecorated& bare, const BiomeMap& biomes, const Schedule& lists, unsigned first, unsigned last,

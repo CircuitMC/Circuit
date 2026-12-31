@@ -4,7 +4,11 @@
 #include "../../src/server/sensor_data.hpp"
 #include "../../src/server/density_preset.hpp"
 #include "../../src/server/tile_cache.hpp"
+#include "../oracle/oracle_engine.hpp"
 #include "../support/density_pack.hpp"
+#include "../support/scenario.hpp"
+#include <circuit/gameplay/items.hpp>
+#include <circuit/runtime/strict.hpp>
 #include "../support/jigsaw_pack.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <circuit/gameplay/physics.hpp>
@@ -618,6 +622,44 @@ CIRCUIT_TEST("nether roof growth and replacement blobs retain the observed cente
         for (int x = 0; x < 16; ++x) for (int z = 0; z < 16; ++z) for (int y = -7; y <= 7; ++y)
             black += name(t->palette()[cells[cell(x, y, z)]]) == "blackstone";
         require(black == 535, "a clipped taxicab ball in solid netherrack");
+    }
+}
+
+CIRCUIT_TEST("room features require their loot tables before either engine generates a column") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules);
+        for (const auto type : {"bonus_chest", "monster_room"}) {
+            Features pack;
+            pack.place(4, "room", std::string(R"({"type":"minecraft:)") + type + R"(","config":{}})");
+            pack.finish();
+            runtime::EngineOptions options;
+            options.terrain = Source::cache_columns(pack.make(bundle).value());
+            for (const auto& factory : {runtime::strict_engine_factory(), oracle::oracle_engine_factory()}) {
+                bool refused = false;
+                try { (void)factory(bundle, 41, options, nullptr); }
+                catch (const std::invalid_argument& e) { refused = std::string_view(e.what()).contains("loot"); }
+                require(refused, "missing feature loot is a startup error");
+            }
+            if (std::string_view(type) != "bonus_chest") continue;
+            auto rules = std::make_shared<gameplay::GameData>();
+            rules->bonus_chest = {{1, {{gameplay::items::apple, 1, 1, 1}}}};
+            options.data = rules;
+            gameplay::WorldDump fresh;
+            fresh.entity_namespace = entity::Uuid{17, 8};
+            fresh.next_entity_id = 1;
+            auto strict = runtime::strict_engine_factory()(bundle, 41, options, &fresh);
+            auto reference = oracle::oracle_engine_factory()(bundle, 41, options, &fresh);
+            test::Admissions admit;
+            const auto tick = admit({contracts::AddTicket{1, {}, 0, contracts::TicketType::unknown, 33}});
+            strict->advance(tick);
+            reference->advance(tick);
+            const auto saved = strict->dump();
+            require(saved == reference->dump() && strict->trace() == reference->trace(), "same generated column");
+            const auto& boxes = saved.overworld().block_entities;
+            require(boxes.size() == 1 && boxes.front().second.loot, "a sealed chest");
+            for (const auto& factory : {runtime::strict_engine_factory(), oracle::oracle_engine_factory()})
+                require(factory(bundle, 41, options, &saved)->dump() == saved, "reopen the unopened chest");
+        }
     }
 }
 

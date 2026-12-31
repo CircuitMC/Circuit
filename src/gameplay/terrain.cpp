@@ -2,6 +2,8 @@
 #include <circuit/gameplay/terrain.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/gameplay/structure_program.hpp>
+#include "generated_column.hpp"
+#include <circuit/gameplay/bonus_chest.hpp>
 #include "internal.hpp"
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/gameplay/item_ids.hpp>
@@ -107,7 +109,7 @@ Terrain::Handle Terrain::with_structures(Handle finished, Structures program) {
 
 Terrain::Handle Terrain::with_features(const contracts::VersionBundle& bundle, Handle ground,
                                         std::vector<BlockState> palette, Sample sample, InitialFluids fluids, InitialBlocks blocks,
-                                        InitialEntities entities) {
+                                        InitialEntities entities, std::vector<std::string> loot_tables) {
     if ((entities && (!bundle.rules || bundle.rules->id != contracts::portal_rules)) ||
         !ground || ground->structures_ || !sample || !ground->matches(bundle, ground->seed_) || ground->has_dimensions() ||
         ground->contacts_ || palette.size() > material_limit || palette.size() < ground->palette_.size() ||
@@ -129,6 +131,7 @@ Terrain::Handle Terrain::with_features(const contracts::VersionBundle& bundle, H
         const auto key = registry::block_of(*physics::registry_state_of(result->palette_[i]));
         if (key && registry::game_name(*key).ends_with("_leaves")) result->trees_ = true;
     }
+    for (auto& table : loot_tables) result->loot_tables_.push_back(std::move(table));
     if (fluids) result->initial_fluids_.push_back(std::move(fluids));
     if (entities) result->initial_entities_.push_back(std::move(entities));
     if (blocks) {
@@ -143,6 +146,42 @@ Terrain::Handle Terrain::with_features(const contracts::VersionBundle& bundle, H
         }
     }
     return result;
+}
+
+void Terrain::check_loot(const GameData* data) const {
+    for (const auto& table : loot_tables_) {
+        if (table == DeferredLoot::bonus_name) {
+            if (has_bonus_loot(data)) continue;
+        } else if (data) {
+            const auto found = data->reward_tables.find(table);
+            if (found != data->reward_tables.end() && found->second) continue;
+        }
+        throw std::invalid_argument("missing generated loot table " + table);
+    }
+}
+
+GeneratedColumn::GeneratedColumn(const Terrain& source, contracts::ChunkPos pos, RuleContext& ctx) {
+    cells = source.column(pos, &fluids);
+    objects = source.initial_blocks(pos, cells);
+    for (const auto& [site, box] : objects)
+        if (box.loot && !can_open_loot(ctx.data(), box.loot))
+            throw std::invalid_argument("sealed inventory requires its loot table");
+    residents = source.initial_entities(pos, ctx.sky().day_time);
+    for (const auto& actor : residents)
+        if ((actor.kind == EntityKind::minecart || actor.kind == EntityKind::boat) && actor.vehicle_load() &&
+            actor.vehicle_load()->loot && !can_open_vehicle(ctx.data(), actor.vehicle_load()->loot))
+            throw std::invalid_argument("sealed vehicle requires its loot table");
+}
+
+void check_structure_loot(const GameData* data, const StructureBirth& birth) {
+    for (const auto& [site, device] : birth.objects) {
+        if (device.table.empty() || device.host == StructureDevice::Host::brushable) continue;
+        if (!can_open_loot(data, {DeferredLoot::Table::named, device.seed, device.table}))
+            throw std::invalid_argument("sealed inventory requires its loot table");
+    }
+    for (const auto& cart : birth.carts)
+        if (!can_open_vehicle(data, {DeferredLoot::Table::named, cart.seed, "minecraft:chests/abandoned_mineshaft"}))
+            throw std::invalid_argument("sealed vehicle requires its loot table");
 }
 
 std::vector<Entity> Terrain::initial_entities(contracts::ChunkPos pos, std::int64_t day_time) const {
@@ -196,9 +235,7 @@ void StructureBirth::install_residents(RuleContext& ctx) const {
     }
 }
 
-void Terrain::install_entities(RuleContext& ctx, contracts::ChunkPos pos) const {
-    if (initial_entities_.empty()) return;
-    const auto residents = initial_entities(pos, ctx.sky().day_time);
+void Terrain::install_entities(RuleContext& ctx, std::span<const Entity> residents) {
     if (residents.empty()) return;
     if (residents.size() > UINT32_MAX || !ctx.can_spawn_linked(static_cast<unsigned>(residents.size())))
         throw std::overflow_error("insufficient identities for feature entities");

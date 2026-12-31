@@ -18,6 +18,7 @@
 #include <utility>
 #include <vector>
 
+namespace circuit::gameplay { struct GeneratedColumn; }
 namespace circuit::gameplay::detail { class PortalSearch; }
 
 namespace circuit::runtime::detail {
@@ -232,7 +233,7 @@ public:
     void set_levels(contracts::ChunkPos pos, gameplay::ChunkLevels levels, contracts::Tick now,
                     const std::function<void()>& drop_cursor, bool live_columns = false,
                     const gameplay::Terrain* terrain = nullptr,
-                    gameplay::Terrain::FluidUpdates* pending = nullptr,
+                    gameplay::GeneratedColumn* generated = nullptr,
                     std::uint64_t* next_order = nullptr,
                     gameplay::StructureBirth* birth = nullptr);
     // After set_levels unloaded the column.

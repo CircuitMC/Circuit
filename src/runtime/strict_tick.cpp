@@ -13,6 +13,7 @@
 #include "../gameplay/raid.hpp"
 #include "strict_world.hpp"
 #include <circuit/gameplay/structure_window.hpp>
+#include "../gameplay/generated_column.hpp"
 #include "../gameplay/column_access.hpp"
 #include "../gameplay/item_travel.hpp"
 #include "../gameplay/entity_travel.hpp"
@@ -400,6 +401,10 @@ void StrictWorld::set_column_levels(ChunkPos pos, gameplay::ChunkLevels target, 
         }
     } else if (first && lv.store.pending_structures().contains(pos))
         throw std::runtime_error("unfinished structure column requires its generation stage");
+    if (structures) gameplay::check_structure_loot(data(), *structures);
+    const auto* terrain = spatial ? spatial->select(dimension()) : nullptr;
+    std::optional<gameplay::GeneratedColumn> generated;
+    if (first && terrain) generated.emplace(*terrain, pos, *this);
     if (status == ChunkLevel::unloaded) {
         gameplay::detail::boats::gather(*this, pos);
         record(TraceKind::chunk_unloaded, chunk_origin(pos), lv.store.record(pos)->generation, 0, 0);
@@ -416,17 +421,15 @@ void StrictWorld::set_column_levels(ChunkPos pos, gameplay::ChunkLevels target, 
     } else {
         lv.loaded.insert_or_assign(pos, target);
     }
-    const auto* terrain = spatial ? spatial->select(dimension()) : nullptr;
     const bool decorate = first && (grove || void_start_platform) && dimension() == DimensionId::overworld;
-    gameplay::Terrain::FluidUpdates fluids;
     lv.store.set_levels(pos, target, header.time, [this] { drop_cursor(); }, temporary || live_columns,
-                        terrain, &fluids, &lv.next_block_entity,
+                        terrain, generated ? &*generated : nullptr, &lv.next_block_entity,
                         structures ? &*structures : nullptr);
     if (status == ChunkLevel::unloaded) lv.store.save_moving_blocks(pos, bundle());
     if (structures)
         for (const auto& [p, state] : structures->writes)
             lv.store.write(p, state, [this] { drop_cursor(); });
-    for (const auto& [at, state, wait, of_block] : fluids) {
+    if (generated) for (const auto& [at, state, wait, of_block] : generated->fluids) {
         const auto delay = wait ? *wait : state.is(BlockType::water) ? 5u : dimension() == DimensionId::the_nether &&
                            bundle().rules->id == contracts::portal_rules ? 10u : 30u;
         const auto due = header.time + delay;
@@ -457,7 +460,7 @@ void StrictWorld::set_column_levels(ChunkPos pos, gameplay::ChunkLevels target, 
     const auto before = gameplay::status_of(prior.load);
     if (before == ChunkLevel::unloaded) {
         record(TraceKind::chunk_loaded, chunk_origin(pos), lv.store.record(pos)->generation, static_cast<unsigned>(status), 0);
-        if (first && terrain) terrain->install_entities(*this, pos);
+        if (generated) gameplay::Terrain::install_entities(*this, generated->residents);
         if (first && structures) structures->install_residents(*this);
         if (first && terrain && native_plains_habitat) gameplay::animal::first_animals(*this, pos, seed);
     } else if (before != status) {
