@@ -235,6 +235,54 @@ CIRCUIT_TEST("the last two dragon XP awards survive hot recovery and only one ga
     }
 }
 
+std::vector<CommandBody> offerings(BlockPos center) {
+    std::vector<CommandBody> uses;
+    for (auto face : {Direction::north, Direction::east, Direction::south, Direction::west}) {
+        const auto base = center.relative(face, 3);
+        uses.emplace_back(PlayerUse{.player = owner, .slot = 36, .pos = base, .face = Direction::up,
+                                    .survival = false, .reach = 3, .free = 3});
+    }
+    return uses;
+}
+
+CIRCUIT_TEST("a ritual waits for its offerings to return after the last player leaves") {
+    for (auto game : games) {
+        Arena arena(game);
+        const auto first = arena.arrive();
+        const auto center = *first.end_fight->portal;
+        arena.step({RemoveEntity{first.level(end).entities.front().id},
+                    SetPlayerSlot{owner, 36, {items::end_crystal, 4}}});
+        const auto started = arena.step(offerings(center));
+        auto cold = arena.step({PlayerPresence{owner, {}, false, false}, RemoveTicket{29}});
+        for (int i = 0; i < 21; ++i) cold = arena.step();
+        require(cold.end_fight->summoning() && cold.end_fight->ritual_tick &&
+                std::ranges::all_of(cold.level(end).chunks, [](const auto& column) {
+                    return column.level == ChunkLevel::unloaded;
+                }), "the ritual is saved while the whole arena is suspended");
+        for (bool imported : {false, true}) {
+            auto saved = cold;
+            auto& fight = *saved.end_fight;
+            if (imported) {
+                fight.find_crystals = true;
+                fight.offerings = {};
+                fight.ritual_tick = 0;
+            }
+            fight.audience_clock = 19;
+            arena.open(saved);
+            auto state = arena.step({PlayerPresence{owner, {1.5, 66., 1.5}}});
+            require(state.level(end).entities.size() == 4 && state.level(end).entities.front().returns &&
+                    state.end_fight->summoning() &&
+                    state.end_fight->ritual_tick == fight.ritual_tick, "unavailable crystals have not been broken");
+            arena.open(state);
+            for (Tick i = 0; i < reload_resume; ++i) state = arena.step();
+            require(state.end_fight->offerings == started.end_fight->offerings &&
+                    state.end_fight->ritual_tick == fight.ritual_tick + 1 &&
+                    state_at(state, center.relative(Direction::east), end).is_air(),
+                    "the same four UUIDs resume with the exit closed");
+        }
+    }
+}
+
 CIRCUIT_TEST("four offerings bind by identity, abort when broken and ignite all four on the last turn") {
     for (auto game : games) {
         Arena arena(game);
@@ -243,14 +291,7 @@ CIRCUIT_TEST("four offerings bind by identity, abort when broken and ignite all 
         auto won = arena.step({RemoveEntity{boss}, SetPlayerSlot{owner, 36, {items::end_crystal, 4}}});
         require(won.end_fight->killed && won.end_fight->previously_killed && won.end_fight->gateways.size() == 19,
                 "command removal of the tracked dragon restores the exit");
-        const auto center = *won.end_fight->portal;
-        std::vector<CommandBody> offering;
-        for (auto face : {Direction::north, Direction::east, Direction::south, Direction::west}) {
-            const auto base = center.relative(face, 3);
-            offering.emplace_back(PlayerUse{.player = owner, .slot = 36, .pos = base, .face = Direction::up,
-                                             .survival = false, .reach = 3, .free = 3});
-        }
-        auto ritual = arena.step(std::move(offering));
+        auto ritual = arena.step(offerings(*won.end_fight->portal));
         require(ritual.end_fight->summoning() && !ritual.end_fight->find_crystals, "four recorded offerings");
         if (!ritual.end_fight->ritual_tick) ritual = arena.step();
         require(ritual.end_fight->ritual_tick == 1 && ritual.level(end).entities.size() == 4,

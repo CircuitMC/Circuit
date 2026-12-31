@@ -18,11 +18,16 @@ std::vector<EntityId> actors(RuleContext& ctx) {
 }
 
 bool ready(RuleContext& ctx) {
-    // The fight's level-24 ticket loads through radius nine. The inner
-    // eight are needed for portal, spike and gateway mutations.
+    // The level-24 ticket runs entities through radius seven and blocks
+    // through eight. On reload the blocks precede their actors. Wait for
+    // the latter before counting crystals or declaring an offering lost.
     for (int z = -8; z <= 8; ++z)
-        for (int x = -8; x <= 8; ++x)
-            if (!ctx.chunk_generation({x, z})) return false;
+        for (int x = -8; x <= 8; ++x) {
+            const ChunkPos column{x, z};
+            if (contracts::chebyshev_distance(column, {}) == 8) {
+                if (!ctx.chunk_generation(column)) return false;
+            } else if (!ctx.runs_entities(column)) return false;
+        }
     return true;
 }
 
