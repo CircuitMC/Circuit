@@ -1,0 +1,17 @@
+# A rider returns alone and the mount is killed before the rider sits on it.
+version java-1.21.8
+seed 1
+every 1
+expect restore: strict: invalid state: boat passengers
+Bob join
+wait 1
+Bob op summon mule 10.5 -60 6.5 {}
+wait 1
+Bob op ride Bob mount @e[type=mule,limit=1,sort=nearest]
+wait 2
+Bob leave
+wait 2
+Bob join
+wait 1
+Bob op kill @e[type=mule]
+wait 3

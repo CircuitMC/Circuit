@@ -4,7 +4,6 @@
 #include "../../src/view/command_help.hpp"
 #include "../oracle/oracle_engine.hpp"
 #include "../support/check.hpp"
-#include "place.hpp"
 #include <circuit/gameplay/entity_host.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <circuit/gameplay/physics.hpp>
@@ -32,9 +31,14 @@ EngineOptions& noted_options() {
     return options;
 }
 }
+// An engine that only checks a save, on a thread of its own, can be interrupted.
+template <class Options> bool played(const Options& options) {
+    if constexpr (requires { options.interrupt; }) return !options.interrupt;
+    else return true;
+}
 EngineFactory noted_server() {
     return [](const contracts::VersionBundle& bundle, std::uint64_t seed, const EngineOptions& options, const gameplay::WorldDump* state) {
-        noted_options() = options;
+        if (played(options)) noted_options() = options;
         return real_server()(bundle, seed, options, state);
     };
 }
@@ -146,7 +150,7 @@ std::string refused(const WorldDump& state, const VersionBundle& bundle) {
 }
 } // namespace
 
-std::string Failure::signature() const {
+std::string Failure::signature(bool placed) const {
     // Numbers change with every seed, those after a ~ do not.
     std::string out = kind + ": ";
     const auto text = std::string_view(what()).substr(0, 260);
@@ -162,6 +166,7 @@ std::string Failure::signature() const {
         while (i < text.size() && (digit(text[i]) || (!fixed && (text[i] == '.' || text[i] == '-' || (text[i] >= 'a' && text[i] <= 'f'))) || (hex && i == from + 1))) ++i;
         out += fixed ? text.substr(from, i - from) : "#";
     }
+    const auto place = placed ? this->place() : std::string();
     if (const auto end = place.find_first_of(" \n", 4); end != place.npos) out += " in " + place.substr(4, end - 4);
     return out;
 }
@@ -231,9 +236,9 @@ template <class F, class Hint> auto Rig::guard(const char* kind, F&& body, Hint&
     } catch (const Failure&) {
         throw;
     } catch (const std::exception& e) {
-        const auto place = last_place();
+        auto place = last_place();
         Failure failure(kind, e.what() + hint());
-        failure.place = describe(place);
+        failure.thrown = std::move(place);
         failure.aside = std::exchange(aside_, {});
         throw failure;
     }
@@ -282,11 +287,12 @@ void Rig::open() {
     // A server reports such a mismatch and goes on, and so does the run, which
     // may meet something worse. It is a defect all the same.
     options.presentation_fault = [this](std::string_view report) {
+        auto place = last_place();
         Failure failure("shown", std::string(report));
-        ++tally_.mismatches[failure.signature()];
+        failure.thrown = std::move(place);
+        ++tally_.mismatches[failure.signature(false)];
         if (loud_) std::cout << report << '\n';
         if (mismatch_) return;
-        failure.place = describe(last_place());
         failure.line = line_;
         failure.tick = turns_;
         mismatch_ = std::move(failure);

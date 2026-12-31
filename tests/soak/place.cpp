@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <execinfo.h>
 #include <format>
+#include <map>
 #include <typeinfo>
 #include <unistd.h>
 
@@ -31,6 +32,10 @@ Place last_place() { return {std::vector<void*>(frames.begin(), frames.begin() +
 // Lines of addr2line about Circuit's own functions, innermost first.
 std::string describe(const Place& place) {
     if (place.frames.empty()) return {};
+    static std::map<std::vector<void*>, std::string> known;
+    const auto [entry, added] = known.try_emplace(place.frames);
+    auto& out = entry->second;
+    if (!added) return out;
     std::string command = "addr2line -Cfpe /proc/" + std::to_string(::getpid()) + "/exe";
     // Position independent programs need the offset from the load address.
     extern const char base asm("__executable_start");
@@ -39,7 +44,6 @@ std::string describe(const Place& place) {
         command += std::format(" {:#x}", at - reinterpret_cast<std::uintptr_t>(&base));
     }
     command += " 2>/dev/null";
-    std::string out;
     if (auto* pipe = ::popen(command.c_str(), "r")) {
         std::array<char, 4096> line{};
         int shown = 0;

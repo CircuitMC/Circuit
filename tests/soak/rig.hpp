@@ -3,6 +3,7 @@
 #include "../../app/world.hpp"
 #include "../../src/view/sessions.hpp"
 #include "../support/net_fakes.hpp"
+#include "place.hpp"
 #include "script.hpp"
 #include <circuit/runtime/engine.hpp>
 #include <array>
@@ -29,11 +30,12 @@ using namespace gameplay;
 struct Failure : std::runtime_error {
     Failure(std::string kind, const std::string& what) : std::runtime_error(what), kind(std::move(kind)) {}
     std::string kind;
-    std::string place{}; // the frames of the last exception
+    Place thrown{}; // the frames of the last exception, named only when somebody asks
     std::string aside{}; // what the other engine did with the same tick
     Tick tick{};
     std::size_t line{}; // of the script, from 1
-    [[nodiscard]] std::string signature() const;
+    [[nodiscard]] std::string place() const { return describe(thrown); }
+    [[nodiscard]] std::string signature(bool placed = true) const;
 };
 
 // What a run did, for the report on coverage.

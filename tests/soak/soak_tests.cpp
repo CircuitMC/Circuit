@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../support/check.hpp"
-#include "place.hpp"
 #include "shrink.hpp"
 #include "wander.hpp"
 #include <algorithm>
@@ -21,7 +20,7 @@ std::string story(const Failure& f, const Script& script) {
     auto out = std::format("{}\n  at turn {}, line {} of {}\n", f.signature(), f.tick, f.line, script.lines.size());
     out += std::format("  message: {}\n", f.what());
     if (!f.aside.empty()) out += "  " + f.aside + "\n";
-    if (!f.place.empty()) out += "  thrown in:\n" + f.place;
+    if (const auto place = f.place(); !place.empty()) out += "  thrown in:\n" + place;
     return out;
 }
 

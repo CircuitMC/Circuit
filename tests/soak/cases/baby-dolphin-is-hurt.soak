@@ -1,0 +1,9 @@
+# A young dolphin on land.
+version java-1.21.4
+seed 17
+every 1
+expect shown: Presentation mismatch in the records of a turn: invalid animal injury origin
+Alice join
+wait 1
+Alice op summon dolphin 9.5 -60 3.5 {IsBaby:1b}
+wait 3

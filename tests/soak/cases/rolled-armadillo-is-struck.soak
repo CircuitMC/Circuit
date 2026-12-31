@@ -1,0 +1,15 @@
+# The second blow meets a rolled up armadillo and does no damage.
+version java-1.21.8
+seed 17
+every 1
+expect shown: Presentation mismatch in the records of a turn: invalid animal strike
+Alice join
+wait 2
+Alice op gamerule doMobSpawning false
+Alice op difficulty hard
+Alice op summon armadillo 8.5 -60 9.5
+wait 20
+Alice hit armadillo 0
+wait 30
+Alice hit armadillo 0
+wait 5
