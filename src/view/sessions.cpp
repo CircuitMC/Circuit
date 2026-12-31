@@ -1021,6 +1021,7 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             continue;
         }
         const bool pearl = c.avatar && c.avatar->events.pearled;
+        const bool spin_launch = c.avatar && c.avatar->events.spin_launch;
         const bool rescued = c.avatar && !c.avatar->events.rescues.empty();
         const bool protected_jump = rescued && std::ranges::any_of(c.avatar->events.rescues, [&](const auto& event) {
             const auto* data = engine.death_protection(event.key);
@@ -1186,7 +1187,9 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
                 continue;
             }
         }
-        if (c.motion || c.awaiting_resume) {
+        // A grounded Riptide launch can raise the accepted feet even when
+        // the client sent only the release. The owner predicts this rise.
+        if (c.motion || c.awaiting_resume || (spin_launch && p.position != avatar.position)) {
             if (!relocate_camera(p, avatar.position)) {
                 lost.push_back(id);
                 continue;

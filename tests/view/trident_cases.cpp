@@ -231,6 +231,32 @@ CIRCUIT_TEST("trident frozen launch validates attachment, commits once and close
     }
 }
 
+CIRCUIT_TEST("trident Riptide tracks a grounded launch and enters the live spin pose once") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        auto data = trident_resources(version);
+        if (!data) continue;
+        Spear h(version, data);
+        h.equip(h.weapon("trident[enchantments={riptide:2}]"));
+        h.move(.5);
+        h.rain();
+        h.hold(10);
+        h.release();
+        h.tick();
+        const auto body = h.engine->player(player)->avatar.value();
+        require(body.spin_ticks && body.position.y > 1 && h.sessions.find(h.id)->position == body.position,
+                "the camera follows the accepted lift without another movement report");
+        const auto changes = std::vector{h.packet("player_position"), h.packet("set_entity_data")};
+        require(h.selected(changes) == std::vector<Bytes>{h.flags(4)}, "the owner predicts the rise and receives the spin bit");
+        server::Wire::PlayerData pose{};
+        pose.pose = 4;
+        h.tick();
+        require(h.selected(changes) == std::vector<Bytes>{h.wire.player_data(h.sessions.find(h.id)->number, pose)},
+                "the body rotates on the next player turn");
+        h.tick();
+        require(h.selected(changes).empty(), "the pose stays active");
+    }
+}
+
 CIRCUIT_TEST("trident Riptide uses a separate frozen player clock and stops after twenty turns") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         auto data = trident_resources(version);

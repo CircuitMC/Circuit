@@ -71,7 +71,6 @@ struct AvatarView {
         bool pose{};
     };
     std::vector<GlideReply> glide_replies;
-    bool spin_started{};
     std::optional<contracts::Vec3> spawn;
     std::optional<contracts::Tick> swing;
     std::optional<std::uint8_t> released;
@@ -163,7 +162,7 @@ struct AvatarView {
         EffectMask splash;
         std::uint16_t ordered_breaks{}; // Hotbar or offhand breaks published by the action.
         bool attacked{}, lethal{}, wear{}, emptied{}, hand_swap{}, sprint_hit{}, relocated{}, pearled{}, gateway_jump{};
-        bool extinguish_feedback{};
+        bool extinguish_feedback{}, spin_launch{}, spin_announced{};
     } events;
     bool returning{}, hold_health{}, pending_death{};
     std::uint8_t dead_ticks{}, worn_slots{};

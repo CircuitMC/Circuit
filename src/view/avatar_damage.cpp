@@ -72,6 +72,15 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out, co
                 AvatarView::of(clients_.at(who->second).avatar).events.dispensed.set(e.c);
             continue;
         }
+        if (projectiles && e.kind == trident_spin_sound) {
+            const auto who = online_.find({e.a, e.b});
+            if (who != online_.end() && players_.at(who->second).dimension == e.dimension) {
+                auto& tick = AvatarView::of(clients_.at(who->second).avatar).events;
+                tick.spin_launch = true;
+                tick.spin_announced = prefix_ && next <= prefix_->records;
+            }
+            continue;
+        }
         if (e.kind == player_glide) {
             if (!projectiles || frozen || e.key.phase != Phase::commands || e.c > 1 || (!e.a && !e.b))
                 throw std::logic_error("invalid glide transition");

@@ -899,7 +899,9 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
         data.flags = static_cast<std::uint8_t>(*data.flags | 0x80);
         if (!life.dead && !avatar.sleeping_at) data.pose = 1;
     }
-    const bool entered_spin = std::exchange(a.spin_started, false);
+    // The ordered launch cue follows this update. A cue already delivered
+    // while frozen must not delay the pose again on thaw.
+    const bool entered_spin = tick.spin_launch && !tick.spin_announced;
     a.spin_turns = avatar.spin_ticks;
     if (a.spin_turns || entered_spin) {
         data.living = static_cast<std::uint8_t>(data.living.value_or(0) | 4);
