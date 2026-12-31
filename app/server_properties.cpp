@@ -178,7 +178,17 @@ void PropertiesFile::create_world(Config& c) {
         }
         c.set("level-seed", seed);
     }
-    if (c.flat_type || !c.density_preset.empty() || c.explicit_floor || c.void_preset || !c.flat_layers.empty()) return;
+    if (!c.flat_type && c.density_preset.empty() && !c.explicit_floor && !c.void_preset && c.flat_layers.empty())
+        select_generator(c);
+    // Choosing the terrain in --config leaves the other properties in force.
+    // A flat world can generate structures only with explicit structure sets.
+    if (!c.use_v15) return;
+    if (!c.spawn_monsters) c.spawn_monsters = values_.flag("spawn-monsters");
+    if (!c.generate_structures && (!c.density_preset.empty() || !c.structure_sets.empty()))
+        c.generate_structures = values_.flag("generate-structures");
+}
+
+void PropertiesFile::select_generator(Config& c) {
     auto type = values_.text("level-type");
     if (!type.contains(':')) type = "minecraft:" + type;
     if (type == "minecraft:flat") {
@@ -203,8 +213,6 @@ void PropertiesFile::create_world(Config& c) {
         throw std::invalid_argument(std::format(
             "a new world with level-type={} needs player-rules=v15, vanilla-server-jar and biome-reports", type));
     c.set("level-type", type);
-    if (!c.generate_structures) c.generate_structures = values_.flag("generate-structures");
-    if (!c.spawn_monsters) c.spawn_monsters = values_.flag("spawn-monsters");
 }
 
 storage::Status PropertiesFile::save() const {

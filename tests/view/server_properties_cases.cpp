@@ -199,6 +199,41 @@ constexpr auto survival =
     "player-rules=survival\nentity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\n"
     "vanilla-server-jar=server.jar\nbiome-reports=generated/reports\n";
 
+CIRCUIT_TEST("choosing terrain keeps independent server properties for a new v15 world only") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const Directory at;
+        at.put("level-type=flat\nspawn-monsters=false\ngenerate-structures=false\n");
+        app::PropertiesFile file(at.file());
+        auto c = app::parse_config(std::string(survival) + "level-type=minecraft:amplified\n", file.config());
+        c.version = version;
+        file.create_world(c);
+        c.apply_survival_defaults();
+        require(c.density_preset == "minecraft:amplified" && c.spawn_monsters == false && c.generate_structures == false,
+                "a terrain override keeps both switches");
+
+        at.put("level-type=flat\nspawn-monsters=true\ndifficulty=peaceful\n");
+        app::PropertiesFile flat(at.file());
+        const auto config = [&] {
+            auto world = app::parse_config("player-rules=v15\nentity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\n", flat.config());
+            world.version = version;
+            return world;
+        };
+        auto explicit_choice = config();
+        explicit_choice.set("spawn-monsters", "false");
+        flat.create_world(explicit_choice);
+        require(explicit_choice.spawn_monsters == false, "an explicit Circuit setting wins");
+        auto fresh = config();
+        flat.create_world(fresh);
+        {
+            app::World world(fresh, app::World::Open::play);
+            require(world.engine().dump().spawn_monsters, "peaceful keeps the choice for later difficulties");
+        }
+        auto saved = config();
+        flat.create_world(saved);
+        require(!saved.spawn_monsters && !saved.generate_structures, "the checkpoint supplies both choices on restart");
+    }
+}
+
 CIRCUIT_TEST("survival defaults use v15 and preserve explicit properties in either order") {
     const Directory at;
     auto c = app::parse_config(survival);
