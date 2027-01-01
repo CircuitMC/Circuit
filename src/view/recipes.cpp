@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "item_numbers.hpp"
 #include "command_error.hpp"
 #include "command_feedback.hpp"
 #include "command_help.hpp"
@@ -21,7 +22,7 @@ const net::Bytes& Sessions::recipe_data() {
     const auto ids = [&](const auto& items) {
         std::vector<std::int32_t> out;
         for (const auto item : items)
-            if (auto id = tables_.item_id(mapping_.item_name(item))) out.push_back(*id);
+            if (auto id = wire_item_number(tables_, item)) out.push_back(*id);
         return out;
     };
     std::vector<Wire::PropertySet> sets;
@@ -66,7 +67,7 @@ const net::Bytes& Sessions::recipe_data() {
 }
 
 std::int32_t Sessions::item_number(std::uint16_t item) const {
-    return tables_.item_id(mapping_.item_name(item)).value_or(0);
+    return wire_item_number(tables_, item).value_or(0);
 }
 
 // A recipe that cannot be encoded is missing in the client's book.
