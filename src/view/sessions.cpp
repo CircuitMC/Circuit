@@ -1101,6 +1101,15 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             c.motion.reset();
             c.moving = c.correction = c.awaiting_resume = c.committed_position = c.turn_after_load = false;
             c.avatar->flight = {};
+        } else if (!changed_level && !commanded && avatar.dimension == DimensionId::the_end &&
+                   avatar.seen_credits && avatar.portal.cooldown == gameplay::PlayerPortalState::cooldown_ticks &&
+                   (previous ? previous->portal.end_entry : avatar.position != p.position)) {
+            // A repeat End exit can land at a forced point in the End itself.
+            // Reconcile the camera even with no move from the client. A saved
+            // contact can complete on login, before we have a previous body.
+            c.awaiting_resume = true;
+            c.turn_after_load = false;
+            c.avatar->flight = {};
         }
         const bool died = previous && !previous->living.dead && avatar.living.dead;
         const bool relocating = c.avatar && c.avatar->events.relocated && c.awaiting_resume &&

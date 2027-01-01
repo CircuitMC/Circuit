@@ -89,6 +89,41 @@ CIRCUIT_TEST("session transfers carry the observed End arrival packets, then wai
     }
 }
 
+CIRCUIT_TEST("the camera follows a repeat End exit to an End point without a client move") {
+    constexpr BlockPos target{248, 81, 8};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool saved : {false, true}) {
+        WorldDump state;
+        state.next_entity_id = 1;
+        state.entity_namespace = ns;
+        auto& inv = state.players.emplace_back();
+        inv.player = player;
+        auto& a = inv.avatar.emplace();
+        a.position = {100.5, 49, .5};
+        a.dimension = end_world;
+        a.seen_credits = true;
+        a.respawn = RespawnPoint{end_world, target, 60, true};
+        a.portal.end_entry = saved;
+        Host h(version, portal_rules, &state);
+        h.join();
+        h.tick();
+        if (!saved) {
+            h.queue.admit(place(block_of(a.position), registry_block("end_portal")), end_world).value();
+            h.tick();
+            require(h.engine->player(player)->avatar->portal.end_entry, "exit pending");
+            h.tick();
+        }
+        const auto arrived = h.engine->player(player)->avatar.value();
+        const auto* p = h.sessions.find(h.id);
+        require(arrived.position == Vec3{248.5, 81.1, 8.5} && arrived.portal.cooldown == 10 &&
+                p && p->position == arrived.position && p->yaw == arrived.yaw && p->awaiting_position,
+                "the camera follows the same-level landing and asks for confirmation");
+        h.confirm(2);
+        h.tick();
+        home(h, end_world);
+        require(!h.sessions.find(h.id)->awaiting_position, "one correction");
+    }
+}
+
 CIRCUIT_TEST("saved dimension, cooldown, death location and player inputs survive a live reconnect") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         for (auto d : {level, underworld, end_world}) {
