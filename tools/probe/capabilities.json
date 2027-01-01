@@ -96,7 +96,7 @@
     },
     "enchantments": {
       "question": "Does the enchantments component wrap its map in levels?",
-      "values": ["levels", "map"],
+      "values": ["levels", "direct"],
       "manual": "Compare the sword and enchanted book in the component recordings."
     },
     "turtle_nest": {
