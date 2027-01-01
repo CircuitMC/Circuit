@@ -856,7 +856,7 @@ private:
     // The world border at the present moment (world_border.cpp). The engine
     // follows with the milliseconds that its queue receives.
     contracts::WorldBorder border_{};
-    Clock::time_point border_since_{};
+    std::optional<Clock::time_point> border_since_;
     std::int64_t border_due_{};
     void pass_border_time();
     void prepare_border();

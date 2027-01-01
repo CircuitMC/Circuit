@@ -134,6 +134,30 @@ CIRCUIT_TEST("a moving border passes real time and keeps the rest of its time wh
     }
 }
 
+CIRCUIT_TEST("a restored shrinking border counts the first interval from clock zero") {
+    for (auto version : versions) {
+        WorldDump state;
+        state.next_entity_id = 1;
+        state.entity_namespace = ns;
+        state.border.rest(200);
+        state.border.move(100, 10000);
+        state.border.advance(2500);
+        Host h(version, portal_rules, &state, 0, true);
+        h.join();
+        h.tick(); // The session clock starts at zero, independently of the saved move.
+        require(h.engine->globals().border == state.border, "no time passed while the world was closed");
+        h.tick();
+        require(h.engine->globals().border.elapsed == 2550, "first 50 ms");
+        h.selected({});
+        h.command("worldborder get");
+        h.tick();
+        const auto reply = h.wire.system_chat(translated("commands.worldborder.get", strings({"174"})));
+        require(h.selected({h.packet("system_chat")}) == std::vector<Bytes>{reply}, "the client sees the same diameter");
+        const auto border = h.engine->globals().border;
+        require(border.size() == 174 && border.left() == 7400, "two intervals since reopening");
+    }
+}
+
 CIRCUIT_TEST("a time that passes while ticks are frozen still moves the border") {
     for (auto version : versions) {
         Fence h(version);

@@ -118,12 +118,12 @@ private:
 // The border moves by the clock and not by ticks. The queue receives whole
 // milliseconds, so the engine's border and this copy pass the same values.
 void Sessions::pass_border_time() {
-    const auto passed = std::chrono::floor<std::chrono::milliseconds>(now_ - border_since_);
-    if (border_since_ == Clock::time_point{} || passed.count() < 0) {
+    if (!border_since_ || now_ < *border_since_) {
         border_since_ = now_;
         return;
     }
-    border_since_ += passed;
+    const auto passed = std::chrono::floor<std::chrono::milliseconds>(now_ - *border_since_);
+    *border_since_ += passed;
     if (!border_.moving()) return;
     border_.advance(passed.count());
     border_due_ += passed.count();
