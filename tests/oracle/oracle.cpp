@@ -243,7 +243,7 @@ public:
     const contracts::WorldBorder& world_border() const override { return o_.border_; }
     runtime::detail::BlockProgramState command_program() {
         return {*this, o_.interpreter_, o_.game_rules_, o_.day_time_, o_.weather_,
-            o_.batch_->weather, o_.difficulty_, o_.default_game_mode_, o_.world_spawn_, o_.scoreboard_, o_.command_store_,
+            o_.batch_->weather, o_.difficulty_, o_.default_game_mode_, o_.world_spawn_, o_.border_, o_.scoreboard_, o_.command_store_,
             o_.placement_budget_, o_.store_number_, o_.score_updates_, o_.storage_updates_, o_.placement_updates_,
             o_.tickets_, [](contracts::DimensionId) {}, o_.bossbars_, o_.boss_updates_, o_.block_effects_, o_.function_budget_, o_.batch_->poses, o_.batch_->hands};
     }
