@@ -89,9 +89,8 @@ Vec3 rider_feet(const Entity& boat) {
 // A dying passenger keeps its seat for the nineteen ticks until it is
 // removed (both official servers).
 bool can_sit(const Entity& passenger, bool rail = false) {
-    if (passenger.jockey().value) return false;
-    // A boat only takes creatures narrower than its own collision box.
-    if (mounts::rideable(passenger.kind) && mounts::passengers(passenger)[0] != PlayerKey{}) return false;
+    // A boat only takes creatures narrower than its own collision box. Who
+    // rides them comes along (vehicles/pickup).
     if (animal_species(passenger.kind) || passenger.kind == EntityKind::endermite || passenger.undead_family())
         return true;
     if (passenger.fish_family()) return rail;
@@ -109,12 +108,16 @@ bool can_carry(const Entity& passenger, bool rail = false) {
     return passenger.hostile_mob().health > 0;
 }
 
-// What a vehicle takes along by itself. Armor stands, bats and shulkers stay
+bool ridden(const Entity& e) {
+    return e.jockey().value || (mounts::rideable(e.kind) && mounts::passengers(e)[0] != PlayerKey{});
+}
+
+// What a vehicle takes along by itself. Armor stands and bats stay
 // behind, golems on rails too (kinds_stop_carts, boats_meet), and tadpoles and
 // fish in boats (own_kinds_in_boats).
 bool can_board(const Entity& passenger, bool rail = false) {
-    return passenger.kind != EntityKind::armor_stand && passenger.kind != EntityKind::bat && passenger.kind != EntityKind::shulker &&
-           !(rail && passenger.kind == EntityKind::iron_golem) && !(!rail && passenger.kind == EntityKind::tadpole) && can_carry(passenger, rail);
+    return passenger.kind != EntityKind::armor_stand && passenger.kind != EntityKind::bat &&
+           !(rail && (passenger.kind == EntityKind::iron_golem || passenger.kind == EntityKind::shulker)) && !(!rail && passenger.kind == EntityKind::tadpole) && can_carry(passenger, rail);
 }
 
 bool fits(RuleContext& ctx, const physics::Aabb& box) {
@@ -308,7 +311,7 @@ Plan deploy(RuleContext& ctx, const PlayerBoat& use, const PlayerAvatar& actor) 
             return std::unexpected(ErrorCode::not_usable);
     for (auto id : entities_intersecting(ctx, bound)) {
         const auto* other = ctx.peek_entity(id);
-        if (other && (other->kind == EntityKind::boat || other->kind == EntityKind::minecart || can_carry(*other)))
+        if (other && (other->kind == EntityKind::boat || other->kind == EntityKind::minecart || (can_carry(*other) && !ridden(*other))))
             return std::unexpected(ErrorCode::not_usable);
     }
     return [&ctx, hull, use, spend = actor.game_mode != 1] {
@@ -430,7 +433,7 @@ void leave_seat(RuleContext& ctx, EntityId creature) {
 }
 
 void removed(RuleContext& ctx, EntityId id) {
-    stacks::release_all(ctx, id);
+    stacks::release_all(ctx, id, stacks::Exit::carrier_gone);
     unlink(ctx, id, false);
     const auto* e = ctx.peek_entity(id);
     if (!e) return;
@@ -667,7 +670,7 @@ bool pick_up(RuleContext& ctx, EntityId id, EntityId candidate, bool underwater)
     if (!hull || hull->kind != EntityKind::boat) return false;
     auto& payload = hull->boat();
     auto& saved = payload.ride;
-    if (underwater || saved.read().seats[0].player != PlayerKey{} ||
+    if (underwater || saved.read().seats[0].player != PlayerKey{} || !hull->aboard.read().seats.empty() ||
         saved.read().seats[payload.chest() ? 0 : 1].occupied()) return false;
     const auto* other = ctx.peek_entity(candidate);
     if (!other || other->returns || other->leash() || !can_board(*other)) return false;
@@ -693,15 +696,20 @@ bool stops(RuleContext& ctx, const Entity& mover, const Entity& creature) {
            ctx.vehicle_of(creature.id) != mover.id;
 }
 
-bool rides_rails(const Entity& e) { return !e.returns && !e.leash() && can_board(e, true); }
+// Carts take boats along too, with everyone in them (vehicles/pickup).
+bool rides_rails(const Entity& e) {
+    return !e.returns && !e.leash() && (e.kind == EntityKind::boat || can_board(e, true));
+}
 
 void rail_seat(RuleContext& ctx, EntityId id, bool eject, bool fast) {
     const auto* body = ctx.peek_entity(id);
     if (!body || body->kind != EntityKind::minecart || body->minecart().load.type() != CartType::passenger) return;
-    const auto present = body->vehicle_ride().read().seats[0];
-    if (present.occupied()) {
+    if (body->vehicle_ride().read().seats[0].occupied() || !body->aboard.read().seats.empty()) {
         auto& car = *ctx.entity(id);
-        if (eject) unseat(ctx, car, 0, true);
+        if (eject) {
+            unseat(ctx, car, 0, true);
+            stacks::release_all(ctx, id, stacks::Exit::beside);
+        }
         else sync(ctx, car);
         return;
     }
@@ -712,6 +720,12 @@ void rail_seat(RuleContext& ctx, EntityId id, bool eject, bool fast) {
         if (rider == id || ctx.vehicle_of(rider).value) continue;
         const auto* other = ctx.peek_entity(rider);
         if (!other || !rides_rails(*other)) continue;
+        if (other->kind == EntityKind::boat) {
+            const auto plan = stacks::mount(ctx, id, rider);
+            if (!plan) continue;
+            (*plan)();
+            return;
+        }
         ctx.entity(id)->vehicle_ride().edit().seats[0].creature = rider;
         ctx.bind_vehicle(rider, id);
         ctx.record(TraceKind::boat_pickup, pos, id.value, rider.value);

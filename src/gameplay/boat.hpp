@@ -3,6 +3,7 @@
 #include "internal.hpp"
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/physics.hpp>
 
 namespace circuit::gameplay::detail::boats {
 using Plan = contracts::Result<std::function<void()>>;

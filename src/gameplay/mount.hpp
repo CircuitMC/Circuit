@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/gameplay/context.hpp>
+#include <circuit/gameplay/physics.hpp>
 #include <functional>
 
 namespace circuit::gameplay::detail::mounts {

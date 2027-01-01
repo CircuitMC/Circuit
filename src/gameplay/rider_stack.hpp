@@ -57,7 +57,7 @@ enum class Exit : std::uint8_t { stay, beside, carrier_gone };
 // Takes the rider off. Riders of its own stay on it.
 void release(RuleContext&, EntityId carrier, EntityId rider, Exit exit);
 void release(RuleContext&, EntityId carrier, contracts::PlayerKey rider, Exit exit);
-void release_all(RuleContext&, EntityId carrier);
+void release_all(RuleContext&, EntityId carrier, Exit exit);
 // Brings everyone aboard to the place of the carrier, and those on them.
 void sync(RuleContext&, EntityId carrier);
 } // namespace circuit::gameplay::detail::stacks

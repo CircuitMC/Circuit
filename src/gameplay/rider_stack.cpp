@@ -299,12 +299,12 @@ void release(RuleContext& ctx, EntityId id, PlayerKey key, Exit exit) {
     ctx.relocate_player(key, owner.position);
 }
 
-void release_all(RuleContext& ctx, EntityId id) {
+void release_all(RuleContext& ctx, EntityId id, Exit exit) {
     while (const auto* hull = ctx.peek_entity(id)) {
         if (hull->aboard.read().seats.empty()) return;
         const auto last = hull->aboard.read().seats.back();
-        if (last.creature.value) release(ctx, id, last.creature, Exit::carrier_gone);
-        else release(ctx, id, last.player, Exit::carrier_gone);
+        if (last.creature.value) release(ctx, id, last.creature, exit);
+        else release(ctx, id, last.player, exit);
     }
 }
 
