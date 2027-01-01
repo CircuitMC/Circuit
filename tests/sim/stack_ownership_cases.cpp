@@ -160,6 +160,33 @@ CIRCUIT_TEST("a saved preview cannot supply items without the data packs") {
     }
 }
 
+CIRCUIT_TEST("a restored loom without patterns cannot keep handing out its saved banner") {
+    for (auto game : games) {
+        Host h(game, DimensionId::overworld);
+        auto data = std::make_shared<GameData>();
+        data->loom_patterns = {"minecraft:stripe_bottom"};
+        data->with_banner_layer = [](const ComponentPatch& base, std::string_view, std::uint32_t) { return base; };
+        h.options.data = data;
+        h.open(h.strict->dump());
+        h.step({near, PlayerMode{user, 0}, place(table, h.part("loom"))});
+        const ItemStack banner{items::white_banner, 1}, dye{items::red_dye, 1};
+        const auto ready = h.saved_step({SetPlayerSlot{user, 9, banner}, SetPlayerSlot{user, 10, dye},
+                                         ContainerClick{user, table, 4, 0, 1, false, {}, {}},
+                                         ContainerClick{user, table, 5, 0, 1, false, {}, {}}});
+        require(ready.players.at(0).loom[3] == banner, "one pattern offered");
+        h.options.data.reset();
+        for (std::int16_t slot : {3, 1}) {
+            h.open(ready);
+            const auto state = h.saved_step({ContainerClick{user, table, slot, 0, 1, false, {}, {}}});
+            const auto& inv = state.players.at(0);
+            require(inv.loom[0] == banner && inv.loom[3].empty() && inv.loom_pattern == -1 &&
+                    std::ranges::all_of(inv.slots, [&](const ItemStack& s) { return s.empty() || s == dye; }) &&
+                    (slot == 3 ? inv.loom[1] == dye : inv.loom[1].empty() && inv.slots[9] == dye),
+                    "trying the result or removing the dye clears the preview without consuming either input");
+        }
+    }
+}
+
 CIRCUIT_TEST("two users of one crafting table keep separate grids through death and removal") {
     constexpr PlayerKey other{42, 59};
     constexpr Vec3 at{8.5, 65, 2.5};

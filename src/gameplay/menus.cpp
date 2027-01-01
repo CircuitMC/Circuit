@@ -218,7 +218,10 @@ void set_loom_result(RuleContext& ctx, PlayerInventory& inv) {
 // stays chosen where the patterns on offer still hold it.
 void loom_changed(RuleContext& ctx, PlayerInventory& inv, bool had_both, const ItemStack& pattern_before) {
     const auto* data = ctx.data();
-    if (!data) return;
+    if (!data) {
+        inv.loom_pattern = -1;
+        return set_loom_result(ctx, inv);
+    }
     const auto& now = loom_choices(*data, inv);
     if (now.empty()) {
         inv.loom_pattern = -1;
@@ -1103,7 +1106,6 @@ bool extends_map(RuleContext& ctx, const Menu& menu, PlayerInventory& inv) {
 
 void click_result(RuleContext& ctx, Menu& menu, const contracts::ContainerClick& c) {
     auto& inv = menu.inventory();
-    if ((menu.own() || menu.table()) && !ctx.data()) return update_grid(ctx, inv, menu.grid());
     if (menu.anvil() && !anvil_result_takeable(inv, c.creative)) return;
     const auto made_now = [&] { return menu.get(menu.result_slot()); };
     // One shift-click or repeated throw can take a whole stack. The
@@ -1429,10 +1431,21 @@ contracts::Result<std::function<void()>> plan_click(RuleContext& ctx, const cont
             reset_drag(inv);
             return;
         }
-        if (c.slot >= 0 && menu.result(static_cast<std::size_t>(c.slot)) && c.mode != 3 && c.mode != 6) {
-            // A trade must validate and debit both inputs atomically.
-            if (!seller.value) click_result(ctx, menu, c);
-            return;
+        if (c.slot >= 0 && menu.result(static_cast<std::size_t>(c.slot))) {
+            // A direct restore without the packs can still have a preview.
+            // Discard it before any take, including a repeated throw or clone.
+            if (!seller.value && !ctx.data()) {
+                if (menu.table()) inv.table_recipe = -1;
+                if (menu.cutter()) inv.cutter_recipe = -1;
+                if (menu.loom()) inv.loom_pattern = -1;
+                if (menu.anvil()) inv.anvil_cost = 0;
+                menu.set(menu.result_slot(), {});
+            }
+            if (c.mode != 3 && c.mode != 6) {
+                // A trade must validate and debit both inputs atomically.
+                if (!seller.value) click_result(ctx, menu, c);
+                return;
+            }
         }
         switch (c.mode) {
         case 0: // pickup
