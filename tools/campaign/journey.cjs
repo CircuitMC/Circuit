@@ -261,7 +261,7 @@ const stages = {
   },
 
   async eyes () {
-    await hero.craft('blaze_powder', 12)
+    await hero.craft('blaze_powder', 14)
     await hero.craft('ender_eye', 13)
     const answer = await hero.command('locate structure minecraft:stronghold', /\[(-?\d+), ~, (-?\d+)\]|not find/)
     const site = answer.match(/\[(-?\d+), ~, (-?\d+)\]/)
