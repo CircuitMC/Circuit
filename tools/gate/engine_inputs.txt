@@ -70,6 +70,7 @@ fixture button_basics basic 1.21.8 1.21.4
 fixture cactus_damage basic 1.21.8 1.21.4
 fixture cane_cactus_growth basic 1.21.8 1.21.4
 fixture chain_limit basic 1.21.8 1.21.4
+fixture chunk_level_rings basic 1.21.8 1.21.4
 fixture comparator_priority basic 1.21.8 1.21.4
 fixture comparator_signal basic 1.21.8 1.21.4
 fixture composter_break basic 1.21.8 1.21.4
@@ -239,6 +240,7 @@ fixture slime_entities basic 1.21.8 1.21.4
 fixture slime_landing basic 1.21.8 1.21.4
 fixture snow_explosion loot 1.21.8 1.21.4
 fixture snow_layers basic 1.21.8 1.21.4
+fixture spawn_chunk_radius basic 1.21.8 1.21.4
 fixture spawn_radius_falls basic 1.21.8 1.21.4
 fixture spawn_radius_levels basic 1.21.8
 fixture spawn_radius_rings basic 1.21.8 1.21.4
@@ -292,8 +294,6 @@ fixture xp_merge_more loot 1.21.8 1.21.4
 fixture xp_ores loot 1.21.8 1.21.4
 
 # First mismatches in the open directories. These are never passes.
-open chunk_level_rings 1.21.8 1.21.4
-open spawn_chunk_radius 1.21.8 1.21.4
 # Recordings that start from a state: the set of rules, the name and how often each run restores.
 machine c_minecart_ground minecart_improvements 6 1.21.8 1.21.4
 machine c_minecart_meeting minecart_improvements 8 1.21.8 1.21.4
