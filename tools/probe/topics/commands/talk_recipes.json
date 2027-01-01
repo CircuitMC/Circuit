@@ -1145,6 +1145,133 @@
           },
           "experience": 1,
           "cookingtime": 20
+        },
+        "recipe:lab/old_shaped.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:carrot"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 3,
+            "components": {
+              "minecraft:custom_name": "{\"text\":\"x\",\"color\":\"red\"}",
+              "minecraft:lore": [
+                "\"a\"",
+                "{\"text\":\"b\"}"
+              ],
+              "minecraft:custom_data": {
+                "a": 1,
+                "b": 1.5,
+                "c": "d",
+                "e": [
+                  1,
+                  2
+                ],
+                "f": true
+              }
+            }
+          }
+        },
+        "recipe:lab/plain_shaped.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:potato"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:diamond_sword",
+            "components": {
+              "minecraft:damage": 5,
+              "minecraft:unbreakable": {},
+              "minecraft:custom_model_data": {
+                "floats": [
+                  7
+                ]
+              },
+              "minecraft:attribute_modifiers": [
+                {
+                  "type": "minecraft:attack_damage",
+                  "id": "lab:a",
+                  "amount": 5,
+                  "operation": "add_value",
+                  "slot": "mainhand"
+                }
+              ]
+            }
+          }
+        },
+        "recipe:lab/food_shaped.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:beetroot"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:potion",
+            "components": {
+              "minecraft:potion_contents": {
+                "potion": "minecraft:swiftness"
+              },
+              "minecraft:food": {
+                "nutrition": 3,
+                "saturation": 1.5,
+                "can_always_eat": true
+              },
+              "minecraft:consumable": {
+                "consume_seconds": 0.5
+              },
+              "minecraft:item_model": "minecraft:stick",
+              "minecraft:max_stack_size": 64
+            }
+          }
+        },
+        "recipe:lab/stew_shaped.json": {
+          "type": "minecraft:crafting_shaped",
+          "key": {
+            "a": "minecraft:cocoa_beans"
+          },
+          "pattern": [
+            "aa"
+          ],
+          "result": {
+            "id": "minecraft:suspicious_stew",
+            "components": {
+              "minecraft:suspicious_stew_effects": [
+                {
+                  "id": "minecraft:speed",
+                  "duration": 40
+                },
+                {
+                  "id": "minecraft:jump_boost"
+                }
+              ]
+            }
+          }
+        },
+        "recipe:lab/cutting_made.json": {
+          "type": "minecraft:stonecutting",
+          "ingredient": "minecraft:dirt",
+          "result": {
+            "id": "minecraft:diamond",
+            "count": 2,
+            "components": {
+              "minecraft:rarity": "epic"
+            }
+          }
+        },
+        "recipe:lab/made_transmute.json": {
+          "type": "minecraft:crafting_transmute",
+          "input": "minecraft:bow",
+          "material": "minecraft:clay_ball",
+          "result": "minecraft:crossbow"
         }
       }
     }
@@ -1309,6 +1436,48 @@
         "> setblock 2 -60 1 air",
         "> setblock 2 -60 0 air",
         "> setblock 2 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:flint\",count:1},{Slot:1b,id:\"minecraft:bone\",count:1}]}",
+        "> setblock 2 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "> kill @e[type=item]",
+        "> setblock 2 -60 1 air",
+        "> setblock 2 -60 0 air",
+        "> setblock 2 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:carrot\",count:1},{Slot:1b,id:\"minecraft:carrot\",count:1}]}",
+        "> setblock 2 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "> kill @e[type=item]",
+        "> setblock 2 -60 1 air",
+        "> setblock 2 -60 0 air",
+        "> setblock 2 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:potato\",count:1},{Slot:1b,id:\"minecraft:potato\",count:1}]}",
+        "> setblock 2 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "> kill @e[type=item]",
+        "> setblock 2 -60 1 air",
+        "> setblock 2 -60 0 air",
+        "> setblock 2 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:beetroot\",count:1},{Slot:1b,id:\"minecraft:beetroot\",count:1}]}",
+        "> setblock 2 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "> kill @e[type=item]",
+        "> setblock 2 -60 1 air",
+        "> setblock 2 -60 0 air",
+        "> setblock 2 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:cocoa_beans\",count:1},{Slot:1b,id:\"minecraft:cocoa_beans\",count:1}]}",
+        "> setblock 2 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "> kill @e[type=item]",
+        "> setblock 2 -60 1 air",
+        "> setblock 2 -60 0 air",
+        "> setblock 2 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:bow\",count:1,components:{\"minecraft:damage\":7,\"minecraft:custom_data\":{a:1}}},{Slot:1b,id:\"minecraft:clay_ball\",count:1}]}",
+        "> setblock 2 -60 1 redstone_block",
+        ". 8",
+        "> execute as @e[type=item,limit=1] run data get entity @s Item",
+        "> kill @e[type=item]",
+        "> setblock 2 -60 1 air",
+        "> setblock 2 -60 0 air",
+        "> setblock 2 -60 0 crafter[orientation=north_up]{Items:[{Slot:0b,id:\"minecraft:bowl\",count:1},{Slot:1b,id:\"minecraft:brown_mushroom\",count:1},{Slot:2b,id:\"minecraft:red_mushroom\",count:1},{Slot:3b,id:\"minecraft:poppy\",count:1}]}",
         "> setblock 2 -60 1 redstone_block",
         ". 8",
         "> execute as @e[type=item,limit=1] run data get entity @s Item",
