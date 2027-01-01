@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Planted farmland landings, piston pushes across a chunk boundary and falling stalactites",
+  "families": ["V12", "V13", "V15", "V22", "V23"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "sources": ["scene.py"],
+  "seed": 173,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}
