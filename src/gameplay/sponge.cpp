@@ -41,6 +41,8 @@ bool drain(RuleContext& ctx, BlockPos pos) {
     // A block that could not stand any more breaks once its water is gone
     // (drained_blocks).
     if (growth::live(ctx) && ctx.block(pos) == *dry) {
+        // Living coral left dry draws the time of its death even if it breaks at once.
+        if (dry->is(BlockType::coral_fan) || dry->is(BlockType::coral_wall_fan)) coral_placed(ctx, pos, *dry);
         const bool stands = dry->is(BlockType::other) ? (!needs_support(*dry) || supported_at(ctx, pos, *dry)) && growth::holds(ctx, pos, *dry) : can_survive(ctx, pos, *dry);
         if (!stands) destroy_block(ctx, pos);
     }
