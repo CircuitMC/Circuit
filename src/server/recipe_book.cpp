@@ -474,6 +474,36 @@ void details(const Reader& reader, BookAdvancement& a, const Json& j) {
     }
 }
 
+// The triggers that both releases list in reports/registries.json.
+constexpr std::string_view triggers[]{
+    "allay_drop_item_on_block", "any_block_use", "avoid_vibration", "bee_nest_destroyed", "bred_animals", "brewed_potion",
+    "changed_dimension", "channeled_lightning", "construct_beacon", "consume_item", "crafter_recipe_crafted",
+    "cured_zombie_villager", "default_block_use", "effects_changed", "enchanted_item", "enter_block", "entity_hurt_player",
+    "entity_killed_player", "fall_after_explosion", "fall_from_height", "filled_bucket", "fishing_rod_hooked",
+    "hero_of_the_village", "impossible", "inventory_changed", "item_durability_changed", "item_used_on_block",
+    "kill_mob_near_sculk_catalyst", "killed_by_arrow", "levitation", "lightning_strike", "location", "nether_travel",
+    "placed_block", "player_generates_container_loot", "player_hurt_entity", "player_interacted_with_entity",
+    "player_killed_entity", "player_sheared_equipment", "recipe_crafted", "recipe_unlocked", "ride_entity_in_lava",
+    "shot_crossbow", "slept_in_bed", "slide_down_block", "started_riding", "summoned_entity", "tame_animal", "target_hit",
+    "thrown_item_picked_up_by_entity", "thrown_item_picked_up_by_player", "tick", "used_ender_eye", "used_totem",
+    "using_item", "villager_trade", "voluntary_exile"};
+
+// Whether the official servers read this criterion at all
+// (tests/fixtures/commands/talk_triggers-*).
+bool possible(const Json& criterion, std::int32_t protocol) {
+    const auto id = with_namespace(*criterion.string("trigger"));
+    const auto name = std::string_view(id).substr(id.find(':') + 1);
+    if (!id.starts_with("minecraft:") || !std::ranges::contains(triggers, name) ||
+        (name == "player_sheared_equipment" && protocol == 769)) return false;
+    const auto* conditions = criterion.find("conditions");
+    const auto* needed = name == "recipe_unlocked" ? "recipe"
+        : name == "recipe_crafted" || name == "crafter_recipe_crafted" ? "recipe_id"
+        : name == "player_generates_container_loot" ? "loot_table" : nullptr;
+    if (needed && (!conditions || !conditions->string(needed))) return false;
+    const auto* player = conditions && name != "impossible" ? conditions->find("player") : nullptr;
+    return !player || player->kind() == Json::Kind::object || player->kind() == Json::Kind::array;
+}
+
 BookAdvancement definition(const Reader& reader, const RecipeBook& book, const std::string& id, const Json& j) {
     BookAdvancement a{.id = id};
     if (!contracts::valid_storage_id(id)) throw Bad{};
@@ -496,6 +526,7 @@ BookAdvancement definition(const Reader& reader, const RecipeBook& book, const s
         if (name.empty() || name.size() > contracts::Knowledge::max_criterion_bytes ||
             !ids.emplace(name, a.criteria.size()).second || c.kind() != Json::Kind::object || !c.string("trigger"))
             throw Bad{};
+        if (book.journal && !possible(c, reader.protocol())) throw Bad{};
         auto& criterion = a.criteria.emplace_back(read_criterion(reader, book, name, c));
         if (book.journal) {
             criterion.event = location(*c.find("trigger"));
@@ -509,12 +540,13 @@ BookAdvancement definition(const Reader& reader, const RecipeBook& book, const s
     }
     const auto* req = j.find("requirements");
     if (req && req->kind() != Json::Kind::array) throw Bad{};
-    if (!req || req->items().empty()) {
+    if (!req) {
         for (std::size_t i = 0; i < ids.size(); ++i) a.requirements.push_back({i});
     } else {
         std::set<std::size_t> used;
         for (const auto& group : req->items()) {
-            if (group.kind() != Json::Kind::array || group.items().empty()) throw Bad{};
+            // An empty group is allowed. Nothing ever meets it.
+            if (group.kind() != Json::Kind::array) throw Bad{};
             auto& alternatives = a.requirements.emplace_back();
             for (const auto& name : group.items()) {
                 if (name.kind() != Json::Kind::string) throw Bad{};
