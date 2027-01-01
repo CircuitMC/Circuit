@@ -10,6 +10,7 @@
 #include <circuit/contracts/hanging.hpp>
 #include <circuit/server/anvil.hpp>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 #include <set>
@@ -425,6 +426,31 @@ gameplay::Entity changed_entity(const gameplay::Entity& live, gameplay::Entity l
     return kept;
 }
 
+// A place, a speed or a turn as the official servers read it after an edit: what is no list of numbers becomes zero. 1.21.4
+// asks for the exact kind of number and fills a short list up, 1.21.8 takes every number but no short list.
+Tag vector_field(std::string_view key, const Tag* value, int protocol) {
+    const bool turn = key == "Rotation";
+    const std::size_t size = turn ? 2 : 3;
+    const auto kind = turn ? TagType::float_ : TagType::double_;
+    std::array<double, 3> parts{};
+    if (value && value->type() == TagType::list) {
+        const auto& items = value->items();
+        const auto real = [](const Tag& item) { return item.type() == TagType::float_ || item.type() == TagType::double_; };
+        const auto usable = [&](const Tag& item) {
+            return item.type() == kind || (protocol != 769 && (real(item) || (item.type() >= TagType::byte_ && item.type() <= TagType::long_)));
+        };
+        if ((protocol == 769 || items.size() >= size) && std::ranges::all_of(items, usable))
+            for (std::size_t i = 0; i < std::min(size, items.size()); ++i) parts[i] = real(items[i]) ? items[i].real() : static_cast<double>(items[i].integer());
+    }
+    if (key == "Motion")
+        for (auto& part : parts)
+            if (!(std::abs(part) <= 10)) part = 0;
+    if (turn) parts[1] = std::clamp(parts[1], -90., 90.);
+    auto list = Tag::list(kind);
+    for (std::size_t i = 0; i < size; ++i) list.push(turn ? Tag::float_(static_cast<float>(parts[i])) : Tag::double_(parts[i]));
+    return list;
+}
+
 std::optional<Tag> network(const std::string& bytes) {
     protocol::Reader in(std::as_bytes(std::span(bytes)));
     auto tag = protocol::nbt::read_network(in);
@@ -454,20 +480,34 @@ std::expected<gameplay::Entity, gameplay::OperationFault> edited(
         if (value) saved.set(key, *value);
         else saved = without(saved, key);
     };
+    const auto vector = [](std::string_view key) { return key == "Pos" || key == "Motion" || key == "Rotation"; };
     auto known = Tag::compound(); // the edit as far as this kind knows it
     for (std::size_t i = 0; i < fields->keys().size(); ++i) {
         const auto& key = fields->keys()[i];
         const auto& value = fields->items()[i];
         if (fixed(key)) continue;
-        if (key == "Pos") {
-            if (value.type() == TagType::list && value.items().size() == 3 && value.element() == TagType::double_) put(key, &value);
-        } else if (const auto* typed = given->find(key)) put(key, typed);
+        if (vector(key)) {
+            const auto read = vector_field(key, &value, bundle.protocol);
+            put(key, &read);
+            if (key != "Pos") known.set(key, read);
+            continue;
+        }
+        if (const auto* typed = given->find(key)) put(key, typed);
         else if (saved.find(key)) put(key, &value);
         else continue;
         known.set(key, value);
     }
-    for (const auto& key : op.removed)
-        if (!fixed(key) && key != "Pos" && saved.find(key)) put(key, normal->find(key));
+    // Recorded: attributes outlive their removal, on 1.21.4 tags and effects do as well.
+    const auto lasting = [&](std::string_view key) {
+        return fixed(key) || key == "attributes" || (bundle.protocol == 769 && (key == "Tags" || key == "active_effects"));
+    };
+    for (const auto& key : op.removed) {
+        if (lasting(key) || !saved.find(key)) continue;
+        if (vector(key)) {
+            const auto zero = vector_field(key, nullptr, bundle.protocol);
+            put(key, &zero);
+        } else put(key, normal->find(key));
+    }
     if (changed.empty()) return live;
     const Loader loader{bundle, components, origin, live.position};
     loader.tidy(kind, known, saved);

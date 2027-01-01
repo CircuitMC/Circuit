@@ -32,7 +32,7 @@ CIRCUIT_TEST("an edit of an entity agrees in both engines and keeps its identity
     for (const auto* game : games) {
         const auto data = exchange::content(std::string_view(game) == "java-1.21.8");
         if (!data) continue;
-        Scene s(game);
+        Scene s(game, 4);
         s.options.load_entity = server::entity_loader(*data);
         s.options.data = data->game;
         auto state = s.step();
@@ -56,8 +56,13 @@ CIRCUIT_TEST("an edit of an entity agrees in both engines and keeps its identity
         // Into another chunk, and back with a value that is no place.
         state = s.step({edit(find(state, stand), "{Pos:[70.5d,66d,8.5d],Tags:[\"a\",\"b\"]}")});
         require(find(state, stand).position == Vec3{70.5, 66., 8.5} && find(state, stand).tags().values().size() == 2, "moved and tagged");
-        state = s.step({edit(find(state, stand), "{Pos:5}"), edit(find(state, stand), "{Motion:[0.25d,0d,0d]}")});
-        require(find(state, stand).position.y == 66., "nothing but a place moves it");
+        s.save(state);
+        // Recorded: what is no place is the middle of the world. 1.21.8 takes whole numbers as well.
+        state = s.step({edit(find(state, stand), "{Pos:5}")});
+        require(find(state, stand).position == Vec3{0, 0, 0}, "a value that is no place");
+        state = s.step({edit(find(state, stand), "{Pos:[50,66,8],Motion:[11d,0d,0d]}")});
+        require(find(state, stand).position == (std::string_view(game) == "java-1.21.8" ? Vec3{50, 66, 8} : Vec3{0, 0, 0}) &&
+                find(state, stand).velocity.x == 0, "whole numbers, and a speed above the limit");
         s.save(state);
         for (int i = 0; i < 5; ++i) state = s.step();
 
