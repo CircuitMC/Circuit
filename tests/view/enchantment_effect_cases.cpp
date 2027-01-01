@@ -49,6 +49,11 @@ struct Lab {
         }
         return out;
     }
+    // False as well for one who is gone. The health then tells so.
+    bool burns(const std::string& who) {
+        const auto time = read(who, "Fire");
+        return !time.empty() && time.front() > 0;
+    }
     std::size_t calls() {
         for (const auto& line : server.command("execute store result score #n lab run data get storage lab:log calls")) (void)line;
         return static_cast<std::size_t>(server.score("#n", "lab").value_or(0));
@@ -93,7 +98,7 @@ struct Lab {
         if (!timed) differ("own health", read("alice", "Health"), numbers(theirs.find("health")));
         differ("own effect", !read("alice", "active_effects[0].amplifier").empty(), theirs.find("effects")->kind() == Json::Kind::string);
         const auto fire = numbers(theirs.find("fire"));
-        differ("burning", read("alice", "Fire").at(0) > 0, fire.at(0) > 0);
+        differ("burning", burns("alice"), fire.at(0) > 0);
         differ("stands", count("if entity @e[type=armor_stand]") > 0, theirs.string("stands")->starts_with("Test passed"));
         const auto gold = numbers(theirs.find("gold"));
         differ("gold", count("run fill -8 -61 -8 8 -50 8 glass replace gold_block"), static_cast<int>(gold.empty() ? 0 : gold[0]));
@@ -110,7 +115,7 @@ struct Lab {
             differ("health", read(struck, "Health"), numbers(blow.find("health")));
             differ("motion", read(struck, "Motion"), numbers(blow.find("motion")));
             differ("effect", !read(struck, "active_effects[0].amplifier").empty(), blow.find("effects")->kind() == Json::Kind::string);
-            differ("fire", read(struck, "Fire").at(0) > 0, numbers(blow.find("fire")).at(0) > 0);
+            differ("fire", burns(struck), numbers(blow.find("fire")).at(0) > 0);
             static const std::regex form(R"rx("minecraft:damage": (\d+))rx");
             std::smatch damage;
             const auto sword = blow.string("sword") ? *blow.string("sword") : "";
