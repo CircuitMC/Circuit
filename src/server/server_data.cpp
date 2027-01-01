@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "enchantment_script.hpp"
 #include "biome_flowers.hpp"
 #include "server_data.hpp"
 #include <circuit/contracts/villager.hpp>
@@ -686,11 +687,13 @@ std::optional<gameplay::enchantments::ValueOperation> value_operation(const auth
 // read; another type or an unreadable requirement refuses the packs. Its
 // prevent_armor_change and prevent_equipment_drop effects (the curses) are
 // read as an object; another kind refuses the packs.
-// `without` names components to leave out.
+// `without` names components to leave out. With `notes`, for a pack's own
+// enchantments, other effects run as commands or are noted there.
 using Components = std::set<std::string, std::less<>>;
 std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(std::string_view name, const auth::Json& json,
                                                                                const data::DataPacks& packs,
-                                                                               const Components& without = {}) {
+                                                                               const Components& without = {},
+                                                                               std::vector<std::string>* notes = nullptr) {
     namespace en = gameplay::enchantments;
     namespace at = gameplay::attributes;
     en::Effects out;
@@ -864,11 +867,43 @@ std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(
             effect_read.affected = *affected;
             const auto read = entity_effect(*effect, effect_read.effects);
             if (!read) return unreadable();
-            if (!*read) continue; // not acted on yet, nor its requirement read (channeling's weather and sky)
+            if (!*read) {
+                // As commands, unless a part of it has no such form.
+                if (!notes) continue;
+                auto r = requirement(e, true, true);
+                if (!r) {
+                    notes->push_back(r.error() + "; its effect after an attack does nothing");
+                    continue;
+                }
+                std::vector<en::EntityEffect> direct;
+                const auto each = [&](auto& self, const auth::Json& part) -> void {
+                    const auto* parts = part.find("effects");
+                    if (named(part.find("type")) == "all_of" && parts) {
+                        for (const auto& one : parts->items()) self(self, one);
+                        return;
+                    }
+                    if (entity_effect(part, direct) == true) return;
+                    if (auto script = enchantment_script(part, nullptr, level_value)) out.attack_scripts.push_back({*enchanted, *affected, std::move(*script), *r});
+                    else notes->push_back(std::format("enchantment {}: {} after an attack does nothing", name, script.error()));
+                };
+                each(each, *effect);
+                if (!direct.empty()) out.post_attack.push_back({*enchanted, *affected, std::move(direct), std::move(*r)});
+                continue;
+            }
             auto r = requirement(e, true, true);
             if (!r) return std::unexpected(r.error());
             effect_read.requirement = std::move(*r);
             out.post_attack.push_back(std::move(effect_read));
+        }
+    }
+    if (const auto* list = effects && notes ? effects->find("minecraft:tick") : nullptr) {
+        if (list->kind() != auth::Json::Kind::array) return std::unexpected(std::format("enchantment {}: tick effects are not a list", name));
+        for (const auto& e : list->items()) {
+            const auto* effect = e.find("effect");
+            if (!effect) return std::unexpected(std::format("enchantment {}: a tick effect Circuit cannot read", name));
+            auto script = enchantment_script(*effect, e.find("requirements"), level_value);
+            if (script) out.tick.push_back(std::move(*script));
+            else notes->push_back(std::format("enchantment {}: {} in each tick does nothing", name, script.error()));
         }
     }
     if (const auto* list = effects ? effects->find("minecraft:item_damage") : nullptr) {
@@ -1079,7 +1114,13 @@ std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(
 // The enchantment of a pack keeps the components that Circuit can read.
 gameplay::enchantments::Effects pack_effects(std::string_view name, const auth::Json& json, data::DataPacks& packs) {
     Components without;
-    if (auto all = enchantment_effects(name, json, packs); all) return std::move(*all);
+    std::vector<std::string> notes;
+    const auto done = [&](gameplay::enchantments::Effects made) {
+        for (auto& note : notes) packs.note(std::move(note));
+        return made;
+    };
+    if (auto all = enchantment_effects(name, json, packs, {}, &notes); all) return done(std::move(*all));
+    notes.clear();
     const auto* effects = json.find("effects");
     if (effects && effects->kind() == auth::Json::Kind::object)
         for (const auto& [component, value] : effects->members()) {
@@ -1091,8 +1132,8 @@ gameplay::enchantments::Effects pack_effects(std::string_view name, const auth::
                 without.insert(component);
             }
         }
-    auto rest = enchantment_effects(name, json, packs, without);
-    if (rest) return std::move(*rest);
+    auto rest = enchantment_effects(name, json, packs, without, &notes);
+    if (rest) return done(std::move(*rest));
     packs.note(rest.error() + "; it has no effects");
     return {};
 }
@@ -1515,6 +1556,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                     ? std::expected<gameplay::enchantments::Effects, std::string>(pack_effects(name, *json, *packs))
                     : enchantment_effects(name, *json, *packs);
                 if (!effects) return std::unexpected(effects.error());
+                if (!effects->tick.empty() || !effects->attack_scripts.empty()) game->enchantment_commands = true;
                 if (!effects->empty()) game->enchantment_effects.emplace(*id, std::move(*effects));
             }
         }

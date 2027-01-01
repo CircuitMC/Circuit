@@ -529,6 +529,8 @@ private:
     }
     std::vector<contracts::RunCommand> running{};
     std::vector<contracts::RunCommand>* running_commands() noexcept override { return block_interpreter ? &running : nullptr; }
+    std::vector<EffectCommand> enchanting{};
+    std::vector<EffectCommand>* effect_commands() noexcept override { return block_interpreter ? &enchanting : nullptr; }
     gameplay::LevelRandom& level_random() override { return active().random; }
     std::uint32_t& random_tick_state() override { return active().random_tick; }
 

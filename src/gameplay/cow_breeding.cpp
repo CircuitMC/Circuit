@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "effect_commands.hpp"
 #include "criteria.hpp"
 #include "woodland.hpp"
 #include "bees.hpp"
@@ -1336,6 +1337,9 @@ void commit_group(RuleContext& ctx, const PlayerInventory& attacker, std::uint64
         if (!(v.event.flags & hit::hit)) continue;
         if (detail::guardians::aquatic(v.body.kind)) detail::guardians::retaliate(ctx, v.body, player);
         detail::armor_reply::on_melee(ctx, v.body, player, v.event.flags & hit::mob_smash);
+        if (const auto* inv = ctx.peek_player(player); inv && inv->avatar)
+            detail::effect_commands::after_attack(ctx, detail::effect_commands::Actor{*inv}, detail::effect_commands::Actor{v.body},
+                                                  v.event.flags & hit::mob_smash ? "minecraft:mace_smash" : "minecraft:player_attack");
     }
 }
 } // namespace

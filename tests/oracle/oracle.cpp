@@ -19,6 +19,7 @@
 #include "../../src/gameplay/passive_spawn.hpp"
 #include "../../src/gameplay/fish_population.hpp"
 #include "../../src/gameplay/monster_spawn.hpp"
+#include "../../src/gameplay/effect_commands.hpp"
 #include "../../src/gameplay/raid.hpp"
 #include "../../src/gameplay/storm.hpp"
 #include "oracle.hpp"
@@ -667,6 +668,7 @@ public:
         return bundle().rules->id == contracts::portal_rules ? &o_.schedule_ : nullptr;
     }
     std::vector<contracts::RunCommand>* running_commands() noexcept override { return o_.interpreter_ ? &o_.running_ : nullptr; }
+    std::vector<EffectCommand>* effect_commands() noexcept override { return o_.interpreter_ ? &o_.enchanting_ : nullptr; }
     gameplay::RandomSequence& random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) override {
         auto it = lv().sequences.find(id);
         if (it == lv().sequences.end())
@@ -1432,6 +1434,11 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
     // block-tick roots. Later block ticks continue their numbering. They see
     // the new game time but the day time before its step.
     std::uint64_t functions = 0;
+    if (!enchanting_.empty()) {
+        ctx_->use_level(DimensionId::overworld);
+        ctx_->begin_root(Phase::block_ticks, functions++);
+        ctx_->command_program().run_effects(enchanting_);
+    }
     for (const auto& command : std::exchange(running_, {})) {
         ctx_->use_level(DimensionId::overworld);
         ctx_->begin_root(Phase::block_ticks, functions++);
@@ -2095,6 +2102,11 @@ void Oracle::run_entities(DimensionId level) {
         if (e.returns == 0 && entity_ticking(lv.simulation(chunk)) && lv.resumed(chunk, time_) &&
             !lv.raised.contains(chunk)) ids.push_back(id);
     }
+    gameplay::detail::effect_commands::each_tick(*ctx_, ids);
+    if (!enchanting_.empty()) {
+        ctx_->begin_root(Phase::entities, UINT64_MAX);
+        ctx_->command_program().run_effects(enchanting_);
+    }
     std::uint64_t slot{};
     bool return_ready = false;
     if (bundle_.rules->id == contracts::portal_rules) {
@@ -2110,6 +2122,7 @@ void Oracle::run_entities(DimensionId level) {
                                                         gameplay::detail::travel::departs(*ctx_, id, false));
         if (!leaves) {
             gameplay::detail::run_entity_turn(*ctx_, id, turn);
+            if (!enchanting_.empty()) ctx_->command_program().run_effects(enchanting_);
             if (!gameplay::detail::travel::departs(*ctx_, id, true)) continue;
         }
         change_level(level, id, return_ready);
@@ -2128,6 +2141,7 @@ void Oracle::run_with_riders(DimensionId level, const std::vector<EntityId>& ids
         (gameplay::detail::transferring_item(*ctx_, it->second) || travel::departs(*ctx_, id, false)))
         return change_level(level, id, spawn_held);
     gameplay::detail::run_entity_turn(*ctx_, id, {static_cast<std::uint64_t>(slot), started_});
+    if (!enchanting_.empty()) ctx_->command_program().run_effects(enchanting_);
     if (travel::departs(*ctx_, id, true)) return change_level(level, id, spawn_held);
     const auto body = entities.find(id);
     if (body == entities.end()) return;

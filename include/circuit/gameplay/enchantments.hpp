@@ -191,7 +191,19 @@ struct WindBurst {
     float radius{}, minimum_fall{};
 };
 
+// What an enchantment does that Circuit carries out with commands: the
+// affected entity runs them at its place. `owner` is the identifier of the
+// entity with the item.
+using Script = std::function<std::vector<std::string>(std::int32_t level, std::string_view owner, const std::function<float()>& draw)>;
+struct AttackScript {
+    Party enchanted{}, affected{};
+    Script script;
+    std::optional<DamageRequirement> requirement;
+};
+
 struct Effects {
+    std::vector<Script> tick;
+    std::vector<AttackScript> attack_scripts;
     std::uint8_t slots{};
     std::vector<AttributeEffect> attributes;
     std::vector<ValueEffect> protection;
@@ -211,7 +223,7 @@ struct Effects {
     bool prevent_armor_change{};
     bool prevent_equipment_drop{};
     bool empty() const noexcept {
-        return attributes.empty() && protection.empty() && immunity.empty() && damage.empty() && knockback.empty()
+        return tick.empty() && attack_scripts.empty() && attributes.empty() && protection.empty() && immunity.empty() && damage.empty() && knockback.empty()
                && smash_per_block.empty() && armor_effectiveness.empty() && post_attack.empty()
                && item_damage.empty() && repair_with_xp.empty() && mob_experience.empty() && !prevent_armor_change && !prevent_equipment_drop && !ice_radius && !soul && !burst;
     }

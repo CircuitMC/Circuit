@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "effect_commands.hpp"
 #include "creaking.hpp"
 #include "guided.hpp"
 #include "stand.hpp"
@@ -190,6 +191,7 @@ struct Attack {
         };
         if (!ctx.data()) return;
         const auto side = [&](Party p) -> PlayerInventory& { return p == Party::attacker ? from : to; };
+        detail::effect_commands::after_attack(ctx, detail::effect_commands::Actor{from}, detail::effect_commands::Actor{to}, "minecraft:player_attack");
         const std::function<float()> draw = [&] { return ctx.random_float(); };
         for (const auto owner : {Party::victim, Party::attacker}) {
             auto& inv = side(owner);

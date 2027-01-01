@@ -205,6 +205,7 @@ struct GameData {
     // the attribute modifiers it gives there, the protection it adds and the
     // damage it keeps off.
     std::unordered_map<std::uint32_t, enchantments::Effects> enchantment_effects;
+    bool enchantment_commands{}; // whether one of them runs commands
     // Whether one of a stack's enchantments (not stored ones) has the
     // valueless effect `flag` (the curses), wherever the stack is.
     [[nodiscard]] bool enchanted_with(const contracts::ComponentPatch& components, bool enchantments::Effects::*flag) const {

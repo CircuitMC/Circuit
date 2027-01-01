@@ -40,6 +40,8 @@ struct BlockProgramState {
     void run_function(contracts::BlockPos spawn, const gameplay::FunctionSchedule::Entry&);
     // A player's command, line by line. Nothing happens without the player.
     void run_command(const contracts::RunCommand&);
+    // What enchantments asked for, with what follows from it.
+    void run_effects(std::vector<gameplay::RuleContext::EffectCommand>& waiting);
 private:
     [[nodiscard]] BlockSource::Result apply(const contracts::Command&);
 };

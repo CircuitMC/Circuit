@@ -610,6 +610,14 @@ public:
     // The players' commands that run line by line after this tick's inputs,
     // or null without an interpreter. Empty again when the tick ends.
     [[nodiscard]] virtual std::vector<contracts::RunCommand>* running_commands() noexcept { return nullptr; }
+    // The commands of enchantment effects that run after the current turn,
+    // or null without an interpreter. Empty again when the tick ends.
+    struct EffectCommand {
+        std::string text;
+        contracts::DimensionId dimension{};
+        contracts::BlockPos at{};
+    };
+    [[nodiscard]] virtual std::vector<EffectCommand>* effect_commands() noexcept { return nullptr; }
 
 protected:
     // A candidate in the current dimension, including temporarily
