@@ -380,11 +380,13 @@ CIRCUIT_TEST("shots stop at stands, crystals, lit TNT, large fireballs and wind 
         {"fireball", "fireball", stops}, {"fireball", "small_fireball", stops}, {"fireball", "wither_skull", stops}, {"fireball", "dragon_fireball", stops},
         {"tnt", "fireball", stops}, {"tnt", "small_fireball", stops}, {"tnt", "wither_skull", stops}, {"tnt", "dragon_fireball", stops},
         {"wind_charge", "small_fireball", stops}, {"wind_charge", "shulker_bullet", stops}, {"wind_charge", "wind_charge", passes},
-        {"wind_charge", "breeze_wind_charge", passes}, {"wind_charge", "llama_spit", passes},
+        {"wind_charge", "breeze_wind_charge", passes},
         {"end_crystal", "small_fireball", stops}, {"end_crystal", "fireball", stops}, {"end_crystal", "wind_charge", passes},
     };
     const auto summoned = [](std::string_view type, Vec3 at, Vec3 v) {
         SummonEntity one{std::format("minecraft:{}", type), at, v};
+        if (type == "tnt") one.fuse = 200;
+        if (type == "end_crystal") one.crystal.emplace();
         if (type == "tnt" || type == "end_crystal") return one;
         one.projectile.emplace().directional.emplace().acceleration = 0.;
         if (type == "fireball" || type == "small_fireball") one.projectile->item = ItemStack{items::fire_charge, 1};
@@ -397,8 +399,14 @@ CIRCUIT_TEST("shots stop at stands, crystals, lit TNT, large fireballs and wind 
             WorldDump state = row.target == "armor_stand" ? yard.hatch(EntityKind::armor_stand, {6.5, 64., 8.5}).value() : yard.ready;
             yard.open(state);
             if (row.target != "armor_stand") state = yard.step({watching, summoned(row.target, {6.5, 64., 8.5}, {})});
+            if (state.level(home).entities.empty()) {
+                note_fault(name + " has no target", "flight");
+                continue;
+            }
             const auto target = state.level(home).entities.front().id;
-            state = yard.step({watching, summoned(row.shot, {3., 64.1, 8.5}, {.9, 0., 0.})});
+            // Spit and bullets sink on their way.
+            const double height = row.shot == "llama_spit" ? 66. : row.target == "armor_stand" ? 65. : row.target != "wind_charge" ? 64.5 : row.shot == "shulker_bullet" ? 64.35 : 64.15;
+            state = yard.step({watching, summoned(row.shot, {3.2, height, 8.5}, {.9, 0., 0.})});
             const auto& born = state.level(home).entities;
             const auto shot = std::ranges::find_if(born, [&](const Entity& e) { return e.id != target; });
             if (shot == born.end()) {

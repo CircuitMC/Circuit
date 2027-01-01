@@ -154,9 +154,10 @@ CIRCUIT_TEST("riders change the level with what they ride, under new ids") {
         // Without a column there nobody leaves.
         herd.state = herd.f.saved_step({trip()});
         require(one(herd.state, EntityKind::pig).uuid == pig && one(herd.state, EntityKind::pig).aboard.read().seats.size() == 1, "the trip has to wait");
-        const auto floor = herd.f.admit({ticket(22, {}, 1), place({8, 69, 8}, blocks::stone())}, [](std::size_t) { return DimensionId::the_nether; });
+        const auto floor = herd.f.admit({ticket(23, {}, 0)}, [](std::size_t) { return DimensionId::the_nether; });
         herd.f.strict->advance(floor);
         herd.f.oracle->advance(floor);
+        herd.state = herd.f.saved_step();
         herd.state = herd.f.saved_step({trip()});
         const auto arrived = std::ranges::count_if(herd.state.level(DimensionId::the_nether).entities,
             [](const Entity& e) { return animal_species(e.kind).has_value(); });
