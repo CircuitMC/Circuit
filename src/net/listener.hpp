@@ -39,7 +39,7 @@ struct ListenerConfig {
     std::string version{"java-1.21.8"};
     std::string motd{"A Circuit server"};
     std::uint32_t max_players{20};
-    std::chrono::milliseconds timeout{30'000}; // absolute deadline from accept through configuration
+    std::chrono::milliseconds timeout{30'000}; // from accept to the end of the login; then the silence allowed in the configuration
     bool offline_login{}; // explicit opt-in, incompatible with online verification
     std::int32_t compression_threshold{256}; // negative disables compression
     VerifySession verify_session{}; // enables online login, otherwise status only unless offline_login
@@ -143,6 +143,9 @@ private:
     std::int32_t intention_, request_, ping_, pong_;
     std::int32_t response_id_;
     std::string before_online_, after_online_;
+    std::string game_version_, motd_;
+    std::uint32_t max_players_{};
+    [[nodiscard]] Bytes legacy_response(bool modern) const;
     std::shared_ptr<const std::atomic_uint32_t> online_players_;
     std::shared_ptr<const PlayerListingSource> player_listing_;
     std::shared_ptr<const PlayerListing> last_listing_;

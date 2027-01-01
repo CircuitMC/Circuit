@@ -7,6 +7,8 @@
 #include "suggestions.hpp"
 #include "entities.hpp"
 #include "operation_labels.hpp"
+#include "../server/sound_seed.hpp"
+#include "trail.hpp"
 #include "../server/function_reply.hpp"
 #include "limits.hpp"
 #include "recovery.hpp"
@@ -76,6 +78,7 @@ public:
         net::Frame local_command_tree{};
         // The server applies this setting again on startup, before player input.
         std::optional<std::uint8_t> difficulty{};
+        bool difficulty_locked{};
         bool hide_online_players{};
         bool query_enabled{};
         // Set explicitly when playing a first-generation recording.
@@ -146,6 +149,9 @@ public:
     enum class TickNotice { none, state, steps };
     // The owner updates this after a command or a counted step.
     void ticking(Ticking state, TickNotice notice, net::Outbox& out);
+    // How long the last tick took, in nanoseconds: in all, for the world, for
+    // what ran ahead of it, and waiting. Operators can ask for these samples.
+    void sample_tick(std::array<std::int64_t, 4> parts, net::Outbox& out);
 
     struct Player {
         net::ConnId id;
@@ -302,8 +308,17 @@ private:
                      const protocol::nbt::Tag* target = nullptr, const protocol::nbt::Tag* decorated = nullptr);
     bool chat(Player&, const server::Intent&, net::Outbox&);
     protocol::nbt::Tag display_name(const Player&, bool modern) const;
+    // The yellow line that tells everyone of an arrival or a departure.
+    protocol::Bytes presence(const Player&, std::string_view key) const;
     [[nodiscard]] net::Bytes difficulty_packet() const;
     void difficulty_command(const Player&, std::string_view input, net::Outbox&);
+    // An operator's choice in the game menu. False when it cannot be queued.
+    bool choose_difficulty(const Player&, std::uint8_t value, net::Outbox&);
+    // A packet outside ordinary play. Nothing when it is another kind, else
+    // the reason to close the connection, empty when there is none.
+    [[nodiscard]] std::optional<std::string> rare_packet(Player&, std::string_view name, protocol::Reader&, net::Outbox&,
+                                                         const runtime::Engine*);
+    [[nodiscard]] net::Bytes tag_answer(std::int32_t transaction, const protocol::nbt::Tag& record) const;
     void send_settings(const Player& player, bool live, net::Outbox& out) const;
     void send_ticking(net::ConnId id, net::Outbox& out) const;
     void directory_command(const Player&, std::string_view text, net::Outbox&) const;
@@ -454,7 +469,9 @@ private:
     void avatar_publish(Player&, const gameplay::PlayerInventory&, const runtime::Engine&, net::Outbox&,
                         const FrozenAvatarNotice* frozen = nullptr);
     void avatar_finish(Player&, net::Outbox&);
-    void avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, net::Outbox&);
+    void footstep(const Player&, const gameplay::PlayerAvatar&, const runtime::Engine&, net::Outbox&);
+    std::map<net::ConnId, Trail::Update> trail_updates();
+    void avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, const protocol::Bytes& bundle, net::Outbox&);
     void avatar_strike(std::span<const contracts::TraceRecord>&, net::Outbox&);
     void melee_contact(std::span<const contracts::TraceRecord>, const EntityView::Shooter&, net::Outbox&,
                        std::size_t& staged);
@@ -497,6 +514,8 @@ private:
     void avatar_hide(Player&, bool expired, net::Outbox&);
     void avatar_velocity(Player&, net::Outbox&);
     void send_position(Player& p, net::Outbox& out, std::optional<contracts::Vec3> seat = {});
+    // Tells the riders of each vehicle that a command moved where both are now.
+    void carry_riders(const runtime::Engine& engine, net::Outbox& out);
     [[nodiscard]] bool teleport_ready(const Player&) const;
     [[nodiscard]] bool teleport_group(std::span<const contracts::Command> admitted) const;
     void default_mode_command(const Player&, std::string_view input, net::Outbox&);
@@ -567,7 +586,7 @@ private:
         // Columns to send again, once a mismatch made this view unreliable.
         std::optional<std::set<contracts::ChunkKey>> stale{};
         std::uint64_t refreshed{};
-        bool portal_effect{}, transfer_slot{}, dismount{};
+        bool portal_effect{}, transfer_slot{}, dismount{}, sampling{};
         std::optional<protocol::Uuid> dragon_bar{};
         float dragon_progress{};
         std::optional<protocol::Uuid> raid_bar{};
@@ -592,6 +611,8 @@ private:
         std::int32_t teleport{1};
         bool sprinting{}, moving{}, correction{}, awaiting_resume{}, turn_after_load{}, committed_position{};
         std::optional<contracts::PlayerMove> motion{};
+        std::optional<Trail> trail{}; // what the viewers of this player know
+        float head{}; // the yaw of the tick before
         // Where the last request of `motion` sets off, and the reports held
         // back because the blocks of the last tick seem to refuse it. The
         // inbox bounds them. The receipt of that request releases or drops
@@ -1039,6 +1060,12 @@ private:
     std::optional<server::BlockPalette> palette_;
     Config config_;
     std::optional<std::uint8_t> difficulty_{config_.difficulty};
+    bool difficulty_locked_{config_.difficulty_locked};
+    struct Carried {
+        EntityView::Target vehicle;
+        bool turned{};
+    };
+    std::vector<Carried> carried_;
     contracts::CommandQueue& commands_;
     server::Wire wire_;
     net::Bytes server_data_{};
@@ -1411,7 +1438,19 @@ private:
     std::map<net::ConnId, CommandWound> named_wounds_{};
     [[nodiscard]] CommandWound wound_of(const runtime::Engine&, const contracts::TraceRecord&) const;
     void read_wounds(const runtime::Engine&);
-    std::uint64_t nonce_{}, sound_seed_{};
+    std::uint64_t nonce_{};
+    // A client picks the variant of a sound with this seed. Its generator
+    // gives neighboring seeds the same variant, so the count is scattered.
+    class SoundSeed {
+    public:
+        std::uint64_t operator++(int) noexcept { return server::scatter(count_++); }
+        void operator+=(std::uint64_t sounds) noexcept { count_ += sounds; }
+        [[nodiscard]] std::uint64_t count() const noexcept { return count_; }
+
+    private:
+        std::uint64_t count_{};
+    };
+    SoundSeed sound_seed_{};
     std::uint64_t animal_sound_state_{};
 };
 

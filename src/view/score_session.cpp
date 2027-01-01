@@ -339,6 +339,9 @@ void Sessions::publish_hud(const runtime::Engine& engine, net::Outbox& out, bool
                 }
             }
             placement_commit(update, out);
+            if (const auto* move = update.command.operation ? std::get_if<contracts::MoveActors>(&*update.command.operation) : nullptr;
+                move && move->to && !move->level && update.result.status == gameplay::PlacementStatus::placed)
+                for (const auto& target : move->targets) carried_.push_back({{target.level, target.id}, !move->looks.empty()});
             const auto* biomes = update.command.operation ? std::get_if<contracts::FillBiome>(&*update.command.operation) : nullptr;
             if (biomes && update.result.status == gameplay::PlacementStatus::placed) {
                 const auto level = static_cast<contracts::DimensionId>(update.result.operation->numbers.at(6));

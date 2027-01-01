@@ -108,6 +108,7 @@ struct Globals {
     std::optional<std::uint8_t> default_game_mode{};
     std::optional<contracts::SetWorldSpawn> world_spawn{};
     contracts::WorldBorder border{};
+    bool difficulty_locked{};
     bool operator==(const Globals&) const = default;
 };
 

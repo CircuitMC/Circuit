@@ -5,12 +5,14 @@
     recording_fixture.py <recordings>/official/<version>/<topic>/<name>.jsonl > tests/fixtures/probes/<topic>/<name>-<version>.jsonl
     recording_fixture.py --talk <recordings>/official/<version>/commands/talk_<name>.jsonl > tests/fixtures/commands/<name>-<version>.txt
     recording_fixture.py --said <recordings>/official/<version>/commands/<name>.jsonl > tests/fixtures/commands/<name>-<version>.txt
+    recording_fixture.py --gear <recordings>/official/<version>/creatures/gear_choice.jsonl > tests/fixtures/behavior/gear_choice-<version>.txt
     recording_fixture.py --packs topics/commands/talk_<name>.json <version> tests/fixtures/commands/<name>
 
 The first form keeps one JSON object per case, {"case": ..., "value": ...}, after a line that names the probe, its
 revision and the version. The second one is a conversation for tests/view/command_exchange.hpp;
 the third is the same for probes that use probekit/exchange.py, with what the first player saw;
-the fourth writes the data packs with which it begins, for every version.
+the fourth has, for what each creature holds or wears, the offers that it takes; the last
+writes the data packs with which a conversation begins, for every version.
 """
 import json
 import re
@@ -58,7 +60,49 @@ def said(value, player="alice"):
             yield from said(item, player)
 
 
+def is_item(stack, text):
+    """Whether a saved stack is the item of a command argument such as iron_sword[enchantments={unbreaking:1}]."""
+    name, _, extra = text.rstrip("]").partition("[")
+    if not stack or stack["id"] != f"minecraft:{name}":
+        return False
+    has = json.dumps(stack.get("components", {})).replace("minecraft:", "").replace('"levels": ', "")
+    marks = re.findall(r"[a-z_]+", has)
+    return sorted(set(marks)) == sorted(set(re.findall(r"[a-z_]+", extra))) and re.findall(r"\d+", has) == re.findall(r"\d+", extra)
+
+
+def gear(path):
+    header, cases = rows(path)
+    print(f"# {header['probe']}, Java {header['version']}, revision {header['revision']}, official server;")
+    print("# tools/probe/recording_fixture.py --gear writes this file.")
+    print("# case: who, and the slot of what it has. offers: items at its feet, one at a time.")
+    print("# has: what it had (- for nothing), then the offers that it took; @hand marks those that")
+    print("# went to the main hand although they belong elsewhere.")
+    for row in cases:
+        if "pairs" not in row["value"]:
+            continue
+        taken = {}
+        offers = list(dict.fromkeys(offer for _, offer, _ in row["value"]["pairs"]))
+        for held, offer, found in row["value"]["pairs"]:
+            body = next(each for each in found if each["kind"] != "item")
+            takes = taken.setdefault(held, [])
+            if not body.get("PersistenceRequired"):
+                continue
+            worn = body["equipment"] if "equipment" in body else dict(zip(
+                ("mainhand", "offhand", "feet", "legs", "chest", "head"), body.get("HandItems", []) + body.get("ArmorItems", [])))
+            at = {name for name, stack in worn.items() if is_item(stack, offer)}
+            # A hand that has the offer while its own place has not, or had the same before.
+            takes.append(offer + ("@hand" if "mainhand" in at and row["case"].split()[1] != "weapons" and "iron_sword" not in offer
+                                  and "bow" not in offer and (at == {"mainhand"} or held == offer) else ""))
+        print(f"case {row['case']}")
+        print("offers", *offers)
+        for held, takes in taken.items():
+            print("has", held or "-", *takes)
+
+
 def main():
+    if sys.argv[1] == "--gear":
+        gear(sys.argv[2])
+        return
     if sys.argv[1] == "--packs":
         packs(*sys.argv[2:])
         return

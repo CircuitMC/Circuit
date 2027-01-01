@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include "presence.hpp"
+#include "../../src/server/access.hpp"
 #include "../../src/view/command_help.hpp"
 #include <circuit/storage/checkpoint.hpp>
 #include <algorithm>
@@ -393,12 +395,12 @@ CIRCUIT_TEST("a camera in transit cannot attach or report to a reused connection
                                           "the original viewer cannot acquire a stale subject");
                 if (retired != 0) {
                     std::vector<Bytes> expected;
-                    const auto announce = [&](std::string_view text) {
-                        expected.push_back(h.wire.system_chat(
-                            protocol::nbt::colored_text(std::string(test.names[retired]).append(text), "yellow")));
+                    const auto announce = [&](bool joined) {
+                        expected.push_back(presence(h.wire, server::access::uuid(test.ids[retired]).value(),
+                                                    std::string(test.names[retired]), joined));
                     };
-                    if (i == 0) announce(" left the game");
-                    if (i == joins) announce(" joined the game");
+                    if (i == 0) announce(false);
+                    if (i == joins) announce(true);
                     require(test.take(0) == expected, "only the public departure and return, no stale success");
                 }
             }

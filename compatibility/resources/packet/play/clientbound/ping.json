@@ -1,0 +1,5 @@
+{
+  "impl": "implemented",
+  "evidence": "documented",
+  "note": "Never sent, as on official servers. It did not come in tools/probe/topics/seen/rare.py, which runs the commands that come near it, or seen/sessions.py. Only servers with added code ask; the answer of a client is read and ignored."
+}

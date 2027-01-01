@@ -527,6 +527,9 @@ private:
     gameplay::FunctionSchedule* function_schedule() noexcept override {
         return bundle().rules->id == contracts::portal_rules ? &header.schedule : nullptr;
     }
+    bool* difficulty_lock() noexcept override {
+        return bundle().rules->id == contracts::portal_rules ? &header.difficulty_locked : nullptr;
+    }
     std::vector<contracts::RunCommand> running{};
     std::vector<contracts::RunCommand>* running_commands() noexcept override { return block_interpreter ? &running : nullptr; }
     gameplay::LevelRandom& level_random() override { return active().random; }

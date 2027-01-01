@@ -1105,9 +1105,10 @@ CIRCUIT_TEST("a calf and a following experience orb retain separate identities a
         const auto meta = protocol::Writer().varint(later ? 0x5c : 0x5d).varint(3)
             .u8(9).u8(3).f32(10).u8(16).u8(8).u8(1).u8(255).take();
         const auto type = protocol::ContentTables::for_protocol(bundle.protocol)->entity_type("minecraft:experience_orb");
-        std::vector<Bytes> packets{delimiter, spawn, meta, delimiter, cow.movement(3, 0), meta,
+        std::vector<Bytes> packets{delimiter, spawn, meta, delimiter, cow.movement(3, 0), meta, delimiter,
             s.c.wire.experience_orb(4, {xp.uuid.high, xp.uuid.low}, type.value(), xp.position, 3)};
-        if (later) packets.push_back(s.c.wire.orb_metadata(4, 3));
+        packets.push_back(later ? s.c.wire.orb_metadata(4, 3) : s.c.wire.entity_motion(4, {}));
+        packets.push_back(delimiter);
         s.both(packets);
         require(s.view.resolve(a, 3) == EntityView::Target{world, first} &&
                 s.view.resolve(b, 4) == EntityView::Target{world, xp.id}, "no inherited parent number");

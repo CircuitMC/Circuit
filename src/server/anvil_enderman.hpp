@@ -20,6 +20,8 @@ inline constexpr std::array ground_kinds{
            e.fire_mob() || resident(e.kind) || ground(e.kind);
 }
 [[nodiscard]] std::optional<gameplay::EntityKind> kind(std::string_view id) noexcept;
+// The attributes that a creature with the size of this record always saves.
+[[nodiscard]] protocol::nbt::Tag natural_attributes(const protocol::nbt::Tag& record, gameplay::Entity body, int protocol);
 [[nodiscard]] std::optional<std::string_view> fault(
     const gameplay::Entity&, const contracts::VersionBundle&, contracts::DimensionId);
 [[nodiscard]] bool cold(const gameplay::Entity&);

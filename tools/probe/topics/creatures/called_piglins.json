@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "How long the help that a zombified piglin calls stays angry",
+  "families": ["V26"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "seed": 2718,
+  "samples": 1,
+  "world": {"load": [-48, -48, 63, 63], "properties": {"spawn-monsters": true}},
+  "rules": {"mob_spawning": true, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "mob_loot": false}
+}

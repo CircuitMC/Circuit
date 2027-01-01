@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
 #include "effect_options.hpp"
+#include "operation_feedback.hpp"
 #include "player_label.hpp"
 #include "program_effect.hpp"
 #include <circuit/runtime/block_program.hpp>
@@ -8,10 +9,13 @@
 #include "command_error.hpp"
 #include "command_feedback.hpp"
 #include "../server/command_target.hpp"
+#include "../server/particle_options.hpp"
+#include "../server/snbt.hpp"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <limits>
+#include <vector>
 
 namespace circuit::view {
 namespace {
@@ -33,20 +37,58 @@ bool decimal(std::string_view text, T& value) {
     return error == std::errc{} && end == text.data() + text.size() && std::isfinite(value);
 }
 
+// The particle with its options, and the offset behind it. The options may
+// contain spaces, so the words of the command do not show where they end.
+std::expected<std::size_t, CommandError> read_particle(CommandEffect& e, std::string_view text, std::size_t at, std::int32_t protocol,
+                                                       const protocol::ComponentContext& components) {
+    namespace options = server::particle_options;
+    const auto refuse = [](std::string key, std::optional<std::size_t> cursor, Tag with = {}) {
+        return std::unexpected(CommandError{translated(std::move(key), std::move(with)), cursor});
+    };
+    auto end = std::min(text.size(), text.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._:/-", at));
+    const auto name = text.substr(at, end - at);
+    const auto id = canonical(name);
+    if (!id && !name.empty()) return refuse("argument.id.invalid", at);
+    e.name = id.value_or("minecraft:");
+    const auto plain = server::effect_data::particle(protocol, e.name);
+    const auto known = options::type(protocol, e.name);
+    if (!plain && !known) return refuse("particle.notFound", end, strings({e.name}));
+    auto given = Tag::compound();
+    if (end < text.size() && text[end] == '{') {
+        auto value = server::snbt::read(text, end, protocol >= 770);
+        if (!value) return std::unexpected(command_failure(value.error(), protocol >= 770));
+        given = std::move(value->tag);
+        end = value->end;
+    }
+    if (known) {
+        auto bytes = options::encode(protocol, e.name, given, components);
+        if (!bytes) return refuse("particle.invalidOptions", {}, strings({bytes.error()}));
+        e.options = std::move(*bytes);
+    }
+    if (end < text.size() && text[end] != ' ') return refuse("command.expected.separator", end);
+    return end;
+}
 } // namespace
 
 bool known_particle(std::int32_t protocol, std::string_view name) {
-    static constexpr std::string_view parameterized[]{
-        "minecraft:block", "minecraft:block_crumble", "minecraft:block_marker", "minecraft:dust", "minecraft:dust_color_transition",
-        "minecraft:dust_pillar", "minecraft:entity_effect", "minecraft:falling_dust", "minecraft:item", "minecraft:sculk_charge",
-        "minecraft:shriek", "minecraft:trail", "minecraft:vibration"};
-    return server::effect_data::particle(protocol, name) || std::ranges::contains(parameterized, name) ||
-           (protocol == 772 && name == "minecraft:tinted_leaves");
+    return server::effect_data::particle(protocol, name) || server::particle_options::type(protocol, name);
 }
 
 std::optional<CommandError> parse_effect(CommandEffect& e, std::string_view text, Fields args, std::int32_t protocol,
-                                         float yaw, float pitch, std::optional<Vec3> local_origin) {
+                                         float yaw, float pitch, std::optional<Vec3> local_origin,
+                                         const protocol::ComponentContext& components) {
     using Kind = CommandEffect::Kind;
+    std::vector<std::string_view> joined;
+    if (args[0] == "particle" && args.size() > 1) {
+        e.kind = Kind::particle;
+        const auto at = static_cast<std::size_t>(args[1].data() - text.data());
+        const auto end = read_particle(e, text, at, protocol, components);
+        if (!end) return end.error();
+        joined = {args[0], text.substr(at, *end - at)};
+        for (const auto arg : args.subspan(2))
+            if (arg.data() >= text.data() + *end) joined.push_back(arg);
+        args = joined;
+    }
     e.kind = args[0] == "playsound" ? Kind::play : args[0] == "stopsound" ? Kind::stop : Kind::particle;
     const auto count = args.size();
     const auto at = [&](std::size_t index) -> std::size_t {
@@ -74,24 +116,18 @@ std::optional<CommandError> parse_effect(CommandEffect& e, std::string_view text
         return {};
     }
     const bool play = e.kind == CommandEffect::Kind::play;
-    auto name = args[1];
-    if (!play && name.ends_with("{}")) name.remove_suffix(2);
-    const auto id = canonical(name);
-    if (!id) {
-        const auto bad = name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._:/-");
-        if (bad != name.npos) return CommandError{translated("command.expected.separator"), at(1) + bad};
-        return CommandError{translated("argument.id.invalid"), at(1)};
-    }
-    e.name = *id;
     if (play) {
+        const auto name = args[1];
+        const auto id = canonical(name);
+        if (!id) {
+            const auto bad = name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789._:/-");
+            if (bad != name.npos) return CommandError{translated("command.expected.separator"), at(1) + bad};
+            return CommandError{translated("argument.id.invalid"), at(1)};
+        }
+        e.name = *id;
         if (!e.source) e.source = 0;
         e.target = count >= 4 ? args[3] : "@s";
     } else {
-        if (!server::effect_data::particle(protocol, e.name)) {
-            if (known_particle(protocol, e.name))
-                return CommandError{translated("particle.invalidOptions", strings({"This particle requires extra data."}))};
-            return CommandError{translated("particle.notFound", strings({e.name})), at(1) + name.size()};
-        }
         e.target = "@a";
     }
     const auto pos = play ? 4u : 2u;
@@ -101,6 +137,10 @@ std::optional<CommandError> parse_effect(CommandEffect& e, std::string_view text
         for (auto i = start + 1; i < std::min(count, start + 3); ++i)
             if (args[i].starts_with('^') != args[start].starts_with('^'))
                 return CommandError{translated("argument.pos.mixed"), at(i)};
+        // Each coordinate is read before the next one is missed.
+        for (auto i = start; i < std::min(count, start + 3); ++i)
+            if (args[i].empty() || std::string_view("0123456789-.~^").find(args[i].front()) == std::string_view::npos)
+                return CommandError{translated("parsing.double.expected"), at(i)};
         return CommandError{translated("argument.pos3d.incomplete"), at(start)};
     };
     const auto base = [&](std::size_t index) {
@@ -267,7 +307,7 @@ std::optional<Tag> stage_effect(const CommandEffect& effect, const server::Wire&
         if (message.audience.empty()) return Tag{};
         reached = static_cast<std::int32_t>(message.audience.size());
         message.packet = wire.simple_particle(effect.name, effect.position, effect.delta, effect.speed,
-                                               effect.count, effect.force);
+                                               effect.count, effect.force, effect.options);
         if (!effects.send(std::move(message))) return {};
         return feedback("commands.particle.success", strings({effect.name}));
     }
@@ -289,7 +329,7 @@ void Sessions::effect_command(Player& sender, std::string_view text, Fields args
     CommandEffect effect{};
     using Kind = CommandEffect::Kind;
     effect.position = sender.position;
-    if (const auto error = parse_effect(effect, text, args, bundle_.protocol, yaw, pitch)) return fail(*error);
+    if (const auto error = parse_effect(effect, text, args, bundle_.protocol, yaw, pitch, {}, wire_.component_context())) return fail(*error);
     const auto selected = this->audience(sender, effect.target);
     const auto target = [&](const contracts::PlayerKey& key) -> const Player& {
         return players_.at(online_.at({key.hi, key.lo}));
@@ -310,7 +350,7 @@ void Sessions::effect_command(Player& sender, std::string_view text, Fields args
     if (effect.kind == Kind::particle) {
         bool sent = false;
         const auto frame = out.share(wire_.simple_particle(effect.name, pos, effect.delta, effect.speed,
-                                                           effect.count, effect.force));
+                                                           effect.count, effect.force, effect.options));
         for (auto key : selected) {
             const auto& observer = target(key);
             if (sender.dimension != observer.dimension || !sees_particle(effect, observer.position)) continue;
@@ -325,7 +365,7 @@ void Sessions::effect_command(Player& sender, std::string_view text, Fields args
     // It does not consume simulation randomness or enter a world journal.
     std::size_t delivered = 0;
     const Player* last_listener{};
-    const auto seed = static_cast<std::int64_t>(sound_seed_);
+    const auto seed = static_cast<std::int64_t>(server::scatter(sound_seed_.count()));
     for (auto key : selected) {
         const auto& listener = target(key);
         const auto sound = heard(effect, listener.position);
@@ -335,7 +375,7 @@ void Sessions::effect_command(Player& sender, std::string_view text, Fields args
         ++delivered;
     }
     if (!delivered) return fail({translated("commands.playsound.failed")});
-    ++sound_seed_;
+    sound_seed_ += 1;
 
     out.send(sender.id, wire_.system_chat(play_reply(effect, bundle_.protocol, selected.size(), delivered,
                                                      display_name(*last_listener, bundle_.protocol == 772))));

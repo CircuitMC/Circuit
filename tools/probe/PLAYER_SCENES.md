@@ -54,6 +54,21 @@ encoded in the scripts.
 | `record_player_scene commands/shadow commands/traces` | Broken overrides and repairs, nested debug files, results and feedback | 3, 2 |
 | `record_player_scene commands/tests commands/create` | Test permission and completion on both. Instance actions and pack creation on 1.21.8 | 4, 3 |
 
+The next scenes speak the protocol directly (`probekit/bare.py`), which needs the packet report of the release, and keep what they receive as bytes. The dry run does not cover them.
+
+| Scenes | What to compare | Minutes |
+| --- | --- | --- |
+| `join/early join/limits` | Broken, misplaced and repeated packets from the first byte to the game, silence in the configuration, samples of the tick, targets that end the connection and the largest click action | 4, 7 |
+| `join/inputs` | The answer to some 180 unusual packets each from an operator and another player, and to damaged frames | 5 |
+| `seen/particles` | Every particle with options, as bytes, and the errors of missing or wrong options | 3 |
+| `seen/sessions seen/rare` | Every packet of an ordinary session of two players, and when the rarest packets come | 4, 3 |
+| `seen/locks` | The lock of the difficulty across restarts with the same and another difficulty in the properties | 2 |
+| `seen/standing` | What a player who joins and stands still is shown, and which movement ends it | 2 |
+| `seen/cadence` | In which ticks and by which packets a viewer learns that a player, a rider, a vehicle or one of 24 other kinds moved | 7 |
+| `seen/steps` | The footsteps and wounds of a player on each group of blocks, as another player hears them | 5 |
+| `seen/treads` | The footsteps of every creature, grown and young | 10 |
+| `seen/score` | What raises or clears the score of a player, and which entity data and experience packets show it | 3 |
+
 ## Reading the evidence
 
 * Every world uses seed zero. Each draw scene resets with seeds 5 through 28, once each.

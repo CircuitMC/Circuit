@@ -44,6 +44,7 @@ constexpr auto by_chunk = [](const LevelDump::Chunk& c) { return c.pos; };
 
 bool detail::world_changed(const gameplay::WorldDump& before, const gameplay::WorldDump& after) {
     return before.day_time != after.day_time || before.weather != after.weather || before.difficulty != after.difficulty
+        || before.difficulty_locked != after.difficulty_locked
         || before.spawn_monsters != after.spawn_monsters
         || before.traders != after.traders
         || before.schedule != after.schedule

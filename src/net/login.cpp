@@ -2,6 +2,7 @@
 #include "login.hpp"
 #include "../server/access.hpp"
 #include "../server/common_payload.hpp"
+#include "../server/refusal.hpp"
 #include "../server/server_data.hpp"
 #include "../server/dialog_pack.hpp"
 #include <circuit/auth.hpp>
@@ -41,12 +42,26 @@ std::string version_refusal(std::int32_t client_protocol, std::string_view relea
                        client_protocol < 754 ? "outdated_client" : "incompatible", release);
 }
 
+// The first packet of a login has to be the name. Each other one has its own
+// answer, and so has a name that cannot be used. The error is a kick reason.
 std::expected<std::string, std::string> claimed_name(const server::Wire& wire, const Bytes& hello) {
+    namespace refusal = server::refusal;
     auto view = protocol::open_packet(hello);
-    if (!view || view->id != wire.serverbound(State::login, "hello")) return std::unexpected("Unexpected login packet");
+    if (!view) return std::unexpected(refusal::generic(refusal::undecodable("hello")));
+    const auto packet = wire.ids().name(State::login, protocol::Bound::serverbound, view->id);
+    if (!packet) return std::unexpected(refusal::generic(refusal::unknown(view->id)));
+    if (*packet == "custom_query_answer" || *packet == "cookie_response")
+        return std::unexpected("translate:multiplayer.disconnect.unexpected_query_response");
+    constexpr std::string_view state = "java.lang.IllegalStateException: ";
+    if (*packet != "hello")
+        return std::unexpected(refusal::generic(std::string(state) + (*packet == "key" ? "Unexpected key packet" :
+                                                                      "Unexpected login acknowledgement packet")));
     auto name = view->fields.string(16);
-    if (!name || !view->fields.uuid() || view->fields.remaining()) return std::unexpected("Malformed login");
-    if (!auth::valid_player_name(*name)) return std::unexpected("Internal Exception: java.lang.IllegalStateException: Invalid characters in username");
+    if (!name || !view->fields.uuid()) return std::unexpected(refusal::generic(refusal::undecodable("hello")));
+    if (view->fields.remaining())
+        return std::unexpected(refusal::generic(refusal::oversized("login", "hello", view->fields.remaining())));
+    if (!auth::valid_player_name(*name))
+        return std::unexpected(refusal::generic(std::string(state) + "Invalid characters in username"));
     return std::move(*name);
 }
 
@@ -89,7 +104,6 @@ std::optional<bool> shares_packs(protocol::Reader& r, std::string_view release, 
         if (!ns || !pack || !version) return std::nullopt;
         if (*ns != "minecraft" || *pack != (i == 0 ? "core" : experiment) || *version != release) exact = false;
     }
-    if (r.remaining()) return std::nullopt;
     return exact;
 }
 
@@ -117,7 +131,7 @@ std::optional<PackReply> resource_reply(protocol::Reader& r) {
     // UUID. There is a single outstanding pack, never a cross-peer lookup.
     if (!r.uuid()) return std::nullopt;
     const auto status = r.varint();
-    if (!status || r.remaining()) return std::nullopt;
+    if (!status) return std::nullopt;
     switch (*status) {
     case 3: case 4: return PackReply::wait; // Accepted or downloaded.
     case 1: return PackReply::decline;
@@ -136,7 +150,7 @@ bool client_information(protocol::Reader& r, JoinRequest& join) {
     const auto filtering = r.boolean(), listings = r.boolean();
     const auto particles = r.varint();
     if (!locale || !distance || !chat || *chat < 0 || *chat > 2 || !colors || !parts || !hand || *hand < 0 || *hand > 1 ||
-        !filtering || !listings || !particles || *particles < 0 || *particles > 2 || r.remaining()) return false;
+        !filtering || !listings || !particles || *particles < 0 || *particles > 2) return false;
     join.locale = std::move(*locale);
     join.view_distance = static_cast<std::uint8_t>(std::max<int>(2, *distance));
     join.skin_parts = *parts;
@@ -174,6 +188,7 @@ pace::task<void> PacketStream::write(const Bytes& frames) {
 Login::Login(const contracts::VersionBundle& bundle, const ListenerConfig& config)
     : verify_(config.verify_session), wire_(bundle.protocol), release_(bundle.game_version),
       threshold_(config.compression_threshold), online_(config.online_players), capacity_(config.max_players),
+      question_interval_(std::max(config.timeout / 2, std::chrono::milliseconds(1))),
       accepts_transfers_(config.accepts_transfers), local_operators_(config.local_operators), access_(config.access) {
     if (config.resource_pack) validate_resource_pack_offer(*config.resource_pack);
     auto tables = config.data;
@@ -308,8 +323,7 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
     if (!hello) co_return std::nullopt;
     const auto name = claimed_name(wire_, *hello);
     if (!name) {
-        const auto disconnect = protocol::encode_frame(wire_.login_refused(std::format(
-            R"({{"translate":"disconnect.genericReason","with":["{}"]}})", name.error())));
+        const auto disconnect = protocol::encode_frame(wire_.login_disconnect(name.error()));
         co_await refuse(stream, disconnect);
         co_return std::nullopt;
     }
@@ -359,17 +373,31 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
     const auto acknowledged = protocol::open_packet(*ack);
     if (!acknowledged || acknowledged->id != wire_.serverbound(State::login, "login_acknowledged") ||
         acknowledged->fields.remaining()) {
-        const auto disconnect = protocol::encode_frame(wire_.login_disconnect("Unexpected login packet"), threshold_);
-        co_await refuse(stream, disconnect);
+        // The client already left the login behind and would not know the text.
         co_return std::nullopt;
     }
-    co_await stream.write(offer_);
+    co_return join;
+}
 
+pace::task<std::optional<JoinRequest>> Login::configure(PacketStream& stream, JoinRequest join) const {
+    using Clock = std::chrono::steady_clock;
+    // Each write has to end in the time that a silent client has.
+    const auto timely = [this](pace::task<void> work) {
+        return pace::with_deadline(pace::deadline::after(2 * question_interval_), std::move(work));
+    };
+    co_await timely(stream.write(offer_));
+
+    namespace refusal = server::refusal;
     enum class Await { selection, pack, finish };
     auto awaiting = Await::selection;
     const Bytes* pending = nullptr;
-    // Bound unrelated configuration traffic as well as synchronous completions.
-    for (unsigned count = 0; count < 64; ++count) {
+    std::string reason;
+    const auto fault = [&](std::string detail) { reason = refusal::generic(detail); };
+    auto asking = Clock::now() + question_interval_;
+    std::optional<std::int64_t> question;
+    // A client with many channels may announce each of them, which both
+    // official servers accept.
+    for (unsigned count = 0; reason.empty(); ++count) {
         if (count && count % 8 == 0) co_await stream.socket().context().yield();
         std::optional<Bytes> packet;
         if (pending) {
@@ -377,53 +405,96 @@ pace::task<std::optional<JoinRequest>> Login::run(PacketStream& stream, protocol
             // Buffered settings are legal. A peer cannot acknowledge an offer
             // or a finish that has not been sent yet.
             auto ready = stream.decoder.next();
-            if (!ready) break;
+            if (!ready) co_return std::nullopt;
             packet = std::move(*ready);
             if (!packet) {
-                co_await stream.write(*pending);
+                co_await timely(stream.write(*pending));
                 pending = nullptr;
             }
         }
-        if (!packet) packet = co_await stream.read();
-        if (!packet) co_return std::nullopt;
+        while (!packet) {
+            bool ended = false;
+            // The boundary can report the time after the read has returned,
+            // so the packet does not travel through its result.
+            const auto read = [&]() -> pace::task<void> {
+                packet = co_await stream.read();
+                ended = !packet;
+            };
+            try {
+                co_await pace::with_deadline(pace::deadline(asking), read);
+            } catch (const std::system_error& error) {
+                if (error.code() != std::errc::timed_out) co_return std::nullopt;
+            }
+            if (packet || (!ended && Clock::now() < asking)) continue;
+            if (ended || question) co_return std::nullopt;
+            asking += question_interval_;
+            question = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count();
+            co_await timely(stream.write(protocol::encode_frame(protocol::Writer().varint(
+                wire_.ids().id(State::configuration, protocol::Bound::clientbound, "keep_alive")).i64(*question).take(), threshold_)));
+        }
         auto message = protocol::open_packet(*packet);
-        if (!message) break;
+        if (!message) co_return std::nullopt;
         const auto id = message->id;
         auto& fields = message->fields;
-        if (id == wire_.serverbound(State::configuration, "select_known_packs")) {
+        const auto known = wire_.ids().name(State::configuration, protocol::Bound::serverbound, id);
+        const auto name = known.value_or("");
+        bool readable = true;
+        if (!known) {
+            fault(refusal::unknown(id));
+        } else if (name == "select_known_packs") {
             const auto shared = shares_packs(fields, release_, experiment_);
-            if (awaiting != Await::selection || !shared) break;
-            const auto& batch = *shared ? shared_core_ : with_data_;
-            pending = &batch.frames;
-            join.registry_layout = batch.layout;
-            awaiting = resource_finish_.empty() ? Await::finish : Await::pack;
-        } else if (!resource_finish_.empty() && id == wire_.serverbound(State::configuration, "resource_pack")) {
-            if (pending || awaiting != Await::pack) break;
-            const auto reply = resource_reply(fields);
-            if (!reply) break;
-            if (*reply == PackReply::wait) continue;
-            if (*reply == PackReply::decline && !resource_declined_.empty()) {
-                co_await refuse(stream, resource_declined_);
-                co_return std::nullopt;
+            if (!shared) readable = false;
+            else if (fields.remaining()) {
+                // Refused below like every other packet with more in it.
+            } else if (awaiting != Await::selection) co_return std::nullopt;
+            else {
+                const auto& batch = *shared ? shared_core_ : with_data_;
+                pending = &batch.frames;
+                join.registry_layout = batch.layout;
+                awaiting = resource_finish_.empty() ? Await::finish : Await::pack;
             }
-            pending = &resource_finish_;
-            awaiting = Await::finish;
-        } else if (id == wire_.serverbound(State::configuration, "client_information")) {
-            if (!client_information(fields, join)) break;
-        } else if (id == wire_.serverbound(State::configuration, "finish_configuration")) {
-            if (pending || awaiting != Await::finish || fields.remaining()) break;
-            co_return join;
-        } else {
-            const auto packet_name = wire_.ids().name(State::configuration, protocol::Bound::serverbound, id);
-            if (!packet_name) break;
-            if (*packet_name == "custom_payload" && !server::common::payload(fields)) break;
-            if (*packet_name == "custom_click_action" && !server::common::click(fields)) break;
+        } else if (name == "resource_pack") {
+            const auto reply = resource_reply(fields);
+            if (!reply) readable = false;
+            else if (fields.remaining() || pending || awaiting != Await::pack || *reply == PackReply::wait) {
+                // A reply to an offer that is not open changes nothing.
+            } else if (*reply == PackReply::decline && !resource_declined_.empty()) {
+                co_await timely(refuse(stream, resource_declined_));
+                co_return std::nullopt;
+            } else {
+                pending = &resource_finish_;
+                awaiting = Await::finish;
+            }
+        } else if (name == "client_information") {
+            readable = client_information(fields, join);
+        } else if (name == "finish_configuration") {
+            // Before the server has finished, the acknowledgement is ignored.
+            if (!fields.remaining() && !pending && awaiting == Await::finish) co_return join;
+        } else if (name == "custom_payload") {
+            readable = server::common::payload(fields).has_value();
+        } else if (name == "custom_click_action") {
+            readable = server::common::click(fields).has_value();
+        } else if (name == "cookie_response") {
+            readable = server::common::cookie(fields).has_value();
             // This listener has no outstanding cookie request.
-            if (*packet_name == "cookie_response") break;
+            if (readable) reason = "translate:multiplayer.disconnect.unexpected_query_response";
+        } else if (name == "keep_alive") {
+            const auto answer = fields.i64();
+            readable = answer.has_value();
+            if (readable && !fields.remaining()) {
+                if (question == *answer) question.reset();
+                else reason = "translate:disconnect.timeout";
+            }
+        } else if (name == "pong") {
+            readable = fields.i32().has_value();
         }
+        if (!readable) fault(refusal::undecodable(name));
+        else if (reason.empty() && fields.remaining()) fault(refusal::oversized("configuration", name, fields.remaining()));
     }
-    const auto error = protocol::encode_frame(wire_.config_disconnect("Invalid configuration"), threshold_);
-    co_await refuse(stream, error);
+    // After the offer to finish, the client reads packets of the next state.
+    if (!pending && awaiting == Await::finish) co_return std::nullopt;
+    const auto error = protocol::encode_frame(wire_.config_disconnect(reason), threshold_);
+    co_await timely(refuse(stream, error));
     co_return std::nullopt;
 }
 

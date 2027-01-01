@@ -103,14 +103,14 @@ Draw provider(const Json& node, int first, int last, int depth) {
     unsupported("integer feature provider");
 }
 
-Draw altitude(const Json& node, contracts::WorldShape shape, int depth) {
+Draw altitude(const Json& node, contracts::WorldShape shape, bool placement, int depth) {
     if (depth > 12) unsupported("height provider depth");
     if (!node.find("type")) return fixed(anchor(node, shape));
     const auto& id = text(node, "type");
     const auto count = node.members().size();
     if (id == "minecraft:constant" && count == 2) return fixed(anchor(field(node, "value"), shape));
     if (id == "minecraft:weighted_list")
-        return distribution(node, [=](const Json& entry) { return altitude(entry, shape, depth + 1); });
+        return distribution(node, [=](const Json& entry) { return altitude(entry, shape, placement, depth + 1); });
     const int low = anchor(field(node, "min_inclusive"), shape);
     const int high = anchor(field(node, "max_inclusive"), shape);
     if (high < low) unsupported("empty feature height interval");
@@ -129,9 +129,10 @@ Draw altitude(const Json& node, contracts::WorldShape shape, int depth) {
         const int bias = count == 4 ? integer(node, "inner", 1, 8192) : 1;
         if (high - low < bias) return fixed(low);
         const bool strong = id == "minecraft:very_biased_to_bottom";
-        return [low, high, bias, strong](Stream& stream) {
+        return [low, high, bias, strong, placement](Stream& stream) {
             int bound = stream.below(high - low - bias + 1);
-            if (strong) bound = stream.below(bound + 1);
+            // Recorded lava springs: the second draw keeps the inner part too.
+            if (strong) bound = stream.below(bound + (placement ? bias : 1));
             return low + stream.below(bound + bias);
         };
     }

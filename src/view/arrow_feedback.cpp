@@ -319,31 +319,13 @@ void Sessions::animal_arrow_feedback(const runtime::Engine& engine, std::span<co
     animal_pain(species, death, young, {x / 8., y / 8., z / 8.}, location.dimension, out, voice);
 }
 
-namespace {
-// One presentation stream per session collection. All listeners hear
-// the same pitch and seed without consuming simulation randomness.
-std::uint64_t sound_random(std::uint64_t& state) {
-    auto n = (state += 0x9e3779b97f4a7c15ULL);
-    n = (n ^ (n >> 30)) * 0xbf58476d1ce4e5b9ULL;
-    n = (n ^ (n >> 27)) * 0x94d049bb133111ebULL;
-    return n ^ (n >> 31);
-}
-
-float animal_pitch(std::uint64_t& state, bool young = false) {
-    const auto bits = sound_random(state);
-    const auto high = static_cast<float>(bits >> 40) * 0x1p-24F;
-    const auto low = static_cast<float>(bits & 0xffffffU) * 0x1p-24F;
-    return (young ? 1.5F : 1.F) + (high - low) * .2F;
-}
-} // namespace
-
 void Sessions::spawn_egg_call_sound(std::optional<AnimalSpecies> animal, bool young, Vec3 at, DimensionId level,
                                     net::Outbox& out, server::Wire::HostileVoice voice) {
     const auto audience = nearby(at, voice == server::Wire::HostileVoice::ghast ? 80 : 16, level);
     if (audience.empty()) return;
     const auto pitch = voice == server::Wire::HostileVoice::happy_ghast ||
-                       voice == server::Wire::HostileVoice::ghastling ? 1.f : animal_pitch(animal_sound_state_, young);
-    const auto seed = std::bit_cast<std::int64_t>(sound_random(animal_sound_state_));
+                       voice == server::Wire::HostileVoice::ghastling ? 1.f : server::voice_pitch(animal_sound_state_, young);
+    const auto seed = std::bit_cast<std::int64_t>(server::sound_random(animal_sound_state_));
     const auto fixed = [](double value) { return static_cast<std::int32_t>(value * 8); };
     out.send(audience, out.share(wire_.spawn_egg_sound(animal, fixed(at.x), fixed(at.y), fixed(at.z), pitch, seed, voice)));
 }
@@ -367,8 +349,8 @@ void Sessions::emit_fish_sound(FishSpecies species, server::Wire::FishSound cue,
     auto listeners = nearby(at, 16, level);
     if (except) std::erase(listeners, *except);
     if (listeners.empty()) return;
-    if (!pitch) pitch = animal_pitch(animal_sound_state_);
-    const auto seed = std::bit_cast<std::int64_t>(sound_random(animal_sound_state_));
+    if (!pitch) pitch = server::voice_pitch(animal_sound_state_);
+    const auto seed = std::bit_cast<std::int64_t>(server::sound_random(animal_sound_state_));
     out.send(listeners, out.share(wire_.fish_sound(species, cue, static_cast<int>(at.x * 8),
         static_cast<int>(at.y * 8), static_cast<int>(at.z * 8), pitch, seed)));
 }
@@ -378,10 +360,10 @@ void Sessions::slime_cue(server::Wire::SlimeSound cue, std::uint8_t size, bool m
     const auto volume = cue == server::Wire::SlimeSound::attack ? 1.f : .4f * size;
     auto audience = nearby(at, 16. * std::max(1.f, volume), level);
     if (audience.empty()) return;
-    if (!pitch) pitch = animal_pitch(animal_sound_state_);
+    if (!pitch) pitch = server::voice_pitch(animal_sound_state_);
     const auto fixed = [](double n) { return static_cast<std::int32_t>(8 * n); };
     out.send(audience, out.share(wire_.slime_sound(cue, size, magma, fixed(at.x), fixed(at.y), fixed(at.z),
-                                                  pitch, std::bit_cast<std::int64_t>(sound_random(animal_sound_state_)))));
+                                                  pitch, std::bit_cast<std::int64_t>(server::sound_random(animal_sound_state_)))));
 }
 
 void Sessions::slime_action(const TraceRecord& event, net::Outbox& out) {
@@ -410,8 +392,8 @@ void Sessions::animal_pain(AnimalSpecies species, bool death, bool young, Vec3 a
     const auto y = static_cast<std::int32_t>(at.y * 8);
     const auto z = static_cast<std::int32_t>(at.z * 8);
     const auto pitch = voice == server::Wire::HostileVoice::happy_ghast ||
-                       voice == server::Wire::HostileVoice::ghastling ? 1.f : animal_pitch(animal_sound_state_, young);
-    const auto seed = std::bit_cast<std::int64_t>(sound_random(animal_sound_state_));
+                       voice == server::Wire::HostileVoice::ghastling ? 1.f : server::voice_pitch(animal_sound_state_, young);
+    const auto seed = std::bit_cast<std::int64_t>(server::sound_random(animal_sound_state_));
     const auto sound = species == AnimalSpecies{} ? wire_.hostile_hurt_sound(voice, death, x, y, z, pitch, seed)
                                                   : wire_.animal_hurt_sound(species, death, x, y, z, pitch, seed);
     out.send(audience, out.share(sound));
@@ -554,7 +536,8 @@ void Sessions::direct_hit(const runtime::Engine& engine, std::span<const TraceRe
         auto listeners = nearby(victim.position, 16, level_id);
         if (!self) std::erase(listeners, victim.id);
         if (listeners.empty()) return;
-        const auto pitch = melee || ball || splash || fireworks || trident || blast ? animal_pitch(animal_sound_state_) : 1.f;
+        const bool voice = kind == Sound::hurt || kind == Sound::death;
+        const auto pitch = voice || melee || ball || splash || fireworks || trident || blast ? server::voice_pitch(animal_sound_state_) : 1.f;
         const float volume = kind == Sound::shield_break ? .8f : 1.f;
         out.send(listeners, out.share(wire_.player_sound(kind, victim.position, volume, pitch, static_cast<std::int64_t>(sound_seed_++))));
     };

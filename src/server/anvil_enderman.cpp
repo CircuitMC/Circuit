@@ -537,4 +537,14 @@ std::optional<Entity> read(const Tag& source, EntityKind species, entity::Uuid u
     if (!living_nbt::matches(source, std::move(expected), *body, bundle)) return {};
     return body;
 }
+
+Tag natural_attributes(const Tag& record, Entity body, int protocol) {
+    if (body.slime_family()) {
+        const auto* size = record.find("Size");
+        if (!size || size->type() != TagType::int_ || size->integer() < 0 || size->integer() > 126) return Tag::list(TagType::end);
+        body.mob().slime.size = static_cast<std::uint8_t>(size->integer() + 1);
+        return slime_attributes(body, protocol);
+    }
+    return body.kind == EntityKind::enderman ? living_nbt::attributes({}, .3f, 64., protocol) : Tag::list(TagType::end);
+}
 } // namespace circuit::server::anvil::hostile_living

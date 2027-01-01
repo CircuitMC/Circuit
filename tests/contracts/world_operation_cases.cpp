@@ -27,7 +27,7 @@ std::vector<WorldOperation> samples() {
             FillBlocks{{1, 2, 3}, {4, 5, 6}, 9, FillBlocks::Mode::hollow, false, false, true, *StateFilter::of(states)},
             RunCommand{"function d:me", {7, 8}},
             SummonData{"minecraft:pig", {1.5, 60, -2.5}, std::string("\x0a\0", 2)},
-            SetActorItem{{pig(4), pig(5)}, 98, {5, 3, 1}},
+            SetActorItem{{pig(4), pig(5)}, 98, {5, 3, 1}}, DifficultyLock{true},
             EditEntity{pig(4), std::string("\x0a\x01\x00\x06Silent\x01\x00", 12), {"CustomName", "Tags"}, 2},
             // A second form of the eleventh.
             MoveActors{Vec3{1.5, 60, -2.5}, {pig(4)}, {}, DimensionId::the_nether}};
@@ -47,7 +47,7 @@ CIRCUIT_TEST("world operations keep their published ids and read back exactly") 
     for (std::size_t i = 0; i < all.size(); ++i) {
         std::vector<std::byte> bytes;
         write_operation(bytes, all[i]);
-        const auto id = i < 15 ? i + 1 : std::size_t{i == 15 ? 19u : 11u};
+        const auto id = i < 15 ? i + 1 : i < 17 ? i + 3 : std::size_t{11};
         require(bytes.front() == static_cast<std::byte>(id) && operation_id(all[i]) == static_cast<WorldOperationId>(id),
                 "operation ids are fixed");
         std::size_t used{};

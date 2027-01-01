@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "The lock of the difficulty across restarts and other settings of the host",
+  "families": ["V32"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [0, 0, 15, 15], "operators": {"alice": 4}, "properties": {"view-distance": 2, "simulation-distance": 2, "spawn-monsters": false, "difficulty": "normal"}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "watchers.hpp"
+#include "trail.hpp"
 #include <circuit/gameplay/animal_motion.hpp>
 #include <circuit/gameplay/damage.hpp>
 #include <circuit/gameplay/trident.hpp>
@@ -295,6 +296,8 @@ private:
         std::map<contracts::EntityId, Mount> mounts{};
         std::map<Target, WitherBar> withers{};
         std::map<contracts::EntityId, Link> links{};
+        // What the client was last told of creatures with attributes of their own.
+        std::map<contracts::EntityId, std::vector<contracts::SavedAttribute>> attributes{};
         std::map<contracts::BlockPos, std::int32_t> knots{};
         std::set<contracts::EntityId> quad{};
         // Entities left out after a fault, with the publication to try again.
@@ -318,6 +321,7 @@ private:
     void leashes(Observer&, net::Outbox&, const Shooter&, const Lookup&);
     std::int32_t number_for(Observer& observer, Target target, unsigned parts = 0);
     [[nodiscard]] static std::int32_t projectile_owner(const Observer&, entity::Uuid, contracts::PlayerKey, const Shooter&);
+    void own_attributes(Observer&, std::int32_t number, const gameplay::Entity&, net::Outbox&, bool appeared);
     void undead_gear(net::ConnId, int number, Walk&, const gameplay::Entity&, net::Outbox&, bool initial);
     void equipped_gear(net::ConnId, int number, Walk&, const gameplay::Entity&, net::Outbox&,
                        const server::Wire::EquippedData&);
@@ -378,6 +382,22 @@ private:
     void move_throw(net::ConnId, Candidate&, const ThrownItemView&, net::Outbox&);
     void move_throws(net::Outbox&);
     void forget_projectile(Target target);
+    // Loose items, orbs, lit TNT and displays. All their viewers share one
+    // trail, so a packet is encoded once for a crowd.
+    struct Track {
+        Trail trail;
+        Trail::Pose pose;
+        entity::Uuid identity;
+        contracts::Vec3 told{}; // the last velocity the viewers got
+        std::uint64_t start;
+        unsigned interval;
+        bool stirred{}; // waits in stirred_ for its turn
+    };
+    std::map<Target, Track> tracks_;
+    std::vector<Target> stirred_;
+    // Takes note of the present place. None for kinds with an own display.
+    Track* follow(Target, const gameplay::Entity&);
+    void tell_tracks(net::Outbox&);
     static constexpr std::size_t arrow_interval = 20;
     std::map<Target, std::uint64_t> arrow_starts_;
     std::array<std::set<Target>, arrow_interval> arrow_updates_;

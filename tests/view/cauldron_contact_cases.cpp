@@ -62,7 +62,7 @@ CIRCUIT_TEST("cauldron contact sends player damage, pain to witnesses, heat and 
         require(self.size() == 3 && peer.size() == 4 && self.front() == h.wire.damage_event(owner, 24) &&
                 self.back() == h.wire.entity_motion(owner, {0, -.0784, 0}), "one lava wound and one impulse");
         require(peer[0] == self[0] && peer[2] == self[1] && peer[3] == self[2], "same heat and motion for both players");
-        h.sound(peer[1], h.old ? 1139 : 1179, 7, 1, 1, 1);
+        h.sound(peer[1], h.old ? 1139 : 1179, 7, 1, .8f, 1.2f);
         h.sound(self[1], h.old ? 599 : 612, 7, .4f, 2, 2.4f);
 
         h.tick({place(cell, h.pot("powder_snow_cauldron", 3))});

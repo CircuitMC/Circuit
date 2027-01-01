@@ -10,6 +10,9 @@
 #   far x: it got beyond x. low y: it came below y. reach x y: within 2.2 of that point.
 #   route z x: "ring" when it went around beyond z and got beyond x, "direct" when it only got there.
 #   A trailing "open:<version>" marks an answer that still differs here; the case fails once it agrees.
+# The open rings of cows, pigs, rabbits and striders on 1.21.4 were recorded again turn by turn
+#   (creatures/strolling, eight copies of each): every copy went directly to its mate and came into the side lane
+#   only later, on a stroll. Those answers say "direct". The pig beside the wither rose does go around.
 body husk husk {PersistenceRequired:1b,CanPickUpLoot:0b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 body drowned drowned {PersistenceRequired:1b,CanPickUpLoot:0b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
 body vindicator vindicator {PersistenceRequired:1b} villager {Invulnerable:1b,NoAI:1b,PersistenceRequired:1b}
@@ -3568,7 +3571,7 @@ try cost/campfire_lit/0/7 cow 1500 route 3.1 5 no no
 try cost/campfire_lit/5/7 cow 1500 route 3.1 5 ring ring
 try cost/campfire_out/0/7 cow 1500 route 3.1 5 direct direct
 try cost/candle/0/7 cow 1500 route 3.1 5 direct direct
-try cost/candle/1/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/candle/1/7 cow 1500 route 3.1 5 direct direct
 try cost/carpet/0/7 cow 1500 route 3.1 5 direct direct
 try cost/cauldron/0/7 cow 1500 route 3.1 5 direct direct
 try cost/chain/0/7 cow 1500 route 3.1 5 direct direct
@@ -3597,17 +3600,17 @@ try cost/floor_air_pit1/0/7 cow 1500 route 3.1 5 direct direct
 try cost/floor_dirt_path/0/7 cow 1500 route 3.1 5 direct direct
 try cost/floor_farmland/0/7 cow 1500 route 3.1 5 direct direct
 try cost/floor_hay_block/0/7 cow 1500 route 3.1 5 direct direct
-try cost/floor_hay_block/1/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/floor_hay_block/1/7 cow 1500 route 3.1 5 direct direct
 try cost/floor_honey_block/0/7 cow 1500 route 3.1 5 direct direct
 try cost/floor_honey_block/12/7 cow 1500 route 3.1 5 direct direct
-try cost/floor_honey_block/9/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/floor_honey_block/9/7 cow 1500 route 3.1 5 direct direct
 try cost/floor_ice/0/7 cow 1500 route 3.1 5 direct direct
 try cost/floor_lava/0/7 cow 1500 route 3.1 5 no no
 try cost/floor_lava/5/7 cow 1500 route 3.1 5 ring ring
 try cost/floor_magma_block/0/7 cow 1500 route 3.1 5 no no
 try cost/floor_magma_block/5/7 cow 1500 route 3.1 5 ring ring
 try cost/floor_mud/0/7 cow 1500 route 3.1 5 direct direct
-try cost/floor_mud/1/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/floor_mud/1/7 cow 1500 route 3.1 5 direct direct
 try cost/floor_netherrack/0/7 cow 1500 route 3.1 5 direct direct
 try cost/floor_powder_snow/0/7 cow 1500 route 3.1 5 direct direct
 try cost/floor_slime_block/0/7 cow 1500 route 3.1 5 direct direct
@@ -3624,11 +3627,11 @@ try cost/hopper/0/7 cow 1500 route 3.1 5 direct direct
 try cost/iron_trapdoor_bottom/0/7 cow 1500 route 3.1 5 direct direct
 try cost/ladder/0/7 cow 1500 route 3.1 5 no no
 try cost/lantern/0/7 cow 1500 route 3.1 5 direct direct
-try cost/lantern/1/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/lantern/1/7 cow 1500 route 3.1 5 direct direct
 try cost/lava_cauldron/0/7 cow 1500 route 3.1 5 no no
 try cost/lava_cauldron/5/7 cow 1500 route 3.1 5 ring ring
 try cost/leaves/0/7 cow 1500 route 3.1 5 direct direct
-try cost/leaves/1/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/leaves/1/7 cow 1500 route 3.1 5 direct direct
 try cost/leaves/12/7 cow 1500 route 3.1 5 direct direct
 try cost/lever/0/7 cow 1500 route 3.1 5 direct direct
 try cost/moss_carpet/0/7 cow 1500 route 3.1 5 direct direct
@@ -3645,16 +3648,16 @@ try cost/sculk_sensor/0/7 cow 1500 route 3.1 5 direct direct
 try cost/sea_pickle/0/7 cow 1500 route 3.1 5 direct direct
 try cost/side_berry/0/7 cow 1500 route 3.1 5 direct direct
 try cost/side_campfire/0/7 cow 1500 route 3.1 5 direct direct
-try cost/side_campfire/12/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/side_campfire/12/7 cow 1500 route 3.1 5 direct direct
 try cost/side_door/0/7 cow 1500 route 3.1 5 direct direct
-try cost/side_door/1/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/side_door/1/7 cow 1500 route 3.1 5 direct direct
 try cost/side_fire/0/7 cow 1500 route 3.1 5 direct direct
 try cost/side_floor_lava/0/7 cow 1500 route 3.1 5 direct direct
 try cost/side_floor_magma_block/0/7 cow 1500 route 3.1 5 direct direct
 try cost/side_floor_powder_snow/0/7 cow 1500 route 3.1 5 direct direct
 try cost/side_floor_water/0/7 cow 1500 route 3.1 5 direct direct
 try cost/side_magma/0/7 cow 1500 route 3.1 5 direct direct
-try cost/side_magma/12/7 cow 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/side_magma/12/7 cow 1500 route 3.1 5 direct direct
 try cost/side_powder/0/7 cow 1500 route 3.1 5 direct direct
 try cost/side_rose/0/7 cow 1500 route 3.1 5 direct direct
 try cost/slab/0/7 cow 1500 route 3.1 5 direct direct
@@ -4052,7 +4055,7 @@ try cost/door_wood_closed/5/7 pig 1500 route 3.1 5 ring ring
 try cost/door_wood_open/0/7 pig 1500 route 3.1 5 no no
 try cost/dripstone/0/7 pig 1500 route 3.1 5 no no
 try cost/enchanting_table/0/7 pig 1500 route 3.1 5 direct direct
-try cost/enchanting_table/3/7 pig 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/enchanting_table/3/7 pig 1500 route 3.1 5 direct direct
 try cost/end_rod/0/7 pig 1500 route 3.1 5 direct direct
 try cost/fence/0/7 pig 1500 route 3.1 5 no no
 try cost/fence/5/7 pig 1500 route 3.1 5 ring ring
@@ -4094,7 +4097,7 @@ try cost/mud_floor2/0/7 pig 1500 route 3.1 5 direct direct
 try cost/plain/0/7 pig 1500 route 3.1 5 direct direct
 try cost/plate/0/7 pig 1500 route 3.1 5 direct direct
 try cost/pot/0/7 pig 1500 route 3.1 5 direct direct
-try cost/pot/1/7 pig 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/pot/1/7 pig 1500 route 3.1 5 direct direct
 try cost/powder_snow_feet/0/7 pig 1500 route 3.1 5 no no
 try cost/powder_snow_feet/5/7 pig 1500 route 3.1 5 ring ring
 try cost/rail/0/7 pig 1500 route 3.1 5 no no
@@ -4108,7 +4111,7 @@ try cost/side_door/0/7 pig 1500 route 3.1 5 direct direct
 try cost/side_fire/0/7 pig 1500 route 3.1 5 direct direct
 try cost/side_floor_lava/0/7 pig 1500 route 3.1 5 direct direct
 try cost/side_floor_magma_block/0/7 pig 1500 route 3.1 5 direct direct
-try cost/side_floor_magma_block/7/7 pig 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/side_floor_magma_block/7/7 pig 1500 route 3.1 5 direct direct
 try cost/side_floor_powder_snow/0/7 pig 1500 route 3.1 5 direct direct
 try cost/side_floor_water/0/7 pig 1500 route 3.1 5 direct direct
 try cost/side_magma/0/7 pig 1500 route 3.1 5 direct direct
@@ -4222,7 +4225,7 @@ try cost/lava_cauldron/0/7 rabbit 1500 route 3.1 5 no no
 try cost/lava_cauldron/5/7 rabbit 1500 route 3.1 5 ring ring
 try cost/leaves/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/lever/0/7 rabbit 1500 route 3.1 5 direct direct
-try cost/lever/1/7 rabbit 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/lever/1/7 rabbit 1500 route 3.1 5 direct direct
 try cost/moss_carpet/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/mud_floor2/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/plain/0/7 rabbit 1500 route 3.1 5 direct direct
@@ -4238,12 +4241,12 @@ try cost/sea_pickle/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_berry/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_campfire/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_campfire/12/7 rabbit 1500 route 3.1 5 direct direct
-try cost/side_campfire/9/7 rabbit 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/side_campfire/9/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_door/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_fire/0/7 rabbit 1500 route 3.1 5 direct direct
-try cost/side_fire/12/7 rabbit 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/side_fire/12/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_floor_lava/0/7 rabbit 1500 route 3.1 5 direct direct
-try cost/side_floor_lava/12/7 rabbit 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/side_floor_lava/12/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_floor_magma_block/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_floor_powder_snow/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_floor_water/0/7 rabbit 1500 route 3.1 5 direct direct
@@ -4252,7 +4255,7 @@ try cost/side_powder/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/side_rose/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/slab/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/slab_top/0/7 rabbit 1500 route 3.1 5 direct direct
-try cost/slab_top/1/7 rabbit 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/slab_top/1/7 rabbit 1500 route 3.1 5 direct direct
 try cost/slab_water/0/7 rabbit 1500 route 3.1 5 no no
 try cost/snow1/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/snow2/0/7 rabbit 1500 route 3.1 5 direct direct
@@ -4261,7 +4264,7 @@ try cost/snow7/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/soul_fire/0/7 rabbit 1500 route 3.1 5 no no
 try cost/soul_fire/5/7 rabbit 1500 route 3.1 5 ring ring
 try cost/stairs/0/7 rabbit 1500 route 3.1 5 direct direct
-try cost/stairs/1/7 rabbit 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/stairs/1/7 rabbit 1500 route 3.1 5 direct direct
 try cost/stairs_back/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/torch/0/7 rabbit 1500 route 3.1 5 direct direct
 try cost/trapdoor_bottom/0/7 rabbit 1500 route 3.1 5 direct direct
@@ -4275,7 +4278,7 @@ try cost/two_berry/5/7 rabbit 1500 route 3.1 5 ring ring
 try cost/two_fire/0/7 rabbit 1500 route 3.1 5 no no
 try cost/two_fire/5/7 rabbit 1500 route 3.1 5 ring ring
 try cost/two_honey/0/7 rabbit 1500 route 3.1 5 direct direct
-try cost/two_honey/12/7 rabbit 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/two_honey/12/7 rabbit 1500 route 3.1 5 ring direct open:1.21.4
 try cost/two_lava/0/7 rabbit 1500 route 3.1 5 no no
 try cost/two_lava/5/7 rabbit 1500 route 3.1 5 ring ring
 try cost/two_magma/0/7 rabbit 1500 route 3.1 5 no no
@@ -4296,7 +4299,7 @@ try cost/berry0/5/7 strider 1500 route 3.1 5 ring ring
 try cost/berry3/0/7 strider 1500 route 3.1 5 no no
 try cost/berry3/5/7 strider 1500 route 3.1 5 ring ring
 try cost/brewing_stand/0/7 strider 1500 route 3.1 5 direct direct
-try cost/brewing_stand/1/7 strider 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/brewing_stand/1/7 strider 1500 route 3.1 5 direct direct
 try cost/cactus/0/7 strider 1500 route 3.1 5 no no
 try cost/cactus/5/7 strider 1500 route 3.1 5 ring ring
 try cost/cake/0/7 strider 1500 route 3.1 5 direct direct
@@ -4306,7 +4309,7 @@ try cost/candle/0/7 strider 1500 route 3.1 5 direct direct
 try cost/carpet/0/7 strider 1500 route 3.1 5 direct direct
 try cost/cauldron/0/7 strider 1500 route 3.1 5 direct direct
 try cost/chain/0/7 strider 1500 route 3.1 5 direct direct
-try cost/chain/1/7 strider 1500 route 3.1 5 ring ring open:1.21.4 open:1.21.8
+try cost/chain/1/7 strider 1500 route 3.1 5 direct direct
 try cost/chest/0/7 strider 1500 route 3.1 5 direct direct
 try cost/cobweb/0/7 strider 1500 route 3.1 5 direct direct
 try cost/cocoa_age2/0/7 strider 1500 route 3.1 5 no no

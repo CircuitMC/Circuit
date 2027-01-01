@@ -290,9 +290,14 @@ CIRCUIT_TEST("message fallback follows the recipient registry and a rejected exp
         }
         m.h.command("msg @a first @a and @a[bad=field]");
         m.h.command("me invalid @a[");
-        m.h.command("say illegal\ntext");
         m.pump();
         require(m.poll(0).size() == 4 && m.poll(1).empty() && m.poll(2).empty(), "validation precedes delivery");
+        // A character that no client sends ends the connection (join/inputs).
+        m.h.command("say illegal\ntext");
+        m.sessions.process(m.h.network, m.h.out, *m.h.engine);
+        m.h.out.flush();
+        require(m.h.network.delivered(m.peers[0]).kicked == "translate:multiplayer.disconnect.illegal_characters" && !m.sessions.find(m.peers[0]),
+                "an illegal character closes the connection");
     }
 }
 

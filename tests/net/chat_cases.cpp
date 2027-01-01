@@ -13,7 +13,8 @@ namespace input = server::intent;
 auto decode(const server::Wire& wire, std::span<const std::byte> bytes) {
     auto packet = protocol::open_packet(bytes).value();
     auto result = wire.parse_play(packet.id, packet.fields);
-    if (result) require(!packet.fields.remaining(), "chat input fully consumed");
+    // The session refuses what is left over and names its size.
+    if (result && packet.fields.remaining()) result = std::unexpected(protocol::CodecError::malformed);
     return result;
 }
 

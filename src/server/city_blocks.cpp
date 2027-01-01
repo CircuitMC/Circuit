@@ -18,6 +18,7 @@ using gameplay::EntityKind;
 using structure_json::bad;
 
 struct Palette {
+    static constexpr std::string_view part = "end city";
     std::map<std::uint32_t,Slot> states;
     explicit Palette(features::Program& program,const Catalog& catalog) {
         for (const auto& [name,root] : catalog.scripts) if (root.city)

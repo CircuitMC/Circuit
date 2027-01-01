@@ -65,6 +65,7 @@ struct Replies {
         }
     }
     Tag operator()(const RunCommand&) const { return common(); }
+    Tag operator()(const DifficultyLock&) const { return common(); } // only a packet asks for it
     Tag operator()(const EditEntity&) const {
         return done() ? say("commands.data.entity.modified", {name()}) : common();
     }

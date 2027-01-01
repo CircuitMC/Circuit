@@ -313,6 +313,8 @@ bool read(Reader& r, SetActorItem& op) {
     return true;
 }
 
+void write(Writer& w, const DifficultyLock& op) { w.flag(op.locked); }
+bool read(Reader& r, DifficultyLock& op) { return r.flag(op.locked); }
 void write(Writer& w, const EditEntity& op) {
     w.actor(op.target);
     w.text(op.fields);
@@ -433,6 +435,7 @@ bool valid_operation(const WorldOperation& op) noexcept {
             return valid_actors(o.targets) && std::ranges::all_of(o.targets, [](const auto& t) { return t.id.value != 0; }) &&
                 o.slot <= 600 && (o.stack.empty() ? o.stack == ItemStack{} : o.stack.count <= 99);
         },
+        [](const DifficultyLock&) { return true; },
         [](const EditEntity& o) {
             return o.target.valid() && o.target.id.value && !o.fields.empty() && o.fields.size() <= max_summon_data &&
                 o.removed.size() <= max_removed_fields && o.value > 0 &&

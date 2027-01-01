@@ -9,6 +9,8 @@ using ItemWriter = decltype(projectiles::Projection::item);
 // A candidate for the ordinary reader, only under explicit substitution.
 [[nodiscard]] std::optional<protocol::nbt::Tag> repair_zombie(
     const protocol::nbt::Tag&, int protocol, std::vector<std::string>& losses);
+// The attributes that the kind saves by itself with these effects.
+[[nodiscard]] protocol::nbt::Tag natural_attributes(const gameplay::Entity&, int protocol);
 [[nodiscard]] bool cold(const gameplay::Entity&);
 [[nodiscard]] std::optional<gameplay::Entity> read(
     const protocol::nbt::Tag&, gameplay::EntityKind, entity::Uuid, contracts::EntityId,

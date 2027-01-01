@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Which viewers are told of changed light, by the distance of their camera",
+  "families": ["V32"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [-16, -16, 111, 31], "properties": {"view-distance": 2}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

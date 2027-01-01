@@ -35,6 +35,8 @@ enum class WorldOperationId : std::uint8_t {
     run_command = 13,
     summon_data = 14,
     set_actor_item = 15,
+    // 16 and 17 belong to operations that this list does not have yet.
+    difficulty_lock = 18,
     edit_entity = 19,
 };
 
@@ -210,6 +212,13 @@ struct SetActorItem {
     bool operator==(const SetActorItem&) const = default;
 };
 
+// The lock that an operator puts on the difficulty of the world. It binds the
+// menu of the clients, never the command.
+struct DifficultyLock {
+    bool locked{};
+    bool operator==(const DifficultyLock&) const = default;
+};
+
 // `data merge|modify|remove entity` on an entity that is not a player. It holds the fields of the saved form that the edit
 // changed, as a nameless network tag, and the names of those that it removed. The body is built from them when the operation runs.
 struct EditEntity {
@@ -223,14 +232,15 @@ struct EditEntity {
 // In the order of operation_ids below.
 using WorldOperation = std::variant<EditTags, RideAction, DamageAction, EnchantAction, CloneAction, FillBiome,
                                     SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand, SummonData, SetActorItem,
-                                    EditEntity>;
+                                    DifficultyLock, EditEntity>;
 
 // Ids between these belong to operations of other branches or are free.
 inline constexpr WorldOperationId operation_ids[]{
     WorldOperationId::edit_tags, WorldOperationId::ride, WorldOperationId::damage, WorldOperationId::enchant,
     WorldOperationId::clone, WorldOperationId::fill_biome, WorldOperationId::spread_players, WorldOperationId::random,
     WorldOperationId::schedule, WorldOperationId::clear_schedule, WorldOperationId::move_actors, WorldOperationId::fill_blocks,
-    WorldOperationId::run_command, WorldOperationId::summon_data, WorldOperationId::set_actor_item, WorldOperationId::edit_entity};
+    WorldOperationId::run_command, WorldOperationId::summon_data, WorldOperationId::set_actor_item,
+    WorldOperationId::difficulty_lock, WorldOperationId::edit_entity};
 static_assert(std::variant_size_v<WorldOperation> == std::size(operation_ids));
 
 [[nodiscard]] constexpr WorldOperationId operation_id(const WorldOperation& op) noexcept { return operation_ids[op.index()]; }
