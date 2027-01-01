@@ -17,12 +17,10 @@ air on leash_knot
 air on minecart
 air on oak_chest_boat
 air on tnt_minecart
-beef on wild wolf
 boarding a cart twice
 bucket on cow
 carrot on cow
 coal on furnace_minecart
-cooked_beef on wild wolf
 cookie on own hurt parrot
 cookie on own parrot
 cookie on wild parrot
@@ -32,7 +30,6 @@ empty hand on minecart
 empty hand on oak_boat
 feed chicken
 feed cow
-feed panda
 feed sheep
 feed young chicken
 feed young cow

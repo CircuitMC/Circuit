@@ -104,4 +104,24 @@ CIRCUIT_TEST("axolotl help caps the bonus and keeps stronger regeneration on top
         s.save(after);
     }
 }
+
+CIRCUIT_TEST("wild wolves take beef and a panda takes a second bamboo") {
+    for (const auto game : games) for (auto food : {items::beef, items::cooked_beef, items::bamboo}) {
+        Scene s(game);
+        auto state = s.with_player();
+        const bool panda = food == items::bamboo;
+        const auto kind = panda ? EntityKind::panda : EntityKind::wolf;
+        const PlayerUseAnimal use{visitor, beside_player(state, kind, false).id, 0, true};
+        state.players.front().slots[36] = {food, 4};
+        s.open(state);
+        for (std::uint8_t count = 4; count > (panda ? 2 : 3); --count) {
+            const auto after = s.step({use});
+            const auto* action = fact(s, "minecraft:player_interacted_with_entity");
+            require(action && action->stack == ItemStack{food, count}, "the click records the stack before feeding");
+            require(after.players.front().slots[36] == ItemStack{food, static_cast<std::uint8_t>(count - 1)},
+                    "one serving per click");
+            s.save(after);
+        }
+    }
+}
 } // namespace

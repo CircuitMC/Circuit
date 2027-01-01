@@ -12,7 +12,7 @@
   "deviations": [
     "Egg launch randomness differs. In each release, 12 first movements crossed a column in Circuit and 9 in the official sample. Random intervals and exact trajectories are outside the matched fields.",
     "Native entity IDs can change on return. Rejoin packet repetition and visibility timing differ. The scoped local command subset does not cover general entity data or feedback.",
-    "The feeding observations cover explicit engine inputs. Automatic selection between feeding and milking has not been verified."
+    "The early feeding cases use explicit engine inputs. The interaction_items recordings also cover clicks, held counts and events. They leave the wolf and panda states after feeding unobserved. Automatic selection between feeding and milking has not been verified."
   ],
   "cases": [
     "observation/animals/timers_769",

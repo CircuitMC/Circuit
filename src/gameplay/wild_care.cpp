@@ -89,6 +89,14 @@ Plan interact(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& actor, s
     auto& data = std::get<Data>(p.data);
     auto* wolf = std::get_if<Wolf>(&data);
     auto* parrot = std::get_if<Parrot>(&data);
+    // progress/interaction_items records the hand and the interaction for
+    // these meals. Leave the animal's timers and pose alone.
+    const bool wild_beef = wolf && wolf->owner == PlayerKey{} && !wolf->anger &&
+                           (held.item == items::beef || held.item == items::cooked_beef);
+    if (!p.age && (wild_beef || (kind == EntityKind::panda && food_item && p.love)))
+        return [&ctx, key, slot, creative] {
+            if (!creative) take(ctx, key, slot, 0);
+        };
     const auto dye = wool::dye_color(held.item);
     bool consume = true, sound{}, poison{};
     std::uint8_t status{};
