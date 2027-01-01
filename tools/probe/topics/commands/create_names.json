@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Names and descriptions of created packs, and the files that come of them",
+  "families": ["V04", "V30"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command", "datapack_create"],
+  "minutes": 2,
+  "seed": 0,
+  "samples": 1,
+  "world": {},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}
