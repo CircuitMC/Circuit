@@ -32,7 +32,6 @@ feed young chicken
 feed young cow
 feed young sheep
 flint_and_steel on tnt_minecart
-golden_apple on zombie_villager
 golden_apple on zombie_villager {active_effects:[{id:"minecraft:weakness",duration:900}]}
 lead on cow
 lead on frog
@@ -44,9 +43,7 @@ one lead on frog
 one lead on minecart
 pig_spawn_egg on cow
 plain name tag on cow
-plain name tag on horse
 plain name tag on minecart
-plain name tag on villager
 red_dye on sheep
 scute on wolf armor with damage 0
 shears on sheep
@@ -70,12 +67,6 @@ scute on wolf armor with damage 12
 scute on wolf armor with damage 4
 shears on wolf armor with damage 12
 shears on wolf armor with damage 4
-
-[progress/interaction_items-1.21.8]
-lead on creeper
-lead on zombie
-one lead on creeper
-one lead on zombie
 
 [progress/statistics]
 dig chest with air

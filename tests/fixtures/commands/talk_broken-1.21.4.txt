@@ -164,11 +164,11 @@ $ two/item_modifier:t/value.json {"function": "minecraft:set_count", "count": 4}
 < {translate:"commands.data.storage.modified",with:["t:events"]}
 # malformed advancement
 $ two/advancement:t/value.json "{"
-- reload
+> reload
 = 1 0
 < {translate:"commands.reload.success"}
 . 3
-- data get storage t:events log
+> data get storage t:events log
 = 1 3
 < {translate:"commands.data.storage.query",with:[{"":"t:events"},{extra:[{"":"["},{"":"\""},{color:"green",text:"load two"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only one"},{"":"\""},{"":", "},{"":"\""},{color:"green",text:"only two"},{"":"\""},{"":"]"}],text:""}]}
 > datapack list enabled
@@ -177,7 +177,7 @@ $ two/advancement:t/value.json "{"
 > function t:value
 = -
 < {translate:"commands.function.scheduled.single",with:["t:value"]}
-- advancement grant @s only t:value
+> advancement grant @s only t:value
 = 0 0
 < {color:"red",extra:[{translate:"advancement.advancementNotFound",with:["t:value"]}],text:""}
 $ two/advancement:t/value.json {"criteria": {"a": {"trigger": "minecraft:impossible"}, "b_two": {"trigger": "minecraft:impossible"}}}

@@ -5,16 +5,16 @@
       "sha256": "d2bac635c49ecf762125749e206e822d3ef9529a8c35e1fe08a9413e27d9a6bd"
     },
     "commands": {
-      "count": 264,
-      "sha256": "c80e7d3c26b72f9d6d1092839f0a72045f4a1c8afd0e540d25a210a550aa50a1"
+      "count": 254,
+      "sha256": "0d271c177ad95e83311e1442c96e5473514cbd5724c7039b2731f02db2566dc9"
     },
     "stores": {
       "count": 1,
       "sha256": "800d694f24a7f5d9a8ada80b6c7eaf6ba5f5d310831c503ad48c70296b2882fd"
     },
     "suggestions": {
-      "count": 42,
-      "sha256": "982afb222454a817f52404f540e5154f2c6158f568f486b4ca8759e5aadeed61"
+      "count": 41,
+      "sha256": "dd9cd386a9afbe0b6db2574a319c337bdb4b6f1461b75493122a9e19d1b1d420"
     },
     "random_drops": {
       "count": 4,
@@ -43,20 +43,16 @@
       "sha256": "b24efff5bb058f045d10a2f86235cfaa1e1c70611bf707273eea024d8d544b10"
     },
     "commands": {
-      "count": 272,
-      "sha256": "7f1740c17f6082283e92348515118e0f96f5a77537c90ddd4d7455cd822f20ad"
+      "count": 266,
+      "sha256": "8a1ca2c89c6a6b47a669d01d7cdd95c091b424b1bb8dd8b33f7f346d0638dea8"
     },
     "stores": {
       "count": 1,
       "sha256": "f2ae2866dd4039545098f0caaa8079a0d5b1021a3aa54918333f789180e6232a"
     },
-    "declarations": {
-      "count": 1,
-      "sha256": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
-    },
     "suggestions": {
-      "count": 42,
-      "sha256": "982afb222454a817f52404f540e5154f2c6158f568f486b4ca8759e5aadeed61"
+      "count": 41,
+      "sha256": "dd9cd386a9afbe0b6db2574a319c337bdb4b6f1461b75493122a9e19d1b1d420"
     },
     "random_drops": {
       "count": 4,
