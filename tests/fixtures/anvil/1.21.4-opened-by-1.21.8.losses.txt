@@ -1,4 +1,3 @@
-level.dat: text style (boss bar kept as the plain text "Bar")
 minecraft:overworld chunk -2 -2: chunk blending_data
 minecraft:overworld chunk -2 -1: chunk blending_data
 minecraft:overworld chunk -1 -2: chunk blending_data

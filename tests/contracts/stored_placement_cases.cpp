@@ -85,8 +85,11 @@ CIRCUIT_TEST("stored placement validates dimensions, volume and all linked desti
     command.from = {0, 0, 0};
     command.to = {31, 31, 31};
     require(command.volume() == 32768 && command.work() == 32768 && queue.admit(command).has_value(),
-            "exact volume boundary");
-    for (int length : {32769, 30'000'000, INT32_MAX}) {
+            "the usual limit of the game rule");
+    constexpr int most = StoredPlacement::max_fill;
+    command.to = {most - 1, 0, 0};
+    require(command.volume() == most && command.work() == most && queue.admit(command).has_value(), "exact volume boundary");
+    for (int length : {most + 1, 30'000'000, INT32_MAX}) {
         command.to = {length - 1, 0, 0};
         const TickInput dry{1, {{1, command}}};
         require(command.volume() == static_cast<std::size_t>(length) && command.work() == 1 &&
