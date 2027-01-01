@@ -1,7 +1,7 @@
 'use strict'
 // SPDX-License-Identifier: AGPL-3.0-only
 // Two farmers on a flat world. They build machines that work alone, tend fields and herds, and count.
-const { Player, Vec3, sleep, until, serve } = require('./play.cjs')
+const { Player, Vec3, sleep, until, serve, note } = require('./play.cjs')
 
 const start = JSON.parse(process.argv[2])
 const [ann, ben] = start.names.map((name) => new Player(start, name))
@@ -68,7 +68,13 @@ function village (x, z) {
 const places = { canes: [[20, 0], [20, 8], [20, 16]], belt: [40, 0], cage: [-20, 24], wheat: [0, 24], carrots: [14, 32], cattle: [0, 40], yard: [14, 46], village: [-22, 46] }
 const HERDS = { cow: 'wheat', sheep: 'wheat', pig: 'carrot', chicken: 'wheat_seeds' }
 
-async function order (player, lines) { for (const line of lines) { player.bot.chat('/' + line); await sleep(25) } await sleep(500) }
+async function order (player, lines) {
+  player.messages.length = 0
+  for (const line of lines) { player.bot.chat('/' + line); await sleep(60) }
+  await sleep(500)
+  const odd = player.messages.filter((m) => !/^(Changed|Successfully|Summoned|Replaced|No blocks were filled|Set the|Gave|Applied)/.test(m))
+  if (odd.length) note(player.name, 'was told:', [...new Set(odd)].slice(0, 5).join(' | '))
+}
 
 async function chest (x, y, z) {
   const answer = await ann.command(`data get block ${x} ${y} ${z} Items`, /has the following block data|Found no elements/)

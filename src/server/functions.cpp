@@ -2237,10 +2237,8 @@ container(const runtime::Engine& engine, DimensionId dimension, BlockPos pos, bo
     const auto size = gameplay::container_size(state->type());
     if (!size) return std::unexpected(Error{destination ? "commands.item.target.not_a_container" :
                                                        "commands.item.source.not_a_container", {}, {}, false, pos});
-    if (destination && !state->is(gameplay::BlockType::chest) && !state->is(gameplay::BlockType::barrel) &&
-        !state->is(gameplay::BlockType::brewing_stand) && !state->is(gameplay::BlockType::furnace) &&
-        !state->is(gameplay::BlockType::chiseled_bookshelf))
-        return std::unexpected(Error{});
+    // What /item does to the closed slots of a crafter is open.
+    if (destination && state->is(gameplay::BlockType::crafter)) return std::unexpected(Error{});
     auto entry = engine.block_entity(dimension, pos);
     if (!entry || !*entry || (*entry)->kind != state->type() || (*entry)->slots.size() != size)
         return std::unexpected(Error{});
