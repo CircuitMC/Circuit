@@ -256,6 +256,13 @@ class Encounters(Work):
             count = 132 if version.can("spring_plants") else 60
             self.assertEqual(len(dry(known["blocks/pale_garden"], version, tree)), count)
 
+    def test_storms_and_skulls(self):
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            self.assertEqual(len(dry(known["worlds/storms"], version, tree)), 72)
+            self.assertEqual(len(dry(known["creatures/wet_skull"], version, tree)), 8)
+
     def test_readouts(self):
         for version in versions.load().values():
             root = ROOT / "tests/fixtures"

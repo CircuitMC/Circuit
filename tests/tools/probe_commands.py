@@ -197,6 +197,10 @@ def dry(probe, version, tree, frame=None, answers=None, spawns=()):
                 for client in self.clients.values():
                     client.marks += ticks
 
+        def sprint(self, ticks):
+            self.setup(f"tick sprint {ticks}")
+            self.ticks = self.clock = ticks
+
         def ask(self, command):
             self.setup(command)
             if answers and (value := answers(command)) is not None:
