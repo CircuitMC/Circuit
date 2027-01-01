@@ -29,5 +29,9 @@ enum class OperationFault : std::uint8_t {
     spread_failed,      // groups, x, z, attempted distance
     same_tick,
     uuid,               // the summoned one belongs to another entity
+    attribute_entity,   // no attributes at all
+    attribute_none,     // not this attribute
+    modifier_present,
+    modifier_none,
 };
 } // namespace circuit::gameplay
