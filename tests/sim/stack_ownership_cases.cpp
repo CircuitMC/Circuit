@@ -160,6 +160,34 @@ CIRCUIT_TEST("a saved preview cannot supply items without the data packs") {
     }
 }
 
+CIRCUIT_TEST("two users of one crafting table keep separate grids through death and removal") {
+    constexpr PlayerKey other{42, 59};
+    constexpr Vec3 at{8.5, 65, 2.5};
+    for (auto game : games) {
+        Host h(game, DimensionId::overworld);
+        prepare_grids(h);
+        h.saved_step({PlayerPresence{other, {9.5, 64, 2.5}}, PlayerMode{other, 0},
+                      SetPlayerSlot{other, 36, {items::oak_log, 2}}, ContainerClick{other, table, 37, 0, 1, false, at, {}},
+                      SetPlayerSlot{user, 36, {items::emerald, 3}}, ContainerClick{user, table, 37, 0, 0, false, at, {}}});
+        // The dead player's cursor and inputs wait for the body to go
+        // (client/ench_curses_table). The other window can still craft.
+        auto state = h.saved_step({PlayerDeath{user, at}, ContainerClick{other, table, 0, 0, 0, false, at, {}}});
+        const auto first = h.strict->player(user).value();
+        const auto second = h.strict->player(other).value();
+        require(Ground(state).items.empty() && first.cursor == ItemStack{items::emerald, 3} &&
+                first.table[0] == planks && first.table[1] == ItemStack{items::oak_log, 1} &&
+                second.cursor == planks && second.table[0] == planks && second.table[1] == ItemStack{items::oak_log, 1},
+                "only the second window used a log");
+        state = h.saved_step({place(table, blocks::air()), CloseContainer{user, at, {}, true, table},
+                              CloseContainer{other, at, {}, false, table}});
+        const auto after = h.strict->player(other).value();
+        require(after.cursor.empty() && std::ranges::all_of(after.table, &ItemStack::empty) &&
+                after.slots[36] == ItemStack{items::oak_log, 1} && after.slots[37] == planks &&
+                Ground(state).items == std::map<std::uint16_t, int>{{items::emerald, 3}, {items::oak_log, 2}},
+                "only real inputs and cursor stacks returned or fell");
+    }
+}
+
 ComponentPatch limited(const VersionBundle& bundle, std::uint8_t limit) {
     ComponentPatch::Typed typed;
     typed.max_stack_size = limit;
