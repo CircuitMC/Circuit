@@ -152,4 +152,41 @@ CIRCUIT_TEST("an allay keeps its dance through a checkpoint and can be saved aft
         s.save(state);
     }
 }
+
+CIRCUIT_TEST("wolf armor reports two repairs, a spare scute and a release-specific shearing event") {
+    for (const auto game : games) {
+        Scene s(game);
+        auto state = s.with_player();
+        auto& pet = beside_player(state, EntityKind::wolf, false);
+        auto& p = pet.mob().edit_equipped().profile;
+        auto& wolf = wildlife::as<wildlife::Wolf>(p);
+        wolf.owner = visitor;
+        wolf.sitting = true;
+        p.at(GearSlot::body) = {items::wolf_armor, 1, 12};
+        const PlayerUseAnimal use{visitor, pet.id, 0, true};
+        state.players.front().slots[36] = {items::armadillo_scute, 8};
+        s.open(state);
+        // progress/event_facts, "mend wolf armor in two steps".
+        for (int click = 1; click <= 3; ++click) {
+            const auto held = state.players.front().slots[36];
+            state = s.step({use});
+            const auto* action = fact(s, "minecraft:player_interacted_with_entity");
+            const auto& armor = state.overworld().entities.front().mob().equipped().profile.at(GearSlot::body);
+            require(armor.item == items::wolf_armor && (armor.damage == 0) == (click >= 2), "whole on the second use");
+            require(action && action->gear && *action->gear == Criterion::Gear{{"body", armor}},
+                    "the interaction sees the armor after repair");
+            require(action->stack == (click == 3 ? ItemStack{} : held) &&
+                    state.players.front().slots[36].count == (click == 1 ? 7 : 6), "only repairs use scutes");
+            s.save(state);
+        }
+        // progress/interaction_items, "shears on wolf armor with damage 0".
+        const ItemStack shears{items::shears, 1};
+        const auto bare = s.step({SetPlayerSlot{visitor, 36, shears}, use});
+        const auto* action = fact(s, "minecraft:player_interacted_with_entity");
+        const auto* cut = fact(s, "minecraft:player_sheared_equipment");
+        require(action && action->stack == shears && action->gear && action->gear->empty(), "the armor came off");
+        require(bool(cut) == (s.bundle.protocol == 772), "only 1.21.8 reports sheared equipment");
+        s.save(bare);
+    }
+}
 } // namespace
