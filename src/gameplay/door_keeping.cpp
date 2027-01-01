@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "door_keeping.hpp"
 #include "internal.hpp"
+#include "raid.hpp"
 #include <circuit/gameplay/block_registry.hpp>
 #include <algorithm>
 #include <cmath>
@@ -99,6 +100,60 @@ void look(RuleContext& ctx, Entity& e) {
         remember(m, p);
     }
     leave(ctx, e, m, *route);
+}
+
+// The times of a raid are those of villages/raid_doors and villages/raid_openers
+// on every difficulty, with mobGriefing on or off. Pillagers, evokers,
+// illusioners and witches of a raid stay before the door, and so does a
+// vindicator outside of one.
+bool storms(RuleContext& ctx, const Entity& e) {
+    if (e.kind != EntityKind::vindicator) return false;
+    const auto* raid = raids::joined(ctx, e);
+    return raid && raid->active && raid->status == RaidStatus::ongoing;
+}
+
+// `ahead` is the door it will open when `wait` comes to two, `doors` the one
+// that it holds open until `wait` comes to zero.
+void meet(RuleContext& ctx, Entity& e, Vec3 feet, bool stopped) {
+    auto m = mind(e);
+    // It decides in every second turn.
+    if (m.wait == 2 || (!m.doors[0] && m.wait == 3 && stopped)) return;
+    const auto trip = e.ground_roam();
+    if (!stopped || !trip || !trip->heading || !storms(ctx, e)) {
+        if (m.ahead && !m.doors[0]) keep(e, {});
+        return;
+    }
+    const auto at = block_of(feet);
+    const int code = trip->heading - 1, dx = code % 3 - 1, dz = code / 3 - 1;
+    for (const BlockPos p : {at, BlockPos{at.x + dx, at.y, at.z + dz}, BlockPos{at.x - dx, at.y, at.z - dz}}) {
+        const auto s = door_at(ctx, p);
+        const double x = feet.x - p.x - .5, z = feet.z - p.z - .5;
+        if (!s || x*x + z*z > 1.5 * 1.5 || (s->flag() && m.doors[0] != p)) continue;
+        m.ahead = p;
+        m.wait = m.doors[0] || (e.tick_count + e.id.value) % 2 ? 3 : 4;
+        return keep(e, m);
+    }
+}
+
+void storm(RuleContext& ctx, Entity& e) {
+    auto m = mind(e);
+    if (!m.wait) return;
+    const auto shut = [&] {
+        if (const auto s = m.doors[0] ? door_at(ctx, *m.doors[0]) : std::nullopt; s && s->flag())
+            use_opening(ctx, *m.doors[0], *s, Direction::south, {});
+        m.doors = {};
+    };
+    if (--m.wait == 2) {
+        shut();
+        if (const auto s = door_at(ctx, *m.ahead); s && !s->flag()) {
+            use_opening(ctx, *m.ahead, *s, Direction::south, {});
+            m.doors[0] = m.ahead;
+        } else m = {};
+    } else if (!m.wait) {
+        shut();
+        m = {};
+    }
+    keep(e, m);
 }
 
 void rest(RuleContext& ctx, Entity& e) {

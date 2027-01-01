@@ -1736,7 +1736,7 @@ CIRCUIT_TEST("ground roaming marker 158 survives warm recovery and clears on act
 CIRCUIT_TEST("marker 328 keeps the doors that a creature means to close until its column is unloaded") {
     for (const auto game : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(game, portal_rules);
-        for (auto kind : {EntityKind::villager, EntityKind::piglin, EntityKind::piglin_brute}) {
+        for (auto kind : {EntityKind::villager, EntityKind::piglin, EntityKind::piglin_brute, EntityKind::vindicator}) {
             auto c = snapshot(game, EntityKind::endermite);
             auto& level = c.state.level(ow);
             auto& e = level.entities.front();

@@ -135,7 +135,7 @@ PathBody path_body(RuleContext& ctx, const Entity& e, GroundWalker walker) {
     default: break;
     }
     // One that can break doors plans through them on every difficulty (nav_doors).
-    b.opens_doors = door_keeping::keeps_doors(e.kind) || e.breaks_doors();
+    b.opens_doors = door_keeping::keeps_doors(e.kind) || e.breaks_doors() || door_keeping::storms(ctx, e);
     // Most kinds plan over powder snow and sink into it; wolves do not.
     if (e.kind != EntityKind::wolf) b.treads_powder = true;
     return b;

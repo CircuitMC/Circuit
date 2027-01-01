@@ -1040,7 +1040,7 @@ Marker 307 selects the clock of the sounds creatures make by themselves: for eve
 
 Marker 316 selects the darkness of the sky as the last tick computed it: one byte from 0 to 11, before the zombie siege. A tick computes it before its functions and command blocks run. It is stored only when one of those changed the time, the weather or `doDaylightCycle` afterwards, so that the saved time no longer gives the same value. A world saved before the marker opens with the darkness of its saved time.
 
-Marker 328 selects the doors that villagers, piglins and piglin brutes mean to close. Each of them stores a byte after its target of marker 306: zero for none, otherwise one more than the number of doors, at most two. Then follow the turns until it looks again, from 1 to 20, the cell it was on its way to and the lower halves of the doors. A column that is unloaded forgets them, as an official server does. A world saved before the marker opens with no door in mind.
+Marker 328 selects the doors that villagers, piglins, piglin brutes and vindicators mean to close. Each of them stores a byte after its target of marker 306: zero for none, otherwise one more than the number of doors, at most two. Then follow the turns until it looks again, from 1 to 20, the cell it was on its way to and the lower halves of the doors. For a vindicator that cell is the door it is about to open. A column that is unloaded forgets them, as an official server does. A world saved before the marker opens with no door in mind.
 
 All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 304, 303, 302, 314, 321, 328, 307, 306, 301, 316, 299, 298, 297, 295, 294.
 

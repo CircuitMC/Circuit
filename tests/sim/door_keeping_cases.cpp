@@ -190,4 +190,61 @@ CIRCUIT_TEST("the doors in mind are kept by a saved world and forgotten by an un
     }
 }
 
+// A villager without a mind before its bed, and one raider on its way to it.
+Night raid(std::string_view game, EntityKind kind, bool member, std::uint8_t difficulty = 2, bool griefing = true) {
+    Night night(game, {8}, 14);
+    night.start();
+    night.step({SetDifficulty{difficulty}, SetGameRule{"mobGriefing", griefing}, SetDayTime{18000}});
+    night.walker(12.5, 14).mob().no_ai = true;
+    auto& e = put(night.state, kind, {base + 3.5, 64., 8.5}, 4417);
+    e.on_ground = true;
+    e.mob().no_gravity = false;
+    circuit::gameplay::Raid raid;
+    raid.id = 1;
+    raid.center = Night::cell(14);
+    raid.waves = 5;
+    raid.groups = 1;
+    raid.omen = 1;
+    raid.cooldown = 0;
+    raid.started = true;
+    raid.total = e.mob().health;
+    if (member) {
+        raid.members.push_back({{e.uuid.high, e.uuid.low}, e.mob().health, 1});
+        if (kind != EntityKind::witch) {
+            auto& role = std::get<RaiderData>(e.mob().edit_equipped().profile.data);
+            role.raid = role.wave = 1;
+        }
+        night.state.raids.levels[0].events.push_back(std::move(raid));
+    }
+    night.start();
+    return night;
+}
+
+CIRCUIT_TEST("a vindicator of a raid opens the door that stops it and shuts it two ticks later") {
+    for (auto game : games) {
+        for (std::uint8_t difficulty : {1, 2, 3}) for (bool griefing : {false, true}) {
+            auto night = raid(game, EntityKind::vindicator, true, difficulty, griefing);
+            night.run(6);
+            night.expect({{0, 8, true}, {2, 8, false}}, std::format("{} difficulty {} griefing {}", game, difficulty, griefing));
+        }
+        auto night = raid(game, EntityKind::vindicator, true);
+        for (int i = 0; i < 200 && night.first < 0; ++i) {
+            night.step();
+            night.scene.save(night.state);
+        }
+        night.step();
+        night.scene.save(night.state);
+        night.run(6);
+        night.expect({{0, 8, true}, {2, 8, false}}, std::string(game) + " saved on the way");
+    }
+}
+
+CIRCUIT_TEST("other raiders and a vindicator without a raid leave a closed door shut") {
+    for (auto game : games) for (auto kind : {EntityKind::vindicator, EntityKind::pillager, EntityKind::evoker, EntityKind::illusioner, EntityKind::witch}) {
+        auto night = raid(game, kind, kind != EntityKind::vindicator, 3);
+        for (int i = 0; i < 300; ++i) night.step();
+        night.expect({}, std::format("{} kind {}", game, static_cast<int>(kind)));
+    }
+}
+
 } // namespace

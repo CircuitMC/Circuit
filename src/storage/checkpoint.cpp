@@ -1146,7 +1146,7 @@ entity::Uuid hunted(const gameplay::Entity& e) {
 // The doors that some creatures mean to close.
 bool keeps_doors(gameplay::EntityKind kind) {
     using enum gameplay::EntityKind;
-    return kind == villager || kind == piglin || kind == piglin_brute;
+    return kind == villager || kind == piglin || kind == piglin_brute || kind == vindicator;
 }
 gameplay::DoorKeeping doors_in_mind(const gameplay::Entity& e) {
     if (!keeps_doors(e.kind)) return {};

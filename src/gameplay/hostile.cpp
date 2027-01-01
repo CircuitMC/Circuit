@@ -868,6 +868,7 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     const bool grounded = e.on_ground;
     if (walking && ctx.bundle().rules->id == contracts::portal_rules && door_keeping::keeps_doors(e.kind))
         door_keeping::look(ctx, e);
+    if (e.kind == EntityKind::vindicator && alive) door_keeping::storm(ctx, e);
     if (e.kind == EntityKind::vex) {
         // Ignore terrain without bypassing the world limits, the
         // resident-chunk test or the relocation event below.
@@ -882,6 +883,8 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
         (std::abs(step.x - moved.x) > 1.e-7 || std::abs(step.z - moved.z) > 1.e-7)) {
         door_breaking::meet(ctx, e, p);
     }
+    if (e.kind == EntityKind::vindicator && walking && ctx.bundle().rules->id == contracts::portal_rules)
+        door_keeping::meet(ctx, e, p, std::abs(step.x - moved.x) > 1.e-7 || std::abs(step.z - moved.z) > 1.e-7);
     if (e.slime_family()) {
         auto& state = e.mob().slime;
         if (e.on_ground && !state.was_on_ground)
