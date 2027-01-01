@@ -147,6 +147,46 @@ CIRCUIT_TEST("scheduled registry targets reject malformed history before either 
     }
 }
 
+// The open side of the slab in waterlogged_flow and the last channel of
+// lava_edges, with the outlet across a column boundary in both scenes.
+CIRCUIT_TEST("waterlogged slabs and lava resume their pending flow across a column boundary") {
+    const auto slab = registry_block("oak_slab", {{"type", "bottom"}, {"waterlogged", "true"}});
+    const auto grate = registry_block("copper_grate", {{"waterlogged", "true"}});
+    const auto wall = blocks::stone();
+    for (auto version : versions) {
+        for (bool lava : {false, true}) {
+            Targets sim(version);
+            sim.start();
+            const auto source = lava ? lava_source() : slab;
+            const auto due = sim.strict->time() + (lava ? 30 : 5);
+            sim.step({place(at.relative(Direction::down), wall), place(adjacent.relative(Direction::down), wall),
+                      place(at.relative(Direction::west), wall), place(at.relative(Direction::north), wall),
+                      place(adjacent.relative(Direction::east), lava ? grate : wall),
+                      place(at, source), place(at.relative(Direction::south), wall)});
+            sim.step({RemoveTicket{1}});
+            while (sim.strict->time() <= due) sim.step();
+            const auto saved = sim.strict->dump();
+            const auto& level = saved.overworld();
+            const auto chunk = std::ranges::find(level.chunks, chunk_of(at), &LevelDump::Chunk::pos);
+            require(chunk != level.chunks.end() && chunk->level == ChunkLevel::unloaded && chunk->saved_at < due,
+                    "the channel paused before its first flow");
+            require(level.ticks.size() == 1 && level.ticks.front().list == TickList::fluid &&
+                    level.ticks.front().tick.pos == at && level.ticks.front().tick.due == due &&
+                    level.ticks.front().tick.registry_target == (lava ? fluid_ticks::lava : fluid_ticks::water),
+                    "one pending source with the original fluid identity and delay");
+            sim.open(saved);
+            const auto loaded = sim.step({ticket(2, {}, 1)});
+            const auto resumed = loaded.time + (due - chunk->saved_at);
+            while (sim.strict->time() + 1 < resumed) sim.step();
+            require(sim.strict->block(surface, adjacent) == blocks::air(), "outlet waits for the remaining delay");
+            const auto result = sim.step();
+            require(state_at(result, at) == source &&
+                    state_at(result, adjacent) == (lava ? registry_block("cobblestone") : blocks::water_flowing(1)),
+                    "water spreads one level and lava hardens beside the wet grate");
+        }
+    }
+}
+
 CIRCUIT_TEST("precise fluid ticks only execute against the matching fluid variant") {
     for (auto version : versions) {
         for (auto current : {blocks::stone(), blocks::water_source(), registry_block("lava"),
