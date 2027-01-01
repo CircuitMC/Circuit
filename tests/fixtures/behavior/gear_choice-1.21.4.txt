@@ -1,11 +1,11 @@
-# creatures/gear_choice, Java 1.21.4, revision 23eceaba3e6425bd, official server;
+# creatures/gear_choice, Java 1.21.4, revision f5df20cd590301db, official server;
 # tools/probe/recording_fixture.py --gear writes this file.
 # case: who, and the slot of what it has. offers: items at its feet, one at a time.
 # has: what it had (- for nothing), then the offers that it took; @hand marks those that
 # went to the main hand although they belong elsewhere.
 case zombie weapons
-offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
-has - wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot ink_sac elytra saddle arrow bone
+offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle iron_horse_armor white_carpet
+has - wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot ink_sac elytra saddle iron_horse_armor white_carpet
 has wooden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
 has golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
 has stone_sword iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
@@ -17,13 +17,13 @@ has trident shield carved_pumpkin elytra
 has iron_axe trident diamond_axe shield carved_pumpkin elytra
 has diamond_axe trident shield carved_pumpkin elytra
 has iron_pickaxe wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
-has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot ink_sac elytra saddle arrow bone
+has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot ink_sac elytra saddle iron_horse_armor white_carpet
 has mace iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
 has stick wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
 has shield wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
 case skeleton weapons
-offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
-has - wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
+offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle iron_horse_armor white_carpet
+has - wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle iron_horse_armor white_carpet
 has wooden_sword stone_sword iron_sword diamond_sword bow trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
 has golden_sword stone_sword iron_sword diamond_sword bow trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
 has stone_sword iron_sword diamond_sword bow trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
@@ -35,13 +35,13 @@ has trident bow shield carved_pumpkin elytra
 has iron_axe bow trident diamond_axe shield carved_pumpkin elytra
 has diamond_axe bow trident shield carved_pumpkin elytra
 has iron_pickaxe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow trident iron_axe diamond_axe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
-has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
+has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle iron_horse_armor white_carpet
 has mace iron_sword diamond_sword bow trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
 has stick wooden_sword golden_sword stone_sword iron_sword diamond_sword bow trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
 has shield wooden_sword golden_sword stone_sword iron_sword diamond_sword bow trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
 case drowned weapons
-offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
-has - wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot ink_sac elytra saddle arrow bone
+offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle iron_horse_armor white_carpet
+has - wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot ink_sac elytra saddle iron_horse_armor white_carpet
 has wooden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
 has golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
 has stone_sword iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
@@ -53,13 +53,13 @@ has trident shield carved_pumpkin elytra
 has iron_axe trident diamond_axe shield carved_pumpkin elytra
 has diamond_axe trident shield carved_pumpkin elytra
 has iron_pickaxe wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
-has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot ink_sac elytra saddle arrow bone
+has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot ink_sac elytra saddle iron_horse_armor white_carpet
 has mace iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
 has stick wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
 has shield wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
 case wither_skeleton weapons
-offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
-has - wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
+offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle iron_horse_armor white_carpet
+has - wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle iron_horse_armor white_carpet
 has wooden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
 has golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
 has stone_sword iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
@@ -71,13 +71,13 @@ has trident shield carved_pumpkin elytra
 has iron_axe trident diamond_axe shield carved_pumpkin elytra
 has diamond_axe trident shield carved_pumpkin elytra
 has iron_pickaxe wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
-has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
+has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle iron_horse_armor white_carpet
 has mace iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
 has stick wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
 has shield wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
 case zombified_piglin weapons
-offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
-has - wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
+offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle iron_horse_armor white_carpet
+has - wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle iron_horse_armor white_carpet
 has wooden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
 has golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
 has stone_sword iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
@@ -89,13 +89,13 @@ has trident shield carved_pumpkin elytra
 has iron_axe trident diamond_axe shield carved_pumpkin elytra
 has diamond_axe trident shield carved_pumpkin elytra
 has iron_pickaxe wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
-has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
+has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle iron_horse_armor white_carpet
 has mace iron_sword diamond_sword trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
 has stick wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
 has shield wooden_sword golden_sword stone_sword iron_sword diamond_sword trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
 case piglin weapons
-offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
-has - wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner glow_ink_sac ink_sac elytra saddle arrow bone
+offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle iron_horse_armor white_carpet
+has - wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner glow_ink_sac ink_sac elytra saddle iron_horse_armor white_carpet
 has wooden_sword golden_sword stone_sword iron_sword diamond_sword crossbow trident iron_axe diamond_axe mace shield netherite_sword golden_axe carved_pumpkin elytra
 has golden_sword golden_sword crossbow shield golden_axe carved_pumpkin elytra
 has stone_sword golden_sword iron_sword diamond_sword crossbow trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
@@ -107,12 +107,12 @@ has trident golden_sword crossbow shield golden_axe carved_pumpkin elytra
 has iron_axe golden_sword crossbow trident diamond_axe shield golden_axe carved_pumpkin elytra
 has diamond_axe golden_sword crossbow trident shield golden_axe carved_pumpkin elytra
 has iron_pickaxe wooden_sword golden_sword stone_sword iron_sword diamond_sword crossbow trident iron_axe diamond_axe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
-has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner glow_ink_sac ink_sac elytra saddle arrow bone
+has wooden_hoe wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner glow_ink_sac ink_sac elytra saddle iron_horse_armor white_carpet
 has mace golden_sword iron_sword diamond_sword crossbow trident iron_axe diamond_axe shield netherite_sword golden_axe carved_pumpkin elytra
 has stick wooden_sword golden_sword stone_sword iron_sword diamond_sword crossbow trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
 has shield wooden_sword golden_sword stone_sword iron_sword diamond_sword crossbow trident iron_axe diamond_axe iron_pickaxe mace shield netherite_sword golden_axe iron_shovel carved_pumpkin elytra
 case pillager weapons
-offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle arrow bone
+offers wooden_sword golden_sword stone_sword iron_sword diamond_sword bow crossbow trident iron_axe diamond_axe iron_pickaxe wooden_hoe mace stick shield netherite_sword golden_axe iron_shovel fishing_rod egg turtle_egg torch rotten_flesh totem_of_undying carved_pumpkin white_banner gold_ingot glow_ink_sac ink_sac elytra saddle iron_horse_armor white_carpet
 has - white_banner
 has wooden_sword
 has golden_sword
