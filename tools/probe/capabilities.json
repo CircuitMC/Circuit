@@ -545,6 +545,10 @@
       "field",
       "courses"
     ],
+    "creatures/prowls": [
+      "field",
+      "courses"
+    ],
     "creatures/banks": [
       "field",
       "courses"

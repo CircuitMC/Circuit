@@ -67,6 +67,15 @@ std::string_view attribute_name(AttributeKey key) noexcept {
     return i < rows.size() ? rows[i].name : std::string_view{};
 }
 
+bool attribute_synced(AttributeKey key) noexcept {
+    switch (key) {
+    case AttributeKey::attack_damage: case AttributeKey::attack_knockback: case AttributeKey::follow_range:
+    case AttributeKey::knockback_resistance: case AttributeKey::spawn_reinforcements: case AttributeKey::tempt_range:
+        return false;
+    default: return static_cast<std::size_t>(key) < rows.size();
+    }
+}
+
 std::optional<AttributeKey> attribute_key(std::string_view name) noexcept {
     if (name.starts_with("minecraft:")) name.remove_prefix(10);
     const auto it = std::ranges::find(rows, name, &Row::name);

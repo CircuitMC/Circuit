@@ -14,6 +14,7 @@
 #include "../server/potion_color.hpp"
 #include "../server/item_text.hpp"
 #include <bit>
+#include <circuit/gameplay/attributes.hpp>
 #include <circuit/gameplay/item_ids.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/ground_mob.hpp>
@@ -186,20 +187,44 @@ struct MobSpeed {
     std::uint8_t size{};
     bool magma{}, repeat{}, enderman{}, drinking{}, piglet{}, mount{}, shivering{};
     const MountData* horse{};
+    // Told whole by the creature's own list instead.
+    bool own_speed{}, own_safe{}, own_maximum{}, own_armor{};
 };
+MobSpeed listed(const Entity& e, MobSpeed mob = {}) {
+    using contracts::AttributeKey;
+    const auto& list = e.saved_attributes();
+    if (list.empty()) return mob;
+    const auto told = [&](AttributeKey key) {
+        const auto* entry = list.find(key);
+        return entry && (entry->base || key == AttributeKey::max_health);
+    };
+    mob.own_speed = told(AttributeKey::movement_speed);
+    mob.own_safe = told(AttributeKey::safe_fall_distance);
+    mob.own_maximum = told(AttributeKey::max_health);
+    mob.own_armor = told(AttributeKey::armor);
+    return mob;
+}
+void send_any(net::Outbox& out, ConnId to, const protocol::Bytes& bytes) {
+    if (!bytes.empty()) out.send(to, bytes);
+}
 
 protocol::Bytes animal_speed(const server::Wire& wire, std::int32_t id, double base, Motion now = {},
                              std::optional<Motion> previous = {}, MobSpeed mob = {}) {
     // The same registry IDs as the player attributes, but a species or
     // command-specific base. Reset an expired attribute with zero modifiers.
-    const bool speed = !previous || now.frost || mob.modifier_changed || speed_changed(now, *previous);
-    const bool safe = previous ? now.jump_boost != previous->jump_boost : now.jump_boost != 0;
+    const bool speed = !mob.own_speed && (!previous || now.frost || mob.modifier_changed || speed_changed(now, *previous));
+    const bool safe = !mob.own_safe && (previous ? now.jump_boost != previous->jump_boost : now.jump_boost != 0);
     const bool later = wire.ids().protocol() >= 772;
     auto w = packet(wire, "update_attributes");
+    mob.magma = mob.magma && !mob.own_armor;
     const bool size = mob.size && !previous;
     const bool horse = mob.horse && !previous;
-    w.varint(id).varint(speed + safe + size + (size && mob.magma) + 2 * horse);
+    const bool full = !mob.own_maximum;
+    const int count = speed + safe + (size && full) + (size && mob.magma) + horse * (1 + full);
+    if (!count && (mob.own_speed || mob.own_safe || mob.own_maximum || mob.own_armor)) return {};
+    w.varint(id).varint(count);
     const auto maximum = [&] {
+        if (!full) return;
         w.varint(later ? 19 : 18).f64(std::min(1024, mob.size * mob.size)).varint(0);
     };
     const auto armor = [&] {
@@ -222,7 +247,7 @@ protocol::Bytes animal_speed(const server::Wire& wire, std::int32_t id, double b
         write(now.frost_modifier());
     }
     if (horse) {
-        w.varint(later ? 19 : 18).f64(mob.horse->maximum).varint(0);
+        if (full) w.varint(later ? 19 : 18).f64(mob.horse->maximum).varint(0);
         w.varint(later ? 15 : 14).f64(mob.horse->jump).varint(0);
     }
     if (size && !mob.repeat) {
@@ -389,6 +414,7 @@ void EntityView::clear(Observer& observer) {
     observer.visible.clear();
     observer.mounts.clear();
     observer.links.clear();
+    observer.attributes.clear();
     observer.knots.clear();
     observer.quad.clear();
     observer.refused.clear();
@@ -438,7 +464,10 @@ bool EntityView::may_show(Observer& observer, const Candidate& c, const Entity& 
 void EntityView::hide(Observer& observer, Candidate& c, net::Outbox& out) {
     if (!c.number) return;
     out.send(observer.id, wire_.remove_entities({c.number}));
-    observer.visible.erase(c.number);
+    if (const auto shown = observer.visible.find(c.number); shown != observer.visible.end()) {
+        observer.attributes.erase(shown->second);
+        observer.visible.erase(shown);
+    }
     c.visible = false;
     c.walk.reset();
     c.wound.reset();
@@ -454,6 +483,7 @@ void EntityView::refresh(ConnId id, net::Outbox& out) {
     for (const auto& [_, number] : observer.knots) out.send(id, wire_.remove_entities({number}));
     observer.mounts.clear();
     observer.links.clear();
+    observer.attributes.clear();
     observer.knots.clear();
     observer.quad.clear();
     observer.moved = true;
@@ -1085,6 +1115,104 @@ server::Wire::EquippedData tracked_equipment(const Entity& e, int protocol) {
 }
 } // namespace
 
+namespace {
+using contracts::AttributeKey;
+using contracts::AttributeOperation;
+bool lists(const Entity& e, AttributeKey key) { return e.saved_attributes().find(key) != nullptr; }
+
+// What the pieces a creature wears add to its armor or its toughness.
+void add_worn(const Entity& e, bool toughness, std::vector<contracts::AttributeModifier>& out) {
+    if (!e.tick_count) return;
+    const auto add = [&](std::string_view id, double amount) {
+        out.push_back({std::string("minecraft:").append(id), amount, AttributeOperation::add_value});
+    };
+    const auto pieces = [&](const auto& gear) {
+        for (unsigned i = 2; i < 6; ++i) {
+            const auto* part = gameplay::equipment::wearable(gear[i].item);
+            if (part && part->wears && part->slot == static_cast<gameplay::equipment::Slot>(i))
+                add(gameplay::equipment::armor_modifier(part->slot), toughness ? part->toughness : part->armor);
+        }
+    };
+    if (e.undead_family()) return pieces(e.undead().loadout.get().equipment);
+    if (!gameplay::equipped_kind(e.kind)) return;
+    const auto& profile = e.mob().equipped().profile;
+    if (const auto* shell = std::get_if<contracts::ShulkerData>(&profile.data); shell && shell->covered && !toughness)
+        add("covered", 20.);
+    pieces(profile.gear);
+    if (const float body = gameplay::horse_armor(profile.gear[6].item)) add("armor.body", toughness ? 0. : body);
+}
+
+// What its state does to the speed of a creature, apart from effects.
+void add_gait(const Entity& e, std::vector<contracts::AttributeModifier>& out) {
+    const auto add = [&](std::string_view id, double amount, AttributeOperation operation) {
+        out.push_back({std::string("minecraft:").append(id), amount, operation});
+    };
+    const auto* gear = gameplay::equipped_kind(e.kind) ? &e.mob().equipped() : nullptr;
+    if (e.kind == EntityKind::piglin) {
+        if (gear->profile.young()) add("baby", double(.2f), AttributeOperation::add_multiplied_base);
+    } else if (!gameplay::animal_species(e.kind) && living_view(e).baby) {
+        add("baby", .5, AttributeOperation::add_multiplied_base);
+    }
+    if (e.kind == EntityKind::strider && gear->shivering)
+        add("suffocating", -.34f, AttributeOperation::add_multiplied_base);
+    if (e.kind == EntityKind::witch && e.mob().witch().drinking()) add("drinking", -.25, AttributeOperation::add_value);
+    if (e.kind == EntityKind::enderman && e.mob().enderman.aggressive) add("attacking", .15f, AttributeOperation::add_value);
+    if (e.kind == EntityKind::zombified_piglin && e.piglin().angry_speed)
+        add("attacking", .05, AttributeOperation::add_value);
+}
+} // namespace
+
+// The attributes of a creature that has a list of its own: all of them when
+// it appears, then each that changed, always whole.
+void EntityView::own_attributes(Observer& o, std::int32_t number, const Entity& e, net::Outbox& out, bool appeared) {
+    const auto known = o.attributes.find(e.id);
+    if (e.saved_attributes().empty() && known == o.attributes.end()) return;
+    std::vector<contracts::SavedAttribute> now;
+    for (const auto& entry : e.saved_attributes().entries()) {
+        if (!contracts::attribute_synced(entry.key) || !contracts::attribute_exists(entry.key, wire_.protocol())) continue;
+        auto& told = now.emplace_back(entry);
+        if (!told.base) {
+            if (entry.key != AttributeKey::max_health) { now.pop_back(); continue; }
+            told.base = e.own_health();
+        }
+        std::erase_if(told.modifiers, [](const auto& m) { return m.derived; });
+        if (entry.key == AttributeKey::movement_speed) add_gait(e, told.modifiers);
+        for (const auto& effect : e.animal_effects()) {
+            if (effect.levels.empty()) continue;
+            const auto made = gameplay::attributes::effect_modifier(effect.id, effect.levels.front().amplifier);
+            if (made && gameplay::attributes::name(made->attribute) == contracts::attribute_name(entry.key))
+                told.modifiers.push_back({std::string("minecraft:").append(made->modifier.id), made->modifier.amount,
+                                          made->modifier.operation});
+        }
+        if (entry.key == AttributeKey::movement_speed && e.contact.frost_modifier) {
+            Motion frost;
+            frost.frost = static_cast<std::uint8_t>(std::clamp(e.frozen_ticks, 0, gameplay::damage::frozen_max));
+            if (const auto m = frost.frost_modifier())
+                told.modifiers.push_back({std::string("minecraft:").append(m->id), m->amount, m->operation});
+        }
+        if (entry.key == AttributeKey::armor || entry.key == AttributeKey::armor_toughness)
+            add_worn(e, entry.key == AttributeKey::armor_toughness, told.modifiers);
+    }
+    static const std::vector<contracts::SavedAttribute> none;
+    const auto& before = appeared || known == o.attributes.end() ? none : known->second;
+    std::vector<const contracts::SavedAttribute*> changed;
+    for (const auto& entry : now) if (std::ranges::find(before, entry) == before.end()) changed.push_back(&entry);
+    if (!changed.empty()) {
+        auto w = packet(wire_, "update_attributes");
+        w.varint(number).varint(static_cast<std::int32_t>(changed.size()));
+        for (const auto* entry : changed) {
+            // 1.21.4 has no camera distance, so what follows it is one lower.
+            const auto key = static_cast<std::int32_t>(entry->key);
+            w.varint(wire_.protocol() == 769 && entry->key > AttributeKey::camera_distance ? key - 1 : key)
+                .f64(*entry->base).varint(static_cast<std::int32_t>(entry->modifiers.size()));
+            for (const auto& m : entry->modifiers) w.string(m.id).f64(m.amount).u8(static_cast<std::uint8_t>(m.operation));
+        }
+        out.send(o.id, w.take());
+    }
+    if (now.empty()) o.attributes.erase(e.id);
+    else o.attributes[e.id] = std::move(now);
+}
+
 void EntityView::equipped_gear(net::ConnId to, int number, Walk& walk, const Entity& e, net::Outbox& out,
                                const server::Wire::EquippedData& data) {
     const bool initial = !walk.equipped;
@@ -1148,8 +1276,11 @@ void EntityView::equipped_gear(net::ConnId to, int number, Walk& walk, const Ent
         }
         auto w = packet(wire_, "update_attributes");
         const bool only_armor = armor_update && !armor_changed;
-        w.varint(number).varint(only_armor ? 1 : 2);
-        for (int key = 0; key < (only_armor ? 1 : 2); ++key) {
+        // A list of its own tells the whole attribute.
+        const bool own[]{lists(e, AttributeKey::armor), only_armor || lists(e, AttributeKey::armor_toughness)};
+        w.varint(number).varint(!own[0] + !own[1]);
+        for (int key = 0; key < 2; ++key) {
+            if (own[key]) continue;
             const bool covered = !key && data.covered;
             w.varint(key).f64(!key && e.kind == EntityKind::wither ? 4. : 0.).varint(count + covered);
             if (covered) w.string("minecraft:covered").f64(20.).u8(0);
@@ -1159,7 +1290,7 @@ void EntityView::equipped_gear(net::ConnId to, int number, Walk& walk, const Ent
             }
             if (body) w.string("minecraft:armor.body").f64(key == 0 ? body : 0.).u8(0);
         }
-        out.send(to, w.take());
+        if (!own[0] || !own[1]) out.send(to, w.take());
     }
     seen.slots = gear;
     walk.gear_active = ready;
@@ -1197,15 +1328,17 @@ void EntityView::undead_gear(net::ConnId to, int number, Walk& walk, const Entit
     if (!changed.empty()) out.send(to, wire_.set_equipment(number, changed));
     if (ready && (refresh || (initial && count))) {
         auto w = packet(wire_, "update_attributes");
-        w.varint(number).varint(2);
+        const bool own[]{lists(e, AttributeKey::armor), lists(e, AttributeKey::armor_toughness)};
+        w.varint(number).varint(!own[0] + !own[1]);
         for (const auto key : {0, 1}) {
+            if (own[key]) continue;
             w.varint(key).f64(key == 0 && e.zombie_family() ? 2. : 0.).varint(count);
             for (unsigned i = 2; i < armor.size(); ++i) if (const auto* part = armor[i]) {
                 const auto name = gameplay::equipment::armor_modifier(part->slot);
                 w.string(std::string("minecraft:").append(name)).f64(key == 0 ? part->armor : part->toughness).u8(0);
             }
         }
-        out.send(to, w.take());
+        if (!own[0] || !own[1]) out.send(to, w.take());
     }
     walk.gear = current;
     walk.gear_active = ready;
@@ -1327,6 +1460,7 @@ void EntityView::display_living(Observer& observer, Candidate& c, const Entity& 
         modifiers.size = e.mob().slime.size;
         modifiers.magma = e.kind == EntityKind::magma_cube;
     }
+    modifiers = listed(e, modifiers);
     const bool skeleton = e.skeleton_family();
     const bool undead = zombie || skeleton;
     // An imported creature is visible before its first turn. The
@@ -1567,9 +1701,9 @@ void EntityView::display_living(Observer& observer, Candidate& c, const Entity& 
                                        !zombie && !saved_speed && !angry && !modifiers.shivering && !modifiers.drinking && !modifiers.size && (born || cold) && !speed_changed(attributes, {});
         c.animal = !defer ? AnimalState::current : born && !conversion ? AnimalState::awaiting_speed : AnimalState::loaded_speed;
         if (defer) {
-            if (born && !conversion) initial_speeds_.push_back({to, target, c.number, speed});
-            if (attributes.jump_boost) out.send(to, animal_speed(wire_, c.number, speed, attributes, Motion{}));
-        } else out.send(to, animal_speed(wire_, c.number, speed, attributes, {}, modifiers));
+            if (born && !conversion && !modifiers.own_speed) initial_speeds_.push_back({to, target, c.number, speed});
+            if (attributes.jump_boost) send_any(out, to, animal_speed(wire_, c.number, speed, attributes, Motion{}, listed(e)));
+        } else send_any(out, to, animal_speed(wire_, c.number, speed, attributes, {}, modifiers));
         c.walk = std::make_unique<Walk>(e.velocity, mob.yaw, mob.head, mob.pitch, e.last_tick);
         c.walk->angry_speed = angry;
         // Protocol 769 shows one extra flash after a pig transforms,
@@ -1614,10 +1748,10 @@ void EntityView::display_living(Observer& observer, Candidate& c, const Entity& 
         }
         if (changed) out.send(to, wire_.player_data(c.number, living, name.text, name.visible, gear ? &*gear : nullptr, old_gear));
         if (c.animal == AnimalState::loaded_speed && e.tick_count) {
-            out.send(to, animal_speed(wire_, c.number, mob.speed, attributes, {}, modifiers));
+            send_any(out, to, animal_speed(wire_, c.number, mob.speed, attributes, {}, modifiers));
             c.animal = AnimalState::current;
         } else if (previous != attributes || renewed || modifiers.modifier_changed) {
-            out.send(to, animal_speed(wire_, c.number, mob.speed, attributes, previous, modifiers));
+            send_any(out, to, animal_speed(wire_, c.number, mob.speed, attributes, previous, modifiers));
             if (speed_changed(attributes, previous) || modifiers.modifier_changed) c.animal = AnimalState::current;
         }
         walk.angry_speed = angry;
@@ -2581,7 +2715,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         walk.pitch = traits.pitch;
         if (walking && e.last_tick != walk.tick) {
             if (c.animal == AnimalState::awaiting_speed && !speed_changed(attributes, {})) {
-                out.send(to, animal_speed(wire_, c.number, animal_defaults(*species).speed));
+                send_any(out, to, animal_speed(wire_, c.number, animal_defaults(*species).speed, {}, {}, listed(e)));
                 c.animal = AnimalState::current;
             }
             const auto head = look_at_mate(brain, c.position, mate, walk.head);
@@ -2664,11 +2798,11 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                 const auto previous = std::exchange(seen.motion, attributes);
                 const bool renewed = std::exchange(seen.motion_tick, e.tick_count) != e.tick_count && attributes.frost;
                 if (!spawn && (previous != attributes || renewed)) {
-                    auto update = animal_speed(wire_, c.number, base, attributes, previous);
+                    auto update = animal_speed(wire_, c.number, base, attributes, previous, listed(e));
                     // At full frost the attribute repeats each turn even
                     // though no new frozen count needs to be sent.
                     if (attributes.frost || previous.frost) frost_speed = std::move(update);
-                    else out.send(to, update);
+                    else send_any(out, to, update);
                     if (speed_changed(attributes, previous)) c.animal = AnimalState::current;
                 }
                 if (seen.frozen != e.frozen_ticks) changes.frozen = seen.frozen = e.frozen_ticks;
@@ -2779,8 +2913,8 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         // appear on the next tick. Returning viewers see one complete bundle.
         const bool defer = born && !controlled && !speed_changed(attributes, {});
         c.animal = defer ? AnimalState::awaiting_speed : AnimalState::current;
-        if (!defer) out.send(to, animal_speed(wire_, c.number, base, attributes));
-        else if (attributes.jump_boost) out.send(to, animal_speed(wire_, c.number, base, attributes, Motion{}));
+        if (!defer) send_any(out, to, animal_speed(wire_, c.number, base, attributes, {}, listed(e)));
+        else if (attributes.jump_boost) send_any(out, to, animal_speed(wire_, c.number, base, attributes, Motion{}, listed(e)));
         out.send(to, packet(wire_, "bundle_delimiter").bytes());
         if (born) {
             if (family) {
@@ -2790,8 +2924,8 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                 out.send(to, vertical_move(wire_, c.number, 0, e.on_ground));
                 out.send(to, metadata);
             }
-            if (controlled) out.send(to, animal_speed(wire_, c.number, 0, attributes));
-            else if (defer) initial_speeds_.push_back({to, {observer.camera.dimension, e.id}, c.number, base});
+            if (controlled) send_any(out, to, animal_speed(wire_, c.number, 0, attributes, {}, listed(e)));
+            else if (defer && !listed(e).own_speed) initial_speeds_.push_back({to, {observer.camera.dimension, e.id}, c.number, base});
         }
     } else if (e.kind == EntityKind::item && (spawn || c.stack != e.item().stack)) {
         const auto& s = e.item().stack;
@@ -3123,10 +3257,14 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
                 const auto target = e->animal().activity.target;
                 if (target != entity::Uuid{}) mate = mates.find({e->kind, target});
             }
-            display(observer, observer.candidates.at(e->id), *e, out, false,
+            auto& candidate = observer.candidates.at(e->id);
+            const bool known = candidate.visible;
+            if (portal_view_ && known) own_attributes(observer, candidate.number, *e, out, false);
+            display(observer, candidate, *e, out, false,
                     mate == mates.end() ? nullptr : &mate->second, nullptr, !paused_after_tick, shooter, {},
                     send_paths && e->kind == EntityKind::minecart ? engine.cart_path(level, e->id) :
                     std::span<const gameplay::CartStep>{});
+            if (portal_view_ && !known && candidate.visible) own_attributes(observer, candidate.number, *e, out, true);
             if (!observer.refused.empty()) observer.refused.erase(e->id);
         } catch (const std::exception& error) {
             if (!fault_ || !fault_(error, peer, *e)) throw;
