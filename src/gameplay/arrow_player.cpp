@@ -28,6 +28,7 @@
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/attributes.hpp>
 #include <circuit/gameplay/avatars.hpp>
+#include <circuit/gameplay/creature_attributes.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/living.hpp>
 #include <algorithm>
@@ -626,7 +627,11 @@ static void strike_player(RuleContext& ctx, const Entity& attacker, PlayerKey vi
     const auto origin = contracts::block_of(attacker.position);
     const bool lift = !armor && attacker.kind == EntityKind::iron_golem;
     const bool armed = !beam && !roar && harm == Harm::mob_attack;
-    const auto weapon = armed ? animal::mob_bonus(ctx.data(), attacker, "minecraft:player") : animal::WeaponBonus{};
+    auto weapon = armed ? animal::mob_bonus(ctx.data(), attacker, "minecraft:player") : animal::WeaponBonus{};
+    // Kinds that always push harder have their own rules below.
+    constexpr auto force = contracts::AttributeKey::attack_knockback;
+    if (armed && attacker.saved_attributes().find(force) && own_attribute(attacker, force, ctx.bundle().protocol).value_or(0.) == 0.)
+        weapon.knockback += static_cast<float>(attacker.attribute(force, 0.));
     const auto bearing = weapon.knockback > 0 ? (attacker.undead_family() ? attacker.undead().yaw :
                                                  attacker.hostile_mob().yaw) * std::numbers::pi / 180. : 0.;
     if (armed) amount = melee_strength(ctx, attacker, amount) + weapon.extra;
