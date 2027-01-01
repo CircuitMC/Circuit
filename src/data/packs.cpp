@@ -10,6 +10,7 @@
 #include <fstream>
 #include <limits>
 #include <openssl/evp.h>
+#include <ranges>
 #include <set>
 
 namespace circuit::data {
@@ -71,6 +72,7 @@ struct PackFiles {
     std::map<std::string, std::string> files;
     std::map<std::string, std::string> overlays; // effective path -> layer directory
     std::string language; // the jar's English language file (JSON), when it has one
+    std::string note{};
 };
 
 // Digest a pack directory in path order. Built-in experiments include
@@ -121,7 +123,8 @@ std::optional<bool> includes_format(const Json* formats, int want) {
 // each path contributes just one file, even when the file is a tag.
 std::expected<std::vector<std::string>, std::string> check_meta(std::string_view text, const contracts::VersionBundle& bundle,
                                                                  const std::string& origin, PackFilter& filter,
-                                                                 std::string_view experiment = {}, std::string* description = nullptr) {
+                                                                 std::string_view experiment = {}, std::string* description = nullptr,
+                                                                 std::string* note = nullptr) {
     const auto meta = Json::parse(text);
     if (!meta || meta->kind() != Json::Kind::object) return std::unexpected(std::format("{}: invalid pack.mcmeta", origin));
     const auto* pack = meta->find("pack");
@@ -143,8 +146,12 @@ std::expected<std::vector<std::string>, std::string> check_meta(std::string_view
             return std::unexpected(std::format("{}: pack.mcmeta does not enable minecraft:{}", origin, experiment));
     }
     const int want = bundle.schema.data_pack_format;
-    if (*format != want && !includes_format(pack->find("supported_formats"), want).value_or(false))
-        return std::unexpected(std::format("{}: data pack format {} does not include {}'s format {}", origin, *format, bundle.game_version, want));
+    if (*format != want && !includes_format(pack->find("supported_formats"), want).value_or(false)) {
+        auto text = std::format("{}: data pack format {} does not include {}'s format {}", origin, *format, bundle.game_version, want);
+        // Official servers load such a pack all the same.
+        if (!note) return std::unexpected(std::move(text));
+        *note = std::move(text);
+    }
 
     std::vector<std::string> layers;
     if (const auto* overlays = meta->find("overlays")) {
@@ -170,7 +177,7 @@ std::expected<std::vector<std::string>, std::string> check_meta(std::string_view
 constexpr std::string_view experiments = "data/minecraft/datapacks/";
 
 std::expected<std::vector<PackFiles>, std::string> vanilla_packs(const fs::path& jar, const contracts::VersionBundle& bundle,
-                                                                 std::string_view experiment) {
+                                                                 std::string_view selection) {
     auto bytes = read_file(jar);
     if (!bytes) return std::unexpected(bytes.error());
     const auto sha1 = hex_digest(*bytes, EVP_sha1());
@@ -204,9 +211,9 @@ std::expected<std::vector<PackFiles>, std::string> vanilla_packs(const fs::path&
         return std::unexpected(std::format("{}: version.json does not describe {}", jar.string(), bundle.id));
     std::vector<PackFiles> out(1);
     out.front().info = {"vanilla", jar.string(), hex_digest(*bytes, EVP_sha256()), 0};
-    std::string prefix;
-    if (!experiment.empty()) {
-        prefix = std::format("{}{}/", experiments, experiment);
+    std::vector<std::string> prefixes;
+    for (const auto experiment : split_experiments(selection)) {
+        const auto& prefix = prefixes.emplace_back(std::format("{}{}/", experiments, experiment));
         const auto* entry = inner->find(prefix + "pack.mcmeta");
         if (!entry) return std::unexpected(std::format("{}: unknown built-in pack '{}'", bundle.id, experiment));
         const auto metadata = inner->read(*entry, 1 << 20);
@@ -220,16 +227,20 @@ std::expected<std::vector<PackFiles>, std::string> vanilla_packs(const fs::path&
     }
     for (const auto& e : inner->entries()) {
         if (!e.name.starts_with("data/") || !e.name.ends_with(".json")) continue;
-        const bool nested = e.name.starts_with(experiments);
-        if (nested && (prefix.empty() || !e.name.starts_with(prefix))) continue;
-        const auto path = std::string_view(e.name).substr(nested ? prefix.size() : 0);
+        std::size_t pack = 0;
+        std::string_view path = e.name;
+        if (e.name.starts_with(experiments)) {
+            const auto prefix = std::ranges::find_if(prefixes, [&](const auto& p) { return e.name.starts_with(p); });
+            if (prefix == prefixes.end()) continue;
+            pack = static_cast<std::size_t>(prefix - prefixes.begin()) + 1;
+            path.remove_prefix(prefix->size());
+        }
         if (!path.starts_with("data/")) continue;
         auto content = inner->read(e, std::size_t{16} << 20);
         if (!content) return std::unexpected(content.error());
-        (nested ? out.back() : out.front()).files.emplace(path, text_of(*content));
+        out[pack].files.emplace(path, text_of(*content));
     }
-    if (!experiment.empty()) {
-        auto& selected = out.back();
+    for (auto& selected : out | std::views::drop(1)) {
         selected.info.sha256 = digest(selected.files);
         selected.files.erase("pack.mcmeta");
     }
@@ -313,7 +324,7 @@ std::expected<PackFiles, std::string> archive_pack(const fs::path& path, const c
     if (!meta_text) return std::unexpected(meta_text.error());
     PackFiles out;
     std::string description;
-    const auto layers = check_meta(text_of(*meta_text), bundle, path.string(), out.filter, {}, &description);
+    const auto layers = check_meta(text_of(*meta_text), bundle, path.string(), out.filter, {}, &description, &out.note);
     if (!layers) return std::unexpected(layers.error());
     out.info = {path.filename().string(), path.string(), hex_digest(*bytes, EVP_sha256()), 0, std::move(description)};
     // Index the central directory once, independent of the number of overlays.
@@ -360,7 +371,7 @@ std::expected<PackFiles, std::string> directory_pack(const fs::path& root, const
     if (!meta) return std::unexpected(std::format("{}: no pack.mcmeta", root.string()));
     PackFiles out;
     std::string description;
-    const auto layers = check_meta(text_of(*meta), bundle, root.string(), out.filter, {}, &description);
+    const auto layers = check_meta(text_of(*meta), bundle, root.string(), out.filter, {}, &description, &out.note);
     if (!layers) return std::unexpected(layers.error());
     try {
         for (const auto& layer : *layers) {
@@ -641,6 +652,74 @@ std::expected<std::map<std::string, std::string>, std::string> structure_sources
     return selected;
 }
 
+std::span<const std::string_view> pack_registries(std::int32_t protocol) noexcept {
+    // Those both releases have come first.
+    static constexpr std::string_view names[]{
+        "chat_type", "trim_pattern", "trim_material", "wolf_variant", "painting_variant", "dimension_type", "damage_type",
+        "banner_pattern", "enchantment", "jukebox_song", "instrument",
+        "wolf_sound_variant", "pig_variant", "frog_variant", "cat_variant", "cow_variant", "chicken_variant",
+        "test_environment", "test_instance"};
+    return protocol == 772 ? std::span(names) : std::span(names).first(11);
+}
+
+bool DataPacks::external(std::string_view kind, std::string_view id) const {
+    const auto it = external_ids_.find(kind);
+    return it != external_ids_.end() && it->second.contains(id);
+}
+
+void DataPacks::stand_in(const std::string& kind, const std::string& id, std::string json) {
+    resources_[kind].insert_or_assign(id, std::move(json));
+    external_ids_[kind].insert(id);
+}
+
+bool readable_pack(const fs::path& path, const contracts::VersionBundle& bundle) {
+    std::error_code ec;
+    std::string text, note;
+    if (fs::is_directory(path, ec)) {
+        const auto meta = read_file(path / "pack.mcmeta", 1u << 20);
+        if (!meta) return false;
+        text = text_of(*meta);
+    } else {
+        const auto bytes = read_file(path);
+        if (!bytes) return false;
+        const auto zip = ZipArchive::open(*bytes);
+        const auto* meta = zip ? zip->find("pack.mcmeta") : nullptr;
+        const auto content = meta ? std::optional(zip->read(*meta, 1u << 20)) : std::nullopt;
+        if (!content || !*content) return false;
+        text = text_of(**content);
+    }
+    PackFilter filter;
+    return check_meta(text, bundle, path.string(), filter, {}, nullptr, &note).has_value();
+}
+
+std::vector<std::string_view> split_experiments(std::string_view selection) {
+    std::vector<std::string_view> out;
+    for (std::size_t from = 0; !selection.empty() && from <= selection.size();) {
+        const auto end = std::min(selection.find('+', from), selection.size());
+        out.push_back(selection.substr(from, end - from));
+        from = end + 1;
+    }
+    return out;
+}
+
+bool valid_experiments(std::string_view selection) {
+    auto names = split_experiments(selection);
+    const bool known = std::ranges::all_of(names, [](auto n) { return std::ranges::contains(experiment_names, n); });
+    std::ranges::sort(names);
+    return known && std::ranges::adjacent_find(names) == names.end();
+}
+
+bool same_experiments(std::string_view a, std::string_view b) {
+    return std::ranges::is_permutation(split_experiments(a), split_experiments(b));
+}
+
+std::vector<std::string> feature_flags(std::string_view selection) {
+    std::vector<std::string> out;
+    for (const std::string_view name : {"redstone_experiments", "vanilla", "minecart_improvements", "trade_rebalance"})
+        if (name == "vanilla" || selects_experiment(selection, name)) out.push_back("minecraft:" + std::string(name));
+    return out;
+}
+
 std::span<const std::string_view> tag_registries() noexcept { return known_tag_registries; }
 
 std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBundle& bundle, const PackOptions& options,
@@ -648,8 +727,13 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
     std::vector<PackFiles> packs;
     if (!experiment.empty()) {
         if (options.vanilla_jar.empty()) return std::unexpected("a built-in experiment requires the official server jar");
-        if (experiment.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") != std::string_view::npos)
-            return std::unexpected("invalid built-in pack name");
+        const auto names = split_experiments(experiment);
+        for (std::size_t i = 0; i < names.size(); ++i) {
+            if (names[i].empty() || names[i].find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_") != std::string_view::npos)
+                return std::unexpected("invalid built-in pack name");
+            if (std::ranges::find(names | std::views::take(i), names[i]) != names.begin() + static_cast<std::ptrdiff_t>(i))
+                return std::unexpected(std::format("built-in pack '{}' is selected twice", names[i]));
+        }
     }
     if (!options.vanilla_jar.empty()) {
         auto v = vanilla_packs(options.vanilla_jar, bundle, experiment);
@@ -729,6 +813,9 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
                     std::ranges::replace_if(file, [](unsigned char c) { return c < 32 || c == 127; }, '?');
                     out.external_files_[at->kind][at->id] = std::move(file);
                 }
+                if (builtins && out.packs_.size() >= builtins &&
+                    (at->kind == "worldgen/biome" || std::ranges::contains(pack_registries(bundle.protocol), std::string_view(at->kind))))
+                    out.external_ids_[at->kind].insert(at->id);
                 out.resources_[at->kind][at->id] = std::move(text);
                 continue;
             }
@@ -759,6 +846,7 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
             values.insert(values.end(), parsed->second.begin(), parsed->second.end());
         }
         out.packs_.push_back(pack.info);
+        if (!pack.note.empty()) out.note(pack.note);
         if (!pack.language.empty())
             if (const auto json = Json::parse(pack.language); json && json->kind() == Json::Kind::object)
                 for (const auto& [key, value] : json->members())
@@ -838,7 +926,10 @@ std::expected<DataPacks, std::string> DataPacks::load(const contracts::VersionBu
                 for (const auto& id : nested) add(id);
             } else {
                 const auto id = with_namespace(v.id);
-                const auto known = local ? std::optional{resources && resources->contains(id)} : registries(key.first, id);
+                // An entry of its own, e.g. an enchantment. Biomes are known from elsewhere.
+                const bool added = key.first != "worldgen/biome" && out.external(key.first, id);
+                const auto known = local ? std::optional{resources && resources->contains(id)} :
+                    added ? std::optional{true} : registries(key.first, id);
                 // A known dialog can still have been removed by a pack
                 // filter. Resolve against the final stack while the tag
                 // still distinguishes optional from required members.

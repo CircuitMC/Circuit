@@ -14,6 +14,10 @@ namespace circuit::server {
 struct RegistryEntries {
     std::string_view registry;
     std::vector<std::string_view> entries;
+    // contracts::Hung::size of each painting, when packs define some.
+    std::vector<std::uint8_t> sizes{};
+    // Entries that keep their number though no pack defines them any more.
+    std::vector<std::string_view> lost{};
 };
 
 // A registry sent with entry data, for clients that do not share the vanilla

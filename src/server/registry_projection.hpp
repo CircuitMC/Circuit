@@ -17,6 +17,10 @@ namespace circuit::server {
 // order of its registry. The resulting tag owns its keys and values.
 std::expected<protocol::nbt::Tag, std::string> project_registry_entry(
     std::int32_t protocol, std::string_view registry, std::string_view entry, std::string_view json);
+// The same for the definition of an external pack: other texts, lists and
+// effects than the jar's own, fields nobody reads and omitted defaults.
+std::expected<protocol::nbt::Tag, std::string> project_pack_entry(
+    std::int32_t protocol, std::string_view registry, std::string_view entry, std::string_view json);
 
 // For a single verified operator jar, in the same order as the named
 // registries. Each result owns an unframed packet starting at the packet ID.
@@ -29,5 +33,17 @@ std::expected<std::vector<protocol::Bytes>, std::string> project_registries(
 // with additional user packs cannot produce a standard configuration.
 std::expected<std::vector<protocol::Bytes>, std::string> project_registries(
     std::int32_t protocol, const data::DataPacks& packs, std::span<const RegistryEntries> registries, std::string_view experiment);
+
+// The configuration of a stack with external packs. A client that knows the
+// game's own pack gets only the definitions it cannot know.
+struct PackRegistries {
+    std::string fingerprint;
+    std::vector<RegistryEntries> ids;
+    std::vector<protocol::Bytes> shared, full; // unframed, in configuration order
+};
+// `dialogs` is the packet of the dialog registry, `extended` whether a pack changed it.
+std::expected<PackRegistries, std::string> project_pack_registries(
+    std::int32_t protocol, const data::DataPacks& packs, std::span<const RegistryEntries> registries,
+    std::span<const std::byte> dialogs, bool extended);
 
 } // namespace circuit::server

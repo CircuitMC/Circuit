@@ -14,6 +14,7 @@
 #include <circuit/gameplay/enchantments.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include <circuit/gameplay/item_resistance.hpp>
+#include <circuit/gameplay/player.hpp>
 #include "arrow_effects.hpp"
 #include "egg_data.hpp"
 #include "fish_bucket.hpp"
@@ -41,6 +42,8 @@
 #include <initializer_list>
 #include <iostream>
 #include <map>
+#include <mutex>
+#include <ranges>
 #include <set>
 #include <span>
 #include <stdexcept>
@@ -178,6 +181,127 @@ const CoreRegistry additional_772[]{
     }},
 };
 
+// Damage types of packs. Each wounds as the game's own type whose tags
+// match best (minecraft.wiki "Damage type" and "Damage type tag").
+// The sizes of the paintings and what the painting item may hang.
+void read_pack_paintings(const contracts::VersionBundle& bundle, data::DataPacks& packs, std::vector<RegistryEntries>& registries,
+                         gameplay::GameData& game) {
+    const auto registry = std::ranges::find(registries, "minecraft:painting_variant", &RegistryEntries::registry);
+    const auto* defined = packs.resources("painting_variant");
+    const auto* placeable = packs.ordered_tag("painting_variant", "minecraft:placeable");
+    if (registry == registries.end() || !defined) return;
+    for (const auto name : registry->entries) {
+        std::uint8_t size{};
+        if (const auto found = defined->find(std::string(name)); found != defined->end() && packs.external("painting_variant", name)) {
+            const auto json = auth::Json::parse(found->second);
+            const auto side = [&](const char* key) {
+                const auto* value = json ? json->find(key) : nullptr;
+                return value && value->kind() == auth::Json::Kind::number ? std::clamp(static_cast<int>(value->as_number()), 1, 16) : 1;
+            };
+            size = static_cast<std::uint8_t>((side("width") - 1) | (side("height") - 1) << 4);
+            const auto own = contracts::painting_index(name, 772);
+            if (own && !size && contracts::paintings[*own].width * contracts::paintings[*own].height > 1)
+                packs.note(std::format("painting_variant {} keeps its size, for a smaller one is not supported", name));
+        }
+        registry->sizes.push_back(size);
+    }
+    if (!placeable) return;
+    const auto ctx = component_context(bundle, registries);
+    std::vector<contracts::Hung> choices;
+    for (const auto& name : *placeable)
+        if (const auto id = ctx.id_of("painting_variant", name); id && *id < UINT8_MAX) choices.push_back(ctx.painting(name));
+    const auto own = [&](const contracts::Hung& h) {
+        return !h.size && h.variant < std::size(contracts::paintings) && contracts::paintings[h.variant].placeable;
+    };
+    const auto count = std::ranges::count_if(contracts::paintings, &contracts::Canvas::placeable) - (bundle.protocol == 769);
+    if (!std::ranges::all_of(choices, own) || std::ssize(choices) != count) game.placeable_paintings = std::move(choices);
+}
+
+void read_pack_damage(const data::DataPacks& packs, const std::vector<RegistryEntries>& registries, gameplay::GameData& game) {
+    using gameplay::Harm;
+    using Scaling = gameplay::GameData::PackDamage::Scaling;
+    const auto registry = std::ranges::find(registries, "minecraft:damage_type", &RegistryEntries::registry);
+    const auto* defined = packs.resources("damage_type");
+    if (registry == registries.end() || !defined) return;
+    for (const auto& [name, text] : *defined) {
+        // A replaced type of the game's own keeps its rules.
+        if (!packs.external("damage_type", name) || gameplay::player::harm_of(name)) continue;
+        const auto json = auth::Json::parse(text);
+        const auto* message = json ? json->string("message_id") : nullptr;
+        const auto number = registry_index(registries, "minecraft:damage_type", name);
+        if (!message || !number || *number >= 65535) continue;
+        const auto tagged = [&](std::string_view tag) {
+            const auto* members = packs.tag("damage_type", "minecraft:" + std::string(tag));
+            return members && std::ranges::contains(*members, name);
+        };
+        gameplay::GameData::PackDamage type{name, "death.attack." + *message};
+        const bool bare = tagged("bypasses_armor");
+        type.like = tagged("bypasses_invulnerability") ? Harm::kill :
+            tagged("is_fire") ? bare ? Harm::on_fire : Harm::in_fire :
+            tagged("is_drowning") ? Harm::drown :
+            tagged("is_freezing") ? Harm::freeze :
+            tagged("is_fall") ? Harm::stalagmite :
+            bare ? tagged("bypasses_resistance") || tagged("bypasses_effects") ? Harm::starve : Harm::generic : Harm::sting;
+        const auto* scaling = json->string("scaling");
+        type.scaling = !scaling || *scaling == "never" ? Scaling::never :
+            *scaling == "always" ? Scaling::always : Scaling::living;
+        type.pushes = !tagged("no_knockback");
+        type.number = static_cast<std::uint16_t>(*number);
+        game.pack_damage.emplace(name, std::move(type));
+    }
+}
+
+// Names of entries that packs add live as long as the process. A command
+// context or a saved table can outlive the stack that named them.
+std::string_view intern(const std::string& name) {
+    static std::mutex guard;
+    static std::set<std::string, std::less<>> names;
+    const std::scoped_lock lock(guard);
+    return *names.insert(name).first;
+}
+
+// Entries of external packs follow the game's own, whose numbers saved
+// items and chunks rely on. Among themselves they go by path and then by
+// name space, as the official servers order a registry.
+std::expected<void, std::string> append_pack_entries(data::DataPacks& packs, const std::vector<std::string>& numbered,
+                                                     std::int32_t protocol, std::vector<RegistryEntries>& registries) {
+    for (const auto& line : numbered) {
+        const auto space = line.find(' ');
+        const auto kind = line.substr(0, space), name = space == line.npos ? std::string() : line.substr(space + 1);
+        const auto registry = std::ranges::find(registries, kind, [](const auto& r) { return r.registry.substr(r.registry.find(':') + 1); });
+        if (registry == registries.end() || !std::ranges::contains(data::pack_registries(protocol), std::string_view(kind)) ||
+            !contracts::valid_storage_id(name))
+            return std::unexpected("unreadable entry order: " + line.substr(0, 200));
+        if (std::ranges::contains(registry->entries, name)) continue;
+        const auto* defined = packs.resources(kind);
+        if (!defined) return std::unexpected(std::format("no definitions for {}", registry->registry));
+        if (!defined->contains(name)) {
+            packs.note(std::format("{} {} has no definition any more", kind, name));
+            registry->lost.push_back(intern(name));
+            packs.stand_in(kind, name, kind == "enchantment"
+                ? std::format(R"({{"description":"{}","supported_items":[],"weight":1,"max_level":255,"min_cost":{{"base":1,"per_level_above_first":0}},"max_cost":{{"base":1,"per_level_above_first":0}},"anvil_cost":0,"slots":[]}})", name)
+                : defined->at(std::string(registry->entries.front())));
+        }
+        registry->entries.push_back(intern(name));
+    }
+    for (const auto kind : data::pack_registries(protocol)) {
+        const auto registry = std::ranges::find(registries, kind, [](const auto& r) { return r.registry.substr(r.registry.find(':') + 1); });
+        const auto* defined = packs.resources(kind);
+        if (registry == registries.end() || !defined) continue;
+        std::vector<std::pair<std::string_view, std::string_view>> added; // path, name
+        for (const auto& [name, json] : *defined) {
+            if (!packs.external(kind, name)) continue;
+            // An entry no client could read keeps an official server from starting.
+            if (const auto read = project_pack_entry(protocol, registry->registry, name, json); !read) return std::unexpected(read.error());
+            if (!std::ranges::contains(registry->entries, name)) added.emplace_back(std::string_view(name).substr(name.find(':') + 1), name);
+        }
+        if (added.size() > 4096) return std::unexpected(std::format("{}: too many entries", registry->registry));
+        std::ranges::sort(added);
+        for (const auto& [path, name] : added) registry->entries.push_back(intern(std::string(name)));
+    }
+    return {};
+}
+
 std::expected<void, std::string> append_core_registries(const data::DataPacks& packs, std::vector<RegistryEntries>& registries,
                                                        dialog::Pack& dialogs) {
     for (const auto& core : additional_772) {
@@ -202,6 +326,10 @@ std::expected<void, std::string> append_core_registries(const data::DataPacks& p
         }
         for (const auto& [name, json] : *defined) {
             const auto entry = std::ranges::find(core.entries, name, &CoreEntry::name);
+            if (packs.external(core.registry.substr(core.registry.find(':') + 1), name)) {
+                sent.entries.push_back(intern(name));
+                continue;
+            }
             if (entry == core.entries.end())
                 return std::unexpected(std::format("{}: new entry {} cannot be synchronized by name", core.registry, name));
             if (storage::sha256_hex(std::as_bytes(std::span(json))) != entry->sha256)
@@ -557,8 +685,11 @@ std::optional<gameplay::enchantments::ValueOperation> value_operation(const auth
 // read; another type or an unreadable requirement refuses the packs. Its
 // prevent_armor_change and prevent_equipment_drop effects (the curses) are
 // read as an object; another kind refuses the packs.
+// `without` names components to leave out.
+using Components = std::set<std::string, std::less<>>;
 std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(std::string_view name, const auth::Json& json,
-                                                                               const data::DataPacks& packs) {
+                                                                               const data::DataPacks& packs,
+                                                                               const Components& without = {}) {
     namespace en = gameplay::enchantments;
     namespace at = gameplay::attributes;
     en::Effects out;
@@ -570,7 +701,14 @@ std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(
             out.slots = static_cast<std::uint8_t>(out.slots | *bits);
         }
     }
-    const auto* effects = json.find("effects");
+    struct Listed {
+        const auth::Json* all;
+        const Components& without;
+        explicit operator bool() const { return all; }
+        const Listed* operator->() const { return this; }
+        const auth::Json* find(std::string_view component) const { return without.contains(component) ? nullptr : all->find(component); }
+    };
+    const Listed effects{json.find("effects"), without};
     // An effect's requirement, if it has one (refused when unreadable);
     // whether the damage is direct is known for attacks alone.
     const auto requirement = [&](const auth::Json& e, bool attack,
@@ -624,7 +762,7 @@ std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(
                 const auto* field = get(j, key);
                 return field && field->kind() == J::Kind::string && field->as_string() == value;
             };
-            const auto* list = get(effects, "minecraft:post_attack");
+            const auto* list = effects->find("minecraft:post_attack");
             if (!list || list->kind() != J::Kind::array || list->items().size() != 1) return {};
             const auto* event = &list->items().front();
             const auto* effect = get(event, "effect");
@@ -930,14 +1068,33 @@ std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(
         else if (op == "add_multiplied_total") effect.operation = at::Operation::add_multiplied_total;
         else return std::unexpected(std::format("enchantment {}: an unknown attribute operation", name));
         auto base = id->as_string();
-        if (base.find(':') != std::string::npos && !base.starts_with("minecraft:"))
-            return std::unexpected(std::format("enchantment {}: an attribute modifier outside the minecraft namespace", name));
         if (base.starts_with("minecraft:")) base.erase(0, 10);
         for (std::size_t s = 0; s < gameplay::equipment::slot_count; ++s)
             effect.ids[s] = base + "/" + std::string(gameplay::equipment::slot_name(static_cast<gameplay::equipment::Slot>(s)));
         out.attributes.push_back(std::move(effect));
     }
     return out;
+}
+
+// The enchantment of a pack keeps the components that Circuit can read.
+gameplay::enchantments::Effects pack_effects(std::string_view name, const auth::Json& json, data::DataPacks& packs) {
+    Components without;
+    if (auto all = enchantment_effects(name, json, packs); all) return std::move(*all);
+    const auto* effects = json.find("effects");
+    if (effects && effects->kind() == auth::Json::Kind::object)
+        for (const auto& [component, value] : effects->members()) {
+            Components others;
+            for (const auto& [other, unused] : effects->members())
+                if (other != component) others.insert(other);
+            if (const auto alone = enchantment_effects(name, json, packs, others); !alone) {
+                packs.note(std::format("{}; {} has no effect", alone.error(), component));
+                without.insert(component);
+            }
+        }
+    auto rest = enchantment_effects(name, json, packs, without);
+    if (rest) return std::move(*rest);
+    packs.note(rest.error() + "; it has no effects");
+    return {};
 }
 
 std::expected<ServerData, std::string> compile_data(const contracts::VersionBundle& bundle, const data::PackOptions& options,
@@ -971,7 +1128,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         if (const auto* defined = packs->resources("enchantment"); defined && !defined->empty()) {
             std::set<std::string_view> names, expected(enchantment_registry().entries.begin(), enchantment_registry().entries.end());
             for (const auto& [id, json] : *defined) names.insert(id);
-            if (names != expected) return std::unexpected("data packs that add or remove enchantments are not supported yet");
+            if (!std::ranges::includes(names, expected)) return std::unexpected("data packs that remove enchantments are not supported yet");
             const auto songs = std::ranges::find(out.registries, "minecraft:jukebox_song", &RegistryEntries::registry);
             out.registries.insert(songs, enchantment_registry());
         }
@@ -979,6 +1136,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         if (bundle.protocol == 772) {
             if (auto ok = append_core_registries(*packs, out.registries, *dialogs); !ok) return std::unexpected(ok.error());
         }
+        if (auto ok = append_pack_entries(*packs, options.numbered, bundle.protocol, out.registries); !ok) return std::unexpected(ok.error());
         for (const auto& [registry, tags] : packs->tags()) {
             if (registry == "function" || !lists_tags(registry, bundle.protocol, out.registries)) continue;
             NumberedTags numbered{"minecraft:" + registry, {}};
@@ -1003,6 +1161,20 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 return std::unexpected(result.error());
             out.dialogs = std::move(dialogs);
         }
+        if (packs->has_vanilla() && (!options.packs.empty() || !options.numbered.empty())) {
+            auto sent = project_pack_registries(bundle.protocol, *packs, out.registries,
+                out.dialogs ? std::span<const std::byte>(out.dialogs->packet) : std::span<const std::byte>{},
+                out.dialogs && out.dialogs->extended);
+            if (sent) out.pack_registries = std::make_shared<const PackRegistries>(std::move(*sent));
+            else {
+                // Without definitions only the game's own entries can be sent.
+                const auto added = [&](const auto& r) {
+                    return std::ranges::any_of(r.entries, [&](auto name) { return packs->external(r.registry.substr(r.registry.find(':') + 1), name); });
+                };
+                if (std::ranges::any_of(out.registries, added)) return std::unexpected(sent.error());
+                packs->note(sent.error());
+            }
+        }
         auto predicates = component_context(bundle, out.registries);
         // A command context can outlive a reload. Keep the names, including
         // empty tags, without borrowing a pointer into the old pack stack.
@@ -1013,9 +1185,10 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         out.functions = Functions::compile(bundle, *packs, &predicates);
         auto game = std::make_shared<gameplay::GameData>();
         game->fingerprint = packs->fingerprint();
-        game->trade_rebalance = experiment == "trade_rebalance";
-        game->redstone_experiments = experiment == "redstone_experiments";
-        game->minecart_improvements = experiment == "minecart_improvements";
+        read_pack_paintings(bundle, *packs, out.registries, *game);
+        game->trade_rebalance = data::selects_experiment(experiment, "trade_rebalance");
+        game->redstone_experiments = data::selects_experiment(experiment, "redstone_experiments");
+        game->minecart_improvements = data::selects_experiment(experiment, "minecart_improvements");
         // Use the same validated and flattened block tags as the client.
         // Never derive permissions from the fallback configuration packet.
         game->block_tag_protocol = bundle.protocol;
@@ -1338,7 +1511,9 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 game->enchantment_rules.emplace(*id, std::move(rules));
                 // What it does to players: its slots and attribute modifiers
                 // (refused when the data asks for what Circuit cannot do).
-                auto effects = enchantment_effects(name, *json, *packs);
+                auto effects = packs->external("enchantment", name)
+                    ? std::expected<gameplay::enchantments::Effects, std::string>(pack_effects(name, *json, *packs))
+                    : enchantment_effects(name, *json, *packs);
                 if (!effects) return std::unexpected(effects.error());
                 if (!effects->empty()) game->enchantment_effects.emplace(*id, std::move(*effects));
             }
@@ -1359,6 +1534,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             auto& shields = game->damage_bypassing_shields.emplace(tag->begin(), tag->end());
             std::ranges::sort(shields);
         }
+        read_pack_damage(*packs, out.registries, *game);
         for (const auto* name : {"minecraft:bypasses_resistance", "minecraft:bypasses_effects"}) {
             if (const auto* tag = packs->tag("damage_type", name)) {
                 auto& list = game->damage_bypassing_resistance;
@@ -1909,10 +2085,10 @@ std::expected<ServerData, std::string> load_server_data(const contracts::Version
 
 std::expected<ServerData, std::string> load_experimental_server_data(
     const contracts::VersionBundle& bundle, const data::PackOptions& options, std::string_view experiment) {
-    if (experiment != "minecart_improvements" && experiment != "redstone_experiments" && experiment != "trade_rebalance")
-        return std::unexpected("expected a single supported built-in experiment");
-    if (options.vanilla_jar.empty() || !options.packs.empty())
-        return std::unexpected("a server experiment requires the official jar without external packs");
+    if (experiment.empty() || !data::valid_experiments(experiment))
+        return std::unexpected("expected supported built-in experiments, each at most once");
+    if (options.vanilla_jar.empty())
+        return std::unexpected("a server experiment requires the official jar");
     const auto known = contracts::BundleRegistry::find(bundle.id);
     if (!known || (*known)->protocol != bundle.protocol || (*known)->game_version != bundle.game_version ||
         (*known)->schema.registries != bundle.schema.registries || (*known)->schema.content_release != bundle.schema.content_release ||
@@ -1921,10 +2097,13 @@ std::expected<ServerData, std::string> load_experimental_server_data(
     auto loaded = compile_data(bundle, options, experiment);
     if (!loaded) return loaded;
     if (!loaded->packs) return std::unexpected("missing operator pack");
-    auto packets = project_registries(bundle.protocol, *loaded->packs, loaded->registries, experiment);
+    // With external packs the definitions stand in `pack_registries`.
+    auto packets = loaded->pack_registries ? std::expected<std::vector<protocol::Bytes>, std::string>{}
+        : project_registries(bundle.protocol, *loaded->packs, loaded->registries, experiment);
     if (!packets) return std::unexpected(packets.error());
     const auto& stack = loaded->packs->packs();
-    ServerData::Experiment selected{bundle.protocol, std::string(experiment), stack.back().sha256, loaded->tags};
+    ServerData::Experiment selected{bundle.protocol, std::string(experiment), {}, loaded->tags};
+    for (const auto& pack : stack | std::views::drop(1)) selected.sha256.push_back(pack.sha256);
     loaded->complete_.emplace(stack.front().sha256, loaded->registries, std::move(*packets), std::move(selected));
     return loaded;
 }
@@ -1947,25 +2126,34 @@ std::span<const protocol::Bytes> ServerData::registry_packets() const {
         throw std::invalid_argument("experimental data requires a matching prepared configuration");
     // The listener advertises the prepared selection, but play reads
     // these switches from the game data, which an embedded host can replace.
-    if (game && (game->minecart_improvements != (name == "minecart_improvements") ||
-                 game->redstone_experiments != (name == "redstone_experiments") ||
-                 game->trade_rebalance != (name == "trade_rebalance")))
+    if (game && (game->minecart_improvements != data::selects_experiment(name, "minecart_improvements") ||
+                 game->redstone_experiments != data::selects_experiment(name, "redstone_experiments") ||
+                 game->trade_rebalance != data::selects_experiment(name, "trade_rebalance")))
         throw std::invalid_argument("gameplay flags do not match the prepared experiment");
-    if (!complete_) return {};
+    const auto own = [&]() -> std::span<const protocol::Bytes> {
+        if (!pack_registries) return {};
+        if (pack_registries->fingerprint != fingerprint())
+            throw std::invalid_argument("configured data does not match the prepared pack registries");
+        if (tags.empty() || !std::ranges::equal(registries, pack_registries->ids, [](const auto& a, const auto& b) {
+                return a.registry == b.registry && a.entries == b.entries;
+            })) throw std::invalid_argument("configured data does not match the numbers of its pack registries");
+        return pack_registries->full;
+    };
+    if (!complete_) return own();
     // Embedded callers can replace the named tables before constructing a
     // listener. Never pair cached definitions with different numeric IDs.
     const auto same = [](const auto& a, const auto& b) { return a.registry == b.registry && a.entries == b.entries; };
     const auto& selected = complete_->experiment;
-    if (!packs || packs->packs().size() != (selected ? 2U : 1U) || packs->packs().front().sha256 != complete_->jar_sha256 ||
+    if (!packs || packs->packs().size() != (selected ? selected->sha256.size() : 0U) + 1 || packs->packs().front().sha256 != complete_->jar_sha256 ||
         tags.empty() || !std::ranges::equal(registries, complete_->ids, same))
         throw std::invalid_argument("configured data does not match the prepared registry definitions");
     if (selected) {
         const auto same_tags = [](const auto& a, const auto& b) { return a.registry == b.registry && a.tags == b.tags; };
-        if (packs->packs().back().sha256 != selected->sha256 || !game || game->fingerprint != fingerprint() ||
+        if (!std::ranges::equal(packs->packs() | std::views::drop(1), selected->sha256, {}, &data::PackInfo::sha256) || !game || game->fingerprint != fingerprint() ||
             !std::ranges::equal(tags, selected->tags, same_tags))
             throw std::invalid_argument("configured data does not match the prepared experiment");
     }
-    return complete_->packets;
+    return pack_registries ? own() : complete_->packets;
 }
 
 std::string describe(const ServerData& data) {
@@ -2024,7 +2212,10 @@ std::expected<std::string, std::string> data_report(const contracts::VersionBund
     auto data = compile_data(bundle, options, experiment);
     if (!data) return std::unexpected(data.error());
     if (experiment.empty()) return describe(*data);
-    return std::format("experimental feature minecraft:{} (data inspection only)\n", experiment) + describe(*data);
+    std::string out;
+    for (const auto name : data::split_experiments(experiment))
+        out += std::format("experimental feature minecraft:{} (data inspection only)\n", name);
+    return out + describe(*data);
 }
 
 std::span<const std::string_view> point_of_interest_names(std::int32_t protocol) noexcept {

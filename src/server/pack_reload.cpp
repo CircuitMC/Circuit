@@ -4,6 +4,7 @@
 #include <circuit/gameplay/block_registry.hpp>
 #include <algorithm>
 #include <format>
+#include <ranges>
 #include <stdexcept>
 
 namespace circuit::server {
@@ -15,6 +16,7 @@ bool valid_fingerprint(std::string_view name) {
 }
 
 constexpr std::size_t list_limit = 65536;
+constexpr std::string_view numbered_name = "registry-entries.txt";
 storage::Path list_path(const storage::Path& root, const std::string& fingerprint) {
     return root / ("packs-" + fingerprint + ".txt");
 }
@@ -54,11 +56,10 @@ storage::Status check(const contracts::VersionBundle& bundle, const ServerData& 
             }
             const auto why = std::format("Circuit cannot compile {} {}", kind, id);
             const auto node = auth::Json::parse(text);
-            // In talk_broken on 1.21.4, a malformed replacement removes
-            // the advancement. The lower definition stays masked. Keep the
-            // refusal for new files and valid JSON we cannot compile.
-            if (!node && bundle.protocol == 769 && kind == "advancement" &&
-                active.recipe_book->advancement_ids.contains(id)) continue;
+            // In talk_broken and shadow, a malformed file removes the
+            // advancement. The lower definition stays masked. Keep the
+            // refusal for valid JSON that we cannot compile.
+            if (!node && kind == "advancement") continue;
             if (!node) return std::unexpected(why);
             if (kind == "loot_table" && id.starts_with("minecraft:blocks/")) {
                 const auto block = gameplay::registry::find_block(bundle.schema.content_release, "minecraft:" + id.substr(17));
@@ -105,6 +106,13 @@ std::expected<data::PackOptions, std::string> select_packs(const data::PackOptio
     return result;
 }
 
+std::expected<data::PackOptions, std::string> select_readable(const contracts::VersionBundle& bundle, const data::PackOptions& options,
+                                                              const PackList& names) {
+    auto result = select_packs(options, names);
+    if (result) std::erase_if(result->packs, [&](const auto& path) { return !data::readable_pack(path, bundle); });
+    return result;
+}
+
 storage::Status save_pack_list(storage::Filesystem& fs, const storage::Path& root, const std::string& fingerprint,
                                const PackList& names) {
     if (!valid_fingerprint(fingerprint)) return std::unexpected("Missing data fingerprint.");
@@ -145,11 +153,85 @@ data::PackOptions restore_pack_list(const storage::Filesystem& fs, const storage
     return std::move(*selected);
 }
 
+namespace {
+std::string_view kind_of(const RegistryEntries& registry) { return registry.registry.substr(registry.registry.find(':') + 1); }
+// How many entries of a registry are the game's own. They come first.
+std::size_t own_entries(const contracts::VersionBundle& bundle, const RegistryEntries& registry) {
+    if (kind_of(registry) == "enchantment") return enchantment_registry().entries.size();
+    const auto* base = synced_registries(bundle.schema.registries);
+    if (!base) return 0;
+    const auto own = std::ranges::find(*base, registry.registry, &RegistryEntries::registry);
+    return own == base->end() ? 0 : own->entries.size();
+}
+} // namespace
+
+protocol::ComponentContext game_components(const contracts::VersionBundle& bundle, const ServerData& data) {
+    auto registries = data.registries;
+    for (auto& registry : registries)
+        if (std::ranges::contains(data::pack_registries(bundle.protocol), kind_of(registry)))
+            registry.entries.resize(std::min(registry.entries.size(), own_entries(bundle, registry)));
+    auto own = component_context(bundle, std::move(registries));
+    auto out = data.components;
+    out.synced = std::move(own.synced);
+    out.name_of = std::move(own.name_of);
+    out.id_of = std::move(own.id_of);
+    out.painting = std::move(own.painting);
+    out.painting_name = std::move(own.painting_name);
+    return out;
+}
+
+std::vector<std::string> numbered_entries(const contracts::VersionBundle& bundle, const ServerData& data) {
+    std::vector<std::string> lines;
+    if (!synced_registries(bundle.schema.registries)) return lines;
+    for (const auto& registry : data.registries) {
+        const std::string kind(kind_of(registry));
+        if (!data.packs || !std::ranges::contains(data::pack_registries(bundle.protocol), std::string_view(kind))) continue;
+        for (const auto name : registry.entries | std::views::drop(own_entries(bundle, registry)))
+            if (data.packs->external(kind, name)) lines.push_back(kind + " " + std::string(name));
+    }
+    return lines;
+}
+
+storage::Status save_numbered(storage::Filesystem& fs, const storage::Path& root, const std::vector<std::string>& lines) {
+    std::string text;
+    for (const auto& line : lines) text += line + "\n";
+    const auto path = root / numbered_name;
+    const auto bytes = std::as_bytes(std::span{text});
+    if (fs.exists(path)) {
+        const auto saved = fs.read_file(path);
+        if (saved && std::ranges::equal(bytes, *saved)) return {};
+    } else if (text.empty()) return {};
+    auto temp = path;
+    temp += ".tmp";
+    if (auto result = fs.write_file(temp, bytes); !result) return result;
+    if (auto result = fs.rename(temp, path); !result) return result;
+    return fs.sync_directory(root);
+}
+
+bool has_numbered(const storage::Filesystem& fs, const storage::Path& root) { return fs.exists(root / numbered_name); }
+
+std::vector<std::string> restore_numbered(const storage::Filesystem& fs, const storage::Path& root) {
+    const auto path = root / numbered_name;
+    if (!fs.exists(path)) return {};
+    const auto bytes = fs.read_file(path);
+    if (!bytes || bytes->size() > 16u << 20) throw std::runtime_error("Unreadable registry-entries.txt");
+    std::string_view text(reinterpret_cast<const char*>(bytes->data()), bytes->size());
+    std::vector<std::string> lines;
+    while (!text.empty()) {
+        const auto end = text.find('\n');
+        if (end == text.npos) throw std::runtime_error("Truncated registry-entries.txt");
+        lines.emplace_back(text.substr(0, end));
+        text.remove_prefix(end + 1);
+    }
+    return lines;
+}
+
 std::expected<std::shared_ptr<const ServerData>, std::string>
 reload_data(const contracts::VersionBundle& bundle, const data::PackOptions& options, const ServerData& active,
             const data::DataPacks::TagReads& generator_tags) {
     try {
-        auto next = load_server_data(bundle, options);
+        const auto experiment = active.experiment();
+        auto next = experiment.empty() ? load_server_data(bundle, options) : load_experimental_server_data(bundle, options, experiment);
         if (!next) return std::unexpected(next.error());
         if (active.packs && next->packs)
             if (const auto changed = active.packs->changed_generator_input(*next->packs, generator_tags))

@@ -250,6 +250,7 @@ private:
         auto id = in.identifier();
         if (!id) return {};
         const auto known = [&] {
+            if (packs && packs->external(registry.substr(registry.find(':') + 1), *id)) return true;
             if (registry == "minecraft:enchantment") return std::ranges::contains(enchantment_registry().entries, *id);
             const auto* registries = synced_registries(bundle.schema.registries);
             return registries && registry_index(*registries, registry, *id).has_value();

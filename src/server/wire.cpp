@@ -306,8 +306,9 @@ Bytes Wire::known_packs(std::string_view version) const {
 }
 Bytes Wire::known_packs(std::string_view version, std::string_view experiment) const {
     Writer w;
-    w.varint(experiment.empty() ? 1 : 2).string("minecraft").string("core").string(version);
-    if (!experiment.empty()) w.string("minecraft").string(experiment).string(version);
+    const auto selected = data::split_experiments(experiment);
+    w.varint(static_cast<std::int32_t>(selected.size()) + 1).string("minecraft").string("core").string(version);
+    for (const auto name : selected) w.string("minecraft").string(name).string(version);
     return packet(id_->cfg_known_packs, w);
 }
 Bytes Wire::registry_data(std::string_view registry, const std::vector<std::string_view>& entries) const {
@@ -323,6 +324,16 @@ Bytes Wire::registry_data(std::string_view registry,
     for (const auto& [name, data] : entries) {
         w.string(name).boolean(true);
         nbt::write_network(w, data);
+    }
+    return packet(id_->cfg_registry_data, w);
+}
+Bytes Wire::registry_data(std::string_view registry,
+                          const std::vector<std::pair<std::string_view, std::optional<nbt::Tag>>>& entries) const {
+    Writer w;
+    w.string(registry).varint(static_cast<std::int32_t>(entries.size()));
+    for (const auto& [name, data] : entries) {
+        w.string(name).boolean(data.has_value());
+        if (data) nbt::write_network(w, *data);
     }
     return packet(id_->cfg_registry_data, w);
 }

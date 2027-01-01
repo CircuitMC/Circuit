@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "registries.hpp"
+#include <algorithm>
 #include <circuit/gameplay/effects.hpp>
 #include <circuit/protocol/content.hpp>
 #include <memory>
+#include <tuple>
 
 namespace circuit::server {
 namespace nbt = protocol::nbt;
@@ -368,6 +370,26 @@ protocol::ComponentContext component_context(const contracts::VersionBundle& bun
         for (std::size_t i = 0; i < r->entries.size(); ++i)
             if (r->entries[i] == full) return static_cast<std::uint32_t>(i);
         return std::nullopt;
+    };
+    // The older registry skips dennis.
+    const bool older = bundle.protocol == 769;
+    ctx.painting = [find, id_of = ctx.id_of, older](std::string_view name) -> contracts::Hung {
+        const auto* r = find("painting_variant");
+        auto id = id_of("painting_variant", name);
+        if (r && !r->entries.empty() && (!id || std::ranges::contains(r->lost, r->entries[*id])))
+            id = static_cast<std::uint32_t>(std::ranges::min_element(r->entries, {}, [&](std::string_view entry) {
+                const auto colon = entry.find(':');
+                return std::tuple(std::ranges::contains(r->lost, entry), entry.substr(colon + 1), entry.substr(0, colon));
+            }) - r->entries.begin());
+        const auto variant = id.value_or(0) + (older && id.value_or(0) >= 14);
+        if (!r || !id || variant > UINT8_MAX) return {};
+        return {static_cast<std::uint8_t>(variant), *id < r->sizes.size() ? r->sizes[*id] : std::uint8_t{}};
+    };
+    ctx.painting_name = [find, older](contracts::Hung painting) -> std::optional<std::string> {
+        const auto* r = find("painting_variant");
+        const std::size_t id = painting.variant - (older && painting.variant > 14);
+        if (!r || id >= r->entries.size() || (older && painting.variant == 14)) return std::nullopt;
+        return std::string(r->entries[id]);
     };
     return ctx;
 }
