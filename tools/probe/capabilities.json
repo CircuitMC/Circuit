@@ -42,6 +42,14 @@
       "question": "Is there an advancement trigger for gear that shears take off a creature?",
       "manual": "The trigger player_sheared_equipment in the registry report trigger_type."
     },
+    "potion_duration_scale": {
+      "question": "Can a shot carry an explicit potion duration scale?",
+      "detect": {"command": "give @a arrow[potion_duration_scale=0.5f]", "accepted": true, "refused": false}
+    },
+    "player_saddle": {
+      "question": "Can players wear body and saddle gear in slots outside their inventory?",
+      "manual": "Try item replace entity on a player in armor.body and saddle, then read equipment."
+    },
     "tooltip_display_component": {
       "question": "Does the tooltip_display component say which components a tooltip hides?",
       "detect": {"command": "give @a stone[tooltip_display={hide_tooltip:true}]", "accepted": true, "refused": false}
@@ -57,6 +65,11 @@
       "question": "Do items carry components or a tag?",
       "values": ["tag", "components"],
       "detect": {"command": "give @a minecraft:stick[minecraft:damage=1]", "accepted": "components", "refused": "tag"}
+    },
+    "enchantments": {
+      "question": "Are levels nested in the enchantments component or given directly?",
+      "manual": "Read the components of an enchanted tool in Inventory.",
+      "values": ["levels", "direct"]
     },
     "sneaking": {
       "question": "Does the client start to sneak with an action of its entity or with the keys it holds?",
@@ -74,6 +87,11 @@
       "question": "Names of game rules; null where the version has none.",
       "detect_each": "gamerule {}",
       "keys": ["mob_spawning", "daylight_cycle", "weather_cycle", "random_tick_speed", "spawn_chunk_radius", "mob_griefing", "fire_tick", "tile_drops", "mob_loot", "patrol_spawning", "trader_spawning", "insomnia", "command_chain_length", "command_blocks_changed"]
+    },
+    "player_field": {
+      "question": "Name of the fall distance field in player data.",
+      "manual": "Read the player's data after a fall.",
+      "keys": ["fall_distance"]
     },
     "entity": {
       "question": "Entity types whose name differs between versions.",

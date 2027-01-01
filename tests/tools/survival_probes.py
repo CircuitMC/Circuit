@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Dry runs of the survival scenes. No process, jar, network or registry report is needed."""
+import json
+from pathlib import Path
+import re
+import struct
+import unittest
+
+from probekit import ProbeError, client, probes, runner, server, snbt, survival, versions
+
+ROOT = Path(__file__).resolve().parents[2]
+COMMANDS = ROOT / "tests/fixtures/commands"
+
+
+class Declaration:
+    """The packet rows of command_table.cpp, pinned to the level-four hashes of command_level_cases.cpp.
+
+    Walk literals, redirects and argument widths. Check numeric limits and SNBT. The packet
+    cannot describe the registry or the codecs inside a component, predicate or selector.
+    """
+    def __init__(self, version):
+        suffix = str(version).replace(".", "_")
+        self.new = version.protocol == 772
+        self.nodes = []
+        for line in (ROOT / f"src/view/command_tree_{suffix}.inc").read_text().splitlines():
+            if not line or not line[0].isdigit():
+                continue
+            flags, name, parser, properties, suggest, link, level, spans = [s if s != "." else "" for s in line.split()]
+            children = []
+            for span in spans.split(",") if spans else ():
+                first, _, last = span.partition("-")
+                children.extend(range(int(first), int(last or first) + 1))
+            self.nodes.append((int(flags), name, parser, properties, suggest, int(link) if link else None, children))
+        self.roots = {self.nodes[i][1]: i for i in self.nodes[0][-1]}
+        self.expected = {(int(level), name): digest for line in (COMMANDS / f"tree-{version}.txt").read_text().splitlines()
+                         if line and line[0].isdigit() for level, name, digest in [line.split()]}
+        self.checked = set()
+
+    def describe(self, index):
+        flags, name, parser, prop, suggest, link, children = self.nodes[index]
+        fields = [name, str(flags), parser, prop, "minecraft:" + suggest if suggest else "",
+                  "-" if link is None else self.nodes[link][1]]
+        return "|".join(fields) + "(" + ",".join(map(self.describe, children)) + ")"
+
+    def width(self, node, words):
+        _, name, parser, prop, *rest = self.nodes[node]
+        word = words[0]
+        if not parser:
+            return int(name == word)
+        kind = int(parser)
+        if self.new and kind > 16:
+            kind -= 1
+        if kind in (8, 9, 10, 11, 28):
+            width = 3 if kind in (8, 10) else 2
+            pattern = r"-?\d+" if kind in (8, 9) else r"-?(?:\d+\.?\d*|\.\d+)"
+            return width if all(re.fullmatch(pattern, x) for x in words[:width]) else 0
+        if kind == 0:
+            return int(word in ("true", "false"))
+        if kind in (1, 2, 3):
+            if not re.fullmatch(r"-?\d+" if kind == 3 else r"-?\d+(?:\.\d+)?", word):
+                return 0
+            limits = bytes.fromhex(prop)
+            fmt = {1: ">f", 2: ">d", 3: ">i"}[kind]
+            values = iter(struct.iter_unpack(fmt, limits[1:]))
+            if limits[0] & 1 and float(word) < next(values)[0]:
+                return 0
+            if limits[0] & 2 and float(word) > next(values)[0]:
+                return 0
+        if kind == 6 and word.startswith(("@a", "@e")) and int(prop, 16) & 1 and "limit=1" not in word:
+            return 0
+        if kind in (20, 21):
+            snbt.read(word)
+        if kind in (12, 13, 14, 15) and "{" in word and "[" not in word.partition("{")[0]:
+            snbt.read(word[word.index("{"):])
+        if kind == 41 and word not in ("survival", "creative", "spectator", "adventure"):
+            return 0
+        return 1
+
+    def check(self, command, level=4):
+        if (command, level) in self.checked:
+            return
+        self.checked.add((command, level))
+        words = command.split()
+        root = words[0]
+        if (level, root) not in self.expected:
+            raise AssertionError(f"missing root at level {level}: {command}")
+        if root in self.roots:
+            h = 0xcbf29ce484222325
+            for byte in self.describe(self.roots.pop(root)).encode():
+                h = ((h ^ byte) * 0x100000001b3) & ((1 << 64) - 1)
+            if f"{h:016x}" != self.expected[4, root]:
+                raise AssertionError(f"tree differs from recording: {root}")
+
+        def visit(index, remaining):
+            flags, _, _, _, _, link, children = self.nodes[index]
+            if not remaining:
+                return flags & 4
+            if link is not None:
+                if link == 0:
+                    self.check(" ".join(remaining), level)
+                    return True
+                return visit(link, remaining)
+            for child in children:
+                size = self.width(child, remaining)
+                if 0 < size <= len(remaining) and visit(child, remaining[size:]):
+                    return True
+            return False
+        if not visit(0, words):
+            raise AssertionError(command)
+
+
+class Player(client.Client):
+    def __init__(self, host, name):
+        self.server, self.name, self.entity, self.sequence = host, name, len(host.clients) + 1, 0
+        self.pending = []
+
+    def request(self, **request):
+        json.dumps(request)
+        if request["op"] == "send" and request["packet"] == "chat_command":
+            self.server.tree.check(request["params"]["command"])
+        return {}
+
+    def rows(self):
+        result, self.pending = self.pending, []
+        return result
+
+    def quit(self):
+        self.server.clients.remove(self)
+
+
+class Dry(server.Server):
+    """Exercise the real scripts, including loops and generated pack files, with deterministic inputs."""
+    def __init__(self, version, tree):
+        self.version, self.tree, self.clients, self.now = version, tree, [], 0
+        self.messages, self.seen = [], set()
+
+    def join(self, name, **options):
+        player = Player(self, name)
+        self.clients.append(player)
+        return player
+
+    def pack(self, name, files):
+        json.dumps(files)
+        for path, content in files.items():
+            if path.endswith(".mcfunction"):
+                for line in content.splitlines():
+                    self.tree.check(line, 2)
+
+    def names(self, kind):
+        return {1: "sheep"}
+
+    def step(self, ticks=1):
+        self.tree.check(f"tick step {ticks}")
+        self.now += ticks
+
+    def answers(self, commands, **options):
+        self.now += 1
+        return [self.reply(command) for command in commands]
+
+    def reply(self, command):
+        self.tree.check(command)
+        self.seen.add(command.split()[0])
+        if command.startswith("say "):
+            for player in self.clients:
+                player.pending.append(["rx", "system_chat", {"content": command[4:]}])
+        if command.startswith("summon sheep"):
+            for player in self.clients:
+                player.pending.append(["rx", "spawn_entity", {"entityId": 10, "type": 1}])
+        if command.startswith("scoreboard players get"):
+            return [f"alice has {self.now} [{command.split()[-1]}]"]
+        if command.startswith("data get storage landing:log"):
+            index = int(command.split("[")[1][:-1])
+            return [f"Storage landing:log has the following contents: {{turn:{index},Health:10f,foodLevel:0,"
+                    "foodExhaustionLevel:0f,foodSaturationLevel:0f,foodTickTimer:0}"]
+        if command.startswith("execute ") and "run data get entity" in command:
+            return ["Arrow has the following entity data: {Motion:[0d,0d,3d]}"]
+        if command.startswith("data get entity "):
+            key = command.split()[-1]
+            if key == "active_effects":
+                return [f"Found no elements matching {key}"]
+            fields = {"Inventory": json.dumps([{"Slot": i} for i in range(36)]), "Health": "0f", "Pos": "[0d,-60d,0d]"}
+            return [f"alice has the following entity data: {fields.get(key, '0')}"]
+        return ["Test passed"]
+
+
+class Survival(unittest.TestCase):
+    def test_scenes(self):
+        for version in versions.load().values():
+            tree = Declaration(version)
+            for probe in probes.load().values():
+                if probe.topic != "survival" or version.missing(probe.requires):
+                    continue
+                with self.subTest(version=str(version), topic=probe.id):
+                    host, rows = Dry(version, tree), {}
+                    class Writer:
+                        def row(self, name, status, value=None, reason=None, sample=0):
+                            if status not in ("observed", "not-applicable") or (name, sample) in rows:
+                                raise AssertionError((name, status, reason))
+                            rows[name, sample] = json.dumps(value, allow_nan=False)
+                    context = probes.Context(probe, version, host, Writer(), host)
+                    module = probe.module()
+                    if hasattr(module, "prepare"):
+                        module.prepare(context)
+                    runner.execute(module, context)
+                    self.assertTrue(rows)
+                    self.assertLessEqual(probe.data["minutes"], 10)
+                    self.assertTrue(module.__doc__)
+
+    def test_answers(self):
+        for version in versions.load():
+            def first(source, key):
+                lines = (COMMANDS / f"{source}-{version}.txt").read_text().splitlines()
+                message = next(line[2:] for line in lines if line.startswith("< ") and f'commands.data.{key}.query' in line)
+                return server.render(snbt.read(message)["with"][-1], {})
+            # The component trees include the punctuation, quotes and numeric suffixes.
+            inventory = first("talk_modify", "entity")
+            result = survival.value(["alice has the following entity data: " + inventory, "alice fell from a high place"])
+            self.assertEqual(result[0]["id"], "minecraft:stick")
+            self.assertEqual(survival.value(["Storage t:x has the following contents: " + first("snbt", "storage")]), {"a": 1})
+            rows = [json.loads(line) for line in (ROOT / f"tests/fixtures/probes/progress/told-{version}.jsonl").read_text().splitlines()]
+            held = next(row["value"]["holds"] for row in rows if row.get("case") == "the second criterion")
+            self.assertEqual(survival.score([held["score"]]), 1)
+            self.assertTrue(survival.passed([held["diamonds"]]))
+            self.assertFalse(survival.passed([held["lying"]]))
+        for answer in ([], ["bad<--[HERE]"], ["Unsupported query"]):
+            for parse in (survival.score, survival.passed, lambda lines: survival.value(lines, optional=True)):
+                with self.assertRaises(ProbeError):
+                    parse(answer)

@@ -28,6 +28,7 @@
   "forms": {
     "text_component": "json_string",
     "item": "components",
+    "enchantments": "levels",
     "sneaking": "entity_action",
     "window_click_carried": "item"
   },
@@ -48,6 +49,7 @@
       "command_chain_length": "maxCommandChainLength",
       "command_blocks_changed": "commandModificationBlockLimit"
     },
+    "player_field": {"fall_distance": "FallDistance"},
     "entity": {
       "thrown_splash_potion": "minecraft:potion",
       "thrown_lingering_potion": "minecraft:potion"
@@ -79,6 +81,8 @@
     "player_loaded_packet": true,
     "equipment_field": false,
     "sheared_equipment_trigger": false,
+    "potion_duration_scale": false,
+    "player_saddle": false,
     "tooltip_display_component": false
   }
 }
