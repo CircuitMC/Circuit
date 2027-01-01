@@ -3,6 +3,7 @@
 // (probes travel/ground and travel/links), layout by layout.
 #include "recorded.hpp"
 #include "transit.hpp"
+#include <cmath>
 #include <format>
 #include <sstream>
 
@@ -88,6 +89,41 @@ void replay(const std::string& probe, const std::string& version) {
     require(count > 80 && !differ, std::format("{} {}: {} of {} differ{}", probe, version, differ, count, wrong));
 }
 
+// Where a gateway without an exact exit sets a body down (probe travel/gateways).
+void exits(const std::string& version) {
+    constexpr BlockPos from{284, 90, 0}, exit{300, 80, 0};
+    std::string wrong;
+    int count = 0;
+    recorded::each("travel/gateways", version, [&](const std::string& name, const Json& value) {
+        const auto* built = value.find("built");
+        if (!built) return;
+        Transit world("java-" + version);
+        const auto there = [](auto) { return destination; };
+        std::vector<CommandBody> blocks{ticket(7, chunk_of(exit), 3), SetGameRule{"doTileDrops", 0}, place(from, registry_block("end_gateway"))};
+        for (const auto& b : built->items())
+            blocks.push_back(place({number(b, 0), number(b, 1), number(b, 2)}, recorded::block(b.items().at(3).as_string())));
+        auto scene = world.advance(world.admit(std::move(blocks), there));
+        for (auto& [at, box] : scene.level(destination).block_entities)
+            if (at == from) {
+                box.gateway->exit = exit;
+                box.gateway->age = 300;
+            }
+        world.open(scene);
+        world.advance(world.admit({SpawnItem{{from.x + .5, from.y + .2, from.z + .5}, {}, {items::coal, 1}, 200, 20}}, there));
+        std::string here = "stayed";
+        for (int i = 0; i < 4 && here == "stayed"; ++i)
+            for (const auto& e : world.advance({}).level(destination).entities)
+                if (e.position.x > 290) here = std::format("{} {} {}", e.position.x, std::ceil(e.position.y), e.position.z);
+        const auto& to = recorded::at(recorded::at(value, "at"), "Pos").items();
+        const auto expected = std::format("{} {} {}", to.at(0).as_number(), to.at(1).as_number(), to.at(2).as_number());
+        ++count;
+        if (here != expected) wrong += std::format("\n{}: recorded {}, here {}", name, expected, here);
+    });
+    require(count > 100 && wrong.empty(), std::format("{} cases{}", count, wrong));
+}
+
+CIRCUIT_TEST("a gateway finds the ground around its exit that the official servers find (1.21.4)") { exits("1.21.4"); }
+CIRCUIT_TEST("a gateway finds the ground around its exit that the official servers find (1.21.8)") { exits("1.21.8"); }
 CIRCUIT_TEST("new frames stand where the official servers build them (1.21.4)") { replay("ground", "1.21.4"); }
 CIRCUIT_TEST("new frames stand where the official servers build them (1.21.8)") { replay("ground", "1.21.8"); }
 CIRCUIT_TEST("a portal leads to the exit that the official servers choose (1.21.4)") { replay("links", "1.21.4"); }
