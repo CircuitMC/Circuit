@@ -127,7 +127,8 @@
       "creatures/door_routes",
       "creatures/door_rows",
       "creatures/spawn_flags",
-      "creatures/door_company"
+      "creatures/door_company",
+      "creatures/door_memory"
     ],
     "Raids": [
       "villages/omens",
