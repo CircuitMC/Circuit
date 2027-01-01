@@ -1,14 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Behind the door at x=8 the way bends back two blocks beside it, so a villager is near the
-door again 46 ticks after it opened it. It could close the door after 23 ticks, but for the
-company that stands in it until tick 30. Closed near tick 46: it kept the door in mind.
-Left open: it forgot the door at the first attempt. "free" has no company and is the
-control, "stays" keeps it, "fast" is further on at each attempt. Seed 557, two trials.
+door again 46 ticks after it opened it. It would close the door after 23 ticks, but for the
+second villager that is still on its way through it. Closed by the first one near tick 46: it
+kept the door in mind. Left open until the second one closes it on its own account: it
+forgot the door at the first attempt. Compare with the ticks in creatures/door_company.
+"free" is the control, and "far" is beyond three blocks at the first attempt only.
+Seed 557, two trials.
 """
 from probekit.corridor import STRONG, Watch, corridor, door
-from probekit.scenes import Scene, check
+from probekit.scenes import Scene
 
-LANES = ("free", "leaves", "stays", "fast")
+# Blocks between the two villagers, the bend and the speed of the first one.
+LANES = {"free": (0, 10, .5), "near": (2.5, 10, .5), "behind": (3.25, 10, .5), "far": (0, 11, .57)}
 
 
 def run(context):
@@ -22,12 +25,13 @@ def run(context):
         server.step(21)
         stage.setup("?kill @e[type=!player]")
         lanes = {name: 6*i - 8 for i, name in enumerate(LANES)}
-        subjects, company = {}, {}
+        subjects = {}
         for name, z in lanes.items():
+            bend = LANES[name][1]
             corridor(server, z)
             corridor(server, z+2)
-            stage.setup(f"fill 8 -40 {z+1} 14 -38 {z+1} stone", f"fill 10 -40 {z} 10 -38 {z+2} air",
-                        f"fill 11 -40 {z} 14 -38 {z+2} stone", f"setblock 8 -38 {z+2} air",
+            stage.setup(f"?fill -1 -41 {z-1} 1 -37 {z+1} stone", f"fill 0 -40 {z} 1 -38 {z} air", f"fill 8 -40 {z+1} 14 -38 {z+1} stone", f"fill {bend} -40 {z} {bend} -38 {z+2} air",
+                        f"fill {bend+1} -40 {z} 14 -38 {z+2} stone", f"setblock 8 -38 {z+2} air",
                         f"setblock 3 -40 {z+2} red_bed[part=foot,facing=west]",
                         f"?setblock 2 -40 {z+2} red_bed[part=head,facing=west]")
             door(server, z)
@@ -35,27 +39,16 @@ def run(context):
         viewer.rows()
         watch = Watch(context, viewer, every_x=True)
         for name, z in lanes.items():
-            fast = ',attributes:[{id:"minecraft:movement_speed",base:0.7d}]'
-            subjects[name] = stage.summon("villager", 4.5, -40, z+.5,
-                ("PersistenceRequired:1b" + fast if name == "fast" else STRONG) +
-                f',Brain:{{memories:{{"minecraft:home":{{value:{{pos:[I;2,-40,{z+2}],dimension:"minecraft:overworld"}}}}}}}}')
-        opened, done = {}, []
+            gap, _, speed = LANES[name]
+            home = f',Brain:{{memories:{{"minecraft:home":{{value:{{pos:[I;2,-40,{z+2}],dimension:"minecraft:overworld"}}}}}}}}'
+            subjects[name] = stage.summon("villager", 4.5, -40, z+.5, 'PersistenceRequired:1b,attributes:[{id:"minecraft:movement_speed",base:' +
+                                          f"{speed}d}}]" + home)
+            if gap:
+                subjects[name + " second"] = stage.summon("villager", 4.5-gap, -40, z+.5, STRONG + home)
         for tick in range(1, 141):
             server.step()
             watch.sample(tick, subjects)
-            for name, z in lanes.items():
-                if name not in opened and check(server, f"block 8 -40 {z} oak_door[open=true]"):
-                    opened[name] = tick
-                if name not in opened:
-                    continue
-                if name in ("leaves", "stays") and tick == opened[name] + 10:
-                    company[name] = stage.summon("villager", 8.5, -40, z+.5, "NoAI:1b," + STRONG)
-                elif name == "leaves" and tick == opened[name] + 30:
-                    stage.setup(f"tp {company[name]} 30.5 -60 30.5")
-                else:
-                    continue
-                done.append([name, tick])
-        return {"lanes": lanes, "opened": opened, "happened": done, "paths": watch.paths, "events": watch.events}
+        return {"lanes": lanes, "paths": watch.paths, "events": watch.events}
 
     for n in range(2):
         context.case(f"all lanes trial {n}", trial)
