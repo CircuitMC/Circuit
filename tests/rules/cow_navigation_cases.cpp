@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/gameplay/cow_contact.hpp"
 #include "../../src/gameplay/cow_navigation.hpp"
 #include "../support/check.hpp"
 #include <array>
@@ -179,7 +180,7 @@ CIRCUIT_TEST("mobile cow proposals cross the seam and carry a single interval co
                 require((next->motion.position.x < 0) == (reverse == (i >= crossing)), "measured crossing");
                 if (i < 59) {
                     const auto* goal = std::get_if<Courtship>(&next->pairing);
-                    require(!next->calf_velocity && goal && goal->target == peers[0].uuid && goal->elapsed == std::min(i - 1, 57),
+                    require(goal && goal->target == peers[0].uuid && goal->elapsed == std::min(i - 1, 57),
                             "one interval per active turn");
                     prior = *goal;
                 } else {
@@ -188,9 +189,10 @@ CIRCUIT_TEST("mobile cow proposals cross the seam and carry a single interval co
                                 birth->position == me.position && birth->calf.age == -24000 && birth->cooldown == 6000 &&
                                 birth->drop_experience == reverse && !next->motion.waypoint,
                             "last decision uses the position before walking and clears steering");
-                    require(next->calf_velocity && next->calf_velocity->y == 0 &&
-                                (input == WalkingInput::direct ? next->calf_velocity->x == 0 :
-                                 (reverse ? next->calf_velocity->x > 0 : next->calf_velocity->x < 0)),
+                    const auto pushed = birth_contact(birth->position, next->motion.position, next->motion.velocity);
+                    require(pushed && pushed->calf.y == 0 &&
+                                (input == WalkingInput::direct ? pushed->calf.x == 0 :
+                                 (reverse ? pushed->calf.x > 0 : pushed->calf.x < 0)),
                             "calf velocity follows the final displacement");
                     me.timers = {.age = birth->cooldown};
                     peers[0].timers = {.age = birth->cooldown, .no_ai = true};
