@@ -8,6 +8,7 @@
 #include "entities.hpp"
 #include "operation_labels.hpp"
 #include "../server/sound_seed.hpp"
+#include "trail.hpp"
 #include "../server/function_reply.hpp"
 #include "limits.hpp"
 #include "recovery.hpp"
@@ -468,6 +469,7 @@ private:
                         const FrozenAvatarNotice* frozen = nullptr);
     void avatar_finish(Player&, net::Outbox&);
     void footstep(const Player&, const gameplay::PlayerAvatar&, const runtime::Engine&, net::Outbox&);
+    std::map<net::ConnId, Trail::Update> trail_updates();
     void avatar_observe(Player& subject, net::ConnId viewer, std::int32_t number, const protocol::Bytes& bundle, net::Outbox&);
     void avatar_strike(std::span<const contracts::TraceRecord>&, net::Outbox&);
     void melee_contact(std::span<const contracts::TraceRecord>, const EntityView::Shooter&, net::Outbox&,
@@ -608,6 +610,8 @@ private:
         std::int32_t teleport{1};
         bool sprinting{}, moving{}, correction{}, awaiting_resume{}, turn_after_load{}, committed_position{};
         std::optional<contracts::PlayerMove> motion{};
+        std::optional<Trail> trail{}; // what the viewers of this player know
+        float head{}; // the yaw of the tick before
         // Where the last request of `motion` sets off, and the reports held
         // back because the blocks of the last tick seem to refuse it. The
         // inbox bounds them. The receipt of that request releases or drops

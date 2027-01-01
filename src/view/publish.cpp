@@ -870,6 +870,11 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
     }
     for (auto id : batch.forgot)
         for (const auto& [subject, _] : clients_.at(id).others) pending[id].insert(subject);
+    // Each body tells all its viewers the same, so it is encoded once.
+    const auto steps = avatars() ? trail_updates() : std::map<ConnId, Trail::Update>{};
+    for (const auto& [id, _] : steps)
+        if (const auto it = followers_.find(id); it != followers_.end())
+            for (auto viewer : it->second) pending[viewer].insert(id);
     const bool enabled = locator_enabled();
     std::vector<ConnId> changed;
     if (enabled) {
@@ -939,14 +944,23 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
                 const auto bundle = avatars() ? std::optional(protocol::Writer().varint(wire_.ids().id(
                     protocol::State::play, protocol::Bound::clientbound, "bundle_delimiter")).take()) : std::nullopt;
                 if (bundle) out.send(id, *bundle);
+                const auto& trail = clients_.at(subject).trail;
+                const auto at = trail ? trail->base() : p.position;
+                const auto yaw = trail ? trail->yaw() : p.yaw;
                 out.send(id, wire_.spawn_entity(it->second, p.profile.uuid, tables_.entity_type("minecraft:player").value(),
-                                                p.position, p.pitch, p.yaw, p.yaw, 0));
+                                                at, trail ? trail->pitch() : p.pitch, yaw, trail ? trail->head() : p.yaw, 0));
                 if (bundle) avatar_observe(p, id, it->second, *bundle, out);
-            } else if (moved_.contains(subject)) {
+            } else if (!avatars() && moved_.contains(subject)) {
                 out.send(id, wire_.entity_position(it->second, p.position, p.yaw, p.pitch, false));
                 out.send(id, wire_.head_rotation(it->second, p.yaw));
-            } else continue;
-            if (avatars()) continue;
+            } else if (!avatars()) continue;
+            if (avatars()) {
+                if (const auto step = steps.find(subject); step != steps.end()) {
+                    if (!step->second.move.empty()) out.send(id, step->second.move);
+                    if (!step->second.head.empty()) out.send(id, step->second.head);
+                }
+                continue;
+            }
             server::Wire::PlayerData data{};
             data.skin_parts = p.skin_parts;
             data.main_hand = p.main_hand;
@@ -956,6 +970,24 @@ void Sessions::participants(const ChunkWatchers::Changes& batch, net::Outbox& ou
     }
     publish_waypoints(changed, enabled, out);
     moved_ = std::move(deferred);
+}
+
+// Players are told every second tick. The head follows the body a tick late.
+std::map<net::ConnId, Trail::Update> Sessions::trail_updates() {
+    std::map<net::ConnId, Trail::Update> result;
+    for (auto& [id, client] : clients_) {
+        const auto& p = players_.at(id);
+        const bool grounded = client.avatar && client.avatar->previous && client.avatar->previous->on_ground;
+        const float head = std::exchange(client.head, p.yaw);
+        const Trail::Pose pose{p.position, p.yaw, p.pitch, head, grounded};
+        if (!client.trail) client.trail.emplace(pose);
+        // Without viewers the next one starts at the present place.
+        else if (const auto seen = followers_.find(id); seen == followers_.end() || seen->second.empty())
+            client.trail->restart({p.position, p.yaw, p.pitch, p.yaw, grounded});
+        auto update = client.trail->advance(wire_, p.number, pose, 2);
+        if (!update.empty()) result.emplace(id, std::move(update));
+    }
+    return result;
 }
 
 server::WireStack Sessions::stack(const ItemStack& item) const {
