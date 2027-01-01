@@ -92,8 +92,7 @@ def run(context):
         if ending == "peaceful":
             server.setup("kill bob")
             result["alone"] = watch.take(30)
-            watch.players["bob"].send("client_command", actionId="perform_respawn")
-            server.step(5)
+            watch.respawn("bob")
             server.setup("difficulty peaceful")
         elif ending == "support":
             server.setup("setblock 15 -58 8 air")
@@ -104,7 +103,8 @@ def run(context):
             encounter.travel(watch, "bob", "the_nether", "0.5 100 0.5")
             result["away"] = watch.take(25)
             encounter.travel(watch, "bob", "overworld", "24.5 -60 8.5")
-            server.setup("time set 23500")
+            server.setup("time set 23960")
+            server.rules(daylight_cycle=True)
         else:
             server.setup(f"tp {GUARDIAN} 40.5 -60 8.5", "forceload remove all",
                          "forceload add " + ("40 8" if natural else "15 8"),
@@ -116,6 +116,7 @@ def run(context):
             server.load(-16, -16, 63, 47)
             server.setup("tp alice 20.5 -60 14.5", "tp bob 26.5 -60 8.5")
         result["after"] = watch.take(100)
+        server.rules(daylight_cycle=False)
         return result
 
     for natural in (False, True):

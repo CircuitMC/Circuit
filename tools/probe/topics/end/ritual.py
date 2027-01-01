@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Seed 1. A first victory, an interruption after the first rebuild, a whole ritual
-with three restarts and one repeat kill. Compare all ten pillars within each rebuild.
+"""Seed 1. A first victory, one uninterrupted repeat kill, an interruption after the
+first rebuild and a ritual with three restarts. Compare all ten pillars within each rebuild.
 
 A surviving beam or protected crystal dates cleanup. The first new beam after loading
 distinguishes a restarted phase, a resumed counter and an abort. Cow Health and Motion
@@ -20,15 +20,26 @@ def run(context):
 
     def offer():
         server.setup("?kill @e[type=experience_orb]", "?kill @e[type=end_crystal]",
+                     end.END + f"tp bob {x+8.5} {y+1} {z+4.5}",
                      "item replace entity alice weapon.mainhand with end_crystal 4")
         for dx, dz in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             server.setup(end.END + f"tp alice {x+.5+dx*5} {y+1} {z+.5+dz*5}")
             watch.players["alice"].use_on(x+3*dx, y, z+3*dz, cursor=(.5, 1., .5))
+            if server.kind == "official":
+                watch.players["alice"].request(op="settle")
         server.setup(end.END + f"tp alice {x+8.5} {y+1} {z+.5}")
         start = watch.take(12)
         if len(start["frames"][-1].get("end_crystal", [])) < 4:
             raise ProbeError("missing offering")
         return start
+
+    def uninterrupted():
+        result = {"offer": offer(), "stages": [watch.take(160) for _ in range(4)]}
+        result["fight"] = end.saved(server)
+        return result
+
+    context.case("uninterrupted", uninterrupted)
+    context.case("repeat death", lambda: end.kill(watch))
 
     def interrupt():
         result = {"offer": offer(), "rebuild": watch.take(155)}
@@ -62,4 +73,3 @@ def run(context):
                 break
         return result
     context.case("restart at each stage", rebuild)
-    context.case("repeat death", lambda: end.kill(watch))

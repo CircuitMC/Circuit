@@ -159,10 +159,17 @@ def dry(probe, version, tree, frame=None, answers=None, spawns=()):
             count, self.marks = self.marks, 0
             return [("rx", "system_chat", {"content": encounter.MARK})] * count + [
                 ("rx", "spawn_entity", {"entityId": i + 1, "type": i, "objectUUID": "00000001-0000-0002-0000-000300000004"}) for i in range(len(spawns))
-            ] + [("rx", "explosion", {})]
+            ] + [("rx", "explosion", {}), ("rx", "statistics", {"entries": []})]
+
+        def request(self, op):
+            assert op == "settle"
+
+        def send(self, packet, **params):
+            if packet == "chat_command":
+                tree.check(params["command"])
 
         def __getattr__(self, key):
-            if key not in ("use", "use_on", "look", "sneak", "quit", "send"):
+            if key not in ("use", "use_on", "look", "sneak", "quit"):
                 raise AttributeError(key)
             return lambda *args, **kw: None
 
@@ -231,6 +238,10 @@ def dry(probe, version, tree, frame=None, answers=None, spawns=()):
 
     def frames(self):
         ticks, machine.ticks = machine.ticks, 0
+        tree.check("save-all flush")
+        tree.check("data get storage watch:log frames")
+        if callable(frame):
+            return [dict(frame(t, ticks), time=machine.clock - ticks + t) for t in range(ticks + 1)]
         return [dict(frame or {}, time=machine.clock - ticks + t) for t in range(ticks + 1)]
 
     def case(name, observe, requires=()):

@@ -9,6 +9,7 @@ as observed, and never infer player timers by counting frozen intervals.
 import json
 import re
 import zlib
+from pathlib import Path
 
 from . import ProbeError, Unsupported, nbt, snbt
 from .clicking import told
@@ -110,10 +111,22 @@ def dig(client, pos, status=0):
     client.send("block_dig", status=status, location=dict(zip("xyz", pos)), face=1, sequence=client.sequence)
 
 
+def damage_types(version):
+    # A synchronized registry. Its packet order is absent from the built-in registry report.
+    fixture = Path(__file__).resolve().parents[3] / "tests/fixtures/registries" / f"{version.manifest}.txt"
+    if fixture.is_file():
+        for line in fixture.read_text().splitlines():
+            if line.startswith("registry minecraft:damage_type "):
+                return {i: key.removeprefix("minecraft:") for i, key in enumerate(line.split()[2:])}
+    return {}
+
+
 class Watch:
     def __init__(self, context, join=True):
         self.server, self.context = context.server, context
         self.kinds, self.sounds, self.items = (context.reports.names(kind) for kind in ("entity_type", "sound_event", "item"))
+        self.effects = context.reports.names("mob_effect")
+        self.damage = damage_types(context.version)
         self.states = context.reports.states()
         self.players = {}
         self.server.setup("tick rate 200")
@@ -127,6 +140,14 @@ class Watch:
 
     def leave(self, name):
         self.players.pop(name).quit()
+
+    def respawn(self, name):
+        client = self.players[name]
+        client.send("client_command", actionId="perform_respawn")
+        self.server.step(5)
+        if self.context.version.can("player_loaded_packet"):
+            client.send("player_loaded")
+        client.look(0, 0)
 
     def restart(self):
         """Use the same world. The first sample after start records how much time elapsed."""
@@ -169,6 +190,10 @@ class Watch:
                 value = simple(params)
                 if packet == "spawn_entity":
                     value["type"] = self.kinds[params["type"]]
+                if packet == "damage_event" and "sourceTypeId" in params:
+                    value["sourceType"] = self.damage.get(params["sourceTypeId"])
+                if packet in ("entity_effect", "remove_entity_effect") and "effectId" in params:
+                    value["effect"] = self.effects[params["effectId"]]
                 if packet in ("set_slot", "window_items", "entity_equipment", "entity_metadata"):
                     self.name_items(value)
                 events.append([tick, packet, value])
@@ -198,6 +223,9 @@ class Watch:
 
     def take(self, ticks, chat=False):
         server = self.server
+        if server.kind == "official":
+            for client in self.players.values():
+                client.request(op="settle")
         server.setup(f"data modify {LOG} frames set value []")
         if ticks:
             server.setup(f"data modify {LOG} on set value 1b")

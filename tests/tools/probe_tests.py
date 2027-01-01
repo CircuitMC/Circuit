@@ -235,7 +235,9 @@ class Encounters(Work):
             vault = next(d for d in devices if d["id"] == "minecraft:vault")
             devices.append(dict(vault, config={"key_item": {"id": "minecraft:ominous_trial_key"}}))
             with patch.object(encounter, "devices", return_value=devices):
-                frame = {"cage": {"registered_players": [[1, 2, 3, 4]]}}
+                def frame(t, ticks):
+                    return {"cage": {"registered_players": [[1, 2, 3, 4]]},
+                            "vault": {"server_data": {"items_to_eject": [{}] * (2 if ticks == 16 else 1)}}}
                 self.assertEqual(len(dry(known["trials/chamber"], version, tree, frame)), 9)
 
     def test_end(self):
@@ -244,7 +246,7 @@ class Encounters(Work):
             tree = Commands(version)
             frame = {"ender_dragon": [{"DragonPhase": 5, "Health": 0}], "area_effect_cloud": [{}],
                      "end_crystal": [{"beam_target": [40, 70, 0]}] * 4}
-            for topic, cases in (("fight", 4), ("ritual", 5)):
+            for topic, cases in (("fight", 4), ("ritual", 6)):
                 self.assertEqual(len(dry(known["end/" + topic], version, tree, frame, spawns=["ender_dragon"])), cases)
 
     def test_garden(self):
@@ -291,6 +293,9 @@ class Encounters(Work):
             kinds = {e["id"] for chunk in chunks for e in chunk.get("block_entities", [])}
             self.assertLessEqual({"minecraft:vault", "minecraft:trial_spawner", "minecraft:creaking_heart"}, kinds)
             self.assertIn("DragonFight", nbt.read(world.world / "level.dat")["Data"])
+            path = world.world / version.path("command_storage").format(namespace="ev")
+            self.assertIn("one", nbt.read(path)["data"]["contents"])
+            self.assertIn("wither_skull", encounter.damage_types(version).values())
             lines = (root / f"probes/loot/kept_data-{version}.jsonl").read_text().splitlines()
             rows = [json.loads(line)["value"] for line in lines[1:]]
             self.assertEqual({encounter.passed(row["bees"]) for row in rows if "bees" in row}, {True, False})

@@ -64,19 +64,22 @@ def run(context):
         chunks = []
         if mode in ("disconnect", "restart"):
             # The first decrease, with at least one stack still pending.
-            for _ in range(6):
-                frames = [f for part in [result["unlock"], *chunks] for f in part["frames"]]
-                counts = [len(f.get("vault", {}).get("server_data", {}).get("items_to_eject", [])) for f in frames]
-                if 0 < counts[-1] < max(counts):
+            counts = []
+            for step in range(13):
+                part = chunks[-1] if chunks else result["unlock"]
+                counts.extend(len(f.get("vault", {}).get("server_data", {}).get("items_to_eject", []))
+                              for f in part["frames"])
+                if step == 12 or (max(counts) and counts[-1] < max(counts)):
                     break
-                chunks.append(watch.take(6))
+                chunks.append(watch.take(4))
             result["between ejections"] = 0 < counts[-1] < max(counts)
-            if mode == "restart":
-                watch.restart()
-            else:
-                watch.leave("alice")
-                result["away"] = watch.take(30)
-                watch.join("alice")
+            if result["between ejections"]:
+                if mode == "restart":
+                    watch.restart()
+                else:
+                    watch.leave("alice")
+                    result["away"] = watch.take(30)
+                    watch.join("alice")
         result["opening"] = chunks
         result["remaining"] = watch.take(240)
         result["repeat"] = use("alice", key, 20)
@@ -112,9 +115,9 @@ def run(context):
         encounter.travel(watch, "bob", "overworld", f"{x+1.5} {y} {z+3.5}")
         server.setup("kill bob")
         result["death"] = watch.take(6, chat=True)
-        watch.players["bob"].send("client_command", actionId="perform_respawn")
-        server.step(8)
+        watch.respawn("bob")
         watch.leave("bob")
+        server.step(4)
         watch.join("bob")
         result["rejoin"] = watch.take(8)
         server.setup("forceload remove all", "tp alice 600.5 64 600.5", "tp bob 600.5 64 602.5")

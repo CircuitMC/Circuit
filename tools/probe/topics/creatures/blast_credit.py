@@ -41,17 +41,22 @@ def run(context):
     categories = context.reports.names("stat_type")
     custom = context.reports.names("custom_stat")
 
+    known = {name: {} for name in watch.players}
+
     def stats():
-        alice.send("client_command", actionId="request_stats")
-        totals = {}
-        for way, packet, params in alice.rows():
-            if way == "rx" and packet == "statistics":
-                for row in params["entries"]:
+        # A later request can contain just the counters that have changed.
+        for name, client in watch.players.items():
+            client.send("client_command", actionId="request_stats")
+            replies = [p["entries"] for way, packet, p in client.rows() if way == "rx" and packet == "statistics"]
+            if not replies:
+                raise ProbeError(f"no statistics for {name}")
+            for entries in replies:
+                for row in entries:
                     kind = categories[row["categoryId"]]
                     if kind in ("killed", "killed_by", "custom"):
                         names = custom if kind == "custom" else watch.kinds
-                        totals[f"{kind}/{names[row['statisticId']]}"] = row["value"]
-        return totals
+                        known[name][f"{kind}/{names[row['statisticId']]}"] = row["value"]
+        return {name: dict(values) for name, values in known.items()}
 
     def tnt(lit):
         watch.clear("tp alice 8.5 -60 5.5 0 20", "summon cow 9.5 -60 8.5 {NoAI:1b,Health:1f}",
@@ -73,6 +78,7 @@ def run(context):
         if first:
             watch.leave("bob")
             server.setup(ghast)
+            server.step(4)
             watch.join("bob")
         else:
             server.setup(ghast)
@@ -88,8 +94,7 @@ def run(context):
             raise ProbeError("no fireball to reflect")
         alice.send("use_entity", target=ids[0], mouse=1, sneaking=False)
         result = watch.take(32, chat=True)
-        watch.players["bob"].send("client_command", actionId="perform_respawn")
-        server.step(5)
+        watch.respawn("bob")
         return {"before": before, "shot": shot, "blast": result, "after": stats()}
 
     for n in range(4):

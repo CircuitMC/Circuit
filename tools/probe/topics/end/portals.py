@@ -42,10 +42,7 @@ def run(context):
         result = {"before": watch.take(6)}
         server.setup(END + "fill 322 64 2 324 64 4 end_portal")
         result["portal"] = watch.take(18)
-        watch.players["alice"].send("client_command", actionId="perform_respawn")
-        server.step(3)
-        if context.version.can("player_loaded_packet"):
-            watch.players["alice"].send("player_loaded")
+        watch.respawn("alice")
         result["return"] = watch.take(20)
         server.setup("?ride alice dismount")
         return result
