@@ -180,6 +180,28 @@ CIRCUIT_TEST("closing the personal inventory during movement returns the grid an
     }
 }
 
+CIRCUIT_TEST("a spectator can inspect a crafting table but cannot shift items into its grid") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 3, false, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick();
+        h.tick({place(chest, registry_block("crafting_table")), SetPlayerSlot{player, 36, {items::oak_log, 2}}});
+        inventory_frames(h);
+        h.input(h.play("use_item_on").varint(0).position({chest.x, chest.y, chest.z}).varint(1).f32(.5f).f32(1).f32(.5f)
+                    .boolean(false).boolean(false).varint(1).take());
+        h.tick();
+        std::vector<server::WireStack> slots(46);
+        slots[37] = {h.item(items::oak_log), 2};
+        require(inventory_frames(h) == std::vector<Bytes>{h.wire.container_content(1, 1, slots, {})}, "table and hotbar");
+        click(h, 1, 1, 37, 0, 1);
+        h.tick();
+        require(inventory_frames(h) == std::vector<Bytes>{h.wire.container_content(1, 2, slots, {})}, "unchanged contents");
+        const auto inv = h.engine->player(player);
+        require(inv->slots[36] == ItemStack{items::oak_log, 2} && inv->cursor.empty() && !inv->viewing &&
+                std::ranges::all_of(inv->table, &ItemStack::empty), "the spectator moved nothing");
+    }
+}
+
 CIRCUIT_TEST("forced chest closure publishes a simultaneous item pickup in the player menu") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, player_rules, nullptr, 1, true);
