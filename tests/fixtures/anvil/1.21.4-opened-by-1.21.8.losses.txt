@@ -130,7 +130,6 @@ minecraft:the_nether chunk 2 -1: chunk PostProcessing
 minecraft:the_nether chunk 2 0: chunk PostProcessing
 minecraft:the_nether chunk 2 1: chunk PostProcessing
 minecraft:the_nether at -14.0 31.0 42.0, minecraft:strider: minecraft:strider field Fire (-1 read as 0)
-minecraft:the_nether at -14.0 31.0 42.0, minecraft:strider: entity passengers (set down beside minecraft:strider)
 minecraft:the_nether at -14.0 31.0 42.0, minecraft:strider: minecraft:strider field Fire (-1 read as 0) x2
 DIM1/data/raids_end.dat: raid data from another release
 minecraft:the_end at -12.5 83.0 39.5, minecraft:end_crystal: minecraft:end_crystal field Fire (-1 read as 0)

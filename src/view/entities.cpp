@@ -1710,8 +1710,6 @@ void EntityView::display_boat(Observer& observer, Candidate& c, const Entity& bo
         if (wire_.protocol() == 769) out.send(viewer, wire_.entity_motion(c.number, body.velocity));
         out.send(viewer, packet(wire_, "bundle_delimiter").bytes());
     }
-    if (ride.seats.front().occupied() || observer.mounts.contains(body.id))
-        observer.mounts[body.id].seats = {ride.seats[0], ride.seats[1]};
 }
 
 bool EntityView::obstructs_brush(ConnId viewer, const runtime::Engine& engine, Vec3 origin, Vec3 delta) const {
@@ -1839,6 +1837,18 @@ void EntityView::leashes(Observer& o, net::Outbox& out, const Shooter& player,
     o.quad = std::move(quad);
 }
 
+// Everyone who sits on a body, in the order that clients are told.
+static std::vector<gameplay::BoatSeat> seats_of(const Entity& e) {
+    std::vector<gameplay::BoatSeat> out;
+    const auto take = [&](const gameplay::BoatSeat& seat) { if (seat.occupied()) out.push_back(seat); };
+    if (e.is_vehicle()) std::ranges::for_each(e.vehicle_ride().read().seats, take);
+    else if (const auto rider = e.jockey(); rider.value) take({.creature = rider});
+    else if (gameplay::detail::mounts::rideable(e.kind))
+        for (const auto key : gameplay::detail::mounts::passengers(e)) take({.player = key});
+    std::ranges::for_each(e.aboard.read().seats, take);
+    return out;
+}
+
 void EntityView::passengers(Observer& observer, net::Outbox& out, const Shooter& player) const {
     // Passenger identity becomes usable only after both entities are in the
     // observer's roster. A later login or column can complete a pending pair.
@@ -1850,8 +1860,7 @@ void EntityView::passengers(Observer& observer, net::Outbox& out, const Shooter&
             it = observer.mounts.erase(it);
             continue;
         }
-        decltype(mount.sent) riders{};
-        std::size_t count{};
+        std::vector<std::int32_t> riders;
         for (const auto& seat : mount.seats) {
             if (!seat.occupied()) break;
             std::optional<std::int32_t> id;
@@ -1860,14 +1869,13 @@ void EntityView::passengers(Observer& observer, net::Outbox& out, const Shooter&
             // Never expose the rear seat as the controller when the driver
             // is outside this viewer's tracking range.
             if (!id) break;
-            riders[count++] = *id;
+            riders.push_back(*id);
         }
-        if (riders != mount.sent || count != mount.count) {
-            out.send(observer.id, wire_.passengers(*number, {riders.data(), count}));
-            mount.sent = riders;
-            mount.count = count;
+        if (riders != mount.sent) {
+            out.send(observer.id, wire_.passengers(*number, riders));
+            mount.sent = std::move(riders);
         }
-        if (!mount.seats[0].occupied()) it = observer.mounts.erase(it);
+        if (mount.seats.empty() || !mount.seats[0].occupied()) it = observer.mounts.erase(it);
         else ++it;
     }
 }
@@ -1876,9 +1884,6 @@ void EntityView::display_cart(Observer& observer, Candidate& c, const Entity& bo
                               std::span<const gameplay::CartStep> path) {
     const bool interpolated = data_ && data_->minecart_improvements;
     const auto& car = body.minecart();
-    const auto& seats = car.ride.read().seats;
-    if (seats.front().occupied() || observer.mounts.contains(body.id))
-        observer.mounts[body.id].seats = {seats.front(), gameplay::BoatSeat{}};
     const auto& data = car.load;
     const auto viewer = observer.id;
     const Target target{observer.camera.dimension, body.id};
@@ -2193,15 +2198,8 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             link.fence = data && data->fence_age != 102 ? data->fence : std::nullopt;
             link.large = e.quad_leash_body();
         }
-        if (gameplay::detail::mounts::rideable(e.kind) || e.kind == EntityKind::ravager) {
-            const auto riders = gameplay::detail::mounts::passengers(e);
-            if (e.jockey().value || riders[0] != PlayerKey{} || observer.mounts.contains(e.id)) {
-                auto& seats = observer.mounts[e.id].seats;
-                seats = {};
-                seats[0].creature = e.jockey();
-                for (std::size_t k = 0; k < riders.size(); ++k) seats[k].player = riders[k];
-            }
-        }
+        if (auto seats = seats_of(e); !seats.empty() || observer.mounts.contains(e.id))
+            observer.mounts[e.id].seats = std::move(seats);
         if (e.kind == EntityKind::wither) {
             display_living(observer, c, e, out, born, family, {}, shooter);
             wither_bar(observer, e, out);

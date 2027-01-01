@@ -2,6 +2,7 @@
 #include "criteria.hpp"
 #include "mount.hpp"
 #include "boat.hpp"
+#include "rider_stack.hpp"
 #include "statistics.hpp"
 #include "fall.hpp"
 #include "player_internal.hpp"
@@ -63,7 +64,7 @@ bool passable(RuleContext& ctx, const physics::Aabb& box) {
     return true;
 }
 
-Vec3 exit_feet(RuleContext& ctx, const Entity& body) {
+Vec3 exit_feet(RuleContext& ctx, const Entity& body, const physics::Aabb& shape = player::body({})) {
     if (body.kind == EntityKind::happy_ghast)
         return {body.position.x, body.position.y + 4., body.position.z};
     const auto box = entity_box(body);
@@ -97,13 +98,15 @@ Vec3 exit_feet(RuleContext& ctx, const Entity& body) {
                 floor = std::max(floor, b.max_y);
             if (floor <= 0 || cell.y + floor > box.max_y + .75) continue;
             target.y = cell.y + floor;
-            if (strider && in_lava(ctx, player::body(target))) continue;
-            if (passable(ctx, player::body(target))) return target;
+            if (strider && in_lava(ctx, shape.move(target))) continue;
+            if (passable(ctx, shape.move(target))) return target;
         }
     }
     return origin;
 }
 } // namespace
+
+Vec3 exit_place(RuleContext& ctx, const Entity& body, const physics::Aabb& shape) { return exit_feet(ctx, body, shape); }
 
 // The next rider moves up.
 void vacate(Entity& body, std::size_t seat) {
@@ -295,7 +298,7 @@ void advance(RuleContext& ctx, Entity& body) {
 
 Plan board(RuleContext& ctx, const Entity& body, PlayerKey key) {
     const auto* inv = ctx.peek_player(key);
-    if (body.jockey().value) return std::unexpected(ErrorCode::not_usable);
+    if (body.jockey().value || !body.aboard.read().seats.empty()) return std::unexpected(ErrorCode::not_usable);
     const auto seats = passengers(body);
     const bool flying = body.kind == EntityKind::happy_ghast;
     const auto capacity = flying ? seats.size() : body.kind == EntityKind::camel ? 2u : 1u;
@@ -337,6 +340,7 @@ Plan board(RuleContext& ctx, const Entity& body, PlayerKey key) {
         owner.on_ground = false;
         owner.vehicle = id;
         sync(ctx, e);
+        stacks::sync(ctx, e.id);
         ctx.record(TraceKind::mount_board, block_of(e.position), id.value, key.hi, key.lo);
     };
 }
@@ -368,6 +372,8 @@ Plan ride(RuleContext& ctx, const PlayerMount& c) {
     if (a.vehicle != c.target) return std::unexpected(ErrorCode::not_usable);
     const auto* hull = ctx.peek_entity(c.target);
     if (!hull || !rideable(hull->kind) || hull->returns) return std::unexpected(ErrorCode::unknown_entity);
+    if (c.action == Action::leave && stacks::aboard(*hull, c.player))
+        return [&ctx, c] { stacks::release(ctx, c.target, c.player, stacks::Exit::beside); };
     const auto seats = passengers(*hull);
     if (std::ranges::find(seats, c.player) == seats.end()) return std::unexpected(ErrorCode::not_usable);
     if (c.action == Action::leave)
@@ -410,6 +416,7 @@ Plan ride(RuleContext& ctx, const PlayerMount& c) {
                            static_cast<std::uint64_t>(h.last_pose));
                 sound(ctx, body, TraceKind::camel_stand);
                 sync(ctx, body);
+                stacks::sync(ctx, body.id);
             };
         }
         if (c.action == Action::jump) {
@@ -491,6 +498,7 @@ Plan ride(RuleContext& ctx, const PlayerMount& c) {
                                               static_cast<std::int32_t>(amount));
         }
         sync(ctx, body);
+        stacks::sync(ctx, body.id);
     };
 }
 } // namespace circuit::gameplay::detail::mounts

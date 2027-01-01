@@ -41,4 +41,3 @@ player 83450b92-796c-35b3-8382-f4e4e7dac4dd: player Health (30 limited to 20)
 minecraft:the_nether chunk 2 -1: chunk PostProcessing
 minecraft:the_nether chunk 2 0: chunk PostProcessing
 minecraft:the_nether chunk 2 1: chunk PostProcessing
-minecraft:the_nether at -14.0 31.0 42.0, minecraft:strider: entity passengers (set down beside minecraft:strider)

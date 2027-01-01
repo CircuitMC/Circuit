@@ -1,0 +1,181 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Riders beyond the seats of a kind: anything on anything, several on one,
+// and riders with riders (vehicles/stacks, command/ride).
+#include "../oracle/oracle_engine.hpp"
+#include "../../src/gameplay/boat.hpp"
+#include "saved_fixture.hpp"
+#include "../support/check.hpp"
+#include <circuit/runtime/strict.hpp>
+#include <format>
+
+namespace {
+using namespace circuit::contracts;
+using namespace circuit::gameplay;
+using namespace circuit::test;
+namespace saved = circuit::test::saved;
+constexpr auto level = DimensionId::overworld;
+constexpr PlayerKey who{41, 58};
+constexpr BoundActor person{{}, who.hi, who.lo, level};
+
+BoundActor actor(const Entity& e, DimensionId at = level) { return {e.id, e.uuid.high, e.uuid.low, at}; }
+
+StoredPlacement order(WorldOperation what) {
+    StoredPlacement body{{1, 64, 1}, {1, 64, 1}, 0, false, {}, {}};
+    body.return_only = true;
+    body.operation = std::move(what);
+    return body;
+}
+
+const Entity& one(const WorldDump& state, EntityKind kind, DimensionId at = level) {
+    const auto* e = saved::born(state, at, kind);
+    require(e, std::format("there is a {}", entity_kind_name(kind)));
+    return *e;
+}
+
+void above(const Entity& rider, const Entity& carrier, double height, std::string_view what) {
+    require(rider.position == Vec3{carrier.position.x, carrier.position.y + height, carrier.position.z},
+            std::format("{}: the rider sits {} above", what, rider.position.y - carrier.position.y));
+}
+
+// A pig, a cow, a sheep and a chicken that stand still on a floor.
+struct Herd {
+    saved::Host f;
+    WorldDump state;
+    explicit Herd(std::string_view game) : f(game, level) {
+        f.prepare();
+        std::vector<CommandBody> all;
+        float x = 4.5f;
+        for (const auto species : {AnimalSpecies::pig, AnimalSpecies::cow, AnimalSpecies::sheep, AnimalSpecies::chicken}) {
+            all.push_back(SpawnAnimal{.species = species, .position = {x, 64., 8.5}});
+            x += 2.f;
+        }
+        state = f.step(std::move(all));
+    }
+    void ride(EntityKind rider, EntityKind carrier) {
+        state = f.saved_step({order(RideAction{actor(one(state, rider)), actor(one(state, carrier))})});
+    }
+};
+} // namespace
+
+CIRCUIT_TEST("a creature rides any other, and carries riders of its own") {
+    for (auto game : saved::games) {
+        Herd herd(game);
+        herd.ride(EntityKind::cow, EntityKind::pig);
+        herd.ride(EntityKind::chicken, EntityKind::cow);
+        herd.ride(EntityKind::sheep, EntityKind::pig);
+        for (int i = 0; i < 5; ++i) herd.state = herd.f.saved_step();
+        const auto& pig = one(herd.state, EntityKind::pig);
+        const auto& cow = one(herd.state, EntityKind::cow);
+        require(pig.aboard.read().seats.size() == 2 && pig.aboard.read().seats[0].creature == cow.id &&
+                pig.aboard.read().seats[1].creature == one(herd.state, EntityKind::sheep).id, "both sit in order");
+        above(cow, pig, .9f - .03125, "a cow on a pig");
+        above(one(herd.state, EntityKind::sheep), pig, .9f - .03125, "a sheep on a pig");
+        above(one(herd.state, EntityKind::chicken), cow, 1.4f - .03125, "a chicken on a cow");
+        // Nobody rides what it carries, however far down.
+        herd.state = herd.f.step({order(RideAction{actor(pig), actor(one(herd.state, EntityKind::chicken))})});
+        require(one(herd.state, EntityKind::chicken).aboard.read().seats.empty(), "no loop");
+        herd.state = herd.f.saved_step({order(RideAction{actor(one(herd.state, EntityKind::cow)), {}})});
+        require(one(herd.state, EntityKind::pig).aboard.read().seats.size() == 1 &&
+                one(herd.state, EntityKind::cow).aboard.read().seats.size() == 1, "the cow gets off with its chicken");
+    }
+}
+
+CIRCUIT_TEST("riders of a carrier that dies stay until it is removed and carry on alone") {
+    for (auto game : saved::games) {
+        Herd herd(game);
+        herd.ride(EntityKind::cow, EntityKind::pig);
+        herd.ride(EntityKind::chicken, EntityKind::cow);
+        herd.state = herd.f.saved_step({order(DamageAction{actor(one(herd.state, EntityKind::pig)), 1000.f, "minecraft:generic_kill"})});
+        for (int i = 0; i < 3; ++i) herd.state = herd.f.saved_step();
+        require(one(herd.state, EntityKind::pig).aboard.read().seats.size() == 1, "still on the dying pig");
+        for (int i = 0; i < 20; ++i) herd.state = herd.f.saved_step();
+        require(!saved::born(herd.state, level, EntityKind::pig), "the pig is gone");
+        const auto& cow = one(herd.state, EntityKind::cow);
+        above(one(herd.state, EntityKind::chicken), cow, 1.4f - .03125, "a chicken on a cow");
+        herd.state = herd.f.saved_step({order(DamageAction{actor(one(herd.state, EntityKind::chicken)), 1000.f, "minecraft:generic_kill"})});
+        for (int i = 0; i < 22; ++i) herd.state = herd.f.saved_step();
+        require(one(herd.state, EntityKind::cow).aboard.read().seats.empty(), "the dead rider left its place");
+    }
+}
+
+CIRCUIT_TEST("a player rides what has no seat for them and gets off again") {
+    for (auto game : saved::games) {
+        Herd herd(game);
+        herd.ride(EntityKind::chicken, EntityKind::cow);
+        herd.state = herd.f.saved_step({order(RideAction{person, actor(one(herd.state, EntityKind::cow))})});
+        const auto avatar = [&]() -> const PlayerAvatar& { return *herd.state.players.front().avatar; };
+        const auto& seats = one(herd.state, EntityKind::cow).aboard.read().seats;
+        require(avatar().vehicle == one(herd.state, EntityKind::cow).id && seats.size() == 2 && seats[0].player == who,
+                "the player sits in front of the chicken");
+        herd.state = herd.f.saved_step({PlayerBoat{who, avatar().vehicle, PlayerBoat::Action::leave}});
+        require(!avatar().vehicle.value && one(herd.state, EntityKind::cow).aboard.read().seats.size() == 1, "sneaking gets the player off");
+        herd.state = herd.f.saved_step({order(RideAction{person, actor(one(herd.state, EntityKind::cow))})});
+        // All of it leaves with its only player, and comes back with them.
+        herd.ride(EntityKind::cow, EntityKind::pig);
+        herd.state = herd.f.saved_step({PlayerPresence{who, avatar().position, false, false}});
+        const auto& parked = herd.state.players.front().saved_boat;
+        require(parked.size() == 3 && parked[0].kind == EntityKind::pig && parked[1].kind == EntityKind::cow &&
+                parked[2].kind == EntityKind::chicken && parked[1].aboard.read().seats[0].player == who &&
+                !avatar().vehicle.value && !saved::born(herd.state, level, EntityKind::pig) &&
+                !saved::born(herd.state, level, EntityKind::cow), "three bodies wait for the player");
+        herd.state = herd.f.saved_step({PlayerPresence{who, avatar().position, false, true}});
+        for (int i = 0; i < 3; ++i) herd.state = herd.f.saved_step();
+        require(herd.state.players.front().saved_boat.empty() && avatar().vehicle == one(herd.state, EntityKind::cow).id &&
+                one(herd.state, EntityKind::cow).aboard.read().seats.size() == 2, "the player sits where they sat");
+        above(one(herd.state, EntityKind::cow), one(herd.state, EntityKind::pig), .9f - .03125, "a cow on a pig");
+    }
+}
+
+CIRCUIT_TEST("riders change the level with what they ride, under new ids") {
+    for (auto game : saved::games) {
+        Herd herd(game);
+        herd.ride(EntityKind::cow, EntityKind::pig);
+        herd.ride(EntityKind::chicken, EntityKind::cow);
+        herd.state = herd.f.saved_step({order(RideAction{person, actor(one(herd.state, EntityKind::cow))})});
+        const auto pig = one(herd.state, EntityKind::pig).uuid;
+        herd.state = herd.f.step({order(MoveActors{.to = Vec3{8.5, 70., 8.5}, .targets = {actor(one(herd.state, EntityKind::pig))},
+                                                  .level = DimensionId::the_nether})});
+        const auto there = std::ranges::count_if(herd.state.level(DimensionId::the_nether).entities,
+            [](const Entity& e) { return animal_species(e.kind).has_value(); });
+        if (!there) { // the column has to be there first
+            herd.f.save(herd.state);
+            continue;
+        }
+        require(there == 3 && one(herd.state, EntityKind::pig, DimensionId::the_nether).uuid == pig, "all three arrive");
+        const auto& cow = one(herd.state, EntityKind::cow, DimensionId::the_nether);
+        require(cow.aboard.read().seats.size() == 2 && herd.state.players.front().avatar->vehicle == cow.id, "the player still rides the cow");
+        herd.f.save(herd.state);
+    }
+}
+
+CIRCUIT_TEST("checkpoint marker 322 keeps riders and refuses broken seats") {
+    for (auto game : saved::games) {
+        Herd herd(game);
+        const auto image = [&](const WorldDump& state) {
+            return circuit::storage::Checkpoint{std::string(herd.f.bundle.id), std::string(portal_rules), 23, state, {}};
+        };
+        const auto bytes = [&](const WorldDump& state) { return circuit::storage::encode_checkpoint(image(state)); };
+        const auto plain = herd.state;
+        herd.ride(EntityKind::cow, EntityKind::pig);
+        herd.ride(EntityKind::chicken, EntityKind::cow);
+        const auto good = herd.state;
+        require(circuit::storage::decode_checkpoint(bytes(good)).value() == image(good), "riders come back");
+        const auto find = [](WorldDump& state, EntityKind kind) -> Entity& {
+            return *std::ranges::find(state.level(level).entities, kind, &Entity::kind);
+        };
+        const auto refused = [&](std::string_view what, auto change) {
+            auto state = good;
+            change(state);
+            require(!circuit::gameplay::detail::boats::valid_links(state), what);
+        };
+        refused("a loop", [&](WorldDump& s) { find(s, EntityKind::chicken).aboard.edit().seats.push_back({.creature = find(s, EntityKind::pig).id}); });
+        refused("an unknown rider", [&](WorldDump& s) { find(s, EntityKind::sheep).aboard.edit().seats.push_back({.creature = {99999}}); });
+        refused("two carriers", [&](WorldDump& s) { find(s, EntityKind::sheep).aboard.edit().seats.push_back({.creature = find(s, EntityKind::cow).id}); });
+        refused("a player who is not there", [&](WorldDump& s) { find(s, EntityKind::sheep).aboard.edit().seats.push_back({.player = {7, 7}}); });
+        refused("a rider in another column", [&](WorldDump& s) { find(s, EntityKind::cow).position.x += 64.; });
+        require(circuit::gameplay::detail::boats::valid_links(good) && circuit::gameplay::detail::boats::valid_links(plain), "the real ones are fine");
+        for (const auto& list : {RiderList{{{.creature = {5}}, {.creature = {5}}}}, RiderList{{BoatSeat{}}}, RiderList{{{.creature = {4}}}},
+                                 RiderList{{{.player = who, .creature = {5}}}}, RiderList{std::vector<BoatSeat>(65, BoatSeat{.creature = {5}})}})
+            require(!list.valid({4}), "a seat twice, empty, its own or shared");
+    }
+}

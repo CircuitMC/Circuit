@@ -11,6 +11,7 @@
 #include "animal_environment.hpp"
 #include "animal_resistance.hpp"
 #include "plate_internal.hpp"
+#include "rider_stack.hpp"
 #include "mount.hpp"
 #include "leash.hpp"
 #include "entity_travel.hpp"
@@ -131,7 +132,9 @@ inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn
     // A rider ends its turn in its seat, also a still one whose turn moves
     // nothing: whoever sat down beside it has moved that seat (boat_kinds).
     if (const auto hull = ctx.vehicle_of(id); hull.value)
-        if (const auto* carrier = ctx.peek_entity(hull); carrier && carrier->is_vehicle()) boats::follow(ctx, id);
+        if (const auto* carrier = ctx.peek_entity(hull); carrier && (carrier->is_vehicle() || stacks::aboard(*carrier, id)))
+            boats::follow(ctx, id);
+    stacks::sync(ctx, id);
 }
 
 } // namespace circuit::gameplay::detail

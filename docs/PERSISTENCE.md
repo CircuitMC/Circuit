@@ -1034,13 +1034,17 @@ Marker 314 selects who lit primed TNT: the UUID of a player or creature after it
 
 Marker 321 selects bees in a hive that have a name, status effects or other fields the plain record lacks. Bit 15 of the occupant's flags announces these fields, which follow that occupant. A hive without one keeps the bytes of the earlier format. Replay tag 324 places a hive with such a bee in the same form; tag 292 stays in use for every other hive.
 
+Marker 322 selects who rides a body beyond the seats that its kind keeps itself: for every entity a count of at most 64, then one entry per rider in the order in which they sit. An entry is a flag and either the 16-byte key of a player or the id of an entity of the same column. Boats, minecarts, player mounts, skeleton horses and ravagers keep their own seats where they were, and those come first. Readers refuse a rider that is unknown, sits twice or carries its own carrier. A world saved before the marker opens with nobody in such a place. At most 64 riders sit on one body and 32 levels above the lowest one; `/ride` and `/summon` refuse more, a checkpoint with more is refused, and an imported save sets the rest down and names them. Riders keep the place and motion they were stored with; the next turn of the carrier seats them.
+
+There is one record for each seat. Only the seats of a kind itself are in its own record: two in a boat, one in a passenger minecart, those of player mounts, and the jockey of a skeleton horse or ravager. Everyone else is in the list, and once the list has someone, newcomers go there too. A rider named in both places is refused. The whole stack of a player who is alone in it leaves with the player, up to 64 bodies: the lowest body first, each carrier before its riders. In the player file it is `RootVehicle.Entity`, and `Attach` names what the player rides directly. With a second player in the stack it stays in the world, and no `RootVehicle` is written.
+
 Marker 306 selects the creature that an undead, a spider, a creeper or an endermite is after in place of a player: a flag for each of them, followed by the UUID of the target when there is one. Such a creature never has a player and a creature as targets together. The other hostile creatures always had their target in their own record.
 
 Marker 307 selects the clock of the sounds creatures make by themselves: for every entity the tick from which the chance of a sound grows, as a variable-length integer, or zero while the clock has not started. A world saved before the marker opens with clocks that start on the next turn. Per entity the clock comes before the target of marker 306.
 
 Marker 316 selects the darkness of the sky as the last tick computed it: one byte from 0 to 11, before the zombie siege. A tick computes it before its functions and command blocks run. It is stored only when one of those changed the time, the weather or `doDaylightCycle` afterwards, so that the saved time no longer gives the same value. A world saved before the marker opens with the darkness of its saved time.
 
-All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 304, 303, 302, 314, 321, 307, 306, 301, 316, 299, 298, 297, 295, 294.
+All of these markers require v15 and are written only while there is something to store. A world without them keeps the bytes of the previous format. When several apply, the order is 304, 303, 302, 314, 322, 321, 307, 306, 301, 316, 299, 298, 297, 295, 294.
 
 Replay tag 309 sets these rules and has the same fields. It is valid only in the overworld. When its first byte is 2 instead of a flag, it holds the use of an item by a player whom the spawn protection binds: a flag for a fish bucket, the x and z of the protected square's center and its radius as signed 32-bit numbers, then the fields of tag 67.
 
@@ -1167,7 +1171,7 @@ The selected game version determines the block palette, item table, component co
 | A second entity with the same UUID in one dimension | It is left out. Those that it carries stand at their places |
 | An entity without a UUID, with the UUID of a player, or with one used in another dimension | A new UUID, the same in every import into the same namespace |
 | A parrot on a shoulder or a saved pearl with a UUID in use | A new UUID |
-| Passengers without a seat in Circuit | They stand beside the carrier |
+| A rider beyond the 64th of one body, or beyond 32 levels above the lowest body | It stands at its place, and so does what it carries beyond that. The others keep their order |
 | A block entity that cannot be read | An empty one of its kind |
 | Two items in one slot of a container | The last one. If that one cannot be read, 1.21.4 empties the slot and 1.21.8 keeps the one before |
 | A furnace time below zero, which the official servers save for more than 32767 ticks | 0 |

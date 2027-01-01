@@ -729,7 +729,7 @@ CIRCUIT_TEST("entities without a usable identity get one") {
         require(read.state.level({}).entities[i].uuid == again.state.level({}).entities[i].uuid, "the same identity in each import");
 }
 
-CIRCUIT_TEST("passengers without a seat stand beside their carrier") {
+CIRCUIT_TEST("the riders of a body that cannot be read stand at their places") {
     World w;
     column_fixture::write(w.root, w.column());
     auto carrier = dropped(Tag::int_array({1, 2, 3, 4}), 5);
@@ -740,7 +740,7 @@ CIRCUIT_TEST("passengers without a seat stand beside their carrier") {
     w.entities({carrier, lost});
     const auto read = w.read();
     require(read.report.entities == 3, all(read.report));
-    named(read.report, "minecraft:overworld at 5.0 70.0 1.0, minecraft:item: entity passengers (set down beside minecraft:item)");
+    require(std::as_const(read.state).level({}).entities.front().aboard.read().seats.size() == 1, "an item rides an item");
     named(read.report, "minecraft:overworld at 8.0 70.0 8.0, minecraft:nothing \"Rex\", owner 00000001-0000-0002-0000-000300000007: "
                        "entity minecraft:nothing");
 }

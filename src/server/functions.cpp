@@ -3404,13 +3404,12 @@ struct Plan {
     // Everything that sits on an entity, the driver first.
     static std::vector<gameplay::BoatSeat> seated(const gameplay::Entity& e) {
         std::vector<gameplay::BoatSeat> out;
-        if (e.is_vehicle()) {
+        if (e.is_vehicle())
             for (const auto& seat : e.vehicle_ride().read().seats) if (seat.occupied()) out.push_back(seat);
-            return out;
-        }
         if (gameplay::detail::mounts::rideable(e.kind))
             for (const auto& key : gameplay::detail::mounts::passengers(e)) if (key != PlayerKey{}) out.push_back({key, {}});
         if (e.uses_mob_payload() && e.mob().equipped().jockey.value) out.push_back({{}, e.mob().equipped().jockey});
+        std::ranges::copy(e.aboard.read().seats, std::back_inserter(out));
         return out;
     }
 

@@ -70,5 +70,7 @@ void vacate(Entity&, std::size_t seat);
 void leave(RuleContext&, Entity&, contracts::PlayerKey, bool dismount);
 void release(RuleContext&, Entity&);
 void fall(RuleContext&, Riders riders, double distance, float transferred = 0);
+// Where something of this shape gets off, its feet at the origin.
+[[nodiscard]] contracts::Vec3 exit_place(RuleContext&, const Entity& body, const physics::Aabb& shape);
 [[nodiscard]] contracts::Vec3 seat(const Entity&);
 } // namespace circuit::gameplay::detail::mounts

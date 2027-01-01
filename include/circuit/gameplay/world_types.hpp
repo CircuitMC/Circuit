@@ -394,6 +394,26 @@ struct SectionPlace {
 };
 
 // Shared by all records, including saved and returning entities.
+// Player identity survives a transfer or a reconnect. A creature seat
+// names a runtime entity in the same dimension as its hull.
+struct BoatSeat {
+    contracts::PlayerKey player{};
+    contracts::EntityId creature{};
+    [[nodiscard]] bool occupied() const noexcept { return player != contracts::PlayerKey{} || creature.value; }
+    bool operator==(const BoatSeat&) const = default;
+};
+
+// Whoever rides a body beyond the seats that its kind keeps itself, in the
+// order in which they sit. The seats of boats, minecarts, player mounts,
+// skeleton horses and ravagers stay with their kind and come before these.
+struct RiderList {
+    static constexpr std::size_t most = 64;    // riders of one body, and bodies that leave with a player
+    static constexpr std::size_t deepest = 32; // bodies above the lowest carrier
+    std::vector<BoatSeat> seats{};
+    [[nodiscard]] bool valid(contracts::EntityId self) const noexcept;
+    bool operator==(const RiderList&) const = default;
+};
+
 struct EntityHeader {
     EntityId id;
     entity::Uuid uuid{}; // zero only in worlds without persistent identities
@@ -456,6 +476,7 @@ struct EntityHeader {
     // Command tags of a kind whose payload has no list of its own. Always
     // empty for the other kinds: Entity::tags() reads whichever applies.
     EntityTags labels{};
+    ActorState<RiderList> aboard{};
     bool operator==(const EntityHeader&) const = default;
 };
 
@@ -1380,15 +1401,6 @@ struct CartStep {
     bool operator==(const CartStep&) const = default;
 };
 using CartPaths = std::map<std::pair<contracts::DimensionId, contracts::EntityId>, std::vector<CartStep>>;
-
-// Player identity survives a transfer or a reconnect. A creature seat
-// names a runtime entity in the same dimension as its hull.
-struct BoatSeat {
-    contracts::PlayerKey player{};
-    contracts::EntityId creature{};
-    [[nodiscard]] bool occupied() const noexcept { return player != contracts::PlayerKey{} || creature.value; }
-    bool operator==(const BoatSeat&) const = default;
-};
 
 struct BoatRide {
     std::array<BoatSeat, 2> seats{};
