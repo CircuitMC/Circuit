@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../../src/server/wire.hpp"
+#include "../sim/dispenser_fixture.hpp"
 #include "../support/scenario.hpp"
 #include "../support/check.hpp"
 #include <circuit/gameplay/vibration.hpp>
@@ -55,6 +56,27 @@ CIRCUIT_TEST("sensor packets preserve travel endpoints, block source and the obs
         bool rejected{};
         try { (void)wire.sensor_sound(on, 71); } catch (const std::invalid_argument&) { rejected = true; }
         require(rejected, "wrong phase for activation");
+    }
+}
+CIRCUIT_TEST("a sensor phase change after selection leaves its vibration packet encodable") {
+    constexpr BlockPos lever{3, 64, 7}, listener{7, 64, 7};
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (auto phase : {"active", "cooldown"}) {
+        dispenser::Rack rig(game, DimensionId::overworld);
+        const server::Wire wire(rig.bundle.protocol);
+        const auto idle = registry_block("sculk_sensor");
+        const auto busy = registry_block("sculk_sensor", {{"sculk_sensor_phase", phase}});
+        rig.step({place(lever.relative(Direction::down), blocks::stone()), place(lever, blocks::lever()),
+                  place(listener, idle)});
+        // The lever offers a vibration in the command phase. The same
+        // listener changes state before its block entity takes a turn.
+        rig.step({use_lever(lever), place(listener, busy)});
+        const auto sources = of_kind(rig.strict->events(), TraceKind::vibration_source);
+        const auto routes = of_kind(rig.strict->events(), TraceKind::vibration_travel);
+        require(sources.size() == 1 && routes.size() == 1 && routes.front().a == busy.raw(), "one pending path");
+        auto reference = routes.front();
+        reference.a = idle.raw();
+        require(wire.vibration(sources.front(), routes.front()) == wire.vibration(sources.front(), reference),
+                "the same path has the same bytes in every phase");
     }
 }
 } // namespace
