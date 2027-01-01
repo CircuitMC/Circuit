@@ -364,6 +364,14 @@ def referenced_packets(directory=None):
                     r'packet_name = wire_\.ids\(\)\.name\(State::(\w+), protocol::Bound::(\w+), id\);([^}]+)', text):
                 for packet in re.findall(r'\*packet_name == "(\w+)"', body):
                     out.add(f"{state}/{bound}/{packet}")
+            # The name of an incoming packet, compared further down.
+            named = list(re.finditer(r'\.name\((?:protocol::)?State::(\w+), (?:protocol::)?Bound::(\w+), [\w>.-]+\);', text))
+            for begin, end in zip(named, named[1:] + [None]):
+                for packet in re.findall(r'(?:\bname|\*packet) [!=]= "(\w+)"', text[begin.end():end.start() if end else len(text)]):
+                    out.add(f"{begin[1]}/{begin[2]}/{packet}")
+            if name == "rare_packets.cpp":
+                out.update("play/serverbound/" + n for n in re.findall(r'\bif \(name == "(\w+)"', text))
+            out.update("play/clientbound/" + n for n in re.findall(r'\bids_\.find\(State::play, Bound::clientbound, "(\w+)"\)', text))
             # A shared encoder guards the states in which its packet exists.
             for body in re.findall(r'Bytes Wire::\w+\(State state,[^{]*\{(.*?)\n\}', text, re.S):
                 for packet in re.findall(r'ids_\.id\(state, Bound::clientbound, "(\w+)"\)', body):
