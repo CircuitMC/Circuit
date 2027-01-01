@@ -62,7 +62,12 @@ class Player {
     }
     bot.once('inject_allowed', () => {
       const time = bot.digTime
-      bot.digTime = (block) => time(block) * this.pace() * 1.1 + 100
+      // The client library knows no tool speed for blocks that ask for a better pickaxe, such as obsidian.
+      const plain = (block) => {
+        const speed = { wooden: 2, stone: 4, iron: 6, diamond: 8, netherite: 9, golden: 12 }[/^(\w+)_pickaxe$/.exec(bot.heldItem?.name)?.[1]]
+        return speed && /^incorrect_for/.test(block.material) ? Math.min(time(block), Math.ceil(block.hardness * 30 / speed) * 50) : time(block)
+      }
+      bot.digTime = (block) => plain(block) * this.pace() * 1.1 + 100
     })
     bot.on('death', () => { this.deaths++; this.graveyard = bot.entity.position.clone(); this.grave = bot.game.dimension })
     bot._client.on('game_state_change', (packet) => {
@@ -259,8 +264,13 @@ class Player {
   async hold (name, where = 'hand') {
     const item = typeof name === 'string' || name instanceof RegExp ? this.item(name) : name
     if (!item) throw new Error(`${this.name} has no ${name}`)
-    await this.bot.equip(item, where)
-    return item
+    // A click that the server never answers would hold the player forever.
+    for (let n = 0; n < 3; n++) {
+      const good = await Promise.race([this.bot.equip(item, where).then(() => true, () => false), sleep(6000).then(() => null)])
+      if (good) return item
+      if (good === null) note(this.name, 'got no answer when taking', item.name, 'into', where, 'from slot', item.slot)
+    }
+    throw new Error(`${this.name} cannot take ${item.name} into ${where}`)
   }
 
   async tool (block) {
@@ -288,6 +298,8 @@ class Player {
       // The packets alone: the world of this player changes only when the server says so.
       const sent = Date.now(); const time = this.bot.digTime(block)
       const send = (status) => this.bot._client.write('block_dig', { status, location: p, face: 1, sequence: this.sequence = (this.sequence || 0) + 1 })
+      if (time > 20000) note(this.name, 'needs', time, 'ms for', block.name, 'at', p, 'with', this.bot.heldItem?.name, 'from', this.at,
+        this.bot.entity.isInWater ? 'in water' : '', this.bot.entity.onGround ? '' : 'falling', 'in', this.bot.blockAt(this.feet)?.name)
       send(0)
       while (Date.now() < sent + time && !gone()) { this.bot.swingArm(); await sleep(Math.min(250, Math.max(10, sent + time - Date.now()))) }
       if (gone()) return true

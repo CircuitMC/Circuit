@@ -161,7 +161,7 @@ const stages = {
     await sleep(5000)
     const pool = made()
     need(pool.length >= 10, `the water made ${pool.length} obsidian beside ${block(p.x + 3, p.y - 1, p.z).name}`)
-    for (const q of pool) { if (hero.count('obsidian') >= 10) break; await hero.mine(q, 3); await hero.collect(6, 3) }
+    for (const q of pool) { note(hero.name, 'digs', q, 'and has', hero.count('obsidian')); if (hero.count('obsidian') >= 10) break; await hero.mine(q, 3); await hero.collect(6, 3) }
     if (hero.count('obsidian') < 10) await hero.help('obsidian lost in lava', `give ${hero.name} obsidian ${10 - hero.count('obsidian')}`)
     has('obsidian', 10)
   },
