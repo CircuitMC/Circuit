@@ -262,6 +262,58 @@ CIRCUIT_TEST("a save unpacks only changed columns, one at a time, into the files
     }
 }
 
+struct Listed : circuit::gameplay::ColumnBlocks {
+    std::vector<std::pair<BlockPos, std::uint32_t>> blocks;
+    void append(ChunkPos pos, std::vector<std::pair<BlockPos, std::uint32_t>>& out) const override {
+        for (const auto& block : blocks) if (chunk_of(block.first) == pos) out.push_back(block);
+    }
+};
+
+CIRCUIT_TEST("a save of packed blocks finds the block under every sealed chest, spawner and waiting hopper") {
+    using namespace circuit::gameplay;
+    for (const auto id : versions) {
+        const auto& bundle = **BundleRegistry::select_for_replay(id, player_rules);
+        const auto cage = BlockState::registered(registry::block(registry::find_block(bundle.schema.content_release, "spawner").value()).default_state);
+        auto c = state(id, 0);
+        auto& level = c.state.level(DimensionId::overworld);
+        level.chunks.clear();
+        const auto add = [&](BlockPos at, BlockState block) -> BlockEntity& {
+            level.chunks.push_back({chunk_of(at), 1, ChunkLevel::unloaded, 34, 34});
+            level.blocks.emplace_back(at, block.raw());
+            auto& be = level.block_entities.emplace_back(at, BlockEntity{}).second;
+            be.kind = block == cage ? BlockType::other : block.type();
+            be.order = level.next_block_entity_order++;
+            if (block != cage) be.slots.resize(container_size(be.kind));
+            return be;
+        };
+        add({2, 30, 2}, blocks::chest()).loot = {DeferredLoot::Table::named, -17, "lab:chests/treasure"};
+        add({18, 31, 2}, cage).spawner = PassiveSpawner{AnimalSpecies::cow, 1, 200, 200, 4, 6, 16, 4};
+        add({34, 32, 2}, blocks::hopper()).cooldown = -1;
+
+        MemoryFilesystem complete;
+        auto whole = open_world(complete, id);
+        whole.checkpoint_columns(c).value();
+        for (std::size_t missing = 0; missing <= level.blocks.size(); ++missing) {
+            auto listed = std::make_shared<Listed>();
+            auto cut = c;
+            listed->blocks = std::move(cut.state.level(DimensionId::overworld).blocks);
+            cut.state.level(DimensionId::overworld).blocks.clear();
+            const bool all = missing == listed->blocks.size();
+            if (!all) listed->blocks.erase(listed->blocks.begin() + static_cast<std::ptrdiff_t>(missing));
+            cut.packed[std::to_underlying(DimensionId::overworld)] = std::move(listed);
+            MemoryFilesystem packed;
+            auto dir = open_world(packed, id);
+            const auto saved = dir.checkpoint_columns(std::move(cut));
+            require(saved.has_value() == all, saved ? "a host is missing" : saved.error());
+            if (!all) continue;
+            const auto names = complete.list(root).value();
+            require(packed.list(root).value() == names, "the same files");
+            for (const auto& name : names)
+                require(complete.read_file(root / name).value() == packed.read_file(root / name).value(), "the bytes of " + name);
+        }
+    }
+}
+
 CIRCUIT_TEST("a live save keeps a change to the same column after the cut") {
     MemoryFilesystem disk;
     const auto id = versions[1];

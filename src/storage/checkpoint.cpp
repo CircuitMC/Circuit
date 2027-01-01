@@ -1823,10 +1823,12 @@ Status check_hosts(const Checkpoint& c, SnapshotSections sections = {}) {
         if (!contracts::valid_dimension(static_cast<std::uint8_t>(level.dimension))) return std::unexpected("invalid dimension");
         const auto& shape = (*bundle)->shape(level.dimension);
         std::set<contracts::ChunkPos> required;
-        if (!level.valid_bound_inventories(false, !sections.empty()))
+        // The writer checks packed blocks when it unpacks their column.
+        const bool elsewhere = !sections.empty() || c.packed[std::to_underlying(level.dimension)];
+        if (!level.valid_bound_inventories(false, elsewhere))
             return std::unexpected("invalid bound inventory host or order");
-        if (!level.valid_spawners(false, !sections.empty())) return std::unexpected("invalid spawner host or order");
-        if (sections.empty() && !level.pending_hoppers_have_blocks()) return std::unexpected("missing hopper block");
+        if (!level.valid_spawners(false, elsewhere)) return std::unexpected("invalid spawner host or order");
+        if (!elsewhere && !level.pending_hoppers_have_blocks()) return std::unexpected("missing hopper block");
         std::map<contracts::ChunkPos, std::size_t> indexes;
         for (const auto& [pos, be] : level.block_entities) {
             if (be.cooldown >= 0 && !be.spawner && !be.bound_inventory() && !be.loot) continue;

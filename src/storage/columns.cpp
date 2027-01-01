@@ -274,7 +274,13 @@ std::expected<Payloads, std::string> write_payloads(Filesystem& fs, const Path& 
             auto taken = changed.extract(changed.begin());
             const auto pos = taken.key();
             auto& column = taken.mapped();
-            if (packed) packed->append(pos, column.blocks);
+            if (packed) {
+                packed->append(pos, column.blocks);
+                // The state was checked without them.
+                if (!column.valid_bound_inventories(true, false)) return std::unexpected("invalid bound inventory host or order");
+                if (!column.valid_spawners(true, false)) return std::unexpected("invalid spawner host or order");
+                if (!column.pending_hoppers_have_blocks()) return std::unexpected("missing hopper block");
+            }
             if (background && count++ % 32 == 0) {
                 const auto now = std::chrono::steady_clock::now();
                 if (now >= next_check) {
