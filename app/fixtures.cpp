@@ -184,8 +184,10 @@ int fixtures(int argc, char** argv, const runtime::EngineFactory& engine) {
             else if (arg == "--data-pack") packs.packs.emplace_back(value());
             else if (arg == "--experiment") {
                 // Repeatable, in the order of the world's packs.
+                const auto name = value();
+                if (('+' + experiment + '+').contains('+' + name + '+')) throw std::invalid_argument("an experiment is given twice");
                 if (!experiment.empty()) experiment += '+';
-                experiment += value();
+                experiment += name;
             } else if (arg == "--rules") rules = value();
             else if (arg == "--live-rules") rules = contracts::portal_rules;
             else if (arg == "--restart-every") {
