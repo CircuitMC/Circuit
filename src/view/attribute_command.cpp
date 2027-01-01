@@ -113,7 +113,7 @@ std::optional<gameplay::PlayerInventory> Sessions::command_inventory(const Playe
     // A frozen world still gives players their turns. Questions read the
     // last committed one. Writes wait for the tick that they belong to.
     const bool open = prefix_ && published_ == engine.time() && !prefix_->pending;
-    if ((prefix_ && !(reading && open)) || client.transfer || client.awaiting_resume || !client.avatar || client.avatar->pending_death ||
+    if ((prefix_ && !(reading && open)) || client.transfer || client.awaiting_resume || !client.avatar || (client.avatar->pending_death && !reading) ||
         client.avatar->respawning || !commands_.all_pending([&](auto, const contracts::CommandBody& body, auto) {
             // Gear, the held stack and active effects can change before the
             // next publication. A different player's motion cannot change them.
@@ -132,7 +132,8 @@ std::optional<gameplay::PlayerInventory> Sessions::command_inventory(const Playe
     auto inventory = open ? inventory_at(engine, player.key()) : engine.player(player.key());
     if (!inventory || !inventory->avatar) return {};
     const auto& avatar = *inventory->avatar;
-    if (avatar.living.dead || avatar.awaiting_credits || player.profile.game_mode != avatar.game_mode ||
+    // The dead answer questions until they return (survival/drinking).
+    if ((avatar.living.dead && !reading) || avatar.awaiting_credits || player.profile.game_mode != avatar.game_mode ||
         player.held != avatar.held || client.sprinting != avatar.sprinting) return {};
     return inventory;
 }
