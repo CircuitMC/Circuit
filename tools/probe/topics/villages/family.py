@@ -26,12 +26,13 @@ def run(context):
     pack = lambda food: "Inventory:[" + ",".join(f'{{id:"minecraft:{item}",count:{count}}}' for item, count in food) + "],"
 
     # Two parents with food in their pockets and three beds.
-    def court(food, beds=3, third="free", ticks=2400):
-        reset()
+    def court(food, beds=3, third="free", ticks=2400, points=0):
+        reset(time=6000)
         spots = [(0, 6), (3, 6), (6, 6)][:beds]
         for x, z in spots:
             stage.setup(*bed(x, z))
-        pair = [villager(2, 2, pack(food)), villager(4, 2, pack(food))]
+        meal = f"FoodLevel:{points}b," + pack(food)
+        pair = [villager(x, 2, meal, profession="none") for x in (2, 4)]
         if third == "walled":
             stage.setup(f"fill 5 {FLOOR} 5 5 {FLOOR + 2} 7 stone", f"fill 5 {FLOOR} 5 7 {FLOOR + 2} 5 stone")
         elif third == "covered":
@@ -50,6 +51,11 @@ def run(context):
         homes = " ".join(server.ask("execute as @e[type=villager] run data get entity @s Brain.memories.\"minecraft:home\".value.pos"))
         return {"born after": born, "food points": [one.get("FoodLevel") for one in left], "ages": [one.get("Age") for one in left], "ages 200 later": ages,
                 "pockets": [[[stack["id"], stack["count"]] for stack in one.get("Inventory", [])] for one in left], "beds remembered": homes.count("entity data")}
+
+    # The food point controls from the settlement hall, now in the same room
+    # and at the same hour as the meals below.
+    for points, beds in ((12, 3), (11, 3), (12, 2)):
+        context.case(f"a pair with {points} food points each and {beds} beds", lambda: court([], beds=beds, points=points))
     meals = {"nothing": [], "3 bread": [("bread", 3)], "2 bread": [("bread", 2)], "4 bread": [("bread", 4)], "6 bread": [("bread", 6)], "12 carrots": [("carrot", 12)], "11 carrots": [("carrot", 11)],
              "12 potatoes": [("potato", 12)], "12 beetroots": [("beetroot", 12)], "24 beetroots": [("beetroot", 24)], "2 bread and 4 carrots": [("bread", 2), ("carrot", 4)],
              "20 wheat": [("wheat", 20)], "64 bread": [("bread", 64)]}
