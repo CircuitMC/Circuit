@@ -133,6 +133,10 @@ std::optional<CommandError> parse_effect(CommandEffect& e, std::string_view text
         for (auto i = start + 1; i < std::min(count, start + 3); ++i)
             if (args[i].starts_with('^') != args[start].starts_with('^'))
                 return CommandError{translated("argument.pos.mixed"), at(i)};
+        // Each coordinate is read before the next one is missed.
+        for (auto i = start; i < std::min(count, start + 3); ++i)
+            if (args[i].empty() || std::string_view("0123456789-.~^").find(args[i].front()) == std::string_view::npos)
+                return CommandError{translated("parsing.double.expected"), at(i)};
         return CommandError{translated("argument.pos3d.incomplete"), at(start)};
     };
     const auto base = [&](std::size_t index) {
