@@ -3,6 +3,7 @@
 #include <circuit/contracts/trial_event.hpp>
 #include <circuit/gameplay/reward_loot.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
+#include <circuit/storage/checkpoint.hpp>
 
 namespace {
 using namespace circuit::test;
@@ -160,7 +161,10 @@ CIRCUIT_TEST("a large pending vault stack survives ejection and restore when its
                 record.vault()->pending == std::vector{prize} && record.vault()->rewarded == std::vector{alice},
                 "only the oversized display copy is omitted");
         require(trial::decode(trial::encode(record), true) == record, "payout still fits the saved record");
-        rack.open(after);
+        const circuit::storage::Checkpoint point{version, std::string(portal_rules), 23, after, {}};
+        const auto saved = circuit::storage::decode_checkpoint(circuit::storage::encode_checkpoint(point));
+        require(saved && *saved == point, "the checkpoint keeps the pending prize and the first drop");
+        rack.open(saved->state);
         rack.before(record.vault()->resumes);
         const auto paid = rack.step();
         const auto drops = rack.records(TraceKind::entity_spawned);
