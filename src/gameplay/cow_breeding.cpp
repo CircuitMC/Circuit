@@ -48,7 +48,6 @@
 #include <circuit/gameplay/animal_bounds.hpp>
 #include "cow_breeding.hpp"
 #include "cow_navigation.hpp"
-#include "cow_contact.hpp"
 #include "cow_group.hpp"
 #include "animal_internal.hpp"
 #include "mob_reward.hpp"
@@ -2171,34 +2170,12 @@ pursue(RuleContext& ctx, Entity self, std::uint64_t slot, contracts::Tick starte
     next.after.food_follow = {};
     const auto finished = finish_turn(next, others, move->pairing, ctx.data());
     if (!finished) return std::unexpected(finished.error());
-    if (next.birth) {
-        if (!move->calf_velocity) return std::unexpected(CowError::invalid);
-        next.birth->calf.velocity = *move->calf_velocity;
-    }
     if (persistent && !remember(next.after.activity, move->motion))
         return std::unexpected(CowError::unsupported);
     const auto origin = self.position;
     apply_motion(ctx, self, move->motion);
-    std::optional<contracts::EntityId> pushed;
-    contracts::Vec3 peer_velocity{};
-    if (persistent && !next.birth && others.size() == 1 &&
-        team_rules::collides(ctx, self.uuid, others.front()->uuid) &&
-        others.front()->animal().activity.walking()) {
-        const auto& peer = *others.front();
-        const auto response = mobile_contact({ContactCow{pose(self), self.velocity, false, self.on_ground},
-                                             ContactCow{pose(peer), peer.velocity, false, peer.on_ground}});
-        if (!response) return std::unexpected(CowError::unsupported);
-        self.velocity = response->at(0);
-        if (peer.velocity != response->at(1)) {
-            pushed = peer.id;
-            peer_velocity = response->at(1);
-        }
-    }
     auto commit = commit_turn(ctx, self, origin, next, effects);
     if (!commit) return std::unexpected(commit.error());
-    // The peer keeps its exact opening slot, decision, timers and last
-    // tick. Only the velocity is visible to its later displacement.
-    if (pushed) ctx.entity(*pushed)->velocity = peer_velocity;
     if (persistent) return stored_steering(*ctx.peek_entity(id));
     return CowSteering{self.uuid, next.after.activity.target, ctx.now(), move->motion.yaw, move->motion.waypoint};
 }

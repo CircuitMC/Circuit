@@ -1198,19 +1198,16 @@ physics::Aabb entity_box(const Entity& e) {
     return physics::box_at(e.position, d.width, d.height);
 }
 
+std::tuple<std::int32_t, std::uint32_t, std::uint32_t, std::uint64_t> section_order(const Entity& e) {
+    const auto c = contracts::block_of(e.position);
+    return {c.x >> 4, static_cast<std::uint32_t>(c.z >> 4) & 0x3FFFFFU, static_cast<std::uint32_t>(c.y >> 4) & 0xFFFFFU, e.id.value};
+}
+
 std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids, bool animals) {
     // Most force responses are outside the stationary timer model. Keep the
     // full geometry in read-only queries, including the adult bounds.
     if (!animals) std::erase_if(ids, [&](EntityId id) { return animal_species(ctx.peek_entity(id)->kind).has_value(); });
-    // Sections by chunk x (ascending), then chunk z and section y as the
-    // target versions key them: in 22 and 20 bits, so that negative ones
-    // come after positive ones (tnt_items, tnt_entity_order).
-    const auto key = [&](EntityId id) {
-        const auto& p = ctx.peek_entity(id)->position;
-        const auto c = contracts::block_of(p);
-        return std::tuple{c.x >> 4, static_cast<std::uint32_t>(c.z >> 4) & 0x3FFFFFU, static_cast<std::uint32_t>(c.y >> 4) & 0xFFFFFU, id.value};
-    };
-    std::ranges::sort(ids, {}, key);
+    std::ranges::sort(ids, {}, [&](EntityId id) { return section_order(*ctx.peek_entity(id)); });
     return ids;
 }
 
@@ -1245,6 +1242,18 @@ std::vector<EntityId> entities_intersecting(RuleContext& ctx, const physics::Aab
 std::vector<EntityId> fixed_bodies_intersecting(RuleContext& ctx, const physics::Aabb& area) {
     const auto [low, high] = body_cells(area);
     return touching(ctx, ctx.entities_in_cells(low, high), area);
+}
+
+std::vector<EntityId> fixed_bodies_intersecting(RuleContext& ctx, const physics::Aabb& area, const std::function<bool(const Entity&)>& wanted) {
+    const auto [low, high] = body_cells(area);
+    std::vector<EntityId> ids;
+    const auto collect = [&](const Entity& e) {
+        if (wanted(e) && entity_box(e).intersects(area)) ids.push_back(e.id);
+        return false;
+    };
+    (void)ctx.count_in_cells(low, high, 1, std::cref(collect));
+    std::ranges::sort(ids);
+    return ids;
 }
 
 std::vector<EntityId> villagers_intersecting(RuleContext& ctx, const physics::Aabb& area) {

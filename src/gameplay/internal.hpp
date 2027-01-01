@@ -745,6 +745,10 @@ void crystal_fire(RuleContext&, BlockPos);
 void tick_end_crystal(RuleContext&, EntityId, Entity&);
 void run_ender_dragon(RuleContext&, EntityId, Entity&);
 contracts::Result<std::function<void()>> plan_end_crystal(RuleContext&, const contracts::PlayerUse&, BlockState);
+// Sections by chunk x (ascending), then chunk z and section y as the
+// target versions key them: in 22 and 20 bits, so that negative ones
+// come after positive ones (tnt_items, tnt_entity_order).
+[[nodiscard]] std::tuple<std::int32_t, std::uint32_t, std::uint32_t, std::uint64_t> section_order(const Entity&);
 // Only for forces, in chunk section order and then by entry order.
 // Excludes stationary animals. Use entities_intersecting for read-only queries.
 std::vector<EntityId> entities_in_section_order(RuleContext& ctx, std::vector<EntityId> ids, bool animals = false);
