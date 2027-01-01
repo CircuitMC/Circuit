@@ -7,7 +7,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from probekit import ProbeError, courses, field, probes, runner, server, snbt, versions
+from probekit import ProbeError, courses, field, nbt, probes, runner, server, snbt, versions
+from probekit.stage import Stage
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 
@@ -24,6 +25,8 @@ class Commands:
         "spawnpoint": r"\S+ -?\d+ -?\d+ -?\d+",
         "item": r"replace entity \S+ [\w.]+ with \S+(?: \d+)?",
         "damage": r"\S+ [\d.]+ \w+(?: by \S+)?",
+        "clear": r"\w+",
+        "random": r"reset (?:\*|[\w:/]+) \d+ false false|value 1\.\.1000000000 [\w:/]+",
         "tick": r"freeze|(?:step|rate|sprint) \d+",
         "time": r"set (?:midnight|day|night|noon|\d+)|query (?:gametime|daytime)",
         "gamerule": r"\w+ (?:true|false|\d+)",
@@ -74,8 +77,9 @@ class DryServer(server.Server):
         self.clients = []
         self.started = None
 
-    def join(self, name):
+    def join(self, name, **kwargs):
         viewer = SimpleNamespace(name=name, rows=lambda: [["rx", "system_chat", {"content": field.MARK}]] * self.turns)
+        viewer.request = viewer.send = viewer.use_on = lambda *_, **kwargs: None
         self.clients.append(viewer)
         return viewer
 
@@ -93,7 +97,15 @@ class DryServer(server.Server):
                 self.started = self.now
             if line == "data remove storage field:log running":
                 self.turns = self.now - self.started
-        return [["Test passed"] for _ in commands]
+        return [["Test failed" if line == "execute if entity @e[type=!player]" else "Test passed"] for line in commands]
+
+    def ask(self, line):
+        self.commands.check(line)
+        if line == "data get storage field:draw n":
+            return ["Storage field:draw has the following contents: 1234"]
+        if line.startswith("data get entity "):
+            return ["bob has the following entity data: [I;1,2,3,4]"]
+        return self.answers([line])[0]
 
     def step(self, ticks=1):
         self.commands.check(f"tick step {ticks}")
@@ -124,16 +136,26 @@ class CreatureTopics(unittest.TestCase):
             for version in versions.load().values():
                 with self.subTest(name=name, version=version):
                     s = DryServer(version)
+                    s.world = FIXTURES / "anvil" / str(version)
                     ctx = probes.Context(probe, version, s, s, SimpleNamespace(names=lambda key: {}))
                     module = probe.module()
                     if hasattr(module, "prepare"):
                         module.prepare(ctx)
-                    with patch.object(field, "read_log", s.log):
+                    with patch.object(field, "read_log", s.log), patch.object(Stage, "id", lambda *_: 12):
                         runner.execute(module, ctx)
                     self.assertTrue(s.cases)
                     for command, _ in s.commands.seen:
                         if command.startswith("function "):
                             self.assertIn(command.replace(" ", ":").replace("field:", "field/") + ".mcfunction", s.functions)
+
+    def test_saved_streams_and_sound_variants(self):
+        for version in versions.load().values():
+            registries = (FIXTURES / f"registries/java-{version}.txt").read_text()
+            self.assertEqual("registry minecraft:wolf_sound_variant " in registries, version.can("wolf_voices"))
+            world = FIXTURES / "anvil" / str(version)
+            self.assertEqual(len(nbt.read(world / version.path("random_sequences"))["data"]["sequences"]["ev:seq"]["source"]), 2)
+            path = world / version.path("command_storage").format(namespace="ev")
+            self.assertIn("one", nbt.read(path)["data"]["contents"])
 
     def test_navigation(self):
         for group, count in (("pounces", 20), ("banks", 13), ("strolling", 22)):

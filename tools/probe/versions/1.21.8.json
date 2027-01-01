@@ -22,6 +22,7 @@
     "report_generator": "net.minecraft.data.Main",
     "registries": "reports/registries.json",
     "blocks": "reports/blocks.json",
+    "random_sequences": "data/random_sequences.dat",
     "command_storage": "data/command_storage_{namespace}.dat",
     "language": "assets/minecraft/lang/en_us.json"
   },
@@ -71,6 +72,7 @@
     }
   },
   "capabilities": {
+    "wolf_voices": true,
     "tick_command": true,
     "inline_predicates": true,
     "entity_component_predicates": true,

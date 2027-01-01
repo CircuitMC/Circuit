@@ -7,9 +7,19 @@
     "creatures/strolling": ["field", "courses"],
     "creatures/equipment": ["field"],
     "creatures/attention": ["field"],
-    "creatures/bottles": ["field"]
+    "creatures/bottles": ["field"],
+    "creatures/husbandry": ["field"],
+    "creatures/voices": ["field"],
+    "creatures/dolphins": ["field"],
+    "loot/brown": ["field"],
+    "loot/mornings": ["field"],
+    "loot/shedding": ["field"]
   },
   "capabilities": {
+    "wolf_voices": {
+      "question": "Does the wolf have selectable sound variants?",
+      "manual": "Look for minecraft:wolf_sound_variant in the synchronized registries."
+    },
     "tick_command": {
       "question": "Can the clock be frozen and stepped with /tick?",
       "detect": {"command": "tick query", "accepted": true, "refused": false}
@@ -98,6 +108,7 @@
     "report_generator": "The main class in the server jar that writes the registry reports.",
     "registries": "The registry report, below the generator's output directory.",
     "blocks": "The report of all block states, below the generator's output directory.",
+    "random_sequences": "Saved named random streams, below the world directory.",
     "command_storage": "The file of a command storage namespace, below the world directory.",
     "language": "The English language file, inside the server jar."
   }

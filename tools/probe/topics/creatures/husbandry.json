@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Repeated feeding and products with no inventory space",
+  "families": ["V26", "V24"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 5,
+  "seed": 2718,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false}
+}

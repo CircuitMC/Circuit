@@ -118,7 +118,10 @@ def measure(context, ticks, *, viewers=(), actions=None, saved=True, subject=Fal
                 raise ValueError("action outside observation")
             if when > done:
                 s.step(when - done)
-            s.setup(*commands)
+            if callable(commands):
+                commands()
+            else:
+                s.setup(*commands)
             done = when
         s.step(ticks - done)
     finally:
@@ -133,3 +136,29 @@ def measure(context, ticks, *, viewers=(), actions=None, saved=True, subject=Fal
     if subject and not any("subject" in row.get("Tags", ()) for row in rows):
         raise ProbeError("no subject observed")
     return {"ticks": ticks, "rows": rows, **{client.name: packets(context, client.rows(), ticks) for client in viewers}}
+
+
+def interact(client, target):
+    """The point click then the plain use, as in Stage.interact. Leave both clients' packets unread."""
+    client.send("use_entity", target=target, mouse=2, x=0.0, y=0.5, z=0.0, hand=0, sneaking=False)
+    client.send("use_entity", target=target, mouse=0, hand=0, sneaking=False)
+    client.request(op="settle")
+
+
+def sequences(context):
+    """Which named streams actually ran after random reset *, including an empty selection."""
+    s = context.server
+    if s.kind != "official":
+        from . import Unsupported
+        raise Unsupported("the saved named sequence states need an official world")
+    path = s.world / context.version.path("random_sequences")
+    if not path.is_file():
+        raise ProbeError("missing random sequences")
+    streams = nbt.read(path)["data"].get("sequences", {})
+    result = {}
+    for name, state in streams.items():
+        if not re.fullmatch(r"[a-z0-9_.-]+:[a-z0-9_./-]+", name):
+            raise ProbeError("invalid sequence name")
+        s.setup(f"execute store result storage field:draw n int 1 run random value 1..1000000000 {name}")
+        result[name] = {"source": state["source"], "next": data(s, "storage field:draw n")}
+    return result
