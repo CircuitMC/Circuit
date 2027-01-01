@@ -81,13 +81,13 @@ def run(context):
     s.setup("?setblock 16 -60 4 air")
 
     def back(c, name):
-        s.setup(END + "setblock 104 80 0 end_portal")
+        s.setup("?" + END + "setblock 104 80 0 end_portal")
         s.step(4)
         c.respawn(False)
     context.case("first way back from the End", lambda: go("frank", END + "tp frank 104.5 80 0.5 30 10", back, "", 0, 4))
 
     def again(c, name):
-        s.setup(END + "setblock 104 80 0 end_portal")
+        s.setup("?" + END + "setblock 104 80 0 end_portal")
     context.case("second way back from the End", lambda: go("frank", END + "tp frank 104.5 80 0.5 30 10", again, "", 0, 5))
 
     def die(c, name):
