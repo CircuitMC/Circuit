@@ -46,13 +46,17 @@ def run(context):
         field.clear(s)
         s.setup(*(f"?fill {x} -60 {z} {x + 47} -52 {z + 47} air" for x in (-48, 0) for z in (-48, 0)), *before)
         width = 88 // step
+        bodies, built = {}, []
         for i, group in enumerate(groups):
             x, z = -44 + step * (i % width), -44 + step * (i // width)
             for line in (build or {}).get(i, ()):
-                s.setup(line.format(x=x, z=z, x1=x - 3, z1=z - 3, x2=x + 3, z2=z + 3))
+                built.append(line.format(x=x, z=z, x1=x - 3, z1=z - 3, x2=x + 3, z2=z + 3))
+                s.setup(built[-1])
             for j, (kind, (dx, dy, dz), extra) in enumerate(group):
-                s.setup(f'?summon {kind} {x + .5 + dx} {-60 + dy} {z + .5 + dz} {{{extra + "," if extra else ""}Tags:["subject","{"abcdefghijkl"[j]}{i}"]}}')
-        return paths(field.measure(context, ticks))
+                name = f'{"abcdefghijkl"[j]}{i}'
+                bodies[name] = [kind, extra]
+                s.setup(f'?summon {kind} {x + .5 + dx} {-60 + dy} {z + .5 + dz} {{{extra + "," if extra else ""}Tags:["subject","{name}"]}}')
+        return {"bodies": bodies, "built": built, **paths(field.measure(context, ticks))}
 
     at, near = (0, 0, 0), (.2, 0, .1)
     still = ("zombie", at, STILL)
