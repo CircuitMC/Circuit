@@ -222,7 +222,8 @@ bool Sessions::spectator_action(Player& p, const server::Intent& intent, const r
         const auto level = p.dimension;
         const auto b = engine.block(level, at);
         if (valid && !p.awaiting_position && b && view_.columns().watching(p.id, {level, chunk_of(at)}) &&
-            gameplay::is_container(b->type()) && !b->is(gameplay::BlockType::chiseled_bookshelf)) {
+            ((gameplay::is_container(b->type()) && !b->is(gameplay::BlockType::chiseled_bookshelf)) ||
+             (b->is(gameplay::BlockType::lectern) && b->extra() != 0))) {
             const auto above = engine.block(level, at.relative(Direction::up));
             if (!b->is(gameplay::BlockType::chest) || !above || !gameplay::conductor(*above)) open_window(p, at, engine, out);
         }

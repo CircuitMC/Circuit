@@ -555,12 +555,8 @@ bool insert_one(RuleContext& ctx, BlockPos pos, const ItemStack& stack, std::opt
     return true;
 }
 
-ItemStack insert_stack(RuleContext& ctx, BlockPos pos, ItemStack stack, std::optional<Direction> face) {
-    const auto to = Inventory::open(ctx, pos, face);
-    if (!to.valid()) return stack;
-    BlockEntity* receiving_hopper = nullptr;
-    if (!to.mobile.value && to.parts.size() == 1 && ctx.block(to.parts[0]).is(BlockType::hopper) && all_empty(*to.entities[0])) receiving_hopper = to.entities[0];
-    bool moved = false;
+namespace {
+ItemStack fill_slots(const Inventory& to, ItemStack stack, RuleContext* publish) {
     while (!stack.empty()) {
         const auto target = to.insert_slot(stack);
         if (!target) break;
@@ -577,14 +573,52 @@ ItemStack insert_stack(RuleContext& ctx, BlockPos pos, ItemStack stack, std::opt
         }
         stack.count = static_cast<std::uint8_t>(stack.count - n);
         if (stack.count == 0) stack = {};
-        to.record(ctx, target->first, target->second, before, slot);
-        to.set_into(ctx, target->first, target->second, before);
-        moved = true;
+        if (publish) {
+            to.record(*publish, target->first, target->second, before, slot);
+            to.set_into(*publish, target->first, target->second, before);
+        }
     }
-    if (!moved) return stack;
+    return stack;
+}
+} // namespace
+
+bool can_deliver_craft(RuleContext& ctx, BlockPos pos, Direction face, const ItemStack& result,
+                       std::span<const ItemStack> remainders) {
+    const auto all = 1u + static_cast<unsigned>(remainders.size());
+    if (ctx.final_ids() && ctx.can_spawn_linked(all)) return true;
+    // Only near exhaustion, count the stacks that would actually spill.
+    // A composter takes one result item. The remainders cannot compost.
+    if (ctx.block(pos).is(BlockType::composter)) {
+        if (face != Direction::up || result.count != 1 || !composter_takes(ctx.block(pos), result)) return false;
+        return remainders.empty() || (ctx.final_ids() && ctx.can_spawn_linked(all - 1));
+    }
+    // Never unseal a container to preview a delivery that may fail.
+    for (const auto part : container_parts(ctx, pos))
+        if (const auto* be = ctx.peek_block_entity(part); be && be->loot) return false;
+    auto to = Inventory::open(ctx, pos, face);
+    if (!to.valid()) return false;
+    std::vector<BlockEntity> preview(to.entities.size());
+    for (std::size_t i = 0; i < preview.size(); ++i) {
+        preview[i].slots = to.entities[i]->slots;
+        preview[i].disabled = to.entities[i]->disabled;
+        to.entities[i] = &preview[i];
+    }
+    unsigned drops = !fill_slots(to, result, nullptr).empty();
+    for (const auto& stack : remainders) drops += !fill_slots(to, stack, nullptr).empty();
+    return !drops || (ctx.final_ids() && ctx.can_spawn_linked(drops));
+}
+
+ItemStack insert_stack(RuleContext& ctx, BlockPos pos, ItemStack stack, std::optional<Direction> face) {
+    const auto to = Inventory::open(ctx, pos, face);
+    if (!to.valid()) return stack;
+    BlockEntity* receiving_hopper = nullptr;
+    if (!to.mobile.value && to.parts.size() == 1 && ctx.block(to.parts[0]).is(BlockType::hopper) && all_empty(*to.entities[0])) receiving_hopper = to.entities[0];
+    const auto count = stack.count;
+    const auto left = fill_slots(to, std::move(stack), &ctx);
+    if (left.count == count) return left;
     if (receiving_hopper) receiving_hopper->cooldown = hopper_cooldown;
     to.changed(ctx);
-    return stack;
+    return left;
 }
 
 bool hopper_takes_item(RuleContext& ctx, BlockPos pos, EntityId item) {

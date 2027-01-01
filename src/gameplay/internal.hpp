@@ -527,6 +527,8 @@ bool insert_one(RuleContext& ctx, BlockPos pos, const ItemStack& stack, std::opt
 // As much of `stack` as the container takes, slot by slot in its order (a
 // crafter's result); returns what is left.
 ItemStack insert_stack(RuleContext& ctx, BlockPos pos, ItemStack stack, std::optional<Direction> face = std::nullopt);
+bool can_deliver_craft(RuleContext& ctx, BlockPos pos, Direction face, const ItemStack& result,
+                       std::span<const ItemStack> remainders);
 // Furnaces (furnace.cpp).
 std::int32_t burn_time(std::uint16_t item);
 // The cooking time of an input; without a recipe 200, or 0 with `recipe_only`.
@@ -621,7 +623,7 @@ bool composter_ready(BlockState s);
 // `face`: only the top takes items.
 bool compost_through(RuleContext& ctx, BlockPos pos, Direction face, const ItemStack& stack);
 void empty_composter(RuleContext& ctx, BlockPos pos);
-void pop_bone_meal(RuleContext& ctx, BlockPos pos);
+bool pop_bone_meal(RuleContext& ctx, BlockPos pos);
 
 // ---- lecterns (lectern.cpp) ----
 // Whether a lectern takes the held item (the item tag lectern_books); a book

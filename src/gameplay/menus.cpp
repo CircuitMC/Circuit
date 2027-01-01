@@ -1314,7 +1314,8 @@ contracts::Result<std::function<void()>> plan_click(RuleContext& ctx, const cont
             if (c.mode == 0 && (c.button > 1 || !inv.cursor.empty())) return;
             const std::uint8_t hand = c.button == 40 ? contracts::offhand_slot : static_cast<std::uint8_t>(contracts::hotbar_first + c.button);
             if (c.mode == 2 && (!(c.button < 9 || c.button == 40) || !inv.slots[hand].empty())) return;
-            if (c.mode == 4 && !inv.cursor.empty()) return;
+            if (c.mode == 4 && (!inv.cursor.empty() || (ctx.bundle().rules->id == contracts::portal_rules &&
+                (!ctx.final_ids() || !ctx.can_spawn_linked(1))))) return;
             const auto book = take_lectern_book(ctx, *c.container);
             if (book.empty()) return;
             if (c.mode == 0) {

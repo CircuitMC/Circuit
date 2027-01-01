@@ -3,6 +3,7 @@
 // the pulse a page turn gives and the signal comparators read, as both
 // official servers run them (lectern_pages; client/lectern; minecraft.wiki
 // "Lectern").
+#include "book_return.hpp"
 #include "internal.hpp"
 #include <circuit/gameplay/game_data.hpp>
 #include <algorithm>
@@ -78,6 +79,7 @@ void press_lectern_button(RuleContext& ctx, PlayerInventory& inv, BlockPos pos, 
     } else if (button == 3) {
         // The book into the player's inventory, or thrown when it has no
         // room.
+        if (!can_return_book(ctx, inv, be->slots[0], contracts::hotbar_first)) return;
         const auto book = take_lectern_book(ctx, pos);
         const auto left = add_to_player(ctx, inv, book, contracts::hotbar_first);
         if (!left.empty())

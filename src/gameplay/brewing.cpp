@@ -76,17 +76,19 @@ void set_slot(RuleContext& ctx, BlockPos pos, BlockEntity& be, std::size_t slot,
 void brew(RuleContext& ctx, BlockPos pos, BlockEntity& be) {
     const auto* data = ctx.data();
     const auto ingredient = be.slots[3];
+    const auto left = ingredient.count > 1 ? recipes::remainder(ingredient.item) : ItemStack{};
+    if (!left.empty() && ctx.bundle().rules->id == contracts::portal_rules &&
+        (!ctx.final_ids() || !ctx.can_spawn_linked(1))) {
+        // Wait on the last tick until the stand can also eject the bottle.
+        be.cook_time = 1;
+        return;
+    }
     for (std::size_t k = 0; k < 3; ++k)
         if (auto out = mixed(data, be.slots[k], ingredient.item)) set_slot(ctx, pos, be, k, std::move(*out));
     auto rest = ingredient;
-    rest.count = static_cast<std::uint8_t>(rest.count - 1);
-    if (rest.count == 0) {
-        rest = {};
-        set_slot(ctx, pos, be, 3, rest);
-        return;
-    }
+    if (--rest.count == 0) rest = {};
     set_slot(ctx, pos, be, 3, rest);
-    if (const auto left = recipes::remainder(ingredient.item); !left.empty()) drop_contents(ctx, pos, {left});
+    if (!left.empty()) drop_contents(ctx, pos, {left});
 }
 } // namespace
 

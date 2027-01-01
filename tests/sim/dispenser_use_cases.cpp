@@ -67,6 +67,40 @@ void effects(const Rack& rack, std::vector<int> expected, std::optional<Dispense
     require(!sound && seen == expected, "complete dispenser action sequence");
 }
 
+CIRCUIT_TEST("dispenser action needs an entity id for ejection and priming but not for transfers") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        Rack rack(game, surface);
+        const auto start = rack.strict->dump();
+        for (auto item : {items::stone, items::minecart, items::tnt, items::flint_and_steel}) {
+            rack.open(start);
+            const auto target = item == items::flint_and_steel ? state(rack, "tnt") : blocks::air();
+            const ItemStack stack{item, 1};
+            const auto world = run(rack, target, stack, false, true);
+            require(slot(world, 0) == stack && state_at(world, front) == target && world.overworld().entities.empty(),
+                    "no debit, wear or priming without an id");
+            effects(rack, {});
+        }
+        for (bool transfer : {false, true}) {
+            rack.open(start);
+            rack.step({place(pos, blocks::dispenser(facing, true)), insert(pos, 0, items::stone, 2),
+                       place(front, transfer ? blocks::chest() : blocks::air())});
+            rack.step({place(pos.relative(Direction::west), blocks::redstone_block())});
+            rack.step();
+            auto armed = rack.step();
+            armed.next_entity_id = UINT64_MAX;
+            rack.open(armed);
+            const auto world = rack.step();
+            require(slot(world, 0).count == (transfer ? 1 : 2) && world.overworld().entities.empty(),
+                    "only the transfer can spend an item");
+            if (transfer) {
+                const auto* chest = block_entity_at(world, front);
+                require(chest && chest->slots.front() == ItemStack{items::stone, 1}, "one item delivered");
+            }
+            effects(rack, {});
+        }
+    }
+}
+
 CIRCUIT_TEST("dispenser action returns bottles, overflows once and leaves a full hive intact without an id") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         const ItemStack glass{items::glass_bottle, 3};
