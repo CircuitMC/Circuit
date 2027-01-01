@@ -4,6 +4,7 @@
 // reads the result next to region files of an official server.
 #include "../../src/server/density_preset.hpp"
 #include "../../src/server/feature_program.hpp"
+#include "../../src/server/generation_guard.hpp"
 #include "../../src/server/server_data.hpp"
 #include "../../src/server/structure_program.hpp"
 #include <circuit/contracts/version.hpp>
@@ -120,7 +121,8 @@ int run(std::map<std::string, std::string> args, const std::vector<std::filesyst
     const auto seed = static_cast<std::uint64_t>(std::stoll(args["seed"]));
     const auto preset = args.contains("preset") ? args["preset"] : std::string("minecraft:normal");
     const auto terrain = server::read_spatial_preset(bundle, *loaded->packs, preset, seed, true,
-        gameplay::ClimateTies::column, args["structures"] != "false");
+        gameplay::ClimateTies::column, args["structures"] != "false",
+        args.contains("revision") ? static_cast<server::GeneratorRevision>(std::stoi(args["revision"])) : server::GeneratorRevision::latest);
     if (!terrain) throw std::runtime_error("refused: " + terrain.error());
     std::cerr << "preset compiled after " << elapsed() << " s\n";
     if (!args.contains("area")) return 0;
@@ -147,13 +149,23 @@ int run(std::map<std::string, std::string> args, const std::vector<std::filesyst
         const std::vector<std::int32_t> at{x, z};
         put(out, at);
         gameplay::Terrain::FluidUpdates pending;
-        put(out, field->column({x, z}, &pending));
+        const auto blocks = field->column({x, z}, &pending);
+        put(out, blocks);
+        if (args.contains("digest")) {
+            // The sum that the cases of earlier generator revisions expect.
+            std::uint64_t digest = 14695981039346656037u;
+            for (const auto cell : blocks)
+                digest = (digest ^ static_cast<std::uint32_t>(gameplay::physics::registry_state_of(palette[cell]).value())) * 1099511628211u;
+            std::cout << version << ' ' << args["dimension"] << ' ' << x << ' ' << z << ' ' << digest << '\n';
+        }
         const auto cells = biomes->column({x, z});
         put(out, std::vector<std::uint16_t>(cells.begin(), cells.end()));
         if (++count % 64 == 0) std::cerr << count << " columns after " << elapsed() << " s\n";
     }
     if (!out.flush()) throw std::runtime_error("cannot write the dump");
     std::cerr << count << " columns after " << elapsed() << " s\n";
+    // Without a part that failed the comparison would blame its rules.
+    if (const auto lost = server::parts_left_out()) throw std::runtime_error(std::to_string(lost) + " parts of the world were left out");
     return 0;
 }
 } // namespace
