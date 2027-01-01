@@ -369,8 +369,11 @@ void Config::set(std::string_view key, const std::string& value) {
         packs.biome_reports = value;
     }
     else if (key == "builtin-pack") {
-        if (!builtin_pack.empty()) throw std::invalid_argument("choose one built-in pack");
-        builtin_pack = value;
+        // Repeatable like data-pack, in the order of initial-enabled-packs.
+        const auto both = builtin_pack.empty() ? std::string(value) : builtin_pack + '+' + std::string(value);
+        if (value.empty() || !data::same_experiments(both, both) || std::ranges::contains(data::split_experiments(builtin_pack), value))
+            throw std::invalid_argument("choose each built-in pack once");
+        builtin_pack = both;
     } else if (key == "data-pack") packs.packs.emplace_back(value);
     else if (key == "floor-y") {
         floor_y = number(value, -2048, 2047);
@@ -424,7 +427,7 @@ void Config::apply_survival_defaults() {
 bool Config::preset_source(std::string_view name) const {
     if (server::builtin_world_preset(name))
         return use_v15 && !packs.vanilla_jar.empty() && !packs.biome_reports.empty() &&
-            (builtin_pack.empty() || (packs.packs.empty() && server::world_experiment(builtin_pack)));
+            (builtin_pack.empty() || server::world_experiment(builtin_pack));
     return builtin_pack.empty() && server::density_preset_name(name) && !packs.packs.empty();
 }
 
@@ -506,7 +509,7 @@ const contracts::VersionBundle& Config::bundle() const {
     for (const auto& [name, value] : rules) {
         if (const auto limit = gameplay::rule_work_limit(name); value > limit)
             throw std::invalid_argument("Circuit limits game-rule." + name + " to " + std::to_string(limit));
-        if (!gameplay::check_game_rule(b, {name, value}, builtin_pack == "minecart_improvements"))
+        if (!gameplay::check_game_rule(b, {name, value}, data::selects_experiment(builtin_pack, "minecart_improvements")))
             throw std::invalid_argument("invalid game-rule." + name);
     }
     return b;

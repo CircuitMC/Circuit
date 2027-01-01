@@ -99,7 +99,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     warn();
     if (properties) if (const auto status = properties->save(); !status) std::cerr << status.error() << '\n';
     bool saving = true;
-    const bool reloadable = config.use_v15 && listener.data && listener.data->packs && listener.data->experiment().empty();
+    const bool reloadable = config.use_v15 && listener.data && listener.data->packs;
     const auto menu_for = [&](std::uint8_t level) {
         return view::operator_menu(bundle, world.difficulty(), config.player_rules, true,
             {.effects = true, .spawnpoint = true,
@@ -107,7 +107,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
              .clear = true, .default_mode = true, .give = true, .block_source = true, .block_target = true, .data = true,
              .player_data = true, .storage = true, .entity_data = true, .advancements = true,
              .loot = listener.data && listener.data->game && !listener.data->game->reward_tables.empty(), .locate = true, .teams = true,
-             .criteria = true, .minecart_improvements = listener.data && listener.data->experiment() == "minecart_improvements", .dialogs = true, .waypoints = true,
+             .criteria = true, .minecart_improvements = listener.data && data::selects_experiment(listener.data->experiment(), "minecart_improvements"), .dialogs = true, .waypoints = true,
              .transfer = true, .administration = true, .operations = true, .packs = reloadable, .permission = level});
     };
     const auto menu = menu_for(4);

@@ -29,14 +29,14 @@ constexpr auto usage =
     "  --data-report\n"
     "  --check-fixture <file> [--check-fixture <file> ...]\n"
     "  --record-fixture <skeleton> --output <file>\n"
-    "    Use --experiment <id> with --vanilla-jar for an experimental fixture.\n"
+    "    Use --experiment <id> with --vanilla-jar for an experimental fixture, once for each experiment.\n"
     "  --diff-fixtures <first> <second> [--tolerance <blocks>]\n"
     "  --compatibility\n"
     "  --list-versions | --version | --help\n"
     "Options: --game-version java-1.21.8|java-1.21.4, --vanilla-jar <file>, --biome-reports <dir>, --data-pack <dir-or-zip> ...\n"
     "Use --entity-namespace <uuid> for persistent identity worlds. Keep the same UUID on every open.\n"
     "Add --player-rules (v14) or --player-rules=v15 with --entity-namespace for persistent players.\n"
-    "         --builtin-pack <id> (one built-in experiment for server, Anvil or data report)\n"
+    "         --builtin-pack <id> (a built-in experiment for server, Anvil or data report; repeatable)\n"
     "         --properties <server.properties> (an official file, with --serve; --config and options replace its values)\n"
     "Use --config <file> for server, Anvil and data commands. Anvil requires the matching world version.\n";
 
