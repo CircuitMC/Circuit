@@ -408,9 +408,16 @@ class Player {
     return true
   }
 
+  // A click can get lost while this player still slides to a stop.
+  async again (act, times = 3) {
+    for (let n = 1; ; n++) {
+      try { return await act() } catch (e) { if (n === times) throw e; note(this.name, e.message); await sleep(500) }
+    }
+  }
+
   async smelt (input, fuel, amount) {
     const block = await this.station('furnace')
-    const furnace = await this.bot.openFurnace(block)
+    const furnace = await this.again(() => this.bot.openFurnace(block))
     const output = []
     await furnace.putFuel(this.id(fuel), null, Math.min(this.count(fuel), Math.ceil(amount / (/coal/.test(fuel) ? 8 : 1.5))))
     await furnace.putInput(this.id(input), null, amount)
