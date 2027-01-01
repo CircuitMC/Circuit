@@ -47,18 +47,25 @@ public:
     [[nodiscard]] int radius() const { return radius_; }
     void consider(BlockPos cell);
     [[nodiscard]] std::optional<BlockPos> nearest() const { return nearest_; }
+    // The chunks around the target that nobody had loaded when the body left.
+    void unread(std::vector<contracts::ChunkPos> chunks) { unread_ = std::move(chunks); }
+    [[nodiscard]] const std::vector<contracts::ChunkPos>& unread() const { return unread_; }
 
 private:
     contracts::BorderEdges border_;
     BlockPos target_;
     int radius_;
     std::optional<BlockPos> nearest_;
+    std::vector<contracts::ChunkPos> unread_;
 };
 
 // Without the Nether a portal is still touched, but takes nobody there.
 [[nodiscard]] bool nether_closed(RuleContext& ctx);
 
-[[nodiscard]] NetherOpening build_nether_gate(RuleContext& ctx, BlockPos target, contracts::Direction along);
+// The first column that the search reads in one of the `unread` chunks has no
+// height yet and takes no frame (both official servers, travel/back).
+[[nodiscard]] NetherOpening build_nether_gate(RuleContext& ctx, BlockPos target, contracts::Direction along,
+                                              std::vector<contracts::ChunkPos> unread = {});
 // Map the center of the feet through both openings, preserving the
 // perpendicular distance even when the center is outside the slab.
 [[nodiscard]] Vec3 gate_position(Vec3 feet, double width, double height,

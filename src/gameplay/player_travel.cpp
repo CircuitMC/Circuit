@@ -114,7 +114,7 @@ std::optional<PlayerTrip> player_portal_turn(RuleContext& ctx, contracts::Player
     return {};
 }
 
-void request_player_landing(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits, const PlayerTrip& trip) {
+void request_player_landing(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits, PlayerTrip& trip) {
     if (trip.gate) request_gate_column(tickets, now, limits, trip.destination, trip.gate->search);
     else if (trip.personal) request_return_column(tickets, now, limits, *trip.personal, trip.destination);
     else if (trip.destination == DimensionId::the_end) request_end_platform(tickets, now, limits);

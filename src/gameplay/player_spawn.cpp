@@ -299,6 +299,15 @@ bool unwelcome(BlockState s) {
            name == "magma_block" || name == "cactus" || name == "end_portal";
 }
 
+// A ladder and an open trapdoor carry nobody, whatever height they have.
+bool carries_nobody(BlockState s) {
+    const auto state = physics::registry_state_of(s);
+    const auto id = state ? registry::block_of(*state) : std::nullopt;
+    if (!id) return false;
+    const auto name = registry::game_name(*id);
+    return name == "ladder" || (name.ends_with("trapdoor") && registry::property_value(*state, "open") == "true");
+}
+
 // Evaluate the player's actual footprint in the target column. A slab
 // or a bed may supply the floor within the selected block.
 struct SpawnSearch {
@@ -322,14 +331,13 @@ struct SpawnSearch {
         const auto here = read(0);
         if (missing || unwelcome(here)) return {};
         double height = -1.;
-        for (auto b : physics::collision_boxes(here, release))
-            if (covers(b)) height = std::max(height, b.max_y);
+        if (!carries_nobody(here))
+            for (auto b : physics::collision_boxes(here, release)) height = std::max(height, b.max_y);
         if (height >= 1.) return {};
         if (height < 0.) {
             const auto base = read(-1);
-            if (missing || unwelcome(base)) return {};
-            for (auto b : physics::collision_boxes(base, release))
-                if (covers(b)) height = std::max(height, b.max_y - 1.);
+            if (missing || unwelcome(base) || carries_nobody(base)) return {};
+            for (auto b : physics::collision_boxes(base, release)) height = std::max(height, b.max_y - 1.);
             if (height < 0. || height >= 1.) return {}; // full ground, or a fence
         }
         for (int i = 1; i < height + 1.8; ++i) {
@@ -491,8 +499,9 @@ bool spawn_uses_neighbors(DimensionId dimension, BlockState s) {
 // (travel/bedside): a cobweb or an open gate is refused, a fire is not.
 static bool leaves_room(BlockState s) {
     const auto type = s.type();
-    if (type == BlockType::water || is_lava(s)) return false;
+    if (type == BlockType::water || type == BlockType::moving_piston || is_lava(s)) return false;
     const auto state = physics::registry_state_of(s);
+    if (state && registry::block_of(*state) == registry::find_block("1.21.8", "moving_piston")) return false;
     return type == BlockType::pressure_plate || type == BlockType::weighted_plate || is_sign(s) || is_banner(s) ||
            !state || (!registry::solid(*state) && registry::block_of(*state) != registry::find_block("1.21.8", "bubble_column"));
 }

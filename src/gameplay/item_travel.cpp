@@ -139,7 +139,20 @@ NetherTrip plan_trip(RuleContext& ctx, const Entity& e) {
 }
 
 void request_gate_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits,
-                         DimensionId target, const PortalSearch& search) {
+                         DimensionId target, PortalSearch& search) {
+    if (!search.nearest()) {
+        std::vector<contracts::ChunkPos> unread;
+        const auto held = tickets.list();
+        const auto center = contracts::chunk_of(search.target());
+        for (int x = -1; x <= 1; ++x)
+            for (int z = -1; z <= 1; ++z) {
+                const contracts::ChunkPos at{center.x + x, center.z + z};
+                if (std::ranges::none_of(held, [&](const auto& t) {
+                        return t.dimension == target && t.loads() && contracts::chebyshev_distance(at, t.center) <= t.reach();
+                    })) unread.push_back(at);
+            }
+        search.unread(std::move(unread));
+    }
     hold_arrival(tickets, now, limits, target, search.nearest().value_or(search.target()));
 }
 
@@ -148,7 +161,7 @@ NetherOpening gate_exit(RuleContext& ctx, const NetherTrip& trip) {
     if (const auto p = trip.search.nearest()) to = nether_opening(*p, [&](BlockPos cell) { return ctx.block(cell); });
     if (!to) {
         const auto along = trip.source ? trip.source->along : Direction::east;
-        to = build_nether_gate(ctx, trip.search.target(), along);
+        to = build_nether_gate(ctx, trip.search.target(), along, trip.search.unread());
     }
     return *to;
 }

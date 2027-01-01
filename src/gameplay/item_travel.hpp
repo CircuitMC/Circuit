@@ -33,7 +33,7 @@ struct NetherTrip {
 [[nodiscard]] contracts::BlockPos spawn_in_border(const RuleContext& ctx, contracts::BlockPos spawn);
 [[nodiscard]] NetherTrip plan_trip(RuleContext& ctx, const Entity& e);
 void request_gate_column(TicketSet& tickets, Tick now, const contracts::RuleLimits& limits,
-                         contracts::DimensionId target, const PortalSearch& search);
+                         contracts::DimensionId target, PortalSearch& search);
 [[nodiscard]] NetherOpening gate_exit(RuleContext& ctx, const NetherTrip& trip);
 [[nodiscard]] BlockState end_portal_block();
 // Each arrival returns the change of its heading, which its riders share.
