@@ -10,6 +10,7 @@
 #include "../../src/storage/columns.hpp"
 #include "../../src/view/data_command.hpp"
 #include "column_fixture.hpp"
+#include <circuit/auth/json.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <circuit/server/anvil.hpp>
@@ -63,16 +64,17 @@ void step(Pair& world, std::vector<CommandBody> commands) {
     (void)world.state();
 }
 
-void place_item(Pair& world, const runtime::EngineOptions& options, const ItemStack& stack) {
+void place_item(Pair& world, const runtime::EngineOptions& options, const ItemStack& stack, Direction face = Direction::up) {
     WorldDump start;
     start.entity_namespace = space;
     start.next_entity_id = 1;
     world.open(start, options);
     step(world, {ticket(1, {}, 0)});
-    step(world, {place(floor_cell, blocks::stone()), place({1, 1, 3}, blocks::stone()),
+    const auto support = target.relative(opposite(face));
+    step(world, {place(support, blocks::stone()), place({1, 1, 3}, blocks::stone()),
                  PlayerPresence{alice, {1.5, 2, 3.5}}, PlayerMode{alice, 0}});
     step(world, {SetPlayerSlot{alice, hotbar_first, stack},
-                 PlayerUse{alice, hotbar_first, floor_cell, Direction::up, Direction::north, Direction::north, false, true, 3, 3}});
+                 PlayerUse{alice, hotbar_first, support, face, Direction::north, Direction::north, false, true, 3, 3}});
     require(world.strict->player(alice)->slots[hotbar_first].empty(), "placed the item");
 }
 
@@ -227,6 +229,53 @@ CIRCUIT_TEST("placed heads and enchanting tables recover their name and custom d
                     broken.overworld().entities.front().saved_stack() == item(R"(enchanting_table[custom_name='"Hoard"'])"),
                     "mining the imported table returns its name");
         }
+    }
+}
+
+CIRCUIT_TEST("mining a reloaded head returns the recorded player profile, sound and name") {
+    using column_fixture::Tag;
+    for (const std::string version : {"1.21.4", "1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay("java-" + version, portal_rules);
+        const auto jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = server::load_server_data(bundle, {jar, {}}).value();
+        runtime::EngineOptions options;
+        options.data = data.game;
+        std::map<std::string, std::string> cases{
+            {"head with a profile, pickaxe", "player_head"},
+            {"wall head with a profile, pickaxe", "player_wall_head[facing=north]"},
+            {"named head, pickaxe", "player_head"},
+            {"creeper head with a sound, pickaxe", "creeper_head"},
+            {"named enchanting table, pickaxe", "enchanting_table"}};
+        std::ifstream file(CIRCUIT_SOURCE_DIR "/tests/fixtures/probes/loot/kept_data-" + version + ".jsonl");
+        for (std::string line; std::getline(file, line);) {
+            const auto row = circuit::auth::Json::parse(line).value();
+            const auto* scene = row.string("case");
+            if (!scene || !cases.contains(*scene)) continue;
+            const auto state = scenes::state_of(version, cases.at(*scene));
+            const auto& value = *row.find("value");
+            auto before = server::storage_literal(value.find("before")->items().at(0).as_string(), bundle.protocol == 772).value();
+            const auto box = anvil::read_block_data(bundle, data.components, state, before);
+            require(box && !box->components.empty() && box->saved.empty(), *scene);
+            const auto& drops = value.find("stacks")->items();
+            require(drops.size() == 1 && drops.front().string("id"), *scene);
+            ItemStack item{items::by_name(*drops.front().string("id")).value(), 1, 0, box->components};
+            Pair world{bundle, {}, {}, {}};
+            place_item(world, options, item, scene->starts_with("wall") ? Direction::north : Direction::up);
+            require(state_at(world.state(), target) == state, *scene);
+            const auto saved = reload_block(world, options, item.components);
+            before.set("x", Tag::int_(target.x));
+            before.set("y", Tag::int_(target.y));
+            before.set("z", Tag::int_(target.z));
+            require(circuit::protocol::nbt::canonical(saved) == circuit::protocol::nbt::canonical(before), *scene);
+            step(world, {SetPlayerSlot{alice, hotbar_first, {items::diamond_pickaxe, 1}}, PlayerBreak{alice, target, true}});
+            const auto broken = world.state();
+            // The creeper head leaves its sound behind. The other drops keep every field.
+            if (!drops.front().find("components")) item.components = {};
+            require(broken.overworld().entities.size() == 1 && broken.overworld().entities.front().saved_stack() == item, *scene);
+            cases.erase(*scene);
+        }
+        require(cases.empty(), version + " kept_data");
     }
 }
 
