@@ -36,7 +36,6 @@
     "entities other than items, arrows and players are not hurt or set burning",
     "a player's fire ticks grow by one or two a tick in fire after catching it, by Circuit's own draws (the official servers' draws were not recorded tick by tick)",
     "rain reaches a player with nothing above their feet or head that stops movement or holds a fluid (Circuit's rule; a player under a roof was not recorded)",
-    "lightning does not set fire",
-    "nether portals are not lit (C7)"
+    "lightning does not set fire"
   ]
 }

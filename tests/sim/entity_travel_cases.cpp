@@ -160,8 +160,8 @@ CIRCUIT_TEST("an animal that was loaded with its pose goes to the Nether and bac
     }
 }
 
-// The recorded kinds a saved world can hold as summoned there. The others in
-// the file need a thrower, a missing NoGravity flag or an animal's own AI.
+// The basic summons. The pig and the two chest vehicles have their own
+// cases below to check saves on both sides of the portal.
 std::optional<Entity> summoned(std::string_view name) {
     using enum EntityKind;
     struct Known { std::string_view name; EntityKind kind; };
@@ -241,6 +241,42 @@ CIRCUIT_TEST("arrivals through a Nether portal match the recording of both offic
     require(compared == 38, "every kind on both versions");
 }
 
+void reopen(Transit& trial, std::string_view game, const WorldDump& state) {
+    circuit::storage::Checkpoint point{std::string(game), std::string(portal_rules), 41, state, {}};
+    const auto loaded = circuit::storage::decode_checkpoint(circuit::storage::encode_checkpoint(point)).value();
+    require(loaded.state == state, "the complete traveller survives a save");
+    trial.open(loaded.state);
+}
+
+CIRCUIT_TEST("chest boats and chest minecarts keep their cargo through a saved Nether crossing") {
+    // The two x-axis arrivals in travel/nether_arrivals.txt. The cargo is
+    // an additional check on the two engines and the native save format.
+    CartData chest;
+    chest.type = CartType::chest;
+    for (unsigned i = 0; i < CartData::capacity(chest.type); ++i)
+        chest.slots.push_back({items::coal, static_cast<std::uint8_t>(i + 1)});
+    const CartRecord cargo{chest};
+    for (auto game : games) for (bool boat : {true, false}) {
+        Transit trial(game);
+        ignite(trial, lower, across, 11);
+        ignite(trial, surface, near, 12);
+        auto e = summoned(boat ? "oak_boat" : "minecart").value();
+        (boat ? e.boat().load : e.minecart().load) = cargo;
+        put(trial, surface, {e});
+        const auto waiting = trial.advance({});
+        require(at(waiting, surface).contact_kind == PortalContactKind::nether, "one turn in the entrance");
+        reopen(trial, game, waiting);
+        const auto state = trial.advance({});
+        const auto& vehicle = at(state, lower);
+        same(vehicle.position, boat ? Vec3{65.24, 64.216154, .5} : Vec3{65.301961, 64.223304, .5},
+             "the recorded second turn");
+        require(!find(state, surface) && vehicle.gateway_wait == 10 &&
+                circuit::gameplay::detail::travel::yaw(vehicle) == 33.f, "one vehicle with its original heading");
+        require((boat ? vehicle.boat().load : vehicle.minecart().load) == cargo, "each stack in the same slot");
+        reopen(trial, game, state);
+    }
+}
+
 CIRCUIT_TEST("a pig without AI crosses a Nether portal alone or with its rider") {
     // Pig rows of travel/nether_arrivals.txt and the seated player of riderA.
     constexpr circuit::contracts::PlayerKey alice{3, 9};
@@ -266,15 +302,9 @@ CIRCUIT_TEST("a pig without AI crosses a Nether portal alone or with its rider")
             state.level(surface).entities.push_back(pig);
             trial.open(state);
         } else put(trial, surface, {pig});
-        const auto reopen = [&](const WorldDump& state) {
-            circuit::storage::Checkpoint point{std::string(game), std::string(portal_rules), 41, state, {}};
-            const auto loaded = circuit::storage::decode_checkpoint(circuit::storage::encode_checkpoint(point)).value();
-            require(loaded.state == state, "the contact, pose and seat survive a save");
-            trial.open(loaded.state);
-        };
         const auto waiting = trial.advance({});
         require(at(waiting, surface).contact_kind == PortalContactKind::nether, "contact on turn one");
-        reopen(waiting);
+        reopen(trial, game, waiting);
         const auto state = trial.advance({});
         const auto& body = at(state, lower);
         same(body.position, {64.5, 64.369048, 1.309091}, "the recorded second turn");
@@ -286,7 +316,7 @@ CIRCUIT_TEST("a pig without AI crosses a Nether portal alone or with its rider")
                     a.position == circuit::gameplay::detail::boats::player_seat(body) && a.yaw == 100.f &&
                     !a.portal.active(), "the rider turns with the pig and stays seated");
         }
-        reopen(state);
+        reopen(trial, game, state);
         require(at(trial.advance({}), lower).gateway_wait == 300, "the pig stays in the exit");
     }
 }
