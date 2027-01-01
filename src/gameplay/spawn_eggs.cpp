@@ -4,6 +4,7 @@
 #include "equipped_life.hpp"
 #include "egg_dispenser.hpp"
 #include "fish_spawn.hpp"
+#include "statistics.hpp"
 #include "zombie.hpp"
 #include "village_command.hpp"
 #include <circuit/gameplay/animal_bounds.hpp>
@@ -209,7 +210,7 @@ void place_creature(RuleContext& ctx, Entity& body, const Hand& hand, float yaw)
     }
 }
 
-Plan place_entity(RuleContext& ctx, Hand hand, contracts::Vec3 feet) {
+Plan place_entity(RuleContext& ctx, Hand hand, contracts::Vec3 feet, bool on_block = false) {
     if (!can_add(ctx, feet) || (hand.profile && !can_apply(ctx, *hand.profile)))
         return std::unexpected(ErrorCode::not_usable);
     auto climate = AnimalVariant::temperate;
@@ -218,7 +219,7 @@ Plan place_entity(RuleContext& ctx, Hand hand, contracts::Vec3 feet) {
         if (biome.empty()) return std::unexpected(ErrorCode::not_usable);
         climate = animal::climate_variant(biome);
     }
-    return [&ctx, hand, feet, climate] {
+    return [&ctx, hand, feet, climate, on_block] {
         Entity body{hand.kind};
         body.position = feet;
         const auto yaw = 360.F * ctx.random_float();
@@ -262,6 +263,10 @@ Plan place_entity(RuleContext& ctx, Hand hand, contracts::Vec3 feet) {
         const auto id = ctx.spawn_entity(body);
         record_spawn(ctx, id, *ctx.peek_entity(id));
         ctx.record(TraceKind::spawn_egg_sound, contracts::block_of(feet), id.value, hand.player.hi, hand.player.lo);
+        if (on_block && hand.consume) {
+            auto& inv = ctx.player(hand.player);
+            statistics::item(ctx, inv, statistics::used, inv.slots[hand.slot].item);
+        }
         hand.finish(ctx);
     };
 }
@@ -339,7 +344,7 @@ Plan plan_spawn_egg(RuleContext& ctx, const contracts::PlayerUse& use, BlockStat
     if (!in_world(ctx.world(), target) || !ctx.chunk_generation(contracts::chunk_of(target)))
         return std::unexpected(ErrorCode::not_usable);
 
-    return place_entity(ctx, *hand, landing(ctx, hand->kind, target, adjacent && use.face == Direction::up));
+    return place_entity(ctx, *hand, landing(ctx, hand->kind, target, adjacent && use.face == Direction::up), true);
 }
 
 Plan plan_spawn_egg(RuleContext& ctx, const contracts::PlayerUseItem& use, BlockPos source) {
