@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Shared fish caps across player joins and departures",
+  "families": ["V27"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 6,
+  "seed": 2718,
+  "samples": 1,
+  "world": {"load": [-64, -64, 319, 63], "properties": {"spawn-water-ambient": true}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false}
+}

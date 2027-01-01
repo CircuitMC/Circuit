@@ -13,7 +13,12 @@
     "creatures/dolphins": ["field"],
     "loot/brown": ["field"],
     "loot/mornings": ["field"],
-    "loot/shedding": ["field"]
+    "loot/shedding": ["field"],
+    "worlds/herds": ["field", "population"],
+    "worlds/nether": ["field", "population"],
+    "worlds/slimes": ["field", "population"],
+    "worlds/shoals": ["field", "population"],
+    "worlds/insomnia": ["field", "population"]
   },
   "capabilities": {
     "wolf_voices": {

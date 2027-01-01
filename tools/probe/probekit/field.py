@@ -55,7 +55,9 @@ def prepare(context, fields, *, selectors=("@e[tag=subject]",), targets=False, e
     tick = ["execute store result storage field:log t int 1 run time query gametime", *before,
             *(f"execute as {selector} at @s run function field:sample" for selector in selectors), *after]
     # The line precedes this turn's packets on the same connection. The terminal sample sends none.
-    gate = (['tellraw @a "field-turn"'] if events else []) + ["function field:frame"]
+    gate = (['tellraw @a "field-turn"'] if events else []) + [
+        "execute store result storage field:log frames int 1 run scoreboard players add #turn field 1",
+        "function field:frame"]
     context.server.pack("field", {
         "function_tag:minecraft/tick.json": {"values": ["field:gate"]},
         "function:field/gate.mcfunction": "execute if data storage field:log running run function field:turn\n",
@@ -109,6 +111,10 @@ def measure(context, ticks, *, viewers=(), actions=None, saved=True, subject=Fal
     s = context.server
     for client in viewers:
         client.rows()
+    if not getattr(context, "clock_ready", False):
+        s.setup("scoreboard objectives add field dummy")
+        context.clock_ready = True
+    s.setup("scoreboard players set #turn field 0")
     start = s.game_time()
     s.setup("?data modify storage field:log rows set value []", "data modify storage field:log running set value 1b")
     done = 0
@@ -128,7 +134,7 @@ def measure(context, ticks, *, viewers=(), actions=None, saved=True, subject=Fal
         s.setup("data remove storage field:log running")
     s.setup("function field:frame")
     log = read_log(s, saved)
-    if log.get("t") != start + ticks or not isinstance(log.get("rows"), list):
+    if log.get("t") != start + ticks or log.get("frames") != ticks or not isinstance(log.get("rows"), list):
         raise ProbeError("incomplete field log or unexpected clock advance")
     rows = log["rows"]
     for row in rows:

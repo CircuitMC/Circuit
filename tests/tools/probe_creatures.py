@@ -27,6 +27,9 @@ class Commands:
         "damage": r"\S+ [\d.]+ \w+(?: by \S+)?",
         "clear": r"\w+",
         "random": r"reset (?:\*|[\w:/]+) \d+ false false|value 1\.\.1000000000 [\w:/]+",
+        "weather": r"clear|thunder",
+        "scoreboard": r"objectives add \w+ [\w:.]+|players get \w+ \w+|players (?:set|add) #turn field [01]",
+        "fillbiome": r"(?:-?\d+ ){6}\w+",
         "tick": r"freeze|(?:step|rate|sprint) \d+",
         "time": r"set (?:midnight|day|night|noon|\d+)|query (?:gametime|daytime)",
         "gamerule": r"\w+ (?:true|false|\d+)",
@@ -37,7 +40,9 @@ class Commands:
         "data": (r"get (?:storage|entity) \S+(?: \S+)?|remove storage \S+ \S+|"
                  r"modify storage \S+ \S+ (?:set|append) (?:value .+|from (?:entity|storage) \S+(?: \S+)?)"),
         "execute": (r"(?:(?:as|at|in) \S+ |on target |(?:if|unless) (?:entity \S+|data storage \S+ \S+) |"
-                    r"store result storage \S+ \S+ int 1 )+run .+|if loaded (?:-?\d+ ){2}-?\d+|if entity \S+|if data entity \S+ \S+"),
+                    r"(?:if|unless) (?:biome|block) ~ ~(?:-1)? ~ \S+ |if predicate \S+ |"
+                    r"store result storage \S+ \S+ int 1 )+run .+|store success storage \S+ \S+ byte 1 if predicate \S+|"
+                    r"(?:in \S+ )?if loaded (?:-?\d+ ){2}-?\d+|if entity \S+|if data entity \S+ \S+"),
         "setblock": r"(?:-?\d+ ){3}\S+",
         "fill": r"(?:-?\d+ ){6}\S+(?: hollow)?",
         "summon": r"\S+ (?:-?\d+(?:\.\d+)? ){2}-?\d+(?:\.\d+)?(?: \{.*\})?",
@@ -59,7 +64,7 @@ class Commands:
             raise AssertionError(f"{self.version} level {level}: {command}")
         if root == "execute" and " run " in args:
             self.check(args.partition(" run ")[2], level)
-        if root == "fill":
+        if root in ("fill", "fillbiome"):
             x, y, z, u, v, w = map(int, args.split()[:6])
             assert (abs(u - x) + 1) * (abs(v - y) + 1) * (abs(w - z) + 1) <= 32768, command
         if root == "summon" and " {" in command:
@@ -75,11 +80,11 @@ class DryServer(server.Server):
         self.version, self.commands, self.now, self.turns = version, Commands(version), 0, 0
         self.cases, self.functions = [], set()
         self.clients = []
-        self.started = None
+        self.started, self.events = None, False
 
     def join(self, name, **kwargs):
-        viewer = SimpleNamespace(name=name, rows=lambda: [["rx", "system_chat", {"content": field.MARK}]] * self.turns)
-        viewer.request = viewer.send = viewer.use_on = lambda *_, **kwargs: None
+        viewer = SimpleNamespace(name=name, rows=lambda: [["rx", "system_chat", {"content": field.MARK}]] * (self.turns if self.events else 0))
+        viewer.quit = viewer.look = viewer.request = viewer.send = viewer.use_on = lambda *_, **kwargs: None
         self.clients.append(viewer)
         return viewer
 
@@ -87,6 +92,7 @@ class DryServer(server.Server):
         for path, content in files.items():
             if path.endswith(".mcfunction"):
                 self.functions.add(path)
+                self.events |= field.MARK in content
                 for command in content.splitlines():
                     self.commands.check(command, 2)
 
@@ -117,7 +123,7 @@ class DryServer(server.Server):
 
     def log(self, server, saved):
         self.commands.check("save-all flush" if saved else "data get storage field:log")
-        return {"t": self.now, "rows": [{"Tags": [role], "t": self.now, "Pos": [9, 1, 9 + 48 * i],
+        return {"t": self.now, "frames": self.turns, "rows": [{"Tags": [role], "t": self.now, "Pos": [9, 1, 9 + 48 * i],
                                          "Motion": [0, 0, 0], "UUID": [0, 0, 0, i]} for role in ("subject", "mate") for i in range(8)]}
 
     def row(self, name, status, value=None, **kwargs):
