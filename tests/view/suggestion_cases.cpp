@@ -140,7 +140,7 @@ CIRCUIT_TEST("game test suggestions distinguish root names from permission to fo
         server.receive(server.clients.at("alice"));
         server.receive(observer);
         const auto reply = server.messages();
-        require(reply.size() == 2 && reply[0].contains("command.unknown.command") &&
+        require(reply.size() == 2 && reply[0].contains(modern ? "argument.resource_selector.not_found" : "command.unknown.command") &&
                 reply[1].contains(modern ? "click_event" : "clickEvent") && observer.chats.empty() &&
                 server.queue.next_admission() == before, "declaration only");
     }

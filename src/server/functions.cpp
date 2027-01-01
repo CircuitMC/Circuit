@@ -1078,7 +1078,8 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                                                 const data::DataPacks* packs,
                                                 const protocol::ComponentContext* context,
                                                 CommandSource::ItemError* error = nullptr, bool expanded = false,
-                                                std::uint8_t permission = 4, bool asks_world = false, bool spoken = false) {
+                                                std::uint8_t permission = 4, bool asks_world = false, bool spoken = false,
+                                                bool operations = false) {
     Step step;
     if (args.empty()) return std::unexpected("empty command");
     // Any part of the text can become one NBT string.
@@ -1902,7 +1903,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         const auto parsed = parse_calendar(fields);
         if (!parsed) return std::unexpected("invalid calendar command");
         step.action = *parsed;
-    } else if (asks_world && args.front() == "fill" && bundle.rules && bundle.rules->id == portal_rules) {
+    } else if (asks_world && operations && args.front() == "fill" && bundle.rules && bundle.rules->id == portal_rules) {
         // The world changes the box as one command, not block by block.
         return operation();
     } else if (auto placement = parse_placement(args, bundle, capture)) {
@@ -6581,7 +6582,6 @@ struct Plan {
                     auto selected = arguments(program, std::get<DataRead>(*step.arguments), frame, top);
                     if (!selected) return std::unexpected(selected.error());
                     if (!*selected) {
-                        if (top) report.reply = Reply::group; // it never ran
                         if (top && source.spoken && report.function_failure && !frame.forwarding) {
                             auto reason = *std::exchange(report.function_failure, {});
                             return refuse({std::move(reason.key), {reason.arguments.begin(), reason.arguments.end()}}, frame, top, fork);
@@ -6919,7 +6919,7 @@ std::expected<CommandReport, std::string> Functions::execute(
     const auto& index = index_ ? *index_ : empty;
     auto parsed = parse_step(command, words, bundle, index.ids, index.models, source.packs, source.components, source.item_error,
                              false, source.permission, source.live || source.item_error,
-                             source.spoken && source.sender.allowed && !source.block_source);
+                             source.spoken && source.sender.allowed && !source.block_source, source.allow_operations);
     if (!parsed) return std::unexpected(std::format("Invalid command ({}).", parsed.error()));
     const auto root = std::make_shared<const Step>(std::move(*parsed));
     std::size_t work = 1;
