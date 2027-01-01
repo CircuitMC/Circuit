@@ -8,5 +8,5 @@
   "seed": 349,
   "samples": 1,
   "world": {"load": [-16, -16, 31, 31]},
-  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false}
+  "rules": {"spawn_chunk_radius": 0, "mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false}
 }

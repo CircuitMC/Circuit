@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Patrol captains across a village boundary, survivors, drops and trader countdowns",
+  "families": ["V27", "V28"],
+  "needs": ["client", "ticks"],
+  "requires": ["entity_data", "storage_log"],
+  "minutes": 9,
+  "seed": 503,
+  "samples": 1,
+  "world": {"load": [0, 0, 15, 15]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "spawn_chunk_radius": 0}
+}

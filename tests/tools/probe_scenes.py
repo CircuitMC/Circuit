@@ -16,7 +16,9 @@ from probekit import ProbeError, probes, runner, server, snbt, versions
 from probekit.scenes import check, value
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
-SCENES = ("creatures/displays", "creatures/outfits", "creatures/conversions", "creatures/flashes",
+SCENES = ("creatures/natural_breakers",
+          "villages/patrols", "villages/sieges",
+          "creatures/displays", "creatures/outfits", "creatures/conversions", "creatures/flashes",
           "villages/omens", "villages/waves", "villages/membership", "villages/raid_doors",
           "villages/cures",
           "villages/worksites", "villages/bells", "villages/bedtime", "villages/pantries", "villages/gossip", "villages/anger", "villages/hero_returns",
@@ -227,12 +229,14 @@ class Dry(server.Server):
         if command.startswith("data get block"):
             return ["Dispenser has the following block data: {Items:[]}"]
         if command.startswith("data get storage"):
-            contents = "1" if command.endswith(" n") else "{game:1,day:2,pillager:{Pos:[72d,-60d,8d]},item:{Item:{}},seller:{Offers:{Recipes:[{uses:0}]}}}" if "rows[" in command else "[]"
+            contents = "1" if command.endswith(" n") else "{game:1,day:2,count:4,pillager:{Pos:[72d,-60d,8d]},item:{Item:{}},seller:{Offers:{Recipes:[{uses:0}]}}}" if "rows[" in command else "[]"
             return ["Storage scene:log has the following contents: " + contents]
         if command in ("data get entity @e[type=villager,limit=1] UUID", "data get entity @e[type=iron_golem,limit=1] UUID"):
             return ["Villager has the following entity data: [I;7,0,0,1]"]
         if command == "data get entity alice active_effects":
             return ['alice has the following entity data: [{id:"minecraft:raid_omen",duration:595}]']
+        if command.startswith("execute as @e[type=husk]"):
+            return ["Husk has the following entity data: {UUID:[I;7,0,0,1],CanBreakDoors:1b}"]
         if command.startswith("execute as ") and "run data get entity @s" in command:
             return ["Pillager has the following entity data: {UUID:[I;7,0,0,1],RaidId:2}"]
         if command == "data get entity @e[type=pillager,limit=1]":
@@ -251,6 +255,8 @@ class Dry(server.Server):
             return ["Cow has the following entity data: " + body]
         if command.startswith("execute in") and " if entity " in command:
             return ["Test failed"]
+        if command == "execute if entity @e[type=pillager,nbt={PatrolLeader:1b}]":
+            return ["Test passed, count: 1"] if self.now < 800 else ["Test failed"]
         if command.startswith("execute if"):
             return ["Test failed"] if self.away or "type=item" in command else ["Test passed"]
         return []
