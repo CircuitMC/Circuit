@@ -385,16 +385,27 @@ class Player {
 
   async craft (name, amount = 1) {
     const goal = this.count(name) + amount
-    for (let n = 0; n < 4 && this.count(name) < goal; n++) {
+    for (let n = 0; n < 6 && this.count(name) < goal; n++) {
       let table = null
       let recipe = this.bot.recipesFor(this.id(name), null, 1, null)[0]
       if (!recipe) { table = await this.station('crafting_table'); recipe = this.bot.recipesFor(this.id(name), null, 1, table)[0] }
+      if (!recipe && await this.whittle(name)) continue
       if (!recipe) throw new Error(`${this.name} lacks the materials of ${name}: ${this.bag()}`)
       const times = Math.ceil((goal - this.count(name)) / recipe.result.count)
       try { await this.bot.craft(recipe, times, table) } catch (e) { note(this.name, 'craft', name, e.message); await sleep(500) }
       await sleep(300)
     }
     if (this.count(name) < goal) throw new Error(`${this.name} could not craft ${name}: ${this.bag()}`)
+  }
+
+  // Planks and sticks from the logs at hand, for whatever lacks them.
+  async whittle (name) {
+    if (/_planks$|^stick$/.test(name)) return false
+    const log = this.item(/_log$/)
+    if (log && this.count(/_planks$/) < 6) await this.craft(log.name.replace('_log', '_planks'), 4)
+    else if (this.count('stick') < 2 && this.count(/_planks$/) >= 2) await this.craft('stick', 4)
+    else return false
+    return true
   }
 
   async smelt (input, fuel, amount) {
