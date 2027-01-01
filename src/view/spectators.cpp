@@ -13,6 +13,16 @@ namespace input = server::intent;
 
 namespace {
 using namespace command_feedback;
+
+// Spectators inspect these menus without using the block or becoming
+// openers. Both releases also leave ender chests shut (clicks.txt).
+bool spectator_menu(gameplay::BlockState s) {
+    using namespace gameplay;
+    return (is_container(s.type()) && !s.is(BlockType::chiseled_bookshelf)) ||
+           is_crafting_table(s) || is_anvil(s) || is_enchanting_table(s) ||
+           s.is(BlockType::beacon) || (s.is(BlockType::lectern) && s.extra() != 0);
+}
+
 struct AnimalCameraChoice {
     EntityView::Target target;
     Vec3 position;
@@ -221,9 +231,7 @@ bool Sessions::spectator_action(Player& p, const server::Intent& intent, const r
         const bool valid = use->face >= 0 && use->face < 6;
         const auto level = p.dimension;
         const auto b = engine.block(level, at);
-        if (valid && !p.awaiting_position && b && view_.columns().watching(p.id, {level, chunk_of(at)}) &&
-            ((gameplay::is_container(b->type()) && !b->is(gameplay::BlockType::chiseled_bookshelf)) ||
-             (b->is(gameplay::BlockType::lectern) && b->extra() != 0))) {
+        if (valid && !p.awaiting_position && b && view_.columns().watching(p.id, {level, chunk_of(at)}) && spectator_menu(*b)) {
             const auto above = engine.block(level, at.relative(Direction::up));
             if (!b->is(gameplay::BlockType::chest) || !above || !gameplay::conductor(*above)) open_window(p, at, engine, out);
         }

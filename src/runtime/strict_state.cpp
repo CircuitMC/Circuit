@@ -33,6 +33,7 @@ bool valid_inventory(const PlayerInventory& p) {
     const auto slots = [&](const auto& list) { return std::ranges::all_of(list, stack); };
     return stack(p.cursor) && slots(p.slots) && slots(p.table) && slots(p.cutter) && slots(p.smith) &&
            slots(p.grind) && slots(p.loom) && slots(p.anvil) && slots(p.enchant) &&
+           slots(p.ender) && slots(p.cartography) && slots(p.beacon) &&
            p.table_recipe >= -1 && p.cutter_recipe >= -1 && p.loom_pattern >= -1 &&
            p.xp_level >= 0 && p.xp_total >= 0 && p.xp_progress >= 0 && p.xp_progress <= 1 &&
            p.anvil_name.size() <= 4 * contracts::max_item_name && p.anvil_cost >= 0 &&

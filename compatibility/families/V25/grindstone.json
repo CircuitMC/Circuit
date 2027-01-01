@@ -6,10 +6,10 @@
   ],
   "impl": "partial",
   "evidence": "compared",
-  "note": "Grindstones take what wears or holds enchantments; one input loses all but its curses (an enchanted book becomes a book), two of a kind merge their durabilities with 5% of the most and the curses of both; the repair cost counts the curses kept; quick moves fill the upper input, then the lower; 25 steps give the same windows and components as both official servers",
+  "note": "Grindstones accept items with durability or enchantments. One input loses all but its curses. An enchanted book with no stored curses becomes a book. Only 1.21.4 keeps an empty stored_enchantments component. Two matching tools combine their remaining durability plus 5% of maximum durability and keep the curses of both. The repair cost counts the curses kept. Quick moves fill the upper input, then the lower. The 25 recorded steps match both official servers' windows and components.",
   "deviations": [
     "taking a result gives experience drawn from the level random, so the client scenario checks only its range",
-    "stacks with several enchantments keep them in ascending id order; the official servers keep a hash order of their own, which their windows show"
+    "Circuit keeps curses in the order first seen across the inputs. The official servers use their own hash order."
   ],
   "cases": [
     "client/grindstone",

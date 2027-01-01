@@ -487,8 +487,8 @@ struct Yard {
 
         static constexpr std::array menus{
             "generic_9x1", "generic_9x2", "generic_9x3", "generic_9x4", "generic_9x5", "generic_9x6", "generic_3x3", "crafter_3x3", "anvil", "beacon", "blast_furnace", "brewing_stand", "crafting", "enchantment", "furnace", "grindstone", "hopper", "lectern", "loom", "merchant", "shulker_box", "smithing", "smoker", "cartography_table", "stonecutter"};
-        // Compare a missing lectern window too, including the spectator click.
-        if (c.state.starts_with("lectern")) got["menu"] = "";
+        // Compare missing windows too for spectators and lectern clicks.
+        if (c.mode == 3 || c.state.starts_with("lectern")) got["menu"] = "";
         for (const auto& packet : heard("open_screen", from)) {
             protocol::Reader in(packet);
             (void)in.varint(), (void)in.varint();
