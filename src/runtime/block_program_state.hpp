@@ -34,15 +34,16 @@ struct BlockProgramState {
     FunctionBudget& work;
     gameplay::AvatarPoses& poses;
     gameplay::AttackHands& hands;
+    bool early{}; // see BlockSource
     [[nodiscard]] gameplay::command_cell::Reply run(contracts::BlockPos pos, const contracts::CommandMemory& memory,
                                                     contracts::EntityId vehicle);
     // One entry of the function schedule, due now.
-    void run_function(contracts::BlockPos spawn, const gameplay::FunctionSchedule::Entry&);
-    // The next function of this tick, or none. The load functions go first,
-    // then those of every tick, then what /schedule made due. `ticked` says
-    // whether those of every tick had their turn.
-    [[nodiscard]] static std::optional<gameplay::FunctionSchedule::Entry> next_function(
-        gameplay::FunctionSchedule&, const BlockInterpreter&, std::int64_t now, bool& ticked);
+    void run_function(contracts::BlockPos spawn, const gameplay::FunctionSchedule::Entry&, bool early = false);
+    // What the server calls before the clock steps to `now`: the functions of
+    // #minecraft:load if they wait in the schedule, then those of #minecraft:tick.
+    // Each is a call of its own (commands/tick_tags).
+    [[nodiscard]] static std::vector<gameplay::FunctionSchedule::Entry> early_functions(
+        gameplay::FunctionSchedule&, const BlockInterpreter&, std::int64_t now);
     // A player's command, line by line. Nothing happens without the player.
     void run_command(const contracts::RunCommand&);
 private:

@@ -78,8 +78,47 @@ CIRCUIT_TEST("without the two tags a tick and a start leave no work") {
     tag(pack, "tick", "");
     for (const auto version : versions) {
         Machine m(version, pack);
-        require(!m.options.block_interpreter.on_tick && !m.options.block_interpreter.on_load, "empty tags count as none");
+        require(m.options.block_interpreter.on_tick.empty() && m.options.block_interpreter.on_load.empty(), "empty tags count as none");
         require(take(m.step({LevelsStarted{}})).empty() && m.strict->scheduled_functions().empty(), "nothing ran");
+    }
+}
+
+CIRCUIT_TEST("a tick function sees the clock before its step, and a delay counts from there") {
+    const Pack pack = rows();
+    pack.add("clock", "execute store result score #t o run time query gametime\nschedule function p:due 1t\n");
+    tag(pack, "tick", R"("p:clock")");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        m.step({ScoreMutation{ScoreMutation::Create{"o", {}}}});
+        const auto before = take(m.strict->dump()).size();
+        const auto state = m.step();
+        const auto board = circuit::gameplay::Scoreboard::restore(state.scores.image()).value();
+        require(board.objectives().at("o").scores.at("#t") == int(state.time) - 1, "the time of the last tick");
+        require(take(state).size() == before + 1 && m.strict->scheduled_functions().empty(), "one tick later is this tick");
+    }
+}
+
+CIRCUIT_TEST("each tick function has its own chain limit, and a broken member silences the tag") {
+    const Pack pack = rows();
+    pack.add("long", repeat(30, "data modify storage p:log e append value \"due\""));
+    tag(pack, "tick", R"("p:first","p:long","p:second","p:first")");
+    for (const auto version : versions) {
+        Machine m(version, pack);
+        m.step({SetGameRule{"maxCommandChainLength", 10}});
+        const auto before = std::ptrdiff_t(take(m.strict->dump()).size());
+        const auto seen = take(m.step());
+        const std::vector now(seen.begin() + before, seen.end());
+        require(now.front() == "first" && now.back() == "second" && now.size() == 11 && std::ranges::count(now, "due") == 9,
+                std::format("nine lines of the long one and all of the others, {} in all", now.size()));
+    }
+    for (const std::string_view broken : {"p:none", "p:error"}) {
+        const Pack other = rows();
+        other.add("error", "no such command\n");
+        tag(other, "tick", std::format(R"("p:first","{}")", broken));
+        for (const auto version : versions) {
+            Machine m(version, other);
+            require(m.options.block_interpreter.on_tick.empty() && take(m.step()).empty(), broken);
+        }
     }
 }
 } // namespace
