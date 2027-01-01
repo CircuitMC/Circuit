@@ -67,6 +67,49 @@ def run(context):
         for word in ("at once", "later", "never"):
             context.case(f"harm after {way}, word {word}", lambda: [harm(way, word) for _ in range(2)])
 
+    def unsettled(way):
+        """What a further change does to a protection that still runs."""
+        name = next(names)
+        c = s.join(name, settled=way == "credits")
+        s.setup(f"tp {name} {AT}")
+        s.step(20 if way == "level" else 2)
+        before = turn(name)
+        if way == "level":
+            s.setup(f"execute in the_nether run tp {name} 0.5 100 0.5")
+        elif way == "again":
+            c.quit()
+            s.step(2)
+            c = s.join(name, settled=False)
+        else:
+            s.setup(f"execute in the_end run tp {name} 0.5 150 0.5", "execute in the_end run fill -1 149 -1 1 149 1 stone",
+                    "execute in the_end run setblock 0 150 0 end_portal")
+            s.step(4)
+            c.respawn(False)
+        c.request(op="settle")
+        start = turn(name)
+        rows = blows(name, start + 90)
+        where = body(s, name, "Dimension")
+        c.quit()
+        s.setup("?execute in the_end run setblock 0 150 0 air")
+        return {"before": before, "start": start, "rows": rows, **where}
+    for way in ("level", "again", "credits"):
+        context.case(f"protected and then {way}", lambda: unsettled(way))
+
+    def patience():
+        """A game that never says the word is heard after as many turns."""
+        name = next(names)
+        c = s.join(name, settled=False)
+        s.setup(f"tp {name} {AT} 0 30", "setblock 2 -60 2 lever[face=floor,facing=north,powered=false]")
+        for _ in range(200):
+            now = turn(name)
+            c.use_on(2, -60, 2)
+            c.request(op="settle")
+            if passed(s.ask("execute if block 2 -60 2 lever[powered=true]")) or now > 100:
+                break
+        c.quit()
+        return now
+    context.case("first use without a word", patience)
+
     def kinds(blow):
         name = next(names)
         c = s.join(name, settled=False)
@@ -95,9 +138,9 @@ def run(context):
                     break
             rows.append(fields(s, f"entity {name}", "Health Fire Air fall_distance FallDistance Dimension Pos", optional=True))
         c.quit()
-        s.setup("setblock 6 -60 6 air")
+        s.setup("?setblock 6 -60 6 air")
         return rows
-    for block in ("fire", "lava", "cactus", "water", "end_portal"):
+    for block in ("fire", "lava", "campfire", "water", "end_portal"):
         context.case(f"inside {block}", lambda: around(block))
 
     def deed(act, read, before=(), mode="survival"):
