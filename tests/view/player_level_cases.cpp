@@ -183,6 +183,57 @@ CIRCUIT_TEST("saved dimension, cooldown, death location and player inputs surviv
     }
 }
 
+CIRCUIT_TEST("same-batch reconnects resume the accepted body after respawn or a level change") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool transfer : {false, true}) {
+        Host h(version, portal_rules, nullptr, 0, true);
+        h.join();
+        h.tick();
+        const auto old = h.id;
+        if (transfer) h.command("execute in the_nether run tp @s 0.5 64 0.5");
+        else {
+            h.tick({PlayerHurt{player, 1000, static_cast<std::uint8_t>(gameplay::Harm::kill)}});
+            h.input(h.play("client_command").varint(0).take());
+            h.network.leave(old);
+        }
+        h.join();
+        h.tick();
+        h.tick();
+        const auto destination = transfer ? underworld : level;
+        home(h, destination);
+        const auto state = h.engine->dump();
+        const auto& active = state.level(destination).presences;
+        require(!h.sessions.find(old) && h.sessions.size() == 1 && active.size() == 1 && active.front().player == player &&
+                active.front().position == h.sessions.find(h.id)->position && !h.engine->player(player)->avatar->living.dead,
+                "the new connection has exactly one active body at its camera");
+        if (transfer)
+            require(h.network.delivered(old).kicked == "translate:multiplayer.disconnect.duplicate_login" &&
+                    state.overworld().presences.empty() &&
+                    h.selected({h.packet("login"), h.packet("respawn")}) == std::vector<Bytes>{h.wire.join_game(info(h, underworld))},
+                    "only the old generation leaves and the new one starts in the committed dimension");
+    }
+}
+
+CIRCUIT_TEST("leaving before the previous body's verdict cancels a delayed login") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        h.join();
+        h.tick();
+        h.tick({PlayerHurt{player, 1000, static_cast<std::uint8_t>(gameplay::Harm::kill)}});
+        h.input(h.play("client_command").varint(0).take());
+        h.network.leave(h.id);
+        const auto next = h.sessions.next_ticket();
+        h.join();
+        h.sessions.process(h.network, h.out, *h.engine);
+        h.network.leave(h.id);
+        h.tick();
+        h.tick();
+        const auto away = h.engine->dump();
+        require(!h.sessions.size() && h.sessions.next_ticket() == next && away.tickets.empty() &&
+                away.overworld().presences.empty() && !h.engine->player(player)->avatar->living.dead,
+                "the respawn stands and the interrupted login leaves no tickets or presence");
+    }
+}
+
 CIRCUIT_TEST("reconnecting in the credits can acknowledge the pending return without reviving an End presence") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         WorldDump s;

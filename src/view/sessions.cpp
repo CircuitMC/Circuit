@@ -200,7 +200,8 @@ void Sessions::leave(ConnId id, net::Outbox& out) {
         const auto& client = clients_.at(id);
         if (client.avatar && !client.avatar->known.empty()) known_attributes_[uuid] = client.avatar->known;
         const bool moving = client.motion || client.awaiting_resume || (client.avatar && client.avatar->fruit);
-        departures_[uuid] = {p.held, static_cast<std::uint8_t>(p.profile.game_mode), moving};
+        const bool respawning = client.avatar && client.avatar->respawning && !client.avatar->waiting_for_spawn;
+        departures_[uuid] = {p.held, static_cast<std::uint8_t>(p.profile.game_mode), moving, client.transfer || respawning};
     }
     park_book(uuid);
     online_.erase(uuid);
@@ -445,6 +446,12 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         leave(former, out);
     }
     const auto previous = departures_.find(*uuid);
+    if (previous != departures_.end() && previous->second.changing_body) {
+        // A pending respawn or transfer can change both the dimension and
+        // whether a presence is needed. Resume only from its committed result.
+        waiting_joins_.push_back({id, std::move(request), 1, engine->time()});
+        return;
+    }
     auto mode = previous != departures_.end() ? previous->second.mode : saved ? saved->game_mode : config_.initial_game_mode;
     if (engine && bundle_.rules->id == portal_rules &&
         (config_.force_game_mode || (!saved && previous == departures_.end()))) {
@@ -1549,7 +1556,10 @@ std::uint64_t Sessions::consume(net::Inbox& inbox, net::Outbox& out, const Dispa
     }
     if (batch.cutoff != expected) throw std::logic_error("incorrect play cutoff");
     if (engine)
-        for (auto& late : std::exchange(waiting_joins_, {})) join(late.id, std::move(late.request), out, engine, late.turns);
+        for (auto& late : std::exchange(waiting_joins_, {})) {
+            if (late.after == engine->time()) waiting_joins_.push_back(std::move(late));
+            else join(late.id, std::move(late.request), out, engine, late.turns);
+        }
     for (auto& event : batch.events) {
         if (auto* request = std::get_if<net::JoinRequest>(&event.payload)) join(event.from, std::move(*request), out, engine);
         else if (std::holds_alternative<net::Leave>(event.payload)) leave(event.from, out);

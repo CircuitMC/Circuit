@@ -911,11 +911,12 @@ private:
     };
     Landing world_home(contracts::Vec3 home, const runtime::Engine& engine);
     bool load_landing(const Landing&);
-    // New players who wait until their landing is loaded.
+    // Wait for a landing column or for the previous body's last command.
     struct WaitingJoin {
         net::ConnId id;
         net::JoinRequest request;
         int turns;
+        std::optional<contracts::Tick> after{};
     };
     static constexpr int max_landing_turns = 5;
     std::vector<WaitingJoin> waiting_joins_;
@@ -1042,7 +1043,7 @@ private:
     // An old connection can leave before its last commands reach the
     // simulation. Carry the selected slot, mode and need for a position
     // verdict across this boundary, never the proposed coordinates.
-    struct Departure { std::uint8_t held, mode; bool movement; };
+    struct Departure { std::uint8_t held, mode; bool movement, changing_body; };
     std::map<protocol::Uuid, Departure> departures_;
     std::map<protocol::Uuid, std::set<gameplay::attributes::Attribute>> known_attributes_;
     std::map<net::ConnId, Client> clients_;
