@@ -369,19 +369,10 @@ private:
                        net::Outbox& out, bool born, const Shooter& shooter);
     // A thrown item shares its previous completed movement across viewers.
     // A viewer joining mid-flight starts at the current position instead.
-    struct ThrownItemView {
-        contracts::Vec3 position, velocity;
-        float yaw{}, pitch{};
-        bool grounded{};
-        std::uint64_t start{};
-        std::uint8_t interval{};
-    };
-    std::map<Target, ThrownItemView> throws_;
+    std::set<Target> throws_;
     template<class Projectile>
     void display_throw(Observer&, Candidate&, const gameplay::Entity&, const Projectile&,
                        net::Outbox&, bool born, std::vector<BirthUpdate>*, const Shooter&);
-    void move_throw(net::ConnId, Candidate&, const ThrownItemView&, net::Outbox&);
-    void move_throws(net::Outbox&);
     void forget_projectile(Target target);
     // Loose items, orbs, lit TNT and displays. All their viewers share one
     // trail, so a packet is encoded once for a crowd.
@@ -435,9 +426,11 @@ private:
         float yaw{}, pitch{};
         bool grounded{};
     };
-    protocol::Bytes travel(const Turn&, std::int32_t number, const Place& old, const Place& now,
-                           contracts::Vec3 velocity, bool seated = false);
+    void move_throw(net::ConnId, Candidate&, const Place& now, contracts::Vec3 velocity, const Turn&, net::Outbox&);
+    protocol::Bytes travel(const Turn&, Candidate&, float yaw, float pitch, const Place& now, contracts::Vec3 velocity,
+                           bool seated = false);
     static constexpr std::size_t arrow_interval = 20;
+    static constexpr unsigned bobber_interval = 5;
     std::map<Target, std::uint64_t> arrow_starts_;
     std::array<std::set<Target>, arrow_interval> arrow_updates_;
     std::uint64_t publication_{60}; // a multiple of all intervals, so that older starts exist

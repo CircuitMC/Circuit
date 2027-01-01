@@ -4,6 +4,9 @@
 #include <cstdint>
 
 namespace circuit::view {
+// Whether a way is long enough to be told outside of the regular repeats.
+[[nodiscard]] bool tellable(contracts::Vec3 from, contracts::Vec3 to) noexcept;
+
 // What all viewers of one body know of its place. Everybody who sees the
 // body has the same base, so each packet is encoded once. Measured with
 // tools/probe/topics/seen/cadence.

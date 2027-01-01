@@ -688,24 +688,29 @@ void EntityView::seat(Observer& observer, const Entity& carrier) {
     mount.seats = std::move(seats);
 }
 
-protocol::Bytes EntityView::travel(const Turn& turn, std::int32_t number, const Place& old, const Place& now,
+// Moves the body of a viewer who knows it with these angles. A way too short to be told stays open.
+protocol::Bytes EntityView::travel(const Turn& turn, Candidate& c, float yaw, float pitch, const Place& now,
                                    Vec3 velocity, bool seated) {
     const auto unit = [](double x) { return std::floor(x * 4096 + 0.5); };
-    const auto dx = unit(now.at.x) - unit(old.at.x), dy = unit(now.at.y) - unit(old.at.y);
-    const auto dz = unit(now.at.z) - unit(old.at.z);
+    const auto dx = unit(now.at.x) - unit(c.position.x), dy = unit(now.at.y) - unit(c.position.y);
+    const auto dz = unit(now.at.z) - unit(c.position.z);
     const auto fits = [](double d) { return d >= INT16_MIN && d <= INT16_MAX; };
-    const bool full = !seated && (turn.full || now.grounded != old.grounded || !fits(dx) || !fits(dy) || !fits(dz));
-    told(turn, now.at, full);
+    const bool full = !seated && (turn.full || now.grounded != c.grounded || !fits(dx) || !fits(dy) || !fits(dz));
+    const bool moved = !seated && (turn.rest || (turn.beat ? tellable(c.position, now.at) : dx != 0 || dy != 0 || dz != 0));
+    c.grounded = now.grounded;
+    if (full || moved || seated || !turn.beat) {
+        c.position = now.at;
+        told(turn, now.at, full);
+    }
     if (full) {
-        return packet(wire_, "entity_position_sync").varint(number)
+        return packet(wire_, "entity_position_sync").varint(c.number)
             .f64(now.at.x).f64(now.at.y).f64(now.at.z).f64(velocity.x).f64(velocity.y).f64(velocity.z)
             .f32(now.yaw).f32(now.pitch).boolean(now.grounded).take();
     }
-    const bool moved = !seated && (dx != 0 || dy != 0 || dz != 0 || turn.rest);
-    const bool turned = packed_angle(now.yaw) != packed_angle(old.yaw) || packed_angle(now.pitch) != packed_angle(old.pitch);
+    const bool turned = packed_angle(now.yaw) != packed_angle(yaw) || packed_angle(now.pitch) != packed_angle(pitch);
     if (!moved && !turned) return {};
     auto w = packet(wire_, !moved ? "move_entity_rot" : turned ? "move_entity_pos_rot" : "move_entity_pos");
-    w.varint(number);
+    w.varint(c.number);
     if (moved) w.i16(static_cast<std::int16_t>(dx)).i16(static_cast<std::int16_t>(dy)).i16(static_cast<std::int16_t>(dz));
     if (turned) w.angle(now.yaw).angle(now.pitch);
     return w.boolean(now.grounded).take();
@@ -748,12 +753,14 @@ template<class Projectile>
 void EntityView::display_throw(Observer& observer, Candidate& c, const Entity& e, const Projectile& shot,
                                net::Outbox& out, bool born, std::vector<BirthUpdate>* pending, const Shooter& shooter) {
     const Target target{observer.camera.dimension, e.id};
-    auto [it, fresh] = throws_.try_emplace(target);
-    auto& tracked = it->second;
+    throws_.insert(target);
     constexpr bool rocket = std::is_same_v<Projectile, gameplay::FireworkRocketPayload>;
-    tracked = {e.position, e.velocity, shot.yaw, shot.pitch, e.on_ground, fresh ? publication_ : tracked.start,
-               rocket ? 10 : 2};
-    if (c.visible) return;
+    const auto turn = take_turn(observer, e, 10, false, born);
+    if (c.visible) {
+        // Nobody is told of the motion of a rocket after its start (seen/throws).
+        if (rocket && turn.beat) c.flight->velocity = e.velocity;
+        return move_throw(observer.id, c, {e.position, shot.yaw, shot.pitch, e.on_ground}, e.velocity, turn, out);
+    }
     const auto viewer = observer.id;
     if (!c.number) c.number = number_for(observer, target);
     auto owner = shooter && shot.owner != PlayerKey{} ? shooter(viewer, shot.owner) : std::nullopt;
@@ -792,50 +799,17 @@ void EntityView::display_throw(Observer& observer, Candidate& c, const Entity& e
     }
 }
 
-void EntityView::move_throw(ConnId peer, Candidate& c, const ThrownItemView& ball, net::Outbox& out) {
+void EntityView::move_throw(ConnId peer, Candidate& c, const Place& now, Vec3 velocity, const Turn& turn, net::Outbox& out) {
+    if (turn.beat && !turn.told) return;
     auto& sent = *c.flight;
-    if (changed_speed(ball.velocity, sent.velocity)) {
-        out.send(peer, wire_.entity_motion(c.number, ball.velocity));
-        sent.velocity = ball.velocity;
+    if (changed_speed(velocity, sent.velocity)) {
+        out.send(peer, wire_.entity_motion(c.number, velocity));
+        sent.velocity = velocity;
     }
-    const auto unit = [](double x) { return std::floor(x * 4096 + 0.5); };
-    const auto dx = unit(ball.position.x) - unit(c.position.x);
-    const auto dy = unit(ball.position.y) - unit(c.position.y);
-    const auto dz = unit(ball.position.z) - unit(c.position.z);
-    const bool moved = dx != 0 || dy != 0 || dz != 0;
-    const bool turned = packed_angle(ball.yaw) != packed_angle(sent.yaw) ||
-                        packed_angle(ball.pitch) != packed_angle(sent.pitch);
-    const auto fits = [](double x) { return x >= INT16_MIN && x <= INT16_MAX; };
-    if (!fits(dx) || !fits(dy) || !fits(dz) || c.grounded != ball.grounded) {
-        out.send(peer, packet(wire_, "entity_position_sync").varint(c.number)
-            .f64(ball.position.x).f64(ball.position.y).f64(ball.position.z)
-            .f64(ball.velocity.x).f64(ball.velocity.y).f64(ball.velocity.z)
-            .f32(ball.yaw).f32(ball.pitch).boolean(ball.grounded).take());
-    } else if (moved || turned) {
-        auto w = packet(wire_, !moved ? "move_entity_rot" : turned ? "move_entity_pos_rot" : "move_entity_pos");
-        w.varint(c.number);
-        if (moved) w.i16(static_cast<std::int16_t>(dx)).i16(static_cast<std::int16_t>(dy)).i16(static_cast<std::int16_t>(dz));
-        if (turned) w.angle(ball.yaw).angle(ball.pitch);
-        out.send(peer, w.boolean(ball.grounded).take());
-    }
-    c.position = ball.position;
-    c.grounded = ball.grounded;
-    sent.yaw = ball.yaw;
-    sent.pitch = ball.pitch;
-}
-
-void EntityView::move_throws(net::Outbox& out) {
-    // Tracking precedes the next simulation turn. A hit later in that
-    // turn still has a live network identity for the final update.
-    for (const auto& [target, ball] : throws_) {
-        if ((publication_ - ball.start) % ball.interval) continue;
-        for (const auto peer : subscribers_.at(target)) {
-            const auto number = network_id(peer, target);
-            if (!number) continue;
-            auto& c = observers_.at(slot(peer)).candidates.at(target.second);
-            move_throw(peer, c, ball, out);
-        }
-    }
+    if (auto move = travel(turn, c, sent.yaw, sent.pitch, now, velocity); !move.empty())
+        out.send(peer, std::move(move));
+    sent.yaw = now.yaw;
+    sent.pitch = now.pitch;
 }
 
 void EntityView::burst_throw(Target target, net::Outbox& out, std::size_t& staged, std::int8_t status) const {
@@ -896,8 +870,7 @@ void EntityView::display_line(Observer& observer, Candidate& c, const Entity& e,
     const Target target{observer.camera.dimension, e.id};
     const auto& line = e.fishing();
     if (!line.valid()) throw std::logic_error("invalid fishing line");
-    auto [it, fresh] = throws_.try_emplace(target);
-    it->second = {e.position, e.velocity, line.yaw, line.pitch, e.on_ground, fresh ? publication_ : it->second.start, 1};
+    throws_.insert(target);
     // The spawn carries the caster's network ID. Key 8 carries the
     // hooked target offset by one, independently for every viewer.
     std::optional<std::int32_t> caught;
@@ -907,6 +880,8 @@ void EntityView::display_line(Observer& observer, Candidate& c, const Entity& e,
         caught = shooter(viewer, line.target_player);
     const auto id = caught && *caught > 0 && *caught != INT32_MAX ? *caught + 1 : 0;
     const bool biting = line.nibble != 0;
+    const bool news = c.visible && (id != c.value || biting != c.flight->biting);
+    const auto turn = take_turn(observer, e, bobber_interval, news, born);
     if (!c.visible) {
         if (!c.number) c.number = number_for(observer, target);
         const auto owner = projectile_owner(observer, {}, line.owner, shooter);
@@ -925,11 +900,10 @@ void EntityView::display_line(Observer& observer, Candidate& c, const Entity& e,
         c.flight = std::make_unique<Flight>(e.velocity, line.yaw, line.pitch);
         c.position = e.position;
         c.grounded = e.on_ground;
-    } else if (id != c.value || biting != c.flight->biting) {
+    } else {
         // A hook attachment or bite follows the movement that caused it.
-        // Reuse the movement cache so the next observer turn sends no repeat.
-        move_throw(viewer, c, it->second, out);
-        out.send(viewer, wire_.fishing_metadata(c.number, id != c.value ? std::optional{id} : std::nullopt,
+        move_throw(viewer, c, {e.position, line.yaw, line.pitch, e.on_ground}, e.velocity, turn, out);
+        if (news) out.send(viewer, wire_.fishing_metadata(c.number, id != c.value ? std::optional{id} : std::nullopt,
                                                  biting != c.flight->biting ? std::optional{biting} : std::nullopt));
     }
     c.flight->biting = biting;
@@ -971,8 +945,9 @@ void EntityView::display_trident(Observer& observer, Candidate& c, const Entity&
         c.grounded = e.on_ground;
         observer.visible.emplace(c.number, e.id);
         c.visible = true;
-        if (arrow_starts_.try_emplace(target, publication_).second)
-            arrow_updates_[publication_ % arrow_interval].insert(target);
+        // A newborn has told its first tick already (seen/throws).
+        if (const auto start = publication_ - born; arrow_starts_.try_emplace(target, start).second)
+            arrow_updates_[start % arrow_interval].insert(target);
         return;
     }
 
@@ -1028,8 +1003,9 @@ void EntityView::display_arrow(Observer& observer, Candidate& c, const Entity& e
         observer.visible.emplace(c.number, e.id);
         c.visible = true;
         if (born && shot.mob) releases_.push_back({viewer, target, c.number});
-        if (arrow_starts_.try_emplace(target, publication_).second)
-            arrow_updates_[publication_ % arrow_interval].insert(target);
+        // A newborn has told its first tick already (seen/throws).
+        if (const auto start = publication_ - born; arrow_starts_.try_emplace(target, start).second)
+            arrow_updates_[start % arrow_interval].insert(target);
         return;
     }
 
@@ -1773,9 +1749,10 @@ void EntityView::display_living(Observer& observer, Candidate& c, const Entity& 
                          living.swell_direction || living.powered || living.ignited || living.climbing || living.player_created || living.slime_size ||
                          name.text || name.visible;
     Turn turn;
-    auto place = e.position;
     if (!c.visible) {
-        place = known_place(take_turn(observer, e, creature_interval(e.kind), false, born), e.position);
+        const auto place = known_place(take_turn(observer, e, creature_interval(e.kind), false, born), e.position);
+        c.position = place;
+        c.grounded = e.on_ground;
         if (!c.number) c.number = number_for(observer, target);
         const auto type = tables_.entity_type(gameplay::entity_kind_name(e.kind)).value();
         const auto delimiter = packet(wire_, "bundle_delimiter").take();
@@ -1845,8 +1822,8 @@ void EntityView::display_living(Observer& observer, Candidate& c, const Entity& 
         if (moved || (fresh && c.wound->direct)) out.send(to, motion);
         if (turn.told) walk.sent = speed;
         if (!contact && turn.told) {
-            auto movement = travel(turn, c.number, {c.position, walk.yaw, walk.pitch, c.grounded},
-                                   {e.position, mob.yaw, mob.pitch, e.on_ground}, e.velocity, observer.seated.contains(e.id));
+            auto movement = travel(turn, c, walk.yaw, walk.pitch, {e.position, mob.yaw, mob.pitch, e.on_ground},
+                                   e.velocity, observer.seated.contains(e.id));
             if (!movement.empty()) out.send(to, std::move(movement));
         }
         if (!news.empty()) out.send(to, std::move(news));
@@ -1914,9 +1891,6 @@ void EntityView::display_living(Observer& observer, Candidate& c, const Entity& 
     c.walk->using_item = using_item;
     c.walk->sheared = sheared;
     c.animal_health = mob.health;
-    if (!turn.told) return;
-    c.position = place;
-    c.grounded = e.on_ground;
 }
 
 namespace {
@@ -1960,13 +1934,11 @@ void EntityView::roll(const Observer& observer, Candidate& c, const Entity& body
         out.send(observer.id, wire_.entity_motion(c.number, body.velocity));
         sent.velocity = body.velocity;
     }
-    auto move = travel(turn, c.number, {c.position, sent.yaw, sent.pitch, c.grounded}, {body.position, yaw, pitch, body.on_ground},
+    auto move = travel(turn, c, sent.yaw, sent.pitch, {body.position, yaw, pitch, body.on_ground},
                        body.velocity, observer.seated.contains(body.id));
     if (!move.empty()) out.send(observer.id, std::move(move));
     sent.yaw = yaw;
     sent.pitch = pitch;
-    c.position = body.position;
-    c.grounded = body.on_ground;
 }
 
 void EntityView::display_boat(Observer& observer, Candidate& c, const Entity& body, net::Outbox& out, bool summoned,
@@ -2347,8 +2319,7 @@ void EntityView::display_dragon(Observer& observer, Candidate& c, const Entity& 
         observer.visible.emplace(c.number, e.id);
         c.visible = true;
     } else {
-        auto delta = travel({}, c.number, {c.position, prior->yaw, prior->pitch, c.grounded},
-                            {e.position, d.yaw, d.pitch, e.on_ground}, e.velocity);
+        auto delta = travel({}, c, prior->yaw, prior->pitch, {e.position, d.yaw, d.pitch, e.on_ground}, e.velocity);
         if (!delta.empty()) out.send(viewer, std::move(delta));
         if (!data.empty()) out.send(viewer, std::move(data));
         if (changed_speed(e.velocity, prior->velocity)) out.send(viewer, wire_.entity_motion(c.number, e.velocity));
@@ -2411,6 +2382,8 @@ void EntityView::display_fireball(Observer& observer, Candidate& c, const Entity
     const auto viewer = observer.id;
     const auto burning = flight.fire > 0 && e.tick_count > 1;
     const auto flags = static_cast<std::uint8_t>((burning ? 1 : 0) | (flight.glowing ? 64 : 0));
+    const unsigned interval = e.kind == EntityKind::shulker_bullet ? 3 : 10;
+    const auto turn = take_turn(observer, e, interval, c.visible && c.flight->burning != burning, born);
     if (!c.visible) {
         const Target target{observer.camera.dimension, e.id};
         if (!c.number) c.number = number_for(observer, target);
@@ -2443,7 +2416,8 @@ void EntityView::display_fireball(Observer& observer, Candidate& c, const Entity
         if (born && family) family->push_back({target, viewer, c.number, e.on_ground, std::move(data)});
     } else {
         auto& sent = *c.flight;
-        if (changed_speed(e.velocity, sent.velocity)) {
+        // A bullet has no power of its own.
+        if (e.kind != EntityKind::shulker_bullet && (!turn.beat || turn.told) && changed_speed(e.velocity, sent.velocity)) {
             const auto delimiter = packet(wire_, "bundle_delimiter").take();
             out.send(viewer, delimiter);
             out.send(viewer, wire_.entity_motion(c.number, e.velocity));
@@ -2451,7 +2425,7 @@ void EntityView::display_fireball(Observer& observer, Candidate& c, const Entity
             out.send(viewer, delimiter);
             sent.velocity = e.velocity;
         }
-        move_throw(viewer, c, {e.position, e.velocity, flight.yaw, flight.pitch, e.on_ground}, out);
+        move_throw(viewer, c, {e.position, flight.yaw, flight.pitch, e.on_ground}, e.velocity, turn, out);
         if (sent.burning != burning)
             out.send(viewer, wire_.fireball_metadata(c.number, flags, false, false, {}));
     }
@@ -2630,8 +2604,8 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
             // Fangs have no item slot. Eyes additionally track motion and rotation.
             const bool flying = e.kind == EntityKind::eye_of_ender;
             const auto turn = flying ? take_turn(observer, e, 4, c.visible && flags != c.coat, born) : Turn{};
-            if (flying && c.visible && turn.told)
-                move_throw(viewer, c, {e.position, e.velocity, spawner.yaw, spawner.pitch, e.on_ground}, out);
+            if (flying && c.visible)
+                move_throw(viewer, c, {e.position, spawner.yaw, spawner.pitch, e.on_ground}, e.velocity, turn, out);
             if (!c.visible) {
                 const Target target{observer.camera.dimension, e.id};
                 if (!c.number) c.number = number_for(observer, target);
@@ -2759,6 +2733,8 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
     const auto turn = portal_view_ && species ? take_turn(observer, e, 3, news(), born) : Turn{};
     const bool seated = observer.seated.contains(e.id);
     bool sent_angles = spawn;
+    const auto before = c.position;
+    auto reached = e.position; // what the viewer knows in the end
     const auto* track = follow({observer.camera.dimension, e.id}, e, born);
     const auto place = track ? track->trail.base() : spawn ? known_place(turn, e.position) : e.position;
     if (spawn) {
@@ -2844,8 +2820,9 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         const bool changed = starting || changed_speed(e.velocity, walk.sent);
         if (changed && !hurt && !notified) out.send(to, wire_.entity_motion(c.number, e.velocity));
         if (changed || hurt) walk.sent = e.velocity;
-        auto motion = travel(turn, c.number, {c.position, walk.yaw, walk.pitch, c.grounded},
+        auto motion = travel(turn, c, walk.yaw, walk.pitch,
                              {e.position, traits.body_yaw(e.animal().activity.yaw), traits.pitch, e.on_ground}, e.velocity, seated);
+        reached = c.position;
         if (impact) impact->precursor = std::move(motion);
         else if (!motion.empty()) out.send(to, motion);
         const auto& brain = e.animal().activity;
@@ -2858,7 +2835,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                 send_any(out, to, animal_speed(wire_, c.number, animal_defaults(*species).speed, {}, {}, listed(e)));
                 c.animal = AnimalState::current;
             }
-            const auto head = look_at_mate(brain, c.position, mate, walk.head);
+            const auto head = look_at_mate(brain, before, mate, walk.head);
             if (packed_angle(head) != packed_angle(walk.head))
                 out.send(to, wire_.head_rotation(c.number, head));
             walk.head = head;
@@ -2877,13 +2854,15 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         const auto dy = species ? unit(e.position.y) - unit(c.position.y) : 0;
         if (species && !turn.full && e.position.x == c.position.x && e.position.z == c.position.z &&
             (!turn.beat || e.on_ground == c.grounded) && dy >= INT16_MIN && dy <= INT16_MAX) {
-            told(turn, e.position, false);
-            if (dy != 0 || e.on_ground != c.grounded || turn.rest)
+            const bool silent = turn.beat && !turn.rest && !tellable(c.position, e.position);
+            if (silent) reached = c.position;
+            else told(turn, e.position, false);
+            if (!silent && (dy != 0 || e.on_ground != c.grounded || turn.rest))
                 out.send(to, vertical_move(wire_, c.number, static_cast<std::int16_t>(dy), e.on_ground));
         } else if (turn.beat) {
-            const Place known{c.position, c.walk ? c.walk->yaw : 0.f, c.walk ? c.walk->pitch : 0.f, c.grounded};
-            auto move = travel(turn, c.number, known, {e.position, traits.yaw, traits.pitch, e.on_ground}, e.velocity);
+            auto move = travel(turn, c, c.walk ? c.walk->yaw : 0.f, c.walk ? c.walk->pitch : 0.f, {e.position, traits.yaw, traits.pitch, e.on_ground}, e.velocity);
             if (!move.empty()) out.send(to, std::move(move));
+            reached = c.position;
             sent_angles = true;
         } else {
             out.send(to, wire_.entity_position(c.number, e.position, traits.yaw, traits.pitch, e.on_ground));
@@ -2905,7 +2884,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
         walk.pitch = traits.pitch;
     }
     if (!displaced && (spawn || turn.told)) {
-        c.position = spawn && turn.beat ? place : e.position;
+        c.position = spawn && turn.beat ? place : reached;
         c.grounded = e.on_ground;
     }
     if (species) {
@@ -3040,10 +3019,7 @@ void EntityView::display(Observer& observer, Candidate& c, const Entity& e, net:
                 sent = e.velocity;
             }
             const auto yaw = traits.body_yaw(e.animal().activity.yaw);
-            auto step = travel(turn, c.number, {c.position, yaw, traits.pitch, c.grounded},
-                               {e.position, yaw, traits.pitch, e.on_ground}, e.velocity, seated);
-            c.position = e.position;
-            c.grounded = e.on_ground;
+            auto step = travel(turn, c, yaw, traits.pitch, {e.position, yaw, traits.pitch, e.on_ground}, e.velocity, seated);
             if (step.empty() && drag.empty()) return;
             if (defer_updates) {
                 // One delivery owns both frames. A camera leaving its range
@@ -3174,7 +3150,6 @@ void EntityView::publish(const runtime::Engine& engine, net::Outbox& out, const 
     const bool send_paths = data_ && data_->minecart_improvements && published_ != engine.time();
     const auto due = published_ != engine.time() ? initial_speeds_.size() : 0;
     const bool carry = !animal_updates_.empty();
-    if (!throws_.empty()) move_throws(out);
     if (events) events();
     if (observers_.empty()) {
         transmitters_.reset();
