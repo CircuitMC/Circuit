@@ -74,7 +74,7 @@ def run(context):
                 [f"execute if loaded {x+16*i} 0 0" for i in range(-5, 6)], asking=True)]}
 
         def go(client, place):
-            s.setup(f"tp {client.name} {place}.5 -60 0.5")
+            s.setup(f"tp {client.name} {place + .5} -60 0.5")
             client.look(0, 0)
             client.request(op="settle")
         go(alice, x)

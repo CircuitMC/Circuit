@@ -54,6 +54,10 @@
       "question": "Is there an advancement trigger for gear that shears take off a creature?",
       "manual": "The trigger player_sheared_equipment in the registry report trigger_type."
     },
+    "saddle_slot": {
+      "question": "Does the item command accept the slot called saddle?",
+      "detect": {"command": "execute if items entity @a saddle saddle", "accepted": true, "refused": false}
+    },
     "tooltip_display_component": {
       "question": "Does the tooltip_display component say which components a tooltip hides?",
       "detect": {"command": "give @a stone[tooltip_display={hide_tooltip:true}]", "accepted": true, "refused": false}

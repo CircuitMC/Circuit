@@ -2,9 +2,11 @@
 """A stack in the hand, dispenser or on the floor distinguishes failed use,
 return and ejection. Check the mount too, including whether its passenger stayed.
 Compare damage 237 with fresh shears and the altered component with plain gear
-before tying eligibility to the item id. Seed 1729, one copy per fixed input.
+before tying eligibility to the item id. Compare saddle command acceptance
+on a horse, fox and zombie to the resulting equipment and packets. Seed 1729,
+one copy per fixed input.
 """
-from probekit.scene import HEARD, RIDING, body, data, drops, packets
+from probekit.scene import HEARD, RIDING, body, check, data, drops, packets
 from probekit.stage import Stage
 
 GEAR = "Pos equipment Saddle SaddleItem body_armor_item"
@@ -66,3 +68,22 @@ def run(context):
                     slot = "saddle" if gear == "saddle" else "body"
                     modified = f'{gear}[equippable={{slot:"{slot}",allowed_entities:"minecraft:{kind}",equip_on_interact:true,can_be_sheared:false}}]'
                     context.case(f"{label}, modified", lambda: one(kind, modified, occupied, dispenser, "survival"))
+
+    if context.version.can("saddle_slot"):
+        s.setup("time set midnight", "scoreboard objectives add outcome dummy")
+
+        def replace(kind):
+            stage.clear((.5, -2.5), (3.5, -2.5))
+            who = stage.summon(kind, .5, -60, .5, "NoAI:1b,Tame:1b")
+            s.step(2)
+            result = []
+            for item in ("saddle", "saddle", "dirt", "air"):
+                s.setup("scoreboard players set result outcome -99", "scoreboard players set success outcome -99")
+                command = f"item replace entity {who} saddle with {item}"
+                reply = check(s.ask("execute store result score result outcome store success score success outcome run " + command))
+                s.step()
+                scores = s.answers([f"scoreboard players get {key} outcome" for key in ("success", "result")], asking=True)
+                result.append([item, reply, scores, body(s, who, GEAR), packets(context, bob.rows(), SEEN)])
+            return result
+        for kind in ("horse", "zombie", "fox"):
+            context.case(f"saddle slot on {kind}", lambda: replace(kind))

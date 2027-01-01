@@ -4,7 +4,9 @@ from deciding the next trial. Keep the packets before sending the response
 separate from those afterwards. A missing passenger with a surviving mount
 is a dismount. Compare links, surface and return gateway in opposite directions
 with and without a constructed island. Test exact links on both sides of
-the 48-block border margin. Seed 1729, one of each fixed setup.
+the 48-block border margin. On a second return compare same-level camera
+and passenger updates across reconnect. Compare the deceased's refresh with
+the observer's removal and spawn order. Seed 1729, one of each fixed setup.
 """
 import math
 
@@ -56,20 +58,57 @@ def run(context):
     for kind in ("walker", "oak_boat", "minecart", "pig"):
         context.case(f"first exit {kind}", lambda: leave(kind))
 
+    def repeat():
+        # The unmounted traveller has already answered the credits prompt.
+        s.setup(f"{END} run fill 117 79 5 124 79 12 obsidian", f"?{END} run fill 117 80 5 124 85 12 air",
+                f"{END} run tp watcher 121.5 81 9.5", f"{END} run setblock 100 80 0 end_portal")
+        result = []
+        for _ in range(2):
+            c = s.join("walker", want=("player_info",))
+            s.setup(f"{END} run spawnpoint walker 120 80 8 90", f"{END} run tp walker 100.5 80 0.5")
+
+            def observe(t):
+                return [body(s, "walker", "Pos Dimension Rotation seenCredits Inventory", optional=True),
+                        packets(context, c.rows(), SEEN), packets(context, watcher.rows(), SEEN)]
+            result.append(samples(s, 8, observe))
+            c.quit()
+            s.step(2)
+        return result
+    context.case("same level and reconnect", repeat)
+
+    def death():
+        s.rules(keep_inventory=False)
+        c = s.join("fallen")
+        s.setup("spawnpoint fallen 8 -60 8", "tp fallen 8.5 -60 8.5",
+                "summon cow 7.5 -60 9.5 {NoAI:1b}", "xp add fallen 7 levels", "give fallen diamond 3")
+        s.step(3)
+
+        def views(t):
+            return [packets(context, player.rows(), SEEN + ("collect", "experience")) for player in (c, home)]
+        start = views(0)
+        s.setup("kill fallen")
+        dead = samples(s, 3, views)
+        c.send("client_command", actionId="perform_respawn")
+        c.request(op="settle")
+        revived = samples(s, 16, views)
+        c.quit()
+        return [start, dead, revived]
+    context.case("death drop refresh", death)
+
     def gateway(sign):
-        # Use a 4 by 4 column window at the projected exit. Record the
+        # Clear 32 columns along the search direction. Record the
         # actual linked coordinates even when the search goes past the window.
         center = 1024 * sign
-        load(s, "the_end", center-32, -32, center+31, 31)
-        for y in range(0, 128, 8):
-            s.setup(f"?{END} run fill {center-32} {y} -32 {center+31} {y+7} 31 air")
+        load(s, "the_end", center - 256, -32, center + 255, 31)
+        for west in range(center - 256, center + 256, 64):
+            s.setup(*(f"?{END} run fill {west} {y} -32 {west + 63} {y+7} 31 air" for y in range(0, 128, 8)))
         if sign > 0:
             s.setup(f"{END} run fill 1008 55 -16 1040 60 16 end_stone")
         x = sign * 96
         load(s, "the_end", x, 0)
-        s.setup(f"{END} run setblock {x} 90 0 end_gateway", f"{END} run tp watcher {x}.5 92 3.5")
+        s.setup(f"{END} run setblock {x} 90 0 end_gateway", f"{END} run tp watcher {x + .5} 92 3.5")
         s.step(3)
-        s.setup(f'{END} run summon item {x}.5 90 0.5 {{Tags:[token],Item:{{id:"minecraft:apple",count:1}}}}')
+        s.setup(f'{END} run summon item {x + .5} 90 0.5 {{Tags:[token],Item:{{id:"minecraft:apple",count:1}}}}')
 
         def read(t):
             return [data(s.ask(f"{END} run data get block {x} 90 0")),

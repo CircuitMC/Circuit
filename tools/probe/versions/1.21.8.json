@@ -91,6 +91,7 @@
     "player_loaded_packet": true,
     "equipment_field": true,
     "sheared_equipment_trigger": true,
+    "saddle_slot": true,
     "tooltip_display_component": true,
     "dried_ghast": true
   }

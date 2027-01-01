@@ -48,6 +48,7 @@ class Tree:
         self.expected = {line.split()[1]: line.split()[2] for line in (COMMANDS / f"tree-{version}.txt").read_text().splitlines()
                          if line.startswith("4 ")}
         self.shift = any(node.parser == "17" and node.name == "color" for node in self.nodes)
+        self.saddle = version.can("saddle_slot")
         content = (ROOT / "src/protocol" / f"content_{version.protocol}.cpp").read_text()
         blocks, items, entities = content.split("\n  },\n  {\n", 2)
         self.blocks = {}
@@ -137,6 +138,8 @@ class Tree:
         elif parser == 25:
             return int(word == "=")
         elif parser in (33, 34):
+            if word == "saddle":
+                return int(self.saddle)
             return int(bool(re.fullmatch(r"weapon\.mainhand|armor\.chest|(?:container|hotbar)\.\d+", word)))
         elif parser == 38:
             return int(word.isdigit())
