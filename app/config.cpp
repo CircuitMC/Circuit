@@ -296,7 +296,7 @@ std::optional<net::ResourcePackOffer> Config::ClientPack::resolve(std::int32_t p
             if (text && text->kind() == Json::Kind::string) message = text->as_string();
         }
         if (!message) {
-            form = server::text::read(*component, *protocol::ContentTables::for_protocol(protocol));
+            form = server::text::read(*component, *protocol::ContentTables::for_protocol(protocol), nullptr, true);
             if (!form) throw std::invalid_argument("expected a text component in resource-pack-prompt");
         }
     }

@@ -72,6 +72,7 @@ void append(Tag& tag, std::vector<Tag> more) {
 struct Reader {
     const protocol::ContentTables& tables;
     Fault* why{};
+    bool partial{}; // leaves out a colour that is not one
     [[nodiscard]] bool modern() const { return tables.protocol() == 772; }
 
     std::optional<std::vector<Tag>> list(const Json* value, int depth) const {
@@ -363,13 +364,13 @@ struct Reader {
             if (value->kind() != Json::Kind::string) return no_text(*value);
             const auto& name = value->as_string();
             const auto known = color(name);
-            if (!known) {
+            if (!known && !partial) {
                 if (!name.starts_with('#')) return fault("Invalid color name: " + name);
                 const auto digits = std::string_view(name).substr(1 + name.starts_with("#-"));
                 const bool number = !digits.empty() && std::ranges::all_of(digits, [](unsigned char c) { return std::isxdigit(c); });
                 return fault((number ? "Color value out of range: " : "Invalid color value: ") + name);
             }
-            out.set("color", Tag::string(*known));
+            if (known) out.set("color", Tag::string(*known));
         }
         for (const auto key : {"insertion", "font"})
             if (const auto* value = member(key)) {
@@ -650,7 +651,9 @@ struct Resolver {
 };
 } // namespace
 
-std::optional<Tag> read(const Json& node, const protocol::ContentTables& tables, Fault* fault) { return Reader{tables, fault}.component(node, 0); }
+std::optional<Tag> read(const Json& node, const protocol::ContentTables& tables, Fault* fault, bool partial) {
+    return Reader{tables, fault, partial && tables.protocol() == 772}.component(node, 0);
+}
 
 bool Budget::spend(const Tag& tag) noexcept {
     const bool text = tag.type() == TagType::string;

@@ -22,11 +22,13 @@ using protocol::nbt::Tag;
 // and data paths keep their fields until resolve() replaces them. An item that
 // an event shows may only have components that name no registry entries.
 // `fault` receives what is wrong, in the words of the official servers.
+// Saved names and prompts are read in part on 1.21.8: an unknown colour is
+// left out.
 struct Fault {
     std::string style;   // the whole message
     std::string content; // why no kind of text fits, unless just none does
 };
-[[nodiscard]] std::optional<Tag> read(const auth::Json&, const protocol::ContentTables&, Fault* fault = nullptr);
+[[nodiscard]] std::optional<Tag> read(const auth::Json&, const protocol::ContentTables&, Fault* fault = nullptr, bool partial = false);
 // Whether a component still names something of the world.
 [[nodiscard]] bool dynamic(const Tag&);
 // Whether each receiver sees another text (a score of the holder "*").
