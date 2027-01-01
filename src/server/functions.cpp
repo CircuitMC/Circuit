@@ -30,6 +30,7 @@
 #include "function_macro.hpp"
 #include "item_argument.hpp"
 #include "item_modify.hpp"
+#include "sound_seed.hpp"
 #include "block_argument.hpp"
 #include "container_command.hpp"
 #include "operation_line.hpp"
@@ -60,6 +61,8 @@
 #include <circuit/gameplay/jukebox.hpp>
 #include <circuit/gameplay/decorated_pot.hpp>
 #include <circuit/gameplay/bonus_chest.hpp>
+#include <circuit/gameplay/reward_loot.hpp>
+#include <circuit/gameplay/sequence_hash.hpp>
 #include <circuit/gameplay/enchantment_names.hpp>
 #include <circuit/auth/json.hpp>
 #include <circuit/data/packs.hpp>
@@ -1730,7 +1733,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         view::CommandEffect effect{};
         if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
             std::ranges::any_of(step.modifiers, needs_number) ||
-            view::parse_effect(effect, tail, args, bundle.protocol, 0, 0) || !valid_execution_target(effect.target, true))
+            view::parse_effect(effect, tail, args, bundle.protocol, 0, 0, {}, context ? *context : protocol::ComponentContext{}) || !valid_execution_target(effect.target, true))
             return std::unexpected("expected a supported effect command");
         step.action = EffectLine{std::string(tail)};
         return step;
@@ -2248,14 +2251,35 @@ container(const runtime::Engine& engine, DimensionId dimension, BlockPos pos, bo
     const auto size = gameplay::container_size(state->type());
     if (!size) return std::unexpected(Error{destination ? "commands.item.target.not_a_container" :
                                                        "commands.item.source.not_a_container", {}, {}, false, pos});
-    if (destination && !state->is(gameplay::BlockType::chest) && !state->is(gameplay::BlockType::barrel) &&
-        !state->is(gameplay::BlockType::brewing_stand) && !state->is(gameplay::BlockType::furnace) &&
-        !state->is(gameplay::BlockType::chiseled_bookshelf))
-        return std::unexpected(Error{});
+    // What /item does to the closed slots of a crafter is open.
+    if (destination && state->is(gameplay::BlockType::crafter)) return std::unexpected(Error{});
     auto entry = engine.block_entity(dimension, pos);
     if (!entry || !*entry || (*entry)->kind != state->type() || (*entry)->slots.size() != size)
         return std::unexpected(Error{});
     return std::move(**entry);
+}
+
+// The sequences that seedless containers advanced so far in one command.
+using Revealed = std::map<std::string, gameplay::RandomSequence>;
+
+// Fill a sealed container as its first use will. False without its table.
+bool reveal(const CommandSource& source, gameplay::BlockEntity& box, Revealed& revealed) {
+    using namespace gameplay;
+    const auto* data = source.inventory_data;
+    if (!box.valid_loot() || !can_open_loot(data, box.loot)) return false;
+    if (box.loot.seed) {
+        box.slots = detail::bonus_contents(data, box.loot, box.slots.size());
+        return true;
+    }
+    const auto key = detail::shared_sequence(data, box.loot);
+    if (key.empty()) return false; // the level's own stream is not readable here
+    const auto known = revealed.find(key);
+    RewardRandom draws;
+    draws.named = known != revealed.end() ? known->second : source.engine.random_sequence(key, sequence_id_hash(key));
+    if (!draws.named) return false;
+    box.slots = detail::reward_contents(data, box.loot, box.slots.size(), draws);
+    revealed.insert_or_assign(key, *draws.named);
+    return true;
 }
 
 // An absent result, a failed command and a successful zero are distinct.
@@ -2351,6 +2375,7 @@ struct Plan {
     std::size_t block_data_writes{};
     std::vector<std::variant<Region, SetDayTime, SetWeather, Template, ScoreMutation, CommandStorage, Deferred, Opening, Spawn, BlockEdit>> changes{};
     std::map<std::pair<DimensionId, BlockPos>, std::vector<ItemStack>> opened{};
+    Revealed revealed{};
 
     void project_opening(gameplay::BlockEntity& box, DimensionId level, BlockPos at) const {
         if (box.program) {
@@ -2660,9 +2685,8 @@ struct Plan {
             project_opening(*box, frame.level, at);
             if (std::cmp_less(test.range.first, box->slots.size())) {
                 if (box->loot) {
-                    if (!box->valid_loot() || !gameplay::can_open_loot(source.inventory_data, box->loot))
+                    if (!reveal(source, *box, revealed))
                         return std::unexpected("The sealed inventory needs its loot table.");
-                    box->slots = gameplay::detail::bonus_contents(source.inventory_data, box->loot, box->slots.size());
                     opened.emplace(std::pair{frame.level, at}, box->slots);
                     changes.emplace_back(Opening{frame.level, ResolveLoot{at, box->loot.seed}});
                     ++report.admissions;
@@ -3415,13 +3439,12 @@ struct Plan {
     // Everything that sits on an entity, the driver first.
     static std::vector<gameplay::BoatSeat> seated(const gameplay::Entity& e) {
         std::vector<gameplay::BoatSeat> out;
-        if (e.is_vehicle()) {
+        if (e.is_vehicle())
             for (const auto& seat : e.vehicle_ride().read().seats) if (seat.occupied()) out.push_back(seat);
-            return out;
-        }
         if (gameplay::detail::mounts::rideable(e.kind))
             for (const auto& key : gameplay::detail::mounts::passengers(e)) if (key != PlayerKey{}) out.push_back({key, {}});
         if (e.uses_mob_payload() && e.mob().equipped().jockey.value) out.push_back({{}, e.mob().equipped().jockey});
+        std::ranges::copy(e.aboard.read().seats, std::back_inserter(out));
         return out;
     }
 
@@ -4836,9 +4859,8 @@ struct Plan {
         }
         project_opening(*box, frame.level, at);
         if (box->loot) {
-            if (!box->valid_loot() || !gameplay::can_open_loot(source.inventory_data, box->loot))
+            if (!reveal(source, *box, revealed))
                 return std::unexpected("The sealed inventory needs its loot table.");
-            box->slots = gameplay::detail::bonus_contents(source.inventory_data, box->loot, box->slots.size());
             if (!destination) {
                 changes.emplace_back(Opening{frame.level, ResolveLoot{at, box->loot.seed}});
                 ++report.admissions;
@@ -6093,12 +6115,13 @@ struct Plan {
         const auto [yaw, pitch] = frame.rotation.value_or(Angles{});
         effect.position = origin(frame);
         effect.level = frame.level;
-        if (view::parse_effect(effect, line.text, args, source.bundle.protocol, yaw, pitch, anchor))
+        if (view::parse_effect(effect, line.text, args, source.bundle.protocol, yaw, pitch, anchor,
+                               source.components ? *source.components : protocol::ComponentContext{}))
             return std::unexpected("Invalid effect command.");
         const auto players = player_group(frame, effect.target);
         if (!players) return std::unexpected(players.error());
         if (players->empty()) return refuse({"argument.entity.notfound.player"}, frame, top, fork);
-        effect.seed = static_cast<std::int64_t>(source.sound_seed + report.sounds);
+        effect.seed = static_cast<std::int64_t>(scatter(source.sound_seed + report.sounds));
         if ((top || fork) && effect.kind == view::CommandEffect::Kind::play && source.scores) {
             const auto board = read_board();
             if (!board) return std::unexpected(board.error());
@@ -6444,6 +6467,8 @@ struct Plan {
 };
 } // namespace
 
+bool settled_blocks(const CommandSource& source, const CommandQueue& queue) { return readable(source, queue); }
+
 std::optional<BlockPos> container_position(std::span<const std::string_view> position,
                                            const CommandSource& source, const CommandQueue& queue) {
     const auto& bundle = source.bundle;
@@ -6476,8 +6501,8 @@ resolve_container_slot(std::span<const std::string_view> position, int slot, con
                                                     "commands.item.source.no_such_slot"});
     std::optional<ResolveLoot> opens;
     if (contents->loot && !destination) {
-        if (!contents->valid_loot() || !gameplay::can_open_loot(source.inventory_data, contents->loot)) return std::unexpected(Error{});
-        contents->slots = gameplay::detail::bonus_contents(source.inventory_data, contents->loot, contents->slots.size());
+        Revealed draws;
+        if (!reveal(source, *contents, draws)) return std::unexpected(Error{});
         opens = ResolveLoot{at, contents->loot.seed};
     }
     return ContainerSlot{at, std::move(contents->slots[slot]), opens};

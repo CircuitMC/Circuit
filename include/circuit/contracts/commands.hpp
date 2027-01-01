@@ -1800,7 +1800,7 @@ struct Command {
     if (const auto* stat = contracts::get_if<PlayerStatistic>(&body)) return level && stat->valid();
     if (const auto* hit = contracts::get_if<PlayerHitBlock>(&body)) return level && hit->valid();
     if (const auto* loot = contracts::get_if<ResolveLoot>(&body))
-        return level && within_border(loot->pos) && loot->expected_seed != 0;
+        return level && within_border(loot->pos);
     if (const auto* item = contracts::get_if<InsertItem>(&body); item && item->read && !item->replace) return false;
     if (const auto* item = contracts::get_if<InsertItem>(&body); item && item->replace) {
         // One addressed block, even when two halves share a menu.

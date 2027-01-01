@@ -195,6 +195,11 @@ public:
         for (const auto& [name, state] : world_.level(contracts::DimensionId::overworld).sequences) names.push_back(name);
         return names;
     }
+    std::optional<gameplay::RandomSequence> random_sequence(const std::string& id,
+                                                            const gameplay::SequenceIdHash& hash) const override {
+        require_complete();
+        return world_.sequence_of(id, hash);
+    }
     std::vector<std::string> scheduled_functions() const override {
         require_complete();
         std::set<std::string> names;
@@ -229,7 +234,7 @@ public:
         require_complete();
         const auto& state = world_.current;
         return {state.weather, state.day_time, gameplay::game_rule_value(bundle_, state.game_rules, "doDaylightCycle") != 0,
-                state.default_game_mode, state.world_spawn, state.border};
+                state.default_game_mode, state.world_spawn, state.border, state.difficulty_locked};
     }
     const gameplay::MapData* map(std::int32_t id) const override {
         require_complete();

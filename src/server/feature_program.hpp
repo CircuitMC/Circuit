@@ -52,7 +52,8 @@ struct Stream {
 
 using Draw = std::function<int(Stream&)>;
 [[nodiscard]] Draw provider(const Json&, int first, int last, int depth = 0);
-[[nodiscard]] Draw altitude(const Json&, contracts::WorldShape, int depth = 0);
+// `placement`: the draws of that generator revision and later ones.
+[[nodiscard]] Draw altitude(const Json&, contracts::WorldShape, bool placement, int depth = 0);
 
 struct Material {
     Block block;

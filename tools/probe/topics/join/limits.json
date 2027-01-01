@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "How long a waiting client is kept, how long samples last, and which targets and sizes are refused",
+  "families": ["V32", "V33"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 7,
+  "seed": 0,
+  "samples": 1,
+  "world": {"load": [0, 0, 15, 15], "operators": {"alice": 4}, "properties": {"view-distance": 2, "simulation-distance": 2, "spawn-monsters": false, "allow-flight": true}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0}
+}

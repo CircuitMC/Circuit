@@ -69,6 +69,7 @@ struct Dispatch {
     Planned operator()(const ScheduleFunction& a) const { return schedule(ctx, a, source); }
     Planned operator()(const ClearSchedule& a) const { return clear_schedule(ctx, a); }
     Planned operator()(const RunCommand& a) const { return run_command(ctx, a); }
+    Planned operator()(const DifficultyLock& a) const { return lock_difficulty(ctx, a); }
     Planned operator()(const RideAction& a) const { return ride(ctx, a); }
     Planned operator()(const EnchantAction& a) const { return enchant(ctx, a); }
     Planned operator()(const CloneAction& a) const { return clone(ctx, a, budget); }
@@ -188,6 +189,15 @@ Planned run_command(RuleContext& ctx, const RunCommand& op) {
     if (list->size() >= max_running_commands) return refused(OperationFault::full);
     Plan plan{true, 1};
     plan.apply = [list, op] { list->push_back(op); };
+    return plan;
+}
+
+Planned lock_difficulty(RuleContext& ctx, const DifficultyLock& op) {
+    auto* lock = ctx.difficulty_lock();
+    if (!lock) return std::unexpected(PlacementStatus::unavailable);
+    if (*lock == op.locked) return refused(OperationFault::unchanged);
+    Plan plan{true, 1};
+    plan.apply = [lock, locked = op.locked] { *lock = locked; };
     return plan;
 }
 

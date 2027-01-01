@@ -3,8 +3,10 @@
 #include "flat_masonry.hpp"
 #include "structure_fortress.hpp"
 #include <circuit/gameplay/block_registry.hpp>
+#include <circuit/gameplay/rules.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <bit>
+#include <vector>
 
 namespace circuit::server::jigsaw {
 namespace {
@@ -18,8 +20,11 @@ namespace draw = gameplay::decoration;
 
 struct Timbers {
     Slot planks, upright, post;
+    std::array<Slot,16> joined; // the upright by its connections, in the order of `faces`
 };
+constexpr std::array faces{Direction::south,Direction::west,Direction::north,Direction::east};
 struct Supplies {
+    static constexpr std::string_view part = "mineshaft";
     Slot air, web, cage, chain;
     std::array<Slot,2> track{};
     std::array<Slot,4> light{};
@@ -35,7 +40,13 @@ struct Supplies {
         for (unsigned i=0; i<2; ++i) {
             const auto name = i ? std::string("minecraft:dark_oak") : std::string("minecraft:oak");
             wood[i] = {table.add(release,name+"_planks"),table.add(release,name+"_fence"),
-                       table.add(release,name+"_log")};
+                       table.add(release,name+"_log"),{}};
+            constexpr const char* sides[]{"south","west","north","east"};
+            for (unsigned bits=0; plan.biomes.placement && bits<16; ++bits) {
+                std::array<Field,4> fields{};
+                for (unsigned n=0; n<4; ++n) fields[n]={sides[n],bits&(1u<<n) ? "true" : "false"};
+                wood[i].joined[bits] = table.add(release,name+"_fence",fields);
+            }
             track[i] = table.add(release,"minecraft:rail",std::array{Field{"shape",i ? "east_west":"north_south"}});
         }
         constexpr const char* dirs[]{"south","west","north","east"};
@@ -61,6 +72,27 @@ class Shaft {
         if (here(p) && !view_.stamp(p,slot)) bad("invalid mine placement");
     }
     void clear(Point p) { put(p,m_.air); }
+    std::vector<Point> posts_;
+    void post(Point p) {
+        if (!here(p)) return;
+        put(p,wood_.upright);
+        if (view_.plan.biomes.placement) posts_.push_back(p);
+    }
+    // A post holds on to the wall behind it, and to no open side.
+    void join_posts() {
+        const auto& blocks = view_.plan.materials;
+        for (const auto& p : posts_) {
+            const auto now = view_.get(p);
+            if (now!=wood_.upright) continue;
+            unsigned bits{};
+            for (unsigned n=0; n<4; ++n) {
+                const auto q = p.relative(faces[n]);
+                if (!here(q) && !view_.plan.ground) continue; // a flat layer sees its own column
+                if (gameplay::connector_joins(blocks[now].block,blocks[view_.get(q)].block,faces[n])) bits |= 1u<<n;
+            }
+            if (bits) put(p,wood_.joined[bits]);
+        }
+    }
     void walkway(Point p) {
         if (!here(p) || view_.at(p).solid || p.y>=view_.top(p,features::Surface::ocean)) return;
         put(p,wood_.planks);
@@ -118,8 +150,8 @@ class Shaft {
     void support(int z) {
         if (!solid(pos(0,3,z)) || !solid(pos(1,3,z)) || !solid(pos(2,3,z))) return;
         for (int x : {0,2}) {
-            put(pos(x,0,z),wood_.upright);
-            put(pos(x,1,z),wood_.upright);
+            post(pos(x,0,z));
+            post(pos(x,1,z));
             put(pos(x,2,z),wood_.planks);
         }
         if (!draw::draw(random_,4)) return;
@@ -127,9 +159,38 @@ class Shaft {
         if (random_.next_float()<.05f) put(pos(1,2,z-1),m_.light[bearing_^2u]);
         if (random_.next_float()<.05f) put(pos(1,2,z+1),m_.light[bearing_]);
     }
+    // The nearer of floor and roof carries the deck, the floor if both are
+    // as near (recorded). Any other block ends the search on its side.
+    void nearest_brace(int x,int z) {
+        bool down = true, up = true;
+        for (int dy=1; dy<=50 && (down || up); ++dy) {
+            const auto foot = pos(x,-1-dy,z), roof = pos(x,dy-1,z);
+            if (down) {
+                down = dy<=20 && here(foot) && !view_.at(foot).lava;
+                if (down && view_.at(foot).solid) {
+                    down = false;
+                    if (gameplay::registry::sturdy_face(view_.at(foot).raw,Direction::up)) {
+                        for (int i=1; i<dy; ++i) put(pos(x,-1-i,z),wood_.post);
+                        return;
+                    }
+                }
+            }
+            if (!up || !here(roof)) {
+                up = false;
+                continue;
+            }
+            if (!view_.at(roof).solid) continue;
+            up = false;
+            if (dy<=2) continue;
+            post(pos(x,0,z));
+            for (int y=1; y<dy-1; ++y) put(pos(x,y,z),m_.chain);
+            return;
+        }
+    }
     void brace(int x,int z) {
         const auto deck = pos(x,-1,z);
         if (!here(deck) || view_.get(deck)!=wood_.planks) return;
+        if (view_.plan.biomes.placement) return nearest_brace(x,z);
         for (int dy=1; dy<=20; ++dy) {
             const auto foot = pos(x,-1-dy,z);
             if (!here(foot) || view_.at(foot).lava) break;
@@ -142,7 +203,7 @@ class Shaft {
             if (!here(roof)) break;
             if (!view_.at(roof).solid) continue;
             if (dy<=2) return;
-            put(pos(x,0,z),wood_.upright);
+            post(pos(x,0,z));
             for (int y=1; y<dy-1; ++y) put(pos(x,y,z),m_.chain);
             return;
         }
@@ -234,6 +295,7 @@ public:
         case crossing: junction(); break;
         case stairs: descent(); break;
         }
+        join_posts();
     }
 };
 } // namespace

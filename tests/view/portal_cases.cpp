@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/server/sound_seed.hpp"
 #include "avatar_fixture.hpp"
 #include "../../src/view/ignition.hpp"
 #include <circuit/gameplay/block_registry.hpp>
@@ -53,7 +54,7 @@ struct Frame : Host {
     std::vector<Bytes> mine() { return selected(kinds); }
     std::vector<Bytes> other() { return selected(viewer, offset, kinds); }
     Bytes single(BlockPos p, int id) { return wire.block_update({p.x, p.y, p.z}, id); }
-    Bytes sound(bool charge, BlockPos at, int seed = 0) {
+    Bytes sound(bool charge, BlockPos at, std::uint64_t seed = 0) {
         const auto kind = charge ? SoundEvent::fire_charge_use : SoundEvent::flint_and_steel_use;
         const auto& events = engine->events();
         const auto marker = std::ranges::find_if(events, [&](const auto& e) {
@@ -200,7 +201,7 @@ CIRCUIT_TEST("separate charge actions preserve each sound and correction pair be
         h.tick();
         const auto a = p.relative(Direction::up), b = q.relative(Direction::up);
         const auto fire = h.bundle.protocol == 769 ? 2434 : 2437;
-        const auto sa = h.sound(true,a), sb = h.sound(true,b,1);
+        const auto sa = h.sound(true,a), sb = h.sound(true,b,server::scatter(1));
         const auto left = h.single(a,fire), right = h.single(b,fire);
         const server::WireStack after{h.item(items::fire_charge),1};
         const std::vector<std::pair<std::uint8_t,server::WireStack>> hand{{0,after}};
@@ -314,7 +315,7 @@ CIRCUIT_TEST("two users igniting adjacent cells in one tick keep their own break
         h.kinds = {h.packet("block_update"),h.packet("section_blocks_update"),h.packet("sound"),
                    h.packet("entity_event"),h.packet("block_changed_ack")};
         const auto l = h.single(left,fire), r = h.single(right,fire);
-        require(h.mine() == std::vector<Bytes>{a,h.single(p,1),l,h.sound(false,right,1),b,l,r,h.wire.block_changed_ack(91)},
+        require(h.mine() == std::vector<Bytes>{a,h.single(p,1),l,h.sound(false,right,server::scatter(1)),b,l,r,h.wire.block_changed_ack(91)},
                 "the other player's sound and status follow the first private corrections");
         require(h.other() == std::vector<Bytes>{h.sound(false,left),a,b,h.single(q,1),r,l,r,h.wire.block_changed_ack(7)},
                 "the offhand status belongs to its actual user, not the first connection");

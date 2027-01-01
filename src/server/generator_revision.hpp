@@ -13,7 +13,8 @@ enum class GeneratorRevision : std::int32_t {
     official, // tree decorations, dripstone, ore replacement, height anchors and the work of a structure
     revised,  // features inside structure pieces see the pieces of earlier columns; shriekers around a sculk patch; a start beside a ruin or portal
     vegetation, // leaf support across column borders
-    latest = vegetation
+    placement, // where plants, springs, magma, basalt, deltas and the supports of mineshafts go, and how writes of neighbouring columns meet
+    latest = placement
 };
 // The steps that the assembly of one start may take; a start that needs more
 // is left out. Villages of the official packs need more than the first.

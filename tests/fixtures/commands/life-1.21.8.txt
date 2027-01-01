@@ -111,7 +111,7 @@
 < {translate:"commands.tag.add.success.single",with:[{"":"t1"},{hover_event:{action:"show_entity",id:"minecraft:mooshroom",name:{translate:"entity.minecraft.mooshroom"},uuid:U},insertion:U,translate:"entity.minecraft.mooshroom"}]}
 > setblock 3 -60 5 dispenser[facing=north]
 < {translate:"commands.setblock.success",with:[3,-60,5]}
-- item replace block 3 -60 5 container.0 with shears
+> item replace block 3 -60 5 container.0 with shears
 < {translate:"commands.item.block.set.success",with:[{"":3},{"":-60},{"":5},{color:"white",hover_event:{action:"show_item",count:1,id:"minecraft:shears"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.shears"}],text:""}]}]}
 > setblock 3 -60 6 redstone_block
 < {translate:"commands.setblock.success",with:[3,-60,6]}

@@ -6,6 +6,10 @@ The five replays listed in [probe_gaps.txt](../../view/probe_gaps.txt) compare o
 
 | Recording | Releases | What it settles | Read by |
 | --- | --- | --- | --- |
+| `seen/particles` | both | The packet or the error of `/particle` for every kind of option, good, missing and malformed. | `tests/view/particle_option_cases.cpp` |
+| `join/inputs` | 1.21.4 | What an operator and another player get back for unusual, misplaced and broken play packets, and which of them close the connection with which reason. | `tests/view/client_input_cases.cpp` compares the reason, `pong_response` and `change_difficulty` |
+| `commands/tick_tags` | both | When the functions of `#minecraft:load` and `#minecraft:tick` run against schedules, command blocks and carts, which clock they see, where they stand, their chain limit, broken tags, a frozen clock and `/reload`. | `tests/view/tick_function_cases.cpp` holds the rules |
+| `commands/slot_blocks` | both | Into which blocks `/item replace block` puts a stack, and the answer for a slot that is not there. | `tests/view/item_command_cases.cpp` holds the rule; an open slot of a crafter is still refused |
 | `creatures/leads` | both | Which bodies a hand can tie, wild, young, sneaking, in creative mode or owned by another, and what the second click gives back. Hostile creatures, bats, pandas, turtles, tadpoles, fish, villagers, traders and angry wolves take no lead. | `tests/view/lead_cases.cpp` |
 | `creatures/ways` | both | How often creatures reach a target over steps, gaps, doors, drops, climbs, water, lava and costly blocks. Each case lists its copies: arrived or not, the last place and the ticks. Copies differ by chance. | `tests/view/behavior_cases.cpp` compares route outcomes against the observed copies |
 | `progress/event_facts` | both | Which players the advancement triggers of variants, ages, gear, victims, helpers and passengers name. | `tests/view/advancement_creature_cases.cpp` repeats its cases |

@@ -12,19 +12,24 @@ namespace circuit::contracts {
 
 // In animal damage traces an integer health value keeps its historic
 // encoding. Only a nonintegral value carries the exact binary32 bits.
-// This field is not the packed pair in animal_strike.
+// This field is not the packed pair in animal_strike. A saved attribute can
+// raise health above the limit of the kind: such a value is written with the
+// sign that no health has, so that the plain forms keep their limits.
+inline constexpr float raised_health_limit = 1024.f;
 namespace health_detail {
 template<unsigned Maximum>
 [[nodiscard]] inline std::optional<float> read(std::uint64_t bits) noexcept {
     if (bits <= Maximum) return static_cast<float>(bits);
     if (bits >> 32 != 1) return std::nullopt;
     const float hp = std::bit_cast<float>(static_cast<std::uint32_t>(bits));
+    if (-hp > Maximum && -hp <= raised_health_limit) return -hp;
     if (!(hp > 0 && hp < Maximum) || hp == std::floor(hp)) return std::nullopt;
     return hp;
 }
 
 template<unsigned Maximum>
 [[nodiscard]] inline std::uint64_t encode(float hp) noexcept {
+    if (hp > Maximum && hp <= raised_health_limit) return (std::uint64_t{1} << 32) | std::bit_cast<std::uint32_t>(-hp);
     if (!(hp >= 0 && hp <= Maximum) || std::signbit(hp)) return UINT64_MAX;
     if (hp == std::floor(hp)) return static_cast<std::uint64_t>(hp);
     return (std::uint64_t{1} << 32) | std::bit_cast<std::uint32_t>(hp);
@@ -95,7 +100,7 @@ inline constexpr std::uint64_t hostile_spider_silent = std::uint64_t{1} << 41;
 
 [[nodiscard]] inline std::uint64_t encode_resisted_undead_fall(
     float hp, bool baby, bool drowned, bool submerged, SkeletonSpecies species, std::uint8_t amplifier) noexcept {
-    if (amplifier < 4 || !(hp > 0 && hp <= skeleton_max_health(species))) return UINT64_MAX;
+    if (amplifier < 4 || !(hp > 0) || (hp > skeleton_max_health(species) && hp <= 20.f)) return UINT64_MAX;
     return encode_hostile_fall(hp, baby, drowned, submerged, species) |
            hostile_undead_resistance | resisted_fall | (std::uint64_t{amplifier} << 48);
 }
@@ -107,8 +112,9 @@ inline constexpr std::uint64_t hostile_spider_silent = std::uint64_t{1} << 41;
 }
 
 [[nodiscard]] inline std::uint64_t encode_spider_fall(float hp, bool cave, bool silent, std::uint8_t resistance = 0) noexcept {
-    if (hp > (cave ? 12.f : 16.f) || (resistance && (resistance < 4 || !(hp > 0)))) return UINT64_MAX;
-    return encode_hostile_health(hp) | hostile_fall | hostile_spider | (cave ? hostile_cave_spider : 0) |
+    const auto life = cave ? health_detail::encode<12>(hp) : health_detail::encode<16>(hp);
+    if (life == UINT64_MAX || (resistance && (resistance < 4 || !(hp > 0)))) return UINT64_MAX;
+    return life | hostile_fall | hostile_spider | (cave ? hostile_cave_spider : 0) |
            (silent ? hostile_spider_silent : 0) |
            (resistance ? resisted_fall | (std::uint64_t{resistance} << 48) : 0);
 }
@@ -399,10 +405,12 @@ static_assert([] {
         return left;
     }
     if (after & hostile_spider) {
-        const auto life = read_hostile_health(before);
-        const auto left = read_hostile_health(after & ((std::uint64_t{1} << 33) - 1));
         const bool cave = after & hostile_cave_spider;
-        if (!life || !left || *life > (cave ? 12.f : 16.f) ||
+        const auto read = [&](std::uint64_t bits) {
+            return cave ? health_detail::read<12>(bits) : health_detail::read<16>(bits);
+        };
+        const auto life = read(before), left = read(after & ((std::uint64_t{1} << 33) - 1));
+        if (!life || !left ||
             ((after & resisted_fall) ? *life != *left : *life <= *left)) return std::nullopt;
         const auto amplifier = static_cast<std::uint8_t>(after >> 48);
         if (after != encode_spider_fall(*left, cave, (after & hostile_spider_silent) != 0, amplifier))

@@ -79,8 +79,9 @@ struct Shown {
     }
 };
 
-CIRCUIT_TEST("a beacon packet with an unknown effect is ignored") {
-    for (auto version : releases) {
+// Recorded with join/inputs, "beacon effect 999".
+CIRCUIT_TEST("a beacon packet with an unknown effect ends the connection") {
+    for (auto version : releases) for (int effect : {-1, 40, 1000, INT32_MAX, INT32_MIN}) {
         Host h(version, portal_rules, nullptr, 1);
         h.join();
         h.tick({SetGameRule{"randomTickSpeed", 0}});
@@ -89,16 +90,18 @@ CIRCUIT_TEST("a beacon packet with an unknown effect is ignored") {
         h.input(use_on(h, at, 1));
         h.tick();
         require(h.selected({h.packet("open_screen")}).size() == 1, "the beacon's menu is open");
-        for (int effect : {-1, 40, 1000, INT32_MAX, INT32_MIN}) {
-            h.input(h.play("set_beacon").boolean(true).varint(effect).boolean(false).take());
-            h.input(h.play("set_beacon").boolean(false).boolean(true).varint(effect).take());
-        }
-        h.tick();
-        require(!h.network.delivered(h.id).kicked && h.sessions.find(h.id), "the player stays");
         h.input(h.play("set_beacon").boolean(false).boolean(false).take());
         h.sessions.process(h.network, h.out, *h.engine);
-        require(h.queue.size() == 1, "a valid choice still reaches the rules");
+        require(h.queue.size() == 1, "a valid choice reaches the rules");
         h.tick();
+        const auto second = effect % 2 == 0;
+        auto wrong = h.play("set_beacon");
+        if (second) wrong.boolean(false);
+        wrong.boolean(true).varint(effect);
+        if (!second) wrong.boolean(false);
+        h.input(wrong.take());
+        h.tick();
+        require(h.network.delivered(h.id).kicked && !h.sessions.find(h.id), "the player leaves and the server goes on");
     }
 }
 

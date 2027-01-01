@@ -35,4 +35,8 @@ void spawn_monsters(RuleContext&, BlockPos spawn, std::int32_t sea_level, const 
                     std::uint16_t* patrol_delay = nullptr, std::uint16_t* insomnia_delay = nullptr,
                     SiegeState* siege = nullptr);
 
+// Whether a called zombie, husk, zombie villager or zombified piglin can appear
+// at the low corner of this cell, free of blocks, bodies and players near it.
+[[nodiscard]] bool reinforcement_site(RuleContext&, EntityKind, BlockPos);
+
 } // namespace circuit::gameplay::spawning

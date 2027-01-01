@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include "../../src/server/refusal.hpp"
 
 namespace circuit::test::avatar {
 namespace {
@@ -62,7 +63,9 @@ void check_bad_command(bool trailing) {
         h.input(std::move(body));
         h.tick();
         require(!h.engine->dump().game_rules.contains("keepInventory"), "malformed signed command changed the world");
-        require(!h.sessions.find(h.id) && h.network.delivered(h.id).kicked == "Malformed play packet",
+        require(!h.sessions.find(h.id) && h.network.delivered(h.id).kicked ==
+                    (trailing ? server::refusal::generic(server::refusal::oversized("play", "chat_command_signed", 1)) :
+                                server::refusal::generic(server::refusal::undecodable("chat_command_signed"))),
                 "malformed signed command closes the session");
     }
 }
@@ -92,7 +95,8 @@ CIRCUIT_TEST("signed commands reject every incomplete prefix and malformed lengt
         require(rejects(header().varint(-1).raw(Bytes(1 + tail)).take()), "negative argument count");
         require(rejects(header().varint(INT32_MAX).take()), "argument count exceeds the packet");
         require(rejects(header().varint(1).varint(-1).raw(signature_and_update).take()), "negative name length");
-        require(rejects(header().varint(1).varint(1).u8(0xff).raw(signature_and_update).take()), "malformed UTF-8 name");
+        // Official servers repair text that is not UTF-8 (join/inputs).
+        require(!rejects(header().varint(1).varint(1).u8(0xff).raw(signature_and_update).take()), "a name that is not UTF-8");
         require(rejects(header().varint(0).varint(-1).raw(Bytes(tail)).take()), "negative message count");
     }
 }

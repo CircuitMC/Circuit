@@ -361,6 +361,7 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
         biomes.official = decoration.official;
         biomes.revised = revision >= GeneratorRevision::revised;
         biomes.vegetation = revision >= GeneratorRevision::vegetation;
+        biomes.placement = revision >= GeneratorRevision::placement;
         std::vector<gameplay::TreeLayer> trees;
         for (const auto& placement : feature_order(decoration.trees)) {
             auto feature = read_tree_placement(packs, placement.id);
@@ -419,6 +420,7 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
                           bundle.world, width, height, materials, random);
         auto carvers = carving::compile(bundle, packs, decoration.carvers, seed, noise_shape, sea.level, sea.lava,
                                         biomes.field, aquifer, materials);
+        carvers.dry_cover = biomes.placement;
         const auto cave_air = carvers.cave_air;
         std::vector<OreDeposit> deposits;
         if (ores && decoration.official) decoration.extra[6] = std::move(decoration.ores);

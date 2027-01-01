@@ -537,7 +537,7 @@ void Sessions::predictions(const runtime::Engine& engine, net::Outbox& out, cons
                 const auto value = static_cast<std::int64_t>(sound_seed_++);
                 const auto sound = static_cast<SoundEvent>(e.a & 255);
                 if (sound > SoundEvent::fire_charge_use) {
-                    const auto [ids, packet] = block_sound(e, value);
+                    const auto [ids, packet] = block_sound(e, value, engine);
                     if (ids.empty()) continue;
                     reserve();
                     out.send(ids, out.share(packet));

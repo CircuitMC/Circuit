@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "../../src/server/sound_seed.hpp"
 #include "avatar_fixture.hpp"
 #include "../../src/view/hatching.hpp"
 #include "../../src/view/throwable.hpp"
@@ -85,7 +86,7 @@ CIRCUIT_TEST("player snowball receipts preserve both observers, both hands and t
         const auto move = protocol::Writer().varint(h.packet("move_entity_pos")).varint(number)
             .i16(0).i16(0).i16(0).boolean(false).take();
         const Bytes delimiter{std::byte{0}};
-        std::vector<Bytes> expected{h.wire.snowball_sound(4, 0, 4, pitch, 0), delimiter, spawn, mark};
+        std::vector<Bytes> expected{h.wire.snowball_sound(4, 0, 4, pitch, server::scatter(1)), delimiter, spawn, mark};
         if (legacy) expected.push_back(h.wire.entity_motion(number, initial.velocity));
         expected.push_back(delimiter);
         const auto receipt = expected.size();
@@ -342,7 +343,7 @@ CIRCUIT_TEST("player egg and snowball uses debit the right hand in the order of 
             const bool egg = e.kind == TraceKind::egg_throw_sound;
             require(n < 3 && egg == (n != 1), "two eggs and one snowball alternate");
             const auto pitch = std::bit_cast<float>(static_cast<std::uint32_t>(e.c));
-            shared.push_back(egg ? h.wire.egg_sound(4, 0, 4, pitch, n) : h.wire.snowball_sound(4, 0, 4, pitch, n));
+            shared.push_back(egg ? h.wire.egg_sound(4, 0, 4, pitch, server::scatter(n + 1)) : h.wire.snowball_sound(4, 0, 4, pitch, server::scatter(n + 1)));
             shared.push_back(delimiter);
             const auto id = protocol::open_packet(viewer.at(shared.size()))->fields.varint().value();
             const auto ball = h.engine->appearance(level, {e.a}).value();
@@ -662,7 +663,7 @@ CIRCUIT_TEST("player experience bottles project the launch and preserve a single
                                              shot.pitch, shot.yaw, 0, h.owner, bottle.velocity);
         const auto data = h.wire.item_metadata(id, {kind, 1, 0, patch});
         const Bytes delimiter{std::byte{0}};
-        std::vector<Bytes> expected{h.wire.bottle_sound(4, 0, 4, pitch, 0), delimiter, add, data};
+        std::vector<Bytes> expected{h.wire.bottle_sound(4, 0, 4, pitch, server::scatter(1)), delimiter, add, data};
         if (legacy) expected.push_back(h.wire.entity_motion(id, bottle.velocity));
         expected.push_back(delimiter);
         const auto receipt = expected.size();

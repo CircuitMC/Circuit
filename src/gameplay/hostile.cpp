@@ -47,6 +47,15 @@
 #include <stdexcept>
 
 namespace circuit::gameplay::detail {
+void begin_anger(Entity& actor, contracts::PlayerKey target) {
+    auto random = own_random(actor);
+    auto& mood = actor.piglin();
+    mood = {.angry_at = target, .anger_time = 400 + static_cast<std::int32_t>(random.next_int(401)),
+            .sound_delay = static_cast<std::uint8_t>(1 + random.next_int(20)),
+            .alert_delay = static_cast<std::uint8_t>(80 + random.next_int(41))};
+    keep_random(actor, random);
+}
+
 namespace {
 using contracts::Vec3;
 
@@ -109,16 +118,7 @@ bool keep_hostile(RuleContext& ctx, Entity& actor, HostileActivity& activity,
 }
 
 // A direct grievance can alert other piglins. A recipient starts its
-// own clocks without immediately flooding the next group.
-void begin_anger(Entity& actor, contracts::PlayerKey target) {
-    auto random = own_random(actor);
-    auto& mood = actor.piglin();
-    mood = {.angry_at = target, .anger_time = 400 + static_cast<std::int32_t>(random.next_int(401)),
-            .sound_delay = static_cast<std::uint8_t>(1 + random.next_int(20)),
-            .alert_delay = static_cast<std::uint8_t>(80 + random.next_int(41))};
-    keep_random(actor, random);
-}
-
+// own clocks (begin_anger) without immediately flooding the next group.
 void alert_piglins(RuleContext& ctx, const Entity& source, double follow) {
     // The measured alert region extends one extra block toward each
     // positive axis. The vertical expansion is ten blocks either way.

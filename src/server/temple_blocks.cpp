@@ -19,6 +19,7 @@ namespace blocks = gameplay::blocks;
 constexpr Direction compass[]{Direction::south,Direction::west,Direction::north,Direction::east};
 
 struct Masonry {
+    static constexpr std::string_view part = "temple";
     Slot air, stone, moss, brick, sandstone, smooth, cut, carved, sand, relic, orange, blue, slab;
     Slot tnt, plate, lift, dot;
     std::array<Slot,4> chest{},launcher{},steps{},stair{},lever{},piston{},repeater{},hook{},strand{},vine{};

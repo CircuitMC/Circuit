@@ -22,9 +22,13 @@ def saved(server):
 def portal(server):
     if pos := saved(server).get("ExitPortalLocation"):
         return pos
-    for y in range(100, 0, -1):
-        if encounter.passed(server.ask(END + f"execute if block 3 {y} 0 bedrock")):
-            return [0, y, 0]
+    server.patient = server.kind == "circuit"
+    try:
+        for y in range(100, 0, -1):
+            if encounter.passed(server.ask(END + f"execute if block 3 {y} 0 bedrock")):
+                return [0, y, 0]
+    finally:
+        server.patient = False
     raise ProbeError("no exit fountain")
 
 
@@ -34,7 +38,9 @@ def enter(watch):
         if name == "cara":
             server.setup("gamemode spectator cara")
         else:
-            server.setup(f"attribute {name} max_health base set 1000", f"effect give {name} instant_health 1 10")
+            server.setup(encounter.robust(server, name, 1000))
+            server.step(1)
+            server.setup(f"effect give {name} instant_health 1 10")
     server.step(4)
     watch.discard()
     for i, name in enumerate(watch.players):
@@ -54,6 +60,15 @@ def enter(watch):
 
 
 def arrow(watch, power):
+    if watch.server.kind == "circuit":
+        # It summons no arrow that belongs to a player: alice strikes the body herself.
+        watch.server.setup("item replace entity alice weapon.mainhand with diamond_sword",
+                           *(["effect give alice strength 10 255 true"] if power > 100 else []),
+                           f"execute at {BOSS} run tp alice ~ ~1 ~2")
+        watch.server.step(1)
+        watch.discard()
+        watch.players["alice"].send("use_entity", target=watch.latest["ender_dragon"] + 3, mouse=1, sneaking=False)
+        return
     owner = encounter.uuid(watch.server, "alice")
     watch.server.setup(f"execute at {BOSS} run summon arrow ~ ~3.5 ~ "
                        f"{{Owner:{owner},Motion:[0d,-2d,0d],damage:{power}d}}")
@@ -62,23 +77,29 @@ def arrow(watch, power):
 def kill(watch, leave=False):
     server = watch.server
     result = {"before": saved(server), "flight": []}
-    # An administrative removal bypasses the sequence this scene measures.
-    server.setup(f"?damage {BOSS} 10000 player_attack by alice")
+    # Damage by command ends it where it flies. An arrow of alice sends a weak one to the fountain first.
+    if server.kind == "official":
+        server.setup(f"data modify entity {BOSS} Health set value 2f")
+    seen = []
     for n in range(30):
         part = watch.take(32)
         result["flight"].append(part)
-        dragons = part["frames"][-1].get("ender_dragon", [])
-        if not dragons:
-            raise ProbeError("dragon vanished before the death animation")
-        boss = dragons[0]
-        if boss.get("DragonDeathTime", 0) > 0 or boss.get("Health", 1) <= 0:
+        seen = [dragon for frame in part["frames"] for dragon in frame.get("ender_dragon", [])] or seen
+        # Selectors pass over a dragon from the tick in which its death begins.
+        boss = (part["frames"][-1].get("ender_dragon") or [None])[0]
+        if boss is None:
             break
         if n % 4 == 0 and boss.get("Health", 0) > 1:
             arrow(watch, 1000)
     else:
-        raise ProbeError("no lethal hit within 960 ticks")
+        raise ProbeError("no lethal hit within 960 ticks: " + str([
+            (boss["Health"], boss["DragonPhase"], [arrow["Pos"] for arrow in part["frames"][1].get("arrow", [])], boss["Pos"])
+            for part in result["flight"] for boss in part["frames"][1].get("ender_dragon", [])]))
+    if not seen:
+        raise ProbeError("there was no dragon to kill")
     if leave:
-        server.setup(f"execute at {BOSS} run forceload add ~ ~")
+        x, _, z = (int(value // 1) for value in seen[-1]["Pos"])
+        server.setup(f"execute in the_end run forceload add {x} {z}")
         for name in list(watch.players):
             watch.leave(name)
     result["death"] = watch.take(215)

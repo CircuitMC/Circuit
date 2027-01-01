@@ -3,12 +3,14 @@
 #include "../gameplay/boat.hpp"
 #include "../gameplay/mount.hpp"
 #include "../gameplay/player_spawn.hpp"
+#include "pick.hpp"
 #include "sessions.hpp"
 #include "../server/server_data.hpp"
 #include <circuit/contracts/game_mode.hpp>
 #include <circuit/gameplay/animal_contact.hpp>
 #include <circuit/gameplay/bow.hpp>
 #include <circuit/gameplay/bundle.hpp>
+#include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/food.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/rng.hpp>
@@ -208,6 +210,12 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
             if (!a.effects_before_attack) a.effects_before_attack = a.effect_commands.size();
             a.charge = 0;
         };
+        // No client offers these targets. The closing connection removes the player.
+        const auto refuse = [&] {
+            out.kick(p.id, "translate:multiplayer.disconnect.invalid_entity_attacked");
+            return true;
+        };
+        if (attack->entity == p.number) return refuse();
         for (const auto& [id, number] : client.others) {
             if (number != attack->entity) continue;
             const auto& target = players_.at(id);
@@ -232,6 +240,11 @@ bool Sessions::avatar_action(Player& p, const server::Intent& intent, net::Outbo
         const auto target = view_.resolve(p.id, attack->entity);
         if (!target || target->first != p.dimension) return true;
         const auto entity = cart_image(engine, *target);
+        if (entity && (entity->kind == gameplay::EntityKind::item || entity->kind == gameplay::EntityKind::experience_orb ||
+                       entity->kind == gameplay::EntityKind::arrow || entity->kind == gameplay::EntityKind::trident)) {
+            const Vec3 eye{p.position.x, p.position.y + (p.sneaking ? 1.27 : 1.62), p.position.z};
+            return beyond(eye, gameplay::entity_bounds(*entity)) < 36 ? refuse() : true;
+        }
         if (entity && entity->kind == gameplay::EntityKind::boat)
             submit(PlayerBoat{p.key(), target->second, PlayerBoat::Action::strike, 0, a.charge});
         else if (entity && entity->kind == gameplay::EntityKind::minecart)

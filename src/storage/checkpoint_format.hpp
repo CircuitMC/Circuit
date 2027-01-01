@@ -221,7 +221,11 @@ constexpr std::int32_t tnt_lighters_format = 314;
 constexpr std::int32_t creature_targets_format = 306;
 constexpr std::int32_t voices_format = 307;
 constexpr std::int32_t hive_residents_format = 321;
+constexpr std::int32_t rider_lists_format = 322;
+constexpr std::int32_t creature_attributes_format = 323;
 constexpr std::int32_t darkness_format = 316;
+// A world whose difficulty an operator locked.
+constexpr std::int32_t difficulty_lock_format = 326;
 constexpr std::int32_t open_doors_format = 328;
 constexpr std::int32_t cloud_format = 148;
 
@@ -429,21 +433,29 @@ struct CheckpointFormat {
     // When a creature may next make the sound of its kind.
     bool voices{};
     bool hive_residents{};
+    // The saved attributes of a living creature.
+    bool creature_attributes{};
     // The darkness of the last tick, where a command changed the time after it.
     bool darkness{};
+    bool difficulty_lock{};
+    // Who rides a body beyond the seats of its kind.
+    bool rider_lists{};
     // The doors that villagers and piglins mean to close.
     bool open_doors{};
     [[nodiscard]] bool extended() const {
-        return host_rules || editors || section_places || tnt_lighters || hive_residents || open_doors || voices || creature_targets || raider_pauses || darkness || sieges || portal_kinds || spawner_plans || command_tags || scheduled_functions || rotations || sparse_sequences || animals || summoned_items || pending_hoppers || feeding
+        return difficulty_lock || host_rules || editors || section_places || tnt_lighters || rider_lists || hive_residents || creature_attributes || open_doors || voices || creature_targets || raider_pauses || darkness || sieges || portal_kinds || spawner_plans || command_tags || scheduled_functions || rotations || sparse_sequences || animals || summoned_items || pending_hoppers || feeding
             || item_portals || cow_activity || item_no_gravity || item_return || tick_targets || scoreboard || bossbars || mobile_cows
             || boss_order || sheep_activity || chicken_activity || nether_items || animal_injuries || column_biomes || walking_injuries || avatar_travel || walking_flock || pigs || food_follow || player_spawn || sheared || grazing || player_sleep || landing || wild || spawners || adventure || default_mode || player_arrows || arrow_injuries || arrow_fire || arrow_ammo || fixed_wounds || animal_effects || item_owners || animal_fractions || wool_colors || snowballs || snow_contact || eggs || chicken_data || animal_levels || bottles || pearls || saved_pearls || endermites || command_storage || endermite_activity || farm_variants || splashes || splash_effects || inhabited_time || player_credit || creature_fire || restored_hurt || animal_attacker || animal_profile || animal_traits || animal_names || endermite_traits || creature_air || fluid_targets || creature_frost || creature_contact || zombies || crossbows || rockets || drowned || arrow_origins || tridents || player_motion || spawn_monsters || projectile_tags || ownerless_throws || mob_arrows || skeletons || vertical_motion || launch_data || lightning || piglins || fish || fish_activity || spawn_water_ambient || gliding || attached_rockets || creepers || clouds || fishing || undead_effects || undead_traits || mob_spawners || extra_equipment || section_order || spiders || item_throwers || jukeboxes || ground_roams || deferred_loot || silverfish || iron_golems || slimes || campfires || decorated_pots || knowledge || player_profile || statistics || named_loot || husks_and_wither_skeletons || signs || structures || sensors || endermen || end_crystals || shriekers || wardens || minecarts || catalysts || end_fight || dragons || gateways || transit || fireballs || blazes || ghasts || cart_devices || programs || conduits || trials || vaults || command_names || witches || cats || mob_splashes || villagers || infected || ominous_items || breezes || wind_charges || llama_spit || visual_bolt || undead_archive || leashes || excavations || command_carts || wide_outputs || small_loot || forced_modes || lingering_bottles || lingering_clouds || world_spawn || boat_hulls || boat_rides || merchants || root_boats || equipment || tagged_piglins || pig_rides || fangs || patrol_timer || invasions || hero_prices || guided || golem_throws || insomnia_timer || shoulder_birds || bee_hives || trader_timer || wall_objects || exhibitions || pale_hearts || seeker_eyes || cart_loot || cart_pitch || rail_seats || map_pins || walk_effects || locator || world_border;
     }
     [[nodiscard]] std::int32_t wire() const {
+        if (difficulty_lock) return difficulty_lock_format;
         if (host_rules) return host_rules_format;
         if (editors) return editors_format;
         if (section_places) return section_places_format;
         if (tnt_lighters) return tnt_lighters_format;
+        if (rider_lists) return rider_lists_format;
         if (hive_residents) return hive_residents_format;
+        if (creature_attributes) return creature_attributes_format;
         if (open_doors) return open_doors_format;
         if (voices) return voices_format;
         if (creature_targets) return creature_targets_format;
@@ -701,7 +713,7 @@ struct CheckpointFormat {
         if (pig_rides && !pigs) return false;
         if (equipment >> equipment_formats.size()) return false;
         // Empty carts can tilt with minecart improvements on all three bases.
-        if (host_rules || editors || section_places || tnt_lighters || hive_residents || open_doors || voices || creature_targets || raider_pauses || darkness || sieges || portal_kinds || spawner_plans || world_border || command_tags || scheduled_functions || locator || walk_effects || map_pins || rail_seats || cart_loot || seeker_eyes || pale_hearts || exhibitions || wall_objects || trader_timer || bee_hives || shoulder_birds || insomnia_timer || golem_throws || guided || hero_prices || invasions || patrol_timer || fangs || pig_rides || tagged_piglins || equipment || merchants || root_boats || boat_rides || boat_hulls || world_spawn || lingering_bottles || lingering_clouds || forced_modes || small_loot || wide_outputs || command_carts || excavations || leashes || undead_archive || visual_bolt || llama_spit || wind_charges || breezes || ominous_items || infected || villagers || mob_splashes || cats || witches || vaults || trials || conduits || programs || ghasts || blazes || fireballs || transit || gateways || dragons || end_fight || catalysts || minecarts || wardens || shriekers || end_crystals || endermen || sensors || structures || signs || husks_and_wither_skeletons || statistics || slimes || campfires || player_profile || knowledge || decorated_pots || iron_golems || silverfish || deferred_loot || ground_roams) return base == player_format;
+        if (difficulty_lock || host_rules || editors || section_places || tnt_lighters || rider_lists || hive_residents || creature_attributes || open_doors || voices || creature_targets || raider_pauses || darkness || sieges || portal_kinds || spawner_plans || world_border || command_tags || scheduled_functions || locator || walk_effects || map_pins || rail_seats || cart_loot || seeker_eyes || pale_hearts || exhibitions || wall_objects || trader_timer || bee_hives || shoulder_birds || insomnia_timer || golem_throws || guided || hero_prices || invasions || patrol_timer || fangs || pig_rides || tagged_piglins || equipment || merchants || root_boats || boat_rides || boat_hulls || world_spawn || lingering_bottles || lingering_clouds || forced_modes || small_loot || wide_outputs || command_carts || excavations || leashes || undead_archive || visual_bolt || llama_spit || wind_charges || breezes || ominous_items || infected || villagers || mob_splashes || cats || witches || vaults || trials || conduits || programs || ghasts || blazes || fireballs || transit || gateways || dragons || end_fight || catalysts || minecarts || wardens || shriekers || end_crystals || endermen || sensors || structures || signs || husks_and_wither_skeletons || statistics || slimes || campfires || player_profile || knowledge || decorated_pots || iron_golems || silverfish || deferred_loot || ground_roams) return base == player_format;
         if (jukeboxes || item_throwers || spiders || section_order || extra_equipment || mob_spawners || undead_traits || undead_effects || fishing || clouds || creepers || spawn_water_ambient || fish || piglins || lightning || mob_arrows || skeletons || ownerless_throws || projectile_tags || spawn_monsters || player_motion || tridents || arrow_origins || drowned || rockets || crossbows || zombies || creature_contact || creature_frost || fluid_targets || creature_air || endermite_traits || animal_names || animal_traits || animal_profile || animal_attacker || restored_hurt || creature_fire || player_credit || inhabited_time || splashes || command_storage || endermites || saved_pearls || pearls || bottles || eggs || snowballs || item_owners || arrow_fire || arrow_injuries || player_arrows || default_mode || adventure || spawners || avatar_travel || column_biomes || animals || summoned_items || pending_hoppers || item_portals || item_no_gravity || tick_targets || scoreboard || bossbars || boss_order)
             return base == player_format;
         return base >= (extended() ? legacy_format : 1) && base <= player_format;

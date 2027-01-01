@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "rider_stack.hpp"
 #include "boat.hpp"
 #include "internal.hpp"
 #include "block_path.hpp"
@@ -454,8 +455,8 @@ void push_minecart(RuleContext& ctx, EntityId pushed, EntityId pusher) {
 // After its move a minecart turns its yaw toward where it came from (half a
 // turn more when flipped) and flips when the yaw would swing by 170 degrees
 // or more. Then it pushes the minecarts its box, 0.2 wider sideways, meets;
-// moving faster than 0.1 it would pick up the boats there, which is not
-// modeled (riding).
+// moving faster than 0.1 it picks up a creature or a boat there
+// (boats::rail_seat).
 bool after_move(RuleContext& ctx, EntityId id, Vec3 start, float yaw_before) {
     auto* e = ctx.entity(id);
     if (!cart::improved(ctx)) {
@@ -474,7 +475,7 @@ bool after_move(RuleContext& ctx, EntityId id, Vec3 start, float yaw_before) {
     const auto reach = entity_box(*e).inflate(0.2, 0.0, 0.2);
     const bool open = ctx.bundle().rules->id == contracts::portal_rules && e->minecart().load.type() == CartType::passenger &&
                       e->velocity.x * e->velocity.x + e->velocity.z * e->velocity.z > 0.01;
-    bool taken = open && e->minecart().ride.read().seats[0].occupied();
+    bool taken = open && (e->minecart().ride.read().seats[0].occupied() || !e->aboard.read().seats.empty());
     for (const auto other : all_in_section_order(ctx, entities_intersecting(ctx, reach))) {
         if (other == id) continue;
         const auto* o = ctx.peek_entity(other);
@@ -484,7 +485,7 @@ bool after_move(RuleContext& ctx, EntityId id, Vec3 start, float yaw_before) {
         }
         // An open one faster than 0.1 also pushes the creatures it does not
         // take along (cart_passengers, full_carts_meet).
-        else if (open && boats::pushable(*o) && !ctx.vehicle_of(other).value) {
+        else if (open && (boats::pushable(*o) || o->kind == EntityKind::boat) && !ctx.vehicle_of(other).value && !stacks::beneath(ctx, other, id)) {
             if (taken || !boats::rides_rails(*o)) push_other(ctx, id, other);
             else taken = true;
         }

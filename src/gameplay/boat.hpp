@@ -3,6 +3,7 @@
 #include "internal.hpp"
 #include <circuit/gameplay/avatars.hpp>
 #include <circuit/gameplay/items.hpp>
+#include <circuit/gameplay/physics.hpp>
 
 namespace circuit::gameplay::detail::boats {
 using Plan = contracts::Result<std::function<void()>>;
@@ -29,6 +30,8 @@ inline constexpr std::array<std::uint16_t, 20> hull_items{
 [[nodiscard]] std::optional<contracts::Vec3> aim(RuleContext&, contracts::Vec3 eye, float yaw,
                                                  float pitch, double reach);
 [[nodiscard]] bool valid_parked(const PlayerInventory&);
+// Numbers the bodies of a stack from 1 on, in their order.
+void number_stack(std::vector<Entity>&);
 
 // Seats a rider without the reach and pose checks of a click. The hull
 // still needs a free seat of a kind it can carry.
@@ -36,6 +39,8 @@ inline constexpr std::array<std::uint16_t, 20> hull_items{
 // Whether a hull with `taken` riders has a seat that this creature can take.
 [[nodiscard]] bool seats_another(const Entity& hull, const Entity& rider, std::size_t taken);
 [[nodiscard]] Plan seat_creature(RuleContext&, EntityId hull, EntityId creature);
+// Where something of this shape gets off, its feet at the origin.
+[[nodiscard]] contracts::Vec3 exit_place(RuleContext&, const Entity& hull, const physics::Aabb& shape, float yaw);
 void leave_seat(RuleContext&, EntityId creature);
 void removed(RuleContext&, EntityId);
 void detach(RuleContext&, contracts::PlayerKey, bool dismount = false);

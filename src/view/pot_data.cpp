@@ -83,7 +83,7 @@ std::optional<protocol::nbt::Tag> pot_data(const gameplay::BlockEntity& box, con
         if (box.loot) {
             if (!box.valid_loot()) return {};
             tag.set("LootTable", Tag::string(std::string(box.loot.id())));
-            tag.set("LootTableSeed", Tag::long_(box.loot.seed));
+            if (box.loot.seed) tag.set("LootTableSeed", Tag::long_(box.loot.seed));
         }
     }
     return tag;

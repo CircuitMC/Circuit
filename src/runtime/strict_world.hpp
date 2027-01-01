@@ -173,6 +173,12 @@ public:
     [[nodiscard]] bool entity_occupied(entity::Uuid uuid) const { return identities && identities->entity_occupied(uuid); }
     void advance(const std::vector<contracts::Command>& commands, const ChangeFeed& changes);
     [[nodiscard]] StrictLevel& level(DimensionId id) const { return *levels.at(static_cast<std::size_t>(id)); }
+    [[nodiscard]] gameplay::RandomSequence sequence_of(const std::string& id, const gameplay::SequenceIdHash& hash) const {
+        // Every dimension draws from the one set of the server (structloot/levels).
+        const auto& streams = level(DimensionId::overworld).sequences;
+        if (const auto it = streams.find(id); it != streams.end()) return it->second;
+        return gameplay::RandomSequence::create(sequence_seed, hash, header.sequence_settings);
+    }
     [[nodiscard]] StartLight& light_source(DimensionId id) const;
     [[nodiscard]] std::pair<std::uint8_t, std::uint8_t> sample(DimensionId id, BlockPos pos) const;
 
@@ -516,9 +522,7 @@ private:
     std::uint32_t record(contracts::TraceKind kind, BlockPos pos, std::uint64_t a, std::uint64_t b, std::uint64_t c) override;
     std::optional<gameplay::RandomSequence>
     preview_random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) const override {
-        const auto& streams = active().sequences;
-        if (const auto it = streams.find(id); it != streams.end()) return it->second;
-        return gameplay::RandomSequence::create(sequence_seed, hash, header.sequence_settings);
+        return sequence_of(id, hash);
     }
     gameplay::RandomSequence& random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) override;
     Sequences sequences() noexcept override {
@@ -526,6 +530,9 @@ private:
     }
     gameplay::FunctionSchedule* function_schedule() noexcept override {
         return bundle().rules->id == contracts::portal_rules ? &header.schedule : nullptr;
+    }
+    bool* difficulty_lock() noexcept override {
+        return bundle().rules->id == contracts::portal_rules ? &header.difficulty_locked : nullptr;
     }
     std::vector<contracts::RunCommand> running{};
     std::vector<contracts::RunCommand>* running_commands() noexcept override { return block_interpreter ? &running : nullptr; }

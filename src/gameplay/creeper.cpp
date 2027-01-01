@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "natural_gear.hpp"
 #include "pale_heart.hpp"
 #include "creaking.hpp"
 #include "woodland.hpp"
@@ -120,6 +121,7 @@ void prepare_hostile_mob(RuleContext& ctx, Entity& actor) {
                    actor.kind == EntityKind::cat && ctx.black_cat_site(contracts::block_of(actor.position)),
                    actor.kind == EntityKind::cat ? ctx.sky().day_time : 0);
     if (equipped_kind(actor.kind)) equipped::prepare(ctx, actor);
+    bless_spider(ctx, actor);
     if (actor.kind == EntityKind::villager) {
         actor.edit_resident().can_pick_up = true;
         prepare_resident(ctx, actor, true, false);
@@ -142,7 +144,7 @@ void tick_effects(RuleContext& ctx, EntityId id) {
             const bool undead = body.undead_effects();
             const auto effect = undead && (it->id == 5 || it->id == 6) ? 11 - it->id : it->id;
             if (effect == 5 || (effect == 9 && !undead)) {
-                const auto maximum = ground_body(body).health;
+                const auto maximum = body.maximum_health();
                 hp = std::min(maximum, hp + (effect == 5 ? 4U * scale : 1U));
             } else if (effect == 6 || effect == 19 || (effect == 18 && !undead && hp > 1.f && !body.spider_family())) {
                 const auto source = effect == 6 ? contracts::animal_arrow_event::instant_damage :
@@ -327,13 +329,13 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
     }
     if (equine(kind)) {
         auto& m = initial.mob();
-        m.health = std::min(m.health, ground_body(initial).health);
+        m.health = std::min(m.health, initial.maximum_health());
     }
     if (initial.slime_family()) {
         // In 769 the first observer can see Health 20 on a small
         // explicit summon. The first living update applies its cap.
         auto& m = initial.mob();
-        m.health = std::min(m.health, m.slime.maximum());
+        m.health = std::min(m.health, initial.maximum_health());
     }
     animal::check_breathing(ctx, initial);
     if (kind == EntityKind::armor_stand && stand::retire(ctx, id)) return;
@@ -399,8 +401,13 @@ void run_hostile_mob(RuleContext& ctx, EntityId id, Entity& initial) {
         return;
     }
     if (equipped_kind(kind) && equipped::convert(ctx, body)) return;
-    const auto species = ground_body(body);
-    const auto follow = std::clamp(species.follow * (1. + c.follow_bonus.value_or(0.)), 0., 2048.);
+    auto species = ground_body(body);
+    const auto follow = std::clamp(body.attribute(contracts::AttributeKey::follow_range, species.follow,
+        {{c.follow_bonus.value_or(0.), contracts::AttributeOperation::add_multiplied_base}}), 0., 2048.);
+    if (!body.saved_attributes().empty()) {
+        species.speed = static_cast<float>(body.attribute(contracts::AttributeKey::movement_speed, species.speed));
+        species.attack = static_cast<float>(body.attribute(contracts::AttributeKey::attack_damage, species.attack));
+    }
     HostileProfile profile{species.width, species.height, species.speed, species.eyes, follow, species.attack,
                                  c.no_ai, c.no_gravity, c.persistent || kind == EntityKind::iron_golem || kind == EntityKind::villager ||
                              (kind == EntityKind::enderman && !body.mob().enderman.carried.is_air()) ||

@@ -59,7 +59,7 @@ ItemStack shulker_box_item(RuleContext& ctx, BlockPos pos, BlockState s, std::ve
     LootCharts charts;
     RewardContext env;
     if (be->loot) charts.bind(env, ctx, pos);
-    const auto loot = be->loot ? bonus_contents(data, be->loot, be->slots.size(), &env) : std::vector<ItemStack>{};
+    const auto loot = be->loot ? charts.open(ctx, be->loot, be->slots.size(), env) : std::vector<ItemStack>{};
     const auto& contents = be->loot ? loot : be->slots;
     if (const auto patch = data->with_container(be->components, contents)) box.components = *patch;
     else {
@@ -105,7 +105,20 @@ std::optional<ContainerContents> prepare_container(RuleContext& ctx, const ItemS
         if (data->placed_container) rest = data->placed_container(*rest);
         if (!rest || has_block_payload(*rest)) return std::nullopt;
     }
-    return ContainerContents{std::move(*slots), std::move(rest).value_or(contracts::ComponentPatch{})};
+    ContainerContents out{std::move(*slots), std::move(rest).value_or(contracts::ComponentPatch{})};
+    if (legacy || out.components.empty() || !data->container_loot_of) return out;
+    // A sealed item seals the placed container again (structloot/boxes).
+    if (auto sealed = data->container_loot_of(out.components)) {
+        BlockEntity box{state.type(), 0, std::vector<ItemStack>(capacity), 0};
+        box.loot = {DeferredLoot::Table::named, sealed->seed, sealed->table};
+        if (state.is(BlockType::chest) && state.variant() == 0 && sealed->table == DeferredLoot::bonus_name)
+            box.loot = {DeferredLoot::Table::spawn_bonus_chest, box.loot.seed, {}};
+        if (!box.valid_loot() || !can_open_loot(data, box.loot)) return out;
+        out.slots.assign(capacity, {});
+        out.components = std::move(sealed->rest);
+        out.loot = std::move(box.loot);
+    }
+    return out;
 }
 
 // The placed state already carries the item's block_state (clicking_keepsakes).
@@ -133,6 +146,7 @@ void fill_container(RuleContext& ctx, BlockPos pos, const ContainerContents& con
     auto* be = ctx.block_entity(pos);
     if (!be) return;
     std::ranges::copy(contents.slots, be->slots.begin());
+    be->loot = contents.loot;
     if (ctx.bundle().rules->id == contracts::portal_rules) keep_components(be, contents.components);
     else be->components = contents.components;
     if (be->campfire) {

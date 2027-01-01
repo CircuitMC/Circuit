@@ -25,14 +25,14 @@ bool Sessions::chat(Player& sender, const server::Intent& intent, net::Outbox& o
         return true;
     }
     if (config_.verified_only) return authenticated_chat(sender, intent, out);
-    // Commands retain the existing permission and dispatch path.
-    if (!message) return false;
     const auto id = sender.id;
-    if (command_feedback::illegal_chat_text(message->text)) {
+    if (command_feedback::illegal_chat_text(message ? message->text : std::get<server::intent::Command>(intent).text)) {
         out.kick(id, "translate:multiplayer.disconnect.illegal_characters");
         leave(id, out);
         return true;
     }
+    // Commands retain the existing permission and dispatch path.
+    if (!message) return false;
     // Offline sessions have no signing key or signed message history.
     if (message->has_signature || !message->valid_empty_ack) {
         out.kick(id, "translate:multiplayer.disconnect.chat_validation_failed");

@@ -134,6 +134,9 @@ public:
     }
     std::optional<PlayerInventory> player(PlayerKey key) const override { return engine_->player(key); }
     std::vector<std::string> sequence_names() const override { return engine_->sequence_names(); }
+    std::optional<RandomSequence> random_sequence(const std::string& id, const SequenceIdHash& hash) const override {
+        return engine_->random_sequence(id, hash);
+    }
     std::vector<std::string> scheduled_functions() const override { return engine_->scheduled_functions(); }
     std::span<const Criterion> criteria() const override { return engine_->criteria(); }
     std::span<const CartStep> cart_path(DimensionId level, EntityId id) const override { return engine_->cart_path(level, id); }

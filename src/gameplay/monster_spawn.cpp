@@ -322,6 +322,22 @@ bool try_pack(RuleContext& ctx, BlockPos source, BlockPos spawn, std::span<const
 
 } // namespace
 
+bool reinforcement_site(RuleContext& ctx, EntityKind kind, BlockPos p) {
+    if (!contracts::within_border(p) || p.y <= ctx.world().min_y || !ctx.world().contains_y(p.y + 1) ||
+        !ctx.chunk_generation(contracts::chunk_of(p)) ||
+        !monster_floor(ctx.block(p.relative(Direction::down)), ctx.bundle().schema.content_release)) return false;
+    if (kind == EntityKind::husk && ctx.sky_light(p) < 15) return false;
+    if (kind != EntityKind::zombified_piglin && !light_permits(ctx, p, ctx.sky().darken)) return false;
+    const Vec3 feet{static_cast<double>(p.x), static_cast<double>(p.y), static_cast<double>(p.z)};
+    if (ctx.nearest_player(feet, 7.)) return false;
+    const auto* shape = entity_descriptor(kind);
+    const auto box = physics::box_at(feet, shape->width, shape->height);
+    return spawn_space(ctx, box, false) &&
+        !ctx.count_in_cells({p.x - 2, p.y - 3, p.z - 2}, {p.x + 2, p.y + 2, p.z + 2}, 1, [&](const Entity& e) {
+            return blocks_monster_spawn(e) && detail::entity_box(e).intersects(box);
+        });
+}
+
 void decide_siege(RuleContext& ctx, SiegeState& s, std::uint64_t seed) {
     if (ctx.bundle().rules->id != contracts::portal_rules || !ctx.now() || !ctx.game_rule("doMobSpawning")) return;
     const auto sky = ctx.sky();

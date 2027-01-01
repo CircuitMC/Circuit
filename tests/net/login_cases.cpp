@@ -672,10 +672,15 @@ CIRCUIT_TEST("experimental login shares only the ordered pair and keeps standard
                         co_await configured(client, version, *data, true, definitions);
                         co_await client.socket.write_all(request);
                     }
-                    const auto error = co_await client.next();
-                    protocol::Reader reader(error);
-                    require(reader.u8() == 2 && protocol::nbt::read_network(reader) && !reader.remaining(),
-                            "truncated or repeated experimental selection disconnected");
+                    // A repeated selection is not answered with a text: after
+                    // the offer to finish the client would not read it
+                    // (join/early, "selected, selection").
+                    if (!repeat) {
+                        const auto error = co_await client.next();
+                        protocol::Reader reader(error);
+                        require(reader.u8() == 2 && protocol::nbt::read_network(reader) && !reader.remaining(),
+                                "truncated experimental selection disconnected");
+                    }
                     co_await client.closed();
                 }
                 require(host.joins.empty(), "malformed configuration cannot enter play");
@@ -752,7 +757,15 @@ CIRCUIT_TEST("invalid or incomplete configuration never admits a player") {
                 co_await client.socket.close_gracefully();
             } else {
                 Bytes invalid;
-                if (stage == 2) invalid = client.frame(Writer().varint(3)); // finish before selection
+                if (stage == 2) {
+                    // A finish before the selection is ignored ("offered, finish").
+                    const auto early = client.frame(Writer().varint(3));
+                    co_await client.socket.write_all(early);
+                    co_await client.socket.write_all(packs);
+                    co_await client.registries(772, false);
+                    co_await client.socket.close_gracefully();
+                    continue;
+                }
                 if (stage == 3) invalid = protocol::encode_frame(settings(2), 0);
                 if (stage == 4) invalid = client.frame(Writer().varint(7).varint(65));
                 if (stage == 5) invalid = client.frame(Writer().varint(7).varint(1).string("minecraft"));
@@ -773,9 +786,13 @@ CIRCUIT_TEST("invalid or incomplete configuration never admits a player") {
                     invalid = stage == 9 ? exact : packs;
                 }
                 co_await client.socket.write_all(invalid);
-                const auto error = co_await client.next();
-                protocol::Reader reader(error);
-                require(reader.u8() == 2 && protocol::nbt::read_network(reader).has_value() && !reader.remaining(), "configuration disconnect");
+                // Once the server has offered to finish, it leaves without a
+                // text ("selected, selection").
+                if (stage < 7 || stage == 8) {
+                    const auto error = co_await client.next();
+                    protocol::Reader reader(error);
+                    require(reader.u8() == 2 && protocol::nbt::read_network(reader).has_value() && !reader.remaining(), "configuration disconnect");
+                }
                 co_await client.closed();
             }
         }
@@ -901,15 +918,16 @@ CIRCUIT_TEST("configuration keeps the last valid server listing choice and defau
         const auto release = version == 769 ? "java-1.21.4" : "java-1.21.8";
         probe({.version = release, .offline_login = true, .compression_threshold = -1},
               [=](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
-            const auto choice = [](bool allow) {
-                return bytes({15, 0, 5, 'e', 'n', '_', 'U', 'S', 2, 0, 1, 127, 1, 0, static_cast<unsigned>(allow), 0});
+            const auto choice = [](unsigned allow) {
+                return bytes({15, 0, 5, 'e', 'n', '_', 'U', 'S', 2, 0, 1, 127, 1, 0, allow, 0});
             };
-            const std::array<std::optional<bool>, 4> choices{true, false, true, std::nullopt};
+            // Any byte above 0 is a yes, as in the recorded inputs.
+            const std::array<std::optional<unsigned>, 4> choices{1, 0, 3, std::nullopt};
             for (const auto expected : choices) {
                 Client client{co_await pace::tcp::connect(endpoint), -1};
                 co_await client.login(version);
                 Writer batch;
-                if (expected) batch.raw(choice(!*expected));
+                if (expected) batch.raw(choice(*expected ? 0 : 1));
                 const auto selection = client.frame(Writer().varint(7).varint(0));
                 co_await client.socket.write_all(batch.raw(selection).bytes());
                 co_await client.registries(version, false);
@@ -918,21 +936,21 @@ CIRCUIT_TEST("configuration keeps the last valid server listing choice and defau
                 const auto ack = client.frame(Writer().varint(3));
                 co_await client.socket.write_all(finish.raw(ack).bytes());
                 co_await client.closed();
-                require(!host.joins.empty() && host.joins.back().allow_server_listings == expected.value_or(false),
+                require(!host.joins.empty() && host.joins.back().allow_server_listings == (expected.value_or(0) != 0),
                         "latest completed settings apply to this connection only");
             }
             require(host.joins.size() == 4, "all four valid configurations admitted");
-            for (auto field : {14, 15, 16}) {
+            for (auto field : {15, 16}) {
                 Client client{co_await pace::tcp::connect(endpoint), -1};
                 co_await client.login(version);
-                auto invalid = choice(true);
+                auto invalid = choice(1);
                 if (field == 16) {
                     invalid.front() = std::byte{16};
                     invalid.push_back(std::byte{0});
                 } else invalid[field] = std::byte{3};
                 co_await client.socket.write_all(invalid);
                 const auto reply = co_await client.next();
-                require(!reply.empty() && reply.front() == std::byte{2}, "bad consent, particles or trailing bytes rejected");
+                require(!reply.empty() && reply.front() == std::byte{2}, "bad particles or trailing bytes rejected");
                 co_await client.closed();
             }
             require(host.joins.size() == 4, "invalid settings publish no new join");
@@ -991,8 +1009,7 @@ CIRCUIT_TEST("offline login requires an exact login acknowledgement before confi
             require(!success.empty() && success.front() == std::byte{2}, "login succeeded");
             if (send_invalid) {
                 co_await client.socket.write_all(invalid_ack);
-                const auto failure = co_await client.next();
-                require(!failure.empty() && failure.front() == std::byte{0}, "Login Disconnect for a malformed acknowledgement");
+                // No text follows ("accepted, acknowledged with more").
                 co_await client.closed();
             } else {
                 co_await client.socket.close_gracefully();
@@ -1002,13 +1019,15 @@ CIRCUIT_TEST("offline login requires an exact login acknowledgement before confi
     });
 }
 
-CIRCUIT_TEST("the original deadline still applies while the client holds the configuration acknowledgement") {
+CIRCUIT_TEST("a client that holds the configuration acknowledgement is asked once and leaves without an answer") {
     probe({.timeout = 500ms, .offline_login = true}, [](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
         Client client{co_await pace::tcp::connect(endpoint), 256};
         co_await client.login(772);
         const auto packs = client.frame(Writer().varint(7).varint(0));
         co_await client.socket.write_all(packs);
         co_await client.registries(772, false);
+        const auto question = co_await client.next();
+        require(question.size() == 9 && question.front() == std::byte{4}, "a question after half the time");
         co_await client.closed();
         require(host.joins.empty(), "timed out before handoff");
     });
@@ -1018,7 +1037,7 @@ CIRCUIT_TEST("a finish already read with the pack selection cannot acknowledge t
     // Pre-feed this transcript to avoid assumptions about TCP read boundaries.
     pace::run(pace::with_deadline(pace::deadline::after(5s), [](pace::io_context& io) -> pace::task<void> {
         const auto* bundle = contracts::BundleRegistry::find("java-1.21.8").value();
-        net::Login login(*bundle, {.offline_login = true, .compression_threshold = -1});
+        net::Login login(*bundle, {.timeout = 500ms, .offline_login = true, .compression_threshold = -1});
         auto listener = pace::tcp::listen(io, {"127.0.0.1", 0});
         auto client = co_await pace::tcp::connect(listener.local_endpoint());
         auto socket = co_await listener.accept();
@@ -1030,7 +1049,9 @@ CIRCUIT_TEST("a finish already read with the pack selection cannot acknowledge t
             .raw(protocol::encode_frame(Writer().varint(3).bytes())).take();
         require(handshake.feed(transcript).has_value() && handshake.next().value().has_value(), "consumed only the handshake");
         net::PacketStream stream(std::move(socket));
-        const auto request = co_await login.run(stream, handshake, 772, false);
+        auto request = co_await login.run(stream, handshake, 772, false);
+        require(request.has_value(), "the login itself is complete");
+        request = co_await login.configure(stream, std::move(*request));
         require(!request, "the client never received our finish");
     }));
 }
@@ -1292,8 +1313,40 @@ CIRCUIT_TEST("resource pack intermediate states and silent clients remain subjec
                 const auto pending = disposition(client, config.resource_pack->id, state);
                 co_await client.socket.write_all(pending);
             }
+            const auto asked = co_await client.next();
+            require(asked.size() == 9 && asked.front() == std::byte{4}, "a silent client is asked once");
             co_await client.closed();
             require(host.joins.empty(), "neither finish nor play before timeout");
+        });
+    }
+}
+
+CIRCUIT_TEST("a player who answers keeps the configuration open for as long as the pack question takes") {
+    for (bool wrong : {false, true}) {
+        net::ListenerConfig config{.timeout = 400ms, .offline_login = true, .resource_pack = local_resource(true)};
+        probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+            Client client{co_await pace::tcp::connect(endpoint), 256};
+            co_await receive_resource(client, 772, false, required_offer);
+            for (int i = 0; i < 4; ++i) {
+                auto question = co_await client.next();
+                require(question.size() == 9 && question.front() == std::byte{4}, "the next question");
+                if (wrong && i == 2) question.back() ^= std::byte{1};
+                const auto answer = protocol::encode_frame(question, 256);
+                co_await client.socket.write_all(answer);
+                if (!wrong || i != 2) continue;
+                const auto disconnect = co_await client.next();
+                protocol::Reader reader(disconnect);
+                require(reader.u8() == 2 && protocol::nbt::read_network(reader)->find("translate")->text() == "disconnect.timeout", "another answer");
+                co_await client.closed();
+                co_return;
+            }
+            const auto loaded = disposition(client, config.resource_pack->id, 0);
+            co_await client.socket.write_all(loaded);
+            require(co_await client.next() == bytes({3}), "the configuration finishes after more than its silent time");
+            const auto ack = client.frame(Writer().varint(3));
+            co_await client.socket.write_all(ack);
+            co_await client.closed();
+            require(host.joins.size() == 1, "joined");
         });
     }
 }
@@ -1301,21 +1354,37 @@ CIRCUIT_TEST("resource pack intermediate states and silent clients remain subjec
 CIRCUIT_TEST("resource pack rejects malformed status, repeated selection and premature configuration finish") {
     net::ListenerConfig config{.offline_login = true, .resource_pack = local_resource(true)};
     const auto uuid = config.resource_pack->id;
-    const std::vector<Bytes> bad{
-        bytes({6}), Writer().u8(6).uuid(uuid).take(), Writer().u8(6).uuid(uuid).varint(-1).take(),
-        Writer().u8(6).uuid(uuid).u8(8).take(), Writer().u8(6).uuid(uuid).u8(0).u8(1).take(),
-        bytes({7, 0}), bytes({3}),
+    // Recorded with join/early. Without an open offer a second selection only
+    // ends the connection, and an early acknowledgement changes nothing.
+    const std::string broken = "io.netty.handler.codec.DecoderException: ";
+    const auto pack = broken + "Failed to decode packet 'serverbound/minecraft:resource_pack'";
+    const std::vector<std::pair<Bytes, std::string>> bad{
+        {bytes({6}), pack}, {Writer().u8(6).uuid(uuid).take(), pack}, {Writer().u8(6).uuid(uuid).varint(-1).take(), pack},
+        {Writer().u8(6).uuid(uuid).u8(8).take(), pack},
+        {Writer().u8(6).uuid(uuid).u8(0).u8(1).take(),
+         broken + "java.io.IOException: Packet configuration/serverbound/minecraft:resource_pack was larger than I expected, "
+                  "found 1 bytes extra whilst reading packet serverbound/minecraft:resource_pack"},
+        {bytes({99}), broken + "Received unknown packet id 99"},
+        {Writer().u8(4).i64(7).take(), ""}, {bytes({7, 0}), "closed"},
     };
     probe(config, [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
-        for (const auto& packet : bad) {
+        for (const auto& [packet, reason] : bad) {
             Client client{co_await pace::tcp::connect(endpoint), 256};
             co_await receive_resource(client, 772, false, required_offer);
             const auto request = protocol::encode_frame(packet, 256);
             co_await client.socket.write_all(request);
-            const auto disconnect = co_await client.next();
-            protocol::Reader reader(disconnect);
-            require(reader.u8() == 2 && protocol::nbt::read_network(reader) == protocol::nbt::text("Invalid configuration") &&
-                    !reader.remaining(), "ordinary malformed configuration response");
+            if (reason != "closed") {
+                const auto disconnect = co_await client.next();
+                protocol::Reader reader(disconnect);
+                require(reader.u8() == 2, "a disconnect of the configuration");
+                const auto shown = protocol::nbt::read_network(reader);
+                const auto* key = shown ? shown->find("translate") : nullptr;
+                const auto* with = shown ? shown->find("with") : nullptr;
+                require(key && !reader.remaining(), "a translated reason");
+                if (reason.empty()) require(key->text() == "disconnect.timeout" && !with, "an answer to no question");
+                else require(key->text() == "disconnect.genericReason" && with && with->items().size() == 1 &&
+                             with->items()[0].text() == "Internal Exception: " + reason, "recorded reason: " + reason);
+            }
             co_await client.closed();
         }
         require(host.joins.empty(), "invalid responses do not admit");
@@ -1370,10 +1439,14 @@ CIRCUIT_TEST("resource pack replies require an active offer only when the listen
             const auto early = disposition(client, local_resource(false).id, 0);
             co_await client.socket.write_all(early);
             if (enabled) {
-                const auto disconnect = co_await client.next();
-                require(!disconnect.empty() && disconnect.front() == std::byte{2}, "cannot claim an unsent pack");
-                co_await client.closed();
-                require(host.joins.empty(), "no handoff without selection");
+                // Ignored ("offered, pack status 0"), so the pack is still offered.
+                const auto selection = choose_core(client, 772, false);
+                co_await client.socket.write_all(selection);
+                co_await client.registries(772, false, false);
+                const auto offer = co_await client.next();
+                require(!offer.empty() && offer.front() == std::byte{9}, "an early reply cannot claim the pack");
+                co_await client.socket.close_gracefully();
+                require(host.joins.empty(), "no handoff without an answer to the pack");
             } else {
                 const auto selection = choose_core(client, 772, false);
                 co_await client.socket.write_all(selection);
@@ -1585,7 +1658,7 @@ CIRCUIT_TEST("interleaved encrypted connections send errors in their own protoco
         const auto success = co_await second.next();
         require(!success.empty() && success.front() == std::byte{2}, "second login success");
         co_await send_encrypted(second, second.frame(Writer().varint(3).u8(1)));
-        co_await disconnected(second, "Unexpected login packet");
+        co_await second.closed(); // official servers close without a text here
 
         co_await send_encrypted(first, protocol::encode_frame(settings(2), 1));
         const auto error = co_await first.next();
@@ -2173,7 +2246,7 @@ CIRCUIT_TEST("connection limit permits login and coordinated stop under half-ope
                 Client last{co_await pace::tcp::connect(endpoints[i]), -1};
                 Client excess{co_await pace::tcp::connect(endpoints[i]), -1};
                 co_await excess.closed();
-                const auto invalid = bytes({0});
+                const auto invalid = bytes({1, 1}); // an empty frame would be ignored
                 co_await last.socket.write_all(invalid);
                 co_await last.closed();
                 auto joined = co_await join_play(io, endpoints[i], inbox, -1, versions[i]);

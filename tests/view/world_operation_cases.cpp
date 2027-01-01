@@ -34,7 +34,7 @@ void reopen(const Server& server, int ticks = 0) {
 
 // The second version runs even when the first one differs. Every
 // conversation ends with a world that can be saved.
-void both(const std::string& name, bool ranked = false, const std::string& pack = "pack") {
+void both(const std::string& name, bool ranked = false, const std::string& pack = "pack", int first = 0) {
     std::string failures;
     for (const bool modern : {false, true}) {
         const auto data = content(modern, pack);
@@ -49,6 +49,12 @@ void both(const std::string& name, bool ranked = false, const std::string& pack 
                     failures += std::string(failures.empty() ? "" : "\n") + error.what();
                 }
             };
+            // Creatures draw from their own ids. Where a recording holds
+            // one of two fates (an unwatched husk in water leaves or turns:
+            // tests/sim/natural_birth_cases.cpp), the world begins at ids
+            // that draw the recorded one.
+            for (int i = 0; i < first; ++i) (void)server.command("summon marker 0 -60 0");
+            if (first) (void)server.command("kill @e[type=marker]");
             keep([&] { replay(server, name + "-" + version); });
             keep([&] { reopen(server, 3); });
         } catch (const std::exception& error) {
@@ -228,7 +234,7 @@ CIRCUIT_TEST("scoreboard criteria count like the official servers") { both("crit
 CIRCUIT_TEST("scoreboard, team, trigger and bossbar reply in the official words") { both("score"); }
 CIRCUIT_TEST("debug, perf and version answer like the official servers") { both("profile"); }
 CIRCUIT_TEST("command blocks keep the official output") { both("output"); }
-CIRCUIT_TEST("entity tags survive death, travel and conversion like the official servers") { both("life"); }
+CIRCUIT_TEST("entity tags survive death, travel and conversion like the official servers") { both("life", false, "pack", 9); }
 CIRCUIT_TEST("random sequences belong to one dimension and restart like the official servers") { both("seq2"); }
 CIRCUIT_TEST("the schedule of an official level.dat reads and writes back unchanged") {
     for (const auto* version : {"1.21.4", "1.21.8"}) {

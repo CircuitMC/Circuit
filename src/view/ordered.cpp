@@ -405,10 +405,19 @@ void Sessions::play_campfire(const TraceRecord& e, net::Outbox& out) {
     if (!audience.empty()) out.send(audience, out.share(bytes));
 }
 
-std::pair<std::vector<net::ConnId>, net::Bytes> Sessions::block_sound(const TraceRecord& e, std::int64_t seed) const {
+std::pair<std::vector<net::ConnId>, net::Bytes> Sessions::block_sound(const TraceRecord& e, std::int64_t seed, const runtime::Engine& engine) const {
     const auto heard = block_sounds::of(e, wire_.protocol());
     if (!heard) return {};
-    const Vec3 at{e.pos.x + .5, e.pos.y + .5, e.pos.z + .5};
+    Vec3 at{e.pos.x + .5, e.pos.y + .5, e.pos.z + .5};
+    // The one lid of a double chest sounds from between its halves (structloot/access).
+    if (const auto state = engine.block(e.dimension, e.pos); state && state->is(gameplay::BlockType::chest))
+        if (const auto side = gameplay::chest_partner(*state)) {
+            const auto other = e.pos.relative(*side);
+            if (const auto half = engine.block(e.dimension, other); half && half->is(gameplay::BlockType::chest)) {
+                at.x += (other.x - e.pos.x) / 2.;
+                at.z += (other.z - e.pos.z) / 2.;
+            }
+        }
     auto ids = nearby(at, 16, e.dimension);
     if (const auto except = online_.find({e.b, e.c}); except != online_.end()) std::erase(ids, except->second);
     if (ids.empty()) return {};
@@ -4258,7 +4267,7 @@ void Sessions::ordered(const runtime::Engine& engine, net::Outbox& out, const Ob
         case sound_played: {
             if (avatars() && config_.chunk_projection == ChunkProjection::current && ignition::sound(e)) break;
             if (static_cast<SoundEvent>(e.a & 255) > SoundEvent::fire_charge_use) {
-                const auto [ids, packet] = block_sound(e, static_cast<std::int64_t>(sound_seed_++));
+                const auto [ids, packet] = block_sound(e, static_cast<std::int64_t>(sound_seed_++), engine);
                 send(ids, packet);
                 break;
             }

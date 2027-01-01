@@ -149,11 +149,14 @@ std::optional<Contact> nearest_target(RuleContext& ctx, const Entity& arrow, dou
         const auto* e = ctx.peek_entity(id);
         if (!e) continue;
         if (arrow.id == id) continue;
-        // Fireballs, skulls, wind charges, spit and bullets fly through a stand.
-        if (e->kind == EntityKind::armor_stand && arrow.directional_projectile() &&
-            ctx.bundle().rules->id == contracts::portal_rules) continue;
-        const bool missile = e->kind == EntityKind::shulker_bullet && (parts || arrow.directional_projectile() ||
-            arrow.kind == EntityKind::egg || arrow.kind == EntityKind::snowball);
+        // Everything meets a large fireball and lit TNT, and everything but spit and other
+        // wind charges meets a wind charge. Wind passes a crystal (vehicles/targets).
+        const bool modern = ctx.bundle().rules->id == contracts::portal_rules;
+        const bool missile = (e->kind == EntityKind::shulker_bullet && (parts || arrow.directional_projectile() ||
+            arrow.kind == EntityKind::egg || arrow.kind == EntityKind::snowball)) ||
+            (modern && e->wind_charge() && !arrow.wind_charge() && arrow.kind != EntityKind::llama_spit) ||
+            (modern && (e->kind == EntityKind::fireball || e->kind == EntityKind::primed_tnt));
+        if (modern && e->kind == EntityKind::end_crystal && arrow.wind_charge()) continue;
         if (arrow.kind == EntityKind::fishing_bobber ? !fishing_target(*e) : !missile &&
             !e->hanging() && e->kind != EntityKind::end_crystal && !(parts && e->kind == EntityKind::ender_dragon) &&
             !((e->kind == EntityKind::minecart || e->kind == EntityKind::boat) && ctx.bundle().rules->id == contracts::portal_rules) &&

@@ -12,6 +12,7 @@ using gameplay::Terrain;
 using gameplay::decoration::draw;
 
 struct Palette {
+    static constexpr std::string_view part = "ocean monument";
     Slot air,water,stone,brick,black,sponge,light,gold;
     explicit Palette(features::Program& p) {
         auto add=[&](const char* key) { return p.materials.add(p.release,key); };

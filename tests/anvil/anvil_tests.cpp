@@ -2335,7 +2335,7 @@ int main() {
             write(file, gzip_bytes(named(chunks_dat(dv, dv == 4189 ? Tag::long_array({}) : Tag{}))));
             const auto empty = anvil::import_world(target, selected);
             require(empty && empty->report.forced_chunks.empty(), "empty native record");
-            const auto other = dv == 4189 ? 4440 : 4189;
+            const auto other = dv == 4189 ? 4440 : 4188;
             write(file, gzip_bytes(named(saved_forced_chunks(other))));
             const auto wrong = anvil::import_world(target, selected);
             require(!wrong && wrong.error().contains(std::format("DataVersion {}", other)), "foreign saved data");
@@ -2614,14 +2614,20 @@ int main() {
                     "chunk and entity use the same version and preserve the fall distance");
             auto restored = restore_engine(selected, 41, back->state);
             restored->advance({});
-            const auto wrong = anvil::import_world(target, other);
-            require(!wrong && wrong.error().contains(std::format("DataVersion {}", expected)), "reject the other level format");
+            // The newer release opens a world of the older one, never the reverse.
+            const auto crossed = anvil::import_world(target, other);
+            if (older) {
+                require(crossed.has_value(), crossed ? "" : crossed.error());
+                require(crossed->state.overworld().entities.size() == 1 &&
+                        crossed->state.overworld().entities.front().fall_distance == 4.25, "the vehicle keeps its fall");
+            } else require(!crossed && crossed.error().contains(std::format("DataVersion {}", expected)), "reject the newer level format");
             auto foreign = chunk({0, 0}, {block("minecraft:air")});
-            foreign.set("DataVersion", Tag::int_(other.data_version));
+            const int foreign_version = older ? other.data_version : 4188;
+            foreign.set("DataVersion", Tag::int_(foreign_version));
             const auto mixed = hand_made_world(root / (std::string(version) + "-mixed"),
                                                {{{0, 0}, std::move(foreign)}}, level_dat(expected));
             const auto wrong_chunk = anvil::import_world(mixed, selected);
-            require(!wrong_chunk && wrong_chunk.error().contains(std::format("chunk of DataVersion {}", other.data_version)),
+            require(!wrong_chunk && wrong_chunk.error().contains(std::format("chunk of DataVersion {}", foreign_version)),
                     "reject a different chunk format even when the level matches");
         }
     });
@@ -2762,7 +2768,7 @@ int main() {
             file.set("DataVersion", Tag::string("invalid"));
             invalid(gzip_bytes(named(file)));
 
-            const auto other = b.data_version == 4189 ? 4440 : 4189;
+            const auto other = b.data_version == 4189 ? 4440 : 4188;
             file.set("DataVersion", Tag::int_(other));
             write(path, gzip_bytes(named(file)));
             const auto strict = anvil::import_world(dir, b);
@@ -3099,7 +3105,7 @@ int main() {
             const auto r = anvil::import_world(dir, bundle());
             require(!r && r.error().find(what) != std::string::npos, std::format("{}: {}", label, r ? "imported" : r.error()));
         };
-        expect_error(hand_made_world(root / "old", {{{0, 0}, good}}, level_dat(4189)), "DataVersion 4189", "older world");
+        expect_error(hand_made_world(root / "old", {{{0, 0}, good}}, level_dat(4188)), "DataVersion 4188", "older world");
         expect_error(root / "missing", "not a world directory", "missing directory");
         // Day time and game rules: kept when valid, rules the version lacks ignored.
         const auto with_rules = [](std::vector<std::pair<std::string, std::string>> rules, std::int64_t day) {
@@ -3198,9 +3204,9 @@ int main() {
         // Chunks the game never re-saved keep their old version: unsupported.
         {
             auto old = good;
-            old.set("DataVersion", Tag::int_(4189));
+            old.set("DataVersion", Tag::int_(4188));
             const auto r = anvil::import_world(hand_made_world(root / "old-chunk", {{{0, 0}, old}}), bundle());
-            require(!r && r.error().find("chunk of DataVersion 4189") != std::string::npos, "old chunk");
+            require(!r && r.error().find("chunk of DataVersion 4188") != std::string::npos, "old chunk");
         }
         // Random damage to a valid region file never crashes the reader.
         const auto dir = hand_made_world(root / "fuzz", {{{0, 0}, good}, {{1, 0}, chunk({1, 0}, {block("minecraft:stone")})}});
@@ -3353,6 +3359,10 @@ int main() {
             for (auto kind : circuit::gameplay::spawner_kinds) {
                 const std::string id(entity_kind_name(kind));
                 const auto source = create(profile(id.c_str()));
+                if (kind == EntityKind::happy_ghast && version.protocol == 769) {
+                    require(!anvil::import_world(source, version, expanded), "1.21.4 has no happy ghast to spawn");
+                    continue;
+                }
                 const auto inert = anvil::import_world(source, version, {.entity_namespace = ns}).value();
                 const auto& raw = inert.state.overworld().block_entities.front().second;
                 require(!raw.spawner && !raw.saved.bytes().empty(), "all profiles default to opaque");
@@ -3430,6 +3440,11 @@ int main() {
             auto undrawn = Tag::compound();
             for (const auto& name : pair.keys()) if (name != "SpawnData") undrawn.set(name, *pair.find(name));
             planned(std::move(undrawn), 2, false);
+            // An egg used on a cage leaves SpawnData with an empty list
+            // (clicks.txt). That state is kept, not refused.
+            auto chosen = cow;
+            chosen.set("SpawnPotentials", Tag::list(TagType::compound));
+            planned(std::move(chosen), 0, true);
             hostile = profile("minecraft:creeper");
             hostile.set("Delay", Tag::short_(-2));
             reject(std::move(hostile));
@@ -3440,7 +3455,6 @@ int main() {
             reject(cow, true, false);
             reject(profile("minecraft:warden"));
             wrong("SpawnPotentials", *profile("minecraft:warden").find("SpawnPotentials"));
-            wrong("SpawnPotentials", Tag::list(TagType::compound));
             wrong("Delay", Tag::int_(31));
             wrong("Delay", Tag::short_(-2));
             wrong("SpawnRange", Tag::short_(9));

@@ -46,11 +46,11 @@ Action grass(const Compiler& c, float probability) {
     auto tall = c.block("minecraft:tall_seagrass");
     auto lower = table.alter(tall, "half", "lower");
     auto upper = table.alter(tall, "half", "upper");
-    return [single, lower, upper, probability](Window& view, Site p, Stream& rng) {
+    return [single, lower, upper, probability, precise = c.plan.biomes.placement](Window& view, Site p, Stream& rng) {
         auto spot = scatter(rng, p);
         spot.y = view.top(spot, Surface::ocean);
         if (view.at(spot).name != "water") return false;
-        const bool pair = rng.unit() < probability;
+        const bool pair = (precise ? rng.precise() : rng.unit()) < probability;
         if (!substrate(view, spot.relative(Direction::down))) return false;
         if (!pair) return view.put(spot, single);
         const auto above = spot.relative(Direction::up);
@@ -85,10 +85,12 @@ Action magma(const Compiler& c, const Json& data) {
     const auto radius = integer(data, "placement_radius_around_floor", 0, 32);
     const auto probability = static_cast<float>(number(data, "placement_probability_per_valid_position", 0, 1));
     const auto slot = c.block("minecraft:magma_block");
-    return [search, radius, probability, slot](Window& view, Site p, Stream& rng) {
+    // The drawn cell counts as the first of the searched ones.
+    const int reach = c.plan.biomes.placement ? search - 1 : search;
+    return [reach, radius, probability, slot](Window& view, Site p, Stream& rng) {
         if (view.at(p).name != "water") return false;
         int depth{};
-        while (depth < search && view.at(p).name == "water") {
+        while (depth < reach && view.at(p).name == "water") {
             p = p.relative(Direction::down);
             ++depth;
         }

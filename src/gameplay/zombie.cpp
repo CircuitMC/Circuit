@@ -3,6 +3,9 @@
 #include <circuit/gameplay/entity_bounds.hpp>
 #include <circuit/gameplay/ruin_resident.hpp>
 #include "zombie.hpp"
+#include "natural_gear.hpp"
+#include "reinforcements.hpp"
+#include "undead_pickup.hpp"
 #include "village_command.hpp"
 #include "village_life.hpp"
 #include "creature_targets.hpp"
@@ -16,7 +19,6 @@
 #include "internal.hpp"
 #include "leash.hpp"
 #include "precipitation.hpp"
-#include "regional_difficulty.hpp"
 #include "item_wear.hpp"
 #include "plate_internal.hpp"
 #include <circuit/contracts/animal_health.hpp>
@@ -159,7 +161,7 @@ void tick_undead_effects(RuleContext& ctx, EntityId id) {
                               contracts::animal_arrow_event::instant_damage);
             else if (it->id == 6) {
                 auto& hp = actor.undead().health;
-                hp = std::min(contracts::skeleton_max_health(skeleton_species(actor.kind)), hp + 4.f * scale);
+                hp = std::min(actor.maximum_health(), hp + 4.f * scale);
             } else if (it->id == 19 && actor.kind != EntityKind::wither_skeleton)
                 expose_zombie(ctx, id, TraceKind::animal_magic_hurt, 1.f, contracts::animal_arrow_event::wither);
         }
@@ -205,6 +207,7 @@ void expose_zombie(RuleContext& ctx, EntityId id, TraceKind type, float points, 
             throw std::overflow_error("cannot reserve zombie death drops");
     }
     const auto prior = contracts::encode_hostile_health(before.health);
+    const auto aim = aim_of(active);
     if (!fall) arrow_sound_origin(ctx, body, body.position, {points, before.health, z.health, before.protected_hit()}, source);
     apply_undead_wound(active, body);
     const bool young = body.zombie_family() && body.zombie().baby;
@@ -232,6 +235,7 @@ void expose_zombie(RuleContext& ctx, EntityId id, TraceKind type, float points, 
     }
     ctx.record(type, contracts::block_of(body.position), id.value, after, prior);
     if (!z.health) finish_creature_death(ctx, body, body.position, drops ? &*drops : nullptr);
+    call_reinforcements(ctx, id, false, aim);
 }
 
 namespace {
@@ -279,29 +283,15 @@ void prepare_loadout(Entity& body, LevelRandom random, const contracts::VersionB
     if (!z.loadout.set(std::move(p))) throw std::logic_error("invalid prepared zombie");
     keep_random(body, random);
 }
-
-// More of them break doors or pick up loot where the difficulty is high, and
-// none below a regional difficulty of 2 (probe creatures/spawn_flags). Another
-// stream than the one that the creature keeps.
-void prepare_talents(RuleContext& ctx, Entity& body, LevelRandom random) {
-    const auto local = regional_difficulty(ctx.difficulty(), ctx.sky().day_time,
-                                           ctx.inhabited_time(contracts::chunk_of(contracts::block_of(body.position))));
-    const float share = std::clamp((local - 2.f) / 2.f, 0.f, 1.f);
-    auto& z = body.zombie();
-    z.can_pick_up_loot = random.next_float() < .55f * share;
-    // Every tenth, and every leader, of which there are half as many.
-    const bool tenth = random.next_float() < .1f * share, leader = random.next_float() < .05f * share;
-    z.can_break_doors = tenth || leader;
-}
 } // namespace
 
 void prepare_undead(RuleContext& ctx, Entity& body) {
     // The optional spawn preparation is distinct from an explicit {}.
     // Sample the observed modifiers on a separate stream. Its initial
     // seed and exact choices are local to Circuit.
-    const auto seed = ctx.random_draws([](auto& r) { return r.next_long(); });
-    prepare_loadout(body, LevelRandom(seed), ctx.bundle(), !body.skeleton_family() && ctx.difficulty() == 3);
-    if (!body.skeleton_family()) prepare_talents(ctx, body, LevelRandom(seed ^ 0x5851f42d4c957f2dLL));
+    LevelRandom random(ctx.random_draws([](auto& r) { return r.next_long(); }));
+    prepare_loadout(body, random, ctx.bundle(), !body.skeleton_family() && ctx.difficulty() == 3);
+    dress_undead(ctx, body);
     if (body.kind == EntityKind::zombie_villager) prepare_resident(ctx, body, true, true);
 }
 
@@ -352,12 +342,17 @@ void run_undead(RuleContext& ctx, EntityId id, Entity& initial) {
     if (z.health) daylight(ctx, e);
     const bool archer = e.skeleton_family();
     const auto scale = !archer && e.zombie().baby ? .5f : 1.f;
-    const auto follow = (archer ? 16. : 35.) * (1. + z.loadout.get().follow_bonus.value_or(0.));
+    using Key = contracts::AttributeKey;
+    const auto follow = e.attribute(Key::follow_range, archer ? 16. : 35.,
+        {{z.loadout.get().follow_bonus.value_or(0.), contracts::AttributeOperation::add_multiplied_base}});
     if (piglin && z.health && !z.no_ai) e.piglin().angry_speed = !e.zombie().baby && e.piglin().anger_time > 0;
     const auto bonus = piglin && e.piglin().angry_speed ? .05 : 0.;
+    const auto speed = e.attribute(Key::movement_speed, archer ? .25f : .23f,
+        {{bonus, contracts::AttributeOperation::add_value},
+         {!archer && e.zombie().baby ? .5 : 0., contracts::AttributeOperation::add_multiplied_base}});
     const auto& dimensions = *entity_descriptor(kind);
     const HostileProfile profile{static_cast<float>(dimensions.width) * scale, static_cast<float>(dimensions.height) * scale,
-                                 archer ? .25f : static_cast<float>(e.zombie().speed() + bonus),
+                                 static_cast<float>(speed),
                                  archer ? *entity_eye_height(e) : e.zombie().eyes(),
                                  std::clamp(follow, 0., 2048.), zombie_combat(e).damage,
                                  z.no_ai, z.no_gravity, z.persistent ||
@@ -391,6 +386,7 @@ void run_undead(RuleContext& ctx, EntityId id, Entity& initial) {
     animal::check_floor(ctx, *ctx.peek_entity(id), opening);
     animal::check_cauldron(ctx, id, opening);
     check_animal_plates(ctx, *ctx.peek_entity(id));
+    gather_gear(ctx, id);
 }
 
 } // namespace circuit::gameplay::detail

@@ -242,6 +242,27 @@ CIRCUIT_TEST("the sky of the last tick is stored under marker 316 where the time
     }
 }
 
+CIRCUIT_TEST("a locked difficulty is stored under marker 326") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        storage::Checkpoint c{game, std::string(portal_rules), 41, {}, {}};
+        c.state.entity_namespace = circuit::entity::Uuid{14, 55};
+        c.state.next_entity_id = 1;
+        c.state.difficulty = 2;
+        const auto plain = storage::encode_checkpoint(c);
+        const auto before = c;
+        c.state.difficulty_locked = true;
+        require(!first_difference(before.state, c.state).empty() && digest(before.state) != digest(c.state), "a comparison sees it");
+        for (const bool rules : {false, true}) {
+            c.state.host_rules.pvp = !rules;
+            const auto bytes = storage::encode_checkpoint(c);
+            require(bytes != plain && storage::decode_checkpoint(bytes) == c, "the lock alone and beside other markers");
+        }
+        c.state.host_rules = {};
+        c.state.difficulty_locked = false;
+        require(storage::encode_checkpoint(c) == plain, "an open difficulty keeps the earlier bytes");
+    }
+}
+
 CIRCUIT_TEST("the insomnia delay is a world clock and must belong to an enabled monster pass") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         storage::Checkpoint c{game, std::string(portal_rules), 41, {}, {}};

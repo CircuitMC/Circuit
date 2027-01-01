@@ -96,14 +96,15 @@ bool start(Window& view, Site q) {
     return !base.air && !base.lava && !protected_block(base.name);
 }
 
+// `margin`: the cells that are looked at, the first included.
 std::optional<Site> column_base(Window& view, Site q, int margin) {
     if (magma_space(view, q)) {
-        for (int i = 0; i <= margin && view.inside(q); ++i, q = up(q, -1)) {
+        for (int i = 0; i < margin && view.inside(q); ++i, q = up(q, -1)) {
             if (start(view, q)) return q;
             if (protected_block(view.at(q).name)) break;
         }
     } else {
-        for (int i = 0; i <= margin && view.inside(q); ++i, q = up(q)) {
+        for (int i = 0; i < margin && view.inside(q); ++i, q = up(q)) {
             if (protected_block(view.at(q).name)) break;
             if (view.at(q).air) return q;
         }
@@ -115,7 +116,9 @@ Action basalt_columns(const Compiler& c, const Json& data) {
     fields(data, 2);
     auto height = provider(field(data, "height"), 1, 32);
     auto reach = provider(field(data, "reach"), 0, 8);
-    return [height = std::move(height), reach = std::move(reach), basalt = c.block("minecraft:basalt")]
+    // Recorded worlds with this feature alone: a flat cluster still draws for
+    // its one layer, and a column is sought one cell less far.
+    return [height = std::move(height), reach = std::move(reach), basalt = c.block("minecraft:basalt"), exact = c.plan.biomes.placement]
            (Window& view, Site p, Stream& rng) {
         if (!start(view, p)) return false;
         const int h = height(rng);
@@ -125,6 +128,7 @@ Action basalt_columns(const Compiler& c, const Json& data) {
         bool changed{};
         for (int i = 0; i < n; ++i) {
             const int dx = rng.below(2 * radius + 1) - radius;
+            if (exact) rng.below(1);
             const int dz = rng.below(2 * radius + 1) - radius;
             const int remaining = h - std::abs(dx) - std::abs(dz);
             if (remaining < 0) continue;
@@ -133,7 +137,7 @@ Action basalt_columns(const Compiler& c, const Json& data) {
                 for (int x = -r; x <= r; ++x) {
                     view.consume();
                     const int distance = std::abs(x) + std::abs(z);
-                    auto at = column_base(view, shift(p, dx + x, 0, dz + z), distance);
+                    auto at = column_base(view, shift(p, dx + x, 0, dz + z), exact ? distance : distance + 1);
                     if (!at) continue;
                     for (int y = 0; y <= remaining - distance / 2; ++y) {
                         const auto q = up(*at, y);
@@ -152,8 +156,9 @@ Action delta(const Compiler& c, const Json& data) {
     auto rim = provider(field(data, "rim_size"), 0, 32);
     const auto inside = c.state(field(data, "contents"));
     const auto border = c.state(field(data, "rim"));
-    return [inside, border, size = std::move(size), rim = std::move(rim)](Window& view, Site p, Stream& r) {
+    return [inside, border, size = std::move(size), rim = std::move(rim), exact = c.plan.biomes.placement](Window& view, Site p, Stream& r) {
         const bool ledge = r.unit() < .9f;
+        if (exact) r.below(1); // recorded worlds with deltas alone
         const int dx = ledge ? rim(r) : 0, dz = ledge ? rim(r) : 0;
         const int rx = size(r), rz = size(r);
         const auto eligible = [&](Site q) {
