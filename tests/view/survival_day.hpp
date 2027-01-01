@@ -37,7 +37,6 @@ struct FirstDay : Live {
         options.host_rules = world->host_rules();
         attach(std::move(options));
         require(here() && !body().game_mode && !body().living.dead, "entered in survival");
-        input(packets.play("player_loaded").take()); // ends the turns of a loading client
     }
 
     PlayerInventory inventory() { return world->engine().player(player).value(); }
@@ -257,6 +256,9 @@ struct FirstDay : Live {
         enter();
         require(body().last_death && block(root.relative(Direction::up, 3)).is_air() &&
                 block(table) == registry_block("crafting_table"), "same player, cut tree and workshop");
+        // The world spawn lies below the tree, so the new body stood on its leaves
+        // (travel/landing, "exactly on cave").
+        move(root.relative(Direction::west));
         open_at(chest);
         require(inventory().viewing == chest && storage().slots[0] == ItemStack{items::oak_planks, 3},
                 "the returning player can take the stored planks");
