@@ -104,13 +104,14 @@ CIRCUIT_TEST("the lock of the difficulty binds the menu and not the command") {
             for (const auto& body : h.selected({h.packet("change_difficulty")})) got += recorded::hex(protocol::open_packet(body)->fields.rest());
             return got;
         };
-        require(sends("lock_difficulty", 1) == "0201", "locked");
+        require(sends("lock_difficulty", 1) == "0201" && h.engine->dump().difficulty_locked, "locked, in the world too");
+        require(sends("lock_difficulty", 1) == "0201", "told again");
         require(sends("change_difficulty", 3).empty(), "a locked menu");
         h.command("difficulty easy");
         h.tick();
         const auto changed = h.selected({h.packet("change_difficulty")});
         require(changed.size() == 1 && recorded::hex(protocol::open_packet(changed[0])->fields.rest()) == "0101", "the command still works");
-        require(sends("lock_difficulty", 0) == "0100" && sends("change_difficulty", 3) == "0300", "open again");
+        require(sends("lock_difficulty", 0) == "0100" && !h.engine->dump().difficulty_locked && sends("change_difficulty", 3) == "0300", "open again");
     }
 }
 } // namespace

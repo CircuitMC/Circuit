@@ -2788,6 +2788,7 @@ struct WorldDump {
     std::optional<std::uint8_t> darkness{};
     // The world's difficulty (contracts::SetDifficulty), peaceful until set.
     std::uint8_t difficulty{};
+    bool difficulty_locked{}; // contracts::DifficultyLock
     // A journalled host option. Never inferred from imported block data.
     bool command_blocks{};
     bool forced_modes{};

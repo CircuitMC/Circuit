@@ -88,7 +88,13 @@ std::optional<std::string> Sessions::rare_packet(Player& p, std::string_view nam
         if (!locked) return unreadable();
         auto fault = finished();
         if (fault.empty() && permission(p) >= 2 && difficulty_) {
-            difficulty_locked_ = *locked;
+            if (*locked != difficulty_locked_) {
+                contracts::StoredPlacement change;
+                change.return_only = true;
+                change.operation = contracts::DifficultyLock{*locked};
+                if (bundle_.rules->id != contracts::portal_rules || !commands_.admit(change, contracts::DimensionId::overworld)) return fault;
+                difficulty_locked_ = *locked; // seen by the next packets of this batch
+            }
             broadcast(difficulty_packet(), out);
         }
         return fault;

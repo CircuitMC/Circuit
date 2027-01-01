@@ -76,6 +76,7 @@ public:
         net::Frame local_command_tree{};
         // The server applies this setting again on startup, before player input.
         std::optional<std::uint8_t> difficulty{};
+        bool difficulty_locked{};
         bool hide_online_players{};
         bool query_enabled{};
         // Set explicitly when playing a first-generation recording.
@@ -1044,7 +1045,7 @@ private:
     std::optional<server::BlockPalette> palette_;
     Config config_;
     std::optional<std::uint8_t> difficulty_{config_.difficulty};
-    bool difficulty_locked_{}; // until the next start, as worlds do not save it yet
+    bool difficulty_locked_{config_.difficulty_locked};
     contracts::CommandQueue& commands_;
     server::Wire wire_;
     net::Bytes server_data_{};
