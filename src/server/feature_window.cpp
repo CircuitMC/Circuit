@@ -336,7 +336,7 @@ class Pass {
                 entry.action(window, contracts::chunk_origin(src, plan_.shape.min_y), rng);
             } catch (const std::invalid_argument& e) {
                 // One feature of a pack asks for more than a column may cost.
-                log_(entry.name.empty() ? "a structure pass" : "feature " + entry.name, src, e.what());
+                log_(entry.name.empty() ? "a structure pass" : entry.name.starts_with("structure ") ? entry.name : "feature " + entry.name, src, e.what());
                 window.undo(mark);
             }
         }
@@ -430,6 +430,10 @@ public:
         const auto after = change.state;
         if (change.detail != Change::structural && table[after].leaves &&
             (table.logs[before] || !(trees::clear(table[before]) || plan_.yields.contains(table[before].name)))) return false;
+        // A source column does not see what its neighbours placed. Litter and
+        // plants that it put on free ground give way to a trunk standing there.
+        if (plan_.biomes.placement && change.detail != Change::structural && table[before].solid &&
+            !table[after].solid && !table[after].air && !table[after].fluid()) return false;
         if (change.guard() && !guards_[change.detail - Change::guarded][before]) return false;
         before = after;
         return true;

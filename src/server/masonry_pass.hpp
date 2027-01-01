@@ -25,6 +25,8 @@ struct MasonryPass {
             order_slices(group);
             auto random = gameplay::decoration::stream(view.plan.seed,view.plan.factors,view.source.x,view.source.z,Stage,key);
             for (const auto& part : group) paint(view,part.piece,materials,random);
+            if constexpr (requires { paint.finish(view,group.front().piece,materials); })
+                for (const auto& part : group) paint.finish(view,part.piece,materials);
         }
         return !slices.empty();
     }
@@ -43,7 +45,7 @@ gameplay::Terrain::Handle masonry_pass(const contracts::VersionBundle& version, 
     const auto forts=std::make_shared<MasonryPass<Materials,Stage>>(Materials(program,args...),std::move(plan));
     program.placements.push_back({Stage,0,eligible,[forts,paint](features::Window& view, contracts::BlockPos, features::Stream&) {
         return forts->apply(view,paint);
-    }});
+    },"structure "+std::string(Materials::part)});
     return features::apply_features(version,std::move(ground),std::move(program));
 }
 
