@@ -968,7 +968,8 @@ private:
                 for (const auto name : protocol::detail::sound_table(source_.bundle.protocol)) names.push_back(qualified(name));
                 return at(filter_ids(std::move(names), s));
             }
-            if (command == "attribute") return {};
+            // Neither an attribute modifier nor a game test names a boss bar.
+            if (command == "attribute" || command == "test") return {};
             if (command == "bossbar" || node.name == "id") return at(filter_ids(live(NameList::bossbars), s));
             if (command == "place") return at(filter_ids(registry_names("structure"), s));
             if (command == "random") return at(filter_ids(live(NameList::sequences), s));
