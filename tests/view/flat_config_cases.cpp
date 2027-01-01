@@ -128,8 +128,14 @@ CIRCUIT_TEST("built-in noise selection requires v15, the vanilla pack and both b
             auto c = app::parse_config(choice + "generate-structures=true\n");
             require(c.bundle().rules->id == contracts::portal_rules && c.preset_source(name) && c.generate_structures == true,
                     "built-in structures use the selected original archive");
-            if (!flag.empty()) reject(choice + "data-pack=local\n");
+            if (flag.empty()) continue;
+            c = app::parse_config(choice + "data-pack=local\n");
+            require(c.builtin_pack == flag && c.packs.packs.size() == 1, "external packs lie above a built-in one");
+            reject(choice + "builtin-pack=" + flag + "\n");
+            reject(choice + "builtin-pack=\n");
         }
+        require(app::parse_config(settings + "builtin-pack=trade_rebalance\nbuiltin-pack=minecart_improvements\n").builtin_pack ==
+                "trade_rebalance+minecart_improvements", "several built-in packs in order");
         reject(settings + "builtin-pack=other\n");
         reject(settings + generator(grass));
     }

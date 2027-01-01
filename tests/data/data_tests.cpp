@@ -879,6 +879,20 @@ int main() {
         refused("[" + rule("[" + std::string(255, 'x') + "]") + "]", "exceeds 256 bytes");
     });
 
+    suite.run("a pack of another format loads with a note and a broken description is told apart", [] {
+        TempDir dir;
+        write(dir.path / "old/pack.mcmeta", meta(4));
+        write(dir.path / "old/data/lab/recipe/x.json", "{}");
+        const auto packs = data::DataPacks::load(bundle(), {{}, {dir.path / "old"}}, lookup);
+        require(packs && packs->resources("recipe")->contains("lab:x") && std::ranges::any_of(packs->notes(), [](const auto& note) {
+            return note.contains("data pack format 4 does not include 1.21.8's format 81");
+        }), "the official servers only warn in the pack list");
+        write(dir.path / "torn/pack.mcmeta", "{");
+        write(dir.path / "bare/pack.mcmeta", "{}");
+        require(data::readable_pack(dir.path / "old", bundle()) && !data::readable_pack(dir.path / "torn", bundle()) &&
+                !data::readable_pack(dir.path / "bare", bundle()) && !data::readable_pack(dir.path / "none", bundle()), "readable");
+    });
+
     suite.run("invalid packs are refused", [] {
         TempDir dir;
         const auto refused = [&](std::string_view what, const std::vector<std::pair<std::string, std::string>>& files) {
@@ -888,7 +902,6 @@ int main() {
             require(!r && r.error().find(what) != std::string::npos, std::format("expected `{}`, got `{}`", what, r ? "loaded" : r.error()));
         };
         refused("no pack.mcmeta", {{"data/minecraft/tags/block/x.json", R"({"values": []})"}});
-        refused("does not include 1.21.8's format 81", {{"pack.mcmeta", meta(61)}});
         refused("overlays.entries must be an array", {{"pack.mcmeta", R"({"pack":{"pack_format":81},"overlays":{}})"}});
         for (auto name : {"", ".", "..", "../x", "/absolute", "sub/path"})
             refused("invalid overlay directory", {{"pack.mcmeta", std::format(
@@ -994,6 +1007,13 @@ int main() {
             require(user.builtin_experiment() == "trade_rebalance", "inspection retains the underlying experiment with overrides");
             const auto* tag = user.tag("enchantment", "trades/desert_common");
             require(tag && tag->empty() && user.resources("loot_table")->at(chest) == "{}", "external pack has the last word");
+            const auto both = data::DataPacks::load(b, {jar, {dir.path}}, all, "trade_rebalance+minecart_improvements").value();
+            require(both.packs().size() == 4 && both.packs()[1].name == "trade_rebalance" && both.packs()[2].name == "minecart_improvements" &&
+                    both.packs()[3].name == dir.path.filename() && fingerprints.insert(both.fingerprint()).second,
+                    "two built-in packs in their chosen order below the external one");
+            require(both.resources("enchantment_provider")->contains("minecraft:trades/desert_armorer_boots_4"), "both packs are read");
+            for (const auto* wrong : {"trade_rebalance+trade_rebalance", "trade_rebalance+", "+trade_rebalance", "trade_rebalance+unknown"})
+                require(!data::DataPacks::load(b, {jar, {}}, all, wrong), "each known name once");
             const auto missing = data::DataPacks::load(b, {jar, {}}, all, "unknown");
             require(!missing && missing.error().contains("unknown built-in pack"), "unknown pack refused");
         }

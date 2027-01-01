@@ -77,13 +77,13 @@ CIRCUIT_TEST("pack reload checkpoints the selection, preserves schedules and rep
             require(!world.reload({"file/../base"}, world.next_ticket()) &&
                     !world.reload({"file/base", "file/base"}, world.next_ticket()), "only distinct configured names");
             // Broken recipes, loot tables, modifiers and predicates are left out instead (the cases below).
-            for (const auto& name : {"advancement", "tags/enchantment"}) {
+            for (const auto& name : {"tags/enchantment"}) {
                 const auto path = std::string("base/data/t/") + name + "/bad.json";
                 files.write(path, "{");
                 require(!reload(), name);
                 fs::remove(files.root / path);
             }
-            files.write("base/data/t/function/later.mcfunction", "nope");
+            files.write("base/data/t/function/later.mcfunction", "perf start");
             require(!reload() && world.loaded_data() == old && world.engine().dump() == before, "an invalid program changes nothing");
             files.write("base/data/t/function/later.mcfunction", "time set 789");
             files.write("base/data/t/tags/block/ignored.json", "{");

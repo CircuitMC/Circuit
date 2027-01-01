@@ -70,7 +70,7 @@ struct PackExchange {
         config.reload = [this](const server::PackList& names) {
             std::promise<view::Sessions::ApplyPacks> ready;
             ready.set_value([this, names](auto, const auto& prepare) -> storage::Status {
-                const auto selected = server::select_packs(options, names);
+                const auto selected = server::select_readable(host->bundle, options, names);
                 require(selected.has_value(), "pack selection");
                 const auto& bundle = host->bundle;
                 auto next = server::reload_data(bundle, *selected, *active);

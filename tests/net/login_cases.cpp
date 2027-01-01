@@ -28,6 +28,7 @@
 #include <initializer_list>
 #include <memory>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <stop_token>
@@ -424,9 +425,13 @@ void check_configured_pack(int version, const std::filesystem::path& overlay) {
     require(data->packs && data->registries.size() == (version == 769 ? 12 : 21) && data->tags.size() == 13,
             "the official pack extends both the registries and the tags");
     const auto projected = server::project_registries(version, *data->packs, data->registries);
-    require(projected.has_value() == complete, "only the unmodified pack projects complete definitions");
-    const auto definitions = complete ? std::span<const Bytes>(*projected) : std::span<const Bytes>{};
-    require(std::ranges::equal(definitions, data->registry_packets()), "prepared packets match the independent projection");
+    require(projected.has_value() == complete, "only the unmodified pack projects by its identity alone");
+    const auto definitions = data->registry_packets();
+    require(definitions.size() == data->registries.size() && (!complete || std::ranges::equal(definitions, *projected)),
+            "prepared packets match the independent projection");
+    // A pack that changes no definition changes no packet.
+    const auto plain = server::load_server_data(bundle, {jar, {}});
+    require(plain && std::ranges::equal(definitions, plain->registry_packets()), "an overlay keeps the game's own definitions");
     net::ListenerConfig config{.version = std::string(bundle.id), .offline_login = true, .data = data};
     for (const int threshold : {-1, 0, 1, 256}) {
         config.compression_threshold = threshold;
@@ -444,24 +449,14 @@ void check_configured_pack(int version, const std::filesystem::path& overlay) {
                 for (const auto pack : packs) selection.string("minecraft").string(pack).string(bundle.game_version);
                 const auto request = client.frame(selection);
                 co_await client.socket.write_all(request);
-                if (core || complete) co_await configured(client, version, *data, core, definitions);
-                else if (data->dialogs) {
-                    co_await client.registries(version, false, false);
-                    require(co_await client.next() == data->dialogs->packet, "fallback gets the dialog registry");
-                    if (data->dialogs->group) {
-                        const auto tags = server::Wire(version).update_tags({*data->dialogs->group});
-                        require(co_await client.next() == tags, "only dialog tags follow the fallback registry");
-                    }
-                    const auto finish = bytes({3});
-                    require(co_await client.next() == finish, "finish after dialogs");
-                } else co_await client.registries(version, false);
+                co_await configured(client, version, *data, core, definitions);
                 const auto count = host.joins.size();
                 const auto ack = Writer().raw(protocol::encode_frame(settings(0), threshold))
                                          .raw(client.frame(Writer().varint(3))).take();
                 co_await client.socket.write_all(ack);
                 co_await client.closed();
                 require(host.joins.size() == count + 1 && host.joins.back().locale == "fr_fr", "settings on both paths");
-                require(host.joins.back().registry_layout == (core || complete ? net::RegistryLayout::standard : net::RegistryLayout::minimal),
+                require(host.joins.back().registry_layout == net::RegistryLayout::standard,
                         "layout follows the transmitted IDs through late settings and reconnects");
             }
         });
@@ -486,13 +481,14 @@ void check_configured_pack(int version, const std::filesystem::path& overlay) {
     config.data = data;
     config.version = version == 769 ? "java-1.21.8" : "java-1.21.4";
     require(rejected(), "a pack loaded for the other registry schema is rejected at startup");
-    if (complete) {
+    {
         config.version = std::string(bundle.id);
         auto enchant = std::ranges::find(data->registries, "minecraft:enchantment", &server::RegistryEntries::registry);
         require(enchant != data->registries.end() && enchant->entries.size() > 1, "enchantment registry");
         std::swap(enchant->entries[0], enchant->entries[1]);
         require(rejected(), "a stale complete projection cannot serve reordered enchantments");
         std::swap(enchant->entries[0], enchant->entries[1]);
+        if (!complete) return;
         auto experiment = data::DataPacks::load(bundle, options, {}, "trade_rebalance");
         require(experiment.has_value(), experiment ? "" : experiment.error());
         require(!server::project_registries(version, *experiment, data->registries), "experiments do not qualify as core");
@@ -505,8 +501,7 @@ void check_configured_pack(int version, const std::filesystem::path& overlay) {
 } // namespace
 
 CIRCUIT_TEST("official server data sends the configured registries and tags only with matching core on both protocols") {
-    // Keep the three-definition fallback exercised with an overlay. The
-    // unmodified jar sends complete data on both observed official releases.
+    // Both official releases send complete data, also with an overlay.
     const UserPack pack;
     for (const int version : {769, 772}) check_configured_pack(version, pack.folder());
 }
@@ -574,6 +569,88 @@ CIRCUIT_TEST("a custom 772 dialog registry reaches clients with and without the 
     std::ofstream(folder / "dialog/home.json") << R"({"type":"dialog_list","title":"Home","dialogs":["example:missing"]})";
     const auto invalid = server::load_server_data(bundle, {{}, {pack.folder()}});
     require(!invalid && invalid.error().contains("example:home"), "missing required references reject the resource");
+}
+CIRCUIT_TEST("clients get the definitions of entries that packs add or replace") {
+    const UserPack pack;
+    const auto folder = pack.folder() / "data";
+    const auto put = [&](const char* path, const char* text) {
+        std::filesystem::create_directories((folder / path).parent_path());
+        std::ofstream(folder / path) << text;
+    };
+    constexpr auto frost = R"({"description":"Frost","supported_items":"#minecraft:enchantable/sword","weight":1,"max_level":3,
+        "min_cost":{"base":1,"per_level_above_first":1},"max_cost":{"base":9,"per_level_above_first":1},"anvil_cost":1,"slots":["mainhand"]})";
+    put("lab/enchantment/frost.json", frost);
+    put("aaa/enchantment/zz.json", frost);
+    put("lab/damage_type/hurt.json", R"({"message_id":"hurt","exhaustion":0.1,"scaling":"never","ignored":true})");
+    put("minecraft/painting_variant/kebab.json", R"({"asset_id":"minecraft:kebab","width":2,"height":1})");
+    put("lab/tags/enchantment/own.json", R"({"values":["lab:frost"]})");
+    for (const int version : {769, 772}) {
+        const auto* jar = test::official_jar(version == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto& bundle = **contracts::BundleRegistry::find(version == 769 ? "java-1.21.4" : "java-1.21.8");
+        for (const std::string experiment : {"", "minecart_improvements+trade_rebalance"}) {
+            const auto load = [&](const data::PackOptions& options) {
+                auto loaded = experiment.empty() ? server::load_server_data(bundle, options)
+                    : server::load_experimental_server_data(bundle, options, experiment);
+                require(loaded.has_value(), loaded ? "" : loaded.error());
+                return std::make_shared<server::ServerData>(std::move(*loaded));
+            };
+            const auto data = load({jar, {pack.folder()}});
+            const auto entries = [&](const server::ServerData& from, std::string_view name) {
+                return std::ranges::find(from.registries, name, &server::RegistryEntries::registry)->entries;
+            };
+            const auto base = server::enchantment_registry().entries;
+            const auto all = entries(*data, "minecraft:enchantment");
+            require(all.size() == base.size() + 2 && std::ranges::equal(base, all | std::views::take(base.size())) &&
+                    all[base.size()] == "lab:frost" && all.back() == "aaa:zz", "pack entries follow by path, then by name space");
+            require(data->experiment() == experiment && data->game->trade_rebalance == !experiment.empty(), "the experiments stay selected");
+            // A world that numbered these entries before keeps its numbers, with a stand-in for a lost one.
+            const auto later = load({jar, {pack.folder()}, {}, {"enchantment old:gone", "enchantment aaa:zz"}});
+            const auto kept = entries(*later, "minecraft:enchantment");
+            require(kept.size() == base.size() + 3 && kept[base.size()] == "old:gone" && kept[base.size() + 1] == "aaa:zz" &&
+                    kept.back() == "lab:frost", "saved numbers are stable");
+            probe({.version = std::string(bundle.id), .offline_login = true, .compression_threshold = 256, .data = data},
+                  [&](pace::io_context&, auto endpoint, Host& host) -> pace::task<void> {
+                for (const bool core : {true, false}) {
+                    Client client{co_await pace::tcp::connect(endpoint), 256};
+                    co_await client.login(version);
+                    Writer selection;
+                    std::vector<std::string_view> known{"core"};
+                    for (const auto name : data::split_experiments(experiment)) known.push_back(name);
+                    if (!core) known.clear();
+                    selection.varint(7).varint(static_cast<int>(known.size()));
+                    for (const auto name : known) selection.string("minecraft").string(name).string(bundle.game_version);
+                    const auto request = client.frame(selection);
+                    co_await client.socket.write_all(request);
+                    std::size_t sent = 0;
+                    for (const auto& registry : data->registries) {
+                        const auto packet = co_await client.next();
+                        protocol::Reader r(packet);
+                        require(r.u8() == 7 && r.string() == registry.registry &&
+                                r.varint() == static_cast<int>(registry.entries.size()), "registry in order");
+                        for (const auto name : registry.entries) {
+                            const bool own = name.starts_with("lab:") || name.starts_with("aaa:") ||
+                                (registry.registry == "minecraft:painting_variant" && name == "minecraft:kebab");
+                            require(r.string() == name && r.boolean() == (own || !core), "only unknown definitions are sent to a client with the pack");
+                            sent += own;
+                            if (!own && core) continue;
+                            const auto value = protocol::nbt::read_network(r);
+                            require(value.has_value(), "definition");
+                            if (name == "minecraft:kebab")
+                                require(value->find("width")->integer() == 2, "the replaced definition wins");
+                        }
+                        require(!r.remaining(), "registry ends with the last entry");
+                    }
+                    require(sent == 4, "four definitions come from the pack");
+                    (void)co_await client.next(); // tags
+                    const auto ack = client.frame(Writer().varint(3));
+                    co_await client.socket.write_all(ack);
+                    co_await client.closed();
+                    require(host.joins.back().registry_layout == net::RegistryLayout::standard, "the same numbers on both paths");
+                }
+            });
+        }
+    }
 }
 CIRCUIT_TEST("a user pack named vanilla cannot enable complete registry transmission") {
     const UserPack pack;
@@ -694,14 +771,14 @@ CIRCUIT_TEST("external packs and injected or stale data cannot activate an exper
         if (!jar) continue;
         const auto& bundle = **contracts::BundleRegistry::find(version == 769 ? "java-1.21.4" : "java-1.21.8");
         const data::PackOptions overlay{jar, {folder}};
-        require(!server::load_experimental_server_data(bundle, overlay, name) &&
+        require(!server::load_experimental_server_data(bundle, {{}, {folder}}, name) &&
                 !server::load_experimental_server_data(bundle, {folder / "pack.mcmeta", {}}, name),
                 "overlays and unverified sources cannot enable an experiment");
         require(server::data_report(bundle, overlay, name).has_value(), "reports can still inspect overlays");
         auto regular = server::load_server_data(bundle, overlay);
         require(regular && regular->packs && regular->packs->packs().back().name == name &&
                 regular->packs->builtin_experiment().empty() && regular->experiment().empty() &&
-                !regular->experiment_protocol() && regular->registry_packets().empty(),
+                !regular->experiment_protocol() && !regular->registry_packets().empty(),
                 "an ordinary overlay named after an experiment stays ordinary");
         require(!server::project_registries(version, *regular->packs, regular->registries, name),
                 "a same-name external pack lacks built-in provenance");

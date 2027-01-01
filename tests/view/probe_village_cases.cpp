@@ -241,5 +241,18 @@ CIRCUIT_TEST("villager offers probe compares the stock of each job, level and vi
     });
 }
 
+CIRCUIT_TEST("villager offers probe with the trade rebalance compares every village type on both releases") {
+    for (const std::string version : {"1.21.4", "1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay("java-" + version, portal_rules);
+        const auto* jar = official_jar(bundle.protocol == 769 ? "CIRCUIT_VANILLA_JAR_1_21_4" : "CIRCUIT_VANILLA_JAR_1_21_8");
+        if (!jar) continue;
+        const auto data = server::load_experimental_server_data(bundle, {jar, {}}, "trade_rebalance").value();
+        replay_probe("villages/offers_rebalance", version, [&](const std::string& name, const auth::Json& value) {
+            Hall h(bundle, data);
+            return catalogue(h, name, value);
+        });
+    }
+}
+
 } // namespace
 } // namespace circuit::test

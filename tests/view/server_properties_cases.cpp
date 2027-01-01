@@ -2,6 +2,7 @@
 #include "../../app/server_properties.hpp"
 #include "../../app/world.hpp"
 #include "../support/check.hpp"
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <sys/stat.h>
@@ -233,6 +234,28 @@ CIRCUIT_TEST("server properties describe a new world and leave a saved one alone
 constexpr auto survival =
     "player-rules=survival\nentity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\n"
     "vanilla-server-jar=server.jar\nbiome-reports=generated/reports\n";
+
+CIRCUIT_TEST("the built-in packs of the official file enable experiments in a new world only") {
+    const Directory home;
+    home.put("level-type=flat\ninitial-enabled-packs=vanilla, trade_rebalance,lab,redstone_experiments\ninitial-disabled-packs=\n");
+    app::PropertiesFile file(home.file());
+    auto c = file.config();
+    const auto named = [&](std::string_view word) {
+        return std::ranges::any_of(file.notes(), [&](const auto& note) { return note.contains(word); });
+    };
+    require(named("no built-in pack lab") && !named("trade_rebalance") && c.builtin_pack.empty(), "only the unknown pack is reported");
+    file.create_world(c);
+    require(c.builtin_pack == "trade_rebalance+redstone_experiments", "the packs in their order");
+    auto chosen = file.config();
+    chosen.set("builtin-pack", "minecart_improvements");
+    file.create_world(chosen);
+    require(chosen.builtin_pack == "minecart_improvements", "another file names the packs itself");
+    auto saved = file.config();
+    fs::create_directories(saved.world);
+    std::ofstream(saved.world / "manifest") << "x";
+    file.create_world(saved);
+    require(saved.builtin_pack.empty(), "a saved world keeps its own");
+}
 
 CIRCUIT_TEST("choosing terrain keeps independent server properties for a new v15 world only") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {

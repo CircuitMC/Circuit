@@ -28,7 +28,12 @@ void talk(const std::string& name, const std::string& pack, Prepare prepare) {
     require(failures.empty(), failures);
 }
 
-void pack_talk(const std::string& name, bool modern) {
+struct PackTalk {
+    const char* folder;              // below tests/fixtures/commands
+    std::vector<std::string> packs;
+    std::string experiments{};
+};
+void pack_talk(const std::string& name, bool modern, PackTalk from = {"talk_packs", {"one", "two"}}) {
     const auto* jar = official_jar(modern ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
     if (!jar) return;
     const char* version = modern ? "java-1.21.8" : "java-1.21.4";
@@ -36,14 +41,17 @@ void pack_talk(const std::string& name, bool modern) {
     PackExchange files;
     files.options.vanilla_jar = jar;
     const bool placement = name.starts_with("talk_place-");
-    const auto source = fs::path(CIRCUIT_SOURCE_DIR "/tests/fixtures/commands") / (placement ? "talk_place" : "talk_packs");
-    const std::vector<std::string> packs = placement ? std::vector<std::string>{"lab"} : std::vector<std::string>{"one", "two"};
-    for (const auto& pack : packs) {
+    if (placement) from = {"talk_place", {"lab"}};
+    const auto source = fs::path(CIRCUIT_SOURCE_DIR "/tests/fixtures/commands") / from.folder;
+    for (const auto& pack : from.packs) {
         const auto dir = files.root / pack;
         fs::copy(source / pack, dir, fs::copy_options::recursive);
         files.options.packs.push_back(dir);
     }
-    files.active = std::make_shared<server::ServerData>(server::load_server_data(bundle, files.options).value());
+    auto loaded = from.experiments.empty() ? server::load_server_data(bundle, files.options)
+        : server::load_experimental_server_data(bundle, files.options, from.experiments);
+    require(loaded.has_value(), loaded ? "" : loaded.error());
+    files.active = std::make_shared<server::ServerData>(std::move(*loaded));
     Server server(version, files.active, {}, false, [&](view::Sessions::Config& config) {
         config.local_seed = 0;
         files.configure(config);
@@ -62,11 +70,22 @@ void pack_talk(const std::string& name, bool modern) {
 }
 
 CIRCUIT_TEST("pack conversation with broken winning entries (1.21.4)") { pack_talk("talk_broken-1.21.4", false); }
+CIRCUIT_TEST("pack conversation with broken winning entries (1.21.8)") { pack_talk("talk_broken-1.21.8", true); }
 CIRCUIT_TEST("pack conversation with reload and selection (1.21.4)") { pack_talk("talk_packs-1.21.4", false); }
 CIRCUIT_TEST("pack conversation with reload and selection (1.21.8)") { pack_talk("talk_packs-1.21.8", true); }
 
+const PackTalk two_experiments{"talk_experiments", {"one"}, "trade_rebalance+minecart_improvements"};
+CIRCUIT_TEST("pack conversation with two built-in experiments (1.21.4)") { pack_talk("talk_experiments-1.21.4", false, two_experiments); }
+CIRCUIT_TEST("pack conversation with two built-in experiments (1.21.8)") { pack_talk("talk_experiments-1.21.8", true, two_experiments); }
+CIRCUIT_TEST("conversation with a pack of its own registry entries (1.21.4)") { pack_talk("talk_custom-1.21.4", false, {"talk_custom", {"lab"}}); }
+CIRCUIT_TEST("conversation with a pack of its own registry entries (1.21.8)") { pack_talk("talk_custom-1.21.8", true, {"talk_custom", {"lab"}}); }
+
 CIRCUIT_TEST("item modify answers for players, creatures and chests like the official servers") {
     talk("talk_modify", "talk_modify/modify", [](Server&, const server::ServerData&, bool) {});
+}
+
+CIRCUIT_TEST("item components in commands answer like the official servers") {
+    talk("talk_components", "pack", [](Server&, const server::ServerData&, bool) {});
 }
 
 CIRCUIT_TEST("debug answers for tracing functions like the official servers") {
