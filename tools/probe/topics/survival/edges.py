@@ -144,7 +144,7 @@ def run(context):
         s.alice.request(op="settle")
         cracks = ("block_break_animation", "block_destruction")
         if away:
-            s.setup("tp alice 1600.5 -60 1600.5", "tp bob 1602.5 -60 1602.5")
+            s.setup("tp @a 1600.5 -60 1600.5", "tp bob 1602.5 -60 1602.5")
             for player in s.players:
                 player.look(0, 0)
             out["departure"] = s.watch(*cracks)

@@ -7,7 +7,7 @@ import re
 import struct
 import unittest
 
-from probekit import ProbeError, probes, runner, snbt, versions
+from probekit import ProbeError, clicking, probes, runner, snbt, versions
 from probekit.client import Client
 from probekit.server import Server
 from topics.survival import books, decor, scene
@@ -274,6 +274,18 @@ class SurvivalProbes(unittest.TestCase):
                         self.assertIn(("wooden_axe on copper_door: carried", 0), rows)
                         self.assertTrue(all("copper" in name for name, _ in rows))
 
+    def test_copper(self):
+        known = probes.load()
+        original, repeat = (known[key].data for key in ("blocks/clicking_items", "survival/copper"))
+        blocks = block_properties(next(iter(versions.load())))
+        items = {"wooden_axe", "diamond_axe", "honeycomb"}
+
+        def settings(data):
+            return [(name, clicking.scene_of(data["defaults"], state, case))
+                    for name, state, _, case in clicking.cases_of(data, set(blocks), items) if "copper" in state]
+
+        self.assertEqual(settings(original), settings(repeat))
+
     def test_answers(self):
         for version in versions.load():
             root = FIXTURES / "probes"
@@ -303,7 +315,6 @@ class SurvivalProbes(unittest.TestCase):
             for bad in ([], ["no answer"], ["Unknown command<--[HERE]"]):
                 with self.assertRaises(ProbeError):
                     read(bad)
-
 
     def test_head_packets(self):
         tag = {"type": "compound", "value": {"profile": {"type": "string", "value": "Scene"}}}
