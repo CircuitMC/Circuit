@@ -496,6 +496,33 @@ int main() {
         std::filesystem::remove_all(dir);
     });
 
+    suite.run("official suspicious stews are crafted with the effect of their flower", [] {
+        for (const auto& [id, variable] : {std::pair{"java-1.21.8", "CIRCUIT_VANILLA_JAR_1_21_8"}, std::pair{"java-1.21.4", "CIRCUIT_VANILLA_JAR_1_21_4"}}) {
+            const char* jar = official_jar(variable);
+            if (!jar) continue;
+            const auto d = server::load_server_data(**contracts::BundleRegistry::find(id), {jar, {}});
+            require(d.has_value(), d ? "" : d.error());
+            const auto item = [](const char* name) { return contracts::ItemStack{gameplay::items::by_name(name).value(), 1}; };
+            std::size_t stews{};
+            for (const auto& recipe : d->game->crafting) {
+                if (recipe.result.item != gameplay::items::suspicious_stew) continue;
+                ++stews;
+                require(recipe.result.count == 1 && recipe.result.components.added().size() == 1, recipe.id);
+            }
+            require(stews == 16, std::format("{} stews", stews));
+            const auto brew = [&](const char* flower) {
+                std::array<contracts::ItemStack, 9> grid{};
+                grid[0] = item("minecraft:brown_mushroom"), grid[1] = item("minecraft:red_mushroom");
+                grid[4] = item("minecraft:bowl"), grid[8] = item(flower);
+                const auto made = gameplay::recipes::match(d->game->crafting, {3, 3, grid});
+                require(made && made->result.item == gameplay::items::suspicious_stew, flower);
+                return made->result.components;
+            };
+            require(brew("minecraft:dandelion") == brew("minecraft:blue_orchid") && brew("minecraft:dandelion") != brew("minecraft:poppy"),
+                    "saturation from two flowers, and night vision");
+        }
+    });
+
     suite.run("built-in experiments are confined to data reports", [] {
         for (const auto& [id, variable] : {std::pair{"java-1.21.8", "CIRCUIT_VANILLA_JAR_1_21_8"}, std::pair{"java-1.21.4", "CIRCUIT_VANILLA_JAR_1_21_4"}}) {
             const auto& b = **contracts::BundleRegistry::find(id);
