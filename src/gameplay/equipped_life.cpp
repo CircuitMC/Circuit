@@ -424,9 +424,9 @@ void advance(RuleContext& ctx, Entity& body) {
             if (y->pickup_delay) --y->pickup_delay;
             p.pickup = !p.gear[0].empty() && !y->pickup_delay;
             if (y->note_ticks && !--y->note_ticks) y->note_block.reset();
-            if (body.tick_count % 10 == 0) m.health = std::min(body.maximum_health(), m.health + 1.f);
             gifts::receive(ctx, body);
         }
+        if (body.tick_count % 10 == 0 && m.health > 0) m.health = std::min(body.maximum_health(), m.health + 1.f);
     }
     if (!m.no_ai) {
         if (a.flee) --a.flee;

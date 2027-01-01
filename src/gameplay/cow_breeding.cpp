@@ -1533,6 +1533,8 @@ bool apply_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, c
 bool hit_projectile(RuleContext& ctx, const Entity& projectile, EntityId id, contracts::Vec3 impact,
                     float damage, contracts::PlayerKey owner, const PlayerArrow* shot, detail::BlastImpact blast = {}) {
     const auto* target = ctx.peek_entity(id);
+    // A fireball, a wind charge or lit TNT stops a shot without having a life to lose.
+    if (target && (target->directional_projectile() || target->kind == EntityKind::primed_tnt)) return false;
     if (!target || !accepts_arrow(*target) || owner == contracts::PlayerKey{} ||
         !ctx.presence_of(owner) || damage <= 0 || ctx.bundle().rules->id != contracts::portal_rules) {
         if (!target || ctx.bundle().rules->id != contracts::portal_rules)
