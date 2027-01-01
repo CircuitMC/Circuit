@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Which observer stops the guardian, resin, comparator and heart recovery",
+  "families": ["V26", "V35"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 8,
+  "seed": 50,
+  "samples": 1,
+  "players": ["alice", "bob"],
+  "world": {"load": [-16, -16, 63, 47], "flat": {"layers": [{"height": 1, "block": "minecraft:bedrock"}, {"height": 3, "block": "minecraft:dirt"}], "biome": "minecraft:mushroom_fields", "features": false, "lakes": false, "structure_overrides": []}},
+  "rules": {"mob_spawning": false, "spawn_chunk_radius": 0, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "natural_regeneration": false}
+}

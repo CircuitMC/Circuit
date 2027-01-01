@@ -247,6 +247,15 @@ class Encounters(Work):
             for topic, cases in (("fight", 4), ("ritual", 5)):
                 self.assertEqual(len(dry(known["end/" + topic], version, tree, frame, spawns=["ender_dragon"])), cases)
 
+    def test_garden(self):
+        known = probes.load()
+        for version in versions.load().values():
+            tree = Commands(version)
+            frame = {"heart": {"creaking": [1, 2, 3, 4]}}
+            self.assertEqual(len(dry(known["creatures/creaking"], version, tree, frame, spawns=["creaking"])), 9)
+            count = 132 if version.can("spring_plants") else 60
+            self.assertEqual(len(dry(known["blocks/pale_garden"], version, tree)), count)
+
     def test_readouts(self):
         for version in versions.load().values():
             root = ROOT / "tests/fixtures"
