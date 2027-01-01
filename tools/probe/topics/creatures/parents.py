@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The west parent belongs to alice, the east one to bob unless stated. Vary insertion,
-feeding order and feeder independently. Compare the two statistics deltas with the advancement
+feeding order and feeder independently for cows. Each pet is fed by its owner. Compare the two statistics deltas with the advancement
 log and the LoveCause of each parent. Consistently following one axis indicates priority,
 a split calls for a distribution. Mixed collars and coats show whether inheritance is linked.
 A birth after removing a parent means the other can finish alone. Read the actual precondition
@@ -55,7 +55,7 @@ def run(context):
         stage.events()
         before = scores()
         for i in (first, 1-first):
-            stage.interact(players[i ^ swap], handles[i])
+            stage.interact(players[0 if same else i ^ swap], handles[i])
         parents = [entity(server, handles[i], PARENTS) for i in range(2)]
         if leave in players:
             stage.players.pop(leave).quit()

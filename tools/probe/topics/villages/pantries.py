@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Compare losses from the donor with the recipient's gain and loose items. A throw without
 pickup separates sharing from mob griefing. Seed use, composter level and bone meal distinguish
-working from merely holding wheat. At tick 200 of courtship check both parents' food and homes
-before disturbing the spare bed. A child with a home means the reservation succeeded. A cost
+working from merely holding wheat. Wait for a courtship signal before disturbing the spare bed.
+Status 12 is the candidate signal used in village_life. Record the actual packets in
+20-tick windows. Without that signal the timing of an interruption remains unconfirmed. A child with a home means the reservation succeeded. A cost
 without birth means food was committed earlier. Status packets retain the signs of courtship.
 Seed 421, four runs per food and threshold, eight per disruption and composting treatment.
 """
@@ -31,6 +32,7 @@ def run(context):
         hall(server, width=8, depth=8)
         server.rules(mob_griefing=grief)
         stage.setup("?kill @e[type=!player]")
+        stage.take()
 
     def villager(label, food, job="nitwit"):
         items = ",".join(context.version.item(kind, count) for kind, count in food)
@@ -54,8 +56,20 @@ def run(context):
         for x in (1, 4, 7):
             stage.setup(*bed(x, 6))
         parents = [villager(name, [(food, count)]) for name in ("one", "two")]
-        result = {"start": history(server, 200), "views": stage.take(),
-                  "parents": [entity(server, who, FOOD + " Age") for who in parents]}
+        result = {"start": [], "views": [], "signal": None}
+        if action != "free":
+            ids = [stage.id(who) for who in parents]
+            for _ in range(50):
+                result["start"] += history(server, 20)
+                heard = stage.take()
+                result["views"].append([server.game_time(), heard])
+                if any(name == "entity_status" and p.get("entityId") in ids and p.get("entityStatus") == 12
+                       for name, p in heard.get("alice", ())):
+                    result["signal"] = server.game_time()
+                    break
+        result["start"] += history(server, 180)
+        result["views"].append([server.game_time(), stage.take()])
+        result["parents"] = [entity(server, who, FOOD + " Age") for who in parents]
         homes = [p.get("Brain", {}).get("memories", {}).get("minecraft:home", {}).get("value", {}).get("pos") for p in result["parents"]]
         spare = next(x for x in (7, 4, 1) if [x, -60, 6] not in homes)
         result["spare"] = spare
@@ -66,7 +80,7 @@ def run(context):
             stage.setup(f"fill {spare} -59 6 {spare} -58 7 stone")
         elif action == "kill":
             stage.setup(f"kill {parents[0]}")
-        result["after"] = history(server, 600)
+        result["after"] = history(server, 1000)
         result["end"] = [entity(server, who, FOOD + " Age") for who in parents]
         result["later views"] = stage.take()
         return result

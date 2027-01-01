@@ -192,6 +192,8 @@ class Dry(server.Server):
     def step(self, ticks=1):
         self.validate(f"tick step {ticks}")
         self.now += ticks
+        if ticks == 20 and any('Tags:["one"]' in role for role in list(self.roles.values())[-2:]):
+            self.players[-1].pending.append(["rx", "entity_status", {"entityId": 7, "entityStatus": 12}])
         if self.now == getattr(self, "crack", None):
             self.players[-1].pending.append(["rx", "block_break_animation", {"destroyStage": 1}])
 
