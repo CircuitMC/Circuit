@@ -345,7 +345,12 @@ void LightField::load(ChunkPos chunk, const LightWorld& world) {
                     if (!open[i]) continue;
                     const BlockPos p{x0 + static_cast<std::int32_t>(i & 15), y, z0 + static_cast<std::int32_t>(i >> 4)};
                     const auto info = light_info(world.block(p));
-                    if (light_passed(LightKind::sky, 15, above[i], info, Direction::down) != 15) {
+                    const auto passed = light_passed(LightKind::sky, 15, above[i], info, Direction::down);
+                    if (passed != 15) {
+                        // Below the top, the last full-sky cell seeds
+                        // the attenuated light. At the top it has no
+                        // such neighbor, so seed the cell itself.
+                        if (y == m.top() && passed) sky_seeds.push_back(p);
                         open[i] = false;
                         continue;
                     }

@@ -113,6 +113,35 @@ CIRCUIT_TEST("retained light drops a departing halo and joins its saved last edi
     }
 }
 
+CIRCUIT_TEST("a leaf roof across the top of a light field keeps its sky source on reload") {
+    using namespace circuit::gameplay;
+    // The five-by-five oak roof in sky_light, with its center at X=15.
+    const auto leaves = registry_block("oak_leaves", {{"persistent", "true"}});
+    std::map<BlockPos, BlockState> states;
+    for (int x = 13; x <= 17; ++x)
+        for (int z = 6; z <= 10; ++z) states[{x, 15, z}] = leaves;
+    std::set<ChunkPos> columns{left.pos, right.pos};
+    const MapLightWorld world(states, columns);
+    LightField field(0, 16);
+    const auto check = [&] {
+        const ReferenceLight reference(world, columns, 0, 15);
+        for (int x : {15, 16})
+            for (int y = 0; y < 16; ++y) {
+                const BlockPos p{x, y, 8};
+                require(field.get(LightKind::sky, p) == reference.get(LightKind::sky, p), "sky across the seam");
+            }
+        require(field.get(LightKind::sky, {15, 15, 8}) == 14 && field.get(LightKind::sky, {15, 14, 8}) == 13,
+                "recorded light in and under the leaves");
+    };
+    for (auto c : columns) field.load(c, world);
+    check();
+    columns.erase(left.pos);
+    field.unload(left.pos, world);
+    columns.insert(left.pos);
+    field.load(left.pos, world);
+    check();
+}
+
 CIRCUIT_TEST("a light field without a sky source still propagates block light across its top and column boundaries") {
     using namespace circuit::gameplay;
     constexpr BlockPos edge{15, 15, 3}, next{16, 15, 3};
