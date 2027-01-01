@@ -130,12 +130,14 @@ Tag counted(const Tag& given) {
 
 // What a body holds: an item without a namespace is a vanilla one, one without
 // a count is single and one without a slot lies in the first. Recorded on both
-// releases (vehicles/holders): an item that does not exist is left out.
-Tag held(const Tag& given, bool slots, int protocol) {
+// releases (vehicles/holders): an item that does not exist is left out, and so
+// is one beyond the last of the slots. No slots: the order is the place.
+Tag held(const Tag& given, std::int64_t slots, int protocol) {
     if (given.type() != TagType::list || given.element() != TagType::compound) return given;
     const auto* tables = protocol::ContentTables::for_protocol(protocol);
     std::vector<Tag> kept;
-    for (auto stack : counted(given).items()) {
+    const auto all = counted(given);
+    for (auto stack : all.items()) {
         const auto* id = stack.find("id");
         if (!id || id->type() != TagType::string) continue;
         const auto name = id->text().contains(':') ? id->text() : "minecraft:" + id->text();
