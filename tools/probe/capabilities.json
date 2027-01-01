@@ -23,7 +23,8 @@
       "ground",
       "links",
       "loading",
-      "neighbors"
+      "neighbors",
+      "passage"
     ],
     "chunks": [
       "waking",

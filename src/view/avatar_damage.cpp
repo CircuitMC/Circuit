@@ -124,6 +124,7 @@ void Sessions::avatar_events(const runtime::Engine& engine, net::Outbox& out, co
             if (e.c & spawn_feedback::occupied) notify("block.minecraft.bed.occupied");
             if (e.c & spawn_feedback::too_far) notify("block.minecraft.bed.too_far_away");
             if (e.c & spawn_feedback::obstructed) notify("block.minecraft.bed.obstructed");
+            if (e.c & spawn_feedback::unsafe) notify("block.minecraft.bed.not_safe");
             continue;
         }
         if (e.kind == player_sleep) {

@@ -77,6 +77,14 @@ def run(context):
     for name in ("creative", "adventure"):
         context.case(f"zombie and {name}", lambda: mode(name))
 
+    def noon():
+        bed()
+        s.setup("time set noon", "summon zombie 11.5 -60 8.5 {NoAI:1b}")
+        result = click()
+        s.setup("time set midnight")
+        return result
+    context.case("zombie at noon", noon)
+
     for axis, direction in (("x", 1), ("x", -1), ("y", 1), ("y", -1), ("z", 1), ("z", -1)):
         rows = ((7.5, 7.79, 7.81, 8.0, 8.29, 8.31, 8.5, 8.79, 8.81, 9.31) if axis != "y" else
                 (3.0, 4.0, 4.49, 4.51, 4.99, 5.01, 5.51, 6.01) if direction > 0 else (4.0, 5.0, 5.94, 5.96, 6.44, 6.46, 6.94, 6.96, 7.46, 8.0))
