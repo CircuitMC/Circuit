@@ -1038,6 +1038,12 @@ int main() {
             require(user.builtin_experiment() == "trade_rebalance", "inspection retains the underlying experiment with overrides");
             const auto* tag = user.tag("enchantment", "trades/desert_common");
             require(tag && tag->empty() && user.resources("loot_table")->at(chest) == "{}", "external pack has the last word");
+            // Recorded by experiments/trade_rails and its neighbors: clients get the features in one order of their own.
+            using Flags = std::vector<std::string>;
+            for (const auto* selected : {"trade_rebalance+minecart_improvements", "minecart_improvements+trade_rebalance"})
+                require(data::feature_flags(selected) == Flags{"minecraft:vanilla", "minecraft:trade_rebalance", "minecraft:minecart_improvements"}, selected);
+            require(data::feature_flags("minecart_improvements+redstone_experiments") ==
+                    Flags{"minecraft:redstone_experiments", "minecraft:vanilla", "minecraft:minecart_improvements"}, "dust before vanilla");
             const auto both = data::DataPacks::load(b, {jar, {dir.path}}, all, "trade_rebalance+minecart_improvements").value();
             require(both.packs().size() == 4 && both.packs()[1].name == "trade_rebalance" && both.packs()[2].name == "minecart_improvements" &&
                     both.packs()[3].name == dir.path.filename() && fingerprints.insert(both.fingerprint()).second,

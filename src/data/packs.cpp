@@ -717,7 +717,7 @@ bool same_experiments(std::string_view a, std::string_view b) {
 
 std::vector<std::string> feature_flags(std::string_view selection) {
     std::vector<std::string> out;
-    for (const std::string_view name : {"redstone_experiments", "vanilla", "minecart_improvements", "trade_rebalance"})
+    for (const std::string_view name : {"redstone_experiments", "vanilla", "trade_rebalance", "minecart_improvements"})
         if (name == "vanilla" || selects_experiment(selection, name)) out.push_back("minecraft:" + std::string(name));
     return out;
 }
