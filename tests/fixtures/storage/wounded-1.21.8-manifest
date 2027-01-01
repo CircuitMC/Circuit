@@ -1,0 +1,5 @@
+circuit-world 1
+bundle java-1.21.8
+rules circuit-reference-rules-v15
+checkpoint ckpt-00000000000000000017-0000000001.bin 96a59e9a8b9af8cfadc8bdd1d45f2865a968343f5aee5a879df3ec68d5a45b0e
+wal wal-00000000000000000017-0000000001.log

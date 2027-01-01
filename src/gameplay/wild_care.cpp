@@ -119,7 +119,7 @@ Plan interact(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& actor, s
         m.victim = {};
     } else if (parrot && held.item == items::cookie) {
         poison = true;
-    } else if (wolf && wolf->owner != PlayerKey{} && food_item && m.health < p.maximum(type)) {
+    } else if (wolf && wolf->owner != PlayerKey{} && food_item && m.health < actor.maximum_health()) {
         int nutrition = 1;
         if (held.item != items::rabbit_stew) {
             if (const auto* meal = food::of(held.item)) nutrition = meal->nutrition;
@@ -131,7 +131,7 @@ Plan interact(RuleContext& ctx, const PlayerUseAnimal& c, const Entity& actor, s
                 nutrition = custom->nutrition;
             }
         } else left = items::bowl;
-        m.health = std::min(p.maximum(type), m.health + 2.f * nutrition);
+        m.health = std::min(actor.maximum_health(), m.health + 2.f * nutrition);
     } else if (wolf && wolf->owner == key && dye) {
         if (wolf->collar == *dye) return std::unexpected(ErrorCode::not_usable);
         wolf->collar = *dye;

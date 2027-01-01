@@ -77,16 +77,7 @@ bool synced(Attribute a) noexcept { return entries[static_cast<std::size_t>(a)].
 
 double value(const Instance& instance) noexcept {
     const auto& e = entries[static_cast<std::size_t>(instance.attribute)];
-    double v = e.base;
-    for (const auto& m : instance.modifiers)
-        if (m.operation == Operation::add_value) v += m.amount;
-    double times = 1.0;
-    for (const auto& m : instance.modifiers)
-        if (m.operation == Operation::add_multiplied_base) times += m.amount;
-    v *= times;
-    for (const auto& m : instance.modifiers)
-        if (m.operation == Operation::add_multiplied_total) v *= 1.0 + m.amount;
-    return std::clamp(v, e.min, e.max);
+    return std::clamp(contracts::combine_attribute(e.base, instance.modifiers), e.min, e.max);
 }
 
 std::optional<EffectModifier> effect_modifier(std::uint8_t effect, std::int32_t amplifier) noexcept {

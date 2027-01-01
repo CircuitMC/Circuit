@@ -3353,6 +3353,10 @@ int main() {
             for (auto kind : circuit::gameplay::spawner_kinds) {
                 const std::string id(entity_kind_name(kind));
                 const auto source = create(profile(id.c_str()));
+                if (kind == EntityKind::happy_ghast && version.protocol == 769) {
+                    require(!anvil::import_world(source, version, expanded), "1.21.4 has no happy ghast to spawn");
+                    continue;
+                }
                 const auto inert = anvil::import_world(source, version, {.entity_namespace = ns}).value();
                 const auto& raw = inert.state.overworld().block_entities.front().second;
                 require(!raw.spawner && !raw.saved.bytes().empty(), "all profiles default to opaque");
@@ -3430,6 +3434,11 @@ int main() {
             auto undrawn = Tag::compound();
             for (const auto& name : pair.keys()) if (name != "SpawnData") undrawn.set(name, *pair.find(name));
             planned(std::move(undrawn), 2, false);
+            // An egg used on a cage leaves SpawnData with an empty list
+            // (clicks.txt). That state is kept, not refused.
+            auto chosen = cow;
+            chosen.set("SpawnPotentials", Tag::list(TagType::compound));
+            planned(std::move(chosen), 0, true);
             hostile = profile("minecraft:creeper");
             hostile.set("Delay", Tag::short_(-2));
             reject(std::move(hostile));
@@ -3440,7 +3449,6 @@ int main() {
             reject(cow, true, false);
             reject(profile("minecraft:warden"));
             wrong("SpawnPotentials", *profile("minecraft:warden").find("SpawnPotentials"));
-            wrong("SpawnPotentials", Tag::list(TagType::compound));
             wrong("Delay", Tag::int_(31));
             wrong("Delay", Tag::short_(-2));
             wrong("SpawnRange", Tag::short_(9));
