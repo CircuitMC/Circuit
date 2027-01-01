@@ -656,7 +656,8 @@ void vertical_step(RuleContext& ctx, PlayerAvatar& p, Pose pose, const Contact& 
         if (physics::collide(body(p.position, pose.id()), {0, v, 0}, shapes).y != v) v = 0;
     }
     static const auto slow = effects::id("slow_falling").value();
-    const double gravity = living::amplifier(p.living, slow) ? .01 : .08;
+    const auto own = living::attribute(p.living, Attribute::gravity);
+    const double gravity = living::amplifier(p.living, slow) ? std::min(own, .01) : own;
     p.vertical_motion = c.water ? v * .8f - gravity / 16 : (v - gravity) * .98f;
 }
 

@@ -77,6 +77,10 @@
 
 namespace circuit::gameplay::animal {
 namespace {
+double gravity(const Entity& body) noexcept {
+    return body.animal().no_gravity ? 0. : body.attribute(contracts::AttributeKey::gravity, .08);
+}
+
 
 BreedCandidate pose(const Entity& e) {
     return {e.uuid, e.position, e.animal().timers, *animal_species(e.kind)};
@@ -548,7 +552,7 @@ void move_calf(RuleContext& ctx, Entity& body) {
     }
     body.velocity.x *= drag;
     body.velocity.z *= drag;
-    body.velocity.y = (body.velocity.y - (body.animal().no_gravity ? 0. : 0.08)) * 0.98F;
+    body.velocity.y = (body.velocity.y - gravity(body)) * 0.98F;
     if (body.kind == EntityKind::chicken && !body.on_ground && body.velocity.y < 0) body.velocity.y *= 0.6;
     // Without a known column at its new place it stays where it was.
     if (contracts::within_border(body.position) && valid_animal_height(body, ctx.bundle(), ctx.world()) &&
@@ -1822,14 +1826,14 @@ void drift(RuleContext& ctx, Entity& body) {
         if (ctx.bundle().rules->falls == contracts::FallDistance::before_landing)
             body.fall_distance = static_cast<float>(body.fall_distance);
     }
-    const double gravity = body.animal().no_gravity ? 0. : .08;
+    const double pull = gravity(body);
     if (water.inside) {
-        v = {v.x * .8f, v.y * .8f - gravity / 16., v.z * .8f};
+        v = {v.x * .8f, v.y * .8f - pull / 16., v.z * .8f};
         if (std::abs(step.x - moved.x) > 1.e-7 || std::abs(step.z - moved.z) > 1.e-7) {
             const auto& p = body.position;
             if (!detail::in_blocks(ctx, physics::box_at({p.x + step.x, p.y + .6, p.z + step.z}, size.width, size.height))) v.y = .3;
         }
-    } else v = {v.x * drag, (v.y - gravity) * .98f, v.z * drag};
+    } else v = {v.x * drag, (v.y - pull) * .98f, v.z * drag};
     if (body.kind == EntityKind::chicken && !body.on_ground && v.y < 0) v.y *= .6;
     // Without a known column at its new place it stays where it was.
     if (contracts::within_border(body.position) && valid_animal_height(body, ctx.bundle(), ctx.world()) &&
@@ -1842,7 +1846,7 @@ void coast_adult(RuleContext& ctx, Entity& self) {
     // A missing floor stops a pursuit, not gravity. Unsupported material
     // or an unknown swept column still prevents speculative movement.
     const CowMotion motion{self.position, self.velocity, self.on_ground, self.animal().activity.yaw,
-                           {}, {}, self.animal().no_gravity, self.contact.drag};
+                           {}, {}, gravity(self), self.contact.drag};
     const auto move = coast_cow(terrain_at(ctx, true), motion, *animal_species(self.kind));
     if (move) apply_motion(ctx, self, *move);
     else if (move.error() == NavigationError::unsupported) drift(ctx, self);
@@ -1965,7 +1969,7 @@ bool approach_food(RuleContext& ctx, Entity& self, AnimalPayload& next, bool dec
     const CowMotion motion{feet, self.velocity, self.on_ground, next.activity.yaw, waypoint,
                            AnimalMotionEffects::read(self.animal_effects(), self.animal_effect_profile().detached,
                                                      self.contact.frost_modifier ? self.frozen_ticks : 0),
-                           self.animal().no_gravity, self.contact.drag, saved_speed(self)};
+                           gravity(self), self.contact.drag, saved_speed(self)};
     const auto move = follow_food(terrain, motion, goal, input, species);
     if (!move || rough || !has_walking_floor(terrain, move->position, species)) {
         const float factor = self.kind == EntityKind::cow ? 1.25f : self.kind == EntityKind::pig ? 1.2f :
@@ -2147,7 +2151,7 @@ pursue(RuleContext& ctx, Entity self, std::uint64_t slot, contracts::Tick starte
     const CowMotion body{self.position, self.velocity, self.on_ground, steering.yaw, steering.waypoint,
                          AnimalMotionEffects::read(self.animal_effects(), self.animal_effect_profile().detached,
                                                    self.contact.frost_modifier ? self.frozen_ticks : 0),
-                         self.animal().no_gravity, self.contact.drag, saved_speed(self)};
+                         gravity(self), self.contact.drag, saved_speed(self)};
     const auto input = bundle.protocol == 769 ? WalkingInput::damped : WalkingInput::direct;
     const auto move = plan_cow_approach(terrain, pose(self), peers, body, prior, turn, input);
     if (!move) {

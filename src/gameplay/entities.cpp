@@ -445,7 +445,7 @@ bool move_entity(RuleContext& ctx, Vec3& position, Vec3& velocity, Vec3 movement
         }
     const auto start = position;
     const bool walks = self && ctx.bundle().rules->id == contracts::portal_rules && ground_climber(*self);
-    const auto reach = walks ? climbing_step(self->kind) : 0.f;
+    const auto reach = walks ? climbing_step(*self) : 0.f;
     Vec3 made{};
     const bool landed = move_body(ctx,position,velocity,movement,width,height,self,&made,reach);
     if (moved) *moved = made;
