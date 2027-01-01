@@ -469,10 +469,8 @@ Bytes Compiler::component_value(std::string_view name, const Json& value) {
     } else if (item_metadata::accepts(name) && name != "lore") {
         out = item_metadata::encode(codec, *type, literal(value), context);
     } else {
-        const bool data = name == "custom_data";
-        auto saved = codec.from_save(*type, data ? stored_data(data_value(value, modern(*kit())), modern(*kit()))
-                                                 : literal(value), context);
-        if (saved) out = std::move(*saved);
+        out = component_argument(*type, name == "custom_data" ? stored_data(data_value(value, modern(*kit())), modern(*kit()))
+                                                               : literal(value), tables, codec, context);
     }
     require(out.has_value());
     return std::move(*out);

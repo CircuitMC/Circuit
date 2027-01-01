@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "item_argument.hpp"
 #include "reward_program.hpp"
 #include "item_text.hpp"
 #include <circuit/gameplay/effects.hpp>
@@ -27,13 +28,14 @@ Tag literal(const Json& v) {
         return out;
     }
     case Json::Kind::array: {
-        auto out = Tag::list(TagType::end);
-        for (const auto& value : v.items()) {
-            auto part = literal(value);
-            require(out.element() == TagType::end || out.element() == part.type());
-            out.push(std::move(part));
-        }
-        return out;
+        // Whole numbers among others are numbers of the same kind.
+        std::vector<Tag> parts;
+        for (const auto& value : v.items()) parts.push_back(literal(value));
+        const auto number = [](const Tag& part) { return part.type() == TagType::int_ || part.type() == TagType::double_; };
+        if (std::ranges::all_of(parts, number) && std::ranges::any_of(parts, [](const Tag& part) { return part.type() == TagType::double_; }))
+            for (auto& part : parts)
+                if (part.type() == TagType::int_) part = Tag::double_(static_cast<double>(part.integer()));
+        return storage_list(std::move(parts));
     }
     default: throw Unavailable{};
     }
