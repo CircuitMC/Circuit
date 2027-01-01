@@ -70,4 +70,36 @@ CIRCUIT_TEST("turtle eggs crack one by one under a player who does not sneak") {
     }
 }
 
+CIRCUIT_TEST("the attributes of a cow decide how it falls and what the landing costs") {
+    // survival/creature_attributes: ten blocks down, the height after ten
+    // turns and the health at rest (1.21.4 and 1.21.8).
+    struct Row { Key key; double base, y; float old, last; };
+    const Row rows[] = {{Key::gravity, .08, -3.346270382411404, 3, 3}, {Key::gravity, .02, -.836567595602844, 3, 3},
+                        {Key::gravity, .2, -8.36567595602851, 4, 3}, {Key::gravity, 0, 0, 10, 10},
+                        {Key::gravity, -.01, .418283797801436, 10, 10}, {Key::fall_damage_multiplier, 0, -3.346270382411404, 10, 10},
+                        {Key::fall_damage_multiplier, .5, -3.346270382411404, 6, 7}, {Key::fall_damage_multiplier, 2, -3.346270382411404, 0, 0},
+                        {Key::safe_fall_distance, 0, -3.346270382411404, 0, 0}, {Key::safe_fall_distance, 8, -3.346270382411404, 8, 8},
+                        {Key::safe_fall_distance, 20, -3.346270382411404, 10, 10}};
+    for (auto game : games) for (const auto& row : rows) {
+        Court c(game);
+        c.step({SummonEntity{"minecraft:cow", {6.5, 74, 6.5}, {}}});
+        auto state = c.strict->dump();
+        auto& cow = state.level(level).entities.front();
+        cow.position = {6.5, 74, 6.5};
+        cow.velocity = {};
+        require(cow.set_saved_attributes(SavedAttributes::make({{row.key, row.base, {}}}).value()), "a cow has these");
+        c.open(state);
+        for (int i = 0; i < 10; ++i) c.step();
+        const auto falling = c.strict->dump().overworld().entities.front();
+        require(std::abs(falling.position.y - 74 - row.y) < 1e-9, "the way after ten turns");
+        float health = 10;
+        for (int i = 0; i < 40; ++i) {
+            const auto now = c.step();
+            const auto& all = now.overworld().entities;
+            health = all.empty() || all.front().kind != EntityKind::cow ? 0 : all.front().animal_health();
+        }
+        require(health == (c.bundle.protocol == 772 ? row.last : row.old), "what the landing cost");
+    }
+}
+
 } // namespace
