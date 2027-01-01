@@ -579,6 +579,10 @@ bool foreign(std::string_view field, bool alive, bool mob) {
 }
 } // namespace
 
+bool foreign(std::string_view field, const gameplay::Entity& e) {
+    return foreign(field, living(e), living(e) && e.kind != gameplay::EntityKind::armor_stand);
+}
+
 std::optional<std::string> plain_name(const gameplay::Entity& entity, const protocol::ContentTables& tables, const data::DataPacks* packs) {
     if (!packs) return actor_name(entity);
     const auto label = view::data_entity_name(entity, tables);
@@ -635,14 +639,14 @@ std::expected<std::vector<EntityTarget>, EntityTargetError> match(
             return same != t.exclude;
         });
     };
-    const auto approved = [&](std::string_view type) {
+    const auto approved = [&](std::string_view type, const EntityTarget& ref, contracts::Vec3 at) {
         for (const auto& test : selector.predicates) {
             const auto* sources = world.packs ? world.packs->resources("predicate") : nullptr;
             const auto found = sources ? sources->find(test.text) : decltype(sources->end()){};
             std::optional<bool> value = false; // an unknown one matches nothing, negated or not
             if (!sources || found == sources->end()) return false;
             const auto root = auth::Json::parse(found->second);
-            value = root ? predicate(*root, type, *world.packs) : std::nullopt;
+            value = world.approves ? world.approves(test.text, ref, at) : root ? predicate(*root, type, *world.packs) : std::nullopt;
             if (!value) return missing = true, false;
             if (*value == test.exclude) return false;
         }
@@ -739,7 +743,8 @@ std::expected<std::vector<EntityTarget>, EntityTargetError> match(
         }
         if (!near(squared) || !facing(player.yaw, player.pitch)) continue;
         if (!selector.data.empty() && !world.read_player) return std::unexpected(Error::unavailable);
-        if (!stored([&](std::string_view field) { return world.read_player(player.key, field); }, true, false) || !approved("minecraft:player")) {
+        if (!stored([&](std::string_view field) { return world.read_player(player.key, field); }, true, false) || 
+            !approved("minecraft:player", {player.dimension, {}, uuid}, player.position)) {
             if (missing) return std::unexpected(Error::unavailable);
             continue;
         }
@@ -785,7 +790,7 @@ std::expected<std::vector<EntityTarget>, EntityTargetError> match(
                 return world.read_entity(e, field);
             };
             if (!stored(read,
-                        living(e), living(e) && e.kind != gameplay::EntityKind::armor_stand) || !approved(type)) return;
+                        living(e), living(e) && e.kind != gameplay::EntityKind::armor_stand) || !approved(type, {level, e.id, e.uuid}, e.position)) return;
             accept({level, e.id, e.uuid}, squared);
         };
         if (selector.self) {

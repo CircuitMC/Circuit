@@ -60,10 +60,13 @@ inline int integer(const Json& v, int lo, int hi) {
     require(f >= lo && f <= hi);
     return static_cast<int>(f);
 }
+// Fields of other forms, and those which Circuit cannot run everywhere. A name
+// that no form has is passed over, as both official servers do.
+[[nodiscard]] bool format_field(std::string_view name);
 inline void fields(const Json& v, std::initializer_list<std::string_view> names) {
     if (v.kind() != Json::Kind::object) invalid("expected an object");
     for (const auto& [name, value] : v.members())
-        if (std::ranges::find(names, name) == names.end()) unsupported("field " + name);
+        if (std::ranges::find(names, name) == names.end() && format_field(name)) unsupported("field " + name);
 }
 
 struct Draw {
@@ -163,6 +166,9 @@ struct Compiler {
     const GameData& data;
     std::map<std::string, std::shared_ptr<const Table>, std::less<>> cache{};
     Condition entity(const Json&, std::string_view target, int depth);
+    // The tests that a roll answers from its own fields.
+    Condition known_entity(const Json&, std::string_view target, int depth);
+    Condition known_location(const Json&, int depth);
     int remaining{};
     using Bounds = std::pair<std::optional<Number>, std::optional<Number>>;
     Bounds bounds(const Json&, int depth);
@@ -207,7 +213,15 @@ struct Compiler {
 [[nodiscard]] gameplay::RewardSource entity_role(std::string_view name);
 [[nodiscard]] protocol::nbt::Tag read_tag(std::span<const std::byte>);
 // Text of a pack that needs no entity to resolve.
-[[nodiscard]] protocol::nbt::Tag plain_text(const Json&, std::int32_t protocol);
+[[nodiscard]] protocol::nbt::Tag plain_text(const Json&, const protocol::ContentTables&);
+// Text that may name an entity, a score or data: they are read for an entity
+// of the roll each time.
+struct ItemText {
+    protocol::nbt::Tag form{};
+    std::optional<gameplay::RewardSource> reader{};
+    [[nodiscard]] protocol::nbt::Tag shown(Draw&) const;
+};
+[[nodiscard]] ItemText item_text(const Json& text, const Json* entity, const protocol::ContentTables&);
 [[nodiscard]] protocol::nbt::Tag literal(const Json&);
 // Data as an item keeps it: 1.21.4 turns a list of one integer type into an
 // array.

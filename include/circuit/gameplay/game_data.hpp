@@ -39,6 +39,7 @@ struct Entity;
 struct FishPayload;
 class RewardTable;
 class ItemModifier;
+class RewardPredicate;
 
 struct BlockTool {
     registry::Tool tool{};
@@ -77,6 +78,8 @@ struct GameData {
     // The packs' item_modifier files; an id whose functions Circuit cannot
     // run is absent.
     std::map<std::string, std::shared_ptr<const ItemModifier>, std::less<>> item_modifiers{};
+    // The packs' predicate files, for commands and selectors.
+    std::map<std::string, std::shared_ptr<const RewardPredicate>, std::less<>> predicates{};
     // Named trial profiles are resolved against the selected pack stack.
     // Inline profiles in block records take no registry slot.
     std::map<std::string, contracts::trial::Config, std::less<>> trial_profiles;

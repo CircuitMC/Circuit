@@ -137,11 +137,67 @@ struct Program final : gameplay::ItemModifier {
         }
     }
 };
+
+struct Predicate final : gameplay::RewardPredicate {
+    Conditions tests;
+    [[nodiscard]] std::optional<bool> test(const GameData& data, RewardRandom& random, const RewardContext& context) const override {
+        try {
+            Draw d{data, random, context};
+            const bool result = pass(d, tests);
+            random = d.random;
+            return result;
+        } catch (const Unavailable&) {
+            return {};
+        } catch (const std::logic_error&) {
+            return {};
+        }
+    }
+};
 } // namespace
 
 } // namespace circuit::server::rewards
 
 namespace circuit::server {
+std::expected<std::shared_ptr<const gameplay::RewardPredicate>, std::string> compile_predicate(
+    const auth::Json& node, const gameplay::GameData& game, const data::DataPacks& packs,
+    const protocol::ContentTables& tables, const protocol::ComponentCodec& codec, const protocol::ComponentContext& context) {
+    rewards::Compiler compiler{packs, tables, codec, context, game};
+    compiler.remaining = 32768;
+    try {
+        auto program = std::make_shared<rewards::Predicate>();
+        if (node.kind() == auth::Json::Kind::array)
+            for (const auto& test : node.items()) program->tests.push_back(compiler.condition(test, 0));
+        else program->tests.push_back(compiler.condition(node, 0));
+        return program;
+    } catch (const rewards::Invalid& error) {
+        return std::unexpected(error.reason);
+    } catch (const rewards::Unsupported& error) {
+        return std::unexpected("unsupported " + error.feature);
+    } catch (const rewards::Unavailable&) {
+        return std::unexpected("unsupported predicate");
+    } catch (const std::logic_error&) {
+        return std::unexpected("value out of range");
+    }
+}
+
+std::function<bool(const contracts::ItemStack&)> compile_item_test(
+    const auth::Json& node, const gameplay::GameData& game, const data::DataPacks& packs,
+    const protocol::ContentTables& tables, const protocol::ComponentCodec& codec, const protocol::ComponentContext& context) {
+    rewards::Compiler compiler{packs, tables, codec, context, game};
+    compiler.remaining = 32768;
+    try {
+        return [test = compiler.stack_test(node, 0), &game](const contracts::ItemStack& stack) {
+            const gameplay::RewardContext nowhere;
+            rewards::Draw draw{game, {}, nowhere};
+            return !stack.empty() && test(draw, stack, stack.count);
+        };
+    } catch (const rewards::Unavailable&) {
+        return {};
+    } catch (const std::logic_error&) {
+        return {};
+    }
+}
+
 std::shared_ptr<const gameplay::ItemModifier> compile_item_modifier(
     const auth::Json& node, const gameplay::GameData& game, const data::DataPacks& packs,
     const protocol::ContentTables& tables, const protocol::ComponentCodec& codec, const protocol::ComponentContext& context) {

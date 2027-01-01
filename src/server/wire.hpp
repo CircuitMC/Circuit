@@ -250,6 +250,7 @@ struct Chat {
 struct Sneak {
     bool sneaking{};
     std::optional<std::uint8_t> directions{};
+    std::uint8_t keys{}; // all of them: forward, backward, left, right, jump, sneak, sprint
 };
 struct Flying {
     bool flying{};

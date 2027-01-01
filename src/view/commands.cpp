@@ -1609,6 +1609,8 @@ std::vector<server::CommandPlayer> Sessions::command_roster(std::string_view exp
                 players.back().advancements = &it->second;
             }
         }
+        players.back().sneaking = player.sneaking;
+        players.back().keys = client.held_keys;
     }
     return players;
 }

@@ -611,6 +611,7 @@ private:
         // A key change is immediate for movement. The eye height on an
         // entity use is sampled before this entire inbound prefix.
         std::optional<bool> sneak_before_key{}, reported_sneak{};
+        std::uint8_t held_keys{}; // see input::Sneak::keys
         std::optional<std::tuple<float, std::int32_t, float>> health{};
         std::vector<std::int32_t> acknowledgements{};
         struct Hit {

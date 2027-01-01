@@ -484,7 +484,7 @@ std::expected<std::optional<Intent>, CodecError> Wire::parse_play(std::int32_t i
         // player command (client/spectators: its server ignores this one's).
         TRY(flags, r.u8());
         return done(intent::Sneak{protocol_ >= 770 && (*flags & 0x20) != 0,
-                                  static_cast<std::uint8_t>(*flags & 15)});
+                                  static_cast<std::uint8_t>(*flags & 15), static_cast<std::uint8_t>(*flags & 127)});
     }
     if (id == i.sb_player_abilities) {
         TRY(flags, r.u8());

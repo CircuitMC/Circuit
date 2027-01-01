@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "reward_attributes.hpp"
 #include "reward_program.hpp"
+#include "text_component.hpp"
 #include "instrument_argument.hpp"
 #include "item_argument.hpp"
 #include "item_metadata.hpp"
@@ -429,28 +430,35 @@ void settle_components(const Kit& kit, ItemStack& stack) {
     require(close(kit, stack, parts));
 }
 
-Tag plain_text(const Json& v, std::int32_t protocol) {
-    const auto plain = [](const auto& self, const Json& node) -> bool {
-        if (node.kind() == Json::Kind::array)
-            return std::ranges::all_of(node.items(), [&](const Json& part) { return self(self, part); });
-        if (node.kind() != Json::Kind::object) return node.kind() != Json::Kind::null;
-        // Parts to resolve, and events whose forms are checked elsewhere.
-        for (auto key : {"selector", "score", "nbt", "hoverEvent", "clickEvent", "hover_event", "click_event", "shadow_color"})
-            if (node.find(key)) return false;
-        for (auto key : {"extra", "with"})
-            if (const auto* parts = node.find(key); parts && !self(self, *parts)) return false;
-        return node.find("text") || node.find("translate") || node.find("keybind");
-    };
-    if (!plain(plain, v)) unsupported("dynamic item text");
-    return item_metadata::display_text(v, protocol);
+ItemText item_text(const Json& v, const Json* entity, const protocol::ContentTables& tables) {
+    if (auto text = item_metadata::pack_text(v, tables.protocol())) return {std::move(*text)};
+    auto form = text::read(v, tables);
+    if (!form) unsupported("item text");
+    if (!text::dynamic(*form)) return {std::move(*form)};
+    // Without an entity the parts would stay as they are written.
+    if (!entity) unsupported("dynamic item text without an entity");
+    require(entity->kind() == Json::Kind::string);
+    return {std::move(*form), entity_role(entity->as_string())};
 }
+
+Tag ItemText::shown(Draw& d) const {
+    if (!reader) return form;
+    require(static_cast<bool>(d.context.queries.text));
+    Writer w;
+    protocol::nbt::write_network(w, form);
+    const auto bytes = d.context.queries.text(*reader, w.bytes());
+    require(bytes.has_value());
+    return read_tag(*bytes);
+}
+
+Tag plain_text(const Json& v, const protocol::ContentTables& tables) { return item_text(v, nullptr, tables).form; }
 
 Bytes Compiler::component_value(std::string_view name, const Json& value) {
     const auto type = codec.type_id(name);
     require(type && name != "damage");
     std::optional<Bytes> out;
     if (item_metadata::text(name) && name != "lore") {
-        out = item_metadata::text_value(codec, *type, plain_text(value, codec.protocol()), context, false);
+        out = item_metadata::text_value(codec, *type, plain_text(value, tables), context, false);
     } else if (item_metadata::accepts(name) && name != "lore") {
         out = item_metadata::encode(codec, *type, literal(value), context);
     } else {
@@ -481,9 +489,11 @@ Modifier Compiler::edit(const Json& node, std::string_view kind, int depth) {
     }
     if (kind == "set_lore") {
         fields(node, {"function", "conditions", "lore", "mode", "offset", "size", "entity"});
-        std::vector<Tag> lines;
-        for (const auto& line : array(field(node, "lore"))) lines.push_back(plain_text(line, codec.protocol()));
-        return [parts, lines = std::move(lines), join = splice(node)](Draw&, Draft& s) {
+        std::vector<ItemText> texts;
+        for (const auto& line : array(field(node, "lore"))) texts.push_back(item_text(line, node.find("entity"), tables));
+        return [parts, texts = std::move(texts), join = splice(node)](Draw& d, Draft& s) {
+            std::vector<Tag> lines;
+            for (const auto& text : texts) lines.push_back(text.shown(d));
             std::vector<Tag> lore;
             if (const auto old = component_of(*parts, s.item, "lore")) {
                 Reader in(*old);
@@ -586,7 +596,7 @@ Modifier Compiler::edit(const Json& node, std::string_view kind, int depth) {
         std::vector<Filterable<Tag>> pages;
         for (const auto& v : array(field(node, "pages")))
             pages.push_back(filterable<Tag>(v, [&](const Json& page) {
-                return written ? plain_text(page, codec.protocol()) : Tag::string(words(page));
+                return written ? plain_text(page, tables) : Tag::string(words(page));
             }));
         return [parts, written, pages = std::move(pages), join = splice(node)](Draw&, Draft& s) {
             const auto name = written ? "written_book_content" : "writable_book_content";

@@ -15,6 +15,33 @@ std::uint16_t Compiler::item(std::string_view name) const {
     return *id;
 }
 
+bool format_field(std::string_view name) {
+    static constexpr std::string_view known[]{
+        "absolute", "active", "add", "added", "advancements", "ambient", "amount", "amplifier", "append",
+        "attribute", "author", "base", "biomes", "block", "blocks", "blocks_set_on_fire", "body", "bonus_rolls",
+        "can_see_sky", "chance", "chances", "chest", "children", "color", "colors", "component", "components",
+        "condition", "conditions", "contains", "count", "damage", "decoration", "denominator", "destination",
+        "dimension", "direct_entity", "distance", "durability", "duration", "effects", "enchanted_chance",
+        "enchantment", "enchantments", "entity", "entity_struck", "entries", "equipment", "exclude", "expand",
+        "expected", "explosions", "fade_colors", "fall_distance", "fallback", "feet", "filtered", "flags",
+        "flight_duration", "floats", "fluid", "fluids", "formula", "function", "functions", "gamemode", "generation",
+        "has_raid", "has_trail", "has_twinkle", "head", "horizontal", "horizontal_speed", "id", "in_open_water",
+        "include", "input", "is_baby", "is_captain", "is_direct", "is_flying", "is_on_fire", "is_on_ground",
+        "is_sneaking", "is_sprinting", "is_swimming", "item", "item_filter", "items", "legs", "level", "levels",
+        "light", "limit", "location", "looking_at", "lore", "mainhand", "material", "max", "min", "mode", "modifier",
+        "modifiers", "movement", "movement_affected_by", "n", "name", "nbt", "numerator", "offhand", "offset",
+        "offsetX", "offsetY", "offsetZ", "only_compatible", "op", "operation", "ops", "options", "p", "pages",
+        "parameters", "passenger", "path", "pattern", "patterns", "per_level_above_first", "period", "periodic_tick",
+        "pools", "position", "predicate", "predicates", "properties", "quality", "raining", "random_sequence",
+        "range", "raw", "recipes", "replace", "resolved", "rolls", "saddle", "scale", "score", "scores",
+        "search_radius", "seed", "shape", "sheared", "size", "skip_existing_chunks", "slot", "slots", "smokey",
+        "song", "source", "source_entity", "speed", "state", "stats", "stepping_on", "storage", "strings",
+        "structures", "tag", "tags", "target", "targeted_entity", "team", "term", "terms", "test", "thundering",
+        "title", "toggles", "trail", "twinkle", "type", "type_specific", "unenchanted_chance", "value", "values",
+        "variant", "vehicle", "vertical_speed", "visible", "weight", "x", "y", "z", "zoom"};
+    return std::ranges::binary_search(known, name);
+}
+
 std::vector<std::string> Compiler::ids(std::string_view registry, const Json& spec) const {
     std::vector<std::string> result;
     if (spec.kind() == Json::Kind::array) {
@@ -90,6 +117,14 @@ Entry Compiler::entry(const Json& node, int depth) {
                     invalid("missing loot table " + id);
             }
         }
+    } else if (kind == "dynamic") {
+        // What a block holds. Nothing else gives these stacks.
+        fields(node, {"type", "conditions", "weight", "quality", "functions", "name"});
+        (void)key(field(node, "name"));
+        e.tests.emplace_back([](Draw& d) {
+            require(!d.context.block || !d.context.block->entity);
+            return true;
+        });
     } else throw Unavailable{};
     return e;
 }
@@ -226,6 +261,14 @@ void compile_reward_tables(gameplay::GameData& game, const data::DataPacks& pack
             if (!node) continue;
             if (auto program = compile_item_modifier(*node, game, packs, tables, codec, context))
                 game.item_modifiers.emplace(name, std::move(program));
+        }
+    game.predicates.clear();
+    if (const auto* predicates = packs.resources("predicate"))
+        for (const auto& [name, text] : *predicates) {
+            const auto node = auth::Json::parse(text);
+            if (!node) continue;
+            if (auto program = compile_predicate(*node, game, packs, tables, codec, context))
+                game.predicates.emplace(name, std::move(*program));
         }
 }
 

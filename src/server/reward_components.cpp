@@ -134,7 +134,14 @@ Modifier Compiler::component(const Json& node, std::string_view kind, int depth)
         const auto* name = node.find("name");
         if (!name) return [](Draw&, Draft&) {};
         const std::string field = target ? *target : "custom_name";
-        auto value = item_metadata::text_value(codec, *codec.type_id(field), plain_text(*name, codec.protocol()), context, true);
+        const auto type = *codec.type_id(field);
+        auto text = item_text(*name, node.find("entity"), tables);
+        if (text.reader) return [parts = kit(), field, type, text = std::move(text)](Draw& d, Draft& s) {
+            auto value = item_metadata::text_value(parts->codec, type, text.shown(d), parts->context, true);
+            require(value.has_value());
+            set_component(*parts, s.item, field, std::move(*value));
+        };
+        auto value = item_metadata::text_value(codec, type, text.form, context, true);
         require(value.has_value());
         return [parts = kit(), field, value = std::move(*value)](Draw&, Draft& s) {
             set_component(*parts, s.item, field, value);

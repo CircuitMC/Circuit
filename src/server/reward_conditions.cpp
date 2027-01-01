@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "entity_test.hpp"
 #include "nbt_path.hpp"
 #include "reward_program.hpp"
 #include <charconv>
@@ -188,6 +189,33 @@ Conditions Compiler::conditions(const Json& node, int depth) {
     return result;
 }
 
+// The tests of a place that a roll answers from its own fields.
+Condition Compiler::known_location(const Json& p, int depth) {
+    fields(p, {"dimension", "biomes", "position"});
+    std::optional<contracts::DimensionId> dimension;
+    if (const auto* id = p.find("dimension")) {
+        dimension = contracts::dimension_by_name(key(*id));
+        require(dimension.has_value());
+    }
+    std::optional<std::vector<std::string>> biomes;
+    if (const auto* v = p.find("biomes")) biomes = ids("worldgen/biome", *v);
+    std::optional<Bounds> x, y, z;
+    if (const auto* at = p.find("position")) {
+        fields(*at, {"x", "y", "z"});
+        if (const auto* v = at->find("x")) x = bounds(*v, depth + 1);
+        if (const auto* v = at->find("y")) y = bounds(*v, depth + 1);
+        if (const auto* v = at->find("z")) z = bounds(*v, depth + 1);
+    }
+    return [dimension, biomes = std::move(biomes), x, y, z](Draw& d) {
+        const auto& c = d.context;
+        require((!dimension || c.dimension) && (!biomes || !c.biome.empty()) && (!(x || y || z) || c.position));
+        return (!dimension || dimension == c.dimension) &&
+               (!biomes || std::ranges::find(*biomes, c.biome) != biomes->end()) &&
+               (!x || within(d, *x, c.position->x)) && (!y || within(d, *y, c.position->y)) &&
+               (!z || within(d, *z, c.position->z));
+    };
+}
+
 Condition Compiler::condition(const Json& node, int depth) {
     consume(depth);
     const auto kind = type(node, "condition");
@@ -228,19 +256,12 @@ Condition Compiler::condition(const Json& node, int depth) {
     }
     if (kind == "random_chance_with_enchanted_bonus") {
         fields(node, {"condition", "enchantment", "enchanted_chance", "unenchanted_chance"});
-        require(key(field(node, "enchantment")) == "minecraft:looting");
-        const auto& v = field(node, "enchanted_chance");
-        float first{}, extra{};
-        if (v.kind() == Json::Kind::number) first = scalar(v);
-        else {
-            fields(v, {"type", "base", "per_level_above_first"});
-            require(type(v) == "linear");
-            first = scalar(field(v, "base"));
-            extra = scalar(field(v, "per_level_above_first"));
-        }
-        return [base = scalar(field(node, "unenchanted_chance")), first, extra](Draw& d) {
-            const auto n = d.context.looting;
-            return d.random.next_float() < (n > 0 ? first + extra * (n - 1) : base);
+        // A roll knows only how much looting its attacker has.
+        return [base = scalar(field(node, "unenchanted_chance")), chance = level_value(field(node, "enchanted_chance"), depth + 1),
+                looting = key(field(node, "enchantment")) == "minecraft:looting"](Draw& d) {
+            require(looting || d.context.attacker.type.empty());
+            const auto n = looting ? d.context.looting : 0;
+            return d.random.next_float() < (n > 0 ? chance(n) : base);
         };
     }
     if (kind == "killed_by_player") {
@@ -274,30 +295,28 @@ Condition Compiler::condition(const Json& node, int depth) {
         };
     }
     if (kind == "location_check") {
-        fields(node, {"condition", "predicate"});
-        const auto& p = field(node, "predicate");
-        fields(p, {"dimension", "biomes", "position"});
-        std::optional<contracts::DimensionId> dimension;
-        if (const auto* id = p.find("dimension")) {
-            dimension = contracts::dimension_by_name(key(*id));
-            require(dimension.has_value());
+        fields(node, {"condition", "predicate", "offsetX", "offsetY", "offsetZ"});
+        const auto* asked = node.find("predicate");
+        if (!asked) return [](Draw&) { return true; };
+        const auto& p = *asked;
+        if (const auto reason = broken_location_test(p, packs, tables.protocol())) invalid(*reason);
+        const auto offset = [&](std::string_view axis) {
+            const auto* v = node.find(axis);
+            return v ? integer(*v, -32'000'000, 32'000'000) : 0;
+        };
+        const contracts::BlockPos moved{offset("offsetX"), offset("offsetY"), offset("offsetZ")};
+        Condition known;
+        try {
+            known = known_location(p, depth);
+        } catch (const Invalid&) {
+            throw;
+        } catch (const Unavailable&) {
         }
-        std::optional<std::vector<std::string>> biomes;
-        if (const auto* v = p.find("biomes")) biomes = ids("worldgen/biome", *v);
-        std::optional<Bounds> x, y, z;
-        if (const auto* at = p.find("position")) {
-            fields(*at, {"x", "y", "z"});
-            if (const auto* v = at->find("x")) x = bounds(*v, depth + 1);
-            if (const auto* v = at->find("y")) y = bounds(*v, depth + 1);
-            if (const auto* v = at->find("z")) z = bounds(*v, depth + 1);
-        }
-        return [dimension, biomes = std::move(biomes), x, y, z](Draw& d) {
-            const auto& c = d.context;
-            require((!dimension || c.dimension) && (!biomes || !c.biome.empty()) && (!(x || y || z) || c.position));
-            return (!dimension || dimension == c.dimension) &&
-                   (!biomes || std::ranges::find(*biomes, c.biome) != biomes->end()) &&
-                   (!x || within(d, *x, c.position->x)) && (!y || within(d, *y, c.position->y)) &&
-                   (!z || within(d, *z, c.position->z));
+        return [known = std::move(known), moved, asked = std::make_shared<const Json>(p)](Draw& d) {
+            if (d.context.queries.location)
+                if (const auto answer = d.context.queries.location(moved, *asked)) return *answer;
+            require(known && moved == contracts::BlockPos{});
+            return known(d);
         };
     }
     if (kind == "entity_properties") {
@@ -417,8 +436,12 @@ Condition Compiler::condition(const Json& node, int depth) {
     if (kind == "damage_source_properties") {
         fields(node, {"condition", "predicate"});
         const auto& p = field(node, "predicate");
-        fields(p, {"direct_entity", "source_entity", "tags"});
+        fields(p, {"direct_entity", "source_entity", "tags", "is_direct"});
         Conditions tests;
+        if (p.find("is_direct"))
+            tests.emplace_back([want = flag(p, "is_direct")](Draw& d) {
+                return (d.context.direct.type == d.context.attacker.type && d.context.direct.holder == d.context.attacker.holder) == want;
+            });
         if (const auto* v = p.find("direct_entity")) tests.push_back(entity(*v, "direct_attacker", depth + 1));
         if (const auto* v = p.find("source_entity")) tests.push_back(entity(*v, "attacker", depth + 1));
         if (const auto* v = p.find("tags")) {

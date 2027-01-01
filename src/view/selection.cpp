@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Player and entity arguments of the commands a client sends.
 #include "sessions.hpp"
+#include "../server/entity_test.hpp"
 #include "command_feedback.hpp"
 #include "data_command.hpp"
 #include "message_text.hpp"
@@ -92,6 +93,18 @@ std::optional<std::vector<server::EntityTarget>> Sessions::selected(const Player
         if (!inventory) return {};
         return player_data_source(*inventory, target.held, true, field, tables_, wire_);
     };
+    std::optional<server::PredicateWorld> facts;
+    if (!parsed.predicates.empty() && world.packs && config_.data->game) {
+        facts.emplace(bundle_, *selecting_, *world.packs, *config_.data->game, wire_, roster, selector_scores(token));
+        facts->read_player = world.read_player;
+        facts->day_time = selecting_->globals().day_time;
+        world.approves = [&](std::string_view id, const server::EntityTarget& ref, contracts::Vec3 at) -> std::optional<bool> {
+            const auto it = facts->game.predicates.find(id);
+            if (it == facts->game.predicates.end()) return {};
+            facts->draw = world.draw ^ ref.uuid.low;
+            return server::test_predicate(*it->second, *facts, ref, ref.dimension, at);
+        };
+    }
     const auto key = sender.key();
     auto found = server::selector::match(parsed, world, sender.dimension, sender.position,
                                          server::EntityTarget{sender.dimension, {}, {key.hi, key.lo}}, visits);

@@ -26,13 +26,13 @@ constexpr std::array<std::string_view, 40> loot_functions{
     "set_ominous_bottle_amplifier", "set_potion", "set_stew_effect", "set_writable_book_pages", "set_written_book_pages",
     "toggle_tooltips"};
 
-// The text of a modifier in the form that the packs use. Flags are the only
+// The text of a definition in the form that the packs use. Flags are the only
 // bytes in it.
-std::optional<std::string> pack_text(const protocol::nbt::Tag& tag, std::string_view field = {}) {
+std::optional<std::string> pack_text(const protocol::nbt::Tag& tag, bool flags, std::string_view field = {}) {
     using enum protocol::nbt::TagType;
     switch (tag.type()) {
     case byte_:
-        if (field == "add" || field == "replace") return tag.integer() ? "true" : "false";
+        if (field == "add" || field == "replace" || (flags && (tag.integer() == 0 || tag.integer() == 1))) return tag.integer() ? "true" : "false";
         return std::to_string(tag.integer());
     case short_: case int_: case long_: return std::to_string(tag.integer());
     case float_: case double_:
@@ -43,7 +43,7 @@ std::optional<std::string> pack_text(const protocol::nbt::Tag& tag, std::string_
         std::string out(1, named ? '{' : '[');
         for (std::size_t i = 0; i < tag.items().size(); ++i) {
             const auto name = named ? std::string_view(tag.keys()[i]) : std::string_view{};
-            const auto value = pack_text(tag.items()[i], name);
+            const auto value = pack_text(tag.items()[i], flags, name);
             if (!value) return {};
             if (i) out += ',';
             if (named) out += '"' + json_escape(name) + "\":";
@@ -59,7 +59,7 @@ std::optional<auth::Json> inline_modifier(std::string_view input, bool modern) {
     if (auto json = auth::Json::parse(input)) return std::move(*json);
     const auto read = snbt::read(input, 0, modern);
     if (!read) return {};
-    const auto text = pack_text(read->tag);
+    const auto text = pack_text(read->tag, false);
     if (!text) return {};
     auto json = auth::Json::parse(*text);
     if (!json) return {};
@@ -75,6 +75,16 @@ std::optional<contracts::StorageValue> stored(const CommandSource::DataField& fi
     return std::move(*value);
 }
 } // namespace
+
+std::optional<std::pair<auth::Json, std::size_t>> inline_predicate(std::string_view command, std::size_t at, bool modern) {
+    const auto read = snbt::read(command, at, modern);
+    if (!read) return {};
+    const auto text = pack_text(read->tag, true);
+    if (!text) return {};
+    auto json = auth::Json::parse(*text);
+    if (!json) return {};
+    return std::pair{std::move(*json), read->end};
+}
 
 std::shared_ptr<const gameplay::ItemModifier> modifier_argument(const CommandSource& source, std::string_view input) {
     const auto& data = game(source);

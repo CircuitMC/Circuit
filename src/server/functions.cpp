@@ -31,6 +31,8 @@
 #include "function_macro.hpp"
 #include "item_argument.hpp"
 #include "item_modify.hpp"
+#include "entity_test.hpp"
+#include "reward_tables.hpp"
 #include "block_argument.hpp"
 #include "container_command.hpp"
 #include "operation_line.hpp"
@@ -736,21 +738,10 @@ struct DataTest {
     nbt_path::Path path;
 };
 
-// The two random_chance endpoints in talk_packs have a known result
-// independent of the draw. Other chances need the command's random stream.
+// A predicate of a pack by its name, or one written out in the command.
 struct PredicateTest {
-    bool passed;
-
-    static std::optional<PredicateTest> parse(std::string_view text) {
-        const auto node = auth::Json::parse(text);
-        if (!node || node->members().size() != 2) return {};
-        const auto* kind = node->string("condition");
-        const auto* chance = node->find("chance");
-        if (!kind || (*kind != "minecraft:random_chance" && *kind != "random_chance") ||
-            !chance || chance->kind() != auth::Json::Kind::number) return {};
-        if (chance->as_number() != 0 && chance->as_number() != 1) return {};
-        return PredicateTest{chance->as_number() == 1};
-    }
+    std::string id;
+    std::shared_ptr<const auth::Json> own{};
 };
 
 struct FunctionTest { std::size_t id; };
@@ -1284,7 +1275,13 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                 return std::unexpected("expected as, at, in, positioned, align, rotated, anchored, facing, if, unless or run");
             Condition condition;
             condition.unless = args.front() == "unless";
-            if (args[1] == "predicate") {
+            if (args[1] == "predicate" && current && (args[2].starts_with('{') || args[2].starts_with('['))) {
+                auto own = inline_predicate(text, static_cast<std::size_t>(args[2].data() - text.data()), bundle.protocol == 772);
+                if (!own) return std::unexpected("expected a predicate");
+                condition.target = PredicateTest{{}, std::make_shared<const auth::Json>(std::move(own->first))};
+                const auto* end = text.data() + own->second;
+                while (!args.empty() && args.front().data() < end) args = args.subspan(1);
+            } else if (args[1] == "predicate") {
                 const auto id = function_name(args[2]);
                 if (!current || !id) return std::unexpected("expected a named predicate under v15");
                 const auto* files = packs ? packs->resources("predicate") : nullptr;
@@ -1298,9 +1295,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
                     }
                     return std::unexpected("unknown predicate");
                 }
-                const auto test = PredicateTest::parse(files->at(*id));
-                if (!test) return std::unexpected("unsupported execute predicate");
-                condition.target = *test;
+                condition.target = PredicateTest{*id};
                 args = args.subspan(3);
             } else if (args[1] == "function") {
                 const auto id = function_id(args[2], ids);
@@ -2482,8 +2477,16 @@ struct Plan {
         }
         const std::span<const CommandPlayer> players = projected_roster ?
             std::span<const CommandPlayer>(*projected_roster) : source.sender.online;
-        const selector::World world{*tables, source.engine, players, source.packs, board,
-                                    source.settled.value_or(0) * 64 + ++random_selections, source.read_player, source.read_entity};
+        selector::World world{*tables, source.engine, players, source.packs, board,
+                              source.settled.value_or(0) * 64 + ++random_selections, source.read_player, source.read_entity};
+        auto facts = parsed->predicates.empty() ? std::nullopt : predicate_world();
+        if (facts)
+            world.approves = [&](std::string_view id, const EntityTarget& ref, Vec3 at) -> std::optional<bool> {
+                const auto it = facts->game.predicates.find(id);
+                if (it == facts->game.predicates.end()) return {};
+                ++facts->draw;
+                return test_predicate(*it->second, *facts, ref, ref.dimension, at);
+            };
         auto found = selector::match(*parsed, world, frame.level, origin(frame), self, target_budget);
         if (!found) return std::unexpected("Entity selector unavailable or visit limit exceeded.");
         return std::move(*found);
@@ -2936,11 +2939,54 @@ struct Plan {
         return matched;
     }
 
+    // What a predicate reads of the settled world.
+    std::optional<PredicateWorld> predicate_world() {
+        if (!source.packs || !source.inventory_data || !source.summon_wire || !source.read_entity) return {};
+        const Scoreboard* board{};
+        if (source.scores) if (const auto read = read_board()) board = *read;
+        PredicateWorld world{.bundle = source.bundle, .engine = source.engine, .packs = *source.packs, .game = *source.inventory_data,
+                             .wire = *source.summon_wire};
+        world.players = projected_roster ? std::span<const CommandPlayer>(*projected_roster) : source.sender.online;
+        world.scores = board;
+        world.read_player = source.read_player;
+        world.read_entity = source.read_entity;
+        world.read_block = source.read_block;
+        if (source.read_storage) world.read_storage = [this](std::string_view id) { return source.read_storage(id).value_or(Tag::compound()); };
+        world.day_time = day_time;
+        world.draw = source.settled.value_or(0) * 64 + ++random_selections;
+        return world;
+    }
+
+    std::expected<bool, std::string> ask(const PredicateTest& asked, const Frame& frame) {
+        const auto world = predicate_world();
+        if (!world) return std::unexpected("Predicates need an authorized source.");
+        std::shared_ptr<const gameplay::RewardPredicate> program;
+        if (asked.own) {
+            auto built = compile_predicate(*asked.own, world->game, world->packs, *protocol::ContentTables::for_protocol(source.bundle.protocol),
+                                           *protocol::ComponentCodec::for_protocol(source.bundle.schema.component_schema),
+                                           source.summon_wire->component_context());
+            if (!built) return std::unexpected("Circuit cannot run this predicate: " + built.error());
+            program = std::move(*built);
+        } else if (const auto it = world->game.predicates.find(asked.id); it != world->game.predicates.end()) program = it->second;
+        else return std::unexpected("Circuit cannot run this predicate.");
+        if (!current) current = readable(source, queue);
+        if (!*current || report.writes) return std::unexpected("Block changes may be pending. Retry after a complete tick.");
+        if (frame.uncertain) return std::unexpected("Wait for the player's accepted position.");
+        auto self = frame.entity;
+        if (!self)
+            if (const auto* player = frame.actor ? frame.actor : caller()) self = EntityTarget{player->dimension, {}, {player->key.hi, player->key.lo}};
+        const auto hit = test_predicate(*program, *world, self, frame.level, origin(frame));
+        if (!hit) return std::unexpected("This predicate has no answer here.");
+        return *hit;
+    }
+
     std::expected<bool, std::string> test(const Condition& guard, const Frame& frame) {
         if (const auto* predicate = std::get_if<PredicateTest>(&guard.target)) {
             if (!source.packs || source.packs->fingerprint() != source.fingerprint)
                 return std::unexpected("Predicate data does not match the active world.");
-            return predicate->passed != guard.unless;
+            const auto hit = ask(*predicate, frame);
+            if (!hit) return std::unexpected(hit.error());
+            return *hit != guard.unless;
         }
         if (const auto* call = std::get_if<FunctionTest>(&guard.target)) {
             if (!source.sender.allowed) return std::unexpected("An authorized execution source is required.");
@@ -3405,19 +3451,6 @@ struct Plan {
         return {};
     }
 
-    // Everything that sits on an entity, the driver first.
-    static std::vector<gameplay::BoatSeat> seated(const gameplay::Entity& e) {
-        std::vector<gameplay::BoatSeat> out;
-        if (e.is_vehicle()) {
-            for (const auto& seat : e.vehicle_ride().read().seats) if (seat.occupied()) out.push_back(seat);
-            return out;
-        }
-        if (gameplay::detail::mounts::rideable(e.kind))
-            for (const auto& key : gameplay::detail::mounts::passengers(e)) if (key != PlayerKey{}) out.push_back({key, {}});
-        if (e.uses_mob_payload() && e.mob().equipped().jockey.value) out.push_back({{}, e.mob().equipped().jockey});
-        return out;
-    }
-
     std::expected<bool, std::string> board(Frame& frame, DimensionId level, const gameplay::BoatSeat& seat) {
         if (seat.creature.value) {
             const auto rider = source.engine.entity(level, seat.creature);
@@ -3439,7 +3472,7 @@ struct Plan {
         if (!frame.entity) return {};
         const auto body = source.engine.entity(frame.entity->dimension, frame.entity->id);
         if (!body || body->uuid != frame.entity->uuid) return std::unexpected("Execution entity changed.");
-        for (const auto& seat : seated(*body)) {
+        for (const auto& seat : seats_of(*body)) {
             next.push_back(frame);
             const auto bound = board(next.back(), frame.entity->dimension, seat);
             if (!bound) return std::unexpected(bound.error());
@@ -3457,7 +3490,7 @@ struct Plan {
         const bool available = source.engine.visit_loaded_entities(level, [&](const gameplay::Entity& e) {
             ++visits;
             if (found) return;
-            for (const auto& seat : seated(e))
+            for (const auto& seat : seats_of(e))
                 if (user ? seat.player == user->key : seat.creature == frame.entity->id) found = {level, e.id, e.uuid};
         });
         if (!available || visits > target_budget) return std::unexpected("Entity lookup is unavailable.");
@@ -3509,7 +3542,7 @@ struct Plan {
         using enum gameplay::EntityKind;
         PlayerKey player{};
         if (relation == Relation::controller) {
-            const auto riders = seated(e);
+            const auto riders = seats_of(e);
             if (riders.empty() || e.kind == minecart) return false;
             return board(frame, ref.dimension, riders.front());
         }
@@ -4871,6 +4904,18 @@ struct Plan {
             }
             const auto value = (*board)->get({holder, objective});
             return value ? std::optional{*value} : std::nullopt;
+        };
+        context.queries.text = [&](gameplay::RewardSource role, std::span<const std::byte> text) -> std::optional<std::vector<std::byte>> {
+            const auto* tables = protocol::ContentTables::for_protocol(source.bundle.protocol);
+            if (role != gameplay::RewardSource::subject || !tables) return {};
+            protocol::Reader in(text);
+            const auto form = protocol::nbt::read_network(in);
+            if (!form) return {};
+            const auto shown = text::resolve(*form, text_source(frame), *tables);
+            if (!shown) return {};
+            protocol::Writer out;
+            protocol::nbt::write_network(out, *shown);
+            return std::vector<std::byte>(out.bytes().begin(), out.bytes().end());
         };
         auto result = modify_stack(source, program, std::move(context), stack);
         if (unavailable) return {};
