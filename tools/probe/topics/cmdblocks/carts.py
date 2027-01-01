@@ -27,7 +27,7 @@ def run(context):
                                 f"scoreboard players get {CART} calls", f"data get entity {CART}"))
             if gap and tick == 3:
                 server.setup("forceload remove 1024 0")
-                for _ in range(20):
+                for _ in range(400):
                     server.step()
                     state = check(server, "execute if loaded 1024 -60 0", f"scoreboard players get {CART} calls")
                     result.append(state)

@@ -74,6 +74,15 @@ def run(context):
     for percent in (0, 33, 34, 50, 100, 101):
         for count in (1, 2, 3):
             context.case(f"{percent}% with {count} asleep", lambda: vote(percent, count))
+    # Remove one potential voter at a time. The full group alone cannot distinguish
+    # the two ways to count four residents.
+    for missing in ("watch", "away"):
+        players.pop(missing).quit()
+        server.step(3)
+        context.case(f"33% without {missing}", lambda: vote(33, 1))
+        context.case(f"100% without {missing}", lambda: vote(100, 3))
+        players[missing] = server.join(missing, want=["update_time"])
+        server.step(3)
     for index, action in enumerate(ACTIONS, 1):
         for tick in (99, 100):
             context.case(f"{action} at {tick}", lambda: vote(50, 2, 1000 * index + tick))

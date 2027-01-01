@@ -36,7 +36,9 @@ def run(context):
 
     def walk():
         result = []
-        for anchor, steps in ((47, [(47.99, .5), (48, .5), (48.01, .5)]), (63, [(63.99, .5), (64, .5), (64.01, .5)]),
+        # Cross the block boundary and the distance measured from the viewer's center.
+        for anchor, steps in ((47, [(x, .5) for x in (47.99, 48, 48.01, 48.49, 48.5, 48.51)]),
+                              (63, [(x, .5) for x in (63.99, 64, 64.01, 64.49, 64.5, 64.51)]),
                               (332, [(332.49, .5), (332.5, .5), (332.51, .5)]),
                               (512, [(512.5, .5), (512.5, 4.75), (512.5, 5.0)])):
             server.setup(f"tp alice {anchor}.5 -60 0.5")
@@ -50,6 +52,8 @@ def run(context):
 
     context.case("resolution", walk)
     context.case("spectator", lambda: after("tp alice 4.5 -60 0.5", "gamemode spectator alice"))
+    context.case("spectator viewer", lambda: after("gamemode spectator bob"))
+    context.case("viewer returns to creative", lambda: after("gamemode creative bob"))
     context.case("creative", lambda: after("gamemode creative alice"))
 
     def death(keep):
