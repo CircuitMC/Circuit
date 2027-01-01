@@ -1448,12 +1448,25 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         if (const auto* codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {
             const auto checked = rewards::check_files(*packs, *game, *tables, *codec, predicates, bundle.schema.content_release);
             if (!checked) return std::unexpected(checked.error());
-            // The block reader accepts some malformed tables as empty. Rebind
-            // wall aliases too, keeping the first pass's refusal counts.
+            // The block reader accepts some malformed tables as empty. A
+            // newly exposed standing table can also need the reward compiler,
+            // which chooses its programs from the block reader's refusals.
             const auto* files = packs->resources("loot_table");
             if (std::ranges::any_of(packs->external_files("loot_table"), [&](const auto& row) {
                     return row.first.starts_with("minecraft:blocks/") && !files->contains(row.first);
-                })) game->block_loot = compile_block_loot(*packs, bundle, out.registries).tables;
+                })) {
+                auto rebound = compile_block_loot(*packs, bundle, out.registries);
+                // Keep the original diagnostics only where no table took over.
+                for (const auto& [id, reason] : out.loot.refusals_by_block) {
+                    if (rebound.tables.contains(id) || rebound.refusals_by_block.contains(id)) continue;
+                    ++rebound.blocks;
+                    ++rebound.refused[reason];
+                    rebound.refusals_by_block.emplace(id, reason);
+                }
+                game->block_loot = std::move(rebound.tables);
+                rebound.tables.clear();
+                out.loot = std::move(rebound);
+            }
         }
         game->fishing.pools = fishing_loot(*packs, *tables, *game);
         if (bundle.rules && bundle.rules->id == contracts::portal_rules) {

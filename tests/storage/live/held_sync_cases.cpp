@@ -3,6 +3,7 @@
 #include "../../support/check.hpp"
 #include "../../support/scenario.hpp"
 #include <atomic>
+#include <cerrno>
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -12,21 +13,34 @@
 
 namespace {
 std::atomic<bool> hold_generations{};
+std::atomic<bool> fail_generation{}, fail_log{};
 std::atomic<int> held{};
 } // namespace
 
 // Holds the publisher at the file that names a generation. The simulation
 // never syncs one while it plays. Only this test program replaces the call.
 extern "C" int fsync(int fd) {
-    if (hold_generations) {
+    if (hold_generations || fail_generation) {
         char path[4096];
         const auto n = ::readlink(("/proc/self/fd/" + std::to_string(fd)).c_str(), path, sizeof path);
         if (n > 0 && std::string_view(path, static_cast<std::size_t>(n)).contains("/gen-")) {
+            if (fail_generation.exchange(false)) {
+                errno = EIO;
+                return -1;
+            }
             ++held;
             while (hold_generations) ::usleep(1000);
         }
     }
     return static_cast<int>(::syscall(SYS_fsync, fd));
+}
+
+extern "C" int fdatasync(int fd) {
+    if (fail_log.exchange(false)) {
+        errno = EIO;
+        return -1;
+    }
+    return static_cast<int>(::syscall(SYS_fdatasync, fd));
 }
 
 namespace {
@@ -45,6 +59,7 @@ struct Directory {
     }
     ~Directory() {
         hold_generations = false;
+        fail_generation = fail_log = false;
         std::error_code ec;
         fs::remove_all(path, ec);
     }
@@ -53,6 +68,14 @@ struct Directory {
                                    "entity-namespace=63f9ab5a-38ea-4024-b27d-e4754881f540\n");
         c.version = version;
         c.world = path / "world";
+        return c;
+    }
+    app::Config with_pack(const char* version) const {
+        auto c = config(version);
+        fs::create_directories(path / "base");
+        std::ofstream(path / "base/pack.mcmeta")
+            << R"({"pack":{"pack_format":61,"supported_formats":[61,81],"description":"x"}})";
+        c.packs.packs = {path / "base"};
         return c;
     }
 };
@@ -95,11 +118,7 @@ CIRCUIT_TEST("the first command group of a world waits in the queue for a runnin
 CIRCUIT_TEST("a reload of the data packs waits for a save of the old data") {
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
         const Directory directory;
-        auto c = directory.config(version);
-        fs::create_directories(directory.path / "base");
-        std::ofstream(directory.path / "base/pack.mcmeta")
-            << R"({"pack":{"pack_format":61,"supported_formats":[61,81],"description":"x"}})";
-        c.packs.packs = {directory.path / "base"};
+        const auto c = directory.with_pack(version);
         World w(c, World::Open::play);
         w.advance();
         // Only a stack that changed has to wait: the same data meets any save.
@@ -122,6 +141,35 @@ CIRCUIT_TEST("a reload of the data packs waits for a save of the old data") {
         for (const auto& file : fs::directory_iterator(c.world))
             require(!file.path().filename().string().starts_with("unreadable-"), "no generation was refused");
         w.advance();
+    }
+}
+
+CIRCUIT_TEST("an unchanged pack reload cannot acknowledge a failed save or background log sync") {
+    for (const auto version : {"java-1.21.4", "java-1.21.8"}) for (bool log : {false, true}) {
+        const Directory directory;
+        auto c = directory.with_pack(version);
+        c.sync = 2; // the first tick starts a sync without waiting for it
+        World w(c, World::Open::play);
+        auto reading = w.prepare_reload({"file/base"});
+        fail_log = log;
+        w.advance();
+        if (!log) {
+            fail_generation = true;
+            w.request_save(w.next_ticket(), {true, true, true});
+        }
+        auto apply = reading.get();
+        bool prepared = false;
+        std::string failure;
+        try {
+            (void)apply(w.next_ticket(), [&](auto) -> storage::Status {
+                prepared = true;
+                return {};
+            });
+        } catch (const std::runtime_error& e) {
+            failure = e.what();
+        }
+        require(!prepared && failure.contains(log ? "fdatasync" : "world save at tick 1 failed"),
+                "storage failure must escape before client preparation: " + failure);
     }
 }
 } // namespace
