@@ -53,7 +53,8 @@ CIRCUIT_TEST("a text that is no command is refused with the official reason and 
         const auto data = content(modern, "syntax");
         if (!data) continue;
         const std::string version = modern ? "1.21.8" : "1.21.4";
-        Server server(("java-" + version).c_str(), data);
+        // The setup alone makes `datapack` and `reload` known.
+        Server server(("java-" + version).c_str(), data, {}, false, [](view::Sessions::Config&) {});
         for (const auto* line : {"scoreboard objectives add o dummy", "team add red", "bossbar add t:a \"x\"", "data merge storage t:a {a:1}",
                                  "tp @s 0.5 -60 0.5", "setblock 1 -60 1 chest", "advancement grant @s everything"})
             (void)server.command(line);
