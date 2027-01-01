@@ -720,7 +720,7 @@ std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(
         if (!read) return std::unexpected(std::format("enchantment {}: a damage requirement Circuit cannot read", name));
         return std::optional<en::DamageRequirement>(std::move(*read));
     };
-    // Value effects that add a level-based value (the vanilla packs' only form).
+    // Value effects. The official packs only add.
     const auto values = [&](const char* component, const char* what, bool attack,
                             std::vector<en::ValueEffect>& into) -> std::expected<void, std::string> {
         const auto* list = effects ? effects->find(component) : nullptr;
@@ -728,14 +728,13 @@ std::expected<gameplay::enchantments::Effects, std::string> enchantment_effects(
         if (list->kind() != auth::Json::Kind::array) return std::unexpected(std::format("enchantment {}: {} is not a list", name, what));
         for (const auto& e : list->items()) {
             const auto* effect = e.find("effect");
-            const auto* type = effect ? effect->find("type") : nullptr;
-            const auto* amount = effect ? effect->find("value") : nullptr;
-            auto value = amount ? level_value(*amount) : std::nullopt;
-            if (!type || type->kind() != auth::Json::Kind::string || (type->as_string() != "minecraft:add" && type->as_string() != "add") || !value)
+            auto operation = effect ? value_operation(*effect) : std::nullopt;
+            // A chance for each point has no meaning yet where the points are known later.
+            if (!operation || operation->draws())
                 return std::unexpected(std::format("enchantment {}: a {} effect Circuit cannot read", name, what));
             auto r = requirement(e, attack);
             if (!r) return std::unexpected(r.error());
-            into.push_back({std::move(*value), std::move(*r)});
+            into.push_back({std::move(*operation), std::move(*r)});
         }
         return {};
     };

@@ -60,13 +60,16 @@ static void accumulate_weapon(animal::WeaponBonus& out, const PlayerInventory* i
                               const Effects& effects, int level, bool bane, enchantments::DamageContext test) {
     if (level <= 0 || level > 255) return;
     test.level = level;
-    const auto apply = [&](const auto& values, float& amount) {
-        for (const auto& effect : values)
-            if (!effect.requirement || effect.requirement->matches(test)) amount += effect.value.at(level);
+    const auto apply = [&](const auto& values, auto& amount) {
+        for (const auto& effect : values) {
+            if (effect.requirement && !effect.requirement->matches(test)) continue;
+            if constexpr (std::same_as<std::remove_cvref_t<decltype(amount)>, float>) amount = effect.operation.apply(amount, level, {});
+            else effect.operation.apply(amount, level);
+        }
     };
-    const float before = out.extra;
+    const float before = out.extra(1);
     apply(effects.damage, out.extra);
-    if (before < out.extra && bane)
+    if (before < out.extra(1) && bane)
         out.bane = static_cast<std::uint8_t>(level);
     apply(effects.knockback, out.knockback);
     apply(effects.smash_per_block, out.density);
@@ -122,19 +125,21 @@ namespace {
 struct WeaponStrike {
     animal::WeaponBonus bonus;
     float fall{};
+    float gain{}; // what enchantments add to the attack damage before it is charged
     [[nodiscard]] float damage(float base, float charge, bool critical) const {
         const auto points = base + damage::smash_bonus(fall, bonus.density);
-        return damage::melee_damage(points, bonus.extra, charge, critical);
+        return damage::melee_damage(points, gain, charge, critical);
     }
 };
 
-WeaponStrike weapon_strike(RuleContext& ctx, const PlayerInventory& from, std::string_view target) {
+WeaponStrike weapon_strike(RuleContext& ctx, const PlayerInventory& from, std::string_view target, double attack) {
     const auto& actor = *from.avatar;
     const auto& held = from.slots[hotbar_first + actor.held];
     const auto fall = static_cast<float>(actor.fall_distance);
     const bool smash = !held.empty() && held.item == items::mace && !actor.glide && !from.profile.flying && fall > 1.5f;
-    return {animal::melee_bonus(ctx.data(), from, target, smash ? "minecraft:mace_smash" : "minecraft:player_attack"),
-            smash ? fall : 0.f};
+    auto bonus = animal::melee_bonus(ctx.data(), from, target, smash ? "minecraft:mace_smash" : "minecraft:player_attack");
+    const auto gain = bonus.extra.gain(static_cast<float>(attack));
+    return {std::move(bonus), smash ? fall : 0.f, gain};
 }
 
 // client/combat, shield and ench_combat. Preserve the version-specific
@@ -229,7 +234,7 @@ struct Attack {
 
     bool impact(PlayerInventory& from, PlayerInventory& to, float amount, float knockback,
                 std::uint64_t flags, std::uint8_t shield = 255, std::optional<Vec3> origin = {},
-                float armor_adjustment = 0.f) {
+                damage::Change armor_adjustment = {}) {
         auto& actor = *from.avatar;
         auto& victim = *to.avatar;
         const bool modern = ctx.bundle().protocol >= 772;
@@ -335,9 +340,9 @@ Result<std::vector<PlayerKey>> apply_attack(RuleContext& ctx, const PlayerAttack
 
     const auto charge = damage::attack_charge(attack.charge_ticks, value(attrs, Attribute::attack_speed));
     const auto base = damage::charged_damage(static_cast<float>(value(attrs, Attribute::attack_damage)), charge);
-    const auto weapon = weapon_strike(ctx, from, "minecraft:player");
+    const auto weapon = weapon_strike(ctx, from, "minecraft:player", value(attrs, Attribute::attack_damage));
     const auto& bonus = weapon.bonus;
-    if (!(base > 0 || bonus.extra * charge > 0)) return std::vector<PlayerKey>{};
+    if (!(base > 0 || weapon.gain * charge > 0)) return std::vector<PlayerKey>{};
     const auto hand = static_cast<std::uint8_t>(hotbar_first + p.held);
     const auto& held = from.slots[hand];
     const bool strong = charge > damage::strong_charge;
@@ -348,7 +353,7 @@ Result<std::vector<PlayerKey>> apply_attack(RuleContext& ctx, const PlayerAttack
     if (sprint) flags |= strike::sprint;
     if (critical) flags |= strike::critical;
     if (sweep) flags |= strike::sweep;
-    if (bonus.extra * charge > 0) flags |= strike::enchanted;
+    if (weapon.gain * charge > 0) flags |= strike::enchanted;
     if (weapon.fall) flags |= strike::player_smash;
 
     Attack action{ctx, admission, ignitions};
@@ -542,7 +547,7 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
         return {};
     }
     const detail::mace::Target impact{target->position, target->on_ground, target->id};
-    const auto weapon = weapon_strike(ctx, *inventory, entity_kind_name(target->kind));
+    const auto weapon = weapon_strike(ctx, *inventory, entity_kind_name(target->kind), value(attrs, Attribute::attack_damage));
     const auto& bonus = weapon.bonus;
     const auto charge = damage::attack_charge(attack.charge_ticks, value(attrs, Attribute::attack_speed));
     const auto base = damage::charged_damage(static_cast<float>(value(attrs, Attribute::attack_damage)), charge);
@@ -555,7 +560,7 @@ static Result<void> attack_target(RuleContext& ctx, const PlayerAttackAnimal& at
     if (critical) flags |= strike::critical;
     if (sweep) flags |= strike::sweep;
     // The enchanted hit animation belongs to the primary target alone.
-    if (bonus.extra * charge > 0.f) flags |= strike::enchanted;
+    if (weapon.gain * charge > 0.f) flags |= strike::enchanted;
     if (weapon.fall) flags |= strike::mob_smash;
     const auto ratio = value(attrs, Attribute::sweeping_damage_ratio);
     const animal::Melee blow{weapon.damage(base, charge, critical),

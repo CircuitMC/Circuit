@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include <circuit/gameplay/attributes.hpp>
+#include <circuit/gameplay/damage.hpp>
 #include <circuit/gameplay/equipment.hpp>
 #include <array>
 #include <cstdint>
@@ -87,13 +88,6 @@ struct DamageRequirement {
     // Damage of a type a player takes (no requirement on directness read).
     bool matches(std::string_view type) const { return matches(DamageContext{type}); }
 };
-// A value an enchantment adds (the effects minecraft:damage_protection,
-// minecraft:damage and minecraft:knockback with the value effect add) and
-// the damage it adds to.
-struct ValueEffect {
-    LevelValue value;
-    std::optional<DamageRequirement> requirement;
-};
 // The entity whose enchantment a post-attack effect is or whom it reaches:
 // the attacker or the victim (a player's melee attack is dealt by the
 // attacker, its damaging entity).
@@ -150,12 +144,20 @@ struct ValueOperation {
     std::vector<ValueOperation> parts; // all_of
     // `draw` gives uniform draws in [0, 1) for remove_binomial.
     float apply(float input, std::int32_t level, const std::function<float()>& draw) const;
+    // The same for an input that is known later. It must have no draws.
+    void apply(damage::Change& change, std::int32_t level) const;
+    [[nodiscard]] bool draws() const;
 };
 // The durability an experience orb's points repair (minecraft:repair_with_xp,
 // mending), for an item meeting the requirement.
 struct RepairEffect {
     ValueOperation operation;
     std::optional<ItemRequirement> requirement;
+};
+// A value effect on damage, protection, knockback or armor.
+struct ValueEffect {
+    ValueOperation operation;
+    std::optional<DamageRequirement> requirement;
 };
 // A value effect on what an entity gives or takes, when the entity it
 // is about (the requirement's `this`) meets the requirement

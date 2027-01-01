@@ -50,7 +50,7 @@ CreatureDefense defense(const GameData* data, const Entity& target, DamageContex
                 if (!requirement || requirement->matches(hit)) result.immune = true;
             if (bypass) continue;
             for (const auto& effect : it->second.protection)
-                if (!effect.requirement || effect.requirement->matches(hit)) result.protection += effect.value.at(level);
+                if (!effect.requirement || effect.requirement->matches(hit)) result.protection = effect.operation.apply(result.protection, level, {});
         }
     }
     return result;
@@ -134,7 +134,7 @@ float CreatureDefense::reduce(const Entity& target, float amount) const noexcept
     return protection > 0.f ? damage::after_enchantments(amount, protection) : amount;
 }
 
-CreatureDefense melee_defense(const GameData* data, const Entity& e, float adjustment, bool smash, bool reflected) {
+CreatureDefense melee_defense(const GameData* data, const Entity& e, damage::Change adjustment, bool smash, bool reflected) {
     auto result = defense(data, e, {reflected ? "minecraft:thorns" : smash ? "minecraft:mace_smash" : "minecraft:player_attack",
                                     true, {}, "minecraft:player", "minecraft:player"});
     result.armor_adjustment = adjustment;

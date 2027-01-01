@@ -641,7 +641,7 @@ static void strike_player(RuleContext& ctx, const Entity& attacker, PlayerKey vi
     const auto weapon = armed ? animal::mob_bonus(ctx.data(), attacker, "minecraft:player") : animal::WeaponBonus{};
     const auto bearing = weapon.knockback > 0 ? (attacker.undead_family() ? attacker.undead().yaw :
                                                  attacker.hostile_mob().yaw) * std::numbers::pi / 180. : 0.;
-    if (armed) amount = melee_strength(ctx, attacker, amount) + weapon.extra;
+    if (armed) amount = weapon.extra(melee_strength(ctx, attacker, amount));
     if (!amount) {
         ctx.record(event, contracts::block_of(attacker.position), attacker.id.value, 0, 0);
         return;

@@ -286,7 +286,7 @@ living::Defense defense(RuleContext& ctx, const PlayerInventory& inv, const Play
             if (!req || req->matches(source)) out.immune = true;
         if (bypass) return;
         for (const auto& v : e.protection)
-            if (!v.requirement || v.requirement->matches(source)) out.protection += v.value.at(level);
+            if (!v.requirement || v.requirement->matches(source)) out.protection = v.operation.apply(out.protection, level, {});
     });
     return out;
 }

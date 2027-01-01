@@ -8,13 +8,25 @@
 // "Damage").
 namespace circuit::gameplay::damage {
 
+// What value effects make of a number that is known later: a factor and what
+// is added after it. Most of them only add.
+struct Change {
+    float scale{1}, add{};
+    constexpr Change(float added = 0) noexcept : add(added) {}
+    constexpr void multiply(float factor) noexcept { scale *= factor, add *= factor; }
+    constexpr void set(float value) noexcept { scale = 0, add = value; }
+    [[nodiscard]] constexpr float operator()(float value) const noexcept { return (scale == 1.0f ? value : value * scale) + add; }
+    // How much more than the number it gives.
+    [[nodiscard]] constexpr float gain(float value) const noexcept { return scale == 1.0f ? add : value * scale + add - value; }
+};
+
 // Additional base damage on a qualifying mace attack, before a possible critical hit.
 float smash_bonus(float fall, float density) noexcept;
 
 // What armor leaves of damage: its points take 4% each, less 2% per point
 // of damage over 1 + toughness / 8 (the target versions' float arithmetic),
 // but never less than a fifth of the points' 4% nor more than 80%.
-float after_armor(float damage, float armor, float toughness, float adjustment = 0) noexcept;
+float after_armor(float damage, float armor, float toughness, Change adjustment = {}) noexcept;
 // What the resistance effect leaves: 20% less per level (amplifier + 1),
 // nothing from level 5.
 float after_resistance(float damage, std::int32_t amplifier) noexcept;
@@ -89,7 +101,7 @@ float melee_damage(float charged, float enchanted, float charge, bool critical) 
 // A sweep's damage to another player (client/ench_combat): 1 and the
 // sweeping damage ratio of the charged attack damage, with the
 // enchantments' damage against that player, all times the charge.
-float sweep_damage(float charged, double ratio, float enchanted, float charge) noexcept;
+float sweep_damage(float charged, double ratio, Change enchanted, float charge) noexcept;
 // A knockback of `strength` along the horizontal direction (x, z) (for a
 // hurt, from what hurt to the one hurt): half the velocity before plus
 // `strength` along the direction; upwards, on the ground, half the vertical
