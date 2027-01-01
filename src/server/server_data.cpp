@@ -1216,6 +1216,10 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
                 packs->note(sent.error());
             }
         }
+        // The names of paintings know their sizes, so these come first.
+        auto game = std::make_shared<gameplay::GameData>();
+        game->fingerprint = packs->fingerprint();
+        read_pack_paintings(bundle, *packs, out.registries, *game);
         auto predicates = component_context(bundle, out.registries);
         // A command context can outlive a reload. Keep the names, including
         // empty tags, without borrowing a pointer into the old pack stack.
@@ -1224,9 +1228,6 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             for (const auto& entry : tags->second) names->insert(entry.first);
         predicates.has_block_tag = [keys = std::move(names)](std::string_view key) { return keys->contains(key); };
         out.functions = Functions::compile(bundle, *packs, &predicates);
-        auto game = std::make_shared<gameplay::GameData>();
-        game->fingerprint = packs->fingerprint();
-        read_pack_paintings(bundle, *packs, out.registries, *game);
         game->trade_rebalance = data::selects_experiment(experiment, "trade_rebalance");
         game->redstone_experiments = data::selects_experiment(experiment, "redstone_experiments");
         game->minecart_improvements = data::selects_experiment(experiment, "minecart_improvements");

@@ -329,6 +329,7 @@ struct Server {
                 network.receive(client.id, this->play("keep_alive").i64(in.i64().value()).take());
             } else if (kind == moved) {
                 network.receive(client.id, this->play("accept_teleportation").varint(in.varint().value()).take());
+                network.receive(client.id, this->play("move_player_status_only").u8(1).take());
             } else if (kind == offered) {
                 require(in.varint().value() == 77, "transaction");
                 offer.start = in.varint().value();
@@ -494,7 +495,23 @@ inline void replay(Server& server, const std::string& name) {
         }
         if (server.system_only)
             require(server.sessions.find(server.id) != nullptr, std::format("{} #{}: recorder disconnected", name, ordinal));
-        if (kind == '~') continue;
+        // The recorder's client asks for its respawn by itself. Only a talk
+        // that wants to see the dead player spells it out.
+        at_once |= text == "gamerule doImmediateRespawn true";
+        if (at_once && kind != '!') {
+            const auto user = server.engine->player(PlayerKey{0x8e28915920343a16ULL, 0x96b99fa637848b3bULL});
+            if (user && user->avatar && user->avatar->living.dead) {
+                server.network.receive(server.id, server.play("client_command").varint(0).take());
+                server.tick(3);
+                (void)server.messages();
+            }
+        }
+        if (kind == '~') {
+            if (std::getenv("CIRCUIT_TALK_GAPS"))
+                for (const auto& line : actual)
+                    if (line.contains("color:\"red\"")) std::cerr << std::format("{} setup #{} {}\n  circuit  {}\n", name, ordinal, text, line);
+            continue;
+        }
         if (kind == '*') {
             const auto mask = [](std::string& text) { std::erase_if(text, [](char c) { return c >= '0' && c <= '9'; }); };
             stored = stored.substr(0, 1);
@@ -508,17 +525,6 @@ inline void replay(Server& server, const std::string& name) {
                 if (second != line.npos) line = line.substr(first, second - first);
             };
             for (auto* lines_of : {&expected, &actual}) std::ranges::for_each(*lines_of, height);
-        }
-        // The recorder's client asks for its respawn by itself. Only a talk
-        // that wants to see the dead player spells it out.
-        at_once |= text == "gamerule doImmediateRespawn true";
-        if (at_once && kind != '!') {
-            const auto user = server.engine->player(PlayerKey{0x8e28915920343a16ULL, 0x96b99fa637848b3bULL});
-            if (user && user->avatar && user->avatar->living.dead) {
-                server.network.receive(server.id, server.play("client_command").varint(0).take());
-                server.tick(3);
-                (void)server.messages();
-            }
         }
         // The recordings started at another time of day: what a function
         // printed must keep its distance to the game time.

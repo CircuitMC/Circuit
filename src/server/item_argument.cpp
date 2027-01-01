@@ -14,6 +14,7 @@
 #include "nested_argument.hpp"
 #include "instrument_argument.hpp"
 #include "potion_components.hpp"
+#include "predicate_snbt.hpp"
 #include "stew_components.hpp"
 #include "block_predicate_components.hpp"
 #include "arrow_effects.hpp"
@@ -331,7 +332,7 @@ std::optional<Bytes> encode(const ComponentCodec& codec, const ComponentContext&
         if (auto bytes = codec.from_save(type, Tag::compound(), context)) return std::move(*bytes);
         return {};
     }
-    if (value.type() != TagType::compound && (key == "equippable" || key == "enchantments" || key == "custom_data" || key == "unbreakable")) return {};
+    if (value.type() != TagType::compound && (key == "intangible_projectile" || key == "equippable" || key == "enchantments" || key == "custom_data" || key == "unbreakable")) return {};
     if (key == "equippable") {
         // Observed on both releases: the command ignores "model". The old
         // command also ignores the interaction and shearing options. Saved
@@ -607,8 +608,7 @@ std::expected<ItemPredicate, ItemPredicateError> parse_item_filter(
                     const auto *low = value->tag.find("min"), *high = value->tag.find("max");
                     if (value->tag.type() != TagType::compound || (low && !whole_number(*low)) || (high && !whole_number(*high)))
                         return std::unexpected(ItemPredicateError{{}, value->end, {},
-                            component_test_fault(key, value->tag, *codec, context ? *context : empty, value->end)
-                                .value_or(CommandFailure{"command.unknown.argument", {}, at})});
+                            component_fault(key, value->tag, *codec, context ? *context : empty, value->end)});
                     test.amount = low ? *whole_number(*low) : INT32_MIN;
                     test.most = high ? *whole_number(*high) : INT32_MAX;
                 }
@@ -621,9 +621,11 @@ std::expected<ItemPredicate, ItemPredicateError> parse_item_filter(
             if (partial && type) {
                 input.space();
                 auto value = inline_json(text, input.pos, codec->protocol() == 772);
-                // Data with arrays has no JSON form. Its text stands for it.
-                if (const auto read = value || key != "custom_data" ? std::unexpected(CommandFailure{}) : snbt::read(text, input.pos, codec->protocol() == 772))
-                    value = std::pair{'"' + json_escape(text.substr(input.pos, read->end - input.pos)) + '"', read->end};
+                // Data keeps its types in its own text form.
+                if (const auto read = key == "custom_data" ? snbt::read(text, input.pos, codec->protocol() == 772) : std::unexpected(CommandFailure{});
+                    read && read->tag.type() == TagType::compound)
+                    if (const auto data = predicate_snbt(codec->protocol() == 772 ? read->tag : packed_lists(read->tag), codec->protocol() == 772))
+                        value = std::pair{'"' + json_escape(*data) + '"', read->end};
                 if (!value) return refused();
                 // Without the packs only a test that they cannot repair fails.
                 if (context && context->part_test && !context->part_test(key, value->first, data::DataPacks{})) {
@@ -755,7 +757,7 @@ std::optional<Tag> item_components(const contracts::ItemStack& stack, const Cont
             if (!saved) return {};
             result.set(qualified(key), std::move(*saved));
         } else if (key == "potion_contents") {
-            const auto form = stack.item == items::tipped_arrow ? PotionForm::command : PotionForm::saved;
+            const auto form = PotionForm::saved;
             auto saved = potion_to_tag(codec, patch, part, form);
             if (!saved) return {};
             result.set(qualified(key), std::move(*saved));

@@ -253,6 +253,7 @@ struct Look {
     }
     Fault value(std::string_view key, const Tag& tag) const {
         const auto is = [&](Words names) { return std::ranges::contains(names, key); };
+        if (key == "count") return either(tag.type() == TagType::compound ? "Not a number" : "Not a map: " + shown(tag), "Not a number");
         if (key == "max_stack_size") return range(tag, 1, 99);
         if (key == "max_damage") return positive(tag);
         if (is({"damage", "repair_cost"})) return natural(tag);
@@ -373,7 +374,6 @@ struct Look {
     }
 
     Fault test(std::string_view key, const Tag& tag) const {
-        if (key == "count") return either(tag.type() == TagType::compound ? "Not a number" : "Not a map: " + shown(tag), "Not a number");
         if (key == "enchantments" || key == "stored_enchantments") return list(tag, [&](const Tag& one) { return map(one); });
         if (key == "custom_data") return either("Not a string", "Not a compound tag: " + shown(tag));
         if (key == "potion_contents" && tag.type() == TagType::string) {

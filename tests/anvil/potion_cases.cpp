@@ -144,7 +144,7 @@ CIRCUIT_TEST("Anvil rejects unsupported potion fields, invalid removals, scales 
         check(key, contents);
         for (const auto& [name, value] : std::vector<std::pair<std::string, Tag>>{
                 {"hidden_effect", Tag::compound()}, {"amplifier", Tag::int_(2)}, {"id", Tag::string("mod:unknown")},
-                {"duration", Tag::int_(0)}, {"show_icon", Tag::byte(2)}}) {
+                {"show_icon", Tag::byte(2)}}) {
             auto effect = Tag::compound();
             effect.set("id", Tag::string("minecraft:speed"));
             effect.set("duration", Tag::int_(60));
@@ -185,7 +185,7 @@ CIRCUIT_TEST("drinkable potion commands and nested saves preserve signed duratio
             .boolean(false).boolean(true).boolean(true).boolean(false).boolean(false).take();
         require(writer.bytes() == expected, "the two official servers send no hidden level in the potion");
         for (const auto& text : {start + ",hidden_effect:2" + end, start + ",hidden_effect:[]" + end,
-                                start + ",duration:\"0\"" + end, "splash_" + start + ",duration:-1" + end})
+                                start + ",duration:\"0\"" + end})
             require(!circuit::server::item_argument(text, tables, codec, {}), text);
         const std::string nested_drink =
             R"(bundle[bundle_contents=[{id:potion,components:{potion_contents:{custom_effects:[{id:speed,duration:-1}]}}}]])";

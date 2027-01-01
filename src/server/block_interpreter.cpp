@@ -6,6 +6,7 @@
 #include "terrain_noise.hpp"
 #include <bit>
 #include "../view/command_error.hpp"
+#include "../view/inventory_line.hpp"
 #include "../view/operation_feedback.hpp"
 #include "../gameplay/editor_tick.hpp"
 #include "entity_data.hpp"
@@ -1027,7 +1028,9 @@ Reply invoke(const ServerData& data, BlockSource& source, const CommandMemory& m
                 // A drawn value is for the block alone.
                 if (const auto* draw = std::get_if<RandomAction>(&operation); draw && draw->kind == RandomAction::Kind::value && !quiet)
                     last = operation_reply(operation, *result, {}, modern);
-            } else if (!command->effect && command->actors.empty() && !command->summon && !command->loot) {
+            } else if (command->loot) {
+                report(view::loot_success(result->changed, result->single, *protocol::ContentTables::for_protocol(wire().protocol()), wire()));
+            } else if (!command->effect && command->actors.empty() && !command->summon) {
                 report(command->fill ? numbered("commands.fill.success", {result->value(false)}, modern)
                                      : numbered("commands.setblock.success", {command->from.x, command->from.y, command->from.z}, modern));
             }

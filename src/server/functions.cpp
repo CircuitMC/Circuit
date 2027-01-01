@@ -1769,7 +1769,8 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         auto parsed = block ? storage_syntax::parse_block(text, args, bundle.protocol == 772)
                             : storage_syntax::parse(text, args, bundle.protocol == 772);
         if (!parsed && error && parsed.error().failure) error->failure = std::move(parsed.error().failure);
-        if (!parsed || parsed->query) return std::unexpected("invalid data mutation");
+        if (!parsed) return std::unexpected(parsed.error().failure ? "malformed data mutation" : "invalid data mutation");
+        if (parsed->query) return std::unexpected("invalid data mutation");
         auto op = std::make_shared<StorageOperation>(StorageOperation{std::move(*parsed)});
         if (block && !op->block.emplace().parse(args.subspan(3, 3), bundle))
             return std::unexpected("invalid data target position");
@@ -2161,7 +2162,7 @@ Functions Functions::compile(const VersionBundle& bundle, const data::DataPacks&
                 // a file is absent even to an operator asking to trace it.
                 // So is one with a line that is no command, or with a test
                 // of a function and nothing to run after it.
-                program.mistaken = view::unknown_command(bundle, text);
+                program.mistaken = view::unknown_command(bundle, text) || step.error() == "malformed data mutation";
                 program.forbidden = program.mistaken || (words.size() >= 2 && words[0] == "debug" && words[1] == "function") ||
                     (words.size() >= 4 && words[0] == "execute" && words[words.size() - 2] == "function" &&
                      (words[words.size() - 3] == "if" || words[words.size() - 3] == "unless"));

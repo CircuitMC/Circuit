@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cmath>
+#include <limits>
 
 namespace circuit::server {
 namespace {
@@ -97,12 +99,21 @@ std::optional<gameplay::GameData::ArrowEffects> arrow_effects(const protocol::Co
     if (!parts) return {};
     const auto& patch = parts->rest;
     bool regular_contents = false;
+    // In 1.21.4 presets are shortened on either item, while custom
+    // durations survive intact. In 1.21.8 the scale of the item shortens
+    // both sources, and an ordinary arrow retains both durations.
+    const bool legacy = codec.protocol() == 769;
+    float scale = legacy || stack.item == items::tipped_arrow ? .125f : 1.f;
+    const auto scaled = [&](std::int32_t ticks) {
+        const auto value = static_cast<float>(ticks) * scale;
+        return value >= 0x1p31f ? std::numeric_limits<std::int32_t>::max() : std::max(1, static_cast<std::int32_t>(value));
+    };
     if (!patch.empty()) {
         if (patch.protocol() != codec.protocol()) return {};
         // New command fields do not automatically become inert arrow
-        // metadata. The arrow path cannot apply a duration multiplier.
+        // metadata.
         const auto metadata = [](std::string_view key) {
-            return key != "potion_duration_scale" && key != "ominous_bottle_amplifier" && item_metadata::accepts(key);
+            return key != "ominous_bottle_amplifier" && item_metadata::accepts(key);
         };
         for (const auto type : patch.removed())
             if (!metadata(codec.type_name(type))) return {};
@@ -115,6 +126,13 @@ std::optional<gameplay::GameData::ArrowEffects> arrow_effects(const protocol::Co
             }
             if (part.type == codec.type_id("potion_contents")) {
                 regular_contents = stack.item == items::arrow;
+                continue;
+            }
+            if (part.type == codec.type_id("potion_duration_scale")) {
+                protocol::Reader reader(part.value);
+                const auto value = reader.f32();
+                if (!value || reader.remaining() || !std::isfinite(*value) || *value < 0) return {};
+                scale = *value;
                 continue;
             }
             if (part.type == codec.type_id("intangible_projectile")) {
@@ -135,16 +153,12 @@ std::optional<gameplay::GameData::ArrowEffects> arrow_effects(const protocol::Co
 
     const auto contents = codec.potion_contents_of(patch);
     if (!contents) return {};
-    // In 1.21.4 presets are shortened on either item, while custom
-    // durations survive intact. In 1.21.8 the tipped item shortens
-    // both sources and an ordinary arrow retains both durations.
-    const bool shorten = codec.protocol() == 769 || stack.item == items::tipped_arrow;
     if (contents->potion) {
         if (*contents->potion >= potions::names().size()) return {};
         for (const auto& e : potions::effects(*contents->potion)) {
             const auto id = effects::id(e.effect);
             if (!id) return {};
-            const auto duration = shorten ? std::max(1, e.duration / 8) : e.duration;
+            const auto duration = scaled(e.duration);
             result.effects.emplace_back(*id, effects::Level{e.amplifier, duration});
         }
     }
@@ -154,8 +168,7 @@ std::optional<gameplay::GameData::ArrowEffects> arrow_effects(const protocol::Co
         // keeps it.
         const bool over = !e.duration || e.duration < effects::infinite;
         if (over && !effects::instant(static_cast<std::uint8_t>(e.effect))) continue;
-        const auto duration = codec.protocol() == 769 || regular_contents || e.duration == effects::infinite
-            ? (over ? 1 : e.duration) : std::max(1, e.duration / 8);
+        const auto duration = over ? 1 : legacy || e.duration == effects::infinite ? e.duration : scaled(e.duration);
         result.effects.emplace_back(static_cast<std::uint8_t>(e.effect),
                                     effects::Level{e.amplifier, duration, e.ambient, e.particles, e.icon});
     }
