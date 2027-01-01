@@ -189,7 +189,9 @@ std::optional<Bytes> text_value(const ComponentCodec& codec, std::uint16_t type,
         const auto& part = lore ? nbt::list_element(line) : line;
         const auto raw = legacy ? legacy_line(part, left) : std::optional{part};
         if (!raw) return {};
-        const auto tag = normalized(*raw, legacy);
+        auto tag = normalized(*raw, legacy);
+        // Events, selectors, scores and data are kept as they are written.
+        if (!tag) tag = admit_text(*raw, codec, context);
         if (!tag) return {};
         nbt::write_network(out, *tag);
         if (out.bytes().size() > 32767) return {};

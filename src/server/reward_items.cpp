@@ -434,9 +434,8 @@ ItemText item_text(const Json& v, const Json* entity, const protocol::ContentTab
     if (auto text = item_metadata::pack_text(v, tables.protocol())) return {std::move(*text)};
     auto form = text::read(v, tables);
     if (!form) unsupported("item text");
-    if (!text::dynamic(*form)) return {std::move(*form)};
-    // Without an entity the parts would stay as they are written.
-    if (!entity) unsupported("dynamic item text without an entity");
+    // Without an entity the parts stay in the item as they are written.
+    if (!entity || !text::dynamic(*form)) return {std::move(*form)};
     require(entity->kind() == Json::Kind::string);
     return {std::move(*form), entity_role(entity->as_string())};
 }
