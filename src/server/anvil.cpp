@@ -5796,7 +5796,7 @@ private:
                 const auto it = std::ranges::lower_bound(state_.entities, player.avatar->vehicle, {}, &gameplay::Entity::id);
                 if (it == state_.entities.end() || it->id != player.avatar->vehicle) continue;
                 const auto group = gameplay::detail::stacks::whole(*it, state_.entities);
-                if (gameplay::detail::stacks::only_player(group).carrier)
+                if (gameplay::detail::stacks::leaving(group).carrier)
                     for (const auto* body : group) attached.insert(body->id);
             }
         }
@@ -6686,10 +6686,9 @@ private:
             const auto it = std::ranges::lower_bound(live, player.avatar->vehicle, {}, &gameplay::Entity::id);
             if (it == live.end() || it->id != player.avatar->vehicle) return std::unexpected("missing RootVehicle");
             group = gameplay::detail::stacks::whole(*it, live);
-            if (group.empty()) return std::unexpected("missing RootVehicle passenger");
         }
-        const auto seated = gameplay::detail::stacks::only_player(group);
-        if (!seated.carrier) return std::nullopt; // it stays with the other player
+        const auto seated = gameplay::detail::stacks::leaving(group);
+        if (!seated.carrier) return std::nullopt; // it stays in the world
         const auto pos = contracts::chunk_of(contracts::block_of(group.front()->position));
         const auto region = entity_chunk_tag(pos, group);
         const auto* list = child(region, "Entities", TagType::list);

@@ -148,6 +148,20 @@ CIRCUIT_TEST("riders change the level with what they ride, under new ids") {
     }
 }
 
+CIRCUIT_TEST("the passenger of a minecart carries riders of its own") {
+    for (auto game : saved::games) {
+        Herd herd(game);
+        herd.state = herd.f.step({SummonEntity{"minecraft:minecart", {12.5, 64., 8.5}, {}}});
+        herd.ride(EntityKind::cow, EntityKind::minecart);
+        herd.ride(EntityKind::chicken, EntityKind::cow);
+        for (int i = 0; i < 3; ++i) herd.state = herd.f.saved_step();
+        const auto& cow = one(herd.state, EntityKind::cow);
+        require(one(herd.state, EntityKind::minecart).vehicle_ride().read().seats[0].creature == cow.id &&
+                one(herd.state, EntityKind::minecart).aboard.read().seats.empty(), "the cow has the seat of the cart");
+        above(one(herd.state, EntityKind::chicken), cow, 1.4f - .03125, "a chicken on a cow in a cart");
+    }
+}
+
 CIRCUIT_TEST("checkpoint marker 322 keeps riders and refuses broken seats") {
     for (auto game : saved::games) {
         Herd herd(game);

@@ -732,7 +732,7 @@ std::vector<Entity> parking(RuleContext& ctx, const CommandBody& body) {
     while (ctx.vehicle_of(root).value) root = ctx.vehicle_of(root);
     const auto bodies = stacks::walk(*ctx.peek_entity(root), [&](EntityId id) { return ctx.peek_entity(id); });
     // Any second player keeps all of it in the world.
-    if (bodies.empty() || bodies.size() > RiderList::most || stacks::only_player(bodies).player != owner->player) return {};
+    if (stacks::leaving(bodies).player != owner->player) return {};
     std::vector<Entity> group;
     for (const auto* body : bodies) {
         if (mounts::rideable(body->kind) && mounts::passengers(*body)[0] != PlayerKey{} && !mounts::adult(*body)) return {};

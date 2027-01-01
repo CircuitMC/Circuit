@@ -38,6 +38,11 @@ struct Passenger {
     const Entity* carrier{}; // what they ride directly (RootVehicle.Attach)
 };
 [[nodiscard]] Passenger only_player(std::span<const Entity* const> stack);
+// The one with whom all of it leaves the world. Nobody has more than
+// RiderList::most bodies with them: a larger stack stays.
+[[nodiscard]] inline Passenger leaving(std::span<const Entity* const> stack) {
+    return stack.size() > RiderList::most ? Passenger{} : only_player(stack);
+}
 // The lowest body of the stack that `rider` belongs to, and all above it.
 [[nodiscard]] std::vector<const Entity*> whole(const Entity& rider, std::span<const Entity> all);
 

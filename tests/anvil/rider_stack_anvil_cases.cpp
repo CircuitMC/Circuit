@@ -4,6 +4,7 @@
 #include "column_fixture.hpp"
 #include "nested_fixture.hpp"
 #include "../../src/gameplay/boat.hpp"
+#include "../../src/gameplay/mount.hpp"
 #include "../../src/gameplay/rider_stack.hpp"
 #include <circuit/contracts/uuid_text.hpp>
 #include <circuit/server/anvil.hpp>
@@ -126,6 +127,54 @@ CIRCUIT_TEST("the only player of a stack takes all of it into the player file") 
         const auto& owner = read.state.players.front();
         require(read.state.level(overworld).entities.empty() && seats(owner.saved_boat) == "1: 2; 2: player 3; 3:; ", seats(owner.saved_boat));
         require(boats::valid_parked(owner), "ready for the return");
+        const circuit::storage::Checkpoint cp{release, std::string(portal_rules), 42, read.state, {}};
+        require(circuit::storage::decode_checkpoint(circuit::storage::encode_checkpoint(cp)) == cp, "and in a checkpoint");
+    }
+}
+
+CIRCUIT_TEST("a stack too large for the player file stays in the world") {
+    for (const char* release : {"java-1.21.4", "java-1.21.8"}) for (const int stones : {61, 62}) {
+        Saved w(release);
+        const auto pig = w.put(EntityKind::pig, 70.), cow = w.put(EntityKind::cow, 70.86875), chicken = w.put(EntityKind::chicken, 72.2375);
+        w.seat(cow, pig);
+        w.at(cow).aboard.edit().seats.push_back({.player = key});
+        w.seat(chicken, cow);
+        for (int i = 0; i < stones; ++i) w.seat(w.put(EntityKind::item, 71.), pig);
+        auto& p = w.state.players.emplace_back();
+        p.player = key;
+        p.avatar.emplace().position = boats::player_seat(w.at(cow));
+        p.avatar->on_ground = false;
+        p.avatar->vehicle = cow;
+        const auto read = w.again();
+        const auto& owner = read.state.players.front();
+        const auto& bodies = read.state.level(overworld).entities;
+        const bool fits = stones + 3 <= static_cast<int>(RiderList::most);
+        require(bodies.size() == (fits ? 0u : 65u) && owner.saved_boat.size() == (fits ? 64u : 0u) && !owner.avatar->vehicle.value,
+                std::format("{} in the world, {} with the player", bodies.size(), owner.saved_boat.size()));
+        if (fits) continue;
+        const auto root = std::ranges::find(bodies, EntityKind::pig, &Entity::kind), middle = std::ranges::find(bodies, EntityKind::cow, &Entity::kind);
+        require(root->aboard.read().seats.size() == 63 && middle->aboard.read().seats.size() == 1, "without the player, otherwise as it was");
+    }
+}
+
+CIRCUIT_TEST("riders of a boat's own passenger and of a jockey are saved with them") {
+    for (const char* release : {"java-1.21.4", "java-1.21.8"}) {
+        Saved w(release);
+        const auto boat = w.put(EntityKind::boat, 70.), cow = w.put(EntityKind::cow, 70.1875), chicken = w.put(EntityKind::chicken, 71.5),
+                   horse = w.put(EntityKind::skeleton_horse, 70.), archer = w.put(EntityKind::skeleton, 70.), stone = w.put(EntityKind::item, 72.);
+        w.at(boat).vehicle_ride().edit().seats[0].creature = cow;
+        w.seat(chicken, cow);
+        std::get<MountData>(w.at(horse).mob().edit_equipped().profile.data).tame = true;
+        w.at(horse).mob().edit_equipped().jockey = archer;
+        w.at(archer).position = circuit::gameplay::detail::mounts::jockey_seat(w.at(horse));
+        w.seat(stone, archer);
+        const auto read = w.again();
+        auto bodies = read.state.level(overworld).entities;
+        std::ranges::sort(bodies, {}, [](const Entity& e) { return e.uuid.low; });
+        require(seats(bodies) == "1:; 2: 3; 3:; 4:; 5: 6; 6:; ", seats(bodies));
+        require(bodies[0].vehicle_ride().read().seats[0].creature == bodies[1].id && bodies[3].jockey() == bodies[4].id, "both in the seat of the kind");
+        const auto file = fixture::read(w.temp.root / "world", "entities");
+        require(file.find("Entities")->items().size() == 2, "two at the top");
         const circuit::storage::Checkpoint cp{release, std::string(portal_rules), 42, read.state, {}};
         require(circuit::storage::decode_checkpoint(circuit::storage::encode_checkpoint(cp)) == cp, "and in a checkpoint");
     }

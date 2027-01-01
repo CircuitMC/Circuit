@@ -121,6 +121,7 @@ inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn
     const auto* e = ctx.peek_entity(id);
     if (!e || e->last_tick == ctx.now()) return;
     const auto start = e->position;
+    const bool carries = !e->aboard.read().seats.empty(); // who boards later sits down at once
     if (e->kind == EntityKind::item && !e->leash()) {
         run_entity(ctx, id);
     } else {
@@ -134,7 +135,7 @@ inline void run_entity_turn(RuleContext& ctx, contracts::EntityId id, EntityTurn
     if (const auto hull = ctx.vehicle_of(id); hull.value)
         if (const auto* carrier = ctx.peek_entity(hull); carrier && (carrier->is_vehicle() || stacks::aboard(*carrier, id)))
             boats::follow(ctx, id);
-    stacks::sync(ctx, id);
+    if (carries) stacks::sync(ctx, id);
 }
 
 } // namespace circuit::gameplay::detail
