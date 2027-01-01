@@ -169,6 +169,14 @@ class DryServer(Server):
         self.tree.check(command)
         if command.startswith("scoreboard players get"):
             return ["alice has 1 [done]"]
+        if command.startswith("forceload remove 496"):
+            self.removed = "512"
+        if command.startswith("forceload remove -16"):
+            self.removed = "8"
+        if command.startswith("forceload add"):
+            self.removed = None
+        if command.startswith("execute if loaded") and command.split()[3] == getattr(self, "removed", None):
+            return ["Test failed"]
         if command == "tick unfreeze":
             self.start_time, self.frames = self.now, True
         if command.startswith("execute ") and " if " in command and " run " not in command:
