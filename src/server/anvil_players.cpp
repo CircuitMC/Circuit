@@ -244,44 +244,34 @@ load(const fs::path& world, const contracts::VersionBundle& bundle, const Player
 
     std::vector<Inventory> players;
     players.reserve(std::min<std::size_t>(data->size(), 256));
-    auto budget = options.max_total_bytes;
+    ReadBudget budget{options.max_total_bytes};
     // One player from one of its two files. Spent bytes count in any case, and
     // too many of them end the import.
-    bool over{};
     const auto read_one = [&](const std::string& id, const fs::path& path,
                               std::optional<protocol::Bytes>& json) -> std::expected<Inventory, std::string> {
-        const auto limit = std::min(options.max_file_bytes, budget);
         const auto input = [&]() -> std::expected<protocol::Bytes, std::string> {
-            if (!path.empty()) return read(path, limit, true, over);
+            if (!path.empty()) return read(path, options.max_file_bytes, true, budget);
             protocol::Writer encoded;
             protocol::nbt::write_named(encoded, "", *embedded);
-            return encoded.bytes();
+            if (encoded.bytes().size() > std::min(options.max_file_bytes, budget.remaining)) {
+                budget.over = true;
+                return std::unexpected("player data exceeds byte limit");
+            }
+            budget.remaining -= encoded.bytes().size();
+            return encoded.take();
         };
         auto bytes = input();
-        if (!bytes) return std::unexpected(path.string() + ": " + bytes.error());
-        if (bytes->size() > limit) {
-            over = true;
-            return std::unexpected("player data exceeds byte limit");
-        }
-        budget -= bytes->size();
+        if (!bytes) return std::unexpected((path.empty() ? "Data.Player" : path.string()) + ": " + bytes.error());
         // The text beside the player, absent when it cannot be read.
         const auto beside = [&](const Files& files, const char* what) -> std::expected<std::optional<protocol::Bytes>, std::string> {
             const auto it = files.find(id);
             if (it == files.end()) return std::nullopt;
-            const auto max = std::min(options.max_file_bytes, budget);
-            auto raw = read(it->second, max, false, over);
+            auto raw = read(it->second, options.max_file_bytes, false, budget);
             std::string why;
             if (!raw) why = it->second.string() + ": " + raw.error();
             else if (raw->empty()) why = std::format("empty {} {}", what, id);
-            else if (raw->size() > max) {
-                over = true;
-                why = std::format("oversized {} {}", what, id);
-            }
-            if (why.empty()) {
-                budget -= raw->size();
-                return std::move(*raw);
-            }
-            if (over || !lost) return std::unexpected(why);
+            else return std::move(*raw);
+            if (budget.over || !lost) return std::unexpected(why);
             lost("player " + id, std::string(what) + " of a player", why);
             return std::nullopt;
         };
@@ -322,13 +312,13 @@ load(const fs::path& world, const contracts::VersionBundle& bundle, const Player
             if (!lost) return std::unexpected("only the older file of player " + id);
             lost("player " + id, "newest save of a player", "no such file; the save before it was read");
         }
-        if (!player && lost && !over) {
+        if (!player && lost && !budget.over) {
             // The official servers turn to the copy of the save before.
             const auto why = player.error();
             auto old = path;
             old.replace_extension(".dat_old");
             if (!path.empty() && !alone && fs::is_regular_file(fs::symlink_status(old))) player = read_one(id, old, json);
-            if (!player && over) return std::unexpected(player.error());
+            if (!player && budget.over) return std::unexpected(player.error());
             lost("player " + id, player ? "newest save of a player" : "player", player ? why + "; the save before it was read" : why);
             if (!player) continue;
         }

@@ -146,6 +146,28 @@ CIRCUIT_TEST("Anvil checks unkeyed block and fluid delays against the frozen col
     }
 }
 
+CIRCUIT_TEST("Anvil refuses duplicate unkeyed block ticks but keeps different blocks in one cell") {
+    for (auto id : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_simulation(id);
+        Temp temp;
+        const auto path = temp.root / "pending";
+        WorldDump state;
+        auto& level = state.level(DimensionId::overworld);
+        level.chunks.push_back({.pos = chunk_of(pos)});
+        level.blocks.emplace_back(pos, blocks::repeater(Direction::east).raw());
+        for (Tick due : {Tick{4}, Tick{5}})
+            level.ticks.push_back({TickList::block, {pos, BlockType::repeater, due, 0, level.next_suborder++}});
+        const auto bad = anvil::export_world(state, bundle, path);
+        require(!bad && bad.error().contains("duplicate scheduled block tick") && fs::is_empty(temp.root),
+                "a second due time cannot disambiguate identical block targets");
+        level.ticks.back().tick.block = BlockType::redstone_torch;
+        const auto saved = anvil::export_world(state, bundle, path);
+        require(saved && saved->scheduled_ticks == 2, saved ? "two distinct targets" : saved.error());
+        const auto read = anvil::import_world(path, bundle);
+        require(read && read->state.overworld().ticks == level.ticks, "both targets survive import");
+    }
+}
+
 CIRCUIT_TEST("Anvil refuses to drop a hopper or an unkeyed tick without a terrain column") {
     for (auto id : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_simulation(id);

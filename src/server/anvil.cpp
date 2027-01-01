@@ -134,7 +134,8 @@ enum class NbtFile { general, forced_chunks, raids, random_sequences, flat_biome
 // Strict readers require one complete stream. Player files and chunks.dat
 // require gzip. Other imports also accept zlib.
 std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const std::byte> in, std::size_t max,
-                                                             NbtFile file = NbtFile::general, bool* over = nullptr) {
+                                                               NbtFile file = NbtFile::general,
+                                                               players::ReadBudget* budget = nullptr) {
     z_stream z{};
     if (inflateInit2(&z, (file == NbtFile::forced_chunks || file == NbtFile::player) ? 15 + 16 : 15 + 32) != Z_OK) return std::unexpected("inflate init failed");
     std::vector<std::byte> out;
@@ -146,13 +147,14 @@ std::expected<std::vector<std::byte>, std::string> inflate_any(std::span<const s
         z.next_out = reinterpret_cast<Bytef*>(buf.data());
         z.avail_out = static_cast<uInt>(buf.size());
         rc = inflate(&z, Z_NO_FLUSH);
-        if (rc != Z_OK && rc != Z_STREAM_END) break;
         const auto n = buf.size() - z.avail_out;
         if (out.size() + n > max) {
             inflateEnd(&z);
-            if (over) *over = true;
+            if (budget) budget->over = true;
             return std::unexpected(std::format("data expands beyond {} bytes", max));
         }
+        if (budget) budget->remaining -= n;
+        if (rc != Z_OK && rc != Z_STREAM_END) break;
         out.insert(out.end(), buf.begin(), buf.begin() + static_cast<std::ptrdiff_t>(n));
         if (rc == Z_OK && n == 0 && z.avail_in == 0) break;
     }
@@ -1080,10 +1082,14 @@ private:
     std::unordered_map<std::string, std::optional<BlockState>> blocks_;
 };
 
-std::expected<protocol::Bytes, std::string> read_player(const fs::path& path, std::size_t max, bool compressed, bool& over) {
-    auto bytes = read_file(path, std::min<std::size_t>(max, std::numeric_limits<uInt>::max()), &over);
-    if (!bytes || !compressed) return bytes;
-    return inflate_any(*bytes, max, NbtFile::player, &over);
+std::expected<protocol::Bytes, std::string> read_player(const fs::path& path, std::size_t max, bool compressed,
+                                                        players::ReadBudget& budget) {
+    max = std::min(max, budget.remaining);
+    auto bytes = read_file(path, std::min<std::size_t>(max, std::numeric_limits<uInt>::max()), &budget.over);
+    if (!bytes) return bytes;
+    if (compressed) return inflate_any(*bytes, max, NbtFile::player, &budget);
+    budget.remaining -= bytes->size();
+    return bytes;
 }
 
 std::expected<void, std::string>
@@ -6104,7 +6110,7 @@ private:
         }
         root.set("block_entities", std::move(bes));
         auto block_ticks = Tag::list(TagType::compound), fluid_ticks = Tag::list(TagType::compound);
-        std::set<std::pair<BlockPos, std::uint32_t>> checked_ticks;
+        std::set<std::tuple<BlockPos, BlockType, std::uint32_t>> checked_ticks;
         std::set<std::pair<BlockPos, std::uint32_t>> checked_fluids;
         // The in-memory snapshot is sorted by execution time. Anvil
         // reconstructs the enqueue serial from the order within each list.
@@ -6149,8 +6155,9 @@ private:
                                key ? "registry tick delay overflow" : "block tick delay overflow"];
                     continue;
                 }
-                if ((leaves || key) && !checked_ticks.emplace(t->tick.pos, key).second) {
-                    ++refused_[leaves ? "duplicate scheduled leaf tick" : "duplicate scheduled registry tick"];
+                if (!checked_ticks.emplace(t->tick.pos, t->tick.block, key).second) {
+                    ++refused_[leaves ? "duplicate scheduled leaf tick" :
+                               key ? "duplicate scheduled registry tick" : "duplicate scheduled block tick"];
                     continue;
                 }
                 tag.set("i", Tag::string(name));

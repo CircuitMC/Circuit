@@ -9,6 +9,7 @@
 #include <circuit/server/anvil.hpp>
 #include <circuit/storage/checkpoint.hpp>
 #include <format>
+#include <fstream>
 #include <limits>
 #include <utility>
 
@@ -175,6 +176,25 @@ CIRCUIT_TEST("Anvil statistics use the player identity and exact versioned regis
         const auto failed = temp.root / "failed";
         require(!anvil::export_world(state, bundle, failed, output()) && !fs::exists(failed),
                 "preflight aborts before publication");
+    }
+}
+
+CIRCUIT_TEST("an extra statistic category leaves all built-in categories readable under substitution") {
+    using anvil::players::read_statistics;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(game);
+        const auto& bundle = items.bundle;
+        std::string text = R"({"stats":{"pack:other":{"pack:foo":3})";
+        for (auto name : circuit::contracts::statistic_names(bundle.protocol).kinds) {
+            text += ",\"" + std::string(name) + "\":";
+            text += name == "minecraft:custom" ? R"({"minecraft:play_time":433})" : "{}";
+        }
+        text += R"(},"DataVersion":)" + std::to_string(bundle.data_version) + "}";
+        require(!read_statistics(text, bundle), "an unknown category still fails strict import");
+        std::vector<std::string> omitted;
+        const auto stats = read_statistics(text, bundle, &omitted);
+        require(stats && stats->get(circuit::contracts::StatisticKind::custom, "minecraft:play_time") == 433 &&
+                omitted.size() == 1 && omitted.front().contains("pack:other"), "only the extra category was lost");
     }
 }
 
@@ -649,6 +669,24 @@ CIRCUIT_TEST("player byte limits stop substitution and charge shared progress on
         const auto recovered = anvil::import_world(world, items.bundle, options).value();
         require(recovered.state.players == state.players && recovered.report.losses.size() == 1 &&
                 recovered.report.losses.front().kind == "newest save of a player", "two bodies, one progress file");
+
+        // A complete body followed by a bad trailer has already spent its bytes.
+        for (const bool trailing : {true, false}) {
+            fs::copy_file(file.string() + "_old", file, fs::copy_options::overwrite_existing);
+            if (trailing) std::ofstream(file, std::ios::binary | std::ios::app).put('x');
+            else {
+                // The stored uncompressed size is below 16 MiB. Spoil its high byte.
+                std::fstream archive(file, std::ios::binary | std::ios::in | std::ios::out);
+                archive.seekp(-1, std::ios::end).put('\x01');
+                require(archive.good(), "damage the gzip trailer");
+            }
+            const auto backup = anvil::import_world(world, items.bundle, options).value();
+            require(backup.state.players == state.players && backup.report.losses.size() == 1,
+                    "the exact budget covers both decoded bodies");
+            --options.players->max_total_bytes;
+            require(!anvil::import_world(world, items.bundle, options), "the damaged archive also counts");
+            ++options.players->max_total_bytes;
+        }
     }
 }
 
