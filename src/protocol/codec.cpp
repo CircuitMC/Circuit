@@ -234,7 +234,7 @@ Decoded<std::string> Reader::string(std::size_t max_units) {
     std::string s(reinterpret_cast<const char*>(in_.data() + at_), bytes);
     at_ += bytes;
     auto units = utf16_units(s);
-    if (!units) units = utf16_units(s = readable(s));
+    if (!units && repairs_) units = utf16_units(s = readable(s));
     if (!units) return std::unexpected(units.error());
     if (*units > max_units) return std::unexpected(CodecError::too_large);
     return s;

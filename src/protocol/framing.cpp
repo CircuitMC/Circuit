@@ -95,7 +95,7 @@ Decoded<PacketView> open_packet(std::span<const std::byte> packet) {
     const auto id = r.varint();
     if (!id) return std::unexpected(CodecError::malformed);
     if (*id < 0) return std::unexpected(CodecError::malformed);
-    return PacketView{*id, Reader(r.rest())};
+    return PacketView{*id, Reader(r.rest(), true)};
 }
 
 Bytes deflate_bytes(std::span<const std::byte> data, int level) {

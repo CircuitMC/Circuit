@@ -118,6 +118,18 @@ int main() {
             const std::string s(bad);
             require(!utf16_units(s), std::format("invalid UTF-8 {} rejected", s.size()));
         }
+        // A packet of a client is read with U+FFFD for each broken part. Saved
+        // text must stay an error, or a damaged world would load unnoticed.
+        for (const auto& [broken, repaired] : std::initializer_list<std::pair<const char*, const char*>>{
+                 {"a\xFFz", "a\xEF\xBF\xBDz"}, {"\xE2\x82", "\xEF\xBF\xBD"}, {"\xED\xA0\x80", "\xEF\xBF\xBD"},
+                 {"\xC0\x80", "\xEF\xBF\xBD\xEF\xBF\xBD"}}) {
+            const std::string_view text(broken);
+            const auto packet = Writer().varint(5).varint(static_cast<int>(text.size())).raw(as_bytes(text)).take();
+            require(open_packet(packet)->fields.string().value() == repaired, "a client's text is repaired");
+            const auto rest = std::span<const std::byte>(packet).subspan(1);
+            Reader saved(rest);
+            require(saved.string().error() == CodecError::malformed, "other text is not");
+        }
         require(valid_identifier("minecraft:stone") && valid_identifier("stone") && valid_identifier("a.b-c_d:x/y"), "valid ids");
         require(!valid_identifier("Minecraft:stone") && !valid_identifier("a:") && !valid_identifier("a:b c")
                     && !valid_identifier("a/b:c") && !valid_identifier(""),
