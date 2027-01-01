@@ -16,7 +16,7 @@ struct Counted final : view::recovery::Reads {
     mutable int columns{};
 };
 
-CIRCUIT_TEST("a client at rest costs no column reads and still sees light from the next column") {
+CIRCUIT_TEST("a client at rest costs no column reads and still sees light at the margin of its view") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, portal_rules);
         h.join();
@@ -40,12 +40,12 @@ CIRCUIT_TEST("a client at rest costs no column reads and still sees light from t
             require(!h.engine->persistence().columns.empty() && h.engine->changes().chunks.empty(), "the columns grow older");
         }
         require(h.selected(h.id, read, light).empty(), "and nothing to send");
-        // Beside a border: the lamp lights its own column and the next one.
-        tick({place({15, 4, 8}, BlockState::registered(gameplay::registry::block(
+        // Beside the last columns of the view, whose light the client cannot work out.
+        tick({place({47, 4, 8}, BlockState::registered(gameplay::registry::block(
             gameplay::registry::find_block(h.bundle.schema.content_release, "minecraft:glowstone").value()).default_state))});
         tick();
         const auto lit = h.selected(h.id, read, light);
-        require(lit.size() >= 2, "light on both sides of the border");
+        require(lit.size() == 3, "light of the last columns");
         require(tick() == 0 && h.selected(h.id, read, light).empty(), "at rest again");
     }
 }

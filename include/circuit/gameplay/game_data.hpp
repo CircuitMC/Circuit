@@ -78,8 +78,11 @@ struct GameData {
     // Named trial profiles are resolved against the selected pack stack.
     // Inline profiles in block records take no registry slot.
     std::map<std::string, contracts::trial::Config, std::less<>> trial_profiles;
-    // The crafting recipes the rules match, in recipe id order.
+    // The crafting recipes the rules match, in recipe id order. Saved worlds
+    // and logs hold positions in this list, so the recipes with components in
+    // their result, which older builds left out, follow the others.
     std::vector<recipes::Recipe> crafting;
+    std::size_t late_crafting{}; // how many follow, in id order of their own
     // The special crafting recipes of the data packs the rules make, in recipe
     // id order, the items armor dye takes (the item tag dyeable, ascending)
     // and those a decorated pot takes (decorated_pot_ingredients, ascending).

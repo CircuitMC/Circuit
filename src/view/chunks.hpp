@@ -29,6 +29,8 @@ struct ChunkPacket {
     // Snapshot order for the first visibility check. Empty for light.
     std::vector<contracts::EntityId> entities{};
     std::vector<std::pair<contracts::BlockPos, std::uint8_t>> beacons{};
+    // The column went out before its light was known, so that no viewer has it.
+    bool repairs_light{};
 };
 
 // One per world, on the simulation thread. On restore start a new view.

@@ -1051,6 +1051,7 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
             if (packs->external_files("recipe").contains(id)) packs->skip_resource("recipe", id, reason);
         out.recipe_book = std::make_shared<const RecipeBook>(compile_recipe_book(*packs, bundle, out.registries, &out.recipes.refused));
         game->crafting = std::move(out.recipes.crafting);
+        game->late_crafting = out.recipes.late_crafting;
         out.recipes.crafting.clear();
         game->cooking = std::move(out.recipes.cooking);
         game->special = std::move(out.recipes.special);
