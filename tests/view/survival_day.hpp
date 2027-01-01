@@ -63,6 +63,27 @@ struct FirstDay : Live {
                               " " + std::to_string(e.position.y) + " " + std::to_string(e.position.z);
         throw std::runtime_error("missing " + std::string(items::info(kind)->name) + "; on the ground:" + ground);
     }
+    // A drop can roll out of reach. Walk over its cell, then return to the oak.
+    void fetch(std::uint16_t kind) {
+        const auto slots = inventory().slots;
+        if (std::ranges::find(slots, kind, &ItemStack::item) != slots.end()) return;
+        for (const auto& l : world->engine().dump().levels)
+            for (const auto& e : l.entities) {
+                if (e.kind != EntityKind::item || e.item().stack.item != kind) continue;
+                const auto step = [&](int y) {
+                    input(packets.play("move_player_pos").f64(std::floor(e.position.x) + .5).f64(y)
+                              .f64(std::floor(e.position.z) + .5).u8(0).take());
+                    turn();
+                };
+                const int ground = block_of(e.position).y;
+                require(std::abs(e.position.x - root.x) < 5 && std::abs(e.position.z - root.z) < 5 && ground <= root.y,
+                        "the drop lies near the oak");
+                for (int y = root.y; y >= ground; --y) step(y);
+                ticks(2);
+                step(root.y);
+                return move(root);
+            }
+    }
     void hold(std::uint16_t kind) {
         const int hotbar = find(kind) - 36;
         require(hotbar >= 0, "item in hotbar");
@@ -182,6 +203,7 @@ struct FirstDay : Live {
         turn({PlayerEffect{player, effects::id("hunger").value(), 255, 20}});
         ticks(22);
         require(body().food < 20 && !body().saturation, "hunger used saturation and food");
+        fetch(items::chicken);
         hold(items::chicken);
         input(packets.play("use_item").varint(0).varint(++sequence).f32(0).f32(0).take());
         ticks(33);

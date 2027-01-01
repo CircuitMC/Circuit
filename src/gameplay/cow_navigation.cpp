@@ -13,6 +13,19 @@
 #include <vector>
 
 namespace circuit::gameplay::animal {
+// The base movement speeds come from attribute queries on unmodified
+// adults. Keep the rounded attribute for both acceleration factors.
+float ground_speed(contracts::AnimalSpecies species) noexcept {
+    using contracts::AnimalSpecies;
+    switch (species) {
+    case AnimalSpecies::cow: return 0.2F;
+    case AnimalSpecies::sheep: return 0.23F;
+    case AnimalSpecies::pig:
+    case AnimalSpecies::chicken: return 0.25F;
+    }
+    return 0;
+}
+
 namespace {
 using contracts::BlockPos;
 using contracts::Vec3;
@@ -23,18 +36,6 @@ using contracts::AnimalSpecies;
 constexpr std::uint8_t reach = 12;
 constexpr std::uint8_t maximum_drop = 3;
 constexpr GroundLimits limits(Dimensions body) { return {body, 1, maximum_drop, reach, 768, reach}; }
-
-// The base movement speeds come from attribute queries on unmodified
-// adults. Keep the rounded attribute for both acceleration factors.
-float ground_speed(AnimalSpecies species) noexcept {
-    switch (species) {
-    case AnimalSpecies::cow: return 0.2F;
-    case AnimalSpecies::sheep: return 0.23F;
-    case AnimalSpecies::pig:
-    case AnimalSpecies::chicken: return 0.25F;
-    }
-    return 0;
-}
 
 bool inside(const GroundView& terrain, Vec3 feet, bool falling = false) {
     return terrain.available && terrain.read && contracts::within_border(feet) &&
@@ -340,7 +341,7 @@ std::expected<CowMotion, NavigationError>
 walk_toward_cow(const GroundView& terrain, CowMotion body, const CowHeading& heading, WalkingInput input, bool follow,
                 AnimalSpecies species) {
     if (heading.target == entity::Uuid{}) return std::unexpected(NavigationError::invalid);
-    const auto speed = body.effects.movement_speed(ground_speed(species));
+    const auto speed = body.effects.movement_speed(body.speed.value_or(ground_speed(species)));
     return walk_route(terrain, body, heading.route, input, follow, species, speed, WalkGoal::mate);
 }
 
@@ -372,7 +373,7 @@ follow_food(const GroundView& terrain, CowMotion body, Vec3 target, WalkingInput
     case AnimalSpecies::cow: factor = 1.25; break;
     case AnimalSpecies::chicken: break;
     }
-    const auto speed = body.effects.movement_speed(ground_speed(species), factor);
+    const auto speed = body.effects.movement_speed(body.speed.value_or(ground_speed(species)), factor);
     return walk_route(terrain, body, path, input, true, species, speed, WalkGoal::food);
 }
 } // namespace circuit::gameplay::animal

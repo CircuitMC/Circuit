@@ -37,7 +37,7 @@ void tick_effects(RuleContext& ctx, EntityId id) {
         if (hp && effects::acts(it->id, time, top.amplifier)) {
             const auto scale = 1U << std::min(3, top.amplifier);
             if (it->id == 5 || it->id == 9) {
-                hp = std::min(3.f, hp + (it->id == 5 ? 4U * scale : 1U));
+                hp = std::min(e.maximum_health(), hp + (it->id == 5 ? 4U * scale : 1U));
             } else if (it->id == 6 || it->id == 19 || (it->id == 18 && hp > 1.f)) {
                 const auto source = it->id == 6 ? contracts::animal_arrow_event::instant_damage :
                                     it->id == 19 ? contracts::animal_arrow_event::wither : 0U;

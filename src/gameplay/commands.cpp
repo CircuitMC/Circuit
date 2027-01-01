@@ -1434,7 +1434,7 @@ Plan plan(RuleContext& ctx, const contracts::PlayerUseAnimal& c, const AvatarPos
         return [&ctx, actor = c.player, id = c.target, slot, creative] {
             auto& golem = *ctx.entity(id);
             auto& mob = golem.mob();
-            mob.health = std::min(100.f, mob.health + 25.f);
+            mob.health = std::min(golem.maximum_health(), mob.health + 25.f);
             if (!mob.silent) {
                 auto random = detail::own_random(golem);
                 const auto first = random.next_float();
