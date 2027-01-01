@@ -61,8 +61,7 @@
 > execute as @s at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"nbt":"{Tags:[\"a\"]}"}}
 = 0 0
 > execute as @s at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"periodic_tick":20}}
-= 1 1
-< {translate:"commands.execute.conditional.pass"}
+= 0 0
 > execute as @s at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"team":"red"}}
 = 0 0
 > execute as @s at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"passenger":{"type":"minecraft:pig"}}}
@@ -305,8 +304,7 @@
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
 > execute as @s at @s if predicate {"condition":"minecraft:entity_scores","entity":"this","scores":{"o":{"min":1,"max":{"type":"minecraft:uniform","min":1,"max":3}}}}
-= 1 1
-< {translate:"commands.execute.conditional.pass"}
+= 0 0
 # a place
 ~ time set 6000
 ~ setblock 2 -60 2 oak_log[axis=x]
@@ -381,21 +379,21 @@
 > execute positioned 2 -60 2 if predicate {"condition":"minecraft:killed_by_player","odd":1}
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
-> execute positioned 2 -60 2 if predicate {"condition":"minecraft:random_chance_with_enchanted_bonus","enchantment":"minecraft:looting","unenchanted_chance":0.1,"enchanted_chance":{"type":"minecraft:linear","base":0.1,"per_level_above_first":0.1}}
+> execute positioned 2 -60 2 if predicate {"condition":"minecraft:random_chance_with_enchanted_bonus","enchantment":"minecraft:looting","unenchanted_chance":0,"enchanted_chance":{"type":"minecraft:linear","base":0.1,"per_level_above_first":0.1}}
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
-> execute positioned 2 -60 2 if predicate {"condition":"minecraft:random_chance_with_enchanted_bonus","enchantment":"minecraft:looting","unenchanted_chance":0.1,"enchanted_chance":{"type":"minecraft:lookup","values":[0.1,0.2],"fallback":0.5}}
+> execute positioned 2 -60 2 if predicate {"condition":"minecraft:random_chance_with_enchanted_bonus","enchantment":"minecraft:looting","unenchanted_chance":0,"enchanted_chance":{"type":"minecraft:lookup","values":[0.1,0.2],"fallback":0.5}}
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
-> execute positioned 2 -60 2 if predicate {"condition":"minecraft:random_chance_with_enchanted_bonus","enchantment":"minecraft:looting","unenchanted_chance":0.1,"enchanted_chance":{"type":"minecraft:clamped","value":{"type":"minecraft:linear","base":0.1,"per_level_above_first":0.1},"min":0,"max":1}}
+> execute positioned 2 -60 2 if predicate {"condition":"minecraft:random_chance_with_enchanted_bonus","enchantment":"minecraft:looting","unenchanted_chance":0,"enchanted_chance":{"type":"minecraft:clamped","value":{"type":"minecraft:linear","base":0.1,"per_level_above_first":0.1},"min":0,"max":1}}
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
-> execute positioned 2 -60 2 if predicate {"condition":"minecraft:random_chance_with_enchanted_bonus","enchantment":"minecraft:looting","unenchanted_chance":0.1,"enchanted_chance":{"type":"minecraft:fraction","numerator":1,"denominator":{"type":"minecraft:linear","base":2,"per_level_above_first":1}}}
+> execute positioned 2 -60 2 if predicate {"condition":"minecraft:random_chance_with_enchanted_bonus","enchantment":"minecraft:looting","unenchanted_chance":0,"enchanted_chance":{"type":"minecraft:fraction","numerator":1,"denominator":{"type":"minecraft:linear","base":2,"per_level_above_first":1}}}
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
-> execute positioned 2 -60 2 if predicate {"condition":"minecraft:random_chance_with_enchanted_bonus","enchantment":"minecraft:looting","unenchanted_chance":0.1,"enchanted_chance":{"type":"minecraft:levels_squared","added":1}}
-= 1 1
-< {translate:"commands.execute.conditional.pass"}
+> execute positioned 2 -60 2 if predicate {"condition":"minecraft:random_chance_with_enchanted_bonus","enchantment":"minecraft:looting","unenchanted_chance":0,"enchanted_chance":{"type":"minecraft:levels_squared","added":1}}
+= 0 0
+< {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > execute positioned 3 -60 2 if predicate {"condition":"minecraft:location_check","predicate":{"structures":"#minecraft:village"}}
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
@@ -411,12 +409,12 @@
 ~ setblock 2 -60 2 air
 ~ setblock 3 -60 2 air
 # a dressed zombie
+~ time set 18000
 ~ summon zombie 8 -60 8 {NoAI:1b,Silent:1b,PersistenceRequired:1b,Tags:["x","a"],IsBaby:1b,HandItems:[{id:"minecraft:stick",count:1},{id:"minecraft:stick",count:2}],active_effects:[{id:"minecraft:speed",amplifier:1,duration:25,ambient:1b,show_particles:0b}],Team:"red"}
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_on_ground":true}}}
 = 0 0
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_on_fire":true}}}
-= 1 1
-< {translate:"commands.execute.conditional.pass"}
+= 0 0
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_sneaking":true}}}
 = 0 0
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"flags":{"is_sprinting":true}}}
@@ -468,8 +466,7 @@
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"periodic_tick":20}}
-= 1 1
-< {translate:"commands.execute.conditional.pass"}
+= 0 0
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"team":"red"}}
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
@@ -512,23 +509,24 @@
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"type_specific":{"type":"minecraft:parrot","variant":"red_blue"}}}
 = 0 0
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"type_specific":{"type":"minecraft:rabbit","variant":"brown"}}}
-= -
+= 0 0
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"type_specific":{"type":"minecraft:salmon","variant":"small"}}}
-= -
+= 0 0
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"type_specific":{"type":"minecraft:tropical_fish","variant":"kob"}}}
-= -
+= 0 0
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"type_specific":{"type":"minecraft:villager","variant":"minecraft:desert"}}}
-= -
+= 0 0
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"type_specific":{"type":"minecraft:wolf","variant":"minecraft:pale"}}}
-= -
+= 0 0
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_properties","entity":"this","predicate":{"type_specific":{"type":"minecraft:boat","variant":"oak"}}}
 = -
 < {color:"red",extra:[{translate:"argument.resource_or_id.failed_to_parse",with:["Unknown registry key in ResourceKey[minecraft:root / minecraft:entity_sub_predicate_type]: minecraft:boat"]}],text:""}
 < {color:"red",extra:[{clickEvent:{action:"suggest_command",value:"/execute store result score r zR store success score s zS run execute as @e[tag=x,limit=1] at @s if predicate {\"condition\":\"minecraft:entity_properties\",\"entity\":\"this\",\"predicate\":{\"type_specific\":{\"type\":\"minecraft:boat\",\"variant\":\"oak\"}}}"},color:"gray",extra:[{"":"..."},{"":"\":\"oak\"}}}"},{color:"red",italic:1b,translate:"command.context.here"}],text:""}],text:""}
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:value_check","value":{"type":"minecraft:score","target":{"type":"minecraft:fixed","name":"#x"},"score":"o"},"range":{"min":1}}
-= -
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
 > execute as @e[tag=x,limit=1] at @s if predicate {"condition":"minecraft:entity_scores","entity":"this","scores":{"o":{"min":1,"max":{"type":"minecraft:uniform","min":1,"max":3}}}}
-= -
+= 0 0
 ~ tp @e[tag=x] 0 -300 0
 ~ kill @e[tag=x]
 . 2
@@ -1323,6 +1321,7 @@
 # selectors
 ~ gamemode survival @s
 ~ summon pig 8 -60 8 {NoAI:1b,Silent:1b,Tags:["x"]}
+~ time set 18000
 ~ summon zombie 9 -60 8 {NoAI:1b,Silent:1b,Tags:["x"],HandItems:[{id:"minecraft:stick",count:1},{}]}
 > execute if entity @e[tag=x,predicate=lab:type]
 = 0 0

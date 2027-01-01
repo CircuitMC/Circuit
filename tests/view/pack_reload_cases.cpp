@@ -223,26 +223,24 @@ CIRCUIT_TEST("a malformed advancement replacement masks the lower definition on 
     require(book.advancements.at(book.advancement_ids.at("t:value")).criteria.size() == 2, "repair the override");
 }
 
-CIRCUIT_TEST("unsupported pack functions and conditions fail reload with a Circuit diagnostic") {
+CIRCUIT_TEST("names with selectors and tests of a sneaking player load at a start and at a reload") {
     for (const auto version : {"java-1.21.4", "java-1.21.8"}) {
         const Packs files;
         const auto config = files.config(version);
         const auto active = app::load_world_data(config);
-        const auto refused = [&](std::string path, std::string_view text, std::string_view reason) {
-            files.write("more/data/t/" + path, text);
-            const auto loaded = server::load_server_data(config.bundle(), config.packs);
-            const auto next = server::reload_data(config.bundle(), config.packs, *active);
-            require(!loaded && !next && loaded.error() == next.error() && next.error().contains("Circuit") &&
-                    next.error().contains("file/more") && next.error().contains(path) && next.error().contains(reason),
-                    next ? "unexpected success" : next.error());
-            fs::remove(files.root / "more/data/t" / path);
-        };
-        refused("item_modifier/name.json", R"({"function":"set_name","name":{"selector":"@s"}})", "dynamic item text");
-        refused("predicate/sneaking.json",
-                R"({"condition":"entity_properties","entity":"this","predicate":{"flags":{"is_sneaking":true}}})", "is_sneaking");
-        refused("loot_table/gift.json",
-                R"({"pools":[{"rolls":1,"entries":[{"type":"item","name":"apple","functions":[{"function":"set_name","name":{"selector":"@s"}}]}]}]})",
-                "dynamic item text");
+        files.write("more/data/t/item_modifier/name.json", R"({"function":"set_name","name":{"selector":"@s"}})");
+        files.write("more/data/t/predicate/sneaking.json",
+                    R"({"condition":"entity_properties","entity":"this","predicate":{"flags":{"is_sneaking":true}}})");
+        files.write("more/data/t/loot_table/gift.json",
+                    R"({"pools":[{"rolls":1,"entries":[{"type":"item","name":"apple","functions":[{"function":"set_name","name":{"selector":"@s"}}]}]}]})");
+        const auto loaded = server::load_server_data(config.bundle(), config.packs);
+        require(loaded.has_value(), loaded ? "" : loaded.error());
+        const auto next = server::reload_data(config.bundle(), config.packs, *active);
+        require(next.has_value(), next ? "" : next.error());
+        for (const auto* data : {&*loaded, next->get()})
+            require(data->packs->notes().empty() && data->game->item_modifiers.contains("t:name") &&
+                    data->game->reward_tables.contains("t:gift") && data->packs->resources("predicate")->contains("t:sneaking"),
+                    "all three are in use");
     }
 }
 

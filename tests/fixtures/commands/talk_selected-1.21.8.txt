@@ -5,6 +5,7 @@
 ~ scoreboard objectives add n dummy
 ~ scoreboard players set @s n 2
 ~ summon pig 8 -60 8 {NoAI:1b,Silent:1b,Tags:["x"]}
+~ time set 18000
 ~ summon zombie 9 -60 8 {NoAI:1b,Silent:1b,Tags:["x"],HandItems:[{id:"minecraft:stick",count:1},{}]}
 ~ team join red @e[type=pig]
 # of others
@@ -139,7 +140,8 @@
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:type
-= -
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
 > execute if entity @s[predicate=!lab:type]
 = 1 1
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
@@ -147,7 +149,7 @@
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:hand
-= -
+= 0 0
 > execute if entity @s[predicate=!lab:hand]
 = 1 1
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
@@ -155,7 +157,8 @@
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:not_hand
-= -
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
 > execute if entity @s[predicate=!lab:not_hand]
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
@@ -163,7 +166,7 @@
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:ground
-= -
+= 0 0
 > execute if entity @s[predicate=!lab:ground]
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
@@ -171,7 +174,7 @@
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:never
-= -
+= 0 0
 > execute if entity @s[predicate=!lab:never]
 = 1 1
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
@@ -179,7 +182,8 @@
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:always
-= -
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
 > execute if entity @s[predicate=!lab:always]
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
@@ -187,7 +191,7 @@
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:near
-= -
+= 0 0
 > execute if entity @s[predicate=!lab:near]
 = 1 1
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
@@ -195,7 +199,7 @@
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:nested_ref
-= -
+= 0 0
 > execute if entity @s[predicate=!lab:nested_ref]
 = 1 1
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
@@ -203,7 +207,7 @@
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:ref_missing
-= -
+= 0 0
 > execute if entity @s[predicate=!lab:ref_missing]
 = 1 1
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
@@ -211,7 +215,7 @@
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:ref_loop
-= -
+= 0 0
 > execute if entity @s[predicate=!lab:ref_loop]
 = 1 1
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
@@ -219,7 +223,7 @@
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:list
-= -
+= 0 0
 > execute if entity @s[predicate=!lab:list]
 = 1 1
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
@@ -227,7 +231,8 @@
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:empty_list
-= -
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
 > execute if entity @s[predicate=!lab:empty_list]
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
@@ -235,7 +240,8 @@
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:odd
-= -
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
 > execute if entity @s[predicate=!lab:odd]
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
@@ -243,7 +249,7 @@
 = 1 1
 < {translate:"commands.execute.conditional.pass"}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:scores
-= -
+= 0 0
 > execute if entity @s[predicate=!lab:scores]
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
@@ -251,7 +257,7 @@
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:tool
-= -
+= 0 0
 > execute if entity @s[predicate=!lab:tool]
 = 1 1
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
@@ -281,7 +287,7 @@
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:team
-= -
+= 0 0
 > execute if entity @s[predicate=!lab:team]
 = 1 1
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
@@ -289,7 +295,7 @@
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:attacker
-= -
+= 0 0
 > execute if entity @s[predicate=!lab:attacker]
 = 1 1
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
@@ -297,7 +303,8 @@
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:nbt
-= -
+= 1 1
+< {translate:"commands.execute.conditional.pass"}
 > execute if entity @s[predicate=!lab:nbt]
 = 1 1
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
@@ -305,7 +312,7 @@
 = 0 0
 < {color:"red",extra:[{translate:"commands.execute.conditional.fail"}],text:""}
 > execute as @e[type=zombie,tag=x] at @s if predicate lab:block
-= -
+= 0 0
 > execute if entity @s[predicate=!lab:block]
 = 1 1
 < {translate:"commands.execute.conditional.pass_count",with:[1]}
@@ -393,10 +400,10 @@
 < {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"\""},{color:"green",text:"a"},{"":"\""},{"":", "},{"":"{"},{color:"aqua",text:"selector"},{"":": "},{"":"\""},{color:"green",text:"@s"},{"":"\""},{"":"}"},{"":"]"},{"":"}"}],text:""}]}
 > item modify entity @s weapon.mainhand {"function":"set_lore","lore":[{"nbt":"Pos","entity":"@s"}],"entity":"this","mode":"replace_all"}
 = 1 1
-< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":["[9.5d,-60.0d,6.5d]"]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
+< {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":["[2.5d,-60.0d,-7.5d]"]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
 > data get entity @s SelectedItem.components
 = 1 1
-< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"\""},{color:"green",text:"[9.5d,-60.0d,6.5d]"},{"":"\""},{"":"]"},{"":"}"}],text:""}]}
+< {translate:"commands.data.entity.query",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{extra:[{"":"{"},{extra:[{color:"aqua",text:"minecraft:lore"},{"":"\""}],text:"\""},{"":": "},{"":"["},{"":"\""},{color:"green",text:"[2.5d,-60.0d,-7.5d]"},{"":"\""},{"":"]"},{"":"}"}],text:""}]}
 > item modify entity @s weapon.mainhand {"function":"set_lore","lore":[{"nbt":"Pos","entity":"@s"}],"mode":"replace_all"}
 = 1 1
 < {translate:"commands.item.entity.set.success.single",with:[{click_event:{action:"suggest_command",command:"/tell alice "},hover_event:{action:"show_entity",id:"minecraft:player",name:"alice",uuid:U},insertion:"alice",text:"alice"},{color:"white",hover_event:{action:"show_item",components:{"minecraft:lore":[{entity:"@s",nbt:"Pos"}]},count:1,id:"minecraft:stick"},translate:"chat.square_brackets",with:[{extra:[{translate:"item.minecraft.stick"}],text:""}]}]}
