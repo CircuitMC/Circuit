@@ -489,14 +489,14 @@ struct Script {
                 continue;
             }
             const auto& body = top.call.members[top.member];
-            if (top.next == body.lines->size()) {
-                leave({});
-                continue;
-            }
-            if (!top.counted) {
+            if (!top.counted) { // also without a line
                 if (!chain.left) return {};
                 --chain.left;
                 top.counted = true;
+            }
+            if (top.next == body.lines->size()) {
+                leave({});
+                continue;
             }
             if (!chain.left || stack.size() > max_calls || expanded > max_expanded) return {};
             if (cut = source.work.spent(); cut) return {};

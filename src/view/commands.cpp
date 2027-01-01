@@ -369,10 +369,10 @@ void Sessions::track_summon(std::uint64_t admission, net::ConnId sender) {
 }
 
 namespace {
-// A call of a function, alone or behind "execute ... run".
+// A call of a function, alone or in "execute".
 bool splits_call(const server::Functions& functions, std::span<const std::string_view> args) {
     for (std::size_t i = 0; i + 1 < args.size(); ++i) {
-        if (args[i] != "function" || (i && args[i - 1] != "run")) continue;
+        if (args[i] != "function" || (i && args[i - 1] != "run" && args[i - 1] != "if" && args[i - 1] != "unless")) continue;
         const bool tag = args[i + 1].starts_with('#');
         const auto name = args[i + 1].substr(tag);
         return functions.lines((tag ? "#" : "") + (name.contains(':') ? std::string(name) : "minecraft:" + std::string(name))) != nullptr;

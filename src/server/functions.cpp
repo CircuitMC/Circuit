@@ -4468,6 +4468,9 @@ struct Plan {
                 frames = frames.first(size);
             }
             if (frames.empty()) {
+                // The modifiers behind it count although nobody is left.
+                for (const auto& later : std::span(step.modifiers).subspan(&modifier - step.modifiers.data() + 1))
+                    if (!function_test(later) && !std::holds_alternative<ReturnRun>(later) && !pay()) break;
                 if (top && source.bundle.rules->id == portal_rules &&
                     (source.spoken || std::holds_alternative<std::monostate>(step.action) ||
                      std::ranges::any_of(step.modifiers, store_modifier)))
