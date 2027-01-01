@@ -1044,6 +1044,8 @@ The flat jigsaw profile uses the `surface_structures` step, rigid single element
 
 Use `/locate structure lab:frame` for a structure ID or `/locate structure #lab:landmarks` for a structure tag. The set name in the settings determines placement. It need not match the structure ID. A lookup can consult existing starts and eligible sites for a bound generator without loading the target column. A location condition uses the actual saved piece bounds, so a predicted site alone cannot satisfy it.
 
+`/locate poi minecraft:armorer` finds the nearest point of interest of a type within 256 blocks, counted in three dimensions, and `/locate poi #minecraft:village` one of a tag. Saved columns count without being loaded. The search reads the blocks, so the save holds no index of them. A lightning rod that gives a signal is no such point.
+
 ### Structures on spatial terrain
 
 A v15 custom noise preset can use the same rigid pieces. Give the server one external pack containing your terrain and structure resources. Choose an original namespace for your preset and register the sets in `worldgen/structure_set`. For example, a directory named `slab` with `data/lab/worldgen/world_preset/slab.json` can use these settings.

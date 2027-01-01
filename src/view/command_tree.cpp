@@ -71,7 +71,7 @@ const Node* descend(const CommandHelp& help, const Node& node, std::string_view 
                    (child.parser == Parser::entity || child.parser == Parser::profile || child.parser == Parser::greedy ||
                     child.parser == Parser::message || child.parser == Parser::resource ||
                     child.parser == Parser::advancement || child.parser == Parser::loot_table ||
-                    child.parser == Parser::structure ||
+                    child.parser == Parser::structure || child.parser == Parser::place ||
                     child.parser == Parser::predicate || child.parser == Parser::nbt_path ||
                     child.parser == Parser::nbt || child.parser == Parser::nbt_tag ||
                     (child.parser == Parser::integer && help.extra.storage &&
@@ -492,7 +492,10 @@ OperatorMenu build_menu(const contracts::VersionBundle& bundle, std::optional<st
     const auto spread = particle ? add(effect_pos, "delta", false, Parser::vector) : 0;
     for (auto& source : playing) source = entity(source, "targets", true, players);
     if (loot) append_loot_arguments(bundle, nodes, loot);
-    if (locate) add(add(locate, "structure"), "structure", true, Parser::structure);
+    if (locate) {
+        add(add(locate, "structure"), "structure", true, Parser::structure);
+        add(add(locate, "poi"), "poi", true, Parser::place);
+    }
     if (advancement) {
         for (auto verb : {"grant", "revoke"}) {
             const auto whom = entity(add(advancement, verb), "targets", false, players);
