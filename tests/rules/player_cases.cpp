@@ -141,6 +141,12 @@ void both(F run) {
     for (const auto id : {"java-1.21.4", "java-1.21.8"}) run(**contracts::BundleRegistry::select_for_simulation(id));
 }
 
+// The rules of new worlds, which hold what was recorded after the others froze.
+template<class F>
+void newest(F run) {
+    for (const auto id : {"java-1.21.4", "java-1.21.8"}) run(**contracts::BundleRegistry::select_for_replay(id, contracts::portal_rules));
+}
+
 CIRCUIT_TEST("avatar: the tallest fitting pose respects partial ceilings and face contact") {
     const auto pose = [](double ceiling) {
         const registry::Box obstruction{0, ceiling - 1, 0, 1, 1, 1};
@@ -237,7 +243,7 @@ CIRCUIT_TEST("avatar: fall distance, rounding, landing step, slime and slow fall
 }
 
 CIRCUIT_TEST("avatar: soft blocks shorten a fall and dripstone makes it worse") {
-    both([](const auto& b) {
+    newest([](const auto& b) {
         const bool old = b.protocol == 769;
         // Health of a player after a fall of 11 and of 18 blocks with a last
         // move of nothing (survival/landings).
@@ -315,7 +321,7 @@ CIRCUIT_TEST("avatar: Hunger L for five seconds then Saturation I") {
 }
 
 CIRCUIT_TEST("avatar: regeneration and starvation thresholds depend on food, rules and difficulty") {
-    both([](const auto& b) {
+    const auto run = [](const auto& b) {
         Scene s(b);
         auto& p = s.p;
         p.living.health = 15;
@@ -339,6 +345,18 @@ CIRCUIT_TEST("avatar: regeneration and starvation thresholds depend on food, rul
         const auto dead = p;
         s.tick();
         require(p == dead && !s.hurt(Harm::magic, 1), "no second death");
+        if (b.rules->id != contracts::portal_rules) {
+            Scene peaceful(b);
+            peaceful.level = 0;
+            peaceful.p.food = 12;
+            peaceful.p.living.health = 10;
+            peaceful.tick(20);
+            require(peaceful.p.food == 14 && peaceful.p.living.health == 11, "peaceful");
+            peaceful.off = "naturalRegeneration";
+            peaceful.tick(20);
+            require(peaceful.p.food == 16 && peaceful.p.living.health == 11, "food still returns");
+            return;
+        }
         Scene peaceful(b);
         peaceful.level = 0;
         peaceful.p.food = 12;
@@ -357,7 +375,9 @@ CIRCUIT_TEST("avatar: regeneration and starvation thresholds depend on food, rul
         hungry.p.living.health = 10;
         hungry.tick(10);
         require(hungry.p.food == 1 && !hungry.p.food_timer, "feeding comes before the starvation clock");
-    });
+    };
+    both(run);
+    newest(run);
 }
 
 // Each stick carries one modifier of the recorded scenes. The hotbar slot
@@ -445,7 +465,7 @@ CIRCUIT_TEST("one modifier id in two slots counts once and ends with either item
 
 CIRCUIT_TEST("item modifiers change health, falls and burning as recorded") {
     using attributes::Attribute;
-    both([](const auto& b) {
+    newest([](const auto& b) {
         Gear gear;
         Scene s(b, &gear.data);
         s.off = "naturalRegeneration";

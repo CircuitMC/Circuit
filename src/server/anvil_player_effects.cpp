@@ -157,10 +157,14 @@ void write_effects(const gameplay::PlayerInventory& p, Tag& root, const contract
         }
     }
     auto list = Tag::list(Type::compound);
-    for (auto& [name, changes] : fields) {
+    const auto write = [&](const auto& name, Tag& changes) {
         const auto* own = living.attributes.find(*contracts::attribute_key(name));
         list.push(saved_effects::attribute(name, own && own->base ? *own->base : *base(name, bundle.protocol), std::move(changes)));
-    }
+    };
+    // What commands wrote comes first and in its own order, which a reader keeps.
+    for (const auto& saved : living.attributes.entries())
+        if (auto field = fields.extract(contracts::attribute_name(saved.key))) write(field.key(), field.mapped());
+    for (auto& [name, changes] : fields) write(name, changes);
     root.set("attributes", std::move(list));
 }
 } // namespace circuit::server::anvil::players

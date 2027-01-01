@@ -7769,7 +7769,7 @@ int main() {
         namespace at = circuit::gameplay::attributes;
         namespace fx = circuit::gameplay::effects;
         require(at::by_name("minecraft:movement_speed") == at::Attribute::movement_speed && at::by_name("luck") == at::Attribute::luck
-                    && at::by_name("armor") == at::Attribute::armor && !at::by_name("scale")
+                    && at::by_name("armor") == at::Attribute::armor && !at::by_name("tempt_range")
                     && at::name(at::Attribute::safe_fall_distance) == "safe_fall_distance",
                 "names");
         // The values as the official servers print them (shortest round trip).

@@ -34,7 +34,7 @@ struct Court {
         seed.next_entity_id = 1;
         open(seed);
         std::vector<CommandBody> floor{ticket(11, {0, 0}, 2), SetGameRule{"randomTickSpeed", 0},
-                                       SetGameRule{"naturalRegeneration", 0}};
+                                       SetGameRule{"naturalRegeneration", 0}, SetDifficulty{2}, SetGameRule{"doMobSpawning", 0}};
         for (int x = 4; x < 12; ++x) for (int z = 4; z < 12; ++z) floor.push_back(place({x, 63, z}, blocks::stone()));
         floor.push_back(PlayerPresence{subject, feet});
         floor.push_back(PlayerMode{subject, 0});
@@ -78,6 +78,33 @@ struct Court {
         return write({person(), key, Write::modifier_add, amount, std::move(id), how});
     }
     OperationFault remove(Key key, std::string id) { return write({person(), key, Write::modifier_remove, 0, std::move(id)}); }
+    static std::string_view name_of(EntityKind kind) {
+        const auto name = entity_type_name(kind, 0);
+        return name.starts_with("minecraft:") ? name.substr(10) : name;
+    }
+    // A creature with the given type name, as a command or an opened save makes it.
+    Entity birth(std::string_view kind, Vec3 at) {
+        if (kind == "cow") step({SpawnAnimal{.species = AnimalSpecies::cow, .position = at, .mobile_cow = true}});
+        else if (kind == "zombie") step({SpawnZombie{.position = at, .persistent = true}});
+        else {
+            auto state = step();
+            std::uint8_t id = 0;
+            while (!entity_descriptor(static_cast<EntityKind>(id)) || name_of(static_cast<EntityKind>(id)) != kind)
+                require(++id != 0, "no creature " + std::string(kind));
+            auto& e = state.level(level).entities.emplace_back(static_cast<EntityKind>(id));
+            e.id = {state.next_entity_id++};
+            e.uuid = {e.id.value, 7};
+            e.position = at;
+            e.seeded = true;
+            e.last_tick = state.time;
+            const auto fault = entity_payload_fault(e);
+            require(!fault, std::string(kind) + ": " + std::string(fault.value_or("")));
+            open(state);
+        }
+        const auto state = strict->dump();
+        require(!state.overworld().entities.empty(), std::string(kind) + " is there");
+        return state.overworld().entities.back();
+    }
     static BoundActor person() { return {{}, subject.hi, subject.lo, level}; }
 
     PlayerInventory inventory() const { return *strict->player(subject); }

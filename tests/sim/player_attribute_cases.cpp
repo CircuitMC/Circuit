@@ -85,21 +85,19 @@ CIRCUIT_TEST("attribute commands change the bases and modifiers of creatures") {
     for (auto game : games) for (const std::string_view kind : {"cow", "zombie", "slime", "cod", "endermite", "armor_stand", "horse"}) {
         Court c(game);
         c.step({SetDifficulty{2}});
-        SummonEntity born{"minecraft:" + std::string(kind), {6.5, 64, 6.5}, {}};
-        c.step({born});
         const auto name = std::string(kind);
         const auto creature = [&]() -> std::optional<Entity> {
             const auto state = c.strict->dump();
             for (const auto& e : state.overworld().entities)
-                if (entity_type_name(e.kind, 0) == kind) return e;
+                if (Court::name_of(e.kind) == kind) return e;
             return {};
         };
-        const auto first = creature();
-        require(first.has_value(), name + " is there");
-        const BoundActor target{first->id, first->uuid.high, first->uuid.low, level};
+        const auto first = c.birth(kind, {6.5, 64, 6.5});
+        const BoundActor target{first.id, first.uuid.high, first.uuid.low, level};
         const auto health = [&] { return creature()->maximum_health(); };
         const auto usual = health();
-        require(c.write({target, Key::max_health, Write::base_set, 2.5}) == none && health() == 2.5f, name + " has the base");
+        const auto fault = c.write({target, Key::max_health, Write::base_set, 2.5});
+        require(fault == none && health() == 2.5f, std::format("{} has the base: {}, {}", name, static_cast<int>(fault), health()));
         require(c.write({target, Key::max_health, Write::modifier_add, 2, "ev:x", AttributeOperation::add_value}) == none &&
                 health() == 4.5f, name + " has the modifier");
         require(c.write({target, Key::max_health, Write::modifier_add, 3, "ev:x", AttributeOperation::add_value}) == modifier_present, name);

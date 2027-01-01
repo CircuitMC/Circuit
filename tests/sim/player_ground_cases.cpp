@@ -42,9 +42,8 @@ CIRCUIT_TEST("farmland that dries lifts creatures, items and players") {
         Court c(game);
         std::vector<CommandBody> input{PlayerMove{subject, {8.5, 63.9375, 8.5}, 0, 0, true}};
         for (int x = 6; x < 11; ++x) input.push_back(place({x, 63, 8}, named(c.bundle, "farmland")));
-        input.push_back(SummonEntity{"minecraft:cow", {6.5, 63.9375, 8.5}, {}});
         c.step(std::move(input));
-        const auto cow = c.strict->dump().overworld().entities.front();
+        const auto cow = c.birth("cow", {6.5, 63.9375, 8.5});
         require(cow.position.y == 63.9375, "standing in the field");
         c.step({SetGameRule{"randomTickSpeed", 4096}});
         int turns = 0;
@@ -62,10 +61,12 @@ CIRCUIT_TEST("turtle eggs crack one by one under a player who does not sneak") {
         const auto turns = [&](bool sneaking) {
             c.step({place({8, 64, 8}, one), PlayerMove{subject, {8.5, 64.4375, 8.5}, 0, 0, true}, PlayerSneak{subject, sneaking}});
             int alive = 0;
-            while (alive < 2000 && c.strict->block(level, {8, 64, 8}) == one) c.step(), ++alive;
+            // Whoever keeps the key held says so in every turn.
+            while (alive < 2000 && c.strict->block(level, {8, 64, 8}) == one) c.step({PlayerSneak{subject, sneaking}}), ++alive;
             return alive;
         };
-        require(turns(true) == 2000, "sneaking never cracks one");
+        const auto crept = turns(true);
+        require(crept == 2000, std::format("sneaking cracks one after {}", crept));
         const auto walked = turns(false);
         require(walked < 2000 && c.strict->block(level, {8, 64, 8})->is_air(), "one turn in a hundred");
     }
@@ -83,7 +84,7 @@ CIRCUIT_TEST("the attributes of a cow decide how it falls and what the landing c
                         {Key::safe_fall_distance, 20, -3.346270382411404, 10, 10}};
     for (auto game : games) for (const auto& row : rows) {
         Court c(game);
-        c.step({SummonEntity{"minecraft:cow", {6.5, 74, 6.5}, {}}});
+        c.birth("cow", {6.5, 74, 6.5});
         auto state = c.strict->dump();
         auto& cow = state.level(level).entities.front();
         cow.position = {6.5, 74, 6.5};
@@ -99,15 +100,15 @@ CIRCUIT_TEST("the attributes of a cow decide how it falls and what the landing c
             const auto& all = now.overworld().entities;
             health = all.empty() || all.front().kind != EntityKind::cow ? 0 : all.front().animal_health();
         }
-        require(health == (c.bundle.protocol == 772 ? row.last : row.old), "what the landing cost");
+        require(health == (c.bundle.protocol == 772 ? row.last : row.old), std::format("{} of {} leaves {}", attribute_name(row.key), row.base, health));
     }
 }
 
 CIRCUIT_TEST("the tempt range attribute of a cow decides who it follows") {
     for (auto game : games) for (const double range : {3., 10.}) {
         Court c(game);
-        c.step({SummonEntity{"minecraft:cow", {4.5, 64, 8.5}, {}},
-                SetPlayerSlot{subject, hotbar_first, {items::by_name("minecraft:wheat").value(), 1}}});
+        c.birth("cow", {4.5, 64, 8.5});
+        c.step({SetPlayerSlot{subject, hotbar_first, {items::by_name("minecraft:wheat").value(), 1}}});
         auto state = c.strict->dump();
         auto& cow = state.level(level).entities.front();
         cow.position = {4.5, 64, 8.5};
@@ -115,7 +116,7 @@ CIRCUIT_TEST("the tempt range attribute of a cow decides who it follows") {
         c.open(state);
         bool follows = false;
         for (int i = 0; i < 20; ++i) follows |= c.step().overworld().entities.front().animal().food_follow.active;
-        require(follows == (range > 4), "four blocks away");
+        require(follows == (range > 4), std::format("four blocks away, a range of {}", range));
     }
 }
 
@@ -131,17 +132,17 @@ CIRCUIT_TEST("cows take the falls that the official servers recorded on other fl
         Court c(game);
         for (int x = 3; x <= 5; ++x) for (int z = 7; z <= 9; ++z)
             c.step({place({x, 63, z}, named(c.bundle, floor))});
-        c.step({SummonEntity{"minecraft:cow", {4.5, top + 5.5, 8.5}, {}}});
+        c.birth("cow", {4.5, top + 5.5, 8.5});
         float left = 10;
         for (int i = 0; i < 30; ++i) left = c.step().overworld().entities.front().animal_health();
-        require(left == health, floor);
+        require(left == health, std::format("{} leaves {}", floor, left));
     }
 }
 
 CIRCUIT_TEST("the scale attribute sizes the body and the eyes of creatures") {
     for (auto game : games) for (const auto kind : {"cow", "zombie", "goat", "endermite", "cod", "villager"}) {
         Court c(game);
-        c.step({SummonEntity{std::string("minecraft:") + kind, {4.5, 64, 8.5}, {}}});
+        c.birth(kind, {4.5, 64, 8.5});
         auto state = c.strict->dump();
         auto& body = state.level(level).entities.front();
         const auto before = circuit::gameplay::detail::entity_box(body);
@@ -162,7 +163,7 @@ CIRCUIT_TEST("large creatures trample fields where mobGriefing lets them") {
         const auto field = named(c.bundle, "farmland");
         c.step({SetGameRule{"mobGriefing", griefing}});
         for (int x = 3; x <= 5; ++x) for (int z = 7; z <= 9; ++z) c.step({place({x, 63, z}, field)});
-        c.step({SummonEntity{std::string("minecraft:") + kind, {4.5, 69, 8.5}, {}}});
+        c.birth(kind, {4.5, 69, 8.5});
         for (int i = 0; i < 40; ++i) c.step();
         int left = 0;
         for (int x = 3; x <= 5; ++x) for (int z = 7; z <= 9; ++z) left += c.strict->block(level, {x, 63, z}) == field;
@@ -181,7 +182,7 @@ CIRCUIT_TEST("zombies and bats spare the eggs they fall on") {
         for (int x = 1; x <= 13; x += 3) for (int z = 1; z <= 13; z += 3) nests.push_back({x, 64, z});
         for (const auto at : nests) {
             c.step({place(at, egg)});
-            c.step({SummonEntity{std::string("minecraft:") + kind, {at.x + .5, 66., at.z + .5}, {}}});
+            c.birth(kind, {at.x + .5, 66., at.z + .5});
         }
         for (int i = 0; i < 12; ++i) c.step();
         int left = 0;
