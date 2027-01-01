@@ -2,11 +2,11 @@
   "schema": "circuit-probe-1",
   "title": "Physics inside a lit portal while Nether travel is disabled",
   "families": ["V10", "V12", "V21"],
-  "needs": ["console", "ticks"],
+  "needs": ["client", "ticks"],
   "requires": ["tick_command"],
   "minutes": 3,
   "seed": 1729,
   "samples": 1,
-  "world": {"load": [0, 0, 31, 31],"properties": {"allow-nether": false}},
-  "rules": {"mob_spawning": false,"daylight_cycle": false,"weather_cycle": false,"random_tick_speed": 0,"spawn_chunk_radius": 0}
+  "world": {"load": [0, 0, 31, 31], "properties": {"allow-nether": false}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "spawn_chunk_radius": 0}
 }

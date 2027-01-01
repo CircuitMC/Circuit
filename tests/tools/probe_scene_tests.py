@@ -8,6 +8,7 @@ import struct
 import sys
 import tempfile
 import unittest
+import zlib
 from functools import cache
 from pathlib import Path
 from types import SimpleNamespace
@@ -289,7 +290,17 @@ class Dry(server.Server):
 
 class Scenes(unittest.TestCase):
     def test_catalogue(self):
+        import probe as cli
+
         known = probes.load()
+        guide = (ROOT / "tools/probe/SCENES.md").read_text()
+        commands = re.findall(r"^\| .record_scene ([\w/]+).\s*\|[^|]+\| (\d+) \|$", guide, re.MULTILINE)
+        self.assertCountEqual([name for name, _ in commands],
+                              [f"{topic}/{name}" for topic, names in SCENES.items() for name in names])
+        for name, minutes in commands:
+            args = cli.parser().parse_args(["run", "--server", "official", name])
+            self.assertEqual(args.probes, [name])
+            self.assertEqual(known[name].data["minutes"], int(minutes))
         for topic, ids in SCENES.items():
             self.assertCountEqual([f"{topic}/{name}" for name in ids],
                                   [p.id for p in known.values() if p.topic == topic])
@@ -350,7 +361,6 @@ class Scenes(unittest.TestCase):
             (folder / "map_5.dat").write_bytes(nbt.packed({"data": {"xCenter": 12, "colors": [-1, 0, 1]}}))
             tag, encoded = known["structloot/maps"].module().saved(s)["maps"]["map_5"]
             self.assertEqual(tag, {"xCenter": 12})
-            import zlib
             self.assertEqual(zlib.decompress(bytes.fromhex(encoded)), bytes((255, 0, 1)))
 
     def test_packets(self):
