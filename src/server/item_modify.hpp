@@ -10,6 +10,8 @@ modifier_argument(const CommandSource&, std::string_view);
 
 // A predicate written out in a command, and where its text ends.
 [[nodiscard]] std::optional<std::pair<auth::Json, std::size_t>> inline_predicate(std::string_view command, std::size_t at, bool modern);
+// The data that starts there as the JSON text of a pack, and its end.
+[[nodiscard]] std::optional<std::pair<std::string, std::size_t>> inline_json(std::string_view command, std::size_t at, bool modern);
 
 // Why modifier_argument found nothing in the rest of a command, with the
 // cursor in that command. Nothing when only this server cannot read it.

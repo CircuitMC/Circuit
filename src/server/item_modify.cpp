@@ -76,14 +76,20 @@ std::optional<contracts::StorageValue> stored(const CommandSource::DataField& fi
 }
 } // namespace
 
-std::optional<std::pair<auth::Json, std::size_t>> inline_predicate(std::string_view command, std::size_t at, bool modern) {
+std::optional<std::pair<std::string, std::size_t>> inline_json(std::string_view command, std::size_t at, bool modern) {
     const auto read = snbt::read(command, at, modern);
     if (!read) return {};
-    const auto text = pack_text(read->tag, true);
+    auto text = pack_text(read->tag, true);
     if (!text) return {};
-    auto json = auth::Json::parse(*text);
+    return std::pair{std::move(*text), read->end};
+}
+
+std::optional<std::pair<auth::Json, std::size_t>> inline_predicate(std::string_view command, std::size_t at, bool modern) {
+    const auto text = inline_json(command, at, modern);
+    if (!text) return {};
+    auto json = auth::Json::parse(text->first);
     if (!json) return {};
-    return std::pair{std::move(*json), read->end};
+    return std::pair{std::move(*json), text->second};
 }
 
 std::shared_ptr<const gameplay::ItemModifier> modifier_argument(const CommandSource& source, std::string_view input) {

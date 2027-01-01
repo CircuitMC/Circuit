@@ -51,7 +51,7 @@ CIRCUIT_TEST("registered jukebox holders preserve tooltip bytes and use the acti
             std::size_t used{};
             const auto test = server::parse_item_filter(text, tables, &ctx, used);
             require(test && test->filter && used == text.size(), text);
-            return test->filter->accept(item("music_disc_cat"));
+            return test->filter->accept(item("music_disc_cat"), {});
         };
         require(accepts("*[jukebox_playable]") &&
                 !accepts(old ? R"(music_disc_cat[jukebox_playable={song:"minecraft:cat"}])"

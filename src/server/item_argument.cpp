@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "item_argument.hpp"
+#include "item_modify.hpp"
 #include "snbt.hpp"
 #include <circuit/protocol/nbt_list.hpp>
 #include "item_predicate.hpp"
@@ -365,30 +366,14 @@ Tag equipment_fields(const Tag& saved, bool legacy) {
 // A compiled filter owns its values. The caller's input and the registry
 // callbacks may disappear immediately after a data pack reload.
 struct ComponentTest {
-    enum Kind { presence, exact, subset, levels, damage } kind{};
+    enum Kind { presence, exact, levels, damage, count, part } kind{};
     std::uint16_t type{};
     bool negated{};
-    int amount{};
+    int amount{}, most{};
     Bytes value;
-    std::optional<Tag> required;
+    std::size_t part_index{};
     std::vector<std::pair<std::uint32_t, std::int32_t>> enchantments;
 };
-
-bool partial_value(const Tag& value) {
-    if (value.type() == TagType::list || value.type() == TagType::byte_array ||
-        value.type() == TagType::int_array || value.type() == TagType::long_array) return false;
-    return std::ranges::all_of(value.items(), partial_value);
-}
-
-bool contains_fields(const Tag& actual, const Tag& expected) {
-    if (expected.type() != TagType::compound) return expected == actual;
-    if (actual.type() != TagType::compound) return false;
-    for (std::size_t i = 0; i < expected.keys().size(); ++i) {
-        const auto* member = actual.find(expected.keys()[i]);
-        if (!member || !contains_fields(*member, expected.items()[i])) return false;
-    }
-    return true;
-}
 
 // Compiled functions can outlive the data pack stack used to parse them.
 // Record every named holder so bind() can reject a changed registry.
@@ -455,12 +440,8 @@ bool check_test(const ComponentTest& test, const ComponentCodec& codec, const co
         return actual == test.enchantments;
     }
     if (part == parts.end()) return false;
-    if (test.kind == ComponentTest::exact)
-        return item_metadata::has_actions(key) ? item_consumption::matches(codec, test.type, part->value, test.value)
-                                               : part->value == test.value;
-    Reader reader(part->value);
-    const auto data = nbt::read_network(reader);
-    return data && !reader.remaining() && contains_fields(*data, *test.required);
+    return item_metadata::has_actions(key) ? item_consumption::matches(codec, test.type, part->value, test.value)
+                                           : part->value == test.value;
 }
 } // namespace
 
@@ -494,90 +475,124 @@ std::expected<ItemPredicate, ItemPredicateError> parse_item_filter(
     auto filter = std::make_shared<ItemFilter>();
     const ComponentContext empty;
     nested_argument::Components nested{tables, *codec, context ? *context : empty, filter.get()};
-    std::vector<ComponentTest> tests;
-    constexpr std::size_t limit = 16;
-    do {
-        if (tests.size() + result->count.has_value() >= limit) return bad(input.pos);
-        input.space();
-        const auto at = input.pos;
-        ComponentTest test;
-        test.negated = input.take('!');
-        auto key = input.resource();
-        if (key.starts_with("minecraft:")) key.remove_prefix(10);
-        input.space();
-        const bool equal = input.take('=');
-        const bool partial = !equal && input.take('~');
-        if (key == "count") {
-            if (!equal || test.negated || result->count) return bad(at);
+    // All groups must hold, and of each group one test.
+    std::vector<std::vector<ComponentTest>> tests;
+    std::size_t total{};
+    constexpr std::size_t limit = 64;
+    input.space();
+    const bool empty_list = input.take(']');
+    if (!empty_list) {
+        bool group = true;
+        do {
+            if (++total > limit) return bad(input.pos);
+            if (group) tests.emplace_back();
             input.space();
-            unsigned count{};
-            const auto [end, error] = std::from_chars(text.data() + input.pos, text.data() + text.size(), count);
-            if (error != std::errc{} || !count || count > contracts::max_stack_size) return bad(at);
-            result->count = static_cast<std::uint8_t>(count);
-            input.pos = end - text.data();
+            const auto at = input.pos;
+            ComponentTest test;
+            test.negated = input.take('!');
+            auto key = input.resource();
+            if (key.starts_with("minecraft:")) key.remove_prefix(10);
             input.space();
-            continue;
-        }
-        const auto type = codec->type_id(key);
-        const auto form = anvil::nested::layout(key);
-        if (!type || (partial && key != "custom_data") ||
-            (!form && !decorative(key) && !instrument_argument::accepts(key) && !block_predicate_key(key) &&
-             !item_metadata::accepts(key) &&
-             key != "damage" && key != "custom_data" && key != "potion_contents" &&
-             key != "suspicious_stew_effects" &&
-             key != "enchantments" && key != "unbreakable" && key != "intangible_projectile"))
-            return bad(at);
-        test.type = *type;
-        if (equal || partial) {
-            input.modern = codec->protocol() == 772;
-            input.nested_items = form.has_value() || block_predicate_key(key);
-            input.fractional = form.has_value() || instrument_argument::accepts(key) || item_metadata::accepts(key) ||
-                               key == "potion_contents" || key == "dyed_color";
-            const bool entity = item_metadata::entity_data(key) || key == "bees";
-            const bool custom = key == "custom_data" || key == "block_state" || key == "food" ||
-                                key == "intangible_projectile" || item_metadata::firework(key) || item_metadata::has_actions(key);
-            auto value = input.value(custom || entity, 0, item_metadata::text(key) || entity);
-            if (!value) return bad(input.pos);
-            if (key == "damage") {
-                if (value->type() != TagType::int_ || value->integer() < 0) return bad(at);
-                test.amount = static_cast<int>(value->integer());
-                test.kind = ComponentTest::damage;
-            } else if (partial) {
-                if (value->type() != TagType::compound || !partial_value(*value)) return bad(at);
-                test.required = std::move(*value);
-                test.kind = ComponentTest::subset;
-            } else {
-                auto encoded = form ? nested.encode(*form, *value) : encode(*codec, context ? *context : empty, *type, *value, filter.get());
-                if (!encoded) return bad(at);
-                test.kind = ComponentTest::exact;
-                test.value = std::move(*encoded);
-                if (key == "enchantments") {
-                    if (!context || !context->name_of || test.value.empty()) return bad(at);
-                    const auto one = ComponentPatch::make(codec->protocol(), {{*type, test.value}}, {}, {});
-                    test.kind = ComponentTest::levels;
-                    test.enchantments = codec->enchantments_of(one, false);
-                    std::ranges::sort(test.enchantments);
-                    for (const auto& [id, level] : test.enchantments) {
-                        const auto name = context->name_of("enchantment", id);
-                        if (!name) return bad(at);
-                        filter->registry.push_back({"enchantment", std::string(*name), id});
+            const bool equal = input.take('=');
+            const bool partial = !equal && input.take('~');
+            const auto next = [&] {
+                tests.back().push_back(std::move(test));
+                input.space();
+                if (input.take('|')) return !(group = false);
+                return (group = input.take(','));
+            };
+            if (key == "count") {
+                if (!equal && !partial) return bad(at);
+                input.space();
+                test.kind = ComponentTest::count;
+                const auto value = snbt::read(text, input.pos, codec->protocol() == 772);
+                if (!value) return bad(at);
+                const auto whole = [](const Tag* n) -> std::optional<int> {
+                    if (!n || (n->type() != TagType::int_ && n->type() != TagType::byte_ && n->type() != TagType::short_)) return {};
+                    return static_cast<int>(n->integer());
+                };
+                if (const auto n = whole(&value->tag)) test.amount = test.most = *n;
+                else if (partial && value->tag.type() == TagType::compound) {
+                    const auto *low = value->tag.find("min"), *high = value->tag.find("max");
+                    if ((low && !whole(low)) || (high && !whole(high))) return bad(at);
+                    test.amount = low ? *whole(low) : INT32_MIN;
+                    test.most = high ? *whole(high) : INT32_MAX;
+                } else return bad(at);
+                input.pos = value->end;
+                if (next()) continue;
+                break;
+            }
+            const auto type = codec->type_id(key);
+            const auto form = anvil::nested::layout(key);
+            if (partial && type) {
+                input.space();
+                auto value = inline_json(text, input.pos, codec->protocol() == 772);
+                if (!value) return bad(input.pos);
+                test.kind = ComponentTest::part;
+                test.type = *type;
+                test.part_index = filter->parts.size();
+                filter->parts.emplace_back(std::string(key), std::move(value->first));
+                input.pos = value->second;
+                if (next()) continue;
+                break;
+            }
+            if (!type || partial ||
+                (!form && !decorative(key) && !instrument_argument::accepts(key) && !block_predicate_key(key) &&
+                 !item_metadata::accepts(key) &&
+                 key != "damage" && key != "custom_data" && key != "potion_contents" &&
+                 key != "suspicious_stew_effects" &&
+                 key != "enchantments" && key != "unbreakable" && key != "intangible_projectile"))
+                return bad(at);
+            test.type = *type;
+            if (equal) {
+                input.modern = codec->protocol() == 772;
+                input.nested_items = form.has_value() || block_predicate_key(key);
+                input.fractional = form.has_value() || instrument_argument::accepts(key) || item_metadata::accepts(key) ||
+                                   key == "potion_contents" || key == "dyed_color";
+                const bool entity = item_metadata::entity_data(key) || key == "bees";
+                const bool custom = key == "custom_data" || key == "block_state" || key == "food" ||
+                                    key == "intangible_projectile" || item_metadata::firework(key) || item_metadata::has_actions(key);
+                auto value = input.value(custom || entity, 0, item_metadata::text(key) || entity);
+                if (!value) return bad(input.pos);
+                if (key == "damage") {
+                    if (value->type() != TagType::int_ || value->integer() < 0) return bad(at);
+                    test.amount = static_cast<int>(value->integer());
+                    test.kind = ComponentTest::damage;
+                } else {
+                    auto encoded = form ? nested.encode(*form, *value) : encode(*codec, context ? *context : empty, *type, *value, filter.get());
+                    if (!encoded) return bad(at);
+                    test.kind = ComponentTest::exact;
+                    test.value = std::move(*encoded);
+                    if (key == "enchantments") {
+                        if (!context || !context->name_of || test.value.empty()) return bad(at);
+                        const auto one = ComponentPatch::make(codec->protocol(), {{*type, test.value}}, {}, {});
+                        test.kind = ComponentTest::levels;
+                        test.enchantments = codec->enchantments_of(one, false);
+                        std::ranges::sort(test.enchantments);
+                        for (const auto& [id, level] : test.enchantments) {
+                            const auto name = context->name_of("enchantment", id);
+                            if (!name) return bad(at);
+                            filter->registry.push_back({"enchantment", std::string(*name), id});
+                        }
+                    } else if (key == "trim" || key == "banner_patterns" || key == "instrument" || key == "jukebox_playable") {
+                        if (!remember_holders(*filter, *codec, context ? *context : empty, *type, test.value)) return bad(at);
                     }
-                } else if (key == "trim" || key == "banner_patterns" || key == "instrument" || key == "jukebox_playable") {
-                    if (!remember_holders(*filter, *codec, context ? *context : empty, *type, test.value)) return bad(at);
                 }
             }
-        }
-        tests.push_back(std::move(test));
-        input.space();
-    } while (input.take(','));
-    if (!input.take(']') || (input.pos < text.size() && text[input.pos] != ' ')) return bad(input.pos);
+            if (!next()) break;
+        } while (true);
+    }
+    if ((!empty_list && !input.take(']')) || (input.pos < text.size() && text[input.pos] != ' ')) return bad(input.pos);
     consumed = input.pos;
     if (!tests.empty()) {
-        filter->accept = [codec, tests = std::move(tests)](const contracts::ItemStack& stack) {
+        filter->accept = [codec, tests = std::move(tests)](const contracts::ItemStack& stack, const std::vector<ItemFilter::Test>& parts) {
             if (!stack.components.empty() && stack.components.protocol() != codec->protocol()) return false;
-            return std::ranges::all_of(tests, [&](const auto& test) {
-                return check_test(test, *codec, stack) != test.negated;
-            });
+            const auto holds = [&](const ComponentTest& test) {
+                const bool yes = test.kind == ComponentTest::count ? stack.count >= test.amount && stack.count <= test.most
+                    : test.kind == ComponentTest::part ? parts.at(test.part_index)(stack) : check_test(test, *codec, stack);
+                return yes != test.negated;
+            };
+            return std::ranges::all_of(tests, [&](const auto& group) { return std::ranges::any_of(group, holds); });
         };
         result->filter = std::move(filter);
     }

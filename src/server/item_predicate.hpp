@@ -35,7 +35,11 @@ struct ItemFilter {
     };
     std::vector<Entry> registry;
     std::vector<std::string> block_tags;
-    std::function<bool(const contracts::ItemStack&)> accept;
+    // Partial tests of components with their JSON text. They are built for
+    // the packs of each invocation, since they may name tags.
+    using Test = std::function<bool(const contracts::ItemStack&)>;
+    std::vector<std::pair<std::string, std::string>> parts;
+    std::function<bool(const contracts::ItemStack&, const std::vector<Test>& parts)> accept;
 };
 
 // A bound matcher borrows the selected pack stack for one invocation.
@@ -44,6 +48,7 @@ struct ItemMatcher {
     std::optional<std::uint8_t> count;
     const std::vector<std::string>* members{};
     std::shared_ptr<const ItemFilter> filter{};
+    std::vector<ItemFilter::Test> parts{};
     [[nodiscard]] bool matches(const contracts::ItemStack&) const;
 };
 

@@ -86,7 +86,7 @@ std::optional<ItemSlot> parse_item_slot(std::string_view word, bool modern) {
 }
 bool ItemMatcher::matches(const ItemStack& stack) const {
     if (stack.empty() || (item && *item != stack.item) || (count && *count != stack.count)) return false;
-    if (filter && !filter->accept(stack)) return false;
+    if (filter && !filter->accept(stack, parts)) return false;
     if (!members) return true;
     const auto* info = items::info(stack.item);
     return info && std::binary_search(members->begin(), members->end(), info->name);
@@ -100,6 +100,14 @@ std::optional<ItemMatcher> ItemPredicate::bind(const data::DataPacks* packs,
             if (!context || !context->id_of || context->id_of(registry, name) != id) return {};
         for (const auto& key : filter->block_tags)
             if (!context || !context->has_block_tag || !context->has_block_tag(key)) return {};
+        for (const auto& [component, value] : filter->parts) {
+            static const data::DataPacks none;
+            // Functions are checked before the data is complete.
+            auto& part = matcher.parts.emplace_back([](const ItemStack&) { return false; });
+            if (!context || !context->part_test) continue;
+            part = context->part_test(component, value, packs ? *packs : none);
+            if (!part) return {};
+        }
         matcher.filter = filter;
     }
     if (!tag.empty()) {

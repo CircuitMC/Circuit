@@ -4,6 +4,7 @@
 #include <circuit/contracts/villager.hpp>
 #include "banner_data.hpp"
 #include "banner_io.hpp"
+#include "reward_tables.hpp"
 #include "registry_projection.hpp"
 #include "dialog_pack.hpp"
 #include <circuit/contracts/command_storage.hpp>
@@ -2051,6 +2052,16 @@ std::expected<ServerData, std::string> compile_data(const contracts::VersionBund
         }
         game->flowers = biome_flowers(bundle, *packs);
         for (auto i = loader_notes; i < packs->notes().size(); ++i) std::cerr << packs->notes()[i] + "\n";
+        predicates.part_test = [game, tables, codec = protocol::ComponentCodec::for_protocol(bundle.schema.component_schema),
+                                context = predicates](std::string_view component, std::string_view value, const data::DataPacks& stack)
+            -> std::function<bool(const contracts::ItemStack&)> {
+            const auto json = auth::Json::parse(value);
+            if (!json || !codec) return {};
+            // The test reads the game data, which an old command may outlive.
+            auto test = compile_component_test(component, *json, true, *game, stack, *tables, *codec, context);
+            if (!test) return {};
+            return [game, test = std::move(test)](const contracts::ItemStack& item) { return test(item); };
+        };
         out.game = std::move(game);
         out.packs = std::move(*packs);
         out.components = std::move(predicates);

@@ -56,7 +56,7 @@ CIRCUIT_TEST("stew item filters distinguish an empty default, an explicit empty 
             std::size_t consumed{};
             const auto predicate = server::parse_item_filter(text, tables, nullptr, consumed);
             require(predicate && predicate->filter && consumed == text.size(), text);
-            return predicate->filter->accept(stack);
+            return predicate->filter->accept(stack, {});
         };
         const auto empty = stew_item(version, "suspicious_stew[suspicious_stew_effects=[]]");
         const auto stone = stew_item(version, "stone[suspicious_stew_effects=[]]");

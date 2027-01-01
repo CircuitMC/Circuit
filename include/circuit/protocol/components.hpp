@@ -20,6 +20,8 @@
 // every registry id or enumeration value in it, and produces its canonical
 // form: NBT compounds with keys in order and components by ascending type.
 // Equal components therefore have equal bytes, whatever order a client sent.
+namespace circuit::data { class DataPacks; }
+
 namespace circuit::protocol {
 
 // What a component may refer to besides the static registries the schema
@@ -46,6 +48,10 @@ struct ComponentContext {
     // that name. Returns the value to keep; nothing refuses the component.
     // Records are read without it, so that a world always opens.
     std::function<std::optional<nbt::Tag>(std::string_view component, const nbt::Tag& value)> admit{};
+    // The partial test of a component, as commands and packs write it, from
+    // its JSON text. Empty when it is not valid.
+    std::function<std::function<bool(const contracts::ItemStack&)>(
+        std::string_view component, std::string_view value, const data::DataPacks&)> part_test{};
 };
 
 // A stack's damage and its other components, as read from the wire.
