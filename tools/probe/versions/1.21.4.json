@@ -24,7 +24,8 @@
     "blocks": "reports/blocks.json",
     "raids": "data/raids.dat",
     "command_storage": "data/command_storage_{namespace}.dat",
-    "language": "assets/minecraft/lang/en_us.json"
+    "language": "assets/minecraft/lang/en_us.json",
+    "random_sequences": "data/random_sequences.dat"
   },
   "forms": {
     "text_component": "json_string",
@@ -109,6 +110,7 @@
     "heart_phases": false,
     "potion_duration_scale": false,
     "player_saddle": false,
-    "painting_variant_component": false
+    "painting_variant_component": false,
+    "wolf_voices": false
   }
 }

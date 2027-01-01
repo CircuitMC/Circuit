@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Paired signed chunks and swamp heights under two moons",
+  "families": ["V27"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 8,
+  "seed": 2718,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31], "properties": {"spawn-monsters": true}, "flat": {"layers": [{"height": 1, "block": "minecraft:bedrock"}, {"height": 3, "block": "minecraft:glass"}], "biome": "minecraft:plains", "features": false, "lakes": false, "structure_overrides": []}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false}
+}

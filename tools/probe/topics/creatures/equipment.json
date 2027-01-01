@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Natural zombie and skeleton gear, pickup and player credit",
+  "families": ["V27", "V24", "V23"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 5,
+  "seed": 2718,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31], "properties": {"spawn-monsters": true}},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false}
+}

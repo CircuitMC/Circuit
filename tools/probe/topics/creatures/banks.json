@@ -1,0 +1,28 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Low water, high banks, bubble columns, ladders and scaffolding",
+  "families": ["V26"],
+  "needs": ["console", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 4,
+  "seed": 2718,
+  "samples": 1,
+  "world": {"load": [-16, -16, 47, 383]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "mob_griefing": false},
+  "defaults": {"copies": 8},
+  "cases": [
+    {"name": "shapes/climb3_ladder/7 cow"},
+    {"name": "shapes/climb3_ladder/11 husk"},
+    {"name": "shapes/climb3_ladder/7 rabbit"},
+    {"name": "shapes/scaffold_up3/7 rabbit"},
+    {"name": "water/pool_bank_low_water/9 cow"},
+    {"name": "water/pool_bank_up1/9 cow"},
+    {"name": "water/deep_bubble_up/17 drowned"},
+    {"name": "water/pool_or_walk/17 drowned"},
+    {"name": "water/pool_surface_to_shore/17 drowned"},
+    {"name": "water/pool_bank_low_water/17 spider"},
+    {"name": "water/pool_bank_up1/17 spider"},
+    {"name": "water/pool_bank_low_water/9 turtle"},
+    {"name": "water/deep_bubble_up/17 wither_skeleton"}
+  ]
+}

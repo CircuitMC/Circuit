@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Piglin pockets and interruptions on the last turn of admiration",
+  "families": ["V26", "V19"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 8,
+  "seed": 2718,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "spawn_chunk_radius": 0}
+}

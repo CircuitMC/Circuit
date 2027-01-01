@@ -354,6 +354,9 @@ class CircuitServer(Server):
             lines["difficulty"] = wanted["difficulty"]
         if "allow-flight" in wanted:
             lines["allow-flight"] = str(wanted["allow-flight"]).lower()
+        for key in ("difficulty", "spawn-monsters", "spawn-water-ambient", "experimental-passive-spawning", "generate-structures"):
+            if key in wanted:
+                lines[key] = str(wanted[key]).lower()
         config = self.directory / "circuit.properties"
         config.write_text("".join(f"{key}={value}\n" for key, value in lines.items())
                           + "".join(f"data-pack={pack}\n" for pack in self.packs), encoding="utf-8")

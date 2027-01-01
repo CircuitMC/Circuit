@@ -179,6 +179,10 @@
     "painting_variant_component": {
       "question": "Can the painting variant be specified as an item component?",
       "manual": "The painting/variant give command in the item component fixtures."
+    },
+    "wolf_voices": {
+      "question": "Does the wolf have selectable sound variants?",
+      "manual": "Look for minecraft:wolf_sound_variant in the synchronized registries."
     }
   },
   "forms": {
@@ -318,6 +322,105 @@
     "blocks": "The report of all block states, below the generator's output directory.",
     "raids": "The Overworld raid file, below the saved world directory.",
     "command_storage": "The file of a command storage namespace, below the world directory.",
-    "language": "The English language file, inside the server jar."
+    "language": "The English language file, inside the server jar.",
+    "random_sequences": "Saved named random streams, below the world directory."
+  },
+  "creature_trials": {
+    "creatures/pounces": [
+      "field",
+      "courses"
+    ],
+    "creatures/banks": [
+      "field",
+      "courses"
+    ],
+    "creatures/strolling": [
+      "field",
+      "courses"
+    ],
+    "creatures/equipment": [
+      "field"
+    ],
+    "creatures/attention": [
+      "field"
+    ],
+    "creatures/bottles": [
+      "field"
+    ],
+    "creatures/husbandry": [
+      "field"
+    ],
+    "creatures/voices": [
+      "field"
+    ],
+    "creatures/dolphins": [
+      "field"
+    ],
+    "loot/brown": [
+      "field"
+    ],
+    "loot/mornings": [
+      "field"
+    ],
+    "loot/shedding": [
+      "field"
+    ],
+    "worlds/herds": [
+      "field",
+      "population"
+    ],
+    "worlds/nether": [
+      "field",
+      "population"
+    ],
+    "worlds/slimes": [
+      "field",
+      "population"
+    ],
+    "worlds/shoals": [
+      "field",
+      "population"
+    ],
+    "worlds/insomnia": [
+      "field",
+      "population"
+    ],
+    "creatures/cages": [
+      "field"
+    ],
+    "villages/cats": [
+      "field",
+      "journeys"
+    ],
+    "creatures/absence": [
+      "field",
+      "journeys"
+    ],
+    "creatures/memories": [
+      "field",
+      "journeys",
+      "population"
+    ],
+    "creatures/barter": [
+      "field",
+      "journeys",
+      "population"
+    ],
+    "creatures/returning": [
+      "field",
+      "journeys",
+      "population"
+    ],
+    "creatures/windups": [
+      "field",
+      "journeys",
+      "population"
+    ],
+    "creatures/stares": [
+      "field"
+    ],
+    "creatures/waking": [
+      "field"
+    ]
   }
 }
