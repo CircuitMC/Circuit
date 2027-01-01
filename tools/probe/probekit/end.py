@@ -62,8 +62,8 @@ def arrow(watch, power):
 def kill(watch, leave=False):
     server = watch.server
     result = {"before": saved(server), "flight": []}
-    # An administrative removal bypasses the sequence this scene measures.
-    server.setup(f"?damage {BOSS} 10000 player_attack by alice")
+    # One great blow by command removes the dragon without its death. An arrow of alice ends a weak one.
+    server.setup(f"data modify entity {BOSS} Health set value 2f")
     for n in range(30):
         part = watch.take(32)
         result["flight"].append(part)
