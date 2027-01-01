@@ -1042,7 +1042,7 @@ void Sessions::avatar_publish(Player& p, const PlayerInventory& inventory, const
             if (std::ranges::find(replaced, mod.id) != replaced.end()) return true;
             const auto suffix = mod.id.rfind('/');
             return suffix != std::string_view::npos &&
-                   std::ranges::find(enchanted_slots, mod.id.substr(suffix + 1)) != enchanted_slots.end();
+                   std::ranges::find(enchanted_slots, std::string_view(mod.id).substr(suffix + 1)) != enchanted_slots.end();
         }) != 0;
         for (auto id : changes) {
             const auto effect = attributes::effect_modifier(id, 0);

@@ -58,6 +58,7 @@ public:
     std::optional<std::string> identifier();
     std::optional<std::int32_t> integer(std::int32_t low = INT32_MIN, std::int32_t high = INT32_MAX);
     std::optional<float> decimal(float low, float high = std::numeric_limits<float>::max());
+    std::optional<double> real();
     std::optional<bool> boolean();
     std::optional<std::int32_t> time();
     struct Range {

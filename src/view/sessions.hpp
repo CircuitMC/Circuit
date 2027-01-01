@@ -13,6 +13,7 @@
 #include "../server/score_command.hpp"
 #include "../server/score_projection.hpp"
 #include <circuit/gameplay/attributes.hpp>
+#include <circuit/gameplay/player.hpp>
 #include <circuit/contracts/commands.hpp>
 #include <circuit/gameplay/rng.hpp>
 #include <array>
@@ -829,8 +830,7 @@ private:
         const Player&, const runtime::Engine&, bool reading = false) const;
     // No admitted step of this player waits, in a frozen world as well.
     [[nodiscard]] bool standing_still(const Player&, const runtime::Engine&) const;
-    [[nodiscard]] std::optional<gameplay::attributes::Instance> player_attribute(
-        const Player&, gameplay::attributes::Attribute, const runtime::Engine&) const;
+    [[nodiscard]] std::optional<gameplay::player::Attributes> player_attributes(const Player&, const runtime::Engine&) const;
     void transfer_command(Player*, std::string_view, net::Outbox&);
     void admin_command(Player*, std::string_view, net::Outbox&);
     [[nodiscard]] std::uint8_t permission(const Player&) const;

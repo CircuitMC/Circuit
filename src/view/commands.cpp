@@ -447,6 +447,9 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         config_.command_help && entity_data_commands(*config_.command_help);
     const bool operations = avatars() && scores_ && bundle_.rules->id == portal_rules && config_.command_help &&
         config_.chunk_projection == ChunkProjection::current && operation_commands(*config_.command_help);
+    // The planner answers for creatures, and writes for everybody.
+    const bool planned_attribute = operations && root == "attribute" && args.size() > 1 &&
+        (server::attribute_write(args) || actor_operand(1) || server::command_uuid(args[1]));
     const bool team = scores_ && root == "team" && config_.command_help && team_commands(*config_.command_help);
     if (team && !actor_operand(2) && !actor_operand(3)) return score_command(sender.id, text, out);
     if (scores_ && (root == "trigger" || (root == "scoreboard" && !entity_score)))
@@ -510,7 +513,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     if (config_.command_help && ((root == "item" && !body_item && item_commands(*config_.command_help)) ||
                                  (root == "data" && !change_block && !choose_entity && data_commands(*config_.command_help))))
         return item_command(sender, text, args, engine, out);
-    if (root == "attribute" && config_.command_help && attribute_commands(*config_.command_help))
+    if (root == "attribute" && !planned_attribute && config_.command_help && attribute_commands(*config_.command_help))
         return attribute_command(sender, text, args, engine, out);
     if (root == "spectate" && config_.command_help && spectate_commands(*config_.command_help))
         return spectate_command(sender, text, args, engine, out);
@@ -643,7 +646,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
     if (!args.empty() && (team || entity_status || loaded_summon || body_item || framed_loot || general_movement() || entity_score || change_block || choose_entity || component || args.front() == "function" || args.front() == "execute" ||
                           (scores_ && args.front() == "locate" && config_.command_help && locate_commands(*config_.command_help)) ||
                           (scores_ && args.front() == "return") ||
-                          (operations && (server::operation_command(args.front()) || root == "setblock" || root == "fill")) ||
+                          (operations && (server::operation_command(args.front()) || planned_attribute || root == "setblock" || root == "fill")) ||
                           (spawnpoint && args.front() == "setworldspawn") ||
                           (scores_ && bundle_.rules->id == portal_rules && args.size() >= 3 &&
                            (args.front() == "tp" || args.front() == "teleport") && args.size() != 4 &&
