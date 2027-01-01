@@ -151,6 +151,35 @@ CIRCUIT_TEST("chest close during movement returns the cursor only for the curren
     }
 }
 
+CIRCUIT_TEST("closing the personal inventory during movement returns the grid and cursor once") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick();
+        h.tick({SetPlayerSlot{player, 36, {items::stone, 9}}});
+        click(h, 0, 0, 36);
+        click(h, 0, 0, 1, 1);
+        h.tick();
+        h.move(.6);
+        close_menu(h, 1);
+        h.tick();
+        const auto before = h.engine->player(player);
+        require(before->slots[1] == ItemStack{items::stone, 1} && before->cursor == ItemStack{items::stone, 8},
+                "another window's close leaves both stacks alone");
+        inventory_frames(h);
+        h.move(.7);
+        close_menu(h, 0);
+        h.tick();
+        const auto after = h.engine->player(player);
+        require(after->slots[1].empty() && after->cursor.empty() && after->slots[36] == ItemStack{items::stone, 9},
+                "the personal close returns both stacks to the hotbar");
+        require(h.selected({h.packet("set_cursor_item")}) == std::vector<Bytes>{h.wire.cursor_item({})},
+                "one explicit cursor correction");
+        h.tick();
+        require(inventory_frames(h).empty(), "no deferred return");
+    }
+}
+
 CIRCUIT_TEST("forced chest closure publishes a simultaneous item pickup in the player menu") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host h(version, player_rules, nullptr, 1, true);
