@@ -67,6 +67,7 @@ struct Machine {
         : bundle(**BundleRegistry::select_for_replay(id, portal_rules)),
           data(host::load_server_data(bundle, {{}, {pack.root}}).value()) {
         options.block_interpreter = host::command_interpreter(data);
+        options.data = data.game;
         options.load_entity = host::entity_loader(data);
         options.store_number = host::storage_edit::assign;
         if (data.packs) options.templates = host::template_host(bundle, &*data.packs, data.components, data.game);
