@@ -84,8 +84,7 @@ CIRCUIT_TEST("resource pack properties reject partial configuration and unsuppor
                                  "require-resource-pack=yes\n", "require-resource-pack=0\n", "require-resource-pack=\n",
                                  "require-resource-pack=false\nrequire-resource-pack=true\n",
                                  "resource-pack-id=\nresource-pack-id=\n"}) reject_offer(address + property);
-    for (const auto* message : {"{", "hello", "0", "null", "false", "[]", "{}", "{\"text\":false}",
-                                "{\"translate\":\"x\"}", "{\"text\":\"a\",\"color\":\"red\"}",
+    for (const auto* message : {"{", "hello", "0", "null", "false", "[]", "{}",
                                 "{\"text\":\"a\",\"text\":\"b\"}", "\"a\"\"b\""}) {
         reject_offer(address + "resource-pack-prompt=" + message + "\n");
     }

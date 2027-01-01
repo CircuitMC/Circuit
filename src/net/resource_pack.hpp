@@ -15,12 +15,13 @@
 namespace circuit::net {
 
 // One operator-provided pack. The server advertises the URL without fetching
-// it. A present prompt is literal UTF-8 text, already decoded from config.
+// it. A prompt is literal UTF-8 text, or a component in its network form.
 struct ResourcePackOffer {
     protocol::Uuid id{};
     std::string url, sha1;
     bool required{};
     std::optional<std::string> prompt{};
+    std::optional<protocol::nbt::Tag> component{}; // instead of a literal prompt
 };
 
 // Validate both factory results and directly constructed listener options.

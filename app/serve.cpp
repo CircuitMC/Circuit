@@ -59,7 +59,7 @@ void serve(const Config& config, bool read_console, PropertiesFile* properties, 
     }
     listener.compression_threshold = config.compression;
     listener.play_input = true;
-    listener.resource_pack = config.client_pack.resolve();
+    listener.resource_pack = config.client_pack.resolve(config.protocol());
     listener.bug_report_link = config.bug_report_link;
     listener.accepts_transfers = config.accepts_transfers;
     listener.secure_chat = !config.offline && config.enforce_secure_profile;

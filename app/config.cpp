@@ -2,6 +2,8 @@
 #include "config.hpp"
 #include "../src/server/density_preset.hpp"
 #include "../src/server/registries.hpp"
+#include "../src/server/text_component.hpp"
+#include <circuit/protocol/content.hpp>
 #include <circuit/gameplay/work_limits.hpp>
 #include <circuit/auth/crypto.hpp>
 #include <circuit/auth/json.hpp>
@@ -235,7 +237,7 @@ std::string Config::query_map() const {
     return name.empty() || name == "." || name == ".." ? "world" : name;
 }
 
-std::optional<net::ResourcePackOffer> Config::ClientPack::resolve() const {
+std::optional<net::ResourcePackOffer> Config::ClientPack::resolve(std::int32_t protocol) const {
     const auto given = [](const auto& property) { return property && !property->empty(); };
     if (!given(url)) {
         if (given(id) || given(sha1) || given(prompt) || required.value_or(false))
@@ -247,18 +249,23 @@ std::optional<net::ResourcePackOffer> Config::ClientPack::resolve() const {
     if (std::ranges::any_of(*url, [](unsigned char c) { return c < 0x20 || c == 0x7f; }))
         throw std::invalid_argument("control character in resource-pack");
     std::optional<std::string> message;
+    std::optional<protocol::nbt::Tag> form;
     if (given(prompt)) {
-        const auto component = Json::parse(*prompt, 2);
+        const auto component = Json::parse(*prompt);
         if (!component) throw std::invalid_argument("expected a JSON text component in resource-pack-prompt");
         if (component->kind() == Json::Kind::string) message = component->as_string();
         else if (component->kind() == Json::Kind::object && component->members().size() == 1) {
             const auto* text = component->find("text");
             if (text && text->kind() == Json::Kind::string) message = text->as_string();
         }
-        if (!message) throw std::invalid_argument("resource-pack-prompt supports literal text only");
+        if (!message) {
+            form = server::text::read(*component, *protocol::ContentTables::for_protocol(protocol));
+            if (!form) throw std::invalid_argument("expected a text component in resource-pack-prompt");
+        }
     }
-    return net::make_resource_pack_offer(*url, id.value_or(""), sha1.value_or(""), required.value_or(false),
-                                         std::move(message));
+    auto offer = net::make_resource_pack_offer(*url, id.value_or(""), sha1.value_or(""), required.value_or(false), std::move(message));
+    offer.component = std::move(form);
+    return offer;
 }
 
 void Config::set(std::string_view key, const std::string& value) {
@@ -439,7 +446,7 @@ const contracts::VersionBundle& Config::bundle() const {
         fresh.apply_survival_defaults();
         return fresh.bundle();
     }
-    (void)client_pack.resolve();
+    (void)client_pack.resolve(protocol());
     if (allow_local_commands && (!offline || (address != "127.0.0.1" && address != "::1")))
         throw std::invalid_argument("allow-local-commands requires offline login and a loopback address");
     if (player_rules && !entity_namespace) throw std::invalid_argument("--player-rules requires --entity-namespace");

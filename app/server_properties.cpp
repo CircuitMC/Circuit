@@ -158,7 +158,7 @@ Config PropertiesFile::config() {
             trial.url = "x";
             trial.*field = value;
             try {
-                return trial.resolve().has_value();
+                return trial.resolve(c.protocol()).has_value();
             } catch (const std::invalid_argument&) {
                 return false;
             }

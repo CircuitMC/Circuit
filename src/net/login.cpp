@@ -97,8 +97,9 @@ std::optional<bool> shares_packs(protocol::Reader& r, std::string_view release, 
 Bytes resource_offer(const server::Wire& wire, const ResourcePackOffer& pack) {
     Writer w;
     w.varint(wire.ids().id(State::configuration, protocol::Bound::clientbound, "resource_pack_push"))
-     .uuid(pack.id).string(pack.url).string(pack.sha1, 40).boolean(pack.required).boolean(pack.prompt.has_value());
-    if (pack.prompt) protocol::nbt::write_network(w, protocol::nbt::text(*pack.prompt));
+     .uuid(pack.id).string(pack.url).string(pack.sha1, 40).boolean(pack.required).boolean(pack.prompt || pack.component);
+    if (pack.component) protocol::nbt::write_network(w, *pack.component);
+    else if (pack.prompt) protocol::nbt::write_network(w, protocol::nbt::text(*pack.prompt));
     return w.take();
 }
 
