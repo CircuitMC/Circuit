@@ -13,6 +13,7 @@
 #include <circuit/gameplay/ground_mob.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/gameplay/player.hpp>
+#include <circuit/gameplay/shifted_shapes.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -54,7 +55,7 @@ bool passable(RuleContext& ctx, const physics::Aabb& box) {
             for (int y = low; y < box.max_y; ++y) {
                 const auto cell = ctx.block({x, y, z});
                 if (cell.is_unloaded()) return false;
-                for (const auto& b : physics::collision_boxes(cell, ctx.bundle().schema.content_release))
+                for (const auto& b : physics::collision_boxes(cell, {x, y, z}, ctx.bundle()))
                     if (box.intersects({x + b.min_x, y + b.min_y, z + b.min_z,
                                         x + b.max_x, y + b.max_y, z + b.max_z})) return false;
             }
