@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Fishing approach and bite, travel, chunk unload and a server restart",
+  "families": ["V21", "V24", "V05"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 8,
+  "seed": 20261223,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false},
+  "defaults": {"casts": 8, "ticks": 750}
+}

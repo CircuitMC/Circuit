@@ -29,6 +29,7 @@
   "forms": {
     "text_component": "json_string",
     "item": "components",
+    "enchantments": "levels",
     "sneaking": "entity_action",
     "window_click_carried": "item"
   },
@@ -76,6 +77,13 @@
       "worldgen/placed_feature": "worldgen/placed_feature",
       "worldgen/structure": "worldgen/structure",
       "worldgen/template_pool": "worldgen/template_pool"
+    },
+    "packet_hex": {
+      "bundle_item_selected": "02",
+      "player_abilities": "26"
+    },
+    "player_field": {
+      "fall_distance": "FallDistance"
     }
   },
   "capabilities": {
@@ -94,6 +102,8 @@
     "tooltip_display_component": false,
     "spring_plants": false,
     "farm_variants": false,
-    "heart_phases": false
+    "heart_phases": false,
+    "potion_duration_scale": false,
+    "player_saddle": false
   }
 }

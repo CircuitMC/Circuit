@@ -1,0 +1,13 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Food and health on landing after levitation, including starvation in Peaceful",
+  "families": ["V22", "V23", "V24"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 3,
+  "seed": 20261223,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false},
+  "defaults": {"ticks": 100}
+}

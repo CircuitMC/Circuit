@@ -147,6 +147,29 @@ and random draws can make a raw comparison differ even when the behavior agrees.
 simulated clients without opening a socket. The dry checks verify command paths against
 the recorded tree digests and exercise readouts with saved chunks and recorded replies.
 Only a live run checks pack loading, interactions, game timing and the interpretation of NBT.
+## Survival scenes
+
+Run one scene with `python3 tools/probe/probe.py run --server official survival/shooting` or all of them with
+`python3 tools/probe/probe.py run --server official --topic survival`. Each starts with its own world. A restart
+inside a scene reuses that world. The descriptions gate Mending in player body and saddle slots and the explicit
+potion scales in `survival/bolts`. The unscaled controls run on both versions.
+
+The header of each script describes how to read its cases. Each world uses seed 20261223. Counts in `defaults`
+refer to separate trials in that world, including eight fishing casts of 750 ticks and 32 orb pickups per gear
+combination. A world seed does not fix every entity draw. Inspect the spread across copies and follow identities
+within one recording. Random UUIDs, timing and spread can produce differences even between two official runs.
+
+A frozen world still lets players take turns. The `turn` column measures the player's play time. A `sent` row
+describes client inputs. Check accepted positions and corrections before using them as evidence. The scripted
+client supplies each movement itself. For a live sequence inspect the clock for gaps. The landing pack also
+checks all 101 consecutive samples. For a stepped projectile the first sample is at launch and each step advances
+one world tick. Chat messages delimit packets in each connection. The `later` field keeps the tail up to the
+final synchronization. Only infer chunk unloads when the loaded checks show them.
+
+Run `python3 tests/tools/probe_tests.py Survival` for the dry checks. They walk the command declarations whose
+hashes are pinned by the recorded command trees, including commands in the generated functions. They check item
+component names against suggestions and exercise reply readers with recorded data. The game still has to verify
+the registry values, pack codecs, timing and packet exchanges.
 
 ## Adding a version
 

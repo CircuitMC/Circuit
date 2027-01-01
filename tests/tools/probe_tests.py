@@ -26,6 +26,7 @@ from probekit.rcon import Rcon
 from probe_scenes import SceneTests
 from probekit import encounter, snbt
 from probe_commands import Commands, dry
+from survival_probes import Survival
 
 # Answers like the console of an official server. `crash` ends it, `trace` prints a stack trace.
 CONSOLE = r'''#!/usr/bin/env python3

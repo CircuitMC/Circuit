@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "A lethal hit at the end of a drink with no room for the bottle",
+  "families": ["V23", "V24", "V20"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 3,
+  "seed": 20261223,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false}
+}
