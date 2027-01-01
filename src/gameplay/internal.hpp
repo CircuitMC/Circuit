@@ -402,6 +402,7 @@ std::optional<BlockPos> supporting_block(RuleContext& ctx, const physics::Aabb& 
 BlockPos ground_cell(RuleContext& ctx, const physics::Aabb& box, Vec3 position, Vec3 moved, bool landed, double depth);
 void farmland_shape_update(RuleContext& ctx, BlockPos pos, Direction d);
 void tick_farmland(RuleContext& ctx, BlockPos pos);
+void to_dirt(RuleContext& ctx, BlockPos pos);
 void farmland_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
 
 // ---- snow and ice (snow.cpp) ----

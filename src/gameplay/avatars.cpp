@@ -10,6 +10,7 @@
 #include "player_spawn.hpp"
 #include "trident_use.hpp"
 #include "glide.hpp"
+#include "tread.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/player.hpp>
 #include "plate_internal.hpp"
@@ -459,6 +460,8 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
     auto& inv = ctx.player(key);
     auto& a = inv.avatar.value();
     const auto from = a.position;
+    const auto* walk = contracts::get_if<PlayerMove>(&body);
+    const auto field = walk ? detail::tread::field(ctx, walk->position) : std::nullopt;
     if (contracts::holds_alternative<PlayerGlide>(body)) {
         if (a.dimension != ctx.dimension() || a.living.dead || a.awaiting_credits || a.sleeping_at)
             return std::unexpected(ErrorCode::not_usable);
@@ -485,6 +488,11 @@ Result<PlayerPresence> apply_avatar(RuleContext& ctx, const CommandBody& body, A
         a.recent_motion = {a.position.x - from.x, a.position.y - from.y, a.position.z - from.z};
         if (from != a.position && (ctx.bundle().protocol == 772 || a.spin_ticks))
             poses.moved(key, {ctx.dimension(), from, a.position});
+        // The fall turned the field into dirt, which now fills their feet.
+        if (field && !detail::tread::field(ctx, a.position)) {
+            ctx.relocate_player(key, a.position);
+            detail::tread::lift(ctx, *field, key, a.position);
+        }
     }
     if (inv.merchant.read().open()) detail::check_merchant(ctx, inv);
     if (a.living.dead || a.game_mode == 3) hands.erase(key);

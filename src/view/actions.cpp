@@ -67,9 +67,9 @@ bool hidden_command(std::string_view root, bool portal, ChunkProjection projecti
            (portal && projection == ChunkProjection::current && std::ranges::contains(operators, root));
 }
 
-bool reachable(const Sessions::Player& p, BlockPos at) {
+bool reachable(const Sessions::Player& p, BlockPos at, float scale) {
     const auto axis = [](double x, double lo) { return x - std::clamp(x, lo, lo + 1.0); };
-    const auto e = eye(p);
+    const auto e = eye(p, scale);
     const auto x = axis(e.x, at.x), y = axis(e.y, at.y), z = axis(e.z, at.z);
     return x * x + y * y + z * z <= reach(p) * reach(p);
 }
@@ -437,7 +437,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
     const bool pending = client.correction || client.moving || (avatars() && p.awaiting_position);
     const auto level = p.dimension;
     const auto allowed = [&](BlockPos pos) {
-        return !pending && !p.awaiting_position && gameplay::in_world(bundle_.shape(level), pos) && reachable(p, pos) &&
+        return !pending && !p.awaiting_position && gameplay::in_world(bundle_.shape(level), pos) && reachable(p, pos, scale(p)) &&
                view_.columns().watching(id, {level, chunk_of(pos)});
     };
     const auto guarded = [&](BlockPos pos) {
@@ -585,7 +585,7 @@ void Sessions::handle(std::uint64_t arrival, Player& p, const server::Intent& in
         }
         client.acknowledgements.push_back(dig->sequence);
         const auto at = block(dig->pos);
-        if (dig->status == 1 && reachable(p, at)) cancel_dig(p, at, out);
+        if (dig->status == 1 && reachable(p, at, scale(p))) cancel_dig(p, at, out);
         if (dig->status != 0 && dig->status != 2) return;
         // Beyond the world border only the sequence is acknowledged.
         if (!inside_border(level, at)) return;
@@ -1150,7 +1150,7 @@ void Sessions::prepare_tick(const runtime::Engine& engine) {
         if (request && request->delayed) {
             const auto at = request->at;
             const auto state = engine.block(level, at);
-            if (!state || state->is(gameplay::BlockType::air) || !reachable(p, at) || p.awaiting_position ||
+            if (!state || state->is(gameplay::BlockType::air) || !reachable(p, at, scale(p)) || p.awaiting_position ||
                 !view_.columns().watching(id, {level, chunk_of(at)})) {
                 request.reset();
             } else if (const auto progress = dig_progress(p, *state, engine); !progress) {

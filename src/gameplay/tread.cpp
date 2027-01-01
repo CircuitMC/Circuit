@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+#include "tread.hpp"
+#include "growth.hpp"
+#include "internal.hpp"
+#include "sensor.hpp"
+#include <vector>
+
+namespace circuit::gameplay::detail::tread {
+using namespace contracts;
+namespace {
+constexpr double raised = 1. / 16;
+
+void crack(RuleContext& ctx, BlockPos pos, BlockState s) {
+    play_block_sound(ctx, pos, SoundEvent::turtle_egg_break, s, free_pitch(ctx, pos, 0.9f, 1.1f));
+    const auto count = growth::value_of(s, "eggs");
+    if (count > "1") {
+        set_block(ctx, pos, growth::with(s, "eggs", std::string(1, static_cast<char>(count.front() - 1))));
+        vibration::block(ctx, vibration::Event::block_destroy, pos);
+        ctx.record(TraceKind::level_event, pos, 2001, s.raw(), 0);
+        return;
+    }
+    ctx.record(TraceKind::level_event, pos, 2001, s.raw(), 0);
+    set_block(ctx, pos, blocks::air());
+    vibration::block(ctx, vibration::Event::block_destroy, pos);
+}
+} // namespace
+
+void land(RuleContext& ctx, BlockPos floor, double distance, bool sneaking, PlayerKey who) {
+    const auto s = ctx.block(floor);
+    if (is_farmland(s)) {
+        if (ctx.random_float() >= distance - .5) return;
+        to_dirt(ctx, floor);
+        lift(ctx, floor, who);
+    } else if (!sneaking && growth::name_of(s) == "turtle_egg" && ctx.random_int(3) == 0) crack(ctx, floor, s);
+}
+
+void stand(RuleContext& ctx, BlockPos floor, bool sneaking) {
+    if (sneaking) return;
+    const auto s = ctx.block(floor);
+    if (growth::name_of(s) == "turtle_egg" && ctx.random_int(100) == 0) crack(ctx, floor, s);
+}
+
+std::optional<BlockPos> field(RuleContext& ctx, Vec3 feet) {
+    if (ctx.bundle().rules->id != portal_rules) return {};
+    const auto cell = block_of({feet.x, feet.y - .2, feet.z});
+    if (!within_border(cell) || !ctx.world().contains_y(cell.y) || !is_farmland(ctx.block(cell))) return {};
+    return cell;
+}
+
+void lift(RuleContext& ctx, BlockPos pos, PlayerKey key, Vec3 feet) {
+    const auto* inv = ctx.peek_player(key);
+    if (!inv || !inv->avatar || inv->avatar->living.dead || inv->avatar->game_mode == 3) return;
+    const auto box = player::body(feet, ctx.player_pose(key));
+    const auto top = pos.y + 1.;
+    if (feet.y >= top || feet.y < top - raised || box.max_x <= pos.x || box.min_x >= pos.x + 1. || box.max_z <= pos.z ||
+        box.min_z >= pos.z + 1.) return;
+    PlayerTransport move;
+    move.player = key;
+    move.position = {feet.x, top, feet.z};
+    move.relative = 31;
+    (void)ctx.transport_player(move, ctx.dimension());
+}
+
+void lift(RuleContext& ctx, BlockPos pos, PlayerKey except) {
+    std::vector<Presence> standing;
+    for (const auto& p : ctx.presences())
+        if (!p.spectator && p.player != except) standing.push_back(p);
+    for (const auto& p : standing) lift(ctx, pos, p.player, p.position);
+}
+
+} // namespace circuit::gameplay::detail::tread

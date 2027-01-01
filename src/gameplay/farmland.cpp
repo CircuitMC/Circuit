@@ -154,6 +154,12 @@ void farmland_shape_update(RuleContext& ctx, BlockPos pos, Direction d) {
     if (d == Direction::up && !keeps_farmland(ctx.block(pos.relative(d)))) schedule(ctx, TickList::block, pos, BlockType::other, 1, 0);
 }
 
+void to_dirt(RuleContext& ctx, BlockPos pos) {
+    const auto dirt = registry::find_block(ctx.bundle().schema.content_release, "dirt");
+    set_block(ctx, pos, BlockState::registered(registry::block(*dirt).default_state));
+    vibration::block(ctx, vibration::Event::block_change, pos); // sensor_works
+}
+
 void farmland_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
     bool wet = climate::rain_at(ctx, pos.relative(Direction::up));
     for (int dx = -4; dx <= 4 && !wet; ++dx)
@@ -184,16 +190,12 @@ void farmland_random_tick(RuleContext& ctx, BlockPos pos, BlockState s) {
     static constexpr std::array<std::string_view, 10> keeps{"wheat", "carrots", "potatoes", "beetroots", "melon_stem", "pumpkin_stem",
                                                            "attached_melon_stem", "attached_pumpkin_stem", "torchflower_crop", "pitcher_crop"};
     if (std::ranges::find(keeps, n) != keeps.end()) return;
-    const auto dirt = registry::find_block(ctx.bundle().schema.content_release, "dirt");
-    set_block(ctx, pos, BlockState::registered(registry::block(*dirt).default_state));
-    vibration::block(ctx, vibration::Event::block_change, pos); // sensor_works
+    to_dirt(ctx, pos);
 }
 
 void tick_farmland(RuleContext& ctx, BlockPos pos) {
     if (keeps_farmland(ctx.block(pos.relative(Direction::up)))) return;
-    const auto dirt = registry::find_block(ctx.bundle().schema.content_release, "dirt");
-    set_block(ctx, pos, BlockState::registered(registry::block(*dirt).default_state));
-    vibration::block(ctx, vibration::Event::block_change, pos); // sensor_works
+    to_dirt(ctx, pos);
 }
 
 } // namespace circuit::gameplay::detail

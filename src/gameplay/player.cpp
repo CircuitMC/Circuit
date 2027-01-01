@@ -18,6 +18,7 @@
 #include "cramming.hpp"
 #include "player_internal.hpp"
 #include "fall.hpp"
+#include "tread.hpp"
 #include "wither_rose.hpp"
 #include "glide.hpp"
 #include "food.hpp"
@@ -864,17 +865,20 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
         else if (p.glide) measure("minecraft:aviate_one_cm", std::sqrt(squared));
         else measure("minecraft:fly_one_cm", std::sqrt(horizontal(delta)), 25);
     }
-    if (!survival_like(p.game_mode)) {
+    // A player who builds falls without harm, but still tramples fields.
+    const bool harmless = !survival_like(p.game_mode);
+    if (p.game_mode == 3 || (harmless && (!current || inv.profile.flying))) {
         p.fall_distance = 0;
         return {};
     }
     const auto cm = [](double d) { return static_cast<float>(std::lround(std::sqrt(d) * 100.0)); };
-    if (c.submerged) exhaust(p, 0.01f * cm(squared) * 0.01f);
+    if (harmless) {}
+    else if (c.submerged) exhaust(p, 0.01f * cm(squared) * 0.01f);
     else if (c.water) exhaust(p, 0.01f * cm(horizontal(delta)) * 0.01f);
     else if (on_ground && sprinting) exhaust(p, 0.1f * cm(horizontal(delta)) * 0.01f);
 
     static const auto slow = effects::id("slow_falling").value();
-    if (c.grown && (delta.x != 0 || delta.z != 0)) hit(ctx, inv, p, Harm::sweet_berry_bush, 1);
+    if (!harmless && c.grown && (delta.x != 0 || delta.z != 0)) hit(ctx, inv, p, Harm::sweet_berry_bush, 1);
     // Whoever is in one of these at the end of a turn has stopped falling
     // (survival/soft_falls).
     const bool held = current && (c.snow || c.web || on_ladder(ctx, to));
@@ -887,11 +891,14 @@ Result<void> move(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, Vec3 
     if (delta.y < 0 && (!on_ground || newer(ctx))) p.fall_distance -= delta.y;
     if (on_ground) {
         const auto distance = std::exchange(p.fall_distance, 0.0);
-        if (current && distance >= 2.)
+        if (current && !harmless && distance >= 2.)
             statistics::award(ctx, inv, "minecraft:fall_one_cm", static_cast<std::int32_t>(
                 std::lround(std::min(distance * 100., static_cast<double>(INT32_MAX)))));
         const auto floor = read(ctx, below(to));
-        if (distance <= 0 || (!pose.sneaking && floor.is(BlockType::slime_block))) return {};
+        if (distance <= 0) return {};
+        if (current && contracts::within_border(below(to))) detail::tread::land(ctx, below(to), distance, pose.sneaking, inv.player);
+        // Slime takes the whole fall, also from who sneaks (survival/egg_steps).
+        if (harmless || floor.is(BlockType::slime_block)) return {};
         const auto landing = detail::landing_on(name_of(floor), points_up(floor), newer(ctx));
         const auto safe = living::attribute(p.living, Attribute::safe_fall_distance);
         const auto amount = detail::fall_points(distance * landing.share + landing.more, safe, newer(ctx),
@@ -967,6 +974,8 @@ void tick(RuleContext& ctx, PlayerInventory& inv, PlayerAvatar& p, TickState inp
         if (s.dead) return;
         if (p.glide && !p.spin_ticks) input.pose.forced = gliding;
     }
+    if (ctx.bundle().rules->id == contracts::portal_rules && p.game_mode != 3 && !p.sleeping_at && !p.vehicle.value)
+        detail::tread::stand(ctx, below(p.position), input.pose.sneaking);
     std::optional<Vec3> previous;
     if (input.movement && input.movement->level == ctx.dimension() && input.movement->to == p.position)
         previous = input.movement->from;
