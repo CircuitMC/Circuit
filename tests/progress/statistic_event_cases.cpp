@@ -143,6 +143,33 @@ CIRCUIT_TEST("throwing a crafting table result credits one craft and drops all f
     }
 }
 
+CIRCUIT_TEST("using a horn, equipping armor and filling a creative map each credit the original item") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);
+        const auto* jar = official_jar(bundle.protocol == 772 ? "CIRCUIT_VANILLA_JAR_1_21_8" : "CIRCUIT_VANILLA_JAR_1_21_4");
+        if (!jar) continue;
+        const auto data = std::make_shared<server::ServerData>(server::load_server_data(bundle, {jar, {}}).value());
+        const auto use = [&](std::uint16_t item, bool creative, bool kept) {
+            Trial t{full_host(version, data)};
+            auto& h = *t.h;
+            h.join();
+            t.ticks(3);
+            if (creative) t.run("gamemode creative");
+            h.tick({SetPlayerSlot{player, hotbar_first, {item, 1}}});
+            h.tick();
+            h.input(h.play("use_item").varint(0).varint(1).f32(0).f32(0).take());
+            step(h, *data);
+            const auto after = h.engine->player(player).value();
+            const auto name = items::info(item)->name;
+            require(after.statistics.get(StatisticKind::used, name) == 1, name);
+            require(after.slots[hotbar_first] == (kept ? ItemStack{item, 1} : ItemStack{}), "held item after use");
+        };
+        use(items::goat_horn, false, true);
+        use(items::iron_helmet, false, false);
+        use(items::map, true, true);
+    }
+}
+
 CIRCUIT_TEST("survival map use agrees with the official statistics and the oracle") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         const auto& bundle = **BundleRegistry::select_for_replay(version, portal_rules);

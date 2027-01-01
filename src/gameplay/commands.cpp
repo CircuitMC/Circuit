@@ -357,6 +357,8 @@ Plan plan(RuleContext& ctx, const contracts::PlayerHorn& c) {
     if (!horn || horn->duration < 0 || !std::isfinite(horn->range) || horn->range < 0)
         return std::unexpected(ErrorCode::not_usable);
     return [&ctx, user = c.player, at = who->position] {
+        auto& player = ctx.player(user);
+        if (survival_like(player.avatar->game_mode)) statistics::item(ctx, player, statistics::used, items::goat_horn);
         vibration::offer(ctx, {vibration::Event::instrument_play, at, {user.hi, user.lo}});
     };
 }
@@ -2849,6 +2851,8 @@ Plan equip_player(RuleContext& ctx, const contracts::PlayerUseItem& use, const P
             auto& who = ctx.player(actor);
             const auto original = who.slots[from];
             if (const auto slot = equipment::swap_on_use(who.slots, from, survival, ctx.data(), held)) {
+                if (survival && who.slots[from].empty() && equipment::wearable(original.item))
+                    statistics::item(ctx, who, statistics::used, original.item);
                 if (who.slots[from] != original) detail::record_slot(ctx, who, from);
                 detail::record_slot(ctx, who, equipment::inventory_slot(*slot, held));
             }

@@ -136,7 +136,6 @@ one player kills another, for bob
 pick up part of ten
 sneak
 sprint
-the last map of a creative player
 use air on villager
 use armor_stand 2 on stone
 use bell
@@ -149,10 +148,8 @@ use crossbow for 40 ticks
 use flint_and_steel on stone
 use flint_and_steel[damage=63] on stone
 use glass_bottle 2 on water_cauldron[level=3]
-use goat_horn for 5 ticks
 use honeycomb 2 on copper_block
 use iron_axe on oak_log
-use iron_helmet for 5 ticks
 use iron_hoe on dirt
 use iron_shovel on grass_block
 use item_frame 2 on stone
