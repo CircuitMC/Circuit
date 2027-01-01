@@ -3,7 +3,7 @@
 
 `seats` puts a cow on one of every kind and one of every kind on a cow, at two headings. The offset between the two
 positions is the seat of the carrier plus that of the rider, so the cow's own pair separates them. All stand still
-(NoAI, NoGravity). The other cases follow towers tick by tick: `tree` lists id, position, motion and riders, from the
+(NoAI). The other cases follow towers tick by tick: `tree` lists id, position, motion and riders, from the
 saved data. Seed 1729, one copy each.
 """
 from probekit.film import Film
@@ -17,7 +17,7 @@ YOUNG = {"Age:-24000": ("cow", "pig", "chicken", "sheep", "horse", "donkey", "mu
                         "skeleton_horse", "zombie_horse", "villager", "happy_ghast", "dolphin", "squid", "glow_squid", "trader_llama", "frog"),
          "IsBaby:1b": ("zombie", "husk", "drowned", "zombie_villager", "zombified_piglin", "piglin", "zoglin")}
 KEYS = ("id", "Pos", "Motion", "OnGround", "fall_distance", "FallDistance", "Health", "HurtTime", "DeathTime", "PortalCooldown", "Tags")
-STILL = "NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b,Invulnerable:1b"
+STILL = "NoAI:1b,Silent:1b"
 
 
 def tree(entity):
@@ -57,7 +57,7 @@ def run(context):
                 x, z = -28 + 12 * (i % 10), 30 + 12 * (i // 10)
                 for role, kind, lift in (("low", below, 0), ("top", above, 4)):
                     kind, _, more = kind.partition("{")
-                    s.setup(f"?summon {kind} {x}.5 {lift} {z}.5 {{Rotation:[{angle}f,0f],{STILL},Tags:[{role}{i}]{',' + more if more else ''}}}")
+                    s.setup(f"?summon {kind} {x}.5 {lift - 60} {z}.5 {{Rotation:[{angle}f,0f],{STILL},Tags:[{role}{i}]{',' + more if more else ''}}}")
             s.step(1)
             s.setup(*(f"?ride @e[tag=top{i},limit=1] mount @e[tag=low{i},limit=1]" for i in range(len(part))))
             s.step(2)
