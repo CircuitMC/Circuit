@@ -4,6 +4,7 @@
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/merchant.hpp>
 #include "wire_ids.hpp"
+#include "../server/refusal.hpp"
 #include <circuit/protocol/content.hpp>
 #include <algorithm>
 #include <format>
@@ -566,7 +567,7 @@ Bytes Wire::player_data(std::int32_t id, const PlayerData& d, const contracts::C
                  swell_direction, powered, ignited, climbing, player_created, slime_size,
                  carried_block, aggressive, stared, warden_anger, blaze_charge, ghast_charge,
                  witch_drinking, kitten, pet_flags, cat_variant, collar, pet_owner,
-                 citizen, infected, refusal, child, curing, left_shoulder, right_shoulder] = d;
+                 citizen, infected, refusal, child, curing, left_shoulder, right_shoulder, score] = d;
     if (mob_flags && absorption) throw std::invalid_argument("conflicting entity metadata at index 15");
     const bool undead = zombie_baby || converting || skeleton_converting || bogged_sheared;
     const bool fish = from_bucket || fish_variant;
@@ -673,6 +674,12 @@ Bytes Wire::player_data(std::int32_t id, const PlayerData& d, const contracts::C
          .varint(std::to_underlying(data.job)).varint(data.level);
     }
     if (absorption) w.u8(15).varint(3).f32(*absorption); // index 15 (a player's absorption), type Float
+    if (score) {
+        if (actor || mob_flags || undead || fish || creeper || climbing || player_created || slime_size || enderman || warden_anger ||
+            merchant || patient || pet || witch_drinking || blaze_charge || ghast_charge)
+            throw std::invalid_argument("score on non-player");
+        w.u8(16).varint(1).varint(*score);
+    }
     if (skin_parts) w.u8(17).varint(0).u8(*skin_parts); // index 17 (the skin parts shown), type Byte
     if (main_hand) w.u8(18).varint(0).u8(*main_hand); // index 18 (the main hand), type Byte
     const auto shoulder = [&](std::uint8_t index, const PlayerData::Shoulder& field) {
@@ -752,16 +759,7 @@ Bytes Wire::open_screen(std::int32_t window, std::int32_t menu_type, const proto
 Bytes Wire::close_screen(std::int32_t window) const { return packet(id_->container_close, Writer().varint(window)); }
 Bytes Wire::play_disconnect(std::string_view reason) const {
     Writer w;
-    if (reason.starts_with("translate:")) {
-        // A key the client translates (see Peer::kick).
-        auto t = nbt::Tag::compound();
-        t.set("translate", nbt::Tag::string(std::string(reason.substr(10))));
-        nbt::write_network(w, t);
-    } else {
-        // The prefix keeps an operator's own words from naming a key.
-        if (reason.starts_with("text:")) reason.remove_prefix(5);
-        nbt::write_network(w, nbt::text(std::string(reason)));
-    }
+    nbt::write_network(w, refusal::component(reason));
     return packet(id_->disconnect, w);
 }
 Bytes Wire::empty_commands() const {

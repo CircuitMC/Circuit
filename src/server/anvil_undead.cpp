@@ -148,9 +148,9 @@ bool compatible(const Entity& e, const VersionBundle& bundle, DimensionId level)
 }
 } // namespace
 
-// A custom maximum can coexist with an ordinary body, wounds and gear.
-// Keep the latter even if the native twenty-point body cannot keep the
-// former. The caller checks the entire result again before using it.
+// A summoned zombie can carry effects without their modifiers and a few
+// fields without a place here. Keep its body, wounds and gear. The caller
+// checks the entire result again before using it.
 std::optional<Tag> repair_zombie(const Tag& source, int protocol, std::vector<std::string>& losses) {
     const auto* fields = source.find("attributes");
     if (!fields || fields->type() != TagType::list || fields->element() != TagType::compound ||
@@ -183,16 +183,10 @@ std::optional<Tag> repair_zombie(const Tag& source, int protocol, std::vector<st
     }
     const auto bound = attributes(body, protocol);
     auto& kept = out.set("attributes", Tag::list(TagType::end));
-    bool maximum{}, damage{};
+    bool damage{};
     for (auto entry : fields->items()) {
         const auto* key = entry.find("id");
         if (!key || key->type() != TagType::string) return {};
-        if (key->text() == "minecraft:max_health") {
-            if (maximum) return {};
-            maximum = true;
-            losses.emplace_back("attribute minecraft:max_health");
-            continue;
-        }
         if (key->text() == names[attack]) damage = true;
         if (!entry.find("modifiers"))
             for (const auto& field : bound.items())
@@ -209,13 +203,10 @@ std::optional<Tag> repair_zombie(const Tag& source, int protocol, std::vector<st
                 kept.push(field);
                 losses.emplace_back("effect modifiers applied to minecraft:attack_damage");
             }
-    const auto* hp = source.find("Health");
-    if (maximum && hp && hp->type() == TagType::float_ && std::isfinite(hp->real()) && hp->real() > 20.) {
-        out.set("Health", Tag::float_(20.f));
-        losses.push_back(std::format("field Health ({} limited to 20)", hp->real()));
-    }
     return out;
 }
+
+Tag natural_attributes(const Entity& e, int protocol) { return attributes(e, protocol); }
 
 bool cold(const Entity& e) {
     const auto& body = e.undead();

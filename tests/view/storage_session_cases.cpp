@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "presence.hpp"
 #include "avatar_fixture.hpp"
 #include "../../src/view/command_help.hpp"
 #include "../../src/view/command_feedback.hpp"
@@ -236,8 +237,8 @@ CIRCUIT_TEST("global storage and scoreboard reads share an admission boundary ac
         h.read = 0;
         session.tick();
         const Frames announcements{
-            h.wire.system_chat(protocol::nbt::colored_text("Alice left the game", "yellow")),
-            h.wire.system_chat(protocol::nbt::colored_text("Alice joined the game", "yellow"))
+            presence(h.wire, {1, 5}, "Alice", false),
+            presence(h.wire, {1, 5}, "Alice", true)
         };
         require(h.selected(session.bob, session.observer, {h.packet("system_chat")}) == announcements,
                 "Bob sees only the public departure and return, in order");

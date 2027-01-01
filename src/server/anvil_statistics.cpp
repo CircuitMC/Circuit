@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "anvil_statistics.hpp"
+#include "anvil_upgrade.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/protocol/statistics.hpp>
 #include <algorithm>
@@ -38,7 +39,9 @@ std::expected<Statistics, std::string> read_statistics(std::string_view text, co
         return std::unexpected("invalid statistics object");
     const auto* version = root->find("DataVersion");
     const auto* rows = root->find("stats");
-    if (!version || version->kind() != Json::Kind::number || version->as_number() != bundle.data_version)
+    // The upgrade of 1.21.4 changes nothing but the number (official 1.21.8).
+    if (!version || version->kind() != Json::Kind::number || (version->as_number() != bundle.data_version &&
+        !(version->as_number() == upgrade::from && upgrade::known(upgrade::from, bundle.data_version))))
         return std::unexpected("wrong statistics DataVersion");
     // Extra categories can coexist with every built-in category. bounded()
     // caps the input and the loop below checks names and counts all entries.

@@ -2,6 +2,7 @@
 #include <circuit/contracts/commands.hpp>
 #include "../view/wire_ids.hpp"
 #include "common_payload.hpp"
+#include "refusal.hpp"
 #include "text_admission.hpp"
 #include <circuit/protocol/content.hpp>
 #include <algorithm>
@@ -95,6 +96,7 @@ Wire::Wire(std::int32_t protocol, protocol::ComponentContext components) : proto
     ids->set_entity_data = cb(State::play, "set_entity_data");
     ids->remove_entities = cb(State::play, "remove_entities");
     ids->entity_position_sync = cb(State::play, "entity_position_sync");
+    ids->teleport_entity = cb(State::play, "teleport_entity");
     ids->rotate_head = cb(State::play, "rotate_head");
     ids->container_set_content = cb(State::play, "container_set_content");
     ids->take_item_entity = cb(State::play, "take_item_entity");
@@ -222,7 +224,7 @@ Bytes Wire::status_response(std::string_view json) const { return packet(id_->st
 Bytes Wire::pong_response(std::int64_t payload) const { return packet(id_->pong_response, Writer().i64(payload)); }
 Bytes Wire::login_disconnect(std::string_view reason) const {
     // The login state carries reasons as JSON text.
-    return packet(id_->login_disconnect, Writer().string(std::format("{{\"text\":\"{}\"}}", json_escape(reason))));
+    return packet(id_->login_disconnect, Writer().string(refusal::json(reason)));
 }
 Bytes Wire::login_refused(std::string_view json) const { return packet(id_->login_disconnect, Writer().string(json)); }
 Bytes Wire::encryption_request(std::span<const std::byte> public_key, std::span<const std::byte> verify_token,
@@ -291,7 +293,7 @@ Bytes Wire::transfer(State state, std::string_view host, std::uint16_t port) con
 
 Bytes Wire::config_disconnect(std::string_view reason) const {
     Writer w;
-    nbt::write_network(w, nbt::text(std::string(reason)));
+    nbt::write_network(w, refusal::component(reason));
     return packet(id_->cfg_disconnect, w);
 }
 Bytes Wire::config_keep_alive(std::int64_t id) const { return packet(id_->cfg_keep_alive, Writer().i64(id)); }

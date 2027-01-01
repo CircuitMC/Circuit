@@ -152,6 +152,8 @@ std::optional<EntityKind> kind(std::string_view id) {
     return {};
 }
 
+Tag natural_attributes(const Entity& e, int protocol) { return attributes(e, protocol); }
+
 bool cold(const Entity& e) {
     const auto& v = e.resident();
     const auto live = [](const auto& m) {

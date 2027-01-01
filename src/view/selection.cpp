@@ -89,7 +89,7 @@ std::optional<std::vector<server::EntityTarget>> Sessions::selected(const Player
         const auto found = online_.find({key.hi, key.lo});
         if (found == online_.end()) return {};
         const auto& target = players_.at(found->second);
-        const auto inventory = current_roster(target) ? command_inventory(target, *selecting_) : std::nullopt;
+        const auto inventory = current_roster(target) ? command_inventory(target, *selecting_, true) : std::nullopt;
         if (!inventory) return {};
         return player_data_source(*inventory, target.held, true, field, tables_, wire_);
     };

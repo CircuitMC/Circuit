@@ -107,7 +107,7 @@ class Declaration:
             if match[1]:
                 for term in match[1].split(","):
                     key, _, value = term.partition("=")
-                    if not value or key not in ("name", "type", "distance", "gamemode", "limit", "nbt"):
+                    if not value or key not in ("name", "type", "distance", "gamemode", "limit", "nbt", "tag", "dx", "dy", "dz"):
                         return 0
                     if key == "nbt":
                         snbt.read(value.removeprefix("!"))
@@ -210,7 +210,7 @@ class Dry(server.Server):
                     self.tree.check(line, 2)
 
     def names(self, kind):
-        return {1: "sheep", 2: "cow"}
+        return dict(enumerate(("sheep", "cow", "zombie", "spider", "drowned", "guardian"), 1))
 
     def step(self, ticks=1):
         self.tree.check(f"tick step {ticks}")
@@ -235,9 +235,10 @@ class Dry(server.Server):
         if command.startswith("say "):
             for player in self.clients:
                 player.pending.append(["rx", "system_chat", {"content": command[4:]}])
-        if command.startswith(("summon sheep", "summon cow")):
+        kinds = {name: number for number, name in self.names("entity_type").items()}
+        if command.startswith("summon ") and command.split()[1] in kinds:
             for player in self.clients:
-                player.pending.append(["rx", "spawn_entity", {"entityId": 10, "type": 1 if "sheep" in command else 2}])
+                player.pending.append(["rx", "spawn_entity", {"entityId": 10, "type": kinds[command.split()[1]]}])
         if command.startswith("scoreboard players get"):
             return [f"alice has {self.now} [{command.split()[-1]}]"]
         if command == "data get storage draw:log turns":
@@ -252,10 +253,12 @@ class Dry(server.Server):
             index = int(command.split("[")[1][:-1])
             return [f"Storage landing:log has the following contents: {{turn:{index},Health:10f,foodLevel:0,"
                     "foodExhaustionLevel:0f,foodSaturationLevel:0f,foodTickTimer:0}"]
+        if command.startswith("data get storage meal:log"):
+            return ["Storage meal:log has the following contents: {Health:20f,foodLevel:20,foodTickTimer:0}"]
         if command.startswith("execute ") and "run data get entity" in command:
             if "type=trident" in command:
                 return ["Trident has the following entity data: {Motion:[0d,0d,-1d],inGround:1b}"]
-            return ["Arrow has the following entity data: {Motion:[0d,0d,3d]}"]
+            return ["Arrow has the following entity data: {Motion:[0d,0d,3d],Health:1f,Pos:[0d,-60d,0d]}"]
         if command.startswith("data get entity "):
             key = command.split()[-1]
             if key in ("equipment", "active_effects", "TicksFrozen", "SpawnX", "SpawnY", "SpawnZ", "respawn", "SleepingX", "sleeping_pos"):

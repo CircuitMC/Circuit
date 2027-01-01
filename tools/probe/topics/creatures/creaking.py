@@ -76,7 +76,7 @@ def run(context):
             server.setup("time set 13500")
         result["dusk"] = watch.take(140)
         ids = [v["entityId"] for part in result.get("sunset", []) + [result["dusk"]]
-               for _, k, v in part["views"]["alice"]["events"] if k == "spawn_entity" and v["type"] == "creaking"]
+               for _, k, v, *_ in part["views"]["alice"]["events"] if k == "spawn_entity" and v["type"] == "creaking"]
         heart = result["dusk"]["frames"][-1].get("heart")
         if not heart:
             raise ProbeError("no heart at dusk")

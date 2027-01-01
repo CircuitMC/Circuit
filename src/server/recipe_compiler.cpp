@@ -2,6 +2,7 @@
 #include "recipe_compiler.hpp"
 #include "reward_program.hpp"
 #include <circuit/auth/json.hpp>
+#include <circuit/gameplay/effects.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/components.hpp>
 #include <circuit/protocol/content.hpp>
@@ -355,6 +356,22 @@ std::unordered_map<std::uint16_t, std::string> trim_patterns(const data::DataPac
     return out;
 }
 } // namespace
+
+std::optional<std::vector<std::byte>> stew_effects(const Json& list) {
+    if (list.kind() != Json::Kind::array) return {};
+    protocol::Writer w;
+    w.varint(static_cast<std::int32_t>(list.items().size()));
+    for (const auto& e : list.items()) {
+        const auto* name = e.kind() == Json::Kind::object ? e.string("id") : nullptr;
+        const auto effect = name ? gameplay::effects::id(with_namespace(*name)) : std::nullopt;
+        if (!effect) return {};
+        const auto* duration = e.find("duration");
+        w.varint(*effect)
+            .varint(duration && duration->kind() == Json::Kind::number ? static_cast<std::int32_t>(duration->as_number()) : 160);
+    }
+    const auto bytes = w.take();
+    return std::vector<std::byte>(bytes.begin(), bytes.end());
+}
 
 RecipeCompilation compile_recipes(const data::DataPacks& packs, const contracts::VersionBundle& bundle,
                                   const std::vector<RegistryEntries>& registries) {

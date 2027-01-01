@@ -124,6 +124,8 @@ class Tree:
             return int(bool(re.fullmatch(r"[\w-]{1,16}|[a-f0-9-]{36}", word)))
         elif parser in (12, 13):
             return int(self.block(word))
+        elif parser == 15 and word == "*":  # only a predicate matches every item
+            return 1
         elif parser in (14, 15):
             return int(word.partition("[")[0].removeprefix("minecraft:") in self.items)
         elif parser == 30 and word == "@s":
@@ -141,9 +143,11 @@ class Tree:
         elif parser in (33, 34):
             if word == "saddle":
                 return int(self.saddle)
+            if parser == 34 and word == "container.*":  # only a range names them all
+                return 1
             return int(bool(re.fullmatch(r"weapon\.mainhand|armor\.chest|(?:container|hotbar)\.\d+", word)))
         elif parser == 38:
-            return int(word.isdigit())
+            return int(bool(re.fullmatch(r"-?\d+(?:\.\.(?:-?\d+)?)?|\.\.-?\d+", word)))
         elif parser == 41:
             return int(word in ("creative", "survival", "spectator", "adventure"))
         elif parser == 42:
@@ -152,6 +156,8 @@ class Tree:
             return int(word.startswith("{") and isinstance(snbt.read(word), dict))
         elif parser == 45 and node.name == "entity":
             return int(word.removeprefix("minecraft:") in self.entities)
+        elif parser in (43, 44):
+            return int(bool(re.fullmatch(r"#?[a-z0-9_./:-]+", word)))
         elif parser in (35, 36, 40, 45, 46):
             return int(bool(re.fullmatch(r"[a-z0-9_./:-]+", word)))
         return 0
@@ -434,7 +440,7 @@ class Scenes(unittest.TestCase):
                         self.assertNotIn(name, cases)
                         cases[name] = json.dumps(value, allow_nan=False)
 
-                    reports = SimpleNamespace(names=lambda key: {1: "pig"})
+                    reports = SimpleNamespace(names=lambda key: {1: "pig"}, resources=lambda key: ["blocks/stone", "chests/igloo_chest"])
                     context = probes.Context(probe, version, s, SimpleNamespace(row=row), reports)
                     module = probe.module()
                     if hasattr(module, "prepare"):

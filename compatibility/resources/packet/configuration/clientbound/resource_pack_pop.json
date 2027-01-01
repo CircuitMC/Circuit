@@ -1,0 +1,5 @@
+{
+  "impl": "implemented",
+  "evidence": "documented",
+  "note": "Never sent, as on official servers. tools/probe/topics/join/early.py and seen/sessions.py have every packet before the game and it is not among them. The pack of server.properties is never taken back."
+}

@@ -26,6 +26,16 @@ Tag Sessions::display_name(const Player& p, bool modern) const {
     return player_label(scores_ ? &scores_->board() : nullptr, p.profile.uuid, p.profile.name, modern);
 }
 
+protocol::Bytes Sessions::presence(const Player& p, std::string_view key) const {
+    auto with = Tag::list(protocol::nbt::TagType::compound);
+    with.push(display_name(p, bundle_.protocol == 772));
+    auto line = Tag::compound();
+    line.set("with", std::move(with));
+    line.set("color", Tag::string("yellow"));
+    line.set("translate", Tag::string(std::string(key)));
+    return wire_.system_chat(line);
+}
+
 namespace {
 Sound pain(Harm harm) {
     switch (harm) {
@@ -600,7 +610,10 @@ void Sessions::avatar_damage(Player& p, Vec3 position, std::uint64_t flags, Bloc
         const auto sound = [&](Sound kind) {
             auto audience = nearby(position, 16, p.dimension);
             std::erase(audience, p.id);
-            if (!audience.empty()) out.send(audience, out.share(wire_.player_sound(kind, position, 1, 1, static_cast<std::int64_t>(sound_seed_++))));
+            if (audience.empty()) return;
+            const bool voice = kind != Sound::big_fall && kind != Sound::small_fall;
+            out.send(audience, out.share(wire_.player_sound(kind, position, 1, voice ? server::voice_pitch(animal_sound_state_) : 1,
+                                                            static_cast<std::int64_t>(sound_seed_++))));
         };
         if (harm == Harm::fall) sound(flags & hurt_event::big_fall ? Sound::big_fall : Sound::small_fall);
         if (flags & hurt_event::sound_only) return;

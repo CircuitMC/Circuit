@@ -36,6 +36,7 @@ public:
                                                   options.flat_layers, options.void_start_platform, options.flat_tree, options.overworld_spawn, options.overworld_spawn_angle, options.terrain,
                                                   options.native_plains_habitat, options.flat_biome, options.store_number,
                                                   options.structure_programs)),
+          sequence_seed_(options.sequence_seed.value_or(static_cast<std::int64_t>(seed))),
           after_(oracle_->dump()), before_(after_) {
         oracle_->interpreter(options.block_interpreter);
         oracle_->generator(options.generator);
@@ -104,6 +105,13 @@ public:
             for (const auto& [name, state] : l->sequences) names.push_back(name);
         return names;
     }
+    std::optional<gameplay::RandomSequence> random_sequence(const std::string& id,
+                                                            const gameplay::SequenceIdHash& hash) const override {
+        require_complete();
+        if (const auto* l = find_level(after_, contracts::DimensionId::overworld))
+            for (const auto& [name, state] : l->sequences) if (name == id) return state;
+        return gameplay::RandomSequence::create(sequence_seed_, hash, after_.sequence_settings);
+    }
     std::vector<std::string> scheduled_functions() const override {
         require_complete();
         std::vector<std::string> names;
@@ -143,7 +151,7 @@ public:
     runtime::Globals globals() const override {
         require_complete();
         return {after_.weather, after_.day_time, gameplay::game_rule_value(bundle_, after_.game_rules, "doDaylightCycle") != 0,
-                after_.default_game_mode, after_.world_spawn, after_.border};
+                after_.default_game_mode, after_.world_spawn, after_.border, after_.difficulty_locked};
     }
     const gameplay::MapData* map(std::int32_t id) const override {
         require_complete();
@@ -439,6 +447,7 @@ private:
 
     const contracts::VersionBundle& bundle_;
     std::unique_ptr<Oracle> oracle_;
+    const std::int64_t sequence_seed_;
     gameplay::WorldDump after_, before_;
     mutable std::map<DimensionId, gameplay::StructureOrigins> directories_;
     runtime::ChangeFeed feed_, previous_;

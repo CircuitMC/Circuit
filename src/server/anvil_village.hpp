@@ -5,6 +5,8 @@
 namespace circuit::server::anvil::village {
 using Stacks = projectiles::Stacks;
 [[nodiscard]] std::optional<gameplay::EntityKind> kind(std::string_view);
+// The attributes that the kind saves by itself with these effects.
+[[nodiscard]] protocol::nbt::Tag natural_attributes(const gameplay::Entity&, int protocol);
 [[nodiscard]] bool cold(const gameplay::Entity&);
 [[nodiscard]] std::optional<gameplay::Entity> read(
     const protocol::nbt::Tag&, gameplay::EntityKind, entity::Uuid, contracts::EntityId,

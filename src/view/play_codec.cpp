@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "../server/exhibit_data.hpp"
+#include "../server/particle_options.hpp"
 #include <circuit/protocol/nbt_text.hpp>
 #include <circuit/contracts/decorated_pot.hpp>
 #include <circuit/contracts/tripwire.hpp>
@@ -127,6 +128,9 @@ Bytes Wire::particles(Particle particle, Vec3 at, Vec3 offset, float speed, std:
                             particle == Particle::note ? (v772 ? 55 : 54) :
                             particle == Particle::damage_indicator ? 6 :
                             particle == Particle::splash ? (v772 ? 67 : 66) : (v772 ? 64 : 63);
+    // The two of a strike have a place in single precision (seen/sessions).
+    if (particle == Particle::damage_indicator || particle == Particle::sweep_attack)
+        at = {static_cast<float>(at.x), static_cast<float>(at.y), static_cast<float>(at.z)};
     Writer w;
     w.boolean(false).boolean(false).f64(at.x).f64(at.y).f64(at.z).f32(static_cast<float>(offset.x)).f32(static_cast<float>(offset.y))
         .f32(static_cast<float>(offset.z)).f32(speed).i32(count).varint(id);
@@ -456,15 +460,15 @@ Bytes Wire::stop_sound(std::optional<std::uint8_t> source, std::string_view name
 }
 
 Bytes Wire::simple_particle(std::string_view name, Vec3 at, Vec3 delta, float speed,
-                            std::int32_t count, bool force) const {
-    const auto id = effect_data::particle(protocol_, name);
+                            std::int32_t count, bool force, std::span<const std::byte> options) const {
+    const auto id = options.empty() ? effect_data::particle(protocol_, name) : particle_options::type(protocol_, name);
     if (!id || !std::isfinite(speed) || speed < 0 || count < 0 ||
         !std::isfinite(at.x) || !std::isfinite(at.y) || !std::isfinite(at.z) ||
         !effect_data::delta_valid(delta)) throw std::invalid_argument("invalid simple particle parameters");
     Writer w;
     w.boolean(force).boolean(false).f64(at.x).f64(at.y).f64(at.z)
         .f32(static_cast<float>(delta.x)).f32(static_cast<float>(delta.y)).f32(static_cast<float>(delta.z))
-        .f32(speed).i32(count).varint(*id);
+        .f32(speed).i32(count).varint(*id).raw(options);
     return packet(id_->level_particles, w);
 }
 
@@ -1875,6 +1879,11 @@ Bytes Wire::passengers(std::int32_t vehicle, std::span<const std::int32_t> rider
     w.varint(id_->set_passengers).varint(vehicle).varint(static_cast<std::int32_t>(riders.size()));
     for (const auto id : riders) w.varint(id);
     return w.bytes();
+}
+Bytes Wire::teleport_entity(std::int32_t entity, Vec3 pos, Vec3 motion, float yaw, float pitch,
+                            std::uint32_t relative, bool grounded) const {
+    return packet(id_->teleport_entity, Writer().varint(entity).f64(pos.x).f64(pos.y).f64(pos.z)
+        .f64(motion.x).f64(motion.y).f64(motion.z).f32(yaw).f32(pitch).i32(static_cast<std::int32_t>(relative)).boolean(grounded));
 }
 Bytes Wire::move_vehicle(Vec3 pos, float yaw, float pitch) const {
     return packet(id_->move_vehicle, Writer().f64(pos.x).f64(pos.y).f64(pos.z).f32(yaw).f32(pitch));

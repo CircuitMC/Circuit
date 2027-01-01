@@ -1,0 +1,13 @@
+{
+  "defaults": {
+    "impl": "partial",
+    "evidence": "none",
+    "note": "Each type has a generator. Recorded pieces and blocks cover some of them."
+  },
+  "classification": [
+    [
+      "V09",
+      ".*"
+    ]
+  ]
+}

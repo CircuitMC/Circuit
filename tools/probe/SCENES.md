@@ -33,6 +33,9 @@ record_scene() {
 | `record_scene structloot/vaults` | State-only and chamber vaults, both keys, two identities, mode, death and interrupted ejection | 8 |
 | `record_scene structloot/boxes` | TNT-dropped box through placement, opening, mining and piston break | 4 |
 | `record_scene structloot/merge` | Repeated name, sign and contents merges, command scores and state bits | 2 |
+| `record_scene structloot/tables` | Contents and slots of every container table for seven fixed seeds | 5 |
+| `record_scene structloot/asked` | Commands that ask for the items or the data of a sealed container, and what is left of its table | 2 |
+| `record_scene structloot/levels` | One random sequence used by values and seedless chests in three dimensions, resets and restart | 2 |
 | `record_scene chunks/waking` | First entity, hopper and repeater turns on generation, promotion, reload and spawn changes | 5 |
 | `record_scene chunks/view` | Two walkers and spectator tickets with view 2 and simulation 4 | 5 |
 | `record_scene chunks/simulation` | Same routes with view 4 and simulation 2 | 5 |

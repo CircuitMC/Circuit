@@ -35,7 +35,7 @@ void advance_magic(RuleContext& ctx, Entity& e) {
         const auto time = level.duration == effects::infinite
             ? static_cast<std::int32_t>(e.tick_count % 0x7fffffff) : level.duration;
         if (m.health && effects::acts(it->id, time, level.amplifier)) {
-            if (it->id == 9) m.health = std::min(8.f, m.health + 1.f);
+            if (it->id == 9) m.health = std::min(e.maximum_health(), m.health + 1.f);
             else if (it->id == 19 || (it->id == 18 && m.health > 1)) {
                 const auto before = m.health;
                 const bool guarded = m.hurt_time != 0;

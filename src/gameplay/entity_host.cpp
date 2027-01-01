@@ -195,6 +195,7 @@ std::optional<std::string_view> opened_fault(const Entity& e, const HostScope& a
     if (!e.supports_leash(at.bundle, shape)) return "unsupported leash";
     if (!e.supports_locator(at.bundle)) return "unsupported locator";
     if (!e.labels.values().empty() && !extended) return "command tags require v15";
+    if (!e.aboard.read().seats.empty() && !extended) return "riders require v15";
     if (!e.supports_animal_variant(at.bundle) || !e.supports_animal_attacker(at.bundle) ||
         !e.supports_animal_effect_profile(at.bundle) || !e.supports_animal_traits(at.bundle) ||
         !e.supports_animal_name(at.bundle) ||

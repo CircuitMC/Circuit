@@ -57,6 +57,7 @@ BlockState reflect(BlockState state,bool x) {
 }
 
 struct Palette {
+    static constexpr std::string_view part = "woodland mansion";
     std::map<std::uint32_t,std::array<Slot,3>> states;
     Slot foundation,air;
     std::array<Slot,4> rewards;

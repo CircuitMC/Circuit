@@ -11,11 +11,14 @@
 #include "../../support/scenario.hpp"
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/codec.hpp>
+#include <chrono>
 #include <cstdlib>
 #include <bit>
 #include <format>
 #include <limits>
 #include <fstream>
+#include <future>
+#include <iostream>
 #include <iterator>
 #include <map>
 #include <optional>
@@ -563,6 +566,18 @@ CIRCUIT_TEST("server rejects zero intervals before creating the world or appendi
     }
 }
 
+// A case that runs ticks without a pause can reach the next early write or the
+// next save before the helper threads had a processor for the last one. The
+// server then skips it and says so. A case about that write waits here first.
+void settled(World& world) {
+    auto done = std::async(std::launch::async, [&] { world.finish_check(); });
+    if (done.wait_for(std::chrono::minutes(5)) != std::future_status::ready) {
+        std::cerr << "FAIL: the world writer did not finish in five minutes\n";
+        std::_Exit(1); // its thread cannot be stopped from here
+    }
+    done.get();
+}
+
 CIRCUIT_TEST("early column files leave the current checkpoint and synced log authoritative") {
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {
         Temp tmp;
@@ -576,6 +591,7 @@ CIRCUIT_TEST("early column files leave the current checkpoint and synced log aut
         std::vector<std::byte> initial;
         {
             World w(c, data, World::Open::play);
+            settled(w);
             initial = fs.read_file(manifest).value();
             for (int t = 1; t <= 10; ++t) {
                 w.advance();
@@ -2853,6 +2869,7 @@ CIRCUIT_TEST("flat autosaves omit reproducible terrain but retain a removed bloc
         WorldDump expected;
         {
             World w(c, data, World::Open::play);
+            settled(w);
             w.commands().admit(ticket(1030, {31, -1}, 0)).value();
             for (int tick = 1; tick <= 40; ++tick) {
                 // Each change after the early snapshot must reach the final save.
@@ -2860,14 +2877,15 @@ CIRCUIT_TEST("flat autosaves omit reproducible terrain but retain a removed bloc
                 w.advance();
                 w.save_if_due(1100, true);
                 if (tick == 20) {
+                    settled(w);
                     require(w.engine().block(level, removed) == blocks::stone() &&
                             w.engine().block(level, across) == blocks::stone(), "floor spans the region boundary");
                     require(terrain_files(c) == 0, "early writer and publication both skipped pristine files");
                 }
             }
-            w.finish_check();
+            settled(w);
             require(terrain_files(c) == 1 && w.engine().block(level, removed) == blocks::air(),
-                    "only the edited column needs its own file");
+                    "only the edited column needs its own file, found " + std::to_string(terrain_files(c)));
             w.commands().admit(ticket(1110, {-32, 1}, 0)).value();
             w.advance();
             expected = w.engine().dump();
@@ -4675,6 +4693,21 @@ CIRCUIT_TEST("server creates its world again if power failed before the first ma
         std::filesystem::remove(wal);
         std::ofstream(c.world / "session.lock", std::ios::binary) << "\xE2\x98\x83";
         require(startup_error(c, data).contains("manifest"), "another game's lock file");
+    }
+}
+
+CIRCUIT_TEST("access lists may lie in a world directory before its first start") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Temp directory;
+        const auto c = recovery_config(version, 14, directory.path / "world");
+        const auto data = server::load_server_data(c.bundle(), {}).value();
+        std::filesystem::create_directories(c.world);
+        std::ofstream(c.world / "ops.json") << "[]";
+        std::ofstream(c.world / "notes.txt") << "mine";
+        require(startup_error(c, data).contains("manifest"), "an unknown file belongs to something else");
+        std::filesystem::remove(c.world / "notes.txt");
+        require(startup_error(c, data).empty() && std::filesystem::exists(c.world / "manifest"), "a new world beside the list");
+        require(std::filesystem::file_size(c.world / "ops.json") == 2, "the list stays");
     }
 }
 } // namespace

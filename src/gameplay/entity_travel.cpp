@@ -6,6 +6,7 @@
 #include "item_travel.hpp"
 #include "mount.hpp"
 #include "portal_item.hpp"
+#include "rider_stack.hpp"
 #include <circuit/gameplay/end_gateway.hpp>
 #include <circuit/gameplay/entity_clock.hpp>
 #include <algorithm>
@@ -139,10 +140,17 @@ std::vector<EntityId> riders(const Entity& e) {
         for (const auto& seat : e.vehicle_ride().read().seats)
             if (seat.creature.value) out.push_back(seat.creature);
     } else if (const auto rider = e.jockey(); rider.value) out.push_back(rider);
+    for (const auto& seat : e.aboard.read().seats)
+        if (seat.creature.value) out.push_back(seat.creature);
     return out;
 }
 
 void rename_rider(Entity& e, EntityId from, EntityId to) {
+    if (stacks::aboard(e, from)) {
+        for (auto& seat : e.aboard.edit().seats)
+            if (seat.creature == from) seat.creature = to;
+        return;
+    }
     if (!e.is_vehicle()) {
         e.mob().edit_equipped().jockey = to;
         return;
@@ -164,6 +172,7 @@ std::vector<contracts::PlayerKey> seated_players(const Entity& e) {
         for (const auto& seat : e.vehicle_ride().read().seats) take(seat.player);
     else if (mounts::rideable(e.kind))
         for (const auto key : mounts::passengers(e)) take(key);
+    for (const auto& seat : e.aboard.read().seats) take(seat.player);
     return out;
 }
 

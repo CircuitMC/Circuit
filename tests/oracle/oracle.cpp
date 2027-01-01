@@ -29,6 +29,7 @@
 #include "../../src/gameplay/pearl_resume.hpp"
 #include "../../src/gameplay/item_travel.hpp"
 #include "../../src/gameplay/entity_travel.hpp"
+#include "../../src/gameplay/rider_stack.hpp"
 #include "../../src/gameplay/player_travel.hpp"
 #include "../../src/gameplay/player_spawn.hpp"
 #ifdef CIRCUIT_BENCH_RESOURCES
@@ -395,7 +396,7 @@ public:
     EntityId vehicle_of(EntityId passenger) override {
         if (passenger.value)
             for (const auto& [id, e] : lv().entities) {
-                if (e.jockey() == passenger) return id;
+                if (e.jockey() == passenger || gameplay::detail::stacks::aboard(e, passenger)) return id;
                 if (e.is_vehicle())
                     for (const auto& seat : e.vehicle_ride().read().seats)
                         if (seat.creature == passenger) return id;
@@ -640,7 +641,7 @@ public:
 
     std::optional<gameplay::RandomSequence>
     preview_random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) const override {
-        const auto& streams = o_.at(dimension()).sequences;
+        const auto& streams = o_.at(DimensionId::overworld).sequences; // shared by all dimensions
         if (const auto it = streams.find(id); it != streams.end()) return it->second;
         return gameplay::RandomSequence::create(o_.sequence_seed_, hash, o_.sequence_settings_);
     }
@@ -667,12 +668,16 @@ public:
     gameplay::FunctionSchedule* function_schedule() noexcept override {
         return bundle().rules->id == contracts::portal_rules ? &o_.schedule_ : nullptr;
     }
+    bool* difficulty_lock() noexcept override {
+        return bundle().rules->id == contracts::portal_rules ? &o_.difficulty_locked_ : nullptr;
+    }
     std::vector<contracts::RunCommand>* running_commands() noexcept override { return o_.interpreter_ ? &o_.running_ : nullptr; }
     std::vector<EffectCommand>* effect_commands() noexcept override { return o_.interpreter_ ? &o_.enchanting_ : nullptr; }
     gameplay::RandomSequence& random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) override {
-        auto it = lv().sequences.find(id);
-        if (it == lv().sequences.end())
-            it = lv().sequences.emplace(id, gameplay::RandomSequence::create(o_.sequence_seed_, hash, o_.sequence_settings_)).first;
+        auto& streams = o_.at(DimensionId::overworld).sequences;
+        auto it = streams.find(id);
+        if (it == streams.end())
+            it = streams.emplace(id, gameplay::RandomSequence::create(o_.sequence_seed_, hash, o_.sequence_settings_)).first;
         return it->second;
     }
 
@@ -837,6 +842,8 @@ void Oracle::restore(const WorldDump& state) {
     day_time_ = state.day_time;
     if (state.difficulty > contracts::max_difficulty) bad("difficulty");
     difficulty_ = state.difficulty;
+    if (state.difficulty_locked && !extended_players) bad("difficulty lock");
+    difficulty_locked_ = state.difficulty_locked;
     if (state.command_blocks && !extended_players) bad("command block setting");
     command_blocks_ = state.command_blocks;
     if (state.forced_modes && !state.command_blocks) bad("forced command modes");
@@ -1314,6 +1321,8 @@ void Oracle::execute(const std::vector<contracts::Command>& commands) {
             }
         } else if (contracts::holds_alternative<contracts::LevelsStarted>(c.body)) {
             started_ = time_ - 1;
+            if (!interpreter_.on_load.empty())
+                (void)schedule_.add({static_cast<std::int64_t>(time_) - 1, true, "minecraft:load"}, true);
             restart_weather(weather_);
             for (auto& level : levels_)
                 for (auto& entry : level.entities) {
@@ -1445,6 +1454,14 @@ void Oracle::advance(const std::vector<contracts::Command>& commands) {
         ctx_->command_program().run_command(command);
     }
     // Functions that find no work left in this tick wait for the next one.
+    if (!function_budget_.empty()) {
+        for (const auto& entry : runtime::detail::BlockProgramState::early_functions(schedule_, interpreter_, static_cast<std::int64_t>(time_))) {
+            if (function_budget_.empty()) break;
+            ctx_->use_level(DimensionId::overworld);
+            ctx_->begin_root(Phase::block_ticks, functions++);
+            ctx_->command_program().run_function(shared_spawn(), entry, true);
+        }
+    }
     while (!function_budget_.empty()) {
         const auto entry = schedule_.take_due(static_cast<std::int64_t>(time_));
         if (!entry) break;
@@ -1906,14 +1923,8 @@ void Oracle::apply_levels(DimensionId level, bool regular) {
         e.place = {};
         if (vehicle.value) {
             auto& hull = lv.entities.at(vehicle);
-            if (hull.jockey() == old) {
-                hull.mob().edit_equipped().jockey = e.id;
-                if (vehicle.value >= first) appearances_.at({level, vehicle}).mob().edit_equipped().jockey = e.id;
-            } else {
-                for (auto& seat : hull.vehicle_ride().edit().seats)
-                    if (seat.creature == old) seat.creature = e.id;
-                if (vehicle.value >= first) appearances_.at({level, vehicle}).vehicle_ride() = hull.vehicle_ride();
-            }
+            gameplay::detail::travel::rename_rider(hull, old, e.id);
+            if (vehicle.value >= first) gameplay::detail::travel::rename_rider(appearances_.at({level, vehicle}), old, e.id);
         }
         gameplay::restart_entity_clock(e, bundle_);
         if (e.undead_family()) e.undead().activity.idle_ticks = 0;
@@ -2173,8 +2184,8 @@ Oracle::Party Oracle::take_party(DimensionId from, EntityId id, gameplay::RuleCo
     if (lead.kind != EntityKind::item)
         for (std::size_t i = 0; i < members.size(); ++i)
             for (const auto rider : travel::riders(source.entities.at(members[i]))) members.push_back(rider);
-    if (lead.kind != EntityKind::item)
-        for (const auto key : travel::seated_players(lead)) {
+    for (const auto member : members)
+        for (const auto key : travel::seated_players(source.entities.at(member))) {
             travel::rise(*ctx_, key);
             source.presences.erase(key);
         }
@@ -2251,10 +2262,16 @@ void Oracle::change_level(DimensionId from, EntityId id, bool& spawn_held) {
 
 void Oracle::settle_party(DimensionId level, Party& party, float turned, std::vector<Presence>* waiting) {
     auto& lv = at(level);
-    const auto lead = party.front().id;
+    std::map<EntityId, EntityId> carriers;
+    std::vector<EntityId> members;
+    for (const auto& member : party) {
+        members.push_back(member.id);
+        for (const auto rider : gameplay::detail::travel::riders(member)) carriers.emplace(rider, member.id);
+    }
     for (auto& member : party) {
         const auto id = member.id;
-        if (id != lead) gameplay::detail::travel::ride_along(lv.entities.at(lead), member, turned);
+        if (const auto carrier = carriers.find(id); carrier != carriers.end())
+            gameplay::detail::travel::ride_along(lv.entities.at(carrier->second), member, turned);
         if (member.kind != EntityKind::item) {
             gameplay::detail::travel::enter_level(member, level);
             gameplay::detail::order_mob(lv.presences, lv.section_occupants(), member, member.position, true);
@@ -2264,13 +2281,14 @@ void Oracle::settle_party(DimensionId level, Party& party, float turned, std::ve
         appearances_.emplace(std::pair{level, id}, it->second);
         gameplay::detail::record_arrival(*ctx_, it->second);
     }
-    const auto& hull = lv.entities.at(lead);
-    if (hull.kind == EntityKind::item) return;
-    for (const auto key : gameplay::detail::travel::seated_players(hull)) {
-        const auto p = gameplay::detail::travel::settle(*ctx_, hull, key, turned);
-        if (waiting) waiting->push_back(p);
-        else if (!gameplay::detail::add_presence(lv.presences, lv.section_occupants(), p))
-            throw std::logic_error("oracle: duplicate seated player");
+    for (const auto member : members) {
+        const auto& hull = lv.entities.at(member);
+        for (const auto key : gameplay::detail::travel::seated_players(hull)) {
+            const auto p = gameplay::detail::travel::settle(*ctx_, hull, key, turned);
+            if (waiting) waiting->push_back(p);
+            else if (!gameplay::detail::add_presence(lv.presences, lv.section_occupants(), p))
+                throw std::logic_error("oracle: duplicate seated player");
+        }
     }
 }
 
@@ -2343,6 +2361,7 @@ WorldDump Oracle::dump() const {
     d.day_time = day_time_;
     if (sky_darken_ != usual_darkness()) d.darkness = sky_darken_;
     d.difficulty = difficulty_;
+    d.difficulty_locked = difficulty_locked_;
     d.command_blocks = command_blocks_;
     d.forced_modes = forced_modes_;
     d.host_rules = host_rules_;

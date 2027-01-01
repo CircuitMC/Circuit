@@ -20,6 +20,7 @@ namespace draw = gameplay::decoration;
 using enum Passage;
 
 struct Stone {
+    static constexpr std::string_view part = "stronghold";
     Slot brick, moss, cracked, infested, air, wood, book, web, bars, slab, cobble,
          flame, lava, water, cage, portal;
     std::array<Slot,4> stair{}, stair_brick{}, box{}, ladder{}, button{}, light{}, empty{}, set{};

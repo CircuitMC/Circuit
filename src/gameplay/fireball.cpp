@@ -117,8 +117,10 @@ void incendiary_contact(RuleContext& ctx, const Entity& source, const std::optio
         } else if (body->animal.value) {
             if (const auto* target = ctx.peek_entity(body->animal); target && (target->kind == EntityKind::minecart || target->kind == EntityKind::boat))
                 cart::damage(ctx, body->animal, large ? 6.f : 5.f, cart::Impact::fire, &source);
-            else if (!guided::intercept(ctx, body->animal) && !hit_decoration(ctx, body->animal, actor.player).has_value() &&
-                enderman::projectile(ctx, body->animal) == enderman::Dodge::ordinary)
+            // Fire does not set off a crystal, though the blast of a fireball may.
+            else if (!(target && target->kind == EntityKind::end_crystal) && !guided::intercept(ctx, body->animal) &&
+                     !hit_decoration(ctx, body->animal, actor.player).has_value() &&
+                     enderman::projectile(ctx, body->animal) == enderman::Dodge::ordinary)
                 (void)direct_fireball_hit(ctx, source, body->animal, at, actor.player);
         } else direct_fireball_hit(ctx, source, body->player, at, actor);
     } else if (wall && !wall->border) {

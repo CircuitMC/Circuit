@@ -8,6 +8,7 @@
 #include <circuit/evidence/content.hpp>
 #include <circuit/evidence/trace_format.hpp>
 #include <circuit/gameplay/block.hpp>
+#include <circuit/gameplay/world_types.hpp>
 #include <circuit/protocol/content.hpp>
 #include <algorithm>
 #include <charconv>
@@ -391,11 +392,27 @@ private:
             else if (block->id == "minecraft:decorated_pot" || block->id == "minecraft:jukebox" ||
                      state->is(gameplay::BlockType::beacon) || state->is(gameplay::BlockType::lectern))
                 line.contents->set("id", Tag::string(block->id));
-            else if (state->is(gameplay::BlockType::chest) || state->is(gameplay::BlockType::furnace) ||
-                     state->is(gameplay::BlockType::chiseled_bookshelf) || block->id == "minecraft:barrel" ||
-                     block->id == "minecraft:crafter" || block->id == "minecraft:dispenser" || block->id == "minecraft:dropper" ||
-                     block->id == "minecraft:hopper" || block->id == "minecraft:brewing_stand") {
-                line.contents->set("id", Tag::string(block->id));
+            else if (gameplay::hive_block(*state)) {
+                line.contents->set("id", Tag::string("minecraft:beehive"));
+                // A command can leave out what every occupant is.
+                const auto* bees = line.contents->find("bees");
+                if (bees && bees->type() == TagType::list && bees->element() == TagType::compound) {
+                    auto named = Tag::list(TagType::compound);
+                    for (auto entry : bees->items()) {
+                        const auto* data = entry.find("entity_data");
+                        if (!data || data->type() == TagType::compound) {
+                            auto bee = data ? *data : Tag::compound();
+                            const auto* name = bee.find("id");
+                            if (!name || (name->type() == TagType::string && name->text() == "bee")) bee.set("id", Tag::string("minecraft:bee"));
+                            entry.set("entity_data", std::move(bee));
+                        }
+                        named.push(std::move(entry));
+                    }
+                    line.contents->set("bees", std::move(named));
+                }
+            } else if (gameplay::is_container(state->type())) {
+                // Every color of shulker box has one kind of block entity.
+                line.contents->set("id", Tag::string(state->is(gameplay::BlockType::shulker_box) ? "minecraft:shulker_box" : block->id));
                 // The old release reads an omitted last slot as zero when
                 // loading a shelf. A shelf placed without data starts at -1.
                 if (bundle.protocol == 769 && state->is(gameplay::BlockType::chiseled_bookshelf) &&

@@ -59,6 +59,9 @@ def saved(s):
 def run(context):
     s = context.server
     s.setup("tick rate 100", "fill -3 239 -3 3 239 5 stone", "?fill -3 240 -3 3 245 5 air")
+    # A first search can take longer than a connection lasts. Search before anyone joins.
+    for tag in ("on_treasure_maps", "on_ocean_explorer_maps", "on_woodland_explorer_maps"):
+        s.ask(f"execute positioned 0 240 2 run locate structure #minecraft:{tag}")
     c = s.join("alice")
     s.setup("tp alice 0.5 240 0.5 0 30")
     s.step(6)

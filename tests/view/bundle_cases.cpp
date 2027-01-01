@@ -17,17 +17,25 @@ CIRCUIT_TEST("bundle selection and sound packets use the recorded slot, holder a
         require(packet == 2, "both protocols");
         const auto read = [&](const protocol::Bytes& bytes) {
             protocol::Reader r(bytes);
-            return wire.parse_play(packet, r);
+            auto parsed = wire.parse_play(packet, r);
+            // Sessions refuse what is left of a packet.
+            if (parsed && r.remaining()) parsed = std::unexpected(protocol::CodecError::malformed);
+            return parsed;
         };
         for (auto index : {-1, 0, 3, 255}) {
             const auto packet = read(Writer{}.varint(36).varint(index).take()).value().value();
             const auto& selected = std::get<server::intent::BundleSelection>(packet);
             require(selected.slot == 36 && selected.index == index, "two signed VarInts");
         }
-        for (const auto& malformed : {Writer{}.varint(36).take(), Writer{}.varint(36).varint(0).u8(0).take(),
-                                      Writer{}.varint(-1).varint(1).take(), Writer{}.varint(90).varint(-1).take(),
-                                      Writer{}.varint(36).varint(-2).take(), Writer{}.varint(36).varint(256).take()})
-            require(!read(malformed), "selection cannot escape the menu or the dense component");
+        for (const auto& malformed : {Writer{}.varint(36).take(), Writer{}.varint(36).varint(0).u8(0).take()})
+            require(!read(malformed), "a packet of another length");
+        // As recorded (join/inputs): a slot that is none is passed over, and
+        // only the later release cannot read an index below -1.
+        for (const auto& nowhere : {Writer{}.varint(-1).varint(1).take(), Writer{}.varint(90).varint(-1).take(),
+                                    Writer{}.varint(36).varint(256).take()})
+            require(!read(nowhere).value(), "selection cannot escape the menu or the dense component");
+        const auto below = read(Writer{}.varint(36).varint(-2).take());
+        require(wire.protocol() == 772 ? !below : !below.value(), "an index below -1");
         const auto sound = wire.ids().id(protocol::State::play, protocol::Bound::clientbound, "sound");
         for (auto [operation, holder] : {std::pair{BundleUse::insert, 225}, {BundleUse::failed, 226},
                                         {BundleUse::extract, 227}, {BundleUse::drop, 224}}) {

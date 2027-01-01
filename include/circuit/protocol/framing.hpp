@@ -2,6 +2,7 @@
 #pragma once
 #include <circuit/protocol/codec.hpp>
 #include <optional>
+#include <string>
 
 // Packet framing (minecraft.wiki "Java Edition protocol/Packets", Packet
 // format). A frame is a VarInt length followed by the packet. After Set
@@ -23,8 +24,11 @@ public:
     // Fails with too_large when the unread input would exceed its bound.
     std::expected<void, CodecError> feed(std::span<const std::byte> bytes);
     // The next complete packet (VarInt id followed by its fields), nullopt when
-    // more input is needed, or an error that must close the connection.
+    // more input is needed, or an error that must close the connection. Frames
+    // without a packet are passed over.
     std::expected<std::optional<Bytes>, CodecError> next();
+    // What the official servers say about the frame that failed, if anything.
+    [[nodiscard]] const std::string& fault() const noexcept { return fault_; }
     [[nodiscard]] std::size_t buffered() const noexcept { return buffer_.size() - read_; }
     // Applies `f` to the unread input in place, e.g. to decrypt bytes that
     // arrived together with the packet that enabled encryption.
@@ -38,6 +42,7 @@ private:
     std::int32_t threshold_{-1};
     Bytes buffer_;
     std::size_t read_{};
+    std::string fault_;
 };
 
 // Frames one packet. With compression enabled, packets of at least

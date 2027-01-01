@@ -1,0 +1,11 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "What clients and saved data hold of a creature's own attributes",
+  "families": ["V26", "V27"],
+  "needs": ["client", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 8,
+  "seed": 2718,
+  "samples": 1,
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false, "mob_loot": false}
+}

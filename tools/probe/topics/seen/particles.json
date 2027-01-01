@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Packets and refusals of the particle command, for every particle with options",
+  "families": ["V32"],
+  "needs": ["client"],
+  "requires": [],
+  "minutes": 3,
+  "seed": 0,
+  "samples": 1,
+  "world": {"operators": {"alice": 4}, "properties": {"view-distance": 2, "simulation-distance": 2, "spawn-monsters": false}},
+  "rules": {"mob_spawning": false}
+}

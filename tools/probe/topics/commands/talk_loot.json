@@ -1,0 +1,1011 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "`/loot` from the chat: every destination and source, its messages, stored results and what is left",
+  "families": [
+    "V25",
+    "V31"
+  ],
+  "needs": [
+    "client"
+  ],
+  "requires": [],
+  "minutes": 4,
+  "seed": 0,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      48,
+      48
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "spawn_chunk_radius": 0,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0
+  },
+  "defaults": {
+    "packs": {
+      "loot": {
+        "loot_table:t/three.json": {
+          "type": "minecraft:generic",
+          "pools": [
+            {
+              "rolls": 1,
+              "entries": [
+                {
+                  "type": "minecraft:item",
+                  "name": "minecraft:stick",
+                  "functions": [
+                    {
+                      "function": "minecraft:set_count",
+                      "count": 3
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "loot_table:t/two.json": {
+          "type": "minecraft:generic",
+          "pools": [
+            {
+              "rolls": 1,
+              "entries": [
+                {
+                  "type": "minecraft:item",
+                  "name": "minecraft:apple"
+                }
+              ]
+            },
+            {
+              "rolls": 1,
+              "entries": [
+                {
+                  "type": "minecraft:item",
+                  "name": "minecraft:bread",
+                  "functions": [
+                    {
+                      "function": "minecraft:set_count",
+                      "count": 2
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "loot_table:t/none.json": {
+          "type": "minecraft:generic",
+          "pools": []
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "scene",
+      "lines": [
+        "~ tp @s 0.5 -60 0.5"
+      ]
+    },
+    {
+      "name": "replace block container.1 three",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.1 loot t:three",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.1 0 three",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.1 0 loot t:three",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.1 1 three",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.1 1 loot t:three",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.1 2 three",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.1 2 loot t:three",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.1 5 three",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.1 5 loot t:three",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.26 three",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.26 loot t:three",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.26 1 three",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.26 1 loot t:three",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.26 4 three",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.26 4 loot t:three",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.1 two",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.1 loot t:two",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.1 0 two",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.1 0 loot t:two",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.1 1 two",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.1 1 loot t:two",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.1 2 two",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.1 2 loot t:two",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.1 5 two",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.1 5 loot t:two",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.26 two",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.26 loot t:two",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.26 1 two",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.26 1 loot t:two",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.26 4 two",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.26 4 loot t:two",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.1 none",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.1 loot t:none",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.1 0 none",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.1 0 loot t:none",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.1 1 none",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.1 1 loot t:none",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.1 2 none",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.1 2 loot t:none",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.1 5 none",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.1 5 loot t:none",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.26 none",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.26 loot t:none",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.26 1 none",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.26 1 loot t:none",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block container.26 4 none",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.26 4 loot t:none",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block without a container",
+      "lines": [
+        "> loot replace block 2 -59 5 container.0 loot t:three"
+      ]
+    },
+    {
+      "name": "replace block slot of no container",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 chest{Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4},{Slot:26b,id:\"minecraft:dirt\",count:5}]}",
+        "> loot replace block 2 -60 2 container.27 loot t:three",
+        "> loot replace block 2 -60 2 hotbar.0 loot t:three",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "replace block unloaded",
+      "lines": [
+        "> loot replace block 5000 -60 5000 container.0 loot t:three"
+      ]
+    },
+    {
+      "name": "replace player hotbar.1 three",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s hotbar.1 loot t:three",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player hotbar.1 0 three",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s hotbar.1 0 loot t:three",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player hotbar.1 1 three",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s hotbar.1 1 loot t:three",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player hotbar.1 2 three",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s hotbar.1 2 loot t:three",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player hotbar.8 3 three",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s hotbar.8 3 loot t:three",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player weapon.mainhand three",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s weapon.mainhand loot t:three",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player weapon.offhand three",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s weapon.offhand loot t:three",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player armor.head three",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s armor.head loot t:three",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player inventory.0 2 three",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s inventory.0 2 loot t:three",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player hotbar.1 two",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s hotbar.1 loot t:two",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player hotbar.1 0 two",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s hotbar.1 0 loot t:two",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player hotbar.1 1 two",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s hotbar.1 1 loot t:two",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player hotbar.1 2 two",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s hotbar.1 2 loot t:two",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player hotbar.8 3 two",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s hotbar.8 3 loot t:two",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player weapon.mainhand two",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s weapon.mainhand loot t:two",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player weapon.offhand two",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s weapon.offhand loot t:two",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player armor.head two",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s armor.head loot t:two",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player inventory.0 2 two",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s inventory.0 2 loot t:two",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player hotbar.1 none",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s hotbar.1 loot t:none",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player hotbar.1 0 none",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s hotbar.1 0 loot t:none",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player hotbar.1 1 none",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s hotbar.1 1 loot t:none",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player hotbar.1 2 none",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s hotbar.1 2 loot t:none",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player hotbar.8 3 none",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s hotbar.8 3 loot t:none",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player weapon.mainhand none",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s weapon.mainhand loot t:none",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player weapon.offhand none",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s weapon.offhand loot t:none",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player armor.head none",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s armor.head loot t:none",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace player inventory.0 2 none",
+      "lines": [
+        "~ clear @s",
+        "~ item replace entity @s hotbar.0 with dirt 1",
+        "~ item replace entity @s hotbar.1 with dirt 2",
+        "~ item replace entity @s hotbar.2 with dirt 3",
+        "~ item replace entity @s hotbar.8 with dirt 4",
+        "> loot replace entity @s inventory.0 2 loot t:none",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "replace with a full inventory",
+      "lines": [
+        "~ clear @s",
+        "~ give @s dirt 2304",
+        "> loot replace entity @s hotbar.1 2 loot t:two",
+        "> data get entity @s Inventory",
+        "> loot give @s loot t:two",
+        "~ clear @s",
+        "~ kill @e[type=item]"
+      ]
+    },
+    {
+      "name": "replace two entities",
+      "lines": [
+        "~ summon zombie 4 -60 4 {NoAI:1b,Silent:1b,Tags:[\"z\"],PersistenceRequired:1b}",
+        "~ summon armor_stand 6 -60 4 {Tags:[\"z\"]}",
+        "> loot replace entity @e[tag=z] weapon.mainhand loot t:three",
+        "> data get entity @e[tag=z,type=zombie,limit=1]",
+        "> data get entity @e[tag=z,type=armor_stand,limit=1]",
+        "> loot replace entity @e[tag=z] weapon.mainhand 2 loot t:two",
+        "> loot replace entity @e[tag=z] container.0 loot t:two",
+        "~ kill @e[tag=z]",
+        "~ kill @e[type=item]"
+      ]
+    },
+    {
+      "name": "replace a cart",
+      "lines": [
+        "~ summon chest_minecart 4 -60 4 {Tags:[\"c\"],Items:[{Slot:0b,id:\"minecraft:dirt\",count:1},{Slot:1b,id:\"minecraft:dirt\",count:2},{Slot:2b,id:\"minecraft:dirt\",count:3},{Slot:3b,id:\"minecraft:dirt\",count:4}]}",
+        "> loot replace entity @e[tag=c] container.1 2 loot t:three",
+        "> data get entity @e[tag=c,limit=1] Items",
+        "> loot replace entity @e[tag=c] container.1 loot t:two",
+        "> data get entity @e[tag=c,limit=1] Items",
+        "> loot replace entity @e[tag=c] container.1 loot t:none",
+        "> data get entity @e[tag=c,limit=1] Items",
+        "~ kill @e[tag=c]",
+        "~ kill @e[type=item]"
+      ]
+    },
+    {
+      "name": "insert twice",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 barrel",
+        "> loot insert 2 -60 2 loot t:two",
+        "> loot insert 2 -60 2 loot t:two",
+        "> data get block 2 -60 2 Items",
+        "> loot insert 2 -60 2 loot t:none",
+        "> loot insert 2 -59 2 loot t:two"
+      ]
+    },
+    {
+      "name": "give three ways",
+      "lines": [
+        "~ clear @s",
+        "> loot give @s loot t:three",
+        "> loot give @s loot t:two",
+        "> loot give @s loot t:none",
+        "> loot give @s loot t:absent",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "spawn",
+      "lines": [
+        "> loot spawn 2 -58 2 loot t:two",
+        "> execute as @e[type=item] run data get entity @s Item",
+        "> loot spawn 2 -58 2 loot t:none",
+        "~ kill @e[type=item]"
+      ]
+    },
+    {
+      "name": "mine with each hand",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 barrel",
+        "~ setblock 4 -60 2 stone",
+        "~ clear @s",
+        "~ item replace entity @s weapon.mainhand with diamond_pickaxe",
+        "~ item replace entity @s weapon.offhand with stick",
+        "> loot insert 2 -60 2 mine 4 -60 2",
+        "> loot insert 2 -60 2 mine 4 -60 2 mainhand",
+        "> loot insert 2 -60 2 mine 4 -60 2 offhand",
+        "> loot insert 2 -60 2 mine 4 -60 2 diamond_pickaxe",
+        "> loot insert 2 -60 2 mine 4 -60 2 stick",
+        "> data get block 2 -60 2 Items",
+        "> loot give @s mine 4 -60 2 mainhand",
+        "> loot replace entity @s hotbar.3 mine 4 -60 2 mainhand",
+        "> loot spawn 2 -58 2 mine 4 -60 2 mainhand",
+        "> loot insert 2 -60 2 mine 4 -59 2 mainhand",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "mine without tile drops",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 barrel",
+        "~ gamerule doTileDrops false",
+        "> loot insert 2 -60 2 mine 4 -60 2 diamond_pickaxe",
+        "> data get block 2 -60 2 Items",
+        "~ gamerule doTileDrops true"
+      ]
+    },
+    {
+      "name": "mine contents",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 barrel",
+        "~ setblock 4 -60 2 air",
+        "~ setblock 4 -60 2 shulker_box{Items:[{Slot:3b,id:\"minecraft:apple\",count:5}]}",
+        "> loot insert 2 -60 2 mine 4 -60 2",
+        "~ setblock 4 -60 2 air",
+        "~ setblock 4 -60 2 spawner",
+        "> loot insert 2 -60 2 mine 4 -60 2 diamond_pickaxe",
+        "~ setblock 4 -60 2 air",
+        "~ setblock 4 -60 2 chest{Items:[{Slot:3b,id:\"minecraft:apple\",count:5}]}",
+        "> loot insert 2 -60 2 mine 4 -60 2",
+        "~ setblock 4 -60 2 air",
+        "~ setblock 4 -60 2 decorated_pot{sherds:[\"minecraft:angler_pottery_sherd\",\"minecraft:archer_pottery_sherd\",\"minecraft:brick\",\"minecraft:blade_pottery_sherd\"]}",
+        "> loot insert 2 -60 2 mine 4 -60 2",
+        "> loot insert 2 -60 2 mine 4 -60 2 iron_sword",
+        "> data get block 2 -60 2 Items",
+        "~ setblock 4 -60 2 air"
+      ]
+    },
+    {
+      "name": "mine a bed and a door",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 barrel",
+        "~ setblock 4 -60 2 oak_door[half=lower]",
+        "~ setblock 4 -59 2 oak_door[half=upper]",
+        "> loot insert 2 -60 2 mine 4 -60 2",
+        "> loot insert 2 -60 2 mine 4 -59 2",
+        "~ setblock 4 -60 2 air",
+        "~ setblock 4 -60 2 red_bed[part=foot]",
+        "> loot insert 2 -60 2 mine 4 -60 2",
+        "~ setblock 4 -60 2 red_bed[part=head]",
+        "> loot insert 2 -60 2 mine 4 -60 2",
+        "> data get block 2 -60 2 Items",
+        "~ setblock 4 -60 2 air"
+      ]
+    },
+    {
+      "name": "kill a sheep",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 barrel",
+        "~ clear @s",
+        "~ summon sheep 4 -60 4 {NoAI:1b,Silent:1b,Color:14b,Tags:[\"s\"]}",
+        "~ random reset minecraft:entities/sheep 7 false false",
+        "> loot insert 2 -60 2 kill @e[tag=s,limit=1]",
+        "~ random reset minecraft:entities/sheep 7 false false",
+        "> loot insert 2 -60 2 kill @e[tag=s,limit=1]",
+        "> data get block 2 -60 2 Items",
+        "> data get entity @e[tag=s,limit=1] Health",
+        "~ data merge entity @e[tag=s,limit=1] {Sheared:1b}",
+        "~ random reset minecraft:entities/sheep 7 false false",
+        "> loot give @s kill @e[tag=s,limit=1]",
+        "~ data merge entity @e[tag=s,limit=1] {Sheared:0b,Fire:200s}",
+        "~ random reset minecraft:entities/sheep 7 false false",
+        "> loot give @s kill @e[tag=s,limit=1]",
+        "> data get entity @s Inventory"
+      ]
+    },
+    {
+      "name": "kill by looting",
+      "lines": [
+        "~ clear @s",
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 barrel",
+        "~ item replace entity @s weapon.mainhand with diamond_sword[enchantments={looting:3}]",
+        "~ random reset minecraft:entities/sheep 0 false false",
+        "> loot insert 2 -60 2 kill @e[tag=s,limit=1]",
+        "~ random reset minecraft:entities/sheep 1 false false",
+        "> loot insert 2 -60 2 kill @e[tag=s,limit=1]",
+        "~ random reset minecraft:entities/sheep 2 false false",
+        "> loot insert 2 -60 2 kill @e[tag=s,limit=1]",
+        "~ random reset minecraft:entities/sheep 3 false false",
+        "> loot insert 2 -60 2 kill @e[tag=s,limit=1]",
+        "~ random reset minecraft:entities/sheep 4 false false",
+        "> loot insert 2 -60 2 kill @e[tag=s,limit=1]",
+        "~ random reset minecraft:entities/sheep 5 false false",
+        "> loot insert 2 -60 2 kill @e[tag=s,limit=1]",
+        "> data get block 2 -60 2 Items",
+        "~ kill @e[tag=s]",
+        "~ kill @e[type=item]"
+      ]
+    },
+    {
+      "name": "kill what drops by a player",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 barrel",
+        "~ clear @s",
+        "~ summon zombie 4 -60 4 {NoAI:1b,Silent:1b,Tags:[\"z\"],PersistenceRequired:1b}",
+        "~ random reset minecraft:entities/zombie 0 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 1 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 2 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 3 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 4 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 5 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 6 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 7 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 8 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 9 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 10 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 11 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 12 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 13 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 14 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 15 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 16 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 17 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 18 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 19 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 20 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 21 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 22 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "~ random reset minecraft:entities/zombie 23 false false",
+        "> loot insert 2 -60 2 kill @e[tag=z,limit=1]",
+        "> data get block 2 -60 2 Items",
+        "> loot insert 2 -60 2 kill @e[type=pig]",
+        "> loot insert 2 -60 2 kill @e",
+        "> loot insert 2 -60 2 kill @s",
+        "~ kill @e[tag=z]",
+        "~ summon item 4 -60 4 {Tags:[\"i\"],Item:{id:\"minecraft:stone\",count:1}}",
+        "> loot insert 2 -60 2 kill @e[tag=i,limit=1]",
+        "~ kill @e[type=item]"
+      ]
+    },
+    {
+      "name": "fish in a pool",
+      "lines": [
+        "~ fill 8 -62 8 12 -61 12 water",
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 barrel",
+        "~ clear @s",
+        "~ random reset minecraft:gameplay/fishing 0 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 1 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 2 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 3 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 4 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 5 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 6 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 7 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 8 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 9 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 10 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 11 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 fishing_rod",
+        "> data get block 2 -60 2 Items",
+        "~ data modify block 2 -60 2 Items set value []",
+        "~ random reset minecraft:gameplay/fishing 0 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10",
+        "~ random reset minecraft:gameplay/fishing 1 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10",
+        "~ random reset minecraft:gameplay/fishing 2 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10",
+        "~ random reset minecraft:gameplay/fishing 0 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 mainhand",
+        "~ random reset minecraft:gameplay/fishing 1 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 mainhand",
+        "~ random reset minecraft:gameplay/fishing 2 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 mainhand",
+        "~ random reset minecraft:gameplay/fishing 0 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 offhand",
+        "~ random reset minecraft:gameplay/fishing 1 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 offhand",
+        "~ random reset minecraft:gameplay/fishing 2 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 10 -61 10 offhand",
+        "> data get block 2 -60 2 Items"
+      ]
+    },
+    {
+      "name": "fish elsewhere",
+      "lines": [
+        "~ setblock 2 -60 2 air",
+        "~ setblock 2 -60 2 barrel",
+        "~ random reset minecraft:gameplay/fishing 0 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 8 -61 8 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 1 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 8 -61 8 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 2 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 8 -61 8 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 3 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 8 -61 8 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 4 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 8 -61 8 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 5 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 8 -61 8 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 6 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 8 -61 8 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 7 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 8 -61 8 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 8 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 8 -61 8 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 9 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 8 -61 8 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 10 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 8 -61 8 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 11 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 8 -61 8 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 0 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 4 -60 4 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 1 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 4 -60 4 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 2 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 4 -60 4 fishing_rod",
+        "~ random reset minecraft:gameplay/fishing 3 false false",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 4 -60 4 fishing_rod",
+        "> loot insert 2 -60 2 fish minecraft:gameplay/fishing 5000 -60 5000 fishing_rod",
+        "> loot insert 2 -60 2 fish t:three 10 -61 10 fishing_rod",
+        "> data get block 2 -60 2 Items"
+      ]
+    }
+  ]
+}

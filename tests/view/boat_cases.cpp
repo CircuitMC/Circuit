@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
 #include "../../src/view/sound_cue.hpp"
+#include <format>
 #include <circuit/gameplay/items.hpp>
 #include "../support/engine_under_test.hpp"
 #include <array>
@@ -513,6 +514,105 @@ CIRCUIT_TEST("a rider sees the other level, the boat and the seat after a portal
         const auto shown = protocol::open_packet(frames[2])->fields.varint().value();
         const std::array<std::int32_t, 1> seat{1};
         require(frames[3] == h.wire.passengers(shown, seat), "the player sits in the boat that arrived");
+    }
+}
+
+// A command seats a player on any body, also on one that is no vehicle.
+CIRCUIT_TEST("a command that moves a ridden body of any kind tells its angles") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"})
+        for (const char* kind : {"zombie", "skeleton", "creeper", "cow", "cod", "endermite", "slime", "armor_stand"}) {
+            Host h(game, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
+            h.join();
+            h.tick();
+            h.tick({SummonEntity{std::string("minecraft:") + kind, {2.5, 0., 2.5}, {}}});
+            const auto& list = h.engine->dump().level(level).entities;
+            require(list.size() == 1, std::string("born: ") + kind);
+            const auto body = list.at(0);
+            const BoundActor mount{body.id, body.uuid.high, body.uuid.low, level};
+            const auto order = [&](WorldOperation operation) {
+                StoredPlacement job{{1, 1, 1}, {1, 1, 1}, 0, false, {}, {}};
+                job.return_only = true;
+                job.operation = std::move(operation);
+                h.selected({});
+                h.tick({job});
+                return h.selected({h.packet("player_position"), h.packet("teleport_entity")});
+            };
+            (void)order(RideAction{{{}, player.hi, player.lo, level}, mount});
+            h.confirm(2);
+            h.tick();
+            require(h.engine->player(player)->avatar->vehicle == body.id, std::string("seated: ") + kind);
+            MoveActors move{Vec3{5.5, 0., 5.5}, {mount}};
+            move.looks = {{90, 10}};
+            const auto sent = order(move);
+            require(sent.size() == 2 && protocol::open_packet(sent[1])->id == h.packet("teleport_entity"), std::string("told: ") + kind);
+            auto place = protocol::open_packet(sent[1])->fields;
+            (void)place.varint();
+            for (int i = 0; i < 6; ++i) (void)place.f64();
+            const auto yaw = place.f32().value(), pitch = place.f32().value();
+            require(yaw == 90 && pitch == 10, std::format("{} faces {} {}", kind, yaw, pitch));
+        }
+}
+
+// Recorded with seen/rare: the rider is told its seat and then the vehicle,
+// before the usual update of the vehicle that everyone gets.
+CIRCUIT_TEST("a command that moves a vehicle tells the player on it") {
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) for (const bool rail : {false, true}) {
+        Host h(game, portal_rules, nullptr, 0, false, {}, false, 2, false, engine_under_test());
+        h.join();
+        h.tick();
+        h.tick({SummonEntity{rail ? "minecraft:minecart" : "minecraft:oak_boat", {2.5, 0., 2.5}, {}}});
+        const auto hull = [&] { return h.engine->dump().level(level).entities.at(0); };
+        const auto body = hull();
+        const BoundActor vehicle{body.id, body.uuid.high, body.uuid.low, level};
+        const auto order = [&](WorldOperation operation) {
+            StoredPlacement job{{1, 1, 1}, {1, 1, 1}, 0, false, {}, {}};
+            job.return_only = true;
+            job.operation = std::move(operation);
+            h.selected({});
+            h.tick({job});
+            return h.selected({h.packet("player_position"), h.packet("teleport_entity")});
+        };
+        const auto number = [&] {
+            const auto shown = h.selected({h.packet("add_entity")});
+            require(shown.size() == 1, "the vehicle appears");
+            return protocol::open_packet(shown.front())->fields.varint().value();
+        }();
+        (void)order(RideAction{{{}, player.hi, player.lo, level}, vehicle});
+        h.confirm(2);
+        h.tick();
+        const auto rider = [&] { return *h.engine->player(player)->avatar; };
+        require(rider().vehicle == body.id, "the player sits");
+        for (const bool turned : {false, true}) {
+            const auto before = rider();
+            const auto from = hull();
+            MoveActors move{Vec3{5.5, 0., turned ? 5.5 : 2.5}, {vehicle}};
+            if (turned) move.looks = {{90, 10}};
+            const auto sent = order(move);
+            const auto after = rider();
+            const auto facing = [&](const gameplay::Entity& e) { return rail ? e.minecart().yaw : e.boat().yaw; };
+            require(after.vehicle == body.id && hull().position == *move.to, "both are there");
+            require(!turned || (after.yaw == before.yaw + 90 - facing(from) && after.pitch == before.pitch + 10), "the player turns with the vehicle");
+            require(sent.size() == 2 && protocol::open_packet(sent[0])->id == h.packet("player_position") &&
+                    protocol::open_packet(sent[1])->id == h.packet("teleport_entity"), "the seat comes first");
+            auto seat = protocol::open_packet(sent[0])->fields;
+            const auto teleport = seat.varint().value();
+            require(seat.f64().value() == after.position.x && seat.f64().value() == after.position.y && seat.f64().value() == after.position.z, "the seat");
+            for (int i = 0; i < 3; ++i) require(seat.f64().value() == 0, "no speed");
+            require(seat.f32().value() == (turned ? after.yaw : 0) && seat.f32().value() == (turned ? after.pitch : 0) &&
+                    seat.i32().value() == (turned ? 0 : 24), "the angles of the player");
+            auto place = protocol::open_packet(sent[1])->fields;
+            require(place.varint().value() == number && place.f64().value() == 5.5 && place.f64().value() == 0 && place.f64().value() == move.to->z, "the vehicle");
+            for (int i = 0; i < 3; ++i) require(place.f64().value() == 0, "no speed");
+            const auto yaw = place.f32().value(), pitch = place.f32().value();
+            const auto relative = place.i32().value();
+            require(!turned || (yaw == 90 && pitch == 10 && !relative), "the new angles");
+            require(turned || rail || (yaw == 0 && pitch == 0 && relative == 24), "a boat keeps the angles of its driver");
+            (void)place.boolean();
+            require(place.remaining() == 0, "nothing more");
+            h.confirm(teleport);
+            h.tick();
+            require(rider().vehicle == body.id && hull().position == *move.to, "the answer of the client changes nothing");
+        }
     }
 }
 

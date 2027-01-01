@@ -74,7 +74,7 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
         LootCharts charts;
         RewardContext env;
         charts.bind(env, ctx, pos);
-        auto items = bonus_contents(ctx.data(), box.loot, capacity, &env);
+        auto items = charts.open(ctx, box.loot, capacity, env);
         charts.publish(ctx);
         return items;
     };

@@ -126,7 +126,7 @@ CIRCUIT_TEST("Anvil player progress refuses duplicate criteria, false completion
     p.known_crafting = {3};
     const auto before = p;
     for (const auto bad : {
-        R"({"DataVersion":4189})", R"({"DataVersion":4440,"DataVersion":4440})",
+        R"({"DataVersion":4188})", R"({"DataVersion":4440,"DataVersion":4440})",
         R"({"DataVersion":4440,"pack:travel":{"criteria":{"a":"2025-02-29 00:00:00 +0000"},"done":false}})",
         R"({"DataVersion":4440,"pack:travel":{"criteria":{"a":"2024-02-29 00:00:00 +0000"},"done":true}})",
         R"({"DataVersion":4440,"pack:travel":{"criteria":{"a":"2025-02-28 00:00:00 +0000","a":"2025-02-28 00:00:00 +0000"},"done":false}})",

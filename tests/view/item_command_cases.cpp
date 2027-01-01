@@ -1378,13 +1378,33 @@ CIRCUIT_TEST("block writes replace stacks on the chosen half and acknowledge eve
     }
 }
 
+CIRCUIT_TEST("a hopper, a dispenser and a shulker box take a stack by command") {
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        ItemCommandSession test(version, true, true, false, false, {}, true, true, true);
+        auto& h = test.h;
+        int x = 2;
+        for (const auto block : {blocks::hopper(), blocks::dispenser(Direction::up), blocks::shulker_box(Direction::up)}) {
+            const BlockPos pos{x++, 0, 0};
+            h.queue.admit(place(pos, block)).value();
+            test.advance();
+            test.collect();
+            h.command(std::format("item replace block {} 0 0 container.1 with apple 5", pos.x));
+            test.process();
+            test.advance();
+            const auto cell = h.engine->block_entity(DimensionId::overworld, pos).value().value();
+            require(contains_key(test.collect()[0].front(), "commands.item.block.set.success") &&
+                    cell.slots[1] == ItemStack{items::apple, 5}, std::format("{} slots", cell.slots.size()));
+        }
+    }
+}
+
 CIRCUIT_TEST("refused container assignments do not discard items or consume admissions") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         ItemCommandSession test(version, true, true, false, false, {}, true, true, true);
         auto& h = test.h;
         constexpr BlockPos pos{3,0,0};
         h.queue.admit(place(pos, blocks::chest())).value();
-        h.queue.admit(place({4,0,0}, blocks::hopper())).value();
+        h.queue.admit(place({4,0,0}, blocks::crafter(Direction::north))).value();
         h.queue.admit(InsertItem{pos, 2, {items::arrow, 2}}).value();
         test.advance();
         test.collect();
@@ -1609,7 +1629,7 @@ CIRCUIT_TEST("data reads reject pending writes, unsupported syntax and unauthori
         h.command("item replace block 11 -60 6 container.1 with stick");
         test.process();
         require(h.queue.size() == 1, "pending write");
-        reject(request);
+        reject(request, "Block changes may be pending. Retry after a complete tick.");
         test.advance();
         test.collect();
         h.command(request);

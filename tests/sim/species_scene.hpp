@@ -30,8 +30,8 @@ struct Scene {
     std::unique_ptr<rt::Engine> strict, oracle;
     Admissions admit;
 
-    explicit Scene(std::string_view game, std::uint8_t radius = 1)
-        : bundle(**BundleRegistry::select_for_replay(game, portal_rules)) {
+    explicit Scene(std::string_view game, std::uint8_t radius = 1, rt::EngineOptions with = {})
+        : bundle(**BundleRegistry::select_for_replay(game, portal_rules)), options(std::move(with)) {
         WorldDump seed;
         seed.entity_namespace = circuit::entity::Uuid{161, 83};
         seed.next_entity_id = 1;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
+#include <circuit/auth/json.hpp>
 #include "registries.hpp"
 #include <circuit/contracts/version.hpp>
 #include <circuit/data/packs.hpp>
@@ -38,5 +39,9 @@ struct RecipeCompilation {
 // skips it with an error; `invalid` counts them.
 RecipeCompilation compile_recipes(const data::DataPacks& packs, const contracts::VersionBundle& bundle,
                                   const std::vector<RegistryEntries>& registries);
+
+// The stored form of a `suspicious_stew_effects` component in a recipe's
+// result: effects by name, 160 ticks when none are given. None when invalid.
+std::optional<std::vector<std::byte>> stew_effects(const auth::Json& list);
 
 } // namespace circuit::server

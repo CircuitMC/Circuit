@@ -72,7 +72,8 @@ struct Mirror {
                 const auto number = r.varint().value();
                 const auto high = static_cast<std::uint64_t>(r.i64().value()), low = static_cast<std::uint64_t>(r.i64().value());
                 bodies[number] = {high, low};
-            } else if (opened.id != remove) bodies[r.varint().value()] = {};
+                if (!a_target(h.bundle, r.varint().value())) things.insert(number);
+            } else if (opened.id != remove) things.insert(bodies.insert_or_assign(r.varint().value(), std::pair<std::uint64_t, std::uint64_t>{}).first->first);
             else for (auto n = r.varint().value(); n > 0; --n) bodies.erase(r.varint().value());
         }
     }
@@ -98,6 +99,7 @@ struct Mirror {
     Scene& h;
     std::size_t cursor{};
     std::map<int, std::pair<std::uint64_t, std::uint64_t>> bodies;
+    std::set<int> things; // no client attacks these
     bool open{};
 };
 
@@ -211,7 +213,7 @@ CIRCUIT_TEST("changed and missing records never stop a recovering server nor lea
             if (i % 4 == 0) h.command(work[pick(std::size(work))]);
             if (i % 3 == 0 && !client.bodies.empty()) {
                 const auto target = std::next(client.bodies.begin(), static_cast<int>(pick(client.bodies.size())))->first;
-                h.input(h.play("interact").varint(target).varint(1).boolean(false).take());
+                if (!client.things.contains(target)) h.input(h.play("interact").varint(target).varint(1).boolean(false).take());
                 h.input(h.play("swing").varint(0).take());
             }
             const auto what = std::format("seed {} turn {} on {}", seed, i, version);
@@ -570,7 +572,7 @@ CIRCUIT_TEST("damaged receipts of a frozen world never stop a recovering server 
                 const auto body = client.bodies.empty() ? 0 : std::next(client.bodies.begin(), static_cast<int>(pick(client.bodies.size())))->first;
                 switch (pick(6)) {
                 case 0: h.input(h.play("player_action").varint(4).position({0, 0, 0}).u8(0).varint(++sequence).take()); break;
-                case 1: h.input(h.play("interact").varint(body).varint(1).boolean(false).take()); break;
+                case 1: if (!client.things.contains(body)) h.input(h.play("interact").varint(body).varint(1).boolean(false).take()); break;
                 case 2: h.input(h.play("interact").varint(body).varint(0).varint(0).boolean(false).take()); break;
                 case 3: h.input(h.play("use_item").varint(0).varint(++sequence).f32(0).f32(60).take()); break;
                 case 4: h.input(h.play("player_command").varint(1).varint(0).varint(0).take()); break;

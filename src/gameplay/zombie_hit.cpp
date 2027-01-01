@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+#include "reinforcements.hpp"
 #include "animal_attacker.hpp"
 #include "zombie.hpp"
 #include "animal_environment.hpp"
@@ -20,6 +21,7 @@ bool hit_zombie(RuleContext& ctx, const Entity& target, const Entity& projectile
     auto body = target;
     auto& z = body.undead();
     const auto hp = z.health;
+    const auto aim = aim_of(target);
     const auto fresh = !z.protected_hit();
     const bool splash = magic_impact(projectile);
     const auto live = ctx.presence_of(owner);
@@ -32,7 +34,7 @@ bool hit_zombie(RuleContext& ctx, const Entity& target, const Entity& projectile
     if (live) remember_attacker(body, owner, ctx.bundle());
 
     const auto v = impact_direction(projectile, body, fresh);
-    const auto scale = 1. - zombie_combat(target).knockback_resistance;
+    const auto scale = 1. - push_resistance(target);
     if (fresh && !blast.radial && projectile.kind != EntityKind::creeper && projectile.kind != EntityKind::end_crystal && !stray) {
         const auto speed = body.velocity;
         const auto impulse = damage::knock({speed.x, speed.y, speed.z}, .4f * scale, v.x, v.z, body.on_ground);
@@ -87,6 +89,7 @@ bool hit_zombie(RuleContext& ctx, const Entity& target, const Entity& projectile
                contracts::block_of(body.position), body.id.value,
                contracts::encode_hostile_health(z.health), contracts::encode_hostile_health(hp));
     if (!z.health) finish_creature_death(ctx, body, body.position, drops ? &*drops : nullptr);
+    call_reinforcements(ctx, body.id, live.has_value(), aim);
     return true;
 }
 

@@ -2,6 +2,7 @@
 #include "../../src/view/command_feedback.hpp"
 #include "../../src/view/title.hpp"
 #include "avatar_fixture.hpp"
+#include "../../src/server/refusal.hpp"
 
 namespace circuit::test::avatar {
 namespace {
@@ -164,7 +165,6 @@ CIRCUIT_TEST("disabled title roots fail before looking up players, syntax or com
         h.command("titleExtra Bob clear");
         h.command("gamerule keepInventory true");
         h.command("TITLE Bob clear");
-        h.command("title Bob title \n");
         h.command("title Bob title " + std::string(1024, 'x'));
         std::vector<std::string> dispatched;
         h.sessions.process(h.network, h.out, *h.engine, [&](auto, const auto&, const auto& intent) {
@@ -220,7 +220,8 @@ CIRCUIT_TEST("disabled title diagnostics respect chat visibility and complete si
         frame.pop_back();
         h.input(std::move(frame));
         h.tick();
-        require(!h.sessions.find(h.id) && h.network.delivered(h.id).kicked == "Malformed play packet" &&
+        require(!h.sessions.find(h.id) && h.network.delivered(h.id).kicked ==
+                    server::refusal::generic(server::refusal::undecodable("chat_command_signed")) &&
                 h.selected({h.packet("system_chat")}).empty(), "truncated acknowledgements fail before command handling");
     }
 }

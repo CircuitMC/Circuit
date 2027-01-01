@@ -7,6 +7,7 @@
 #include "creeper_hit.hpp"
 #include "block_ray.hpp"
 #include "boat.hpp"
+#include "entity_travel.hpp"
 #include "player_spawn.hpp"
 #include "team_rules.hpp"
 #include <circuit/gameplay/block_registry.hpp>
@@ -134,13 +135,9 @@ void convert(RuleContext& ctx, const Entity& original, EntityKind kind) {
     const auto fresh = ctx.spawn_entity(child);
     record_spawn(ctx, fresh, child);
     if (boat.value) {
-        auto& seats = ctx.entity(boat)->vehicle_ride().edit().seats;
-        for (auto& seat : seats) if (seat.creature == old.id) {
-            ctx.bind_vehicle(old.id, {});
-            seat.creature = fresh;
-            ctx.bind_vehicle(fresh, boat);
-            break;
-        }
+        ctx.bind_vehicle(old.id, {});
+        travel::rename_rider(*ctx.entity(boat), old.id, fresh);
+        ctx.bind_vehicle(fresh, boat);
     }
     ctx.record(TraceKind::entity_removed, pos, old.id.value, static_cast<std::uint64_t>(RemovalReason::despawned));
     ctx.remove_entity(old.id);

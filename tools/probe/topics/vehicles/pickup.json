@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Which kinds a cart and a boat take aboard by touch",
+  "families": ["V21"],
+  "needs": ["console", "ticks"],
+  "requires": ["tick_command"],
+  "minutes": 4,
+  "seed": 1729,
+  "samples": 1,
+  "world": {"load": [-32, -32, 111, 111]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "spawn_chunk_radius": 0, "mob_loot": false}
+}

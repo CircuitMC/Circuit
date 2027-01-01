@@ -694,13 +694,13 @@ void Sessions::item_command(Player& sender, std::string_view text, Fields args,
                 return fail({translated("argument.entity.toomany"), 0});
             auto* player = command_target(sender, target);
             if (!player || !current_roster(*player)) return fail({translated("argument.entity.notfound.entity")});
-            const auto inventory = command_inventory(*player, engine);
+            const auto inventory = command_inventory(*player, engine, true);
             const auto& client = clients_.at(player->id);
             if (!inventory)
                 return unavailable("Player inventory is not yet available.");
             // Movement can be pending while slots are already safe to read.
             // Never combine the predicted position with a published avatar.
-            const bool settled = published_ == engine.time() && settled_admission_ == commands_.next_admission() &&
+            const bool settled = standing_still(*player, engine) &&
                                  !client.correction && !client.moving && !player->awaiting_position;
             auto reply = player_data_query(args.subspan(4), *inventory, player->held, settled,
                                            display_name(*player, modern), tables_, wire_);

@@ -299,7 +299,9 @@ contracts::Result<LootPlan> prepare_loot(RuleContext& ctx, const LootGrant& c, s
         LootCharts charts;
         RewardContext env;
         if (box->loot) charts.bind(env, ctx, target, batch.charts.count());
-        auto slots = box->loot ? bonus_contents(ctx.data(), box->loot, box->slots.size(), &env) : box->slots;
+        const auto stream = batch.streams.find(box->loot ? shared_sequence(ctx.data(), box->loot) : std::string{});
+        auto slots = box->loot ? charts.open(ctx, box->loot, box->slots.size(), env,
+                                             stream == batch.streams.end() ? nullptr : &stream->second.next) : box->slots;
         distribute(nullptr, batch, target, slots, preview);
     }
     if (batch.overflow && (!ctx.final_ids() || !ctx.can_spawn_linked(batch.overflow)))

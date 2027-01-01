@@ -239,6 +239,7 @@ private:
     gameplay::SequenceSettings sequence_settings_; // changed only by /random reset *
     std::int64_t day_time_{};
     std::uint8_t difficulty_{};
+    bool difficulty_locked_{};
     bool command_blocks_{};
     bool forced_modes_{};
     contracts::HostRules host_rules_{};

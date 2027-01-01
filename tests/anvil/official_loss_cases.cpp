@@ -341,14 +341,15 @@ CIRCUIT_TEST("a world of the official servers plays on and can be exported") {
                 const auto& affected = same_actor(now, back->state, "f_zeffect");
                 const auto& z = affected.zombie();
                 require(z.baby && z.can_break_doors && z.silent && z.invulnerable && z.glowing && z.no_gravity &&
-                        z.restored_hurt == 3 && !z.hurt_time && z.activity.arrow_fire == 55 && z.health == 20.f &&
+                        z.restored_hurt == 3 && !z.hurt_time && z.activity.arrow_fire == 55 && z.health == 44.f && affected.maximum_health() >= 44.f &&
                         affected.gateway_wait == 33 && affected.air == 200 && affected.frozen_ticks == 20, "wounded baby zombie");
                 const auto& effects = affected.animal_effects();
                 require(effects.size() == 2 && effects[0].levels.size() == 2 && effects[0].levels[0].duration == 500 &&
                         effects[0].levels[1].duration == 900 && effects[1].levels[0].duration == -1, "hidden and permanent effects");
-                for (const auto* part : {"DeathLootTable", "DeathLootTableSeed", "HasVisualFire", "minecraft:max_health",
-                                         "Health (44 limited to 20)", "minecraft:movement_speed", "minecraft:attack_damage"})
+                for (const auto* part : {"DeathLootTable", "DeathLootTableSeed", "HasVisualFire", "minecraft:movement_speed",
+                                         "minecraft:attack_damage"})
                     require(column_fixture::names(read->report, "3.5 -60.0 49.5", part), part);
+                require(!column_fixture::names(read->report, "3.5 -60.0 49.5", "max_health"), "the raised maximum is kept");
             }
             // The official servers do not save lightning.
             for (const auto& level : now.levels)
@@ -428,7 +429,7 @@ void named(const anvil::ImportReport& report, std::string_view text) {
     require(all(report).contains(text), std::format("expected \"{}\" in:\n{}", text, all(report)));
 }
 
-CIRCUIT_TEST("undead attributes are substituted only on request and empty slots keep their chances") {
+CIRCUIT_TEST("undead fields are left out only on request and empty slots keep their chances") {
     World w;
     column_fixture::write(w.root, w.column());
     const auto source = saved_world::directory("1.21.8");
@@ -439,9 +440,10 @@ CIRCUIT_TEST("undead attributes are substituted only on request and empty slots 
     auto strict = options();
     strict.unsupported = anvil::Unsupported::reject;
     const auto refused = anvil::import_world(w.root, w.bundle, strict);
-    require(!refused && refused.error().contains("zombie"), "strict import refuses the custom maximum");
+    require(!refused && refused.error().contains("zombie"), "strict import refuses the loot table of its own");
     const auto kept = w.read();
-    named(kept.report, "minecraft:max_health");
+    named(kept.report, "DeathLootTable");
+    require(!all(kept.report).contains("max_health"), all(kept.report));
     require(kept.report.entities == 1, all(kept.report));
     const auto& gear = kept.state.overworld().entities.front().undead().loadout.get();
     require(gear.drop_chances == std::array{.085f, .085f, .085f, .3f, .085f, 0.f}, "chances survive a retry");
@@ -729,7 +731,7 @@ CIRCUIT_TEST("entities without a usable identity get one") {
         require(read.state.level({}).entities[i].uuid == again.state.level({}).entities[i].uuid, "the same identity in each import");
 }
 
-CIRCUIT_TEST("passengers without a seat stand beside their carrier") {
+CIRCUIT_TEST("the riders of a body that cannot be read stand at their places") {
     World w;
     column_fixture::write(w.root, w.column());
     auto carrier = dropped(Tag::int_array({1, 2, 3, 4}), 5);
@@ -740,7 +742,7 @@ CIRCUIT_TEST("passengers without a seat stand beside their carrier") {
     w.entities({carrier, lost});
     const auto read = w.read();
     require(read.report.entities == 3, all(read.report));
-    named(read.report, "minecraft:overworld at 5.0 70.0 1.0, minecraft:item: entity passengers (set down beside minecraft:item)");
+    require(std::as_const(read.state).level({}).entities.front().aboard.read().seats.size() == 1, "an item rides an item");
     named(read.report, "minecraft:overworld at 8.0 70.0 8.0, minecraft:nothing \"Rex\", owner 00000001-0000-0002-0000-000300000007: "
                        "entity minecraft:nothing");
 }

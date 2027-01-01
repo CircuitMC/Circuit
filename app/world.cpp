@@ -72,6 +72,8 @@ void require(storage::Status status) {
 
 namespace fs = std::filesystem;
 
+constexpr std::array<std::string_view, 5> access_lists{"ops.json", "whitelist.json", "banned-players.json", "banned-ips.json", "usercache.json"};
+
 // Whether a world's very first save was interrupted: a crash or power loss
 // left some of its files but no manifest. There is no history to lose. A log
 // that holds input or any later generation belongs to a world that did have
@@ -90,6 +92,8 @@ bool interrupted_creation(const fs::path& root) {
             continue;
         }
         if (name == "manifest.tmp" || (name == "datapacks" && !entry.is_symlink() && entry.is_directory())) continue;
+        // The owner may put the lists of an official server here first.
+        if (std::ranges::contains(access_lists, name)) continue;
         if (name == std::format("wal-{}.log", first)) {
             if (entry.file_size() > 16) return false;
             continue;

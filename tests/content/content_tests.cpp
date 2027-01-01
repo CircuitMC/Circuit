@@ -676,6 +676,7 @@ int main() {
         // standing ones' tables (the banners' are refused: they copy
         // components; so do the enchanting table's and the player head's,
         // whose names and owners the rules give back).
+        // The crafted recipes include the 16 stews with the effect of a flower.
         for (const auto& e : {Expected{"CIRCUIT_VANILLA_JAR_1_21_8", "java-1.21.8", "1.21.8", 925, 890, 1407, 1000},
                               Expected{"CIRCUIT_VANILLA_JAR_1_21_4", "java-1.21.4", "1.21.4", 917, 882, 1370, 964}}) {
             const char* jar = official_jar(e.variable);

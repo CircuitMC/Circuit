@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "cart.hpp"
-#include "fireball_actor.hpp"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -74,7 +73,8 @@ bool damage(RuleContext& ctx, EntityId id, float amount, Impact cause, const Ent
     const auto& load = target->vehicle_load();
     auto data = load ? *load : CartData{};
     const bool bomb = data.type == CartType::tnt;
-    if (bomb && cause == Impact::fire && projectile && tnt_explodes(ctx)) {
+    // A burning arrow or trident sets it off at once; a fireball lights it (vehicles/targets).
+    if (bomb && cause == Impact::fire && projectile && !projectile->fireball_family() && tnt_explodes(ctx)) {
         contracts::PlayerKey owner{};
         EntityId initiator{};
         if (projectile->kind == EntityKind::arrow && projectile->arrow().shot) {
@@ -86,10 +86,6 @@ bool damage(RuleContext& ctx, EntityId id, float amount, Impact cause, const Ent
             owner = projectile->trident().owner;
             if (projectile->trident().mob_owner != entity::Uuid{})
                 if (const auto* source = ctx.find_drowned(projectile->trident().mob_owner)) initiator = source->id;
-        } else if (projectile->fireball_family()) {
-            const auto source = fireball_actor(ctx, projectile->fireball().owner, projectile->position);
-            owner = source.player;
-            initiator = source.mob;
         }
         if (owner != contracts::PlayerKey{} && !ctx.presence_of(owner)) owner = {};
         if (!initiator.value && owner == contracts::PlayerKey{}) initiator = projectile->id;
