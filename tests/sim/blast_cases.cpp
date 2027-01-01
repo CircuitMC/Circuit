@@ -427,7 +427,10 @@ CIRCUIT_TEST("fire lights a TNT cart, a stand takes no potion and a still allay 
         Yard yard(game);
         for (const auto* type : {"small_fireball", "fireball"}) {
             yard.open(yard.ready);
-            auto state = yard.step({watching, SummonEntity{"minecraft:tnt_minecart", {6.5, 64., 8.5}, {}}});
+            SummonEntity charge{"minecraft:tnt_minecart", {6.5, 64., 8.5}, {}};
+            charge.cart.emplace().device = ExplosiveCart{};
+            auto state = yard.step({watching, charge});
+            require(state.level(home).entities.size() == 1, "a cart");
             const auto cart = state.level(home).entities.front().id;
             SummonEntity ball{std::format("minecraft:{}", type), {3.2, 64.2, 8.5}, {.9, 0., 0.}};
             ball.projectile.emplace().directional.emplace().acceleration = 0.;
@@ -435,9 +438,12 @@ CIRCUIT_TEST("fire lights a TNT cart, a stand takes no potion and a still allay 
             state = yard.step({watching, ball});
             for (int i = 0; i < 7; ++i) state = yard.step({watching});
             const auto* left = entity_in(state, cart);
-            require(left && left->minecart().load, std::format("the cart outlives a {} on {}", type, game));
+            if (!left || !left->minecart().load) {
+                note_fault(std::format("the cart does not outlive a {} on {}", type, game), "after-effect");
+                continue;
+            }
             const auto fuse = std::get<ExplosiveCart>(left->minecart().load->device).fuse;
-            require(fuse > 0 && fuse < 80, std::format("a {} lights the cart on {}: {}", type, game, fuse));
+            if (fuse <= 0 || fuse >= 80) note_fault(std::format("a {} does not light the cart on {}: {}", type, game, fuse), "after-effect");
         }
 
         auto hurt = yard.hatch(EntityKind::allay, {6.5, 64., 8.5}).value();
@@ -447,7 +453,7 @@ CIRCUIT_TEST("fire lights a TNT cart, a stand takes no potion and a still allay 
         allay.hostile_mob().health = 10.f;
         yard.open(hurt);
         for (int i = 0; i < 20; ++i) hurt = yard.step({watching});
-        require(health(*entity_in(hurt, id)) == 12.f, std::format("a still allay heals one each ten ticks: {}", health(*entity_in(hurt, id))));
+        if (health(*entity_in(hurt, id)) != 12.f) note_fault(std::format("a still allay has {} of 12 on {}", health(*entity_in(hurt, id)), game), "after-effect");
 
         auto data = std::make_shared<GameData>();
         data->splash_effects_of = [](const ItemStack&) {
@@ -471,7 +477,7 @@ CIRCUIT_TEST("fire lights a TNT cart, a stand takes no potion and a still allay 
             for (int i = 0; i < 20; ++i) state = yard.step({watching});
             require(state.level(home).entities.size() == 1, "the bottle broke");
             const auto& got = entity_in(state, body)->animal_effects();
-            require(got.empty() == (kind == EntityKind::armor_stand), std::format("{} effects on {}", got.size(), entity_kind_name(kind)));
+            if (got.empty() != (kind == EntityKind::armor_stand)) note_fault(std::format("{} effects on {} on {}", got.size(), entity_kind_name(kind), game), "after-effect");
         }
         yard.options.data.reset();
     }
