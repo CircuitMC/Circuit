@@ -172,13 +172,18 @@ def farms(run):
 
 def explore(run):
     """Players fly fixed lines over new ground and then back and forth over the same ground, where memory must stop growing."""
-    speed, lane, options = 8, 1024, run.options
+    lane, options = run.options.lane, run.options
+    length = options.leg * 60 * options.speed
     host = run.open(settings={"view-distance": options.view or 6})
     names = [f"Scout{n}" for n in range(options.players)]
     run.bots = hosts.Bots(host, "crowd.cjs", names, view=options.view or 6)
     host.start()
     run.bots.ask("join", timeout=1800)
     run.bots.ask("order", lines=[f"gamemode creative {name}" for name in names])
+    # New ground is made in the tick that asks for it, so they take their places one after another.
+    for n, name in enumerate(names):
+        run.bots.ask("ask", line=f"execute in overworld run tp {name} 0 130 {n * lane}", answer="Teleported")
+        run.bots.ask("ask", line="execute if entity @a", answer="^Test passed")
     run.report["minutes"] = []
 
     def minute(leg, places):
@@ -188,17 +193,18 @@ def explore(run):
         found = re.search(r"count: (\d+)", str(run.bots.ask("ask", line="execute if entity @e[type=!player]", answer="^Test (passed|failed)")))
         sample["entities"] = int(found[1]) if found else 0
         # A point of every line each 256 blocks. Those within 256 blocks of a player may be loaded.
-        far = [(x, n * lane) for n in range(len(names)) for x in range(0, options.leg * 60 * speed, 256) if abs(x - places[-1]) > 256]
+        far = [(x, n * lane) for n in range(len(names)) for x in range(0, length, 256) if abs(x - places[-1]) > 256]
         sample |= {"far_loaded": run.bots.ask("loaded", places=far), "far_asked": len(far)}
         run.report["minutes"].append(sample)
         run.tell(json.dumps(sample))
 
+    # Slowly over new ground, then four times as fast over the same.
     for leg in range(options.legs):
-        line = [speed * (second + 1) for second in range(options.leg * 60)]
+        line = list(range(0, length + 1, options.speed * (4 if leg else 1)))[1:]
         if leg % 2:
-            line = [options.leg * 60 * speed - x for x in line]
-        for n in range(options.leg):
-            minute(leg, line[60 * n:60 * (n + 1)])
+            line = [length - x for x in line]
+        for at in range(0, len(line), 60):
+            minute(leg, line[at:at + 60])
     for _ in range(5):
         minute("rest", [0] * 60)
 
@@ -236,7 +242,9 @@ def main():
     parser.add_argument("--players", type=int, default=12)
     parser.add_argument("--minutes", type=float, default=60)
     parser.add_argument("--legs", type=int, default=6, help="how often the explorers fly along their lines")
-    parser.add_argument("--leg", type=int, default=8, help="minutes of one leg")
+    parser.add_argument("--leg", type=int, default=8, help="minutes of the first leg; the others are four times as fast")
+    parser.add_argument("--speed", type=int, default=2, help="blocks a second of the explorers on the first leg")
+    parser.add_argument("--lane", type=int, default=1024, help="blocks between the lines of two explorers")
     parser.add_argument("--growth", type=int, default=400, help="MiB an hour a run may still grow in its second half")
     parser.add_argument("--stages", help="only these stages of the journey, separated by commas")
     options = parser.parse_args()
