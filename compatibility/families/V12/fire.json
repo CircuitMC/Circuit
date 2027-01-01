@@ -30,12 +30,11 @@
     "client/fire",
     "growth/fire_humid"
   ],
-  "note": "Fire stays on sturdy tops and beside flammable blocks, soul fire on soul sand and soil; its block ticks age it, burn it out, burn its neighbors by their burn odds and spread it by their ignite odds and the difficulty, as both official servers do; on 1.21.8 only near players unless allowFireTicksAwayFromPlayer; items and arrows in fire, soul fire and lava burn, by each version's timing in lava; lava sets fire beside the blocks it ignites in its random ticks, as the official 1.21.8 server does draw for draw; flint and steel and fire charges set fire beside the face used (where it can stay) and light campfires and candles, and flint and steel in dispensers sets fire in front, as both official servers do; players in fire catch fire from their 20th tick in it, burn (a hurt every 20 fire ticks, the on-fire flag), are set burning by lava for 15 seconds and put out by water and rain (1.21.8 with the extinguish sound for all, 1.21.4 for the others), as both official servers do; in humid biomes it burns its neighbors and spreads less often, as both official servers do (circuit-reference-rules-v15)",
+  "note": "Fire stays on sturdy tops or beside flammable blocks. Soul fire stays on soul sand and soul soil. Fire ages, burns neighbors and spreads according to fuel and difficulty. With circuit-reference-rules-v15, humid biomes increase the chance of burning adjacent blocks and reduce spread into air. Rain can extinguish exposed fire and suppress spread. On 1.21.8 fire ticks and lava ignition require a nearby player unless allowFireTicksAwayFromPlayer is enabled. The 1.21.8 lava ignition trace also checks the random draws. Flint and steel and fire charges can light fires, campfires, candles and portal frames. Dispensers use flint and steel in the cell in front. In v15 lightning can ignite creatures and start fires on Normal and Hard with doFireTick enabled. Items, arrows, players and susceptible creatures can catch fire. Lava reaches items at tick start in 1.21.4 and after movement in 1.21.8. Players catch fire after 20 ticks of contact and take burning damage every 20 fire ticks. Lava sets them alight for 15 seconds. Water and rain put burning players out. The extinguish sound reaches other players on both versions and the burning player on 1.21.8.",
   "deviations": [
-    "rain and humid biomes do not put fire blocks out sooner",
-    "in v15 lightning can ignite creatures and start fires on Normal and Hard with doFireTick enabled. Player ignition from a direct strike alone has not been compared",
-    "a player's fire ticks grow by one or two a tick in fire after catching it, by Circuit's own draws (the official servers' draws were not recorded tick by tick)",
-    "rain reaches a player with nothing above their feet or head that stops movement or holds a fluid (Circuit's rule; a player under a roof was not recorded)",
-    "nether portals are not lit (C7)"
+    "Player ignition from a direct lightning strike alone has not been compared.",
+    "The listed comparisons do not establish the exact timing of fire going out in rain or under partial cover.",
+    "After a player catches fire, Circuit uses its own random draws to add one or two fire ticks per tick of contact. The official draws were not recorded tick by tick.",
+    "Circuit checks for blocks that stop movement or hold fluid above the player's feet or head. The player rain test uses open sky and does not measure exposure under a roof."
   ]
 }
