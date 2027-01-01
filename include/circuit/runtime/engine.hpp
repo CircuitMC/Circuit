@@ -425,7 +425,7 @@ public:
     [[nodiscard]] virtual std::vector<std::string> sequence_names() const { return {}; }
     [[nodiscard]] virtual std::vector<std::string> scheduled_functions() const { return {}; }
     // The state of a named sequence, or the one it would start with. All
-    // dimensions share them (structloot/levels).
+    // dimensions share them under the current rules (structloot/levels).
     // None for an engine that does not tell it.
     [[nodiscard]] virtual std::optional<gameplay::RandomSequence> random_sequence(
         const std::string&, const gameplay::SequenceIdHash&) const { return std::nullopt; }
