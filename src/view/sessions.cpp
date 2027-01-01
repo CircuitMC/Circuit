@@ -864,7 +864,7 @@ void Sessions::teleport_level(Player& p, DimensionId to, Vec3 position, std::opt
 }
 
 bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, const runtime::Engine& engine,
-                               net::Outbox& out, bool respawn) {
+                               net::Outbox& out, bool respawn, bool own_angles) {
     const auto from = p.dimension;
     if (!projects(avatar.dimension) || !view_.columns().standard_registry(p.id) ||
         !relocate_camera(p, avatar.position, avatar.dimension)) return false;
@@ -911,7 +911,9 @@ bool Sessions::transfer_player(Player& p, const gameplay::PlayerAvatar& avatar, 
     const bool entering = !pearl && !command && from != DimensionId::the_end && avatar.portal.cooldown != 0;
     // The End fixes yaw. Nether portals rotate it relative to the
     // current look. Both preserve pitch and rotate the client's motion.
-    const std::uint32_t flags = pearl ? 504 : !entering ? 0 : p.dimension == DimensionId::the_end ? 496 : 504;
+    // A command without angles leaves them to the client.
+    if (command) own_angles = !command->turn;
+    const std::uint32_t flags = pearl ? 504 : own_angles ? 24 : !entering ? 0 : p.dimension == DimensionId::the_end ? 496 : 504;
     const auto yaw = flags & 8 ? std::remainder(facing - p.yaw, 360.f) : facing;
     const auto pitch = flags & 16 ? target_pitch - p.pitch : target_pitch;
     p.awaiting_position = true;
@@ -1077,7 +1079,12 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             continue;
         }
         const bool changed_level = avatar.dimension != p.dimension;
-        if (changed_level && !transfer_player(p, avatar, engine, out, respawn)) {
+        bool own_angles{};
+        if (const auto rows = transports.find(p.key()); changed_level && rows != transports.end())
+            for (const auto* entry : rows->second)
+                if (entry->request.mode == PlayerTransport::Mode::teleport && entry->destination == avatar.dimension)
+                    own_angles = (entry->request.relative & 24) == 24 && entry->request.yaw == 0 && entry->request.pitch == 0;
+        if (changed_level && !transfer_player(p, avatar, engine, out, respawn, own_angles)) {
             lost.push_back(id);
             continue;
         }

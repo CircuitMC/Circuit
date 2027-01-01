@@ -272,7 +272,8 @@ private:
     void update_avatars(const runtime::Engine& engine, net::Outbox& out);
     void teleport_level(Player&, contracts::DimensionId, contracts::Vec3,
                         std::optional<std::pair<float, float>>, const runtime::Engine&);
-    bool transfer_player(Player&, const gameplay::PlayerAvatar&, const runtime::Engine&, net::Outbox&, bool respawn);
+    bool transfer_player(Player&, const gameplay::PlayerAvatar&, const runtime::Engine&, net::Outbox&, bool respawn,
+                         bool own_angles);
     struct MotionReport {
         std::uint64_t admission;
         net::ConnId id;
