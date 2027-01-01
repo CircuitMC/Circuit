@@ -283,13 +283,16 @@ static bool is_redstone_ore(BlockState s) {
 
 bool is_dark_ore(BlockState s) { return is_redstone_ore(s) && value_of(s, "lit") == "false"; }
 
+// Dust flies from each side of the ore that no whole block covers, two draws
+// a side (ore_dust: a double slab, mud and soul sand cover it; glass, leaves,
+// ice, slime and farmland do not).
 void light_ore(RuleContext& ctx, BlockPos pos, BlockState s) {
     if (ctx.bundle().rules->id != contracts::portal_rules || !is_redstone_ore(s)) return;
     for (const auto d : contracts::all_directions) {
         const auto near = physics::registry_state_of(ctx.block(pos.relative(d)));
         const auto block = near ? registry::block_of(*near) : std::nullopt;
-        if (block && registry::block(*block).opaque) continue;
-        for (int i = 0; i < 3; ++i) (void)ctx.random_float();
+        if (block && (registry::block(*block).opaque || occludes_whole(*near))) continue;
+        for (int i = 0; i < 2; ++i) (void)ctx.random_float();
     }
     if (is_dark_ore(s)) set_block(ctx, pos, with(s, "lit", "true"));
 }

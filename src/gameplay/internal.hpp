@@ -922,6 +922,7 @@ void weathering_random_tick(RuleContext& ctx, BlockPos pos, BlockState s);
 bool is_dark_ore(BlockState s);
 // Redstone ore lights up under a hand or under what moves on it. Its dust
 // draws three numbers at each face that no solid cube covers, lit or not.
+bool occludes_whole(std::uint32_t state);
 void light_ore(RuleContext& ctx, BlockPos pos, BlockState s);
 // Pointed dripstone (dripstone.cpp).
 bool is_pointed_dripstone(BlockState s);
