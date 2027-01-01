@@ -1,0 +1,12 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "Food, healing, love, sitting and dye through two clicks and a reconnect",
+  "families": ["V24", "V26", "V29"],
+  "needs": ["client", "ticks"],
+  "requires": ["entity_data", "storage_log"],
+  "minutes": 5,
+  "seed": 347,
+  "samples": 1,
+  "world": {"load": [-16, -16, 31, 31]},
+  "rules": {"mob_spawning": false, "daylight_cycle": false, "weather_cycle": false, "random_tick_speed": 0, "patrol_spawning": false, "trader_spawning": false, "insomnia": false}
+}

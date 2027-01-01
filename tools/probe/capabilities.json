@@ -6,6 +6,14 @@
       "question": "Can the clock be frozen and stepped with /tick?",
       "detect": {"command": "tick query", "accepted": true, "refused": false}
     },
+    "entity_data": {
+      "question": "Can a scene ask for one field of a selected creature?",
+      "detect": {"command": "data get entity @e[limit=1] UUID", "accepted": true, "refused": false}
+    },
+    "storage_log": {
+      "question": "Can a tick function store observations in command storage?",
+      "detect": {"command": "data get storage scene:log", "accepted": true, "refused": false}
+    },
     "inline_predicates": {
       "question": "Does `execute if predicate` take a predicate written in the command?",
       "detect": {"command": "execute if predicate {condition:\"minecraft:all_of\",terms:[]}", "accepted": true, "refused": false}

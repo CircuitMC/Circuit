@@ -70,6 +70,8 @@
   },
   "capabilities": {
     "tick_command": true,
+    "entity_data": true,
+    "storage_log": true,
     "inline_predicates": true,
     "entity_component_predicates": true,
     "split_potion_entities": true,
