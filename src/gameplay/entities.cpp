@@ -336,7 +336,9 @@ InWater water_at(RuleContext& ctx, const physics::Aabb& entity) {
                 ++count;
             }
     if (std::sqrt(sum.x * sum.x + sum.y * sum.y + sum.z * sum.z) > 0.0) {
-        sum = {sum.x / count, sum.y / count, sum.z / count};
+        // The mean is a product with 1 / count, which rounds its own way for three cells (random_cells_a).
+        if (const double share = 1.0 / count; live(ctx)) sum = {sum.x * share, sum.y * share, sum.z * share};
+        else sum = {sum.x / count, sum.y / count, sum.z / count};
         const double length = std::sqrt(sum.x * sum.x + sum.y * sum.y + sum.z * sum.z);
         out.push = {sum.x / length * 0.014, sum.y / length * 0.014, sum.z / length * 0.014};
     }

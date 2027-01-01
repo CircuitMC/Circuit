@@ -349,6 +349,7 @@ machine lift_kinds_b plain 5 1.21.8 1.21.4
 machine long_sorter plain 232 1.21.8 1.21.4
 machine low_floors plain 4 1.21.8 1.21.4
 machine offset_shapes plain 4 1.21.8 1.21.4
+machine ore_dust plain 20 1.21.8 1.21.4
 machine own_kinds_in_carts plain 5 1.21.8
 machine own_kinds_stop_carts plain 5 1.21.8
 machine piston_arrivals plain 4 1.21.8 1.21.4
@@ -366,6 +367,7 @@ machine sensor_breaks plain 5 1.21.8 1.21.4
 machine sensor_hears plain 6 1.21.8 1.21.4
 machine shaken_loose plain 3 1.21.8 1.21.4
 machine tnt_carts plain 11 1.21.4
+machine unfit_arrivals plain 9 1.21.8 1.21.4
 machine wire_draws plain 20 1.21.8 1.21.4
 machine wire_watchers plain 6 1.21.8 1.21.4
 machine c_dust_shape redstone_experiments 2 1.21.8 1.21.4

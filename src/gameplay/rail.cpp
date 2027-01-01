@@ -140,10 +140,7 @@ public:
         ends_ = ends_of(pos_, *shape);
         const auto next = state_.with_level(static_cast<std::uint8_t>(*shape));
         if (!always && ctx_.block(pos_) == next) return;
-        state_ = next;
-        ctx_.updater().laid = pos_;
-        set_block(ctx_, pos_, next);
-        ctx_.updater().laid.reset();
+        take(next);
         for (std::size_t i = 0; i < ends_.size(); ++i)
             if (auto r = find(ctx_, ends_[i])) {
                 r->prune();
@@ -187,8 +184,17 @@ private:
         }
         shape = rise(shape);
         if (!shape) shape = north_south;
-        state_ = state_.with_level(static_cast<std::uint8_t>(*shape));
-        set_block(ctx_, pos_, state_);
+        take(state_.with_level(static_cast<std::uint8_t>(*shape)));
+    }
+    // Writes a shape. A powered, activator or detector rail that turned where
+    // nothing bears it breaks once its neighbors have heard, before the rails
+    // at its ends join it (rail_ends, random machines).
+    void take(BlockState next) {
+        const bool turned = is_rail(ctx_.block(pos_)) && shape_of(ctx_.block(pos_)) != shape_of(next);
+        state_ = next;
+        set_block(ctx_, pos_, next);
+        if (!turned || ctx_.bundle().rules->id != contracts::portal_rules) return;
+        if (const auto now = ctx_.block(pos_); is_rail(now) && !curves(now) && unsupported(ctx_, pos_, shape_of(now))) destroy_block(ctx_, pos_);
     }
 
     RuleContext& ctx_;
@@ -330,10 +336,6 @@ void rail_neighbor_changed(RuleContext& ctx, BlockPos pos, std::optional<BlockSt
     update_rail(ctx, pos, s, cause);
 }
 } // namespace
-
-void rail_turned(RuleContext& ctx, BlockPos pos, BlockState s) {
-    if (ctx.updater().laid != pos && !curves(s) && unsupported(ctx, pos, shape_of(s))) destroy_block(ctx, pos);
-}
 
 void rail_placed(RuleContext& ctx, BlockPos pos, bool powered_item) {
     Track(ctx, pos).place(has_neighbor_signal(ctx, pos), true);

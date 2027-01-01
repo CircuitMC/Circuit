@@ -122,7 +122,7 @@ CIRCUIT_TEST("a sensor hears what an item does to a block as on the official ser
         require(heard.size() == 143, "every recorded case is read");
         for (const auto& [item, name] : uses) {
             Acoustic rig((std::string("java-") + release).c_str(), DimensionId::overworld);
-            auto state = rig.block(name.substr(0, name.find('[')));
+            auto state = name == "stone" ? blocks::stone() : rig.block(name.substr(0, name.find('[')));
             if (name.ends_with("[lit=false]")) {
                 auto props = registry::properties(state.registry_state());
                 for (auto& [key, val] : props) if (key == "lit") val = "false";
@@ -134,6 +134,7 @@ CIRCUIT_TEST("a sensor hears what an item does to a block as on the official ser
             yard.push_back(SetPlayerSlot{hand, hotbar_first, {items::by_name(std::string("minecraft:").append(item)).value(), 1}});
             rig.step(std::move(yard));
             rig.step({place(ear, rig.block("sculk_sensor"))});
+            require(rig.strict->block(rig.level, target).value() == state, std::string(name) + " stands");
             rig.step();
             PlayerUse use{hand, hotbar_first, target, Direction::up, Direction::north, Direction::north, false, true, 3, 3};
             use.cursor_y = 1;

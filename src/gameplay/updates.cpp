@@ -496,7 +496,6 @@ void on_placed(RuleContext& ctx, BlockPos pos, BlockState state, BlockState prev
     // A rail of another block or moved in takes its shape.
     case BlockType::rail:
         if (!same_block(previous, state)) rail_placed(ctx, pos, by_player && state.flag());
-        else if (ctx.bundle().rules->id == contracts::portal_rules && state.level() != previous.level()) rail_turned(ctx, pos, state);
         break;
     case BlockType::other:
         if (ctx.bundle().rules->id == contracts::portal_rules && nests::pending(state)) {

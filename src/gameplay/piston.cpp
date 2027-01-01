@@ -245,7 +245,7 @@ public:
     void finish_moving(BlockPos p, BlockState carried) {
         ctx_.remove_block_entity(p);
         const auto arrived = settled(ctx_, p, dried(carried));
-        // One that cannot stay there is gone without a drop; a rail is set down (short_pulls).
+        // One that cannot stay there is gone without a drop; a rail is set down (unfit_arrivals).
         if (live(ctx_) && !arrived.is_air() && !arrived.is(BlockType::rail) && !stays(ctx_, p, arrived)) {
             write(p, blocks::air());
             return;
