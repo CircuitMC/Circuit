@@ -159,7 +159,7 @@ std::optional<bool> CommandReader::boolean() {
     return {};
 }
 
-std::optional<std::int32_t> CommandReader::time() {
+std::optional<std::int32_t> CommandReader::time(std::int32_t low) {
     if (failure_) return {};
     const auto start = at_;
     const auto digits = number(true);
@@ -176,8 +176,8 @@ std::optional<std::int32_t> CommandReader::time() {
     }
     const auto ticks = std::floor(static_cast<double>(value * static_cast<float>(scale)) + .5);
     const auto result = static_cast<std::int32_t>(std::clamp(ticks, double(INT32_MIN), double(INT32_MAX)));
-    if (result < 0) {
-        fail("argument.time.tick_count_too_low", {0, result});
+    if (result < low) {
+        fail("argument.time.tick_count_too_low", {low, result});
         return {};
     }
     return result;

@@ -35,6 +35,15 @@ bool decimal(std::string_view text, T& value) {
 
 } // namespace
 
+bool known_particle(std::int32_t protocol, std::string_view name) {
+    static constexpr std::string_view parameterized[]{
+        "minecraft:block", "minecraft:block_crumble", "minecraft:block_marker", "minecraft:dust", "minecraft:dust_color_transition",
+        "minecraft:dust_pillar", "minecraft:entity_effect", "minecraft:falling_dust", "minecraft:item", "minecraft:sculk_charge",
+        "minecraft:shriek", "minecraft:trail", "minecraft:vibration"};
+    return server::effect_data::particle(protocol, name) || std::ranges::contains(parameterized, name) ||
+           (protocol == 772 && name == "minecraft:tinted_leaves");
+}
+
 std::optional<CommandError> parse_effect(CommandEffect& e, std::string_view text, Fields args, std::int32_t protocol,
                                          float yaw, float pitch, std::optional<Vec3> local_origin) {
     using Kind = CommandEffect::Kind;
@@ -79,13 +88,7 @@ std::optional<CommandError> parse_effect(CommandEffect& e, std::string_view text
         e.target = count >= 4 ? args[3] : "@s";
     } else {
         if (!server::effect_data::particle(protocol, e.name)) {
-            static constexpr std::string_view parameterized[]{
-                "minecraft:block", "minecraft:block_crumble", "minecraft:block_marker", "minecraft:dust",
-                "minecraft:dust_color_transition", "minecraft:dust_pillar", "minecraft:entity_effect",
-                "minecraft:falling_dust", "minecraft:item", "minecraft:sculk_charge", "minecraft:shriek",
-                "minecraft:trail", "minecraft:vibration"};
-            if (std::ranges::find(parameterized, e.name) != std::end(parameterized) ||
-                (protocol == 772 && e.name == "minecraft:tinted_leaves"))
+            if (known_particle(protocol, e.name))
                 return CommandError{translated("particle.invalidOptions", strings({"This particle requires extra data."}))};
             return CommandError{translated("particle.notFound", strings({e.name})), at(1) + name.size()};
         }

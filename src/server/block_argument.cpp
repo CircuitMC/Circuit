@@ -81,7 +81,10 @@ std::optional<BlockArgument> read_block(CommandReader& in, const protocol::Conte
             if (std::ranges::any_of(result.properties, named))
                 return in.fail("argument.block.property.duplicate", {key, result.id}, key_at), std::nullopt;
             at.blank();
-            if (!at.take('=')) return in.fail("argument.block.property.novalue", {result.id, key}), std::nullopt;
+            // A tag has no block to name, and its faults point at the start of the key and of the value.
+            if (!at.take('='))
+                return in.fail("argument.block.property.novalue", {result.tag ? "minecraft:" : result.id, key},
+                               result.tag ? std::optional(key_at) : std::nullopt), std::nullopt;
             at.blank();
             const auto value_at = in.cursor();
             auto value = at.word();
@@ -90,6 +93,7 @@ std::optional<BlockArgument> read_block(CommandReader& in, const protocol::Conte
                 return in.fail("argument.block.property.invalid", {result.id, value, key}, value_at), std::nullopt;
             result.properties.emplace_back(std::move(key), std::move(value));
             at.blank();
+            if (result.tag && !at.next()) return in.fail("argument.block.property.unclosed", {}, value_at), std::nullopt;
             if (!at.next() || at.next() == ']') continue;
             if (!at.take(',')) return in.fail("argument.block.property.unclosed"), std::nullopt;
             at.blank();

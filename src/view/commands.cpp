@@ -26,6 +26,7 @@
 #include "avatar.hpp"
 #include "calendar_feedback.hpp"
 #include "command_error.hpp"
+#include "command_syntax.hpp"
 #include "command_feedback.hpp"
 #include "../server/server_data.hpp"
 #include "../server/command_target.hpp"
@@ -378,6 +379,22 @@ bool splits_call(const server::Functions& functions, std::span<const std::string
 }
 } // namespace
 
+// Explains a text that is no command of the sender's tree.
+bool Sessions::misread(const Player& sender, std::string_view text, net::Outbox& out) {
+    if (!avatars() || !config_.command_help || !operation_commands(*config_.command_help) || command_feedback::illegal_chat_text(text))
+        return false;
+    const auto& scoped = config_.permission_help.at(permission(sender));
+    const auto fault = command_fault(scoped ? *scoped : *config_.command_help, text,
+                                     {bundle_, tables_, &wire_.components(), config_.data && config_.data->packs ? &*config_.data->packs : nullptr,
+                                      config_.data ? &config_.data->components : nullptr});
+    if (!fault) return false;
+    const bool modern = bundle_.protocol == 772;
+    const auto reply = command_feedback::diagnostic(text, command_feedback::command_failure(*fault, modern), modern);
+    out.send(sender.id, wire_.system_chat(reply.message));
+    if (reply.context) out.send(sender.id, wire_.system_chat(*reply.context));
+    return true;
+}
+
 void Sessions::local_command(Player& sender, std::string_view text, net::Outbox& out, const runtime::Engine& engine,
                              std::optional<std::size_t> reward) {
     std::string function;
@@ -390,16 +407,17 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
         function = "function " + name;
         text = function;
     }
-    // Without modifiers "execute run" is the command that follows it. One text
-    // can repeat it thousands of times.
-    constexpr std::string_view bare_execute = "execute run ";
-    if (!reward && avatars() && config_.command_help && operation_commands(*config_.command_help))
-        while (text.starts_with(bare_execute)) text.remove_prefix(bare_execute.size());
     if (!reward && !resuming_ && waiting_commands_.size() < max_waiting_commands &&
         std::ranges::contains(waiting_commands_, sender.id, &WaitingCommand::sender)) {
         waiting_commands_.push_back({sender.id, std::string(text)});
         return;
     }
+    if (!reward && !resuming_ && misread(sender, text, out)) return;
+    // Without modifiers "execute run" is the command that follows it. One text
+    // can repeat it thousands of times.
+    constexpr std::string_view bare_execute = "execute run ";
+    if (!reward && avatars() && config_.command_help && operation_commands(*config_.command_help))
+        while (text.starts_with(bare_execute)) text.remove_prefix(bare_execute.size());
     const Selecting selecting(selecting_, engine);
     // Only a wound meets a shield. Any other command finds the queue as it is.
     if (text.contains("damage") || text.contains("function")) raise_guards(engine);

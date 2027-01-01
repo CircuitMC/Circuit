@@ -307,6 +307,7 @@ private:
     void send_settings(const Player& player, bool live, net::Outbox& out) const;
     void send_ticking(net::ConnId id, net::Outbox& out) const;
     void directory_command(const Player&, std::string_view text, net::Outbox&) const;
+    bool misread(const Player& sender, std::string_view text, net::Outbox& out);
     void local_command(Player& p, std::string_view text, net::Outbox& out, const runtime::Engine& engine,
                        std::optional<std::size_t> reward = {});
     void run_reward_functions(const runtime::Engine&, net::Outbox&);

@@ -240,6 +240,7 @@ CommandError command_failure(const server::CommandFailure& failure, bool modern)
             if constexpr (std::same_as<T, std::int32_t>) return Tag::int_(v);
             else if constexpr (std::same_as<T, std::int64_t>) return Tag::long_(v);
             else if constexpr (std::same_as<T, float>) return Tag::float_(v);
+            else if constexpr (std::same_as<T, double>) return Tag::double_(v);
             else return Tag::string(v);
         }, a));
     return {typed_arguments(failure.key, std::move(arguments), modern), failure.cursor};

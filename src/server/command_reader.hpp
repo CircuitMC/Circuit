@@ -11,7 +11,7 @@
 namespace circuit::server {
 
 // A numeric argument keeps its type: the clients format each differently.
-using CommandArgument = std::variant<std::int32_t, std::int64_t, float, std::string>;
+using CommandArgument = std::variant<std::int32_t, std::int64_t, float, std::string, double>;
 
 // A translated failure. Without a cursor it has no second line.
 struct CommandFailure {
@@ -59,7 +59,7 @@ public:
     std::optional<std::int32_t> integer(std::int32_t low = INT32_MIN, std::int32_t high = INT32_MAX);
     std::optional<float> decimal(float low, float high = std::numeric_limits<float>::max());
     std::optional<bool> boolean();
-    std::optional<std::int32_t> time();
+    std::optional<std::int32_t> time(std::int32_t low = 0);
     struct Range {
         std::optional<std::int32_t> low, high;
     };
