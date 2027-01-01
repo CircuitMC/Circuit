@@ -12,7 +12,7 @@
   "requires": [
     "tick_command"
   ],
-  "minutes": 12,
+  "minutes": 10,
   "seed": 20261223,
   "samples": 1,
   "world": {
