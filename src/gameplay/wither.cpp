@@ -59,14 +59,14 @@ void advance(RuleContext& ctx, Entity& actor) {
     auto& charge = std::get<WitherData>(gear.profile.data).invulnerable;
     const auto tick = actor.tick_count + 1;
     if (charge) {
-        if (!(tick % 10)) m.health = std::min(300.f, m.health + 10.f);
+        if (!(tick % 10)) m.health = std::min(actor.maximum_health(), m.health + 10.f);
         if (!--charge) {
             const Entity source = actor;
             detonate_wither(ctx, source);
         }
         return;
     }
-    if (!(tick % 20)) m.health = std::min(300.f, m.health + 1.f);
+    if (!(tick % 20)) m.health = std::min(actor.maximum_health(), m.health + 1.f);
     auto& aim = gear.aim.edit();
     if (aim.break_delay && !--aim.break_delay) clear_space(ctx, block_of(actor.position), m.silent);
 }

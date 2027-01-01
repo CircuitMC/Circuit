@@ -53,7 +53,7 @@ Plan nourish(RuleContext& ctx, const Entity& actor, PlayerKey key, std::uint8_t 
              const Food& food, bool tame) {
     const auto& p = actor.mob().equipped().profile;
     const bool fungus_eater = actor.kind == EntityKind::hoglin || actor.kind == EntityKind::strider;
-    const auto maximum = p.maximum(ground_species(actor.kind));
+    const auto maximum = actor.maximum_health();
     const bool heal = food.healing && actor.mob().health < maximum;
     const bool court = food.breed && tame && !p.age && !p.love;
     const auto left = std::max<std::int64_t>(0, -static_cast<std::int64_t>(p.age));

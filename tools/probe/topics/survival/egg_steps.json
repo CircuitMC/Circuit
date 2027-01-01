@@ -1,0 +1,35 @@
+{
+  "schema": "circuit-probe-1",
+  "title": "How often a player's steps break turtle eggs, and whether sneaking feels a fall on slime",
+  "families": [
+    "V11",
+    "V22"
+  ],
+  "needs": [
+    "client",
+    "ticks"
+  ],
+  "requires": [
+    "tick_command"
+  ],
+  "minutes": 5,
+  "seed": 20261223,
+  "samples": 1,
+  "world": {
+    "load": [
+      -16,
+      -16,
+      31,
+      31
+    ]
+  },
+  "rules": {
+    "mob_spawning": false,
+    "daylight_cycle": false,
+    "weather_cycle": false,
+    "random_tick_speed": 0,
+    "patrol_spawning": false,
+    "trader_spawning": false,
+    "insomnia": false
+  }
+}
