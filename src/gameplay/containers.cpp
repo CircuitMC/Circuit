@@ -63,6 +63,7 @@ struct Inventory {
     std::array<const BlockEntity*, 2> entities{};
     BlockEntity* local = nullptr;
     std::optional<Direction> face;
+    bool is_hopper = false;
     bool furnace = false;
     bool crafter = false;
     bool brewing = false;
@@ -105,9 +106,8 @@ struct Inventory {
         return vehicle(ctx, *ctx.peek_entity(options[n]));
     }
 
-    static Inventory open(RuleContext& ctx, BlockPos pos, std::optional<Direction> face = std::nullopt) {
+    static Inventory open(RuleContext& ctx, BlockPos pos, BlockState state, std::optional<Direction> face) {
         Inventory inv;
-        const auto state = ctx.block(pos);
         if (ctx.bundle().rules->id == contracts::portal_rules && jukebox_record(state)) {
             const auto* be = ctx.peek_block_entity(pos);
             if (!be || !be->jukebox_ticks) return {};
@@ -125,6 +125,7 @@ struct Inventory {
             }
         }
         inv.face = face;
+        inv.is_hopper = state.is(BlockType::hopper);
         inv.furnace = state.is(BlockType::furnace);
         inv.crafter = state.is(BlockType::crafter);
         inv.brewing = state.is(BlockType::brewing_stand);
@@ -135,8 +136,9 @@ struct Inventory {
         return inv;
     }
     static Inventory hopper(RuleContext& ctx, BlockPos pos, BlockEntity& self) {
-        if (self.loot) return open(ctx, pos);
+        if (self.loot) open_bonus(ctx, pos);
         Inventory inv;
+        inv.is_hopper = true;
         inv.parts = {{pos}, 1};
         inv.entities[0] = &self;
         inv.local = &self;
@@ -230,8 +232,8 @@ bool all_empty(const BlockEntity& be) {
     return std::ranges::all_of(be.slots, [](const ItemStack& s) { return s.empty(); });
 }
 
-bool empty_hopper(RuleContext& ctx, const Inventory& to) {
-    return !to.mobile.value && to.parts.count == 1 && ctx.block(to.parts[0]).is(BlockType::hopper) && all_empty(*to.entities[0]);
+bool empty_hopper(const Inventory& to) {
+    return to.is_hopper && all_empty(*to.entities[0]);
 }
 
 // Moves one item from `from` to `to`, trying source slots in combined order.
@@ -239,7 +241,7 @@ bool empty_hopper(RuleContext& ctx, const Inventory& to) {
 // moves the item on, or 7 when it already ticked in this tick before the
 // pushing hopper (hopper_chained): either way it passes the item on 8 ticks later.
 bool transfer_one(RuleContext& ctx, const Inventory& from, const Inventory& to, bool from_hopper = false) {
-    const bool receiving_hopper = empty_hopper(ctx, to);
+    const bool receiving_hopper = empty_hopper(to);
     for (std::size_t i = 0; i < from.parts.count; ++i)
         for (const auto j : from.slots(i)) {
             const auto& stack = from.entities[i]->slots[j];
@@ -502,7 +504,7 @@ void cart::collect(RuleContext& ctx, const Entity& e) {
     const auto above = contracts::block_of({p.x, p.y + 1, p.z});
     const auto block = ctx.block(above);
     const bool composter = block.is(BlockType::composter);
-    auto src = Inventory::open(ctx, above, Direction::down);
+    auto src = Inventory::open(ctx, above, block, Direction::down);
     if (!composter && !src.valid()) src = Inventory::passing(ctx, above, e.id);
     // The upper box is one block wide and reaches two blocks above
     // the feet. At axle height the cart sweeps a wider second box.
@@ -530,9 +532,7 @@ void cart::collect(RuleContext& ctx, const Entity& e) {
     if (!high || !collect_box(upper)) collect_box(sweep);
 }
 
-void tick_hopper(RuleContext& ctx, BlockPos pos) {
-    const auto s = ctx.block(pos);
-    if (!s.is(BlockType::hopper)) return;
+void tick_hopper(RuleContext& ctx, BlockPos pos, BlockState s) {
     auto* self_entity = ctx.block_entity(pos);
     if (!self_entity) return;
     self_entity->ticked = ctx.now();
@@ -542,11 +542,12 @@ void tick_hopper(RuleContext& ctx, BlockPos pos) {
     if (!s.flag()) return;
     const auto self = Inventory::hopper(ctx, pos, *self_entity);
     bool moved = false;
-    const auto front = pos.relative(s.facing());
-    if (ctx.block(front).is(BlockType::composter)) moved = compost_one(ctx, self, front, contracts::opposite(s.facing()));
-    else if (!ctx.block(front).is(BlockType::chest) || !all_empty(*self_entity)) {
-        auto target = Inventory::open(ctx, front, contracts::opposite(s.facing()));
-        if (!target.valid() && !all_empty(*self_entity)) target = Inventory::passing(ctx, front);
+    const auto front_pos = pos.relative(s.facing());
+    const auto front = ctx.block(front_pos);
+    if (front.is(BlockType::composter)) moved = compost_one(ctx, self, front_pos, contracts::opposite(s.facing()));
+    else if (!front.is(BlockType::chest) || !all_empty(*self_entity)) {
+        auto target = Inventory::open(ctx, front_pos, front, contracts::opposite(s.facing()));
+        if (!target.valid() && !all_empty(*self_entity)) target = Inventory::passing(ctx, front_pos);
         if (target.valid()) moved = transfer_one(ctx, self, target, true);
     }
     const auto above_pos = pos.relative(Direction::up);
@@ -561,7 +562,7 @@ void tick_hopper(RuleContext& ctx, BlockPos pos) {
         if (composter_ready(above)) moved = take_bone_meal(ctx, self, above_pos) || moved;
     } else if (is_container(above.type()) ||
                (ctx.bundle().rules->id == contracts::portal_rules && (jukebox_record(above) || is_decorated_pot(above)))) {
-        if (const auto source = Inventory::open(ctx, above_pos, Direction::down); source.valid())
+        if (const auto source = Inventory::open(ctx, above_pos, above, Direction::down); source.valid())
             moved = transfer_one(ctx, source, self) || moved;
     } else if (!above.is_unloaded() && !is_solid(above)) {
         if (const auto source = Inventory::passing(ctx, above_pos); source.valid())
@@ -572,11 +573,11 @@ void tick_hopper(RuleContext& ctx, BlockPos pos) {
 }
 
 bool insert_one(RuleContext& ctx, BlockPos pos, const ItemStack& stack, std::optional<Direction> face) {
-    const auto to = Inventory::open(ctx, pos, face);
+    const auto to = Inventory::open(ctx, pos, ctx.block(pos), face);
     if (!to.valid() || stack.empty()) return false;
     const auto target = to.insert_slot(stack);
     if (!target) return false;
-    const bool receiving_hopper = empty_hopper(ctx, to);
+    const bool receiving_hopper = empty_hopper(to);
     auto& receiver = to.edit(target->first);
     auto& slot = receiver.slots[target->second];
     const auto before = slot;
@@ -589,9 +590,9 @@ bool insert_one(RuleContext& ctx, BlockPos pos, const ItemStack& stack, std::opt
 }
 
 ItemStack insert_stack(RuleContext& ctx, BlockPos pos, ItemStack stack, std::optional<Direction> face) {
-    const auto to = Inventory::open(ctx, pos, face);
+    const auto to = Inventory::open(ctx, pos, ctx.block(pos), face);
     if (!to.valid()) return stack;
-    const bool receiving_hopper = empty_hopper(ctx, to);
+    const bool receiving_hopper = empty_hopper(to);
     bool moved = false;
     while (!stack.empty()) {
         const auto target = to.insert_slot(stack);

@@ -68,6 +68,35 @@ CIRCUIT_TEST("dense hopper columns keep the replacement inventory across restore
     }
 }
 
+CIRCUIT_TEST("a hopper pushes into the front chest before drawing from above on each eighth tick") {
+    // hopper_chain on both releases, restored just before the first push.
+    const BlockPos top{5, 4, 5}, front{6, 3, 5};
+    for (auto version : versions) {
+        Replay run(**BundleRegistry::select_for_replay(version, portal_rules));
+        run.step({ticket(1, {}, 0)});
+        auto state = run.step({place(top, blocks::chest()), insert(top, 0, items::iron_ingot, 3),
+                               place(hopper, blocks::hopper(Direction::east)), place(front, blocks::chest())});
+        const auto check = [&](int above, int inside, int ahead) {
+            const auto count = [&](BlockPos pos) {
+                const auto* be = block_entity_at(state, pos);
+                require(be, "all three inventories present");
+                return be->slots.at(0).count;
+            };
+            require(count(top) == above && count(hopper) == inside && count(front) == ahead, "ingots in slot zero");
+        };
+        check(2, 1, 0);
+        for (int i = 0; i < 7; ++i) state = run.step();
+        check(2, 1, 0);
+        run.open(state);
+        state = run.step();
+        check(1, 1, 1);
+        for (int i = 0; i < 8; ++i) state = run.step();
+        check(0, 1, 2);
+        for (int i = 0; i < 8; ++i) state = run.step();
+        check(0, 0, 3);
+    }
+}
+
 CIRCUIT_TEST("hoppers draw from furnace and brewing stand bottom slots in order across a restore") {
     const BlockPos furnace{5, 4, 5}, bottles{8, 3, 5}, stand{8, 4, 5};
     for (auto version : versions) {

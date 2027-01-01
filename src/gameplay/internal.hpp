@@ -516,7 +516,7 @@ void tick_daylight_detector(RuleContext& ctx, BlockPos pos, BlockState s);
 void use_daylight_detector(RuleContext& ctx, BlockPos pos, BlockState s);
 
 void check_hopper(RuleContext& ctx, BlockPos pos);
-void tick_hopper(RuleContext& ctx, BlockPos pos);
+void tick_hopper(RuleContext& ctx, BlockPos pos, BlockState s);
 // One item of the kind of `stack` into the container at `pos`, at the first
 // slot that takes it (in combined order); an empty hopper that receives it
 // waits 8 ticks. Returns whether it went in.
