@@ -154,5 +154,26 @@ CIRCUIT_TEST("cracks reach a viewer less than 32 blocks from the corner of the b
         }
     }
 }
+
+CIRCUIT_TEST("a walking player digs what both ends of the step reach") {
+    for (auto version : versions) {
+        Dig h(version);
+        const auto moss = BlockState::registered(
+            registry::block(registry::find_block(h.bundle.schema.content_release, "slime_block").value()).default_state);
+        // From x 0.5 the sixth block is in reach, the seventh only after the step.
+        constexpr BlockPos near{5, 0, 0}, far{6, 0, 0};
+        h.tick({place(near, moss), place(far, moss)});
+        h.move(0.7);
+        h.dig(0, near);
+        h.dig(0, far);
+        h.tick();
+        require(h.engine->block(level, near)->is_air(), "the step and the dig share a tick");
+        require(!h.engine->block(level, far)->is_air(), "the step alone does not extend the reach");
+        h.move(0.9);
+        h.dig(0, far);
+        h.tick();
+        require(h.engine->block(level, far)->is_air(), "once there, it does");
+    }
+}
 } // namespace
 } // namespace circuit::test::avatar
