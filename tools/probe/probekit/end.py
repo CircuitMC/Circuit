@@ -38,7 +38,9 @@ def enter(watch):
         if name == "cara":
             server.setup("gamemode spectator cara")
         else:
-            server.setup(encounter.robust(server, name, 1000), f"effect give {name} instant_health 1 10")
+            server.setup(encounter.robust(server, name, 1000))
+            server.step(1)
+            server.setup(f"effect give {name} instant_health 1 10")
     server.step(4)
     watch.discard()
     for i, name in enumerate(watch.players):
