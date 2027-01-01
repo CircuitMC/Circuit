@@ -194,6 +194,13 @@ struct Compiler {
     StackTest stack_test(const Json&, int depth);
     // A component as a table of components in JSON gives it.
     protocol::Bytes component_value(std::string_view name, const Json&);
+    // A table of components ("!name" removes one) as changes of a stack.
+    struct ComponentChange {
+        std::string key;
+        std::optional<protocol::Bytes> value;
+        std::optional<std::int32_t> damage;
+    };
+    std::vector<ComponentChange> component_changes(const Json& components);
     // A test of one component: its value, or a predicate on parts of it.
     std::function<bool(const ItemStack&)> component_test(std::string_view name, const Json&, bool partial, int depth);
     std::shared_ptr<const Kit> kit();
@@ -204,6 +211,8 @@ struct Compiler {
     std::string_view checking_file{}; // validate one external file before linking references
 };
 
+// False when the components do not go together; the stack stays as it was.
+bool change_components(const Kit&, ItemStack&, const std::vector<Compiler::ComponentChange>&);
 [[nodiscard]] std::expected<void, std::string> check_files(data::DataPacks&, const GameData&,
     const protocol::ContentTables&, const protocol::ComponentCodec&, const protocol::ComponentContext&,
     std::string_view release);

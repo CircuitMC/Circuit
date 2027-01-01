@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "recipe_compiler.hpp"
+#include "reward_program.hpp"
 #include <circuit/auth/json.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/protocol/components.hpp>
@@ -49,7 +50,8 @@ class Compiler {
 public:
     Compiler(const data::DataPacks& packs, const contracts::VersionBundle& bundle, const std::vector<RegistryEntries>& registries)
         : packs_(packs), bundle_(bundle), registries_(registries), tables_(protocol::ContentTables::for_protocol(bundle.protocol)),
-          components_(protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)) {}
+          components_(protocol::ComponentCodec::for_protocol(bundle.schema.component_schema)),
+          context_(component_context(bundle, registries)) {}
 
     // Checks one recipe; returns the crafting recipe the rules match, if any.
     std::optional<recipes::Recipe> recipe(const std::string& id, const Json& j, std::string& type) {
@@ -63,7 +65,7 @@ public:
             category(j, crafting_categories);
             optional_string(j, "group");
             shaped(j, r);
-            r.result = crafted(j.find("result"));
+            r.result = result(j.find("result"));
             return r;
         }
         if (type == "minecraft:crafting_shapeless") {
@@ -74,7 +76,7 @@ public:
             if (!list || list->kind() != Json::Kind::array) invalid("no ingredients");
             if (list->items().empty() || list->items().size() > 9) invalid("1 to 9 ingredients");
             for (const auto& i : list->items()) r.ingredients.push_back(ingredient(&i));
-            r.result = crafted(j.find("result"));
+            r.result = result(j.find("result"));
             return r;
         }
         if (type == "minecraft:crafting_transmute") {
@@ -86,7 +88,7 @@ public:
             // An item id before 1.21.5, then a stack template.
             const auto* res = j.find("result");
             if (bundle_.schema.data_pack_format >= format_1_21_5) {
-                r.result = crafted(res);
+                r.result = result(res);
             } else {
                 if (!res || res->kind() != Json::Kind::string) invalid("result is not an item id");
                 r.result = {item(res->as_string()), 1};
@@ -120,7 +122,7 @@ public:
                    : type == "minecraft:blasting" ? gameplay::recipes::Cooking::Kind::blasting
                    : type == "minecraft:smoking" ? gameplay::recipes::Cooking::Kind::smoking : gameplay::recipes::Cooking::Kind::campfire;
             c.ingredient = ingredient(j.find("ingredient"));
-            c.result = result(j.find("result")).first;
+            c.result = result(j.find("result"));
             if (const auto* xp = j.find("experience"); xp && xp->kind() != Json::Kind::number) invalid("experience is not a number");
             else if (xp) c.experience = static_cast<float>(std::clamp<double>(xp->as_number(), -FLT_MAX, FLT_MAX));
             if (const auto* time = j.find("cookingtime"); time && !whole(*time, 1, INT32_MAX)) invalid("cooking time");
@@ -133,7 +135,7 @@ public:
             gameplay::recipes::Stonecutting c;
             c.id = std::string(id);
             c.ingredient = ingredient(j.find("ingredient"));
-            c.result = result(j.find("result")).first;
+            c.result = result(j.find("result"));
             if (stonecutting_) stonecutting_->push_back(std::move(c));
             return std::nullopt;
         }
@@ -149,12 +151,8 @@ public:
             if (template_) s.template_item = taken;
             if (addition) s.addition = added;
             s.base = base;
-            // A transform's result with components of its own is not made.
-            bool made = true;
             if (type == "minecraft:smithing_transform") {
-                const auto [stack, has_components] = result(j.find("result"));
-                s.result = stack;
-                made = !has_components;
+                s.result = result(j.find("result"));
             } else {
                 s.kind = gameplay::recipes::Smithing::Kind::trim;
             }
@@ -171,7 +169,7 @@ public:
             add(smithing_template_, taken);
             add(smithing_addition_, added);
             add(smithing_base_, base);
-            if (smithing_ && made) smithing_->push_back(std::move(s));
+            if (smithing_) smithing_->push_back(std::move(s));
             return std::nullopt;
         }
         invalid(std::format("unknown type {}", type));
@@ -229,8 +227,7 @@ private:
     }
 
     // A stack template: {"id": ..., "count": 1-99, "components": {...}}.
-    // Returns the stack without components, and whether it has some.
-    std::pair<contracts::ItemStack, bool> result(const Json* j) const {
+    contracts::ItemStack result(const Json* j) const {
         if (!j || j->kind() != Json::Kind::object) invalid("no result");
         const auto* id = j->string("id");
         if (!id) invalid("result without an id");
@@ -239,24 +236,20 @@ private:
             if (!whole(*count, 1, 99)) invalid("result count");
             out.count = static_cast<std::uint8_t>(count->as_number());
         }
-        if (out.count > gameplay::items::max_stack(out.item)) invalid("result count above the item's stack size");
-        bool with_components = false;
         if (const auto* components = j->find("components")) {
-            if (components->kind() != Json::Kind::object) invalid("result components");
-            for (const auto& [name, value] : components->members()) {
-                const std::string_view type = name.starts_with('!') ? std::string_view(name).substr(1) : std::string_view(name);
-                if (!components_ || !components_->type_id(type)) invalid("unknown result component");
+            if (!components_) throw NotCrafted{"result components"};
+            static const gameplay::GameData none; // values of components need no rules
+            rewards::Compiler values{packs_, *tables_, *components_, context_, none};
+            try {
+                if (!rewards::change_components(*values.kit(), out, values.component_changes(*components))) invalid("result components do not go together");
+            } catch (const rewards::Invalid& e) {
+                invalid("result: " + e.reason);
+            } catch (const rewards::Unavailable&) {
+                throw NotCrafted{"result components"};
             }
-            with_components = !components->members().empty();
         }
-        return {out, with_components};
-    }
-    // The result of a crafting recipe the rules match. Component values in
-    // results are not read yet: such a recipe is valid but not crafted.
-    contracts::ItemStack crafted(const Json* j) const {
-        const auto [stack, with_components] = result(j);
-        if (with_components) throw NotCrafted{"result components"};
-        return stack;
+        if (out.count > gameplay::items::max_stack(out)) invalid("result count above the item's stack size");
+        return out;
     }
 
     void shaped(const Json& j, recipes::Recipe& r) const {
@@ -318,6 +311,7 @@ private:
     const std::vector<RegistryEntries>& registries_;
     const protocol::ContentTables* tables_;
     const protocol::ComponentCodec* components_;
+    protocol::ComponentContext context_;
 };
 // An item of the version's registry by its id, if it has one.
 std::optional<std::uint16_t> known_item(const contracts::VersionBundle& bundle, std::string_view name) {

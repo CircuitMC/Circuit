@@ -68,7 +68,7 @@ void cutter_input_changed(RuleContext& ctx, PlayerInventory& inv, const ItemStac
 }
 // What a smithing table makes of a template, a base and an addition: the
 // first recipe (in id order) that takes them decides. A transform gives
-// its result the base's damage and components; a trim gives the base the
+// its result the base's damage and components under its own; a trim gives the base the
 // addition's material in the recipe's pattern (the template item's before
 // 1.21.5), and nothing when it already has that trim.
 ItemStack smithed(const GameData& data, const ItemStack& template_item, const ItemStack& base, const ItemStack& addition) {
@@ -79,9 +79,7 @@ ItemStack smithed(const GameData& data, const ItemStack& template_item, const It
         if (!fits(r.template_item, template_item) || base.empty() || !r.base.test(base.item) || !fits(r.addition, addition)) continue;
         auto made = base;
         if (r.kind == recipes::Smithing::Kind::transform) {
-            made.item = r.result.item;
-            made.count = r.result.count;
-            return made;
+            return recipes::made_from(base, r.result);
         }
         const auto material = data.trim_materials.find(addition.item);
         auto pattern = r.pattern;

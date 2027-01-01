@@ -457,7 +457,15 @@ Bytes Compiler::component_value(std::string_view name, const Json& value) {
     require(type && name != "damage");
     std::optional<Bytes> out;
     if (item_metadata::text(name) && name != "lore") {
-        out = item_metadata::text_value(codec, *type, plain_text(value, tables), context, false);
+        // In a table of components 1.21.4 has text as a string of JSON.
+        std::optional<Json> inner;
+        if (!modern(*kit())) {
+            if (value.kind() != Json::Kind::string) invalid("text that is not a string");
+            auto parsed = Json::parse(value.as_string());
+            if (!parsed) invalid("text that is not JSON");
+            inner = std::move(*parsed);
+        }
+        out = item_metadata::text_value(codec, *type, plain_text(inner ? *inner : value, tables), context, false);
     } else if (item_metadata::accepts(name) && name != "lore") {
         out = item_metadata::encode(codec, *type, literal(value), context);
     } else {
@@ -468,6 +476,37 @@ Bytes Compiler::component_value(std::string_view name, const Json& value) {
     }
     require(out.has_value());
     return std::move(*out);
+}
+
+std::vector<Compiler::ComponentChange> Compiler::component_changes(const Json& components) {
+    if (components.kind() != Json::Kind::object) invalid("components are not an object");
+    std::vector<ComponentChange> changes;
+    for (const auto& [name, value] : components.members()) {
+        const bool remove = name.starts_with('!');
+        const auto full = key(std::string_view(name).substr(remove));
+        if (!full.starts_with("minecraft:") || !codec.type_id(full.substr(10))) invalid("unknown component " + full);
+        auto& change = changes.emplace_back(full.substr(10));
+        if (remove) continue; // whatever the value is
+        if (change.key == "damage") {
+            if (value.kind() != Json::Kind::number || value.as_number() < 0) invalid("negative damage");
+            change.damage = integer(value, 0, std::numeric_limits<std::int32_t>::max());
+        } else change.value = component_value(change.key, value);
+    }
+    return changes;
+}
+
+bool change_components(const Kit& kit, ItemStack& stack, const std::vector<Compiler::ComponentChange>& changes) {
+    auto next = open(kit, stack);
+    for (const auto& [name, value, damage] : changes) {
+        const auto type = *kit.codec.type_id(name);
+        next.added.erase(type);
+        next.removed.erase(type);
+        if (name == "damage") next.damage = damage;
+        if (!value && !damage) {
+            if (has_default(kit, stack.item, name)) next.removed.insert(type);
+        } else if (value && default_component(kit, stack.item, name) != value) next.added.emplace(type, *value);
+    }
+    return close(kit, stack, next);
 }
 
 Modifier Compiler::edit(const Json& node, std::string_view kind, int depth) {
@@ -808,35 +847,7 @@ Modifier Compiler::edit(const Json& node, std::string_view kind, int depth) {
     if (kind == "set_components") {
         fields(node, {"function", "conditions", "components"});
         const auto& components = field(node, "components");
-        require(components.kind() == Json::Kind::object);
-        struct Change {
-            std::string key;
-            std::optional<Bytes> value;
-        };
-        std::vector<Change> changes;
-        for (const auto& [name, value] : components.members()) {
-            const bool remove = name.starts_with('!');
-            auto& change = changes.emplace_back(component_key(*parts, std::string_view(name).substr(remove)));
-            if (remove) {
-                require(value.kind() == Json::Kind::object && value.members().empty());
-                continue;
-            }
-            change.value = component_value(change.key, value);
-        }
-        return [parts, changes = std::move(changes)](Draw&, Draft& s) {
-            auto next = open(*parts, s.item);
-            for (const auto& [name, value] : changes) {
-                const auto type = *parts->codec.type_id(name);
-                next.added.erase(type);
-                next.removed.erase(type);
-                if (name == "damage") next.damage.reset();
-                if (!value) {
-                    if (has_default(*parts, s.item.item, name)) next.removed.insert(type);
-                } else if (default_component(*parts, s.item.item, name) != value) next.added.emplace(type, *value);
-            }
-            // Components that do not go together leave the stack as it was.
-            (void)close(*parts, s.item, next);
-        };
+        return [parts, changes = component_changes(components)](Draw&, Draft& s) { (void)change_components(*parts, s.item, changes); };
     }
     return copy(node, kind, depth);
 }
