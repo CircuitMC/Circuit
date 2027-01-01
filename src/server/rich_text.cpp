@@ -45,7 +45,7 @@ void write(std::string& out, const Tag& tag, bool json) {
         out += '[';
         for (std::size_t i = 0; i < tag.items().size(); ++i) {
             if (i) out += ',';
-            write(out, json ? protocol::nbt::list_element(tag.items()[i]) : tag.items()[i], json);
+            write(out, protocol::nbt::list_element(tag.items()[i]), json);
         }
         out += ']';
         return;

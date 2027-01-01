@@ -30,7 +30,7 @@ struct Temp {
 
 // An objective, the display of a holder and a team whose names are components of several parts.
 Scoreboard::Image named_board() {
-    const BossTitle name{R"({"extra":[{"color":"gold","text":"VIP"},{"text":"] "}],"text":"["})", std::string(BossTitle::whole)};
+    const BossTitle name{R"({"text":"[","extra":[{"text":"VIP","color":"gold"},"] "]})", std::string(BossTitle::whole)};
     auto style = name;
     style.text.clear();
     Scoreboard board;
