@@ -74,6 +74,19 @@ def data(server, source):
     return value
 
 
+def loaded(server, dimension, x, z, last_x, last_z):
+    """Wait for every column of a dimension-specific setup, including the interior of a fill."""
+    pending = [f"execute in {dimension} if loaded {a*16} 64 {b*16}" for a in range(x >> 4, (last_x >> 4) + 1)
+               for b in range(z >> 4, (last_z >> 4) + 1)]
+    for _ in range(60):
+        pending = [cmd for cmd, answer in zip(pending, server.answers(pending, asking=True), strict=True)
+                   if not passed(answer)]
+        if not pending:
+            return
+        server.step(20)
+    raise ProbeError(f"columns still missing in {dimension} near {pending[0]}")
+
+
 def chunks(server, dimension=""):
     """Read completed chunks of a flushed world. Only the game's ordinary region files are used."""
     region = server.world / dimension / "region"

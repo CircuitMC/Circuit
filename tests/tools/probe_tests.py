@@ -203,6 +203,10 @@ class Encounters(Work):
             with self.assertRaises(AssertionError):
                 tree.check("place feature minecraft:missing_tree 0 1 0")
             with self.assertRaises(AssertionError):
+                tree.check("execute if entity @e[distance=near]")
+            with self.assertRaises(AssertionError):
+                tree.check("give alice ominous_bottle[ominous_bottle_amplifier=5]")
+            with self.assertRaises(AssertionError):
                 tree.check("execute if block 0 1 2 stone run")
             self.assertEqual(len(dry(probes.load()["creatures/lightning"], version, tree)), 16)
 
@@ -334,6 +338,22 @@ class Encounters(Work):
         self.assertEqual(events[1][2]["type"], "witch")
         with self.assertRaises(ProbeError):
             watch.packets(Client(), 2, False)
+
+    def test_wait_for_interior(self):
+        class Map:
+            steps = 0
+
+            def answers(self, commands, asking):
+                self.commands = commands
+                return [["Test failed" if " 0 64 0" in cmd and not self.steps else "Test passed"] for cmd in commands]
+
+            def step(self, ticks):
+                self.steps += ticks
+
+        world = Map()
+        encounter.loaded(world, "the_end", -1, -1, 16, 16)
+        self.assertEqual(world.commands, ["execute in the_end if loaded 0 64 0"])
+        self.assertEqual(world.steps, 20)
 
 
 class Recordings(Work):

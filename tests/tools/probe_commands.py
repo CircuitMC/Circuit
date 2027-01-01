@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Dry check of command paths. The fixture has digests, the recorded packet has the nodes.
-This checks the arguments used by the scenes. Registry contents, NBT codecs, selectors and
-in-world preconditions still need the recording run.
+This accepts the subset of argument forms used by the scenes. The server still has to
+interpret the NBT, resolve targets, load pack entries and check world preconditions.
 """
 import functools
 import json
@@ -82,6 +82,9 @@ class Commands:
         self.states = states(str(version))
         suggestions = ROOT / f"tests/fixtures/commands/suggestions-{version}.txt"
         self.suggestions = {line.split()[1] for line in suggestions.read_text().splitlines() if line.startswith("+ minecraft:")}
+        registry = ROOT / f"tests/fixtures/registries/{version.manifest}.txt"
+        self.variants = {row[1]: row[2:] for line in registry.read_text().splitlines()
+                         if line.startswith("registry ") and (row := line.split())[1].endswith("_variant")}
         self.checked = set()
 
     def describe(self, i):
@@ -122,14 +125,21 @@ class Commands:
             if len(places) != width or len({a.startswith("^") for a in places}) != 1:
                 return 0
             return width if all(re.fullmatch(pattern, a) for a in places) else 0
+        if p in (5, 7):
+            return int(bool(re.fullmatch(r"[a-zA-Z0-9_.+-]+", word)))
         if p == 6:
             if word.startswith("@"):
-                for kind in re.findall(r"\btype=!?([\w:]+)", word):
-                    self.resource("entity", kind)
-                if int(n.props, 16) & 1 and word[1] in "ae" and "limit=1" not in word:
+                if not re.fullmatch(r"@[aenprs](?:\[.+\])?", word):
                     return 0
-            return int(bool(re.fullmatch(r"@[aenprs](?:\[.*\])?|[\w-]+", word)))
-        if p in (12, 13, 14):
+                opts = word[3:-1].split(",") if len(word) > 2 else []
+                for option in opts:
+                    if option.startswith("type="):
+                        self.resource("entity", option[5:].removeprefix("!"))
+                    elif not re.fullmatch(r"(?:name|tag)=!?\w+|limit=1|sort=nearest|distance=\.\.\d+", option):
+                        return 0
+                return int(not (int(n.props, 16) & 1 and word[1] in "ae" and "limit=1" not in opts))
+            return int(bool(re.fullmatch(r"[\w-]+", word)))
+        if p in (12, 13, 14, 15):
             name = re.split(r"[\[{]", word)[0]
             self.resource("block" if p < 14 else "item", name)
             if p < 14 and word[len(name):].startswith("["):
@@ -139,12 +149,36 @@ class Commands:
                     raise AssertionError(f"unrecorded state {word}")
             if p < 14 and "{" in word:
                 snbt.read(word[word.index("{"):])
-        elif n.name == "nbt" or word.startswith("{"):
+            if p >= 14 and word != name:
+                match = re.fullmatch(r"\[([a-z_/]+)=(.+)\]", word[len(name):])
+                if not match or "minecraft:" + match[1] not in self.suggestions:
+                    return 0
+                key, value = match[1], snbt.read(match[2])
+                if key == "ominous_bottle_amplifier":
+                    return int(isinstance(value, int) and 0 <= value <= 4)
+                return int(value in self.variants["minecraft:" + key.replace("/", "_")])
+        elif n.name in ("nbt", "value"):
             snbt.read(word)
+        elif n.name in ("targetPath", "sourcePath", "path"):
+            return int(bool(re.fullmatch(r"\w+(?:\[-1\])?(?:\.\w+)*", word)))
+        elif n.name in ("time", "duration"):
+            return int(word.isdecimal() and int.from_bytes(bytes.fromhex(n.props), "big") <= int(word) < 2**31)
+        elif n.name == "dimension":
+            return int(word in ("overworld", "the_nether", "the_end"))
+        elif n.name == "slot":
+            return int(word in ("weapon.mainhand", "armor.head", "armor.chest"))
+        elif n.name in ("name", "message") and p < 20:
+            return int(isinstance(json.loads(word), str))
+        elif n.name in ("id", "target", "source", "name"):
+            return int(bool(re.fullmatch(r"[a-z0-9_.-]+:[a-z0-9_./-]+", word)))
+        elif n.name in ("structure", "feature"):
+            return int(word in self.suggestions)
         elif n.name in ("entity", "effect", "damageType", "attribute", "biome") and p >= 43:
             self.resource("damage_type" if n.name == "damageType" else n.name, word)
         elif n.name == "gamemode":
             return int(word in ("creative", "survival", "spectator", "adventure"))
+        else:
+            raise AssertionError(f"unchecked argument {n.name} ({p})")
         return 1
 
     def resource(self, kind, name):
@@ -152,10 +186,6 @@ class Commands:
             raise AssertionError(f"unknown {kind} {name}")
 
     def check(self, command):
-        match = re.search(r"\b(?:place (?:structure|feature)|locate structure) (\S+)", command)
-        if match and match[1] not in self.suggestions:
-            raise AssertionError(f"unrecorded suggestion in {command}")
-
         def walk(i, args):
             if not args:
                 return self.nodes[i].flags & 4
@@ -256,6 +286,9 @@ def dry(probe, version, tree, frame=None, answers=None, spawns=()):
             if command.startswith("execute "):
                 return ["Test passed"]
             raise AssertionError(f"no dry answer for {command}")
+
+        def answers(self, commands, asking=False):
+            return [self.ask(command) for command in commands]
 
         def load(self, x, z, x2, z2):
             self.setup(f"forceload add {x} {z} {x2} {z2}", f"execute if loaded {x} 0 {z}")

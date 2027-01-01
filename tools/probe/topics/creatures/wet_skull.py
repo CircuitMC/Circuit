@@ -20,7 +20,7 @@ def run(context):
     server = context.server
     server.setup("gamemode spectator alice", "tp alice 8.5 67 -24.5",
                  "execute in the_nether run forceload add -16 -16 31 31")
-    server.step(100)
+    encounter.loaded(server, "the_nether", -16, -16, 31, 31)
     server.setup("fill 7 63 0 10 67 0 obsidian", "fill 8 64 0 9 66 0 nether_portal[axis=x]",
                  "?execute in the_nether run fill -3 63 -4 7 70 16 air",
                  "execute in the_nether run fill 0 63 0 4 68 0 obsidian",

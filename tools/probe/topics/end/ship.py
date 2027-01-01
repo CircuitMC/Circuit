@@ -48,8 +48,10 @@ def run(context):
         visits = []
         for origin in origins:
             (x, z), distances = locate(server, *origin)
-            server.setup(END + f"tp alice {x+.5} 100 {z+.5}", END + f"tp bob {x+16.5} 100 {z+.5}")
-            server.step(180)
+            encounter.travel(watch, "alice", "the_end", f"{x+.5} 100 {z+.5}")
+            encounter.travel(watch, "bob", "the_end", f"{x+16.5} 100 {z+.5}")
+            encounter.loaded(server, "the_end", x-32, z-32, x+32, z+32)
+            server.step(100)
             visit = watch.take(4)
             visits.append({"origin": origin, "distances": distances, "at": [x, z], "visit": visit})
             frame = next((f for f in visit["frames"][-1].get("item_frame", [])

@@ -25,6 +25,7 @@ def run(context):
     server, alice = context.server, watch.players["alice"]
     server.setup("effect give alice resistance infinite 4 true", "effect give alice fire_resistance infinite 0 true",
                  "time set midnight", "execute in the_nether run forceload add 0 0 15 15")
+    encounter.loaded(server, "the_nether", 0, 0, 15, 15)
     server.step(80)
 
     def one(kind, dimension):

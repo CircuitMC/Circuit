@@ -26,7 +26,8 @@ def run(context):
     server = context.server
     server.setup("gamemode spectator bob", "effect give alice resistance infinite 4 true",
                  NETHER + "forceload add 0 0", END + "forceload add 320 0")
-    server.step(100)
+    encounter.loaded(server, "the_nether", 0, 0, 15, 15)
+    encounter.loaded(server, "the_end", 320, 0, 327, 7)
     server.setup(NETHER + "fill 3 79 3 13 79 13 obsidian", "?" + NETHER + "fill 3 80 3 13 84 13 air",
                  NETHER + "setblock 8 80 8 respawn_anchor[charges=4]", END + "fill 320 63 0 327 63 7 obsidian")
     encounter.travel(watch, "alice", "the_nether", "8.5 80 10.5")
@@ -53,14 +54,15 @@ def run(context):
     server.rules(command_blocks_changed=6000000)
     server.setup(END + "forceload add -96 0 96 16",
                  END + "forceload add 768 -32 1311 31", END + "forceload add -1312 -32 -769 31")
-    server.step(200)
+    encounter.loaded(server, "the_end", -96, 0, 96, 16)
 
     def gateway(side, x):
         low = 768 if x > 0 else -1312
-        server.setup("?" + END + f"fill {low} 0 -32 {low+543} 127 31 air")
+        encounter.loaded(server, "the_end", low, -32, low+543, 31)
+        server.setup(END + f"fill {low} 0 -32 {low+543} 127 31 air")
         if x > 0:
             server.setup(END + "fill 1024 70 0 1039 70 15 end_stone")
-        server.setup(END + f"setblock {x} 75 0 end_gateway")
+        server.setup(END + f"setblock {x} 75 0 end_gateway", END + f"setblock {x} 75 4 obsidian")
         encounter.travel(watch, "alice", "the_end", f"{x+.5} 76 4.5")
         encounter.travel(watch, "bob", "the_end", f"{x+.5} 78 4.5")
         owner = encounter.uuid(server, "alice")
