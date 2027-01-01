@@ -272,7 +272,7 @@ CIRCUIT_TEST("pack commands change only configured names and prepare client upda
         require(listed.size() == 1 && listed.front().contains("file/tpack"), "available names");
         change("datapack enable \"file/tpack\" before \"file/base\"", true);
         require(data->packs->packs().front().name == "tpack", "changed precedence");
-        const auto dir = files.root / "base/data/t/advancement"; // a broken recipe would only be left out
+        const auto dir = files.root / "base/data/t/enchantment"; // broken recipes and advancements are only left out
         fs::create_directories(dir);
         std::ofstream(dir / "bad.json") << "{";
         const auto before = data;
