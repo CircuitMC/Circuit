@@ -26,6 +26,7 @@
 #include "creature_drag.hpp"
 #include "entity_bearing.hpp"
 #include "door_breaking.hpp"
+#include "door_keeping.hpp"
 #include "ground_walk.hpp"
 #include "enderman_attention.hpp"
 #include "internal.hpp"
@@ -865,6 +866,8 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     const auto opening = e.on_ground || climbing ? 0. : e.fall_distance;
     const auto step = animal::creature_displacement(e.contact.drag, v);
     const bool grounded = e.on_ground;
+    if (walking && ctx.bundle().rules->id == contracts::portal_rules && door_keeping::keeps_doors(e.kind))
+        door_keeping::look(ctx, e);
     if (e.kind == EntityKind::vex) {
         // Ignore terrain without bypassing the world limits, the
         // resident-chunk test or the relocation event below.
@@ -877,7 +880,6 @@ std::optional<double> walk_hostile(RuleContext& ctx, EntityId id, HostileProfile
     } else e.on_ground = detail::move_entity(ctx, p, v, step, profile.width, profile.height, &e, &moved);
     if (walking && ctx.bundle().rules->id == contracts::portal_rules &&
         (std::abs(step.x - moved.x) > 1.e-7 || std::abs(step.z - moved.z) > 1.e-7)) {
-        open_ahead(ctx, e, p);
         door_breaking::meet(ctx, e, p);
     }
     if (e.slime_family()) {

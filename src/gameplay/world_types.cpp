@@ -1432,6 +1432,13 @@ private:
     std::uint64_t h_{0x243F6A8885A308D3ULL};
 };
 
+void add_doors(Hasher& h, const DoorKeeping& m) {
+    if (m.empty()) return;
+    h.add(0x206u); h.add(m.wait);
+    if (m.ahead) h.add(*m.ahead);
+    for (const auto& door : m.doors) if (door) h.add(*door);
+}
+
 void add_equipment(Hasher& h, const EquipmentState& a, contracts::GroundSpecies type) {
     aim_record(a.aim.read(), type, [&]<class T>(const T& field) {
         if constexpr (std::same_as<T, contracts::PlayerKey>) { h.add(field.hi); h.add(field.lo); }
@@ -1554,6 +1561,7 @@ void add_equipment(Hasher& h, const EquipmentState& a, contracts::GroundSpecies 
         h.add(note.signal.source.high); h.add(note.signal.source.low);
         h.add(note.tick); h.add(std::bit_cast<std::uint32_t>(note.distance)); h.add(note.delay);
     }
+    add_doors(h, a.doors);
 }
 void add_village(Hasher& h, const VillageState& v) {
     const auto& d = v.profile.data;
@@ -1598,6 +1606,7 @@ void add_village(Hasher& h, const VillageState& v) {
     if (v.returning_home) h.add(0x203u);
     if (v.skipped_jobs) { h.add(0x204u); h.add(v.skipped_jobs); }
     if (v.gift_delay) { h.add(0x205u); h.add(v.gift_delay); }
+    add_doors(h, v.doors);
 }
 } // namespace
 
