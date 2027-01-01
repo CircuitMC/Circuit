@@ -303,7 +303,10 @@ CIRCUIT_TEST("view distance and status consent require a complete play settings 
         Service s(version);
         auto decode = [&](const net::Bytes& bytes) {
             auto packet = protocol::open_packet(bytes).value();
-            return s.wire.parse_play(packet.id, packet.fields);
+            auto parsed = s.wire.parse_play(packet.id, packet.fields);
+            // Sessions refuse what is left of a packet.
+            if (parsed && packet.fields.remaining()) parsed = std::unexpected(protocol::CodecError::malformed);
+            return parsed;
         };
         for (int distance : {-128, -1, 0, 2, 10, 32, 127}) {
             for (bool allow : {true, false}) {
@@ -320,10 +323,14 @@ CIRCUIT_TEST("view distance and status consent require a complete play settings 
                 auto trailing = bytes;
                 trailing.push_back(std::byte{0});
                 require(!decode(trailing), "reject trailing fields");
-                for (int tail = 1; tail <= 3; ++tail) {
-                    auto malformed = bytes;
-                    malformed[bytes.size() - tail] = std::byte{3};
-                    require(!decode(malformed), "reject invalid filter, consent or particle preference");
+                auto malformed = bytes;
+                malformed.back() = std::byte{3};
+                require(!decode(malformed), "reject an invalid particle preference");
+                // Any byte but zero is true (join/inputs, "lock byte").
+                for (int tail = 2; tail <= 3; ++tail) {
+                    auto other = bytes;
+                    other[bytes.size() - tail] = std::byte{3};
+                    require(decode(other).has_value(), "a flag of 3");
                 }
             }
         }

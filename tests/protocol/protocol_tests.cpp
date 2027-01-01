@@ -118,6 +118,18 @@ int main() {
             const std::string s(bad);
             require(!utf16_units(s), std::format("invalid UTF-8 {} rejected", s.size()));
         }
+        // A packet of a client is read with U+FFFD for each broken part. Saved
+        // text must stay an error, or a damaged world would load unnoticed.
+        for (const auto& [broken, repaired] : std::initializer_list<std::pair<const char*, const char*>>{
+                 {"a\xFFz", "a\xEF\xBF\xBDz"}, {"\xE2\x82", "\xEF\xBF\xBD"}, {"\xED\xA0\x80", "\xEF\xBF\xBD"},
+                 {"\xC0\x80", "\xEF\xBF\xBD\xEF\xBF\xBD"}}) {
+            const std::string_view text(broken);
+            const auto packet = Writer().varint(5).varint(static_cast<int>(text.size())).raw(as_bytes(text)).take();
+            require(open_packet(packet)->fields.string().value() == repaired, "a client's text is repaired");
+            const auto rest = std::span<const std::byte>(packet).subspan(1);
+            Reader saved(rest);
+            require(saved.string().error() == CodecError::malformed, "other text is not");
+        }
         require(valid_identifier("minecraft:stone") && valid_identifier("stone") && valid_identifier("a.b-c_d:x/y"), "valid ids");
         require(!valid_identifier("Minecraft:stone") && !valid_identifier("a:") && !valid_identifier("a:b c")
                     && !valid_identifier("a/b:c") && !valid_identifier(""),
@@ -272,7 +284,27 @@ int main() {
             if (i < 2) require(next && !*next, "incomplete length");
             else require(!next && next.error() == CodecError::too_large, "reject at the third continuation byte");
         }
-        reject(hex({0x00}), -1, CodecError::malformed, "empty frame");
+        // Recorded with tools/probe/topics/join/inputs.py: frames without a
+        // packet are passed over, and some faults have a text of their own.
+        for (const std::int32_t threshold : {-1, 256}) {
+            FrameDecoder empty;
+            empty.set_compression(threshold);
+            require(empty.feed(threshold < 0 ? hex({0x00, 0x00}) : hex({0x00, 0x01, 0x00})).has_value(), "feed");
+            require(!empty.next().value(), "nothing but empty frames");
+            require(empty.feed(encode_frame(packet, threshold)).has_value() && empty.next().value().value() == packet, "the packet behind them");
+        }
+        const auto fault = [](Bytes frame) {
+            FrameDecoder f;
+            f.set_compression(256);
+            require(f.feed(frame).has_value() && !f.next(), "a fault");
+            return f.fault();
+        };
+        require(fault(hex({0xff, 0xff, 0xff, 0xff, 0x01})) == "io.netty.handler.codec.CorruptedFrameException: length wider than 21-bit", "length");
+        const std::string badly = "io.netty.handler.codec.DecoderException: Badly compressed packet - size of ";
+        require(fault(hex({0x02, 0x01, 0x78})) == badly + "1 is below server threshold of 256", "a small packet compressed");
+        require(fault(Writer().varint(5).varint(9'000'000).u8(0x78).take()) == badly + "9000000 is larger than protocol maximum of 8388608", "a huge one");
+        require(fault(Writer().varint(6).varint(400).u8('a').u8('b').u8('c').u8('d').take()) ==
+                    "io.netty.handler.codec.DecoderException: java.util.zip.DataFormatException: incorrect header check", "no compressed data");
     });
 
     suite.run("output frames stay alive until their write completes", [] {

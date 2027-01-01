@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "sessions.hpp"
+#include "command_echo.hpp"
 #include "pack_answer.hpp"
 #include "waypoint_edit.hpp"
 #include "command_point.hpp"
@@ -221,7 +222,7 @@ void Sessions::mode_result(const PlayerNotice& notice, net::Outbox& out) {
         if (notice.target != notice.sender)
             out.send(notice.target, wire_.system_chat(mode_reply("gameMode.changed", notice.mode)));
     }
-    if (find(notice.sender)) out.send(notice.sender, notice.reply);
+    if (find(notice.sender)) echo(notice.sender, out).send(notice.sender, notice.reply);
 }
 
 void Sessions::default_mode_command(const Player& sender, std::string_view input, net::Outbox& out) {
@@ -681,7 +682,7 @@ void Sessions::local_command(Player& sender, std::string_view text, net::Outbox&
             if (source.settings) source.message_wire = [this]() -> const server::Wire& { return wire_; };
             if (scores_ && bar_requests_.empty() && !prefix_) source.bars = &bars_;
             source.allow_attributes = reward || attribute_commands(*config_.command_help);
-            source.sound_seed = sound_seed_;
+            source.sound_seed = sound_seed_.count();
             source.difficulty = difficulty_;
             source.allow_spawnpoint = reward || spawnpoint;
             source.world_spawn_column = spawn_column(sender.id);

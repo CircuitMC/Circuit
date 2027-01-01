@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include "avatar_fixture.hpp"
+#include "../../src/server/refusal.hpp"
 
 namespace circuit::test::avatar {
 namespace {
@@ -136,8 +137,8 @@ CIRCUIT_TEST("offline chat removes invalid senders before any later event can ac
         h.network.receive(bob, say(h, "too late"));
         h.sessions.process(h.network, h.out, *h.engine);
         h.out.flush();
-        const auto reason = kind < 3 ? "translate:multiplayer.disconnect.illegal_characters" :
-                            kind == 5 ? "Malformed play packet" : "translate:multiplayer.disconnect.chat_validation_failed";
+        const std::string reason = kind < 3 ? "translate:multiplayer.disconnect.illegal_characters" :
+                            kind == 5 ? server::refusal::generic(server::refusal::undecodable("chat")) : "translate:multiplayer.disconnect.chat_validation_failed";
         require(h.network.delivered(bob).kicked == reason && !h.sessions.find(bob), "invalid chat disconnect");
         require(h.selected({h.packet("player_chat")}).empty(), "no leaked messages");
     }

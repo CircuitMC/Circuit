@@ -341,10 +341,9 @@ CIRCUIT_TEST("play stream uses a wall clock for two keep alive rounds with wrong
         require(s.packets(a) == std::vector<Bytes>{s.wire.keep_alive(1)} && s.packets(b) == std::vector<Bytes>{s.wire.keep_alive(2)},
                 "per-connection challenge");
         reply(a, 1);
-        reply(b, 1);
         s.now += 10s;
         poll();
-        require(s.packets(a) == std::vector<Bytes>{s.wire.keep_alive(3)} && s.packets(b).empty(), "wrong answer still waiting");
+        require(s.packets(a) == std::vector<Bytes>{s.wire.keep_alive(3)} && s.packets(b).empty(), "no answer yet");
         reply(a, 3);
         s.now += 20s;
         poll();
@@ -353,6 +352,14 @@ CIRCUIT_TEST("play stream uses a wall clock for two keep alive rounds with wrong
         reply(b, 2);
         poll();
         require(!s.sessions.find(b) && s.network.delivered(b).kicked == "translate:disconnect.timeout", "late reply cannot extend a timeout");
+        const auto c = s.join(3, "cara");
+        poll();
+        s.now += 10s;
+        poll();
+        reply(a, 4);
+        reply(c, 4);
+        poll();
+        require(!s.sessions.find(c) && s.network.delivered(c).kicked == "translate:disconnect.timeout", "a wrong answer ends the connection at once");
         s.network.leave(a);
         const auto fresh = s.join(1, "alice");
         poll();

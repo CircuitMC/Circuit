@@ -34,6 +34,8 @@ enum class WorldOperationId : std::uint8_t {
     run_command = 13,
     summon_data = 14,
     set_actor_item = 15,
+    // 16 and 17 belong to operations that this list does not have yet.
+    difficulty_lock = 18,
 };
 
 // The limits apply when the command is admitted. The log and the checkpoint
@@ -207,14 +209,22 @@ struct SetActorItem {
     bool operator==(const SetActorItem&) const = default;
 };
 
-// The alternatives follow the ids, which start at one.
+// The lock that an operator puts on the difficulty of the world. It binds the
+// menu of the clients, never the command.
+struct DifficultyLock {
+    bool locked{};
+    bool operator==(const DifficultyLock&) const = default;
+};
+
+// The alternatives follow the order of the ids.
 using WorldOperation = std::variant<EditTags, RideAction, DamageAction, EnchantAction, CloneAction, FillBiome,
-                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand, SummonData, SetActorItem>;
+                                    SpreadPlayers, RandomAction, ScheduleFunction, ClearSchedule, MoveActors, FillBlocks, RunCommand, SummonData, SetActorItem, DifficultyLock>;
 
 [[nodiscard]] constexpr WorldOperationId operation_id(const WorldOperation& op) noexcept {
-    return static_cast<WorldOperationId>(op.index() + 1);
+    return std::holds_alternative<DifficultyLock>(op) ? WorldOperationId::difficulty_lock
+                                                      : static_cast<WorldOperationId>(op.index() + 1);
 }
-static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::set_actor_item));
+static_assert(std::variant_size_v<WorldOperation> == static_cast<std::size_t>(WorldOperationId::set_actor_item) + 1);
 
 [[nodiscard]] bool valid_operation(const WorldOperation&) noexcept;
 // Actors named by the operation, at least one. They share the tick's budget.

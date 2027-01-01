@@ -30,6 +30,7 @@
 #include "function_macro.hpp"
 #include "item_argument.hpp"
 #include "item_modify.hpp"
+#include "sound_seed.hpp"
 #include "block_argument.hpp"
 #include "container_command.hpp"
 #include "operation_line.hpp"
@@ -1729,7 +1730,7 @@ std::expected<Step, std::string> parse_step(std::string_view text, std::span<con
         view::CommandEffect effect{};
         if (!bundle.rules || bundle.rules->id != portal_rules || permission < 2 ||
             std::ranges::any_of(step.modifiers, needs_number) ||
-            view::parse_effect(effect, tail, args, bundle.protocol, 0, 0) || !valid_execution_target(effect.target, true))
+            view::parse_effect(effect, tail, args, bundle.protocol, 0, 0, {}, context ? *context : protocol::ComponentContext{}) || !valid_execution_target(effect.target, true))
             return std::unexpected("expected a supported effect command");
         step.action = EffectLine{std::string(tail)};
         return step;
@@ -6082,12 +6083,13 @@ struct Plan {
         const auto [yaw, pitch] = frame.rotation.value_or(Angles{});
         effect.position = origin(frame);
         effect.level = frame.level;
-        if (view::parse_effect(effect, line.text, args, source.bundle.protocol, yaw, pitch, anchor))
+        if (view::parse_effect(effect, line.text, args, source.bundle.protocol, yaw, pitch, anchor,
+                               source.components ? *source.components : protocol::ComponentContext{}))
             return std::unexpected("Invalid effect command.");
         const auto players = player_group(frame, effect.target);
         if (!players) return std::unexpected(players.error());
         if (players->empty()) return refuse({"argument.entity.notfound.player"}, frame, top, fork);
-        effect.seed = static_cast<std::int64_t>(source.sound_seed + report.sounds);
+        effect.seed = static_cast<std::int64_t>(scatter(source.sound_seed + report.sounds));
         if ((top || fork) && effect.kind == view::CommandEffect::Kind::play && source.scores) {
             const auto board = read_board();
             if (!board) return std::unexpected(board.error());

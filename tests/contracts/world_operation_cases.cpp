@@ -27,7 +27,7 @@ std::vector<WorldOperation> samples() {
             FillBlocks{{1, 2, 3}, {4, 5, 6}, 9, FillBlocks::Mode::hollow, false, false, true, *StateFilter::of(states)},
             RunCommand{"function d:me", {7, 8}},
             SummonData{"minecraft:pig", {1.5, 60, -2.5}, std::string("\x0a\0", 2)},
-            SetActorItem{{pig(4), pig(5)}, 98, {5, 3, 1}},
+            SetActorItem{{pig(4), pig(5)}, 98, {5, 3, 1}}, DifficultyLock{true},
             // A second form of the eleventh.
             MoveActors{Vec3{1.5, 60, -2.5}, {pig(4)}, {}, DimensionId::the_nether}};
 }
@@ -42,11 +42,11 @@ StoredPlacement framed(WorldOperation op) {
 
 CIRCUIT_TEST("world operations keep their published ids and read back exactly") {
     const auto all = samples();
-    require(all.size() == 16, "one sample per published id, and a second MoveActors");
+    require(all.size() == 17, "one sample per published id, and a second MoveActors");
     for (std::size_t i = 0; i < all.size(); ++i) {
         std::vector<std::byte> bytes;
         write_operation(bytes, all[i]);
-        const auto id = i < 15 ? i + 1 : std::size_t{11};
+        const auto id = i < 15 ? i + 1 : i == 15 ? std::size_t{18} : std::size_t{11};
         require(bytes.front() == static_cast<std::byte>(id) && operation_id(all[i]) == static_cast<WorldOperationId>(id),
                 "operation ids are fixed");
         std::size_t used{};
@@ -56,7 +56,7 @@ CIRCUIT_TEST("world operations keep their published ids and read back exactly") 
         for (std::size_t n = 0; n < size; ++n)
             require(!read_operation(std::span(bytes).first(n), used), "truncated payload");
     }
-    for (const auto id : {0, 11, 200, 255}) {
+    for (const auto id : {0, 11, 16, 17, 18, 19, 200, 255}) {
         const std::vector<std::byte> bytes(64, static_cast<std::byte>(id));
         std::size_t used{};
         require(!read_operation(bytes, used), "unknown operation id");

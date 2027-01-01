@@ -635,6 +635,21 @@ class ReferencedPackets(unittest.TestCase):
     def test_the_server_sources_reference_packets(self):
         self.assertIn("play/clientbound/keep_alive", compat_ledger.referenced_packets())
 
+    def test_names_compared_after_their_lookup_are_found(self):
+        with tempfile.TemporaryDirectory(prefix="compat-ledger-tests-") as tmp:
+            with open(os.path.join(tmp, "login.cpp"), "w", encoding="utf-8") as f:
+                f.write('const auto packet = wire.ids().name(State::login, protocol::Bound::serverbound, view->id);\n'
+                        'if (*packet == "key") return;\n'
+                        'const auto known = wire_.ids().name(State::configuration, protocol::Bound::serverbound, id);\n'
+                        'if (name == "pong") return;\n')
+            self.assertEqual(compat_ledger.referenced_packets(tmp),
+                             {"login/serverbound/key", "configuration/serverbound/pong"})
+        found = compat_ledger.referenced_packets()
+        for name in ("play/serverbound/ping_request", "play/serverbound/lock_difficulty", "play/clientbound/debug_sample",
+                     "play/clientbound/tag_query", "play/clientbound/add_experience_orb", "configuration/serverbound/keep_alive",
+                     "login/serverbound/custom_query_answer"):
+            self.assertIn(name, found)
+
 
 class LedgerSources(unittest.TestCase):
     """The per-entry source files: what read_inputs() refuses and how it orders entries.

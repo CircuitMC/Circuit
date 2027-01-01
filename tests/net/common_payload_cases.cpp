@@ -2,6 +2,7 @@
 #include "../../src/server/common_payload.hpp"
 #include "../../src/server/wire.hpp"
 #include "../support/check.hpp"
+#include <format>
 #include <stdexcept>
 
 namespace circuit::test {
@@ -71,12 +72,51 @@ CIRCUIT_TEST("opaque payloads and dialog actions stay inside the enclosing packe
         require(!parse("custom_payload", Writer().string("minecraft:brand").string("test").u8(0)), "trailing brand");
         if (version != 772) continue;
         Writer fields;
-        fields.string("test:event").boolean(true);
+        fields.string("test:event").varint(2);
         protocol::nbt::write_network(fields, protocol::nbt::Tag::compound());
-        require(parse("custom_click_action", fields), "inline NBT");
+        require(parse("custom_click_action", fields), "a value behind its length");
         require(!parse("custom_click_action", fields.u8(1)), "trailing click bytes");
-        require(parse("custom_click_action", Writer().string("test:event").boolean(false)), "absent NBT");
-        require(!parse("custom_click_action", Writer().string("test:event").boolean(true)), "missing NBT");
+        require(parse("custom_click_action", Writer().string("test:event").varint(1).u8(0)), "no value");
+        require(!parse("custom_click_action", Writer().string("test:event").varint(0)), "no length");
+        require(!parse("custom_click_action", Writer().string("test:event").varint(9).u8(10).u8(0)), "missing bytes");
+        require(!parse("custom_click_action", Writer().string("test:event").varint(3).u8(10).u8(0).u8(0)), "bytes behind the value");
+        // The largest values that tools/probe/topics/join/limits.py found.
+        using protocol::nbt::Tag;
+        using protocol::nbt::TagType;
+        const auto accepts = [&](const Tag& tag) {
+            Writer value;
+            protocol::nbt::write_network(value, tag);
+            return parse("custom_click_action", Writer().string("test:event").varint(static_cast<std::int32_t>(value.bytes().size())).raw(value.bytes()));
+        };
+        const auto many = [](std::size_t n, const Tag& item) {
+            auto list = Tag::list(item.type());
+            for (std::size_t i = 0; i < n; ++i) list.push(item);
+            return list;
+        };
+        const auto named = [](std::size_t n) {
+            auto fields = Tag::compound();
+            for (std::size_t i = 0; i < n; ++i) fields.set(std::format("{:04x}", i), Tag::byte(0));
+            return fields;
+        };
+        const auto nested = [](std::size_t n) {
+            auto list = Tag::list(TagType::end);
+            for (std::size_t i = 0; i < n; ++i) {
+                auto outer = Tag::list(TagType::list);
+                outer.push(std::move(list));
+                list = std::move(outer);
+            }
+            return list;
+        };
+        for (std::size_t more : {0, 1}) {
+            const std::string_view what = more ? "one too many" : "as many as allowed";
+            require(accepts(Tag::byte_array(std::vector<std::int8_t>(32744 + more))) != (more == 1), what);
+            require(accepts(Tag::long_array(std::vector<std::int64_t>(4093 + more))) != (more == 1), what);
+            require(accepts(Tag::string(std::string(16366 + more, 'a'))) != (more == 1), what);
+            require(accepts(many(2517 + more, Tag::byte(0))) != (more == 1), what);
+            require(accepts(many(629 + more, Tag::compound())) != (more == 1), what);
+            require(accepts(named(403 + more)) != (more == 1), what);
+            require(accepts(nested(15 + more)) != (more == 1), what);
+        }
     }
 }
 } // namespace

@@ -166,7 +166,7 @@ CIRCUIT_TEST("an entity name that no client can decode is left out of its metada
     }
 }
 
-CIRCUIT_TEST("impossible jump charges and command block settings are ignored") {
+CIRCUIT_TEST("impossible jump charges are ignored and unknown command block modes end the connection") {
     for (auto version : releases) {
         Host h(version, portal_rules, nullptr, 1);
         h.join();
@@ -174,14 +174,21 @@ CIRCUIT_TEST("impossible jump charges and command block settings are ignored") {
         const auto jump = h.bundle.protocol == 769 ? 5 : 3;
         for (int charge : {101, -1, INT32_MAX, INT32_MIN})
             h.input(h.play("player_command").varint(1).varint(jump).varint(charge).take());
-        for (int mode : {-1, 3, INT32_MAX})
-            h.input(h.play("set_command_block").position({1, 0, 0}).string("say a", 32767).varint(mode).u8(0).take());
         h.input(h.play("set_command_block").position({1, 0, 0}).string("say a", 32767).varint(0).u8(255).take());
         h.tick();
         require(h.sessions.find(h.id) && !h.network.delivered(h.id).kicked, "the player stays connected");
         h.move(0.7);
         h.tick();
         require(h.engine->player(player)->avatar->position.x == 0.7, "later input is still read");
+        // As recorded for mode 9 (join/inputs).
+        for (int mode : {-1, 3, INT32_MAX}) {
+            Host other(version, portal_rules, nullptr, 1);
+            other.join();
+            other.tick();
+            other.input(other.play("set_command_block").position({1, 0, 0}).string("say a", 32767).varint(mode).u8(0).take());
+            other.tick();
+            require(other.network.delivered(other.id).kicked.has_value(), "a mode that cannot be read");
+        }
     }
 }
 

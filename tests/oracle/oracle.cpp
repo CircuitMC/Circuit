@@ -666,6 +666,9 @@ public:
     gameplay::FunctionSchedule* function_schedule() noexcept override {
         return bundle().rules->id == contracts::portal_rules ? &o_.schedule_ : nullptr;
     }
+    bool* difficulty_lock() noexcept override {
+        return bundle().rules->id == contracts::portal_rules ? &o_.difficulty_locked_ : nullptr;
+    }
     std::vector<contracts::RunCommand>* running_commands() noexcept override { return o_.interpreter_ ? &o_.running_ : nullptr; }
     gameplay::RandomSequence& random_sequence(const std::string& id, const gameplay::SequenceIdHash& hash) override {
         auto it = lv().sequences.find(id);
@@ -835,6 +838,8 @@ void Oracle::restore(const WorldDump& state) {
     day_time_ = state.day_time;
     if (state.difficulty > contracts::max_difficulty) bad("difficulty");
     difficulty_ = state.difficulty;
+    if (state.difficulty_locked && !extended_players) bad("difficulty lock");
+    difficulty_locked_ = state.difficulty_locked;
     if (state.command_blocks && !extended_players) bad("command block setting");
     command_blocks_ = state.command_blocks;
     if (state.forced_modes && !state.command_blocks) bad("forced command modes");
@@ -2329,6 +2334,7 @@ WorldDump Oracle::dump() const {
     d.day_time = day_time_;
     if (sky_darken_ != usual_darkness()) d.darkness = sky_darken_;
     d.difficulty = difficulty_;
+    d.difficulty_locked = difficulty_locked_;
     d.command_blocks = command_blocks_;
     d.forced_modes = forced_modes_;
     d.host_rules = host_rules_;

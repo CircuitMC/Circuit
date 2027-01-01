@@ -10,9 +10,8 @@ bool Wire::is_completion(std::int32_t id) const noexcept { return id == id_->sb_
 protocol::Decoded<Wire::Completion> Wire::read_completion(protocol::Reader& fields) const {
     auto transaction = fields.varint();
     if (!transaction) return std::unexpected(transaction.error());
-    auto text = fields.string();
+    auto text = fields.string(32500);
     if (!text) return std::unexpected(text.error());
-    if (fields.remaining()) return std::unexpected(protocol::CodecError::malformed);
     return Completion{*transaction, std::move(*text)};
 }
 

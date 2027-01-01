@@ -289,6 +289,8 @@ void StrictWorld::restore(const WorldDump& state, const std::atomic<bool>* inter
     }
     header.day_time = state.day_time;
     header.difficulty = state.difficulty;
+    if (state.difficulty_locked && !extended_players) invalid("difficulty lock");
+    header.difficulty_locked = state.difficulty_locked;
     if (state.command_blocks && !extended_players) invalid("command block setting");
     if (state.forced_modes && !state.command_blocks) invalid("forced command modes");
     header.command_blocks = state.command_blocks;

@@ -8,6 +8,7 @@
 #include <circuit/entity/identity.hpp>
 #include <circuit/gameplay/items.hpp>
 #include <circuit/gameplay/living.hpp>
+#include <circuit/protocol/content.hpp>
 #include <circuit/runtime/strict.hpp>
 #include <chrono>
 #include <limits>
@@ -33,6 +34,15 @@ struct TickSessions : view::Sessions {
         return Sessions::process(inbox, out, world, fallback, now.value_or(tick));
     }
 };
+
+// Official servers end the connection of a client that hits one of these
+// (join/inputs, "attack item").
+inline bool a_target(const VersionBundle& bundle, std::int32_t type) {
+    const auto& tables = *protocol::ContentTables::for_protocol(bundle.protocol);
+    for (auto kind : {"minecraft:item", "minecraft:experience_orb", "minecraft:arrow", "minecraft:spectral_arrow", "minecraft:trident"})
+        if (tables.entity_type(kind) == type) return false;
+    return true;
+}
 
 struct Host {
     const VersionBundle& bundle;

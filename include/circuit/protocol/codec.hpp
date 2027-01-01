@@ -81,7 +81,10 @@ private:
 
 class Reader {
 public:
-    explicit Reader(std::span<const std::byte> in) noexcept : in_(in) {}
+    // Text that is no UTF-8 is an error, or with `repairs` gets U+FFFD in the
+    // place of each broken part, and a flag above 1 an error or true. Only
+    // packets of a client are read so, as official servers do.
+    explicit Reader(std::span<const std::byte> in, bool repairs = false) noexcept : in_(in), repairs_(repairs) {}
 
     Decoded<std::uint8_t> u8();
     Decoded<std::int8_t> i8();
@@ -112,6 +115,7 @@ public:
 private:
     std::span<const std::byte> in_;
     std::size_t at_{};
+    bool repairs_;
 };
 
 // UTF-16 code units of a UTF-8 string; nullopt-like failure for invalid UTF-8.

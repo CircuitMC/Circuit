@@ -218,6 +218,38 @@ CIRCUIT_TEST("status advertises the configured release and echoes a signed ping 
     }
 }
 
+// The bytes come from tools/probe/topics/join/early.py on 1.21.8.
+CIRCUIT_TEST("clients older than 1.7 get the status in their own form") {
+    const auto wide = [](std::u16string_view text) {
+        Writer w;
+        w.u8(0xff).u16(static_cast<std::uint16_t>(text.size()));
+        for (const auto unit : text) w.u16(unit);
+        return w.take();
+    };
+    const auto host = Writer().u8(0xfe).u8(1).u8(0xfa).u16(11).u16(u'M').take();
+    for (const auto& sent : std::vector<Bytes>{Writer().u8(0xfe).take(), Writer().u8(0xfe).u8(1).take(), host}) {
+        const bool modern = sent.size() > 1;
+        loopback({.version = "java-1.21.8", .motd = "A Minecraft Server", .max_players = 20},
+                 [&](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
+            auto socket = co_await pace::tcp::connect(endpoint);
+            co_await socket.write_all(sent);
+            using namespace std::string_view_literals;
+            co_await expect_reply(socket, wide(modern ? u"\u00a71\0" "127\0" "1.21.8\0" "A Minecraft Server\0" "0\0" "20"sv : u"A Minecraft Server\u00a70\u00a720"sv));
+            co_await expect_closed(socket);
+        });
+    }
+    // A first packet of 254 bytes begins with the same two bytes.
+    loopback({.version = "java-1.21.8"}, [&](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
+        auto socket = co_await pace::tcp::connect(endpoint);
+        const auto hello = handshake(772, 1, std::string(246, 'a'));
+        require(hello.size() == 256 && hello[0] == std::byte{0xfe} && hello[1] == std::byte{1}, "a packet of 254 bytes");
+        const auto echo = ping(7);
+        co_await socket.write_all(Writer().raw(hello).raw(echo).take());
+        co_await expect_reply(socket, echo);
+        co_await expect_closed(socket);
+    });
+}
+
 CIRCUIT_TEST("status reports the published player count independently of concurrent probe connections") {
     for (const auto version : {769, 772}) {
         const auto release = version == 769 ? "1.21.4" : "1.21.8";
@@ -492,7 +524,8 @@ CIRCUIT_TEST("status rejects invalid states and malformed fields without disturb
 
 CIRCUIT_TEST("invalid lengths close before the client has sent a body") {
     loopback({}, [](pace::io_context&, auto endpoint, net::Listener&) -> pace::task<void> {
-        const std::array invalid{Writer().varint(0).take(), Writer().varint(2097152).take(), Writer().varint(1025).take(),
+        // An empty frame is no fault (join/inputs, "raw length 0").
+        const std::array invalid{Writer().varint(2097152).take(), Writer().varint(1025).take(),
                                  Writer().u8(0x81).u8(0x80).u8(0x80).u8(0).u8(0).take()};
         for (const auto& bytes : invalid) {
             auto socket = co_await pace::tcp::connect(endpoint);
