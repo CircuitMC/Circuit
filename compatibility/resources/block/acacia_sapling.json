@@ -2,10 +2,12 @@
   "impl": "partial",
   "evidence": "compared",
   "cases": [
-    "collision/support"
+    "collision/support",
+    "growth/bone_meal",
+    "growth/tree_acacia"
   ],
-  "note": "Placed by players where supported, and broken with its drop when its support goes, as both official servers do",
+  "note": "Placed by players where supported, and broken with its drop when its support goes, as both official servers do. Under v15, bone meal grows a forked acacia with a smaller second crown.",
   "deviations": [
-    "does not grow or spread"
+    "no recording of random ticks growing the tree"
   ]
 }

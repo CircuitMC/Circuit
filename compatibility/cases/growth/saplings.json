@@ -3,7 +3,7 @@
   "versions": [
     "java-1.21.8"
   ],
-  "location": "tests/fixtures/growth/1.21.8/ (sapling_stage), checked by tests/evidence/growth_cases.cpp on the engine and the oracle under circuit-reference-rules-v15; external: circuit-harness 0.38.0",
+  "location": "tests/fixtures/growth/1.21.8/ (sapling_stage, propagules_ripening), checked by tests/evidence/growth_cases.cpp on the engine and the oracle under circuit-reference-rules-v15. Recorded by circuit-harness 0.38.0.",
   "status": "passing",
-  "description": "Hanging propagules ripening and saplings going to their second stage in random ticks; no tree grows in it"
+  "description": "Hanging propagules ripen and a planted propagule advances to stage 1 in random ticks. No tree grows in these scenes."
 }

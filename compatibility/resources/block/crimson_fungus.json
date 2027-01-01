@@ -4,10 +4,11 @@
   "cases": [
     "collision/plants",
     "placement/official_items",
-    "trace/plant_grounds"
+    "trace/plant_grounds",
+    "growth/trees"
   ],
-  "note": "Placed by players where it grows, and broken with its drop when its ground goes, as both official servers do",
+  "note": "Placed by players where it grows, and broken with its drop when its ground goes, as both official servers do. Under v15, bone meal grows a huge crimson fungus on crimson nylium.",
   "deviations": [
-    "does not spread or grow"
+    "does not spread"
   ]
 }

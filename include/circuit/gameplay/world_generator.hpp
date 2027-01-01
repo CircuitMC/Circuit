@@ -35,10 +35,10 @@ struct GeneratedTurn {
     bool operator==(const GeneratedTurn&) const = default;
 };
 
-// What a generation leaves behind. Nothing is written by the generator: the
-// caller applies the result in the order of the vectors and decides about
-// updates, ids and packets. Every cell occurs once with its last state and
-// contents, grouped by column. Residents have neither id nor UUID.
+// The caller applies the vectors in order and handles updates, ids and
+// packets. With growing_tree, blocks keep every write in placement order.
+// Otherwise each cell occurs once with its last state and contents, grouped
+// by column. Residents have neither id nor UUID.
 struct GeneratedPlacement {
     std::vector<GrownBlock> blocks;
     std::vector<GeneratedTurn> turns;

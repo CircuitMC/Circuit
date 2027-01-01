@@ -3,10 +3,11 @@
   "evidence": "compared",
   "cases": [
     "collision/plants",
-    "placement/official_items"
+    "placement/official_items",
+    "growth/trees"
   ],
-  "note": "Placed by players where it grows, and broken with its drop when its ground goes, as both official servers do",
+  "note": "Placed by players where it grows, and broken with its drop when its ground goes, as both official servers do. Under v15, bone meal grows a huge warped fungus on warped nylium.",
   "deviations": [
-    "does not spread or grow"
+    "does not spread"
   ]
 }
