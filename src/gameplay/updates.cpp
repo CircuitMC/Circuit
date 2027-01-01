@@ -128,6 +128,11 @@ bool detail::place_by_player(RuleContext& ctx, BlockPos pos, BlockState next, co
     // what there is to tell (random machines: a rail over a lightning rod set powered).
     if (ctx.bundle().rules->id == contracts::portal_rules && ctx.block(pos) != next) return true;
     notify_neighbors(ctx, pos, std::nullopt, prev);
+    if (next.is(BlockType::rail) && !replaced && next.level() != prev.level() && ctx.bundle().rules->id == contracts::portal_rules &&
+        ctx.block(pos) == next) {
+        rail_turned(ctx, pos, next);
+        if (ctx.block(pos) != next) return true;
+    }
     if (ctx.bundle().rules->id == contracts::portal_rules && vibration::sensor(prev) &&
         (replaced || !vibration::sensor(next))) {
         if (vibration::read(prev).power) notify_neighbors(ctx, pos.relative(Direction::down), std::nullopt, prev);

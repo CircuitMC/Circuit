@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #pragma once
 #include "live_world.hpp"
+#include <format>
 #include <circuit/gameplay/effects.hpp>
 
 namespace circuit::test::live {
@@ -48,7 +49,9 @@ struct FirstDay : Live {
     void move(BlockPos p) {
         input(packets.play("move_player_pos").f64(p.x + .5).f64(p.y).f64(p.z + .5).u8(1).take());
         turn();
-        require(block_of(body().position) == p && body().on_ground, "standing at the oak");
+        const auto at = body().position;
+        require(block_of(at) == p && body().on_ground,
+                std::format("standing at the oak {} {} {}, not at {} {} {}", p.x, p.y, p.z, at.x, at.y, at.z));
     }
 
     int find(std::uint16_t kind) {
@@ -80,7 +83,11 @@ struct FirstDay : Live {
                         "the drop lies near the oak");
                 for (int y = root.y; y >= ground; --y) step(y);
                 ticks(2);
+                // Back above the ground between, which can be as high as the oak's.
                 step(root.y);
+                step(root.y + 1);
+                input(packets.play("move_player_pos").f64(root.x + .5).f64(root.y + 1).f64(root.z + .5).u8(0).take());
+                turn();
                 return move(root);
             }
     }

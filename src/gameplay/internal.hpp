@@ -338,6 +338,10 @@ bool washed_away(BlockType t) noexcept;
 // ---- rails (rail.cpp) ----
 // A rail appeared (placed, set or moved in): its shape and its neighbors'.
 void rail_placed(RuleContext& ctx, BlockPos pos, bool powered_item);
+// A powered, activator or detector rail that turned where nothing bears it
+// breaks: its neighbors have heard of the turn, a sign on it has not yet
+// (rail_ends, random_cells_a).
+void rail_turned(RuleContext& ctx, BlockPos pos, BlockState s);
 // A neighbor update from a block `cause`.
 void check_rail(RuleContext& ctx, BlockPos pos, BlockState cause);
 void rail_removed(RuleContext& ctx, BlockPos pos, BlockState previous);
