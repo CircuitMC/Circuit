@@ -845,6 +845,36 @@ int main() {
         require(!unknown && unknown.error().contains("minecraft:missing"), "no pack defines the entry");
     });
 
+    suite.run("pack filters search with groups, alternatives, counts and nested classes", [] {
+        TempDir dir;
+        const auto upper = dir.path / "upper";
+        const std::vector<std::string> names{"a", "ab", "abc", "aabb", "stone_axe", "iron_axe", "gold_hoe", "x1", "x12", "x123", "deep/stone"};
+        for (const auto& name : names) write(dir.path / "low/data/lab/recipe" / (name + ".json"), "{}");
+        write(dir.path / "low/pack.mcmeta", meta(81));
+        struct Case { std::string pattern; std::vector<std::string> hidden; };
+        for (const auto& [pattern, hidden] : std::vector<Case>{
+                 {"recipe/(stone|iron)_axe", {"stone_axe", "iron_axe"}},
+                 {"/(stone|gold)", {"stone_axe", "gold_hoe", "deep/stone"}},
+                 {R"(^recipe/x[0-9]{2}\\.)", {"x12"}},
+                 {"^recipe/x[0-9]{2,}", {"x12", "x123"}},
+                 {R"(/x[0-9]{1,2}\\.json$)", {"x1", "x12"}},
+                 {R"(/(?:a|ab)\\.)", {"a", "ab"}},
+                 {R"(/(a+b+)+\\.)", {"ab", "aabb"}},
+                 {R"(/(a*)*c?b*?\\.)", {"a", "ab", "aabb"}},
+                 {R"(/[a-c&&[^c]]+\\.)", {"a", "ab", "aabb"}},
+                 {R"(/[a[bc]]+\\.)", {"a", "ab", "abc", "aabb"}},
+                 {"(^recipe/a|hoe).json", {"a", "gold_hoe"}},
+                 {"q||b", names},
+                 {"$^", {}}}) {
+            write(upper / "pack.mcmeta", R"({"pack":{"pack_format":81},"filter":{"block":[{"path":")" + pattern + R"("}]}})");
+            const auto packs = data::DataPacks::load(bundle(), {{}, {dir.path / "low", upper}}, lookup);
+            require(packs.has_value(), packs ? "" : pattern + ": " + packs.error());
+            const auto* recipes = packs->resources("recipe");
+            for (const auto& name : names)
+                require((recipes && recipes->contains("lab:" + name)) != std::ranges::contains(hidden, name), pattern + " and " + name);
+        }
+    });
+
     suite.run("pack filters reject malformed rules, unsupported expressions and excess work", [] {
         TempDir dir;
         const auto lower = dir.path / "lower.zip", upper = dir.path / "upper";
@@ -860,10 +890,11 @@ int main() {
         refused(R"([{"typo":"a"}])", "unknown filter.block field");
         refused(R"([{"path":42}])", "pattern must be a string");
         const auto rule = [](std::string expr) { return R"({"path":")" + expr + R"("})"; };
-        for (auto pattern : {"[]", "[^]", "[abc", "[z-a]", "[a&&b]", "[a[b]]", R"([a-\\d])", R"([\\w-z])",
-                             R"(\\x80)", R"(\\u00gg)", R"(\\x4)", R"(\\p{Digit})", R"([\\q])", "[ab]++", "a{2}", "a**", "(a+)+", "a|b", R"(\\1)", "(?=a)"})
+        for (auto pattern : {"[]", "[^]", "[abc", "[z-a]", "[a&&]", "[&&a]", "[a[b]", R"([a-\\d])", R"([\\w-z])", R"(\\x80)", R"(\\u00gg)",
+                             R"(\\x4)", R"(\\p{Digit})", R"([\\q])", "[ab]++", "a{2", "a{3,2}", "a**", "(a", "a)", "(", "*a", R"(\\1)", "(?=a)", "(?>a)"})
             refused("[" + rule(pattern) + "]", "unsupported filter pattern");
         refused("[" + rule(std::string(257, 'x')) + "]", "exceeds 256 bytes");
+        refused("[" + rule("(a{100}){100}") + "]", "too long with its repetitions");
         std::string rules = "[";
         for (int i = 0; i < 128; ++i) rules += (i ? "," : "") + rule(std::string(256, 'x'));
         refused(rules + ",{}]", "exceeds 128 entries");

@@ -3,6 +3,7 @@
 #include <circuit/auth/json.hpp>
 #include <bitset>
 #include <cstddef>
+#include <cstdint>
 #include <expected>
 #include <string>
 #include <string_view>
@@ -19,14 +20,15 @@ public:
     std::expected<bool, std::string> blocks(std::string_view name, std::string_view path, std::size_t& budget) const;
 
 private:
+    // A search of an expression as a list of steps. Every position of the
+    // text visits a step at most once, whatever the expression is.
     struct Pattern {
-        struct Atom {
-            std::bitset<128> characters;
-            bool optional;
-            bool repeat;
+        struct Step {
+            enum Kind : std::uint8_t { characters, fork, start, end, found } kind{};
+            std::bitset<128> set{};
+            std::uint16_t next{}, other{}; // other: the second way of a fork
         };
-        std::vector<Atom> atoms;
-        bool start{}, end{};
+        std::vector<Step> steps;
 
         static std::expected<Pattern, std::string> compile(const auth::Json* expression);
         std::expected<bool, std::string> matches(std::string_view text, std::size_t& budget) const;
