@@ -1832,10 +1832,15 @@ void EntityView::display_living(Observer& observer, Candidate& c, const Entity& 
         const auto contact = c.wound ? c.wound->melee_velocity : std::nullopt;
         const bool fresh = c.wound && c.wound->fresh;
         const auto speed = contact.value_or(e.velocity);
-        const bool urgent = changed || fresh || contact || (c.animal == AnimalState::loaded_speed && e.tick_count) ||
+        // What the gear keeps besides its visible fields changes alone too.
+        auto news = changed ? wire_.player_data(c.number, living, name.text, name.visible, gear ? &*gear : nullptr, old_gear)
+                            : protocol::Bytes{};
+        if (news == packet(wire_, "set_entity_data").varint(c.number).u8(0xff).bytes()) news.clear();
+        const bool urgent = !news.empty() || fresh || contact || (c.animal == AnimalState::loaded_speed && e.tick_count) ||
                             previous != attributes || renewed || modifiers.modifier_changed || leaps(c.position, c.grounded, e);
         turn = take_turn(observer, e, creature_interval(e.kind), urgent);
-        const bool moved = turn.told && changed_speed(speed, walk.sent);
+        // Nobody is told of the motion of bats (seen/walkers).
+        const bool moved = turn.told && changed_speed(speed, walk.sent) && !(turn.beat && e.kind == EntityKind::bat);
         const auto motion = fresh || moved ? wire_.entity_motion(c.number, speed) : protocol::Bytes{};
         if (moved || (fresh && c.wound->direct)) out.send(to, motion);
         if (turn.told) walk.sent = speed;
@@ -1844,7 +1849,7 @@ void EntityView::display_living(Observer& observer, Candidate& c, const Entity& 
                                    {e.position, mob.yaw, mob.pitch, e.on_ground}, e.velocity, observer.seated.contains(e.id));
             if (!movement.empty()) out.send(to, std::move(movement));
         }
-        if (changed) out.send(to, wire_.player_data(c.number, living, name.text, name.visible, gear ? &*gear : nullptr, old_gear));
+        if (!news.empty()) out.send(to, std::move(news));
         if (c.animal == AnimalState::loaded_speed && e.tick_count) {
             send_any(out, to, animal_speed(wire_, c.number, mob.speed, attributes, {}, modifiers));
             c.animal = AnimalState::current;
