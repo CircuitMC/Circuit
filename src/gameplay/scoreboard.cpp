@@ -166,7 +166,7 @@ ScoreResult Scoreboard::display(std::size_t slot, std::optional<Text> name) {
     const auto next = name.value_or("");
     if (slots_[slot] == next) return std::unexpected(unchanged_slot);
     slots_[slot] = next;
-    return name ? 1 : 0;
+    return 0; // recorded: a slot has no number to tell
 }
 
 ScoreResult Scoreboard::get(ScoreRef ref) const {

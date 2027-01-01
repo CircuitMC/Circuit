@@ -46,8 +46,8 @@ void bodies(const std::string& name, bool modern) {
     const auto loader = server::entity_loader(*data);
     const gameplay::EntityOrigin origin{contracts::DimensionId::overworld, 100, [](std::int32_t) { return 0; },
                                         [](entity::Uuid) { return std::optional<bool>{}; }, [](std::int32_t) { return false; }};
-    const auto value = [&](std::string_view text) {
-        auto read = server::snbt::read(text, 0, modern);
+    const auto value = [&](std::string_view text, bool mixed = false) {
+        auto read = server::snbt::read(text, 0, modern || mixed);
         require(read.has_value(), "recorded value " + std::string(text));
         return std::move(read->tag);
     };
@@ -104,7 +104,7 @@ void bodies(const std::string& name, bool modern) {
             const auto* body = tagged(words[3]);
             const auto root = body ? read(*body, words[4]) : std::nullopt;
             const auto* field = root ? root->find(words[4]) : nullptr;
-            const auto official = value(line.substr(2));
+            const auto official = value(line.substr(2), true); // the recorder writes lists of mixed kinds
             const bool there = stored.starts_with('1');
             std::optional<Tag> wanted;
             if (there) wanted = value(plain(official.find("with")->items().at(1)));

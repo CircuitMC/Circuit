@@ -89,7 +89,9 @@ CIRCUIT_TEST("names of teams, objectives and boss bars with parts, translations 
 }
 
 CIRCUIT_TEST("every form of every command answers and stores like the official servers") {
-    talk("talk_forms", "syntax", [](Server&, const server::ServerData&, bool) {});
+    talk("talk_forms", "syntax", [](Server& server, const server::ServerData&, bool) {
+        (void)server.command("forceload add -16 -16 47 47"); // the probe keeps its area loaded
+    });
 }
 
 CIRCUIT_TEST("stored results of forced chunks, boss bars, attributes, sounds and particles") {

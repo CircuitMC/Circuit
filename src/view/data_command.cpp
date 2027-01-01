@@ -788,7 +788,7 @@ Tag storage_data_query(const Tag& value, std::string_view id, std::string_view p
 std::optional<std::string> storage_text(const Tag& tag) {
     // Diagnostics use compact, key-sorted SNBT. Numeric sources retain
     // their type suffix even when converted to an ordinary string.
-    Display text{.avatar = true};
+    Display text{.avatar = true, .storage = true, .stacks = true};
     if (!text.append(protocol::nbt::canonical(tag))) return {};
     std::string result;
     for (const auto& part : text.extra.items()) {

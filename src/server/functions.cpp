@@ -2838,6 +2838,7 @@ struct Plan {
                 if ((*box)->kind != state->type()) return std::unexpected("Inconsistent block entity.");
                 project_opening(**box, frame.level, at);
                 root = source.read_block(**box, *state, at, field);
+                if (!root) root = source.read_block(**box, *state, at, {}); // whoever asks says what is missing
                 if (root) apply_container_variant(*root, *state);
             } else {
                 root = implicit_block_data(*state, at, source.bundle.protocol == 772);
@@ -4200,6 +4201,29 @@ struct Plan {
         return defer_operation(std::move(job), frame, top, fork);
     }
 
+    // Recorded: 1.21.4 drops a name that is no text. 1.21.8 reads a list as its first part with the others behind it.
+    static protocol::nbt::Tag with_block_name(const protocol::nbt::Tag& data, const protocol::nbt::Tag& name, int protocol) {
+        using namespace protocol::nbt;
+        std::optional<Tag> read;
+        if (name.type() == TagType::string) read = name;
+        else if (protocol == 772 && name.type() == TagType::compound) read = name;
+        else if (protocol == 772 && name.type() == TagType::list && !name.items().empty() &&
+                 (name.element() == TagType::string || name.items().front().find("text"))) {
+            read = name.items().front();
+            if (name.items().size() > 1) {
+                if (read->type() == TagType::string) read = Tag(Tag::compound()).set("text", *read);
+                auto rest = Tag::list(name.element());
+                for (const auto& part : name.items() | std::views::drop(1)) rest.push(part);
+                read->set("extra", std::move(rest));
+            }
+        }
+        auto out = Tag::compound();
+        for (std::size_t i = 0; i < data.keys().size(); ++i)
+            if (data.keys()[i] != "CustomName") out.set(data.keys()[i], data.items()[i]);
+            else if (read) out.set("CustomName", *read);
+        return out;
+    }
+
     std::expected<void, std::string> change_block(const StorageOperation& op, const Frame& frame, bool top, bool fork,
                                                   CommandSource::DataField input) {
         if (!current) current = readable(source, queue);
@@ -4231,6 +4255,8 @@ struct Plan {
         }
         const auto* next = &result->data;
         if (!editable) {
+            if (const auto* name = next->find("CustomName"); name && (!root->find("CustomName") || *root->find("CustomName") != *name))
+                result->data = with_block_name(result->data, *name, version);
             if (!source.write_contents) {
                 if (source.item_error) source.item_error->live = true;
                 return std::unexpected("This command needs the running world.");
@@ -5111,6 +5137,12 @@ struct Plan {
             }
         }
         if (stack.empty()) stack = {};
+        if (modifier && request->changes_copy) {
+            auto value = modified(*modifier, frame, stack);
+            if (!value) return std::unexpected("Cannot modify this copied stack.");
+            stack = std::move(*value);
+            modifier = nullptr;
+        }
         const auto slot = request->destination;
         if (!request->target.empty()) {
             auto dest = projected_slot(frame, request->target, slot.number, true);
