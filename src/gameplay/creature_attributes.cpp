@@ -113,7 +113,8 @@ std::optional<double> own_attribute(const Entity& body, AttributeKey key, std::i
     }
     // Chosen with the bonus when a wither skeleton spawns by itself.
     if (body.kind == EntityKind::wither_skeleton && key == attack_damage && body.undead().loadout.get().follow_bonus) return 4.;
-    const auto kind = entity_type_name(body.kind, 0);
+    auto kind = entity_type_name(body.kind, 0);
+    if (constexpr std::string_view space = "minecraft:"; kind.starts_with(space)) kind.remove_prefix(space.size());
     const auto it = std::ranges::find_if(detail::kind_attributes, [&](const auto& row) { return row.key == key && row.kind == kind; });
     if (it != detail::kind_attributes.end()) {
         if (it->base == detail::no_attribute || (body.kind == EntityKind::ghast && key == flying_speed && protocol == 769)) return {};
@@ -180,7 +181,12 @@ bool write_attributes(Entity& body, contracts::SavedAttributes list) {
     if (!next.set_saved_attributes(std::move(list))) return false;
     const auto most = next.maximum_health();
     if (animal_species(next.kind)) {
-        if (next.animal_health() > most && !next.set_animal_health(most, next.animal().injury.damage)) return false;
+        // A part of a heart is kept beside the last hit. An unhurt animal gets
+        // the loss as that hit, which weighs nothing outside the hurt window.
+        auto last = next.animal_last_hit();
+        if (!last && !next.animal().injury.landed && most != std::floor(most))
+            last = std::max(1.f, static_cast<float>(AnimalInjury::maximum(next.kind)) - std::ceil(most));
+        if (next.animal_health() > most && !next.set_animal_health(most, last)) return false;
     } else {
         auto& hp = next.undead_family() ? next.undead().health : next.has_ground_body() ? next.hostile_mob().health :
                    next.fish_family() ? next.fish().health : next.endermite().health;
