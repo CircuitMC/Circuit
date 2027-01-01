@@ -146,8 +146,9 @@ void Sessions::suggest_command(const Player& sender, const CommandHint& request,
     if (read.visits) spend_work(clients_.at(sender.id), read.visits, 0);
     const bool pending = !score_requests_.empty() || !bar_requests_.empty() || !storage_requests_.empty() || !placement_requests_.empty();
     // An answer follows the changes that were typed before the question,
-    // unless it needs the engine of this moment.
-    if (engine && pending && !read.live) {
+    // unless it needs the engine of this moment. Nobody knows when a frozen
+    // world makes them, so there it comes at once.
+    if (engine && pending && !read.live && (!ticking_.frozen || ticking_.steps)) {
         if (request.text.size() > max_waiting_text || score_requests_.size() >= score_reply_limit) return answer({});
         return read_hud(sender.id, CommandHint(request), out);
     }
