@@ -22,6 +22,7 @@
     "report_generator": "net.minecraft.data.Main",
     "registries": "reports/registries.json",
     "blocks": "reports/blocks.json",
+    "raids": "data/raids.dat",
     "command_storage": "data/command_storage_{namespace}.dat",
     "language": "assets/minecraft/lang/en_us.json"
   },
@@ -47,6 +48,7 @@
       "insomnia": "doInsomnia",
       "command_chain_length": "maxCommandChainLength",
       "command_blocks_changed": "commandModificationBlockLimit",
+      "portal_delay": "playersNetherPortalDefaultDelay",
       "immediate_respawn": "doImmediateRespawn",
       "keep_inventory": "keepInventory",
       "disable_raids": "disableRaids",

@@ -52,7 +52,7 @@ def run(context):
         who = worker()
         result = {"first": history(server, 500)}
         before = entity(server, who, "Brain Pos")
-        if "minecraft:job_site" not in before["Brain"]["memories"]:
+        if not before or "minecraft:job_site" not in before.get("Brain", {}).get("memories", {}):
             raise ProbeError("no initial reservation")
         server.load(320, 0, 335, 15)
         stage.setup(f"tp {who} 322.5 -60 4.5", "forceload remove 320 0")

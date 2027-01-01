@@ -16,7 +16,9 @@ from probekit import ProbeError, probes, runner, server, snbt, versions
 from probekit.scenes import check, value
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
-SCENES = ("villages/worksites", "villages/bells", "villages/bedtime", "villages/pantries", "villages/gossip", "villages/anger", "villages/hero_returns",
+SCENES = ("villages/omens", "villages/waves", "villages/membership", "villages/raid_doors",
+          "villages/cures",
+          "villages/worksites", "villages/bells", "villages/bedtime", "villages/pantries", "villages/gossip", "villages/anger", "villages/hero_returns",
           "villages/stock", "villages/stock_rebalance", "villages/promotions", "villages/refunds", "villages/refills", "villages/caravan",
           "creatures/feeding", "creatures/parents", "creatures/closing", "creatures/breakers", "creatures/door_routes")
 
@@ -69,7 +71,7 @@ def argument(kind, props, word):
     if kind in (35, 36, 40, 45, 46):
         return re.fullmatch(r"[a-z0-9_:/.-]+", word)
     forms = {0: "true|false", 5: r"\w+", 17: r".+", 22: r"[\w.:\[\]\"-]+", 23: r"\w+", 24: r"[\w:.]+",
-             30: r"[#@\w]+", 33: r"(?:weapon|armor|container|hotbar|horse)\.\w+", 38: r"-?\d+(?:\.\.\d*)?",
+             25: r"\+=", 30: r"[#@\w]+", 33: r"(?:weapon|armor|container|hotbar|horse)\.\w+", 38: r"-?\d+(?:\.\.\d*)?",
              41: "survival|creative|spectator", 42: r"\d+"}
     return kind in forms and re.fullmatch(forms[kind], word)
 
@@ -123,6 +125,9 @@ class Client:
         if packet == "client_command":
             self.pending.append(["rx", "statistics", {"entries": []}])
 
+    def use(self, *args):
+        pass
+
     def look(self, *args):
         pass
 
@@ -146,6 +151,8 @@ class Client:
 class Dry(server.Server):
     def __init__(self, version):
         self.version = version
+        self.world = FIXTURES / "anvil" / str(version)
+        self.roles = {}
         self.roots = commands(str(version))
         self.calls, self.players, self.cases = set(), [], set()
         self.now = 0
@@ -201,6 +208,8 @@ class Dry(server.Server):
         self.validate(command)
         found = re.search(r"UUID:\[I;7,0,0,(\d+)\]", command)
         if found:
+            self.away = False
+            self.roles[int(found[1])] = command
             for player in self.players:
                 player.pending.append(["rx", "spawn_entity", {"type": 0, "entityId": 7, "x": 0, "y": 0, "z": 0,
                                        "objectUUID": f"00000007-0000-0000-0000-{int(found[1]):012x}"}])
@@ -209,10 +218,25 @@ class Dry(server.Server):
         if command == "tp eve 8.5 -39 8.5 0 0":
             self.crack = self.now + 32
         if command.startswith("data get storage"):
-            contents = "1" if command.endswith(" n") else "{game:1,day:2,item:{Item:{}},seller:{Offers:{Recipes:[{uses:0}]}}}" if "rows[" in command else "[]"
+            contents = "1" if command.endswith(" n") else "{game:1,day:2,pillager:{Pos:[72d,-60d,8d]},item:{Item:{}},seller:{Offers:{Recipes:[{uses:0}]}}}" if "rows[" in command else "[]"
             return ["Storage scene:log has the following contents: " + contents]
         if command in ("data get entity @e[type=villager,limit=1] UUID", "data get entity @e[type=iron_golem,limit=1] UUID"):
             return ["Villager has the following entity data: [I;7,0,0,1]"]
+        if command == "data get entity alice active_effects":
+            return ['alice has the following entity data: [{id:"minecraft:raid_omen",duration:595}]']
+        if command.startswith("execute as ") and "run data get entity @s" in command:
+            return ["Pillager has the following entity data: {UUID:[I;7,0,0,1],RaidId:2}"]
+        if command == "data get entity @e[type=pillager,limit=1]":
+            return ["Pillager has the following entity data: {UUID:[I;7,0,0,1],RaidId:2}"]
+        if command == "data get entity @e[type=zombie_villager,limit=1]" or re.fullmatch("data get entity 00000007-[0-9a-f-]+", command):
+            if self.away:
+                return ["No entity was found"]
+            role = self.roles.get(int(command[-12:], 16), "") if command.endswith(tuple("0123456789abcdef")) else ""
+            extra = ",RaidId:2" if "CanJoinRaid:1b" in role else ""
+            return ['Villager has the following entity data: {UUID:[I;7,0,0,1],ConversionTime:100,'
+                    'Brain:{memories:{"minecraft:job_site":{},"minecraft:home":{}}}' + extra + '}']
+        if command == "data get entity @e[type=villager,limit=1]":
+            return ["Villager has the following entity data: {UUID:[I;7,0,0,1]}"]
         if command.startswith("data get entity"):
             body = {"UUID": "[I;1,2,3,4]", "Inventory": "[]", "Pos": "[2d,-40d,8d]", "ConversionTime": "100", "Offers.Recipes": "[]"}.get(command.split()[-1], '{Age:0,Brain:{memories:{"minecraft:job_site":{}}}}')
             return ["Cow has the following entity data: " + body]
@@ -245,6 +269,14 @@ class SceneTests(unittest.TestCase):
                         module.prepare(context)
                     runner.execute(module, context)
                     self.assertTrue(dry.cases)
+
+    def test_saved_raid(self):
+        from probekit.raids import saved
+        for version in versions.load().values():
+            data = saved(Dry(version))
+            rows = data.get("raids", data.get("Raids"))
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0].get("center", [rows[0].get(k) for k in ("CX", "CY", "CZ")]), [9, -60, 76])
 
     def test_invalid_commands(self):
         for version in versions.load():
