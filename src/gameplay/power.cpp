@@ -79,7 +79,16 @@ bool supports_torch(RuleContext& ctx, BlockState below) {
     const auto state = physics::registry_state_of(below);
     return state && registry::supports_middle(*state, Direction::up, ctx.bundle().schema.content_release);
 }
-bool supports_diode(const RuleContext& ctx, BlockState below) noexcept { return face_sturdy(ctx, below, Direction::up); }
+// Diodes, rails and plates stand on a whole top and on a rim: hoppers,
+// composters and cauldrons (both official servers, every state; rims).
+bool supports_diode(const RuleContext& ctx, BlockState below) noexcept {
+    if (face_sturdy(ctx, below, Direction::up)) return true;
+    if (ctx.bundle().rules->id != contracts::portal_rules) return false;
+    if (below.is(BlockType::hopper) || below.is(BlockType::composter)) return true;
+    if (!below.is(BlockType::other)) return false;
+    const auto block = registry::block_of(below.registry_state());
+    return block && registry::game_name(*block).ends_with("cauldron");
+}
 
 Direction lever_attachment(BlockState lever) noexcept {
     switch (static_cast<blocks::LeverFace>(lever.level())) {
@@ -105,9 +114,11 @@ bool can_survive(RuleContext& ctx, BlockPos pos, BlockState s) {
         const auto d = attachment(s);
         return face_sturdy(ctx, ctx.block(pos.relative(d)), contracts::opposite(d));
     }
-    // Plates stand where floor torches do (an approximation of rigid and
-    // center support).
-    case BlockType::redstone_torch: case BlockType::pressure_plate: case BlockType::weighted_plate:
+    // Plates stand where floor torches do, and on a rim.
+    case BlockType::pressure_plate: case BlockType::weighted_plate:
+        if (supports_diode(ctx, ctx.block(pos.relative(Direction::down)))) return true;
+        [[fallthrough]];
+    case BlockType::redstone_torch:
         return supports_torch(ctx, ctx.block(pos.relative(Direction::down)));
     // A door's lower half needs a sturdy top below it; the upper one its lower half.
     case BlockType::door: return upper_half(s) || face_sturdy(ctx, ctx.block(pos.relative(Direction::down)), Direction::up);
