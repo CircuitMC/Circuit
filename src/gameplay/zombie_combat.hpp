@@ -13,6 +13,10 @@ struct ZombieCombat {
 // Worn items contribute their modifiers after the first entity turn.
 [[nodiscard]] ZombieCombat zombie_combat(const Entity&);
 
+// What part of a push the creature withstands: a worn piece counts for an
+// undead one, and a saved attribute for all.
+[[nodiscard]] double push_resistance(const Entity&);
+
 // Resolve a hit on a working copy. The caller still needs to reserve any
 // drops, apply the impulse and publish the source of the accepted hit.
 [[nodiscard]] bool wound_zombie(Entity&, float amount, bool armored, bool from_player, bool bypass = false,
