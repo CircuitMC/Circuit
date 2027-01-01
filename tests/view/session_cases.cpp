@@ -35,7 +35,9 @@ struct Service {
               c.verified_only = verified_only;
               return c;
           }(), queue),
-          wire(bundle.protocol) {}
+          wire(bundle.protocol) {
+        net.ready_clients = false; // the cases count every packet
+    }
 
     net::JoinRequest join(const server::PlayerListEntry& p, bool allow = false) {
         net::JoinRequest request{net.connect(bundle.protocol), {p.uuid.text(), p.name, p.uuid == alice.uuid, {}},

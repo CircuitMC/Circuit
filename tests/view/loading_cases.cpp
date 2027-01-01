@@ -71,7 +71,7 @@ CIRCUIT_TEST("protection belongs to the session: it is saved, ends with a depart
         Host opened(version, portal_rules, &kept, 0, true);
         opened.tick();
         opened.join();
-        opened.tick();
+        for (int i = 0; i < 4; ++i) opened.tick(); // the word answers the login
         require(opened.engine->player(player)->avatar->loading == 0, "a client that loads at once");
         opened.tick({PlayerHurt{player, 1.f, static_cast<std::uint8_t>(Harm::magic)}});
         require(opened.engine->player(player)->avatar->living.health < 20, "no protection is left over");

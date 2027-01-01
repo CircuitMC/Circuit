@@ -16,6 +16,7 @@ void unknown(Host& h, bool point) {
 CIRCUIT_TEST("entity interaction with no target keeps arrival order and stays out of fallback") {
     for (auto version : releases) for (const auto rules : {identity_rules, player_rules}) {
         Host h(version, rules);
+        h.network.ready_clients = false; // every packet counts here
         h.join();
         h.tick();
         h.command("first");

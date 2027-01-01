@@ -501,6 +501,7 @@ void Sessions::join(ConnId id, net::JoinRequest request, net::Outbox& out, const
         if (named) submit(commands_, p.dimension, {BindPlayerName{key(p), p.profile.name}});
         p.presence_dirty = false;
         if (!saved || (!saved->living.dead && !saved->awaiting_credits)) await_client(p);
+        p.loading_kept = saved && saved->loading;
     }
 
     const auto overworld = request.registry_layout == net::RegistryLayout::standard ? dimension_type_ : 0;
@@ -1622,11 +1623,23 @@ void Sessions::await_client(Player& p) noexcept {
     p.loading_changed = true;
 }
 
-// A word in the same batch as the new body leaves nothing to announce.
-void Sessions::client_loaded(Player& p) noexcept {
+// A word in the same batch as the new body leaves nothing to announce,
+// unless the save still holds the protection of an earlier session.
+// Otherwise it takes its place before what the client does next.
+void Sessions::client_loaded(Player& p) {
     if (!p.loading) return;
     p.loading = 0;
-    p.loading_changed = !p.loading_changed;
+    p.loading_changed = !p.loading_changed || std::exchange(p.loading_kept, false);
+    announce_loading(p);
+}
+
+void Sessions::announce_loading(Player& p) {
+    if (!p.loading_changed || !commands_.can_admit(1)) return;
+    StoredPlacement body;
+    body.return_only = true;
+    body.operation = ClientLoading{p.key(), p.loading};
+    submit(commands_, p.dimension, {std::move(body)});
+    p.loading_changed = false;
 }
 
 bool Sessions::needs_surroundings(const server::Intent& intent) noexcept {
@@ -1641,13 +1654,7 @@ bool Sessions::needs_surroundings(const server::Intent& intent) noexcept {
 
 void Sessions::pass_loading() {
     for (auto& [_, p] : players_) {
-        if (p.loading_changed && commands_.can_admit(1)) {
-            StoredPlacement body;
-            body.return_only = true;
-            body.operation = ClientLoading{p.key(), p.loading};
-            submit(commands_, p.dimension, {std::move(body)});
-            p.loading_changed = false;
-        }
+        announce_loading(p);
         if (p.loading) --p.loading;
     }
 }

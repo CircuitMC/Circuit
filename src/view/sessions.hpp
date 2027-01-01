@@ -168,6 +168,7 @@ public:
         // new body, and whether the simulation has yet to learn of them.
         std::uint8_t loading{};
         bool loading_changed{};
+        bool loading_kept{}; // the world still holds turns of an earlier session
         std::uint32_t chat_index{}; // per connection, only on protocol 772
         std::string remote_address{};
         // Position, tracking and the current view ticket share one dimension.
@@ -963,7 +964,8 @@ private:
     // Until the client says that it has loaded, for 60 turns at most, nothing
     // harms a new body and its hands and feet are ignored (travel/loading).
     void await_client(Player&) noexcept;
-    void client_loaded(Player&) noexcept;
+    void client_loaded(Player&);
+    void announce_loading(Player&);
     [[nodiscard]] static bool needs_surroundings(const server::Intent&) noexcept;
     void pass_loading();
     void admit(contracts::CommandBody body, Action&& action, std::optional<gameplay::BlockState> mined = {});
