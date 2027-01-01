@@ -1110,6 +1110,15 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             c.motion.reset();
             c.moving = c.correction = c.awaiting_resume = c.committed_position = c.turn_after_load = false;
             c.avatar->flight = {};
+        } else if (!changed_level && !commanded && avatar.dimension == DimensionId::the_end &&
+                   avatar.seen_credits && avatar.portal.cooldown == gameplay::PlayerPortalState::cooldown_ticks &&
+                   (previous ? previous->portal.end_entry : avatar.position != p.position)) {
+            // A repeat End exit can land at a forced point in the End itself.
+            // Reconcile the camera even with no move from the client. A saved
+            // contact can complete on login, before we have a previous body.
+            c.awaiting_resume = true;
+            c.turn_after_load = false;
+            c.avatar->flight = {};
         }
         const bool died = previous && !previous->living.dead && avatar.living.dead;
         const bool relocating = c.avatar && c.avatar->events.relocated && c.awaiting_resume &&
@@ -1236,6 +1245,9 @@ void Sessions::update_avatars(const runtime::Engine& engine, net::Outbox& out) {
             send_settings(p, c.live_settings, out);
             // Respawn can discard the client chunk cache even at the same center.
             view_.resend_chunks(id);
+            // Both releases remove and show nearby entities again, including
+            // the player's own experience drops. A level change cleared them.
+            if (fallen && !changed_level) view_.refresh(id, out);
             if (ghost && p.profile.game_mode != avatar.game_mode) publish_mode(p, avatar.game_mode, out);
             c.avatar->retiring |= fallen && config_.host_rules.hardcore;
         }

@@ -14,8 +14,8 @@
 namespace circuit::gameplay::detail::travel {
 using contracts::DimensionId;
 namespace {
-// Recorded on both official servers. A llama's spit, a fishing bobber and
-// what hangs on a wall have no recording and stay.
+// Both releases leave llama spit behind at a Nether portal. Fishing
+// bobbers and what hangs on a wall have no recording and stay.
 bool stays(EntityKind kind, int protocol) noexcept {
     using enum EntityKind;
     switch (kind) {
@@ -28,13 +28,10 @@ bool stays(EntityKind kind, int protocol) noexcept {
     }
 }
 
-// An animal without AI outside the walking profiles has no form in another
-// level, so it stays.
-bool fixed_animal(const Entity& e) noexcept {
-    if (!animal_species(e.kind)) return false;
-    const auto origin = e.animal().activity.origin;
-    return origin == animal::BreedOrigin::controlled ||
-           (e.kind == EntityKind::pig && origin == animal::BreedOrigin::stationary);
+// The zero-speed breeding profile is separate from the NoAI animals
+// that crossed on both official servers (travel/nether_arrivals).
+bool controlled_animal(const Entity& e) noexcept {
+    return animal_species(e.kind) && e.animal().activity.origin == animal::BreedOrigin::controlled;
 }
 
 bool projectile(EntityKind kind) noexcept {
@@ -60,7 +57,7 @@ std::optional<PortalContact> touched(RuleContext& ctx, const Entity& e, contract
 } // namespace
 
 bool eligible(const Entity& e, int protocol) noexcept {
-    return e.kind != EntityKind::item && !e.returns && !stays(e.kind, protocol) && !fixed_animal(e);
+    return e.kind != EntityKind::item && !e.returns && !stays(e.kind, protocol) && !controlled_animal(e);
 }
 
 std::uint16_t cooldown(EntityKind kind) noexcept {
@@ -93,7 +90,7 @@ bool departs(RuleContext& ctx, EntityId id, bool after_turn) {
     if (leaves_at_once(e->kind) != after_turn || (e->last_tick == ctx.now()) != after_turn) return false;
     if (!eligible(*e, ctx.bundle().protocol) || ctx.vehicle_of(id).value) return false;
     for (const auto rider : riders(*e))
-        if (const auto* body = ctx.peek_entity(rider); !body || fixed_animal(*body)) return false;
+        if (const auto* body = ctx.peek_entity(rider); !body || controlled_animal(*body)) return false;
     return route(ctx, *e) != Route::none;
 }
 

@@ -13,8 +13,7 @@
   "note": "Mobs, vehicles, projectiles, items and other bodies travel through Nether portals, End portals and gateways with their riders, under the v15 rules. Players travel on foot and seated.",
   "deviations": [
     "a seated player's first return from the End shows no credits; not recorded",
-    "llama spit, fishing bobbers and hanging entities stay; not recorded",
-    "animals without AI stay; on both official servers they travel",
-    "a portal block replaced between contact and transfer is judged by its replacement; the official servers keep the first portal"
+    "fishing bobbers, hanging entities and animals with the zero-speed breeding profile stay without a recording",
+    "older checkpoints that stored only the contact position use the current block to infer the portal kind"
   ]
 }

@@ -28,6 +28,9 @@ struct SpawnLanding {
 // surrounding ticket ring can occupy.
 bool can_load_spawn(const contracts::VersionBundle&, const RespawnPoint&) noexcept;
 
+// A bed or charged anchor takes precedence even at a forced point.
+bool spawn_uses_neighbors(contracts::DimensionId, BlockState);
+
 // A missing chunk is a retry. An obstructed point uses the fallback.
 contracts::Result<std::optional<SpawnLanding>> personal_spawn(RuleContext&, const PlayerAvatar&);
 } // namespace circuit::gameplay::detail

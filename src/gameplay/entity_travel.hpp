@@ -9,9 +9,8 @@
 // `gateway_wait` the cooldown.
 namespace circuit::gameplay::detail::travel {
 
-// Which portal the pending contact leads through. A block that has been
-// replaced since the contact still counts as a Nether portal: the record
-// holds only its position.
+// New contacts remember their kind even if the block is replaced.
+// Only older checkpoints need to infer the route from the current block.
 enum class Route : std::uint8_t { none, nether, end };
 
 // Kinds that a portal moves. A rider that a portal would not move by itself

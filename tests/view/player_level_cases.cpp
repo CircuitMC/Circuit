@@ -89,6 +89,41 @@ CIRCUIT_TEST("session transfers carry the observed End arrival packets, then wai
     }
 }
 
+CIRCUIT_TEST("the camera follows a repeat End exit to an End point without a client move") {
+    constexpr BlockPos target{248, 81, 8};
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) for (bool saved : {false, true}) {
+        WorldDump state;
+        state.next_entity_id = 1;
+        state.entity_namespace = ns;
+        auto& inv = state.players.emplace_back();
+        inv.player = player;
+        auto& a = inv.avatar.emplace();
+        a.position = {100.5, 49, .5};
+        a.dimension = end_world;
+        a.seen_credits = true;
+        a.respawn = RespawnPoint{end_world, target, 60, true};
+        a.portal.end_entry = saved;
+        Host h(version, portal_rules, &state);
+        h.join();
+        h.tick();
+        if (!saved) {
+            h.queue.admit(place(block_of(a.position), registry_block("end_portal")), end_world).value();
+            h.tick();
+            require(h.engine->player(player)->avatar->portal.end_entry, "exit pending");
+            h.tick();
+        }
+        const auto arrived = h.engine->player(player)->avatar.value();
+        const auto* p = h.sessions.find(h.id);
+        require(arrived.position == Vec3{248.5, 81.1, 8.5} && arrived.portal.cooldown == 10 &&
+                p && p->position == arrived.position && p->yaw == arrived.yaw && p->awaiting_position,
+                "the camera follows the same-level landing and asks for confirmation");
+        h.confirm(2);
+        h.tick();
+        home(h, end_world);
+        require(!h.sessions.find(h.id)->awaiting_position, "one correction");
+    }
+}
+
 CIRCUIT_TEST("saved dimension, cooldown, death location and player inputs survive a live reconnect") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         for (auto d : {level, underworld, end_world}) {
@@ -193,6 +228,38 @@ CIRCUIT_TEST("a cold cross-level point loads before a single respawn and survive
     }
 }
 
+CIRCUIT_TEST("a forced point on a charged anchor waits for the landing column across the chunk edge") {
+    constexpr BlockPos target{8, 81, 0}, north{8, 80, -1};
+    const auto charged = registry_block("respawn_anchor", {{"charges", "2"}});
+    const auto used = registry_block("respawn_anchor", {{"charges", "1"}});
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        h.join();
+        h.queue.admit(ticket(7, {}, 0), underworld).value();
+        h.tick();
+        h.queue.admit(place(target, charged), underworld).value();
+        h.queue.admit(place(north, blocks::stone()), underworld).value();
+        h.queue.admit(SetPlayerSpawn{player, target, 0}, underworld).value();
+        h.tick();
+        h.queue.admit(RemoveTicket{7}, underworld).value();
+        h.queue.admit(ticket(8, {0, 2}, 0), underworld).value();
+        h.tick({PlayerHurt{player, 1000, static_cast<std::uint8_t>(gameplay::Harm::kill)}});
+        require(h.engine->block(underworld, target) == charged && !h.engine->block(underworld, north),
+                "only the anchor column is in reach");
+        h.input(h.play("client_command").varint(0).take());
+        h.tick();
+        require(h.engine->player(player)->avatar->living.dead && h.engine->block(underworld, target) == charged &&
+                h.engine->block(underworld, north) == blocks::stone(), "load before spending a charge");
+        h.tick();
+        const auto a = h.engine->player(player)->avatar.value();
+        require(!a.living.dead && a.dimension == underworld && a.position == Vec3{8.5, 81, -.5} &&
+                h.engine->block(underworld, target) == used, "one reply and one charge for the north landing");
+        h.confirm(2);
+        h.tick();
+        home(h, underworld);
+    }
+}
+
 CIRCUIT_TEST("cross-level respawn restores stable Overworld rain and thunder") {
     for (auto version : {"java-1.21.4", "java-1.21.8"}) {
         Host seed(version, portal_rules);
@@ -219,6 +286,42 @@ CIRCUIT_TEST("cross-level respawn restores stable Overworld rain and thunder") {
         const auto events = h.selected({h.packet("game_event")});
         for (const auto& event : {h.wire.game_event(1, 0), h.wire.game_event(7, 1), h.wire.game_event(8, 1)})
             require(std::ranges::count(events, event) == 1, "the destination weather arrives once without a level change in intensity");
+    }
+}
+
+CIRCUIT_TEST("respawning in the same chunk removes and shows the orbs of the player's death again") {
+    // Both official servers (orb-data). Stay in range but out of pickup reach.
+    for (auto version : {"java-1.21.4", "java-1.21.8"}) {
+        Host h(version, portal_rules);
+        h.join();
+        h.tick();
+        h.tick({SetPlayerSpawn{player, {7, 0, 0}, 0}, ChangeExperience{player, 3, true}});
+        h.selected({});
+        h.tick({PlayerHurt{player, 1000, static_cast<std::uint8_t>(gameplay::Harm::kill)}});
+        const auto add = h.packet(h.bundle.protocol == 769 ? "add_experience_orb" : "add_entity");
+        const auto remove = h.packet("remove_entities");
+        std::vector<int> orbs;
+        for (const auto& frame : h.selected({add})) {
+            auto packet = protocol::open_packet(frame).value();
+            orbs.push_back(packet.fields.varint().value());
+        }
+        require(orbs.size() == 3, "three orbs from three levels");
+        h.input(h.play("client_command").varint(0).take());
+        h.tick();
+        h.confirm(2);
+        h.tick();
+        std::vector<int> removed;
+        unsigned shown{};
+        for (const auto& frame : h.selected({remove, add})) {
+            auto packet = protocol::open_packet(frame).value();
+            if (packet.id == remove) {
+                for (auto n = packet.fields.varint().value(); n > 0; --n)
+                    removed.push_back(packet.fields.varint().value());
+            } else ++shown;
+        }
+        require(std::ranges::is_permutation(removed, orbs) && shown == orbs.size(),
+                "remove each old orb and introduce the survivors once");
+        require(h.engine->dump().overworld().entities.size() == orbs.size(), "no new drops");
     }
 }
 

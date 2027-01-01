@@ -12,9 +12,9 @@
     "client/player_data",
     "observation/respawn_radius"
   ],
-  "note": "With player rules enabled, new players and respawning players use spawnRadius around the overworld spawn. A zero radius selects the center. Reconnecting restores the saved position. The journal records the selected coordinates for replay.",
+  "note": "With player rules enabled, new players and players without a usable personal point use spawnRadius around the Overworld spawn. A zero radius selects the center. Reconnecting restores the saved position. The journal records the selected coordinates for replay. Under v15, beds, charged anchors and forced points can bring a player back from another dimension. A successful respawn after death uses one anchor charge. A living return from the End uses none.",
   "deviations": [
     "Circuit uses its own random sequence, caps the radius at 64 and tries up to 16 loaded columns before falling back to the center. The comparison covers a flat surface and radii 10 and 0. It does not establish the distribution of positions or behavior around obstacles.",
-    "Beds, respawn anchors and respawn locations in other dimensions are not implemented."
+    "Beds do not check for nearby monsters before a player sleeps."
   ]
 }
