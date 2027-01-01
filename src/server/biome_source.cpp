@@ -5,6 +5,7 @@
 #include "registries.hpp"
 #include "spatial_density.hpp"
 #include "tile_cache.hpp"
+#include <circuit/gameplay/generation_meter.hpp>
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -469,6 +470,7 @@ struct Climate {
     }
 
     Field::Cells operator()(contracts::ChunkPos pos, bool window) const {
+        const gameplay::GenerationMeter::Scope scope(window ? "biome window" : "biome column", this, pos);
         std::array<std::vector<double>, 6> fields;
         for (std::size_t a = 0; a < axes.size(); ++a)
             if (const auto& axis = axes[a].function)

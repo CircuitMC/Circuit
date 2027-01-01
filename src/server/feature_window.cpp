@@ -6,6 +6,7 @@
 #include "density_json.hpp"
 #include "tile_cache.hpp"
 #include <circuit/gameplay/block_registry.hpp>
+#include <circuit/gameplay/generation_meter.hpp>
 #include <circuit/gameplay/world_types.hpp>
 #include <circuit/gameplay/physics.hpp>
 #include <circuit/protocol/codec.hpp>
@@ -19,6 +20,7 @@ constexpr std::size_t column_budget = 8 * 1024 * 1024;
 constexpr std::size_t base_budget = 32 * 1024 * 1024;
 using namespace density_json;
 namespace registry = gameplay::registry;
+using Meter = gameplay::GenerationMeter::Scope;
 
 Block converted(std::uint32_t raw) {
     if (auto type = gameplay::physics::modeled_state_of(raw)) return *type;
@@ -327,10 +329,12 @@ class Pass {
 
     std::shared_ptr<const Edits> proposals(Chunk src) const {
         if (auto kept = cache_.find(src)) return kept;
+        const Meter scope("proposals", this, src);
         Window window(plan_, src);
         for (const auto& entry : plan_.placements) {
             if (!window.active(entry.active)) continue;
             Stream rng{gameplay::decoration::stream(plan_.seed, plan_.factors, src.x, src.z, entry.step, entry.index)};
+            const Meter inner(entry.name.empty() ? "a structure pass" : std::string_view(entry.name), nullptr, src);
             const auto mark = window.begin();
             try {
                 entry.action(window, contracts::chunk_origin(src, plan_.shape.min_y), rng);
@@ -440,6 +444,7 @@ public:
     }
 
     void distances(Chunk dest, Terrain::Cells& cells, int low, int high) const {
+        const Meter scope("leaf distances", this, dest);
         constexpr int reach = 6;
         constexpr int pad = reach + 1;
         constexpr int width = 16 + pad * 2;
@@ -523,6 +528,7 @@ public:
     }
 
     Terrain::Cells column(Chunk dest) const {
+        const Meter scope("decorated column", this, dest);
         auto cells = plan_.ground->column(dest);
         int low = plan_.shape.height, high = -1;
         visit(dest, [&](const Change& change) {

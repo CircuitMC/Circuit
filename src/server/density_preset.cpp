@@ -18,12 +18,14 @@
 #include "structure_floor.hpp"
 #include "spatial_density.hpp"
 #include <bit>
+#include <circuit/gameplay/generation_meter.hpp>
 #include <circuit/protocol/codec.hpp>
 #include <algorithm>
 
 namespace circuit::server {
 namespace {
 using namespace density_json;
+using Meter = gameplay::GenerationMeter::Scope;
 
 Json resource(const data::DataPacks& packs, std::string_view kind, std::string_view name, std::size_t count) {
     const auto* files = packs.resources(kind);
@@ -444,6 +446,7 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
         if (staged) floor = structure_floor(*graph, noise_shape, sea.level, aquifer);
         if (direct || staged) {
             survey = [field = *graph, extent = bundle.world, sea, aquifer](contracts::ChunkPos pos) {
+                const Meter scope("survey", nullptr, pos);
                 auto samples = field.column(pos);
                 samples.resize(static_cast<std::size_t>(extent.height) * 256, -1.);
                 const auto local = aquifer ? aquifer->fill(pos, samples) : Aquifer::Cells{};
@@ -457,14 +460,20 @@ std::expected<gameplay::Terrain::Handle, std::string> read_profile(
         auto generate = [field = std::move(*graph), surface = *paints, initial = std::move(initial),
              aquifer, veins = std::move(veins), carvers = std::move(carvers), extent = bundle.world](
                 contracts::ChunkPos pos, const StructureRelief& adjustment) {
-                auto samples = field.column(pos);
-                if (adjustment) adjustment(pos, samples);
+                const Meter scope("plain column", nullptr, pos);
+                const auto stage = [&](std::string_view name, auto work) {
+                    const Meter inner(name, nullptr, pos);
+                    return work();
+                };
+                auto samples = stage("density", [&] { return field.column(pos); });
+                if (adjustment) stage("relief of structures", [&] { adjustment(pos, samples); });
                 samples.resize(static_cast<std::size_t>(extent.height) * 256, -1.);
-                const auto corners = initial ? std::optional(initial->preliminary_surface(pos)) : std::nullopt;
-                const auto local = aquifer ? aquifer->fill(pos, samples) : Aquifer::Cells{};
-                auto result = surface.paint(pos, samples, corners, local);
-                if (veins) veins->apply(pos, samples, local, result);
-                carvers.apply(pos, result);
+                const auto corners = stage("preliminary surface", [&] {
+                    return initial ? std::optional(initial->preliminary_surface(pos)) : std::nullopt; });
+                const auto local = stage("aquifer", [&] { return aquifer ? aquifer->fill(pos, samples) : Aquifer::Cells{}; });
+                auto result = stage("surface", [&] { return surface.paint(pos, samples, corners, local); });
+                if (veins) stage("veins", [&] { veins->apply(pos, samples, local, result); });
+                stage("carvers", [&] { carvers.apply(pos, result); });
                 return result;
             };
         using Terrain = gameplay::Terrain;

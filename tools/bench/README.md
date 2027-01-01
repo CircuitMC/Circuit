@@ -16,6 +16,32 @@ digest before comparing work.
 - `repeat` finds the same partial path up to a wall. `fresh` moves both
   endpoints one cell along the wall each time.
 
+## Generated terrain
+
+`terrain_bench` generates the columns of a square area on one thread, in the
+coordinate order in which a level that gains a view installs them. It needs
+the official jar and the biome reports of its data generator. The times are
+CPU times of the thread, so that other work on the machine disturbs them less.
+
+```bash
+xmake f -m release -y
+xmake build terrain_bench
+build/linux/x86_64/release/terrain_bench --version=1.21.8 --jar=server.jar \
+    --reports=generated/reports --seed=20261223 --dimension=overworld --at=54,-8 --side=17
+```
+
+- The second line holds digests of blocks, biomes, scheduled turns, block
+  entities, residents and structures. A change of the cost must leave them
+  equal, for every `--revision`. Heightmaps and light belong to the level and
+  are not part of it.
+- `--stages=1` lists each stage with its runs, the distinct columns it ran
+  for, and its time per generated column without and with inner stages.
+  Cheap stages look dearer than they are, because their clock is read too.
+- `--samples=FILE` notes call stacks by CPU time.
+  `samples.py PROGRAM FILE` prints the shares of the functions. It needs line
+  tables: `xmake f -m release --cxflags=-g1`.
+- `--columns=1` prints the time and a digest of every column.
+
 ## Whole worlds
 
 `engine_bench` measures one simulation thread with a full trace and no

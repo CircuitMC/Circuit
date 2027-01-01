@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 #include <circuit/gameplay/terrain.hpp>
+#include <circuit/gameplay/generation_meter.hpp>
 #include <circuit/gameplay/trial_cell.hpp>
 #include <circuit/gameplay/structure_program.hpp>
 #include "generated_column.hpp"
@@ -438,6 +439,7 @@ Terrain::Cells Terrain::column(contracts::ChunkPos pos, FluidUpdates* pending) c
     if (pending) pending->clear();
     if (cache_) {
         if (const auto entry = cache_->get(pos)) {
+            const GenerationMeter::Scope scope("column from a cache", cache_.get(), pos);
             if (pending) *pending = entry->updates;
             return entry->unpack(shape_.height);
         }
