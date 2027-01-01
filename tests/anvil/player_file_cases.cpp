@@ -178,6 +178,25 @@ CIRCUIT_TEST("Anvil statistics use the player identity and exact versioned regis
     }
 }
 
+CIRCUIT_TEST("an extra statistic category leaves all built-in categories readable under substitution") {
+    using anvil::players::read_statistics;
+    for (auto game : {"java-1.21.4", "java-1.21.8"}) {
+        const Items items(game);
+        const auto& bundle = items.bundle;
+        std::string text = R"({"stats":{"pack:other":{"pack:foo":3})";
+        for (auto name : circuit::contracts::statistic_names(bundle.protocol).kinds) {
+            text += ",\"" + std::string(name) + "\":";
+            text += name == "minecraft:custom" ? R"({"minecraft:play_time":433})" : "{}";
+        }
+        text += R"(},"DataVersion":)" + std::to_string(bundle.data_version) + "}";
+        require(!read_statistics(text, bundle), "an unknown category still fails strict import");
+        std::vector<std::string> omitted;
+        const auto stats = read_statistics(text, bundle, &omitted);
+        require(stats && stats->get(circuit::contracts::StatisticKind::custom, "minecraft:play_time") == 433 &&
+                omitted.size() == 1 && omitted.front().contains("pack:other"), "only the extra category was lost");
+    }
+}
+
 CIRCUIT_TEST("substituting unknown statistics keeps the player's other counters and explicit zeros") {
     using enum circuit::contracts::StatisticKind;
     for (auto game : {"java-1.21.4", "java-1.21.8"}) {

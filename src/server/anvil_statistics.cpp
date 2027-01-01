@@ -40,7 +40,9 @@ std::expected<Statistics, std::string> read_statistics(std::string_view text, co
     const auto* rows = root->find("stats");
     if (!version || version->kind() != Json::Kind::number || version->as_number() != bundle.data_version)
         return std::unexpected("wrong statistics DataVersion");
-    if (!rows || rows->kind() != Json::Kind::object || rows->members().size() > Statistics::groups)
+    // Extra categories can coexist with every built-in category. bounded()
+    // caps the input and the loop below checks names and counts all entries.
+    if (!rows || rows->kind() != Json::Kind::object)
         return std::unexpected("invalid statistic categories");
     const auto* tables = protocol::ContentTables::for_protocol(bundle.protocol);
     if (!tables) return std::unexpected("missing statistic registry");
