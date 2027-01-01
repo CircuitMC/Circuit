@@ -109,6 +109,7 @@ CIRCUIT_TEST("a sensor hears what an item does to a block as on the official ser
         {"iron_shovel", "grass_block"}, {"iron_axe", "oak_log"}, {"honeycomb", "copper_block"}, {"iron_axe", "waxed_copper_block"},
         {"shears", "pumpkin"}, {"glowstone", "respawn_anchor"}, {"flint_and_steel", "candle"},
         {"flint_and_steel", "campfire[lit=false]"}, {"iron_shovel", "campfire"}}};
+    std::string failures;
     for (const auto* release : {"1.21.4", "1.21.8"}) {
         std::map<std::string, int> heard;
         std::ifstream file(std::string(CIRCUIT_SOURCE_DIR) + "/tests/fixtures/probes/survival/vibrations-" + release + ".jsonl");
@@ -140,8 +141,12 @@ CIRCUIT_TEST("a sensor hears what an item does to a block as on the official ser
             for (int n = 0; n < 8; ++n) rig.step();
             const auto want = heard.at(std::string(item) + " on " + std::string(name));
             const auto got = static_cast<int>(rig.data(ear).last);
-            require(got == want, std::format("{}: {} on {}: heard {}, recorded {}", release, item, name, got, want));
+            if (got != want)
+                failures += std::format("\n{}: {} on {}: heard {}, recorded {}; it is {}, above it {}", release, item, name, got, want,
+                                        block_notation(rig.strict->block(rig.level, target).value()),
+                                        block_notation(rig.strict->block(rig.level, target.relative(Direction::up)).value()));
         }
     }
+    require(failures.empty(), failures);
 }
 } // namespace

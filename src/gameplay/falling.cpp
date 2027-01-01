@@ -186,6 +186,12 @@ void spawn_falling_block(RuleContext& ctx, BlockPos pos, BlockState s, BlockStat
     e.position = {static_cast<double>(pos.x) + 0.5, static_cast<double>(pos.y), static_cast<double>(pos.z) + 0.5};
     e.falling().carried = s;
     e.falling().cancel_drop = ctx.bundle().rules->id == contracts::portal_rules && brushable(s);
+    // What breaks as the block goes drops its items first (random_cells_a).
+    if (growth::live(ctx)) {
+        set_block(ctx, pos, replacement);
+        record_spawn(ctx, ctx.spawn_entity(e), e);
+        return;
+    }
     const auto id = ctx.spawn_entity(e);
     set_block(ctx, pos, replacement);
     record_spawn(ctx, id, e);
